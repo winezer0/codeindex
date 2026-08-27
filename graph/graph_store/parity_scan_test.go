@@ -1,5 +1,4 @@
 package graph_store
-
 import (
 	"encoding/json"
 	"go/scanner"
@@ -12,7 +11,6 @@ import (
 	"strings"
 	"testing"
 )
-
 type goListPackage struct {
 	Dir          string
 	GoFiles      []string
@@ -20,7 +18,6 @@ type goListPackage struct {
 	TestGoFiles  []string
 	XTestGoFiles []string
 }
-
 // scanModuleKindUsage 统计当前 Go module 包源码中的 kind 常量引用。
 // 入参 repoRoot 是 module 根目录，declared 是声明集合；返回按名称统计的引用次数和扫描错误。
 func scanModuleKindUsage(repoRoot string, declared []kindDecl) (map[string]int, error) {
@@ -47,7 +44,6 @@ func scanModuleKindUsage(repoRoot string, declared []kindDecl) (map[string]int, 
 	}
 	return usage, nil
 }
-
 // moduleGoFiles 返回 `go list ./...` 识别出的当前 module 源码和测试文件。
 // 入参 repoRoot 是 module 根目录；返回去重后的绝对路径和 go list 错误。
 func moduleGoFiles(repoRoot string) ([]string, error) {
@@ -91,7 +87,6 @@ func moduleGoFiles(repoRoot string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
-
 func walkModuleGoFiles(repoRoot string) ([]string, error) {
 	var files []string
 	err := filepath.WalkDir(repoRoot, func(path string, entry os.DirEntry, err error) error {
@@ -116,7 +111,6 @@ func walkModuleGoFiles(repoRoot string) ([]string, error) {
 	sort.Strings(files)
 	return files, nil
 }
-
 func countKindIdentifiers(path string, data []byte, declared map[string]bool, declaringFiles map[string]string, usage map[string]int) {
 	fset := token.NewFileSet()
 	file := fset.AddFile(path, fset.Base(), len(data))
@@ -138,7 +132,6 @@ func countKindIdentifiers(path string, data []byte, declared map[string]bool, de
 		usage[literal]++
 	}
 }
-
 func TestCountKindIdentifiers(t *testing.T) {
 	tests := []struct {
 		name      string

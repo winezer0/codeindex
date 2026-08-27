@@ -1,13 +1,10 @@
 package graphquery
-
 import (
 	"context"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, depth, oppositeDepth int, reverseDirection bool, sourceID, targetID string, distances map[string]int, parents map[string][]*basetypes.Edge, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) ([]string, int, int, error) {
 	next := make([]string, 0)
 	pending := make([]callPathCandidate, 0)
@@ -110,7 +107,6 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 	sort.Strings(next)
 	return next, depth + 1, work, nil
 }
-
 func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *basetypes.Edge, reverse bool, policy CallPathPolicy) ([]*basetypes.Edge, bool, error) {
 	// Reverse traversal cannot safely materialize predecessors from a forward
 	// unresolved target. It keeps the boundary as evidence and only forward
@@ -143,27 +139,23 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 	}
 	return result, truncated, nil
 }
-
 func callCandidateExpansionEnabled(policy CallPathPolicy) bool {
 	if !policy.IncludeDynamicCandidates {
 		return false
 	}
 	return len(policy.Confidence.States) == 0 || containsResolutionState(policy.Confidence.States, StateCandidate)
 }
-
 func isDynamicCallEdge(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
 	}
 	return basetypes.DynamicCallFactFromEdge(edge).IsDynamic() || edge.Meta[basetypes.MetaDynShape] != nil
 }
-
 type callPathCandidate struct {
 	edge       *basetypes.Edge
 	nextID     string
 	breakpoint string
 }
-
 func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if len(ids) == 1 {
 		node, err := t.view.ContextReader().GetNodeContext(ctx, ids[0])
@@ -174,7 +166,6 @@ func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[stri
 	}
 	return t.view.ContextReader().GetNodesByIDsContext(ctx, ids)
 }
-
 func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
 	viewPolicy := Policy{
 		Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch,

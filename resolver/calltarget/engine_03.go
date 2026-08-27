@@ -1,6 +1,5 @@
 // Migrated declarations: builtin_symbols.go, id_helpers.go, pending_dataflow.go, rebind_receiver_calls.go, receiver_builtin.go, resolve_factory_receiver.go, resolve_name.go.
 package calltarget
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -10,7 +9,6 @@ import (
 	"github.com/winezer0/parser/langmeta/builtin"
 	"strings"
 )
-
 func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
 		return false, nil
@@ -80,11 +78,9 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	}
 	return true, nil
 }
-
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.
 func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetypes.Edge, methodName string) string {
 	if r == nil || r.graph == nil || ctx == nil || call == nil || methodName == "" {
-
 		return ""
 	}
 	caller := ctx.nodeByID[call.From]
@@ -145,7 +141,6 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 	}
 	return ""
 }
-
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
 	language := edgeLanguage(e)
 	qualName := spec.pkgName + "." + receiverType + "." + methodName
@@ -206,7 +201,6 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	}
 	return true, nil
 }
-
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
 func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.Request) (bool, error) {
 	edge := request.Edge
@@ -264,7 +258,6 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.
 	}
 	return annotateCandidateEvidence(edge, candidates, "name_or_path", "resolve_imported_call_fallback", target.PkgName, methodName), nil
 }
-
 // RebindReceiverCalls reruns receiver-based call binding after graph enrichment passes complete.
 func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 	if r == nil || r.graph == nil {
@@ -319,7 +312,6 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 	}
 	return count, nil
 }
-
 // ResolvePendingDataflowFacts consumes compact parser facts without ever
 // inserting an Edge whose source is unresolved.
 func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
@@ -372,7 +364,6 @@ func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []base
 	}
 	return remaining, resolved, nil
 }
-
 func isCanonicalUnresolvedTarget(target string) bool {
 	return repoutils.IsUnresolvedTarget(target)
 }

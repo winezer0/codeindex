@@ -1,5 +1,4 @@
 package jsonrpc
-
 import (
 	"bytes"
 	"context"
@@ -9,27 +8,22 @@ import (
 	"io"
 	"strconv"
 	"strings"
-
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 var (
 	// ErrNilRegistry 表示 JSON-RPC server 缺少工具注册表。
 	ErrNilRegistry = errors.New("nil tool registry")
 	// ErrWriteResponse 表示响应写入失败。
 	ErrWriteResponse = errors.New("write response")
 )
-
 // Server 处理 MCP JSON-RPC 请求并调用工具注册表。
 type Server struct {
 	registry   *toolapi.Registry
 	serverInfo serverInfo
 }
-
 // Option 配置 JSON-RPC server 行为。
 type Option func(*Server)
-
 // WithServerInfo 设置 MCP serverInfo 元数据。
 //
 // 入参：
@@ -48,7 +42,6 @@ func WithServerInfo(name, version string) Option {
 		}
 	}
 }
-
 // NewServer 创建 MCP JSON-RPC server。
 //
 // 入参：
@@ -74,7 +67,6 @@ func NewServer(registry *toolapi.Registry, opts ...Option) (*Server, error) {
 	}
 	return server, nil
 }
-
 // ServeStdio 从输入读取 Content-Length 帧格式的 JSON-RPC 消息并向输出写回响应。
 //
 // 入参：
@@ -109,12 +101,10 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 		}
 	}
 }
-
 // handleMessage processes a raw JSON message which may be a single request or a batch array.
 func (s *Server) handleMessage(raw []byte) []byte {
 	return s.handleMessageContext(context.Background(), raw)
 }
-
 func (s *Server) handleMessageContext(ctx context.Context, raw []byte) []byte {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
@@ -130,12 +120,10 @@ func (s *Server) handleMessageContext(ctx context.Context, raw []byte) []byte {
 	}
 	return resp
 }
-
 // handleBatch processes a JSON-RPC batch request array.
 func (s *Server) handleBatch(raw []byte) []byte {
 	return s.handleBatchContext(context.Background(), raw)
 }
-
 func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 	var messages []json.RawMessage
 	if err := json.Unmarshal(raw, &messages); err != nil {
@@ -162,7 +150,6 @@ func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 	}
 	return data
 }
-
 // Handle 处理单条 JSON-RPC 消息。
 //
 // 入参：
@@ -174,7 +161,6 @@ func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 func (s *Server) Handle(raw []byte) ([]byte, bool) {
 	return s.HandleContext(context.Background(), raw)
 }
-
 // HandleContext processes one JSON-RPC message with the caller's context.
 func (s *Server) HandleContext(ctx context.Context, raw []byte) ([]byte, bool) {
 	var req request
@@ -190,11 +176,9 @@ func (s *Server) HandleContext(ctx context.Context, raw []byte) ([]byte, bool) {
 	}
 	return encodeResponse(s.handleRequestContext(ctx, req)), true
 }
-
 func (s *Server) handleRequest(req request) response {
 	return s.handleRequestContext(context.Background(), req)
 }
-
 func (s *Server) handleRequestContext(ctx context.Context, req request) response {
 	switch req.Method {
 	case "initialize":
@@ -209,18 +193,15 @@ func (s *Server) handleRequestContext(ctx context.Context, req request) response
 		return responseError(req.ID, codeMethodNotFound, "Method not found", req.Method)
 	}
 }
-
 func (s *Server) handleNotification(req request) {
 	switch req.Method {
 	case "notifications/initialized", "notifications/cancelled":
 	default:
 	}
 }
-
 func (s *Server) handleToolsCall(req request) response {
 	return s.handleToolsCallContext(context.Background(), req)
 }
-
 func (s *Server) handleToolsCallContext(ctx context.Context, req request) response {
 	var params toolsCallParams
 	if err := decodeParams(req.Params, &params); err != nil {
@@ -235,7 +216,6 @@ func (s *Server) handleToolsCallContext(ctx context.Context, req request) respon
 	}
 	return responseResult(req.ID, toolSuccessResult(result))
 }
-
 func (s *Server) initializeResult() initializeResult {
 	return initializeResult{
 		ProtocolVersion: protocolVersion,
@@ -248,7 +228,6 @@ func (s *Server) initializeResult() initializeResult {
 			"All bounded queries report scanned counts and truncation state.",
 	}
 }
-
 func validateRequest(req request) error {
 	if req.JSONRPC != "2.0" {
 		return errors.New("jsonrpc must be 2.0")
@@ -258,14 +237,12 @@ func validateRequest(req request) error {
 	}
 	return nil
 }
-
 func decodeParams(payload json.RawMessage, out any) error {
 	if len(bytes.TrimSpace(payload)) == 0 {
 		payload = []byte("{}")
 	}
 	return json.Unmarshal(payload, out)
 }
-
 func toolSuccessResult(result any) toolCallResult {
 	text, err := marshalToolText(result)
 	if err != nil {
@@ -273,20 +250,17 @@ func toolSuccessResult(result any) toolCallResult {
 	}
 	return toolTextResult(text, false)
 }
-
 func toolErrorResult(err error) toolCallResult {
 	result := toolTextResult(err.Error(), true)
 	result.StructuredContent = map[string]string{"code": toolscontract.ErrorCode(err), "message": err.Error()}
 	return result
 }
-
 func toolTextResult(text string, isError bool) toolCallResult {
 	return toolCallResult{
 		Content: []contentBlock{{Type: "text", Text: text}},
 		IsError: isError,
 	}
 }
-
 func marshalToolText(result any) (string, error) {
 	data, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
@@ -294,15 +268,12 @@ func marshalToolText(result any) (string, error) {
 	}
 	return string(data), nil
 }
-
 func responseResult(id json.RawMessage, result any) response {
 	return response{JSONRPC: "2.0", ID: id, Result: result}
 }
-
 func responseError(id json.RawMessage, code int, message string, data any) response {
 	return response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message, Data: data}}
 }
-
 func encodeResponse(resp response) []byte {
 	data, err := json.Marshal(resp)
 	if err != nil {
@@ -311,7 +282,6 @@ func encodeResponse(resp response) []byte {
 	}
 	return data
 }
-
 // writeFrame writes a JSON-RPC response using Content-Length header framing.
 func writeFrame(out io.Writer, data []byte) error {
 	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
@@ -323,17 +293,14 @@ func writeFrame(out io.Writer, data []byte) error {
 	}
 	return nil
 }
-
 // frameReader reads Content-Length framed messages from an io.Reader.
 type frameReader struct {
 	reader io.Reader
 	buf    bytes.Buffer
 }
-
 func newFrameReader(reader io.Reader) *frameReader {
 	return &frameReader{reader: reader}
 }
-
 // readFrame reads one Content-Length framed message.
 func (f *frameReader) readFrame() ([]byte, error) {
 	contentLength, err := f.readHeaders()
@@ -346,7 +313,6 @@ func (f *frameReader) readFrame() ([]byte, error) {
 	}
 	return body, nil
 }
-
 // readHeaders parses headers until empty line and returns Content-Length value.
 func (f *frameReader) readHeaders() (int, error) {
 	contentLength := -1
@@ -372,7 +338,6 @@ func (f *frameReader) readHeaders() (int, error) {
 	}
 	return contentLength, nil
 }
-
 // readLine reads a single line terminated by \r\n or \n.
 func (f *frameReader) readLine() (string, error) {
 	var line bytes.Buffer

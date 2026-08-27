@@ -1,14 +1,11 @@
 // Package contracts provides resolver-side contract enrichment.
 package contracts
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Semantic category constants extracted from EdgeArgOf edges.
 const (
 	SemanticCategoryResponseEncode = "response_encode"
@@ -18,7 +15,6 @@ const (
 	SemanticCategoryPathValue      = "path_value"
 	SemanticCategoryHeaderValue    = "header_value"
 )
-
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
 func EnrichFromDataflow(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	var count int
@@ -29,7 +25,6 @@ func EnrichFromDataflow(ctx context.Context, g graph_store.ContextGraphWriter) (
 	})
 	return count, err
 }
-
 func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) (int, error) {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
@@ -39,14 +34,12 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 	if err != nil {
 		return 0, err
 	}
-
 	type info struct {
 		respTypes []string
 		reqTypes  []string
 		queries   []string
 	}
 	bySymbol := map[string]*info{}
-
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeArgOf || e.Meta == nil {
 			continue
@@ -79,7 +72,6 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 			}
 		}
 	}
-
 	count := 0
 	for _, n := range nodes {
 		if n.Kind != basetypes.KindContract || n.Meta == nil {
@@ -112,7 +104,6 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 	}
 	return count, nil
 }
-
 func ownerID(localID string) string {
 	if idx := strings.Index(localID, "#local:"); idx > 0 {
 		return localID[:idx]

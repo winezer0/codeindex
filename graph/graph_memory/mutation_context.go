@@ -1,21 +1,17 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
-
 func mutationContext(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
 }
-
 func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -30,7 +26,6 @@ func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	g.edgeMutGen.Add(1)
 	return mutationContext(ctx)
 }
-
 func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -53,14 +48,12 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	g.addBatch(nodes, edges)
 	return mutationContext(ctx)
 }
-
 func (g *Graph) validateEdgesForWrite(edges []*basetypes.Edge) error {
 	if g.scopedMode() {
 		return graph_store.ValidateScopedPersistedEdges(edges)
 	}
 	return graph_store.ValidatePersistedEdges(edges)
 }
-
 func (g *Graph) validateEdgeEndpoints(batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if !g.scopedMode() {
 		for _, node := range batchNodes {
@@ -84,7 +77,6 @@ scoped:
 	}
 	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
 }
-
 func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -103,7 +95,6 @@ func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	g.addEdge(e)
 	return mutationContext(ctx)
 }
-
 func (g *Graph) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge, origin string) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return false, err
@@ -120,7 +111,6 @@ func (g *Graph) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	}
 	return changed, mutationContext(ctx)
 }
-
 func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -135,7 +125,6 @@ func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	g.edgeMutGen.Add(1)
 	return mutationContext(ctx)
 }
-
 func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -149,7 +138,6 @@ func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	g.reindexEdgeByKey(e, oldKey)
 	return mutationContext(ctx)
 }
-
 func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -171,7 +159,6 @@ func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	}
 	return nil
 }
-
 func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, err
@@ -187,7 +174,6 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	}
 	return changed, mutationContext(ctx)
 }
-
 func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return false, err
@@ -195,7 +181,6 @@ func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	removed := g.removeEdge(from, to, kind)
 	return removed, mutationContext(ctx)
 }
-
 // RemoveEdgesByKeyContext removes exact edge identities from the in-memory graph.
 func (g *Graph) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -214,7 +199,6 @@ func (g *Graph) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 	}
 	return removed, mutationContext(ctx)
 }
-
 func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
@@ -222,7 +206,6 @@ func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int
 	nodes, edges := g.evictFile(filePath)
 	return nodes, edges, mutationContext(ctx)
 }
-
 func (g *Graph) EvictRepoContext(ctx context.Context, repository scope.RepositoryScope) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err

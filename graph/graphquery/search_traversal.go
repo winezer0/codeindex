@@ -1,17 +1,13 @@
 package graphquery
-
 import (
 	"context"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type traversalState struct {
 	node  string
 	path  Path
 	depth int
 }
-
 func normalizePolicy(policy Policy) Policy {
 	if len(policy.AllowedKinds) == 0 && len(policy.AllowedFamilies) == 0 && policy.Profile != "" {
 		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
@@ -46,7 +42,6 @@ func normalizePolicy(policy Policy) Policy {
 	}
 	return policy
 }
-
 func (e *QueryEngine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	if policy.ReturnMode == ReturnTopPaths {
 		return e.enumerateForward(ctx, starts, targets, policy)
@@ -69,7 +64,6 @@ func (e *QueryEngine) forward(ctx context.Context, starts, targets []string, pol
 	}
 	return result
 }
-
 func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []string, policy Policy) QueryResult {
 	targetSet := stringSet(targets)
 	queue := initialStates([]string{start})
@@ -127,7 +121,6 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 	}
 	return result
 }
-
 func (e *QueryEngine) reverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
 	if policy.ReturnMode == ReturnTopPaths {
 		return e.enumerateReverse(ctx, sinks, sources, policy)
@@ -150,7 +143,6 @@ func (e *QueryEngine) reverse(ctx context.Context, sinks, sources []string, poli
 	}
 	return result
 }
-
 func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []string, policy Policy) QueryResult {
 	targetSet := stringSet(sources)
 	queue := initialStates([]string{sink})
@@ -209,7 +201,6 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 	}
 	return result
 }
-
 func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	if len(starts) == 0 || len(targets) == 0 {
 		return QueryResult{}
@@ -246,7 +237,6 @@ func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []strin
 	}
 	return result
 }
-
 func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target string, policy Policy) QueryResult {
 	left := e.forwardMap(ctx, []string{start}, policy)
 	right := e.reverseMap(ctx, []string{target}, policy)
@@ -281,7 +271,6 @@ func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target strin
 	}
 	return result
 }
-
 func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 	if mode == ReturnShortestPair {
 		if len(candidate.Edges) != len(current.Edges) {
@@ -291,7 +280,6 @@ func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 	}
 	return betterPath(candidate, current)
 }
-
 type traversalMap struct {
 	paths     map[string]Path
 	visited   int
@@ -299,15 +287,12 @@ type traversalMap struct {
 	stats     QueryStats
 	err       error
 }
-
 func (e *QueryEngine) forwardMap(ctx context.Context, starts []string, policy Policy) traversalMap {
 	return e.buildMap(ctx, starts, policy, false)
 }
-
 func (e *QueryEngine) reverseMap(ctx context.Context, targets []string, policy Policy) traversalMap {
 	return e.buildMap(ctx, targets, policy, true)
 }
-
 func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Policy, reverse bool) traversalMap {
 	result := traversalMap{paths: make(map[string]Path)}
 	queue := initialStates(roots)

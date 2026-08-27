@@ -1,5 +1,4 @@
 package qualitybaseline
-
 import (
 	"bytes"
 	"embed"
@@ -8,7 +7,6 @@ import (
 	"os"
 	"sort"
 )
-
 // OriginLabelDataset is a versioned, reviewable set of relation annotations.
 type OriginLabelDataset struct {
 	Version     int           `json:"version"`
@@ -17,10 +15,8 @@ type OriginLabelDataset struct {
 	DatasetType string        `json:"dataset_type,omitempty"`
 	Samples     []OriginLabel `json:"samples"`
 }
-
 //go:embed origin_labels.json
 var embeddedOriginLabelDataset embed.FS
-
 // LoadOriginLabelDataset parses and validates a JSON annotation set.
 func LoadOriginLabelDataset(data []byte) (OriginLabelDataset, error) {
 	var dataset OriginLabelDataset
@@ -34,7 +30,6 @@ func LoadOriginLabelDataset(data []byte) (OriginLabelDataset, error) {
 	}
 	return dataset, nil
 }
-
 // LoadOriginLabelDatasetFile loads a versioned annotation set from disk.
 func LoadOriginLabelDatasetFile(path string) (OriginLabelDataset, error) {
 	data, err := os.ReadFile(path)
@@ -43,7 +38,6 @@ func LoadOriginLabelDatasetFile(path string) (OriginLabelDataset, error) {
 	}
 	return LoadOriginLabelDataset(data)
 }
-
 // LoadEmbeddedOriginLabelDataset loads the repository's reviewed baseline.
 func LoadEmbeddedOriginLabelDataset() (OriginLabelDataset, error) {
 	data, err := embeddedOriginLabelDataset.ReadFile("origin_labels.json")
@@ -52,7 +46,6 @@ func LoadEmbeddedOriginLabelDataset() (OriginLabelDataset, error) {
 	}
 	return LoadOriginLabelDataset(data)
 }
-
 // EvaluateOriginLabelDataset validates and evaluates a complete annotation set.
 func EvaluateOriginLabelDataset(dataset OriginLabelDataset) (OriginCalibration, error) {
 	if err := ValidateOriginLabelDataset(dataset); err != nil {
@@ -60,7 +53,6 @@ func EvaluateOriginLabelDataset(dataset OriginLabelDataset) (OriginCalibration, 
 	}
 	return EvaluateOriginCalibration(dataset.Samples), nil
 }
-
 // ValidateOriginLabelDataset checks dataset identity, sample uniqueness, and Origin values.
 func ValidateOriginLabelDataset(dataset OriginLabelDataset) error {
 	if dataset.Version != 1 {
@@ -101,7 +93,6 @@ func ValidateOriginLabelDataset(dataset OriginLabelDataset) error {
 	}
 	return nil
 }
-
 // SortedSampleIDs returns deterministic sample identifiers for reporting.
 func (dataset OriginLabelDataset) SortedSampleIDs() []string {
 	ids := make([]string, 0, len(dataset.Samples))

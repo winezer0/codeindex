@@ -1,11 +1,8 @@
 package manifest
-
 import (
 	"sort"
-
 	"github.com/pelletier/go-toml/v2"
 )
-
 // ParseCargoToml parses the dependency sections of a Rust project's
 // Cargo.toml configuration file, converting each declared library package
 // into a Spec struct.
@@ -44,12 +41,13 @@ func ParseCargoToml(source []byte) []Spec {
 	specs = append(specs, cargoBlock(manifest.BuildDependencies, "build")...)
 	return specs
 }
-
 // cargoBlock parses a single Cargo.toml dependency block and converts it
 // into a unified Spec dependency list.
 // deps: mapping of package name to raw dependency config.
 // kind: dependency type identifier — empty string for production deps,
-//       "dev" / "build" for dev / build deps.
+//
+//	"dev" / "build" for dev / build deps.
+//
 // Supports two formats: bare version string, or inline table with a
 // version field. Git deps and local-path deps without a version are skipped;
 // only versioned library packages are kept.

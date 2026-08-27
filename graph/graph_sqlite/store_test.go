@@ -1,18 +1,14 @@
 package graph_sqlite_test
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/storetest"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestSQLiteStoreConformance(t *testing.T) {
 	storetest.RunConformance(t, func(t *testing.T) storetest.ConformanceStore {
 		dir := t.TempDir()
@@ -24,7 +20,6 @@ func TestSQLiteStoreConformance(t *testing.T) {
 		return s
 	})
 }
-
 // TestNodeResolutionClassificationRoundTrip verifies that structured classification persists independently of Meta.
 func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -33,7 +28,6 @@ func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic, BoundaryKind: basetypes.BoundaryNative, Meta: map[string]any{"classification_note": "preserved"}})
 	got := graph_testutil.Node(t, context.Background(), s, "external")
 	if got == nil || got.ModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.DeclarationOrigin != basetypes.DeclarationSynthetic || got.BoundaryKind != basetypes.BoundaryNative {
@@ -43,7 +37,6 @@ func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 		t.Fatalf("metadata = %#v", got.Meta)
 	}
 }
-
 func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 	dir := t.TempDir()
 	s, err := graph_sqlite.Open(filepath.Join(dir, "version.sqlite"))
@@ -51,7 +44,6 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
 	node := &basetypes.Node{
 		Kind: basetypes.KindModule, Name: "example.com/library", PkgName: "example.com/library",
 		Language: basetypes.LanguageGo, Version: "v1.2.3",
@@ -71,7 +63,6 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 		t.Fatalf("persisted node validation: %v", err)
 	}
 }
-
 // TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary verifies invalid source locations are not persisted.
 func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	dir := t.TempDir()
@@ -80,12 +71,10 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, FilePath: "."})
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "invalid-range", Kind: basetypes.KindFunction, Name: "Range", FilePath: "handler.go", StartLine: 8, EndLine: 3})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "invalid-range", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: -1})
-
 	node := graph_testutil.Node(t, context.Background(), s, "external")
 	if node == nil || node.FilePath != "" || node.StartLine != 0 {
 		t.Fatalf("normalized external node = %#v", node)
@@ -104,7 +93,6 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 		}
 	}
 }
-
 // TestShadowBatchWriterCommitsMultipleBatchesTogether verifies one transaction spans batches.
 func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 	dir := t.TempDir()
@@ -113,7 +101,6 @@ func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-
 	nodes := []*basetypes.Node{
 		{ID: "shadow-file", Kind: basetypes.KindFile, Name: "shadow.go", FilePath: "shadow.go"},
 		{ID: "shadow-fn", Kind: basetypes.KindFunction, Name: "run", FilePath: "shadow.go"},

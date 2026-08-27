@@ -1,18 +1,14 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 type summaryReaderOnly struct {
 	graph_store.ContextReader
 }
-
 func TestCallQueriesReportStableTruncation(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -38,7 +34,6 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 		})
 	}
 }
-
 func TestCallPathsReportScanBudget(t *testing.T) {
 	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{
 		Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1,
@@ -51,7 +46,6 @@ func TestCallPathsReportScanBudget(t *testing.T) {
 		t.Fatalf("result = %+v, want one-edge scan-budget truncation with source, target, and frontier nodes", result)
 	}
 }
-
 func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), testNodes(), testEdges())
@@ -79,7 +73,6 @@ func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	assertStringSlice(t, edgeStrings("", fast.Calls), edgeStrings("", fallback.Calls))
 	assertStringSlice(t, edgeStrings("", fast.DataFlows), edgeStrings("", fallback.DataFlows))
 }
-
 func assertSummaryBudgetState(t *testing.T, result toolscontract.FileSummaryResult) {
 	t.Helper()
 	if !result.Truncated || result.TruncationReason != truncationScanBudget ||

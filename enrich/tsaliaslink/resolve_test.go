@@ -1,23 +1,18 @@
 package tsaliaslink
-
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveRewritesAliasImportEdge(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "tsconfig.json", `{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}`)
 	writeTestFile(t, root, "src/lib/helper.ts", "export const helper = 1\n")
-
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/lib/helper.ts", Kind: basetypes.KindFile, FilePath: "src/lib/helper.ts"})
@@ -32,7 +27,6 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 		Kind:       basetypes.EdgeImports,
 		SourceFile: "src/main.ts",
 	})
-
 	count, err := Resolve(Input{Context: context.Background(), Graph: g, Cache: tsalias.New(), RootPath: root})
 	if err != nil {
 		t.Fatalf("resolve alias imports: %v", err)
@@ -45,7 +39,6 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 		t.Fatalf("edge target = %+v, want src/lib/helper.ts", edges)
 	}
 }
-
 func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 	tests := []struct {
 		name string
@@ -56,14 +49,12 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 		{name: "javascript", ext: ".js"},
 		{name: "jsx", ext: ".jsx"},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeTestFile(t, root, "tsconfig.json", `{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}`)
 			relPath := "src/lib/helper" + tt.ext
 			writeTestFile(t, root, relPath, "export const helper = 1\n")
-
 			g := graph_memory.New()
 			g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
 			g.AddNodeContext(context.Background(), &basetypes.Node{ID: relPath, Kind: basetypes.KindFile, FilePath: relPath})
@@ -82,7 +73,6 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 				Kind:       basetypes.EdgeImports,
 				SourceFile: "src/main.ts",
 			})
-
 			count, err := Resolve(Input{Context: context.Background(), Graph: g, Cache: tsalias.New(), RootPath: root})
 			if err != nil {
 				t.Fatalf("resolve alias imports: %v", err)
@@ -97,7 +87,6 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 		})
 	}
 }
-
 func writeTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

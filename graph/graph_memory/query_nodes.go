@@ -1,14 +1,11 @@
 package graph_memory
-
 import (
 	"context"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -19,7 +16,6 @@ func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	}
 	return result, nil
 }
-
 // QueryNodes implements the optional structured node-query capability. The
 // memory backend keeps the reference semantics; SQLite pushes the same filters
 // into SQL to avoid materializing the full graph.
@@ -48,7 +44,6 @@ func (g *Graph) queryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	})
 	return paginateNodes(matched, query.Offset, query.Limit)
 }
-
 func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 	if node == nil {
 		return false
@@ -85,7 +80,6 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 	}
 	return true
 }
-
 func matchesString(value string, allowed []string) bool {
 	if len(allowed) == 0 {
 		return true
@@ -98,7 +92,6 @@ func matchesString(value string, allowed []string) bool {
 	}
 	return false
 }
-
 func paginateNodes(nodes []*basetypes.Node, offset, limit int) []*basetypes.Node {
 	if offset < 0 {
 		offset = 0

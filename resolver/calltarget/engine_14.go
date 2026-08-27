@@ -1,6 +1,5 @@
 // Migrated declarations: callsite_index.go, id_helpers.go, lookup_indexes.go, low_value_calls.go, method_set.go, orphan_cleanup.go, receiver_matching.go, receiver_scope.go, resolve.go, resolve_alias.go, resolve_argof.go, resolve_factory_receiver.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolve_reexports.go, resolver.go, synthetic_meta.go, synthetic_unresolved.go, type_relations.go.
 package calltarget
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -12,7 +11,6 @@ import (
 	"sync"
 	"time"
 )
-
 // memberExpressionBase extracts the base object name from a member expression.
 func memberExpressionBase(name string) string {
 	name = strings.TrimPrefix(name, "*.")
@@ -22,7 +20,6 @@ func memberExpressionBase(name string) string {
 	}
 	return simpleTypeName(name[:idx])
 }
-
 func moduleFileMatchesImport(candidatePath, importPath string) bool {
 	candidatePath = strings.TrimPrefix(canonicalGraphPath(candidatePath), "./")
 	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
@@ -32,7 +29,6 @@ func moduleFileMatchesImport(candidatePath, importPath string) bool {
 	withoutExt := strings.TrimSuffix(candidatePath, path.Ext(candidatePath))
 	return withoutExt == importPath
 }
-
 // firstCallable returns the first callable node satisfying the condition.
 func firstCallable(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	for _, candidate := range candidates {
@@ -42,7 +38,6 @@ func firstCallable(candidates []*basetypes.Node, matches func(*basetypes.Node) b
 	}
 	return nil
 }
-
 // firstCandidate returns the first candidate node satisfying the condition.
 func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	for _, candidate := range candidates {
@@ -52,7 +47,6 @@ func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) 
 	}
 	return nil
 }
-
 // TakeCallFilterStats returns and clears resolver-side filtering statistics.
 func (r *Resolver) TakeCallFilterStats() callfilter.Stats {
 	if r == nil {
@@ -62,7 +56,6 @@ func (r *Resolver) TakeCallFilterStats() callfilter.Stats {
 	r.filterStats = callfilter.Stats{}
 	return stats
 }
-
 func syntheticNodeMeta(extra map[string]any) map[string]any {
 	meta := map[string]any{
 		basetypes.MetaSynthetic: true,
@@ -72,7 +65,6 @@ func syntheticNodeMeta(extra map[string]any) map[string]any {
 	}
 	return meta
 }
-
 func syntheticEligibleEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
 	case basetypes.EdgeReads, basetypes.EdgeArgOf, basetypes.EdgeAnnotated,
@@ -82,7 +74,6 @@ func syntheticEligibleEdge(kind basetypes.EdgeKind) bool {
 		return false
 	}
 }
-
 func syntheticTypeRelationNodeKind(edgeKind basetypes.EdgeKind, targetKind basetypes.NodeKind) basetypes.NodeKind {
 	if targetKind != "" {
 		return targetKind
@@ -92,7 +83,6 @@ func syntheticTypeRelationNodeKind(edgeKind basetypes.EdgeKind, targetKind baset
 	}
 	return basetypes.KindType
 }
-
 func typeNameFromNode(node *basetypes.Node) string {
 	if node == nil {
 		return ""
@@ -102,7 +92,6 @@ func typeNameFromNode(node *basetypes.Node) string {
 	}
 	return simpleTypeName(node.Name)
 }
-
 type unresolvedCallsiteKey struct {
 	from     string
 	file     string
@@ -111,7 +100,6 @@ type unresolvedCallsiteKey struct {
 	receiver string
 	argCount string
 }
-
 // callsiteCalls returns calls emitted at the same location as edge.
 func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edge {
 	if ctx == nil || edge == nil {
@@ -120,7 +108,6 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
 	return ctx.callsBySite[key]
 }
-
 func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
 	if ctx == nil || method == nil {
 		return nil
@@ -129,7 +116,6 @@ func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetype
 		return sameMethodSetNamespace(method, candidate)
 	})
 }
-
 func appendUniqueMethodSetRelation(relations []methodSetRelation, relation methodSetRelation) []methodSetRelation {
 	for _, existing := range relations {
 		if existing == relation {
@@ -138,7 +124,6 @@ func appendUniqueMethodSetRelation(relations []methodSetRelation, relation metho
 	}
 	return append(relations, relation)
 }
-
 // edgeReceiverType returns the normalized receiver type evidence on an edge.
 func edgeReceiverType(e *basetypes.Edge) string {
 	if e == nil || e.Meta == nil {
@@ -147,7 +132,6 @@ func edgeReceiverType(e *basetypes.Edge) string {
 	receiverType, _ := e.Meta[basetypes.MetaReceiverType].(string)
 	return simpleTypeName(receiverType)
 }
-
 // receiverMatchedCandidate returns a candidate only when its evidence is strong.
 func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) *basetypes.Node {
 	candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, edge)
@@ -156,7 +140,6 @@ func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node
 	}
 	return candidate
 }
-
 // receiverTypePackageMismatch rejects a candidate outside an explicit package.
 func receiverTypePackageMismatch(receiverType string, candidate *basetypes.Node) bool {
 	qualifier := qualifiedReceiverPackage(receiverType)
@@ -165,7 +148,6 @@ func receiverTypePackageMismatch(receiverType string, candidate *basetypes.Node)
 	}
 	return candidate.PkgName != qualifier && !strings.HasSuffix(candidate.PkgName, "."+qualifier)
 }
-
 // uniqueCallableCandidate returns the candidate when the match result is unique; does not resolve on ambiguity.
 func uniqueCallableCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	matched := callableCandidates(candidates, matches)
@@ -174,7 +156,6 @@ func uniqueCallableCandidate(candidates []*basetypes.Node, matches func(*basetyp
 	}
 	return matched[0]
 }
-
 func uniqueTypeCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
 	if targetFile == nil || targetFile.FilePath == "" {
 		return nil
@@ -183,7 +164,6 @@ func uniqueTypeCandidateInFile(candidates []*basetypes.Node, targetFile *basetyp
 		return canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(targetFile.FilePath)
 	})
 }
-
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
 func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) (bool, error) {
 	candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, targetName)
@@ -192,7 +172,6 @@ func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge
 	}
 	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
 }
-
 // resolveValueFlowFromType resolves constructor-style dataflow sources to concrete type nodes.
 func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.Edge, typeName string) bool {
 	candidate := valueFlowTypeCandidate(ctx, e, typeName)
@@ -201,7 +180,6 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	}
 	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, basetypes.OriginASTResolved)
 }
-
 // edgeReceiverName reads the receiver variable name from a member call.
 func edgeReceiverName(e *basetypes.Edge) string {
 	if e == nil || e.Meta == nil {
@@ -210,7 +188,6 @@ func edgeReceiverName(e *basetypes.Edge) string {
 	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
 	return strings.TrimSpace(receiver)
 }
-
 // edgeHasBoolMeta checks whether the edge metadata boolean flag is true.
 func edgeHasBoolMeta(edge *basetypes.Edge, key string) bool {
 	if edge == nil || edge.Meta == nil {
@@ -219,7 +196,6 @@ func edgeHasBoolMeta(edge *basetypes.Edge, key string) bool {
 	value, _ := edge.Meta[key].(bool)
 	return value
 }
-
 type Resolver struct {
 	graph               graph_store.ContextGraphWriter
 	workspaceMembership WorkspaceMembership
@@ -228,7 +204,6 @@ type Resolver struct {
 	filterStats         callfilter.Stats
 	resolveMu           sync.Mutex
 }
-
 // SetCallFilter installs the exact-match low-value call filter used by resolver passes.
 func (r *Resolver) SetCallFilter(filter *callfilter.Filter) {
 	if r == nil {
@@ -237,7 +212,6 @@ func (r *Resolver) SetCallFilter(filter *callfilter.Filter) {
 	r.callFilter = filter
 	r.callFilterErr = nil
 }
-
 // MeasureResolutionMetrics summarizes the final persisted call-edge state.
 func MeasureResolutionMetrics(ctx context.Context, graph graph_store.ContextReader, duration time.Duration) (ResolutionMetrics, error) {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
@@ -246,7 +220,6 @@ func MeasureResolutionMetrics(ctx context.Context, graph graph_store.ContextRead
 	}
 	return SummarizeResolutionMetrics(edges, duration), nil
 }
-
 func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)
@@ -255,7 +228,6 @@ func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 	edge.Origin = basetypes.OriginSpeculative
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
-
 func parseModulePath(target string) string {
 	toNode := basetypes.ParseToNode(target)
 	if toNode.NodeKind == basetypes.KindModule && toNode.PkgName != "" {
@@ -263,7 +235,6 @@ func parseModulePath(target string) string {
 	}
 	return ""
 }
-
 func lastPathComp(path string) string {
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 {
@@ -271,7 +242,6 @@ func lastPathComp(path string) string {
 	}
 	return parts[len(parts)-1]
 }
-
 func extractModulePath(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
@@ -279,7 +249,6 @@ func extractModulePath(id string) string {
 	}
 	return parseModulePath(id)
 }
-
 func (ctx *ResolverContext) isFilteredCall(edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
 		return false
@@ -287,7 +256,6 @@ func (ctx *ResolverContext) isFilteredCall(edge *basetypes.Edge) bool {
 	_, ok := ctx.filteredKeys[basetypes.EdgeKeyOf(edge)]
 	return ok
 }
-
 func embeddedPointer(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -295,7 +263,6 @@ func embeddedPointer(edge *basetypes.Edge) bool {
 	pointer, _ := edge.Meta[basetypes.MetaEmbeddedPointer].(bool)
 	return pointer
 }
-
 func methodReceiverAllowed(method *basetypes.Node, pointer bool) bool {
 	if method == nil || method.Meta == nil {
 		return true
@@ -303,7 +270,6 @@ func methodReceiverAllowed(method *basetypes.Node, pointer bool) bool {
 	receiverPointer, _ := method.Meta[basetypes.MetaRecvIsPtr].(bool)
 	return !receiverPointer || pointer
 }
-
 func orphanSyntheticNode(node *basetypes.Node) bool {
 	if node == nil || node.Meta == nil {
 		return false
@@ -311,7 +277,6 @@ func orphanSyntheticNode(node *basetypes.Node) bool {
 	synthetic, _ := node.Meta[basetypes.MetaSynthetic].(bool)
 	return synthetic
 }
-
 // resolverNodeKey returns a stable ordering key for resolver candidates.
 func resolverNodeKey(node *basetypes.Node) string {
 	if node == nil {
@@ -319,7 +284,6 @@ func resolverNodeKey(node *basetypes.Node) string {
 	}
 	return node.ID + "\x00" + string(node.Kind) + "\x00" + canonicalGraphPath(node.FilePath)
 }
-
 func uniqueTypeCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	matched := typeCandidatesMatching(candidates, matches)
 	if len(matched) != 1 {
@@ -327,7 +291,6 @@ func uniqueTypeCandidate(candidates []*basetypes.Node, matches func(*basetypes.N
 	}
 	return matched[0]
 }
-
 // sameCallsite checks whether two edges originate from the same source callsite.
 func sameCallsite(left, right *basetypes.Edge) bool {
 	if left == nil || right == nil {
@@ -335,7 +298,6 @@ func sameCallsite(left, right *basetypes.Edge) bool {
 	}
 	return canonicalGraphPath(left.SourceFile) == canonicalGraphPath(right.SourceFile) && left.Line == right.Line
 }
-
 func copyEdgeResolution(target, source *basetypes.Edge) {
 	target.TargetModuleClass = source.TargetModuleClass
 	target.ResolutionState = source.ResolutionState
@@ -343,7 +305,6 @@ func copyEdgeResolution(target, source *basetypes.Edge) {
 	target.ResolutionEvidence = source.ResolutionEvidence
 	target.BoundaryKind = source.BoundaryKind
 }
-
 // isPriorReturnsTo identifies a return binding that predates the method call.
 func isPriorReturnsTo(edge *basetypes.Edge, call *basetypes.Edge) bool {
 	if edge == nil || call == nil || edge.Kind != basetypes.EdgeReturnsTo {
@@ -351,7 +312,6 @@ func isPriorReturnsTo(edge *basetypes.Edge, call *basetypes.Edge) bool {
 	}
 	return edge.Line <= call.Line || call.Line <= 0
 }
-
 // isValueNodeCandidate checks whether the node can serve as an expression value source.
 func isValueNodeCandidate(node *basetypes.Node) bool {
 	if node == nil {
@@ -359,7 +319,6 @@ func isValueNodeCandidate(node *basetypes.Node) bool {
 	}
 	return node.Kind == basetypes.KindLocal || node.Kind == basetypes.KindParam || node.Kind == basetypes.KindField
 }
-
 // unresolvedSymbolName preserves member expressions; otherwise returns the simple name.
 func unresolvedSymbolName(name string) string {
 	if strings.Contains(name, ".") {
@@ -367,7 +326,6 @@ func unresolvedSymbolName(name string) string {
 	}
 	return simpleTypeName(name)
 }
-
 func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, request resolution.Request, imported importedSymbol) bool {
 	candidate := findReExportedCandidate(ctx, request.Edge, imported, make(map[string]struct{}))
 	if candidate.node == nil {
@@ -375,5 +333,4 @@ func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, request resolut
 	}
 	return resolveAliasCandidate(ctx, request.Edge, candidate.node)
 }
-
 var _ = sync.WaitGroup{}

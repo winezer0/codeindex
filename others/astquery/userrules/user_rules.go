@@ -1,15 +1,12 @@
 // Package userrules loads user-defined TOML rules into detector registries。
 package userrules
-
 import (
 	"fmt"
 	"os"
 	"strings"
-
 	"github.com/pelletier/go-toml/v2"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
-
 // [[rule]]
 // name        = "feature-flag-register"
 // description = "calls to flags.Register"
@@ -21,7 +18,6 @@ import (
 type userRuleFile struct {
 	Rule []userRule `toml:"rule"`
 }
-
 type userRule struct {
 	Name        string `toml:"name"`
 	Description string `toml:"description"`
@@ -33,12 +29,10 @@ type userRule struct {
 	// S-expression. A capture named `match` anchors the row.
 	Query map[string]string `toml:"query"`
 }
-
 // LoadUserRulesData parses TOML rules and registers them in the default registry。
 func LoadUserRulesData(data []byte) (int, error) {
 	return LoadUserRulesDataInto(data, detector.DefaultRegistry)
 }
-
 // LoadUserRulesDataInto parses TOML rules into the supplied registry.
 // LoadUserRulesDataInto parses TOML rules and registers them in registry。
 func LoadUserRulesDataInto(data []byte, registry *detector.Registry) (int, error) {
@@ -62,12 +56,10 @@ func LoadUserRulesDataInto(data []byte, registry *detector.Registry) (int, error
 	}
 	return n, nil
 }
-
 // LoadUserRulesFile reads a TOML rule file into the default registry。
 func LoadUserRulesFile(path string) (int, error) {
 	return LoadUserRulesFileInto(path, detector.DefaultRegistry)
 }
-
 // LoadUserRulesFileInto reads a TOML file into the supplied registry.
 // LoadUserRulesFileInto reads a TOML rule file into registry。
 func LoadUserRulesFileInto(path string, registry *detector.Registry) (int, error) {
@@ -77,7 +69,6 @@ func LoadUserRulesFileInto(path string, registry *detector.Registry) (int, error
 	}
 	return LoadUserRulesDataInto(data, registry)
 }
-
 func (r userRule) toDetector() (*detector.Detector, error) {
 	name := strings.TrimSpace(r.Name)
 	if name == "" {

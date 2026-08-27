@@ -1,24 +1,19 @@
 package graphquery
-
 import (
 	"context"
 	"sort"
 	"strconv"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // QueryCandidateBranchMeta marks a transient candidate edge materialized only
 // for one query; it is never persisted.
 const QueryCandidateBranchMeta = basetypes.MetaQueryCandidateBranch
-
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
 	contextReader graph_store.ContextQueryReader
 	projectors    []ContextProjector
 }
-
 // newContextGraphView creates a query view over the minimal context-only
 // graph reader contract.
 func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *GraphView {
@@ -27,7 +22,6 @@ func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...Co
 	}
 	return &GraphView{contextReader: reader, projectors: projectors}
 }
-
 // OutgoingContext returns outgoing edges and preserves backend query errors.
 func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if v == nil || v.contextReader == nil {
@@ -53,7 +47,6 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	}
 	return uniqueEdges(filterEdges(edges, policy)), nil
 }
-
 // expandPotentialEdges materializes candidate targets only in the query view.
 // The persisted unresolved edge remains untouched; each clone is explicitly
 // marked so path results remain potential rather than confirmed.
@@ -94,7 +87,6 @@ func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryRe
 	}
 	return out, nil
 }
-
 func containsResolutionState(states []ResolutionState, wanted ResolutionState) bool {
 	for _, state := range states {
 		if state == wanted {
@@ -103,7 +95,6 @@ func containsResolutionState(states []ResolutionState, wanted ResolutionState) b
 	}
 	return false
 }
-
 func cloneQueryMeta(meta map[string]any) map[string]any {
 	if len(meta) == 0 {
 		return make(map[string]any)
@@ -114,7 +105,6 @@ func cloneQueryMeta(meta map[string]any) map[string]any {
 	}
 	return clone
 }
-
 // IncomingContext returns incoming edges and preserves backend query errors.
 func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if v == nil || v.contextReader == nil {
@@ -141,12 +131,10 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	}
 	return uniqueEdges(edges), nil
 }
-
 type incomingCandidateProjection struct {
 	edge *basetypes.Edge
 	id   string
 }
-
 func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, error) {
 	if reader == nil || nodeID == "" || !candidateExpansionEnabled(policy) {
 		return edges, nil
@@ -200,42 +188,35 @@ func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.Contex
 	}
 	return edges, nil
 }
-
 func normalizeDynamicPolicy(policy Policy) Policy {
 	return policy
 }
-
 func candidateExpansionEnabled(policy Policy) bool {
 	if !policy.IncludeDynamicCandidates {
 		return false
 	}
 	return len(policy.Confidence.States) == 0 || containsResolutionState(policy.Confidence.States, StateCandidate)
 }
-
 // OutgoingEvidenceContext returns persisted and enabled projected edges before
 // policy filtering so bounded callers can explain rejected relations.
 func (v *GraphView) OutgoingEvidenceContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	return v.evidenceContext(ctx, nodeID, policy, false)
 }
-
 // IncomingEvidenceContext returns persisted and enabled projected edges before
 // policy filtering so bounded callers can explain rejected relations.
 func (v *GraphView) IncomingEvidenceContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	return v.evidenceContext(ctx, nodeID, policy, true)
 }
-
 // OutgoingEvidenceContextBatch returns raw and projected outgoing evidence for
 // a frontier in one backend adjacency query.
 func (v *GraphView) OutgoingEvidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
 	return v.evidenceContextBatch(ctx, nodeIDs, policy, false)
 }
-
 // IncomingEvidenceContextBatch returns raw and projected incoming evidence for
 // a frontier in one backend adjacency query.
 func (v *GraphView) IncomingEvidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
 	return v.evidenceContextBatch(ctx, nodeIDs, policy, true)
 }
-
 func (v *GraphView) evidenceContext(ctx context.Context, nodeID string, policy Policy, reverse bool) ([]*basetypes.Edge, error) {
 	all, err := v.evidenceContextBatch(ctx, []string{nodeID}, policy, reverse)
 	if err != nil {
@@ -243,7 +224,6 @@ func (v *GraphView) evidenceContext(ctx context.Context, nodeID string, policy P
 	}
 	return all[nodeID], nil
 }
-
 func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy, reverse bool) (map[string][]*basetypes.Edge, error) {
 	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if v == nil || v.contextReader == nil || len(nodeIDs) == 0 {
@@ -295,7 +275,6 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 	}
 	return result, nil
 }
-
 func projectionsEnabled(policy Policy) bool {
 	if policy.IncludeRoutes || policy.IncludeDispatch || policy.Profile != "" {
 		return true
@@ -307,7 +286,6 @@ func projectionsEnabled(policy Policy) bool {
 	}
 	return false
 }
-
 func (v *GraphView) flowEdgesContext(ctx context.Context, nodeID string, policy Policy, incoming bool) ([]*basetypes.Edge, error) {
 	var primary []*basetypes.Edge
 	var err error
@@ -330,7 +308,6 @@ func (v *GraphView) flowEdgesContext(ctx context.Context, nodeID string, policy 
 	}
 	return normalizedProfileEdges(policy.Profile, primary, opposite), nil
 }
-
 func normalizedProfileEdges(profile basetypes.FlowProfile, primary, opposite []*basetypes.Edge) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(primary)+len(opposite))
 	for _, edge := range primary {
@@ -348,29 +325,24 @@ func normalizedProfileEdges(profile basetypes.FlowProfile, primary, opposite []*
 	}
 	return out
 }
-
 func projectorOutgoing(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	return projector.OutgoingContext(ctx, nodeID, policy)
 }
-
 func projectorIncoming(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	return projector.IncomingContext(ctx, nodeID, policy)
 }
-
 func (v *GraphView) outgoingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if v.contextReader != nil {
 		return v.contextReader.GetOutEdgesContext(ctx, nodeID)
 	}
 	return nil, nil
 }
-
 func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if v.contextReader != nil {
 		return v.contextReader.GetInEdgesContext(ctx, nodeID)
 	}
 	return nil, nil
 }
-
 // ContextReader returns the context-aware query source.
 func (v *GraphView) ContextReader() graph_store.ContextQueryReader {
 	if v == nil {
@@ -378,11 +350,9 @@ func (v *GraphView) ContextReader() graph_store.ContextQueryReader {
 	}
 	return v.contextReader
 }
-
 func filterEdges(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
 	return FilterEdges(edges, filterOptions(policy))
 }
-
 func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 	seen := make(map[string]int, len(edges))
 	out := make([]*basetypes.Edge, 0, len(edges))
@@ -408,11 +378,9 @@ func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 	})
 	return out
 }
-
 func projectionEvidence(edge *basetypes.Edge) bool {
 	return edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaDerivedFrom] != nil
 }
-
 func edgeEvidenceKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""

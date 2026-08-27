@@ -1,14 +1,10 @@
 package graph_sqlite
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.ContextNodeFanAggregator = (*Store)(nil)
-
 func fanEdgeKindArgs(kinds []basetypes.EdgeKind) []any {
 	seen := make(map[basetypes.EdgeKind]struct{}, len(kinds))
 	args := make([]any, 0, len(kinds))
@@ -24,7 +20,6 @@ func fanEdgeKindArgs(kinds []basetypes.EdgeKind) []any {
 	}
 	return args
 }
-
 // NodeFanCounts 批量返回指定节点在目标边集合中的 fan-in 与 fan-out。
 func (s *Store) NodeFanCountsContext(
 	ctx context.Context,

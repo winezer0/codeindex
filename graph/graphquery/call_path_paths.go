@@ -1,11 +1,8 @@
 package graphquery
-
 import (
 	"sort"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func enumerateShortestPaths(sourceID, targetID string, best int, forward, reverse map[string]int, forwardParents, reverseNext map[string][]*basetypes.Edge, maxPaths int) []CallPath {
 	if best == 0 {
 		return []CallPath{{Nodes: []string{sourceID}}}
@@ -49,7 +46,6 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 			break
 		}
 	}
-
 	paths := make([]CallPath, 0, maxPaths)
 	for _, base := range left {
 		var buildRight func(string, []string, []*basetypes.Edge)
@@ -75,7 +71,6 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 	}
 	return paths
 }
-
 func relationContexts(edges []*basetypes.Edge) []RelationContext {
 	if len(edges) == 0 {
 		return nil
@@ -86,7 +81,6 @@ func relationContexts(edges []*basetypes.Edge) []RelationContext {
 	}
 	return contexts
 }
-
 func shortestPrefix(forward, reverse map[string]int, id string, best int) bool {
 	left, ok := forward[id]
 	if !ok || left > best {
@@ -97,7 +91,6 @@ func shortestPrefix(forward, reverse map[string]int, id string, best int) bool {
 	}
 	return id != "" && left <= best
 }
-
 func shortestSuffix(forward, reverse map[string]int, id string, best int) bool {
 	right, ok := reverse[id]
 	if !ok || right > best {
@@ -108,19 +101,16 @@ func shortestSuffix(forward, reverse map[string]int, id string, best int) bool {
 	}
 	return id != "" && right <= best
 }
-
 func reverseStrings(values []string) {
 	for i, j := 0, len(values)-1; i < j; i, j = i+1, j-1 {
 		values[i], values[j] = values[j], values[i]
 	}
 }
-
 func reverseEdges(values []*basetypes.Edge) {
 	for i, j := 0, len(values)-1; i < j; i, j = i+1, j-1 {
 		values[i], values[j] = values[j], values[i]
 	}
 }
-
 func appendCallPathUnique(items []string, value string) []string {
 	for _, item := range items {
 		if item == value {
@@ -129,7 +119,6 @@ func appendCallPathUnique(items []string, value string) []string {
 	}
 	return append(items, value)
 }
-
 func intPointer(value int) *int {
 	return &value
 }

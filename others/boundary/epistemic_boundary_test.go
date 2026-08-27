@@ -1,15 +1,12 @@
 package boundary
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestBoundaryQueriesRejectNilContext(t *testing.T) {
 	g := boundaryGraph()
 	if _, err := CalleeBoundaries(nil, g, []string{"A"}, 1); !errors.Is(err, graph_store.ErrNilContext) {
@@ -19,7 +16,6 @@ func TestBoundaryQueriesRejectNilContext(t *testing.T) {
 		t.Fatalf("CallerBoundaries(nil) error = %v, want ErrNilContext", err)
 	}
 }
-
 func mustCalleeBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
 	t.Helper()
 	got, err := CalleeBoundaries(context.Background(), g, ids, depth)
@@ -28,7 +24,6 @@ func mustCalleeBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, dep
 	}
 	return got
 }
-
 func mustCallerBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
 	t.Helper()
 	got, err := CallerBoundaries(context.Background(), g, ids, depth)
@@ -37,7 +32,6 @@ func mustCallerBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, dep
 	}
 	return got
 }
-
 func boundaryGraph() *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range []string{"A", "B", "C"} {
@@ -51,7 +45,6 @@ func boundaryGraph() *graph_memory.Graph {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginASTResolved})
 	return g
 }
-
 func TestCalleeBoundaries(t *testing.T) {
 	g := boundaryGraph()
 	bs := mustCalleeBoundaries(t, g, []string{"B", "C"}, 0)
@@ -72,7 +65,6 @@ func TestCalleeBoundaries(t *testing.T) {
 		t.Errorf("expected stub boundary for stdlib call, got %+v", byReason)
 	}
 }
-
 func TestCallerBoundaries(t *testing.T) {
 	g := boundaryGraph()
 	bs := mustCallerBoundaries(t, g, []string{"A"}, 0)
@@ -88,7 +80,6 @@ func TestCallerBoundaries(t *testing.T) {
 		t.Errorf("expected no boundary for non-implementing node, got %+v", got)
 	}
 }
-
 func TestLowerBoundCaveat(t *testing.T) {
 	cases := []struct {
 		name string
@@ -110,7 +101,6 @@ func TestLowerBoundCaveat(t *testing.T) {
 		})
 	}
 }
-
 func TestClassifyDroppedTarget(t *testing.T) {
 	cases := []struct {
 		target      string

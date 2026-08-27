@@ -1,10 +1,8 @@
 package contracts
-
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // matchEdge constructs a contract matching relationship edge.
 func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *basetypes.Edge {
 	from := contractmodel.ContractNodeID(consumer)

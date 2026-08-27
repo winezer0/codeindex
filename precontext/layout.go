@@ -1,16 +1,13 @@
 package precontext
-
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext/repoindex"
 )
-
 // Layout represents the context collection after Phase0 completes repo layout discovery on the index root.
 type Layout struct {
 	RootPath    string
@@ -19,12 +16,10 @@ type Layout struct {
 	Repos       []*Context
 	Errors      []error
 }
-
 // ScanLayout first discovers the repo layout, then builds the complete parser pre-context for each repo.
 func ScanLayout(input ScanInput) *Layout {
 	return ScanLayoutContext(context.Background(), input)
 }
-
 // ScanLayoutContext discovers repository layout and builds pre-contexts with cancellation checks.
 func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 	scanCtx = normalizeScanContext(scanCtx)
@@ -37,13 +32,11 @@ func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 		layout.Errors = append(layout.Errors, err)
 		return layout
 	}
-
 	detected, err := repoindex.DetectLayout(scanCtx, root)
 	if err != nil {
 		layout.Errors = append(layout.Errors, err)
 		return layout
 	}
-
 	layout.IsWorkspace = detected.IsWorkspace
 	layout.Repos = make([]*Context, 0, len(detected.Repos))
 	spec := excludes.DefaultPolicySpec()
@@ -64,7 +57,6 @@ func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 		if layout.WorkspaceID == "" {
 			layout.WorkspaceID = repoInfo.WorkspaceID
 		}
-
 		nestedRoots := nestedRelRootsForRepo(repoInfo.RootPath, detected.Repos)
 		policy, policyErr := spec.Build(repoInfo.RootPath, nestedRoots)
 		scanInput := ScanInput{
@@ -90,7 +82,6 @@ func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 	}
 	return layout
 }
-
 func nestedRelRootsForRepo(parentRoot string, repos []repoindex.RepoInfo) []string {
 	if parentRoot == "" {
 		return nil
@@ -105,7 +96,6 @@ func nestedRelRootsForRepo(parentRoot string, repos []repoindex.RepoInfo) []stri
 	sort.Strings(out)
 	return out
 }
-
 func nestedRelRootPath(parentRoot, childRoot string) (string, bool) {
 	rel, err := filepath.Rel(parentRoot, childRoot)
 	upPrefix := ".." + string(filepath.Separator)

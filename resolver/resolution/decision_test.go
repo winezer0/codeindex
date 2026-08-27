@@ -1,12 +1,9 @@
 package resolution
-
 import (
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestCandidateDecisionAppliesStableEvidence verifies deterministic callable candidate persistence.
 func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 	first := callableNode("a")
@@ -35,7 +32,6 @@ func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 		t.Fatalf("repeated apply changed edge: %#v", repeated)
 	}
 }
-
 // TestResolvedDecisionClearsCandidates verifies exact decisions replace candidate state atomically.
 func TestResolvedDecisionClearsCandidates(t *testing.T) {
 	edge := callEdge()
@@ -59,7 +55,6 @@ func TestResolvedDecisionClearsCandidates(t *testing.T) {
 		}
 	}
 }
-
 // TestRefineCandidateSet verifies monotonic set transitions and explicit expansion.
 func TestRefineCandidateSet(t *testing.T) {
 	first := Candidate{Node: callableNode("first")}
@@ -88,7 +83,6 @@ func TestRefineCandidateSet(t *testing.T) {
 		})
 	}
 }
-
 // TestCandidateDecisionPreservesResolvedAndConflictingEvidence verifies monotonic edge boundaries.
 func TestCandidateDecisionPreservesResolvedAndConflictingEvidence(t *testing.T) {
 	resolved := callEdge()
@@ -98,7 +92,6 @@ func TestCandidateDecisionPreservesResolvedAndConflictingEvidence(t *testing.T) 
 	if result := weak.Apply(resolved); result.Changed || resolved.To != "resolved" {
 		t.Fatalf("resolved edge was downgraded: %#v, result = %#v", resolved, result)
 	}
-
 	edge := callEdge()
 	CandidateDecision([]Candidate{{Node: callableNode("first")}}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "first").Apply(edge)
 	beforeIDs := ExistingCandidateIDs(edge)
@@ -112,7 +105,6 @@ func TestCandidateDecisionPreservesResolvedAndConflictingEvidence(t *testing.T) 
 		t.Fatalf("conflict metadata = %#v", edge.Meta)
 	}
 }
-
 // TestTruncatedCandidateDecisionClearsStaleProjection verifies bounded decisions are idempotent.
 func TestTruncatedCandidateDecisionClearsStaleProjection(t *testing.T) {
 	edge := callEdge()
@@ -129,15 +121,12 @@ func TestTruncatedCandidateDecisionClearsStaleProjection(t *testing.T) {
 		t.Fatalf("repeated truncated apply changed edge: %#v", repeated)
 	}
 }
-
 func callableNode(id string) *basetypes.Node {
 	return &basetypes.Node{ID: id, Kind: basetypes.KindFunction}
 }
-
 func callEdge() *basetypes.Edge {
 	return &basetypes.Edge{Kind: basetypes.EdgeCalls, To: "unresolved", ResolutionState: basetypes.ResolutionUnresolved}
 }
-
 func candidateIDs(candidates []Candidate) []string {
 	if len(candidates) == 0 {
 		return nil
@@ -148,7 +137,6 @@ func candidateIDs(candidates []Candidate) []string {
 	}
 	return ids
 }
-
 func assertCandidateIDs(t *testing.T, edge *basetypes.Edge, want []string) {
 	t.Helper()
 	if got := ExistingCandidateIDs(edge); !reflect.DeepEqual(got, want) {

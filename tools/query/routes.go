@@ -1,25 +1,21 @@
 package query
-
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const (
 	defaultRouteLimit = 500
 	maxRouteLimit     = 5000
 	routeGapNoHandler = "authoritative_handler_missing"
 )
-
 // QueryRoutes returns deterministic route bindings from one frozen graph revision.
 func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryRequest) (toolscontract.RouteQueryResult, error) {
 	if s == nil || s.store == nil {
@@ -61,14 +57,12 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	result.Capabilities = routeCapabilities(req.Languages, result.Routes)
 	return result, nil
 }
-
 func routeQueryResult(revision analysiscontract.Revision) toolscontract.RouteQueryResult {
 	return toolscontract.RouteQueryResult{
 		GraphVersion: revision.CacheKey(), AnalysisContract: analysiscontract.ContractSnapshot(),
 		QueryContractVersion: toolscontract.QueryContractVersion,
 	}
 }
-
 func normalizedRoutePaths(values []string) (map[string]struct{}, error) {
 	if len(values) == 0 {
 		return nil, fmt.Errorf("query routes: frozen paths are required")
@@ -83,7 +77,6 @@ func normalizedRoutePaths(values []string) (map[string]struct{}, error) {
 	}
 	return result, nil
 }
-
 func routeLimit(value int) (int, error) {
 	if value < 0 || value > maxRouteLimit {
 		return 0, fmt.Errorf("query routes: limit must be between 1 and %d", maxRouteLimit)
@@ -93,7 +86,6 @@ func routeLimit(value int) (int, error) {
 	}
 	return value, nil
 }
-
 func collectRoutes(
 	nodes []*basetypes.Node,
 	edges []*basetypes.Edge,
@@ -157,7 +149,6 @@ func collectRoutes(
 	}
 	return result, gaps, conflicts, diagnostics, truncated
 }
-
 func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParameterInfo {
 	parameters := routeParameters(route)
 	result := make([]toolscontract.RouteParameterInfo, 0, len(parameters))
@@ -166,7 +157,6 @@ func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParamete
 	}
 	return result
 }
-
 func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths map[string]struct{}) []toolscontract.NodeInfo {
 	values := routeMetaStrings(route, basetypes.MetaRouteMiddlewares)
 	result := make([]toolscontract.NodeInfo, 0, len(values))
@@ -188,7 +178,6 @@ func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths 
 	sort.SliceStable(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result
 }
-
 func routeIssues(route *basetypes.Node, nodes map[string]*basetypes.Node) ([]toolscontract.RouteConflictInfo, []toolscontract.RouteDiagnosticInfo) {
 	codes := routeMetaStrings(route, basetypes.MetaRouterDiagnostics)
 	candidateIDs := routeMetaStrings(route, basetypes.MetaRouterCandidateIDs)
@@ -208,7 +197,6 @@ func routeIssues(route *basetypes.Node, nodes map[string]*basetypes.Node) ([]too
 	}
 	return conflicts, diagnostics
 }
-
 func routeMethods(route *basetypes.Node) []string {
 	method := strings.ToUpper(strings.TrimSpace(routeMetaString(route, basetypes.MetaHTTPMethod)))
 	if method == "" {
@@ -223,7 +211,6 @@ func routeMethods(route *basetypes.Node) []string {
 	}
 	return []string{method}
 }
-
 func routePath(route *basetypes.Node) string {
 	if path := strings.TrimSpace(routeMetaString(route, basetypes.MetaPath)); path != "" {
 		return path
@@ -233,7 +220,6 @@ func routePath(route *basetypes.Node) string {
 	}
 	return strings.TrimSpace(route.Name)
 }
-
 func routeParameters(route *basetypes.Node) []string {
 	if route == nil || route.Meta == nil {
 		return nil
@@ -252,7 +238,6 @@ func routeParameters(route *basetypes.Node) []string {
 	}
 	return normalizedRouteStrings(result)
 }
-
 func routeMetaString(route *basetypes.Node, key string) string {
 	if route == nil || route.Meta == nil {
 		return ""
@@ -260,7 +245,6 @@ func routeMetaString(route *basetypes.Node, key string) string {
 	value, _ := route.Meta[key].(string)
 	return value
 }
-
 func routeMetaStrings(route *basetypes.Node, key string) []string {
 	if route == nil || route.Meta == nil {
 		return nil
@@ -278,7 +262,6 @@ func routeMetaStrings(route *basetypes.Node, key string) []string {
 	}
 	return normalizedRouteStrings(result)
 }
-
 func normalizedRouteStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
@@ -296,7 +279,6 @@ func normalizedRouteStrings(values []string) []string {
 	sort.Strings(result)
 	return result
 }
-
 func routeNodeAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, paths map[string]struct{}) bool {
 	if !graphquery.IsRouteNode(node) || !nodeMatchesScopeFilter(node, filter) {
 		return false
@@ -304,7 +286,6 @@ func routeNodeAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, pa
 	_, exists := paths[filepath.ToSlash(node.FilePath)]
 	return exists
 }
-
 func routeCapabilities(languages []string, routes []toolscontract.RouteInfo) []toolscontract.RouteCapabilityInfo {
 	counts := make(map[string]*toolscontract.RouteCapabilityInfo)
 	for _, language := range languages {

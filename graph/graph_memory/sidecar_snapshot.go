@@ -1,13 +1,10 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graphsidecar"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // SidecarSnapshotContext returns a consistent copy of all in-memory auxiliary facts.
 func (g *Graph) SidecarSnapshotContext(ctx context.Context) (graph_store.SidecarSnapshot, error) {
 	if err := contextErr(ctx); err != nil {
@@ -49,7 +46,6 @@ func (g *Graph) SidecarSnapshotContext(ctx context.Context) (graph_store.Sidecar
 	g.constValuesMu.Unlock()
 	return result, nil
 }
-
 // ApplySidecarSnapshotContext restores auxiliary facts into an isolated graph.
 func (g *Graph) ApplySidecarSnapshotContext(ctx context.Context, snapshot graph_store.SidecarSnapshot) error {
 	if err := contextErr(ctx); err != nil {
@@ -75,7 +71,6 @@ func (g *Graph) ApplySidecarSnapshotContext(ctx context.Context, snapshot graph_
 	}
 	return applyBlame(ctx, g, snapshot.Blame)
 }
-
 func applyChurn(ctx context.Context, g *Graph, rows []graphsidecar.Churn) error {
 	byScope := make(map[string][]graphsidecar.Churn)
 	for _, row := range rows {
@@ -91,7 +86,6 @@ func applyChurn(ctx context.Context, g *Graph, rows []graphsidecar.Churn) error 
 	}
 	return nil
 }
-
 func applyCoverage(ctx context.Context, g *Graph, rows []graphsidecar.Coverage) error {
 	byScope := make(map[string][]graphsidecar.Coverage)
 	for _, row := range rows {
@@ -107,7 +101,6 @@ func applyCoverage(ctx context.Context, g *Graph, rows []graphsidecar.Coverage) 
 	}
 	return nil
 }
-
 func applyRelease(ctx context.Context, g *Graph, rows []graphsidecar.Release) error {
 	byScope := make(map[string][]graphsidecar.Release)
 	for _, row := range rows {
@@ -123,7 +116,6 @@ func applyRelease(ctx context.Context, g *Graph, rows []graphsidecar.Release) er
 	}
 	return nil
 }
-
 func applyBlame(ctx context.Context, g *Graph, rows []graphsidecar.Blame) error {
 	byScope := make(map[string][]graphsidecar.Blame)
 	for _, row := range rows {

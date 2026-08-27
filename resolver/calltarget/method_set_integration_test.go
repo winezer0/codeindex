@@ -1,27 +1,20 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
 )
-
 func TestGoParserSQLiteResolverPromotesEmbeddedMethod(t *testing.T) {
 	ctx := context.Background()
 	source := []byte(`package demo
-
 type Embedded struct{}
-
 func (Embedded) Run() {}
-
 type Wrapper struct {
 	Embedded
 }
-
 func Use(w Wrapper) {
 	w.Run()
 }
@@ -30,7 +23,6 @@ func Use(w Wrapper) {
 	require.NoError(t, err)
 	result.NormalizeEdges()
 	result.DeduplicateEdges()
-
 	var composeCount int
 	for _, edge := range result.Edges {
 		if edge != nil && edge.Kind == basetypes.EdgeComposes && edge.Meta[basetypes.MetaPromotesMethods] == true {
@@ -38,15 +30,12 @@ func Use(w Wrapper) {
 		}
 	}
 	require.Positive(t, composeCount)
-
 	store, err := graph_sqlite.Open(":memory:")
 	require.NoError(t, err)
 	defer store.Close()
 	require.NoError(t, store.AddBatchContext(ctx, result.Nodes, result.Edges))
-
 	_, err = New(store).ResolveAllResult(ctx)
 	require.NoError(t, err)
-
 	var promotedTarget string
 	for _, node := range result.Nodes {
 		if node != nil && node.Kind == basetypes.KindMethod && node.Name == "Run" && node.TypeName == "Embedded" {
@@ -66,23 +55,17 @@ func Use(w Wrapper) {
 	}
 	require.True(t, resolved, "parser -> SQLite -> resolver should resolve the promoted method")
 }
-
 func TestGoParserSQLiteResolverPromotesCrossPackageEmbeddedMethod(t *testing.T) {
 	ctx := context.Background()
 	clientSource := []byte(`package client
-
 type Client struct{}
-
 func (Client) Ping() {}
 `)
 	appSource := []byte(`package app
-
 import "pkg/client"
-
 type Wrapper struct {
 	client.Client
 }
-
 func Use(w Wrapper) {
 	w.Ping()
 }
@@ -95,7 +78,6 @@ func Use(w Wrapper) {
 	clientResult.DeduplicateEdges()
 	appResult.NormalizeEdges()
 	appResult.DeduplicateEdges()
-
 	store, err := graph_sqlite.Open(":memory:")
 	require.NoError(t, err)
 	defer store.Close()
@@ -108,10 +90,8 @@ func Use(w Wrapper) {
 	require.NotEmpty(t, wrapperID)
 	require.NotEmpty(t, clientID)
 	require.Contains(t, resolverContext.methodSetParents[wrapperID], methodSetRelation{targetID: clientID})
-
 	_, err = New(store).ResolveAllResult(ctx)
 	require.NoError(t, err)
-
 	var promotedTarget string
 	for _, node := range clientResult.Nodes {
 		if node != nil && node.Kind == basetypes.KindMethod && node.Name == "Ping" && node.TypeName == "Client" {
@@ -136,7 +116,6 @@ func Use(w Wrapper) {
 	}
 	require.True(t, resolved, "cross-package parser -> SQLite -> resolver should resolve the promoted method")
 }
-
 func findFunctionID(nodes []*basetypes.Node, name string) string {
 	for _, node := range nodes {
 		if node != nil && node.Kind == basetypes.KindFunction && node.Name == name {
@@ -145,7 +124,6 @@ func findFunctionID(nodes []*basetypes.Node, name string) string {
 	}
 	return ""
 }
-
 func findTypeID(nodes []*basetypes.Node, name string) string {
 	for _, node := range nodes {
 		if node != nil && (node.Kind == basetypes.KindType || node.Kind == basetypes.KindInterface) && node.Name == name {

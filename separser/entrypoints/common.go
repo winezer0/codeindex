@@ -1,14 +1,10 @@
 package entrypoints
-
 import (
 	"slices"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 const runtimeNodePrefix = "framework-runtime:"
-
 func addEntryPoint(input Input, target *basetypes.Node, kind string) bool {
 	if input.Result == nil || target == nil || kind == "" {
 		return false
@@ -16,7 +12,6 @@ func addEntryPoint(input Input, target *basetypes.Node, kind string) bool {
 	if target.Meta == nil {
 		target.Meta = map[string]any{}
 	}
-
 	kinds := metaKinds(target.Meta[MetaEntryKinds])
 	alreadyMarked := hasKind(kinds, kind)
 	if !alreadyMarked {
@@ -39,7 +34,6 @@ func addEntryPoint(input Input, target *basetypes.Node, kind string) bool {
 	}
 	return !alreadyMarked
 }
-
 func runtimeNode(relPath, lang, kind string) *basetypes.Node {
 	n := &basetypes.Node{
 		Kind:     basetypes.KindEvent,
@@ -55,7 +49,6 @@ func runtimeNode(relPath, lang, kind string) *basetypes.Node {
 	n.InitID()
 	return n
 }
-
 func frameworkEntryEdge(runtime, target *basetypes.Node, relPath, kind string) *basetypes.Edge {
 	edge := basetypes.MakeEdge(runtime.ID, targetToNode(target), basetypes.EdgeFrameworkEntry, relPath, target.StartLine)
 	edge.Origin = basetypes.OriginASTResolved
@@ -63,7 +56,6 @@ func frameworkEntryEdge(runtime, target *basetypes.Node, relPath, kind string) *
 	edge.Meta = map[string]any{MetaEntryKinds: []string{kind}}
 	return edge
 }
-
 func targetToNode(n *basetypes.Node) basetypes.ToNode {
 	return basetypes.ToNode{
 		ID:         n.ID,
@@ -81,7 +73,6 @@ func targetToNode(n *basetypes.Node) basetypes.ToNode {
 		IsResolved: true,
 	}
 }
-
 func metaKinds(raw any) []string {
 	var out []string
 	switch v := raw.(type) {
@@ -100,7 +91,6 @@ func metaKinds(raw any) []string {
 	}
 	return dedupeStrings(out)
 }
-
 func dedupeStrings(values []string) []string {
 	out := values[:0]
 	seen := map[string]bool{}
@@ -114,26 +104,21 @@ func dedupeStrings(values []string) []string {
 	}
 	return out
 }
-
 func hasKind(kinds []string, kind string) bool {
 	return slices.Contains(kinds, kind)
 }
-
 func isFnOrMethod(k basetypes.NodeKind) bool {
 	return k == basetypes.KindFunction || k == basetypes.KindMethod
 }
-
 func supportsLang(lang string, allowed ...string) bool {
 	return slices.Contains(allowed, lang)
 }
-
 func pathSegments(relPath string) []string {
 	if relPath == "." || relPath == "" {
 		return nil
 	}
 	return strings.Split(relPath, "/")
 }
-
 func segmentIndex(segs []string, name string) int {
 	for i, seg := range segs {
 		if seg == name {

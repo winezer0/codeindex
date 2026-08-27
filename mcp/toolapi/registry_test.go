@@ -1,5 +1,4 @@
 package toolapi
-
 import (
 	"context"
 	"encoding/json"
@@ -8,16 +7,13 @@ import (
 	"slices"
 	"sort"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestRegistryListReturnsStableTools(t *testing.T) {
 	reg := newTestRegistry(t)
-
 	got := reg.List()
 	want := []string{
 		"code_snippet",
@@ -58,7 +54,6 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		}
 	}
 }
-
 func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 	tool := findToolInfo(t, newTestRegistry(t).List(), "find_dataflow_paths")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
@@ -79,7 +74,6 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 		t.Fatalf("required = %#v, want source_ids and target_ids", tool.InputSchema["required"])
 	}
 }
-
 func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 	tool := findToolInfo(t, newTestRegistry(t).List(), "risk_hotspots")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
@@ -99,7 +93,6 @@ func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 		t.Fatalf("required = %#v, want no required properties", tool.InputSchema["required"])
 	}
 }
-
 func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 	tool := findToolInfo(t, newTestRegistry(t).List(), "trace_call_path")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
@@ -116,7 +109,6 @@ func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 		t.Fatalf("properties = %v, want %v", got, want)
 	}
 }
-
 func findToolInfo(t *testing.T, tools []ToolInfo, name string) ToolInfo {
 	t.Helper()
 	for _, tool := range tools {
@@ -127,7 +119,6 @@ func findToolInfo(t *testing.T, tools []ToolInfo, name string) ToolInfo {
 	t.Fatalf("missing tool %q", name)
 	return ToolInfo{}
 }
-
 func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {
 	reg := newTestRegistry(t)
 	for i := 0; i < metricsWindowCapacity+4; i++ {
@@ -142,7 +133,6 @@ func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {
 	if _, err := reg.Call("get_file_summary", json.RawMessage(`{"file_path":"main.go"}`)); err != nil {
 		t.Fatalf("Call(get_file_summary): %v", err)
 	}
-
 	report := performanceReport(t, reg)
 	callers := performanceTool(t, report, "find_callers")
 	if callers.Calls != metricsWindowCapacity || callers.Backend != "memory" || callers.ExecutionPath != "direct" ||
@@ -162,7 +152,6 @@ func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {
 		t.Fatalf("report tool count changed after report read: before=%d after=%d", len(report.Tools), len(reportAfterRead.Tools))
 	}
 }
-
 func performanceReport(t *testing.T, reg *Registry) PerformanceReport {
 	t.Helper()
 	result, err := reg.Call("query_performance_report", nil)
@@ -178,7 +167,6 @@ func performanceReport(t *testing.T, reg *Registry) PerformanceReport {
 	}
 	return report
 }
-
 func performanceTool(t *testing.T, report PerformanceReport, name string) ToolPerformance {
 	t.Helper()
 	for _, tool := range report.Tools {
@@ -189,11 +177,9 @@ func performanceTool(t *testing.T, report PerformanceReport, name string) ToolPe
 	t.Fatalf("missing performance tool %q in %+v", name, report.Tools)
 	return ToolPerformance{}
 }
-
 func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {
 	reg := newTestRegistry(t)
 	payload := json.RawMessage(`{"query":"Handle","limit":5}`)
-
 	result, err := reg.Call("search_symbols", payload)
 	if err != nil {
 		t.Fatalf("Call(search_symbols): %v", err)
@@ -206,7 +192,6 @@ func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {
 		t.Fatalf("hits = %+v, want Handle", hits)
 	}
 }
-
 func TestRegistryCallDispatchesSearchCode(t *testing.T) {
 	reg := newTestRegistry(t)
 	result, err := reg.Call("search_code", json.RawMessage(`{"query":"Handle","limit":5}`))
@@ -221,7 +206,6 @@ func TestRegistryCallDispatchesSearchCode(t *testing.T) {
 		t.Fatalf("hits = %+v, want Handle", hits)
 	}
 }
-
 func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddBatchContext(context.Background(),
@@ -249,7 +233,6 @@ func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
 		t.Fatalf("MCP result = %#v, direct result = %#v", viaMCP, direct)
 	}
 }
-
 func TestRegistryPropagatesCancellation(t *testing.T) {
 	registry := newTestRegistry(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -259,7 +242,6 @@ func TestRegistryPropagatesCancellation(t *testing.T) {
 		t.Fatalf("CallContext error = %v, want context.Canceled", err)
 	}
 }
-
 func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 	reg := newTestRegistry(t)
 	tests := []struct {
@@ -282,10 +264,8 @@ func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 		})
 	}
 }
-
 func TestRegistryCallDispatchesStatusWithEmptyPayload(t *testing.T) {
 	reg := newTestRegistry(t)
-
 	result, err := reg.Call("codeindex_status", nil)
 	if err != nil {
 		t.Fatalf("Call(codeindex_status): %v", err)
@@ -298,7 +278,6 @@ func TestRegistryCallDispatchesStatusWithEmptyPayload(t *testing.T) {
 		t.Fatalf("status = %+v, want ready graph counts", status)
 	}
 }
-
 func TestRegistryCallReturnsStableErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -310,7 +289,6 @@ func TestRegistryCallReturnsStableErrors(t *testing.T) {
 		{name: "bad json", tool: "search_symbols", payload: json.RawMessage(`{`), wantErr: ErrInvalidRequest},
 		{name: "empty query", tool: "search_symbols", payload: json.RawMessage(`{}`), wantErr: toolscontract.ErrEmptyQuery},
 	}
-
 	reg := newTestRegistry(t)
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -321,14 +299,12 @@ func TestRegistryCallReturnsStableErrors(t *testing.T) {
 		})
 	}
 }
-
 func TestNewRegistryRejectsNilService(t *testing.T) {
 	_, err := NewRegistry(context.Background(), nil)
 	if !errors.Is(err, ErrNilService) {
 		t.Fatalf("NewRegistry(nil) err = %v, want ErrNilService", err)
 	}
 }
-
 func newTestRegistry(t *testing.T) *Registry {
 	t.Helper()
 	g := graph_memory.New()
@@ -351,7 +327,6 @@ func newTestRegistry(t *testing.T) *Registry {
 	}
 	return reg
 }
-
 func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
 	return &basetypes.Node{
 		ID:        id,
@@ -363,7 +338,6 @@ func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *
 		Language:  "go",
 	}
 }
-
 func testEdge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       from,

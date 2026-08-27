@@ -1,6 +1,5 @@
 // Migrated declarations: api_catalog.go, callsite_index.go, candidate_meta.go, constructor_calls.go, low_value_calls.go, method_set.go, receiver_matching.go, receiver_scope.go, resolve_alias.go, resolve_from.go, resolve_receiver.go, resolve_reexports.go, resolver.go, stdlib_receiver.go.
 package calltarget
-
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -12,7 +11,6 @@ import (
 	"strings"
 	"time"
 )
-
 // ResolutionMetrics summarizes the bounded cost and outcomes of the latest ResolveAll run.
 type ResolutionMetrics struct {
 	Edges                     int            `json:"edges"`
@@ -38,7 +36,6 @@ type ResolutionMetrics struct {
 	CrossRepoCandidateEdges   int            `json:"cross_repo_candidate_edges"`
 	ResolutionDuration        time.Duration  `json:"resolution_duration"`
 }
-
 // applyResolvedRelationDecision updates a non-call relation without entering call-target adjudication.
 func applyResolvedRelationDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
 	beforeTo, beforeState := edge.To, edge.ResolutionState
@@ -63,7 +60,6 @@ func applyResolvedRelationDecision(edge *basetypes.Edge, target *basetypes.Node,
 	return beforeTo != edge.To || beforeState != edge.ResolutionState || beforeEvidence != edge.ResolutionEvidence ||
 		beforeOrigin != edge.Origin || !reflect.DeepEqual(beforeMeta, cloneCandidateMetadata(edge))
 }
-
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
 func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	if e == nil {
@@ -84,7 +80,6 @@ func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	}
 	return changed
 }
-
 func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candidates []*basetypes.Node) {
 	if edge == nil {
 		return
@@ -109,7 +104,6 @@ func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candi
 	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
-
 func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if ctx == nil || e == nil {
 		return false
@@ -134,7 +128,6 @@ func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
 	}
 	return false
 }
-
 func uniqueImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
 	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
 	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
@@ -159,7 +152,6 @@ func uniqueImportPathTypeCandidate(candidates []*basetypes.Node, importPath stri
 	}
 	return nil
 }
-
 // resolveUnresolvedFromEdges resolves the From endpoint in dataflow edges that is still a placeholder.
 func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error) {
 	if r == nil || r.graph == nil || ctx == nil {
@@ -184,7 +176,6 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 	}
 	return count, nil
 }
-
 func reexportTargetName(edge *basetypes.Edge, fallback string) string {
 	if edge == nil {
 		return fallback
@@ -209,7 +200,6 @@ func reexportTargetName(edge *basetypes.Edge, fallback string) string {
 	}
 	return fallback
 }
-
 // queueResolverRetarget applies a canonical target and defers one atomic index update for the resolver batch.
 func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo string) bool {
 	if ctx == nil || edge == nil {
@@ -231,7 +221,6 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	ctx.retargetedEdges[edge] = struct{}{}
 	return true
 }
-
 func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if e == nil || e.Kind != basetypes.EdgeCalls || !repoutils.IsUnresolvedTarget(e.To) {
 		return false
@@ -255,7 +244,6 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, target.Name)
 }
-
 func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, language, packageName, symbol, typeName string) bool {
 	filter, err := r.ensureCallFilter()
 	if err != nil || filter == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
@@ -279,7 +267,6 @@ func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, 
 	}
 	return false
 }
-
 // receiverHasScopedAncestor checks a real type relation using canonical node IDs.
 func receiverHasScopedAncestor(ctx *ResolverContext, edge *basetypes.Edge, receiverType string, candidate *basetypes.Node) bool {
 	if ctx == nil || edge == nil || candidate == nil {
@@ -303,7 +290,6 @@ func receiverHasScopedAncestor(ctx *ResolverContext, edge *basetypes.Edge, recei
 	}
 	return false
 }
-
 // receiverLocalNode finds the local variable with the same name as the receiver within the call source function.
 func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, receiver string) *basetypes.Node {
 	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
@@ -327,7 +313,6 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 	}
 	return best
 }
-
 func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName string) (resolverMethodSpec, bool) {
 	if language == "" || packagePath == "" {
 		return resolverMethodSpec{}, false
@@ -350,7 +335,6 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 	}
 	return resolverMethodSpec{}, false
 }
-
 func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
 	if existing == nil || incoming == nil {
 		return

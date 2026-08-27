@@ -1,19 +1,15 @@
 package importlink
-
 import (
 	"context"
 	"path/filepath"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
 var importProbeExts = []string{"", ".go", ".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".kt", ".java", ".cs", ".c", ".h", ".cpp", ".hpp", ".rs"}
-
 // ResolveFileImports deterministically links import paths to existing file nodes.
 func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
@@ -51,7 +47,6 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 	}
 	return resolved, nil
 }
-
 // ResolveExternalImports deterministically materializes still-unlinked external imports as module nodes.
 func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
@@ -190,14 +185,12 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	}
 	return resolved, nil
 }
-
 func edgeTarget(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
 	}
 	return e.To
 }
-
 func findImportFile(idx *fileIndex, e *basetypes.Edge, importPath string) *basetypes.Node {
 	for _, candidate := range importPathCandidates(e, importPath) {
 		if file := idx.exact(candidate); file != nil {
@@ -221,7 +214,6 @@ func findImportFile(idx *fileIndex, e *basetypes.Edge, importPath string) *baset
 	}
 	return nil
 }
-
 func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 	base := normalizeImportPath(importPath)
 	var out []string
@@ -244,7 +236,6 @@ func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 	}
 	return uniqueStrings(out)
 }
-
 func structuredImportPath(edge *basetypes.Edge, fallback string) string {
 	if edge == nil || edge.Meta == nil {
 		return fallback
@@ -255,7 +246,6 @@ func structuredImportPath(edge *basetypes.Edge, fallback string) string {
 	}
 	return normalizeImportPath(path)
 }
-
 func languagePathCandidates(e *basetypes.Edge, path string) []string {
 	sourceDir := importSourceDir(e)
 	if strings.Contains(path, "__DIR__") {
@@ -274,7 +264,6 @@ func languagePathCandidates(e *basetypes.Edge, path string) []string {
 	}
 	return nil
 }
-
 func rustPathCandidates(baseDir, path string) []string {
 	parts := strings.Split(strings.ReplaceAll(path, "::", "/"), "/")
 	var out []string
@@ -285,13 +274,11 @@ func rustPathCandidates(baseDir, path string) []string {
 	}
 	return out
 }
-
 func normalizeImportPath(importPath string) string {
 	importPath = strings.TrimSpace(importPath)
 	importPath = strings.Trim(importPath, "\"'")
 	return filepath.ToSlash(importPath)
 }
-
 func importSourceDir(e *basetypes.Edge) string {
 	if e == nil || e.SourceFile == "" {
 		return ""
@@ -302,7 +289,6 @@ func importSourceDir(e *basetypes.Edge) string {
 	}
 	return dir
 }
-
 func uniqueStrings(values []string) []string {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(values))
@@ -315,7 +301,6 @@ func uniqueStrings(values []string) []string {
 	}
 	return out
 }
-
 func lastPathComp(path string) string {
 	parts := strings.Split(filepath.ToSlash(path), "/")
 	if len(parts) == 0 {
@@ -323,7 +308,6 @@ func lastPathComp(path string) string {
 	}
 	return parts[len(parts)-1]
 }
-
 func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
 	if e == nil {
 		return false
@@ -335,7 +319,6 @@ func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
 		strings.Contains(importPath, "__DIR__") || strings.HasPrefix(importPath, "crate::") ||
 		strings.HasPrefix(importPath, "self::") || strings.HasPrefix(importPath, "super::")
 }
-
 func markLocalMiss(e *basetypes.Edge) {
 	e.ResolutionState = basetypes.ResolutionMissing
 	e.Origin = basetypes.OriginSpeculative
@@ -344,11 +327,9 @@ func markLocalMiss(e *basetypes.Edge) {
 	}
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 }
-
 func externalModuleID(e *basetypes.Edge, importPath string) string {
 	return externalModuleNode(e, importPath).ID
 }
-
 func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
@@ -412,14 +393,12 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 		Meta:              externalModuleMeta(e.ResolutionState),
 	}
 }
-
 func externalNodeState(edge *basetypes.Edge) basetypes.ResolutionState {
 	if edge != nil && edge.ResolutionState == basetypes.ResolutionMissing {
 		return basetypes.ResolutionMissing
 	}
 	return basetypes.ResolutionExternal
 }
-
 func externalModuleMeta(state basetypes.ResolutionState) map[string]any {
 	meta := map[string]any{
 		basetypes.MetaSynthetic: true,
@@ -430,7 +409,6 @@ func externalModuleMeta(state basetypes.ResolutionState) map[string]any {
 	}
 	return meta
 }
-
 func externalImportClass(e *basetypes.Edge, importPath string) basetypes.ModuleClass {
 	if stdlib.IsStdLib(edgeLanguage(e), importPath) {
 		return basetypes.ModuleStandardLibrary
@@ -446,7 +424,6 @@ func externalImportClass(e *basetypes.Edge, importPath string) basetypes.ModuleC
 	}
 	return basetypes.ModuleUnknown
 }
-
 func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""

@@ -1,11 +1,8 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // DeadCodeCandidates in-memory implementation: filters suspected dead code nodes.
 // Iterates over nodes of specified kinds, filtering out those with valid in-edges,
 // ultimately yielding dead code candidate nodes with no valid references.
@@ -28,7 +25,6 @@ func (g *Graph) DeadCodeCandidatesContext(ctx context.Context, allowedNodeKinds 
 		}
 		allowedSet[k] = set
 	}
-
 	var out []*basetypes.Node
 	for _, k := range allowedNodeKinds {
 		allowed, hasAllow := allowedSet[k]

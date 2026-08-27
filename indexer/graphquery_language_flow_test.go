@@ -1,14 +1,11 @@
 package indexer_test
-
 import (
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestIndexedLanguageCallFlowMatrix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping indexed multi-language flow fixture in short mode")
@@ -92,7 +89,6 @@ app.get('/run', middleware, handler);
 			graph, index, result := IndexFixture(t, fixture, DefaultConfig())
 			defer index.Close()
 			require.Greater(t, result.NodeCount, 0)
-
 			nodes := graph_testutil.AllNodes(t, t.Context(), graph)
 			edges := graph_testutil.AllEdges(t, t.Context(), graph)
 			handler := flowNodeByName(t, nodes, "handler")
@@ -108,7 +104,6 @@ app.get('/run', middleware, handler);
 			if test.multiHandler {
 				require.NotNil(t, providedRouteForHandler(t, nodes, edges, middleware.ID))
 			}
-
 			engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 			require.NoError(t, err)
 			policy := graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 4, MaxPaths: 10}
@@ -117,13 +112,11 @@ app.get('/run', middleware, handler);
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(forward.Paths, []string{route.ID, handler.ID, sink.ID}))
-
 			reverse, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 				Starts: []string{sink.ID}, Targets: []string{route.ID}, Direction: graphquery.DirectionReverse, Policy: policy,
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(reverse.Paths, []string{route.ID, handler.ID, sink.ID}))
-
 			callees, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 				Starts: []string{sink.ID}, Targets: []string{leaf.ID}, Direction: graphquery.DirectionForward, Policy: policy,
 			})
@@ -132,7 +125,6 @@ app.get('/run', middleware, handler);
 			require.NotNil(t, path)
 			require.NotEmpty(t, path.Edges[0].SourceFile)
 			require.Greater(t, path.Edges[0].Line, 0)
-
 			baseMethod := flowMethodByType(t, nodes, test.base, "process")
 			implMethod := flowMethodByType(t, nodes, test.impl, "process")
 			dispatch, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
@@ -144,7 +136,6 @@ app.get('/run', middleware, handler);
 		})
 	}
 }
-
 func flowMethodByType(t *testing.T, nodes []*basetypes.Node, typeName, name string) *basetypes.Node {
 	t.Helper()
 	var candidates []string
@@ -159,7 +150,6 @@ func flowMethodByType(t *testing.T, nodes []*basetypes.Node, typeName, name stri
 	t.Fatalf("method %s.%s not found; candidates=%v", typeName, name, candidates)
 	return nil
 }
-
 func flowNodeByName(t *testing.T, nodes []*basetypes.Node, name string) *basetypes.Node {
 	t.Helper()
 	for _, node := range nodes {
@@ -170,7 +160,6 @@ func flowNodeByName(t *testing.T, nodes []*basetypes.Node, name string) *basetyp
 	t.Fatalf("callable %q not found", name)
 	return nil
 }
-
 func providedRouteForHandler(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge, handlerID string) *basetypes.Node {
 	t.Helper()
 	nodesByID := make(map[string]*basetypes.Node, len(nodes))

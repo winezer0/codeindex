@@ -1,5 +1,4 @@
 package excludes
-
 // BuiltinDirs contains directory patterns that CodeIndex always excludes.
 //
 // Users can re-include an entry by listing "!pattern" in global, ReposEntry, or

@@ -1,16 +1,12 @@
 package passes
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func openPersistenceStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "passes.sqlite"))
@@ -20,7 +16,6 @@ func openPersistenceStore(t *testing.T) *graph_sqlite.Store {
 	t.Cleanup(func() { _ = store.Close() })
 	return store
 }
-
 func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)
@@ -43,7 +38,6 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 		t.Fatalf("persisted provenance = %#v", got)
 	}
 }
-
 func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)
@@ -73,7 +67,6 @@ func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 		t.Fatalf("persisted rollback metadata = %#v", got.Meta)
 	}
 }
-
 func TestResolveLanguageBuiltinsPersistsRewriteAttributes(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)
@@ -95,7 +88,6 @@ func TestResolveLanguageBuiltinsPersistsRewriteAttributes(t *testing.T) {
 		t.Fatalf("expected filtered builtin edge to be removed, got %d edges", len(got))
 	}
 }
-
 func TestSynthesizeExternalCallsPersistsCanonicalAttributes(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)

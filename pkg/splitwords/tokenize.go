@@ -1,10 +1,8 @@
 package splitwords
-
 import (
 	"strings"
 	"unicode"
 )
-
 // Tokenize splits a string into searchable tokens. Splitting rules:
 // - CamelCase boundaries (getUserById → [get, user, by, id])
 // - Underscore separators (get_user_by_id → [get, user, by, id])
@@ -15,14 +13,12 @@ import (
 func Tokenize(s string) []string {
 	var tokens []string
 	var current []rune
-
 	flush := func() {
 		if len(current) >= 2 {
 			tokens = append(tokens, strings.ToLower(string(current)))
 		}
 		current = current[:0]
 	}
-
 	runes := []rune(s)
 	for i, r := range runes {
 		switch {
@@ -49,25 +45,21 @@ func Tokenize(s string) []string {
 		}
 	}
 	flush()
-
 	if tokens == nil {
 		tokens = []string{}
 	}
 	return tokens
 }
-
 // TokenizeQuery tokenizes a search query, preserving all tokens (including short but meaningful ones like "go" or "js").
 func TokenizeQuery(s string) []string {
 	var tokens []string
 	var current []rune
-
 	flush := func() {
 		if len(current) > 0 {
 			tokens = append(tokens, strings.ToLower(string(current)))
 		}
 		current = current[:0]
 	}
-
 	for _, r := range s {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
 			current = append(current, r)

@@ -1,21 +1,17 @@
 package query
-
 import (
 	"context"
 	"errors"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type callStep struct {
 	id    string
 	depth int
 }
-
 type callSearch struct {
 	service                  *Service
 	ctx                      context.Context
@@ -29,7 +25,6 @@ type callSearch struct {
 	boundaries               []toolscontract.PotentialSinkInfo
 	err                      error
 }
-
 // FindCallers 查询目标符号的调用者。
 //
 // 入参：
@@ -41,7 +36,6 @@ type callSearch struct {
 func (s *Service) FindCallers(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, true)
 }
-
 // FindCallees 查询目标符号调用的下游符号。
 //
 // 入参：
@@ -53,7 +47,6 @@ func (s *Service) FindCallers(ctx context.Context, req toolscontract.CallQueryRe
 func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, false)
 }
-
 func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequest, reverse bool) (toolscontract.CallQueryResult, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	root, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
@@ -72,7 +65,6 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
 	}, nil
 }
-
 func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence graphquery.ConfidenceFilter, includeDynamicCandidates bool) *callSearch {
 	return &callSearch{
 		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence, includeDynamicCandidates: includeDynamicCandidates,
@@ -80,7 +72,6 @@ func newCallSearch(ctx context.Context, service *Service, budget queryBudget, ro
 		stats: queryStats{scannedNodes: 1},
 	}
 }
-
 func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo) {
 	queue := []callStep{{id: rootID}}
 	nodes := make([]toolscontract.NodeInfo, 0, s.budget.limit)
@@ -142,11 +133,9 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 	s.finish()
 	return nodes, edges
 }
-
 func isUnresolvedCallBoundary(edge *basetypes.Edge) bool {
 	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
 }
-
 func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 	for _, edge := range s.adjacent(id, reverse) {
 		if !s.scan(edge) {
@@ -170,7 +159,6 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 		}
 	}
 }
-
 func (s *callSearch) edgeAllowed(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
@@ -182,7 +170,6 @@ func (s *callSearch) edgeAllowed(edge *basetypes.Edge) bool {
 	}
 	return graphquery.ConfidenceAllows(edge, s.confidence)
 }
-
 func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, reverse bool) ([]*basetypes.Edge, error) {
 	if !s.includeDynamicCandidates || edge == nil || !repoutils.IsUnresolvedTarget(edge.To) {
 		return []*basetypes.Edge{edge}, nil
@@ -218,7 +205,6 @@ func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, r
 	}
 	return result, nil
 }
-
 func cloneCallQueryMeta(meta map[string]any) map[string]any {
 	clone := make(map[string]any, len(meta)+1)
 	for key, value := range meta {
@@ -226,7 +212,6 @@ func cloneCallQueryMeta(meta map[string]any) map[string]any {
 	}
 	return clone
 }
-
 func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
 	var edges []*basetypes.Edge
 	if reverse {
@@ -245,7 +230,6 @@ func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
 	sort.SliceStable(edges, func(i, j int) bool { return callEdgeKey(edges[i]) < callEdgeKey(edges[j]) })
 	return edges
 }
-
 func (s *callSearch) scan(edge *basetypes.Edge) bool {
 	if s.stats.scannedEdges >= s.budget.scanBudget {
 		s.stats.truncate(truncationScanBudget)
@@ -254,7 +238,6 @@ func (s *callSearch) scan(edge *basetypes.Edge) bool {
 	s.stats.scannedEdges++
 	return true
 }
-
 func nextCallNode(edge *basetypes.Edge, reverse bool) (string, bool) {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return "", false
@@ -264,14 +247,12 @@ func nextCallNode(edge *basetypes.Edge, reverse bool) (string, bool) {
 	}
 	return edge.To, true
 }
-
 func callEdgeKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
 	}
 	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
 }
-
 // TraceCallPath 查询两个符号之间的有界调用路径。
 //
 // 入参：
@@ -360,7 +341,6 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	return result, nil
 }
-
 func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
 	result := graphquery.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
 	for _, state := range filter.States {
@@ -368,14 +348,12 @@ func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.Co
 	}
 	return result
 }
-
 func callPathIncludeDispatch(value *bool) bool {
 	if value == nil {
 		return true
 	}
 	return *value
 }
-
 func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 	result := toolscontract.Gap{
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
@@ -394,7 +372,6 @@ func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 	}
 	return result
 }
-
 func cloneIntPointer(value *int) *int {
 	if value == nil {
 		return nil
@@ -402,13 +379,11 @@ func cloneIntPointer(value *int) *int {
 	copy := *value
 	return &copy
 }
-
 func (s *callSearch) finish() {
 	if s.depthBound {
 		s.stats.truncate(truncationMaxDepth)
 	}
 }
-
 func (s *callSearch) trackNode(id string) {
 	if s.seen[id] {
 		return

@@ -1,24 +1,19 @@
 package graph_store
-
 import (
 	"context"
 	"errors"
 	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ResolvedTargetWriter is the optional backend capability for making a
 // resolved target node and retargeting one edge in one mutation boundary.
 type ResolvedTargetWriter interface {
 	EnsureResolvedTargetAndRetargetEdgeContext(context.Context, *basetypes.Node, *basetypes.Edge) (bool, error)
 }
-
 // NewEdgeReindex captures the complete edge identity before the caller mutates the edge.
 func NewEdgeReindex(edge *basetypes.Edge, oldKey basetypes.EdgeKey) EdgeReindex {
 	return EdgeReindex{Edge: edge, OldKey: &oldKey}
 }
-
 // RetargetEdge modifies the edge target and returns a storage reindex description; returns false when the target is unchanged.
 func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	if edge == nil || newTo == "" || edge.To == newTo {
@@ -28,7 +23,6 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	edge.To = newTo
 	return EdgeReindex{Edge: edge, OldKey: &oldKey}, true
 }
-
 // RewriteEdgeTarget atomically expresses single-edge target modification and storage reindexing.
 func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetypes.Edge, newTo string) (bool, error) {
 	if edge == nil {
@@ -45,7 +39,6 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 	}
 	return true, nil
 }
-
 // EnsureResolvedTargetAndRetargetEdge persists a resolved target before
 // changing the edge. Backends with the optional capability perform both
 // changes transactionally; the fallback preserves the same ordering and

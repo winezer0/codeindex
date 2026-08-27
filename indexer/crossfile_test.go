@@ -1,18 +1,14 @@
 package indexer_test
-
 import (
 	"context"
 	"strings"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestIndexCrossFileGoFixture verifies common cross-file Go call-chain shapes.
 func TestIndexCrossFileGoFixture(t *testing.T) {
 	if testing.Short() {
@@ -21,15 +17,12 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 	fixture := crossFileFixturePath(t)
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(t.Context(), fixture)
 	require.NoError(t, err)
 	require.Greater(t, result.FileCount, 5)
-
 	entries := findNodes(graph, "Handle")
 	require.Len(t, entries, 1)
 	entry := entries[0]
-
 	cases := []struct {
 		name string
 		from string
@@ -47,7 +40,6 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 	for _, test := range []struct{ importPath, symbol string }{{importPath: "os/exec", symbol: "Command"}} {
 		assert.True(t, hasCallBoundary(graph, entry.ID, test.importPath, test.symbol), "expected standard-library call boundary %s.%s", test.importPath, test.symbol)
 	}
-
 	t.Run("returns_to", func(t *testing.T) {
 		assert.True(t, hasReturnsTo(graph, "input.FromRequest", "handlers.value"))
 	})
@@ -60,7 +52,6 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 		}
 	})
 }
-
 func hasCallBoundary(graph graph_store.Store, fromID, importPath, symbol string) bool {
 	queue := []string{fromID}
 	visited := map[string]bool{fromID: true}
@@ -87,12 +78,10 @@ func hasCallBoundary(graph graph_store.Store, fromID, importPath, symbol string)
 	}
 	return false
 }
-
 func crossFileFixturePath(t *testing.T) string {
 	t.Helper()
 	return otherFixturePath("crossfile")
 }
-
 func findNodes(graph graph_store.Store, name string) []*basetypes.Node {
 	var nodes []*basetypes.Node
 	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
@@ -102,7 +91,6 @@ func findNodes(graph graph_store.Store, name string) []*basetypes.Node {
 	}
 	return nodes
 }
-
 func hasCallPath(graph graph_store.Store, fromQualName, toQualName string) bool {
 	from := graph_testutil.NodeByQualNameNoT(context.Background(), graph, fromQualName)
 	to := graph_testutil.NodeByQualNameNoT(context.Background(), graph, toQualName)
@@ -127,7 +115,6 @@ func hasCallPath(graph graph_store.Store, fromQualName, toQualName string) bool 
 	}
 	return false
 }
-
 func hasReturnsTo(graph graph_store.Store, fromSymbol, toQualName string) bool {
 	target := graph_testutil.NodeByQualNameNoT(context.Background(), graph, toQualName)
 	if target == nil {
@@ -145,7 +132,6 @@ func hasReturnsTo(graph graph_store.Store, fromSymbol, toQualName string) bool {
 	}
 	return false
 }
-
 func hasArgOfToPackage(graph graph_store.Store, fromQualName, packageName string) bool {
 	from := graph_testutil.NodeByQualNameNoT(context.Background(), graph, fromQualName)
 	if from == nil {

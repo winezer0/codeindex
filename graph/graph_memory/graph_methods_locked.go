@@ -1,5 +1,4 @@
 package graph_memory
-
 // lockTwoWrite locks two shards in ascending shard-index order to avoid deadlocks.
 // When both IDs map to the same shard only one lock is acquired; returns an unlock
 // closure the caller can defer.
@@ -29,7 +28,6 @@ func (g *Graph) lockTwoWrite(idA, idB string) func() {
 		g.snapshotMu.RUnlock()
 	}
 }
-
 // lockThreeWrite locks up to three shards: acquires in ascending index order and merges
 // duplicates. Used by the edge-redirect logic ReindexEdge, which mutates the source
 // shard's out-edge index and both in-edge containers. Omitting any shard would race with
@@ -68,7 +66,6 @@ func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
 		g.snapshotMu.RUnlock()
 	}
 }
-
 // lockAllWrite / lockAllRead lock all shards in order.
 // Used for operations that need to touch the whole graph: full node traversal, global
 // statistics, repo eviction, etc. The caller must pair the call with unlockAllWrite /
@@ -79,7 +76,6 @@ func (g *Graph) lockAllWrite() {
 		s.mu.Lock()
 	}
 }
-
 // unlockAllWrite releases all shard write locks in reverse order.
 // Paired with lockAllWrite, following the "lock forward, unlock backward" convention.
 func (g *Graph) unlockAllWrite() {
@@ -88,7 +84,6 @@ func (g *Graph) unlockAllWrite() {
 	}
 	g.snapshotMu.Unlock()
 }
-
 // lockAllRead acquires read-shared locks on all shards in order.
 // Used for whole-graph read-only operations; read locks are mutually concurrent but
 // block all writes.
@@ -98,7 +93,6 @@ func (g *Graph) lockAllRead() {
 		s.mu.RLock()
 	}
 }
-
 // unlockAllRead releases all shard read-shared locks in reverse order.
 // Must be paired with lockAllRead to prevent lock leaks.
 func (g *Graph) unlockAllRead() {

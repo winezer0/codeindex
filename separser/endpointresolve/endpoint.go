@@ -1,18 +1,15 @@
 // Package endpointresolve provides file-level endpoint path expression resolution.
 package endpointresolve
-
 import (
 	"strings"
 	"unicode"
 )
-
 // Resolver defines the path resolver interface.
 type Resolver interface {
 	// ResolveConst resolves the constant value by identifier name.
 	// Returns empty string if not found.
 	ResolveConst(name string) (value string, ok bool)
 }
-
 // ResolvePath resolves an endpoint path string.
 // Supports three forms:
 //   - String literal: "/api/users" -> "/api/users"
@@ -23,19 +20,15 @@ func ResolvePath(raw string, resolver Resolver) string {
 	if trimmed == "" {
 		return ""
 	}
-
 	if quoted, ok := unwrapQuote(trimmed); ok {
 		return quoted
 	}
-
 	if strings.Contains(trimmed, "/") {
 		return trimmed
 	}
-
 	if isCompositeLiteral(trimmed) {
 		return trimmed
 	}
-
 	if isIdentifier(trimmed) {
 		if resolver != nil {
 			if value, found := resolver.ResolveConst(trimmed); found {
@@ -44,10 +37,8 @@ func ResolvePath(raw string, resolver Resolver) string {
 		}
 		return ""
 	}
-
 	return trimmed
 }
-
 // unwrapQuote removes matching quotes from both ends of a string and returns the unwrapped result.
 // Supports double and single quotes; returns false when quotes do not match.
 func unwrapQuote(s string) (string, bool) {
@@ -63,7 +54,6 @@ func unwrapQuote(s string) (string, bool) {
 	}
 	return "", false
 }
-
 // isIdentifier determines whether a string is a valid identifier.
 // Identifiers consist of letters, digits, and underscores, and do not start with a digit.
 func isIdentifier(s string) bool {
@@ -83,7 +73,6 @@ func isIdentifier(s string) bool {
 	}
 	return true
 }
-
 // isCompositeLiteral determines whether an expression is a composite literal.
 // Contains operator characteristic characters such as struct construction, address-of, and Map literals.
 func isCompositeLiteral(s string) bool {
@@ -95,7 +84,6 @@ func isCompositeLiteral(s string) bool {
 	}
 	return false
 }
-
 // ExtractPathFromArgs extracts the first string literal from function call arguments as the path.
 // Example: publish("order.created", data) -> "order.created"
 func ExtractPathFromArgs(argsStr string) (path string, ok bool) {

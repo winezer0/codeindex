@@ -1,11 +1,8 @@
 package graph_memory
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 // BulkSetReleases in-memory implementation: batch write interface for version release information.
 // Batch-stores code version release statistics for the specified repository;
 // duplicate node IDs overwrite existing records.
@@ -34,7 +31,6 @@ func (g *Graph) BulkSetReleases(scopeID string, rows []graphsidecar.Release) err
 	}
 	return nil
 }
-
 // DeleteReleases in-memory implementation: batch delete interface for version release information.
 // Batch-deletes corresponding code version release data based on a list of node IDs.
 func (g *Graph) DeleteReleases(scopeID string, nodeIDs []string) error {
@@ -58,7 +54,6 @@ func (g *Graph) DeleteReleases(scopeID string, nodeIDs []string) error {
 	}
 	return nil
 }
-
 // ReleaseRows queries version release information; passing an empty repo prefix returns data for all repositories
 func (g *Graph) ReleaseRows(scopeID string) []graphsidecar.Release {
 	g.releaseEnrichMu.Lock()

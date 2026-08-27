@@ -1,14 +1,11 @@
 package cfg
-
 import (
 	"strings"
 	"testing"
 )
-
 // ---------------------------------------------------------------------------
 // Python
 // ---------------------------------------------------------------------------
-
 func TestPythonElifChainAndLoops(t *testing.T) {
 	c := mustBuild(t, `def f(a):
     x = 0
@@ -26,7 +23,6 @@ func TestPythonElifChainAndLoops(t *testing.T) {
             continue
     return x
 `, "python")
-
 	for _, want := range []EdgeLabel{LabelTrue, LabelFalse, LabelLoopBack, LabelBreak, LabelContinue, LabelReturn} {
 		if !hasEdgeLabel(c, want) {
 			t.Errorf("missing %s edge", want)
@@ -57,7 +53,6 @@ func TestPythonElifChainAndLoops(t *testing.T) {
 		t.Errorf("x -= 1 must use x: %v", dec.Uses)
 	}
 }
-
 func TestPythonForAndTryExceptFinally(t *testing.T) {
 	c := mustBuild(t, `def f(items):
     total = 0
@@ -71,7 +66,6 @@ func TestPythonForAndTryExceptFinally(t *testing.T) {
         log(total)
     return total
 `, "python")
-
 	loop := stmtByText(t, c, "for i in items")
 	if len(loop.Defs) != 1 || loop.Defs[0] != "i" {
 		t.Errorf("for header must define i: %v", loop.Defs)
@@ -109,7 +103,6 @@ func TestPythonForAndTryExceptFinally(t *testing.T) {
 		t.Errorf("pre-try def must reach the finally via the exception path: %v", ch.Defs)
 	}
 }
-
 func TestPythonIndentedMethodDedents(t *testing.T) {
 	// 从类体切片出来的方法保持其缩进——Build 必须在解析前取消缩进。
 	c := mustBuild(t, `    def m(self, a):
@@ -125,7 +118,6 @@ func TestPythonIndentedMethodDedents(t *testing.T) {
 		t.Errorf("dedented method must still produce chains")
 	}
 }
-
 // Python match：分支位于 match 体块内，而不是 match_statement 的直接子节点。
 // 每个分支的模式、体和链必须存活到 CFG 中，捕获模式绑定名称。
 func TestPythonMatchArmsAndCaptures(t *testing.T) {
@@ -139,7 +131,6 @@ func TestPythonMatchArmsAndCaptures(t *testing.T) {
             r = 0
     return r
 `, "python")
-
 	if !hasEdgeLabel(c, LabelCase) {
 		t.Fatalf("match arms must produce case edges; edges: %+v", c.Edges)
 	}
@@ -166,7 +157,6 @@ func TestPythonMatchArmsAndCaptures(t *testing.T) {
 		}
 	}
 }
-
 // Python match guard：guard 读取变量，不能将它们变成幻影定义。
 func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 	c := mustBuild(t, `def f(x, lo):
@@ -190,7 +180,6 @@ func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 		t.Errorf("guard must read lo: %v", pat.Uses)
 	}
 }
-
 // Python for-else：`break` 跳过 else 子句，因此 break 路径的定义不会被 else 的重新赋值杀死。
 func TestPythonForElseBreakSkipsElse(t *testing.T) {
 	c := mustBuild(t, `def f(items, target):
@@ -218,7 +207,6 @@ func TestPythonForElseBreakSkipsElse(t *testing.T) {
 		t.Errorf("else def `found = 0` must reach the return on the normal exit: %v", ch.Defs)
 	}
 }
-
 func containsStr(xs []string, x string) bool {
 	for _, v := range xs {
 		if v == x {
@@ -227,11 +215,9 @@ func containsStr(xs []string, x string) bool {
 	}
 	return false
 }
-
 // ---------------------------------------------------------------------------
 // JavaScript / TypeScript
 // ---------------------------------------------------------------------------
-
 func TestJavaScriptSwitchFallthroughAndTry(t *testing.T) {
 	c := mustBuild(t, `function f(a) {
   let x = 0;
@@ -254,7 +240,6 @@ func TestJavaScriptSwitchFallthroughAndTry(t *testing.T) {
   return x;
 }
 `, "javascript")
-
 	// case 2 falls through into default.
 	s2 := stmtByText(t, c, "x = 2")
 	s3 := stmtByText(t, c, "x = 3")
@@ -286,7 +271,6 @@ func TestJavaScriptSwitchFallthroughAndTry(t *testing.T) {
 		}
 	}
 }
-
 func TestJavaScriptForOfAndLabeledBreak(t *testing.T) {
 	c := mustBuild(t, `function f(arr) {
   let s = 0;
@@ -319,7 +303,6 @@ func TestJavaScriptForOfAndLabeledBreak(t *testing.T) {
 		t.Errorf("labeled break must exit the outer loop (got block %d)", breakTo)
 	}
 }
-
 func TestTypeScriptMethodClassWrap(t *testing.T) {
 	// 从类中切片出来的类方法无法独立解析——Build 在合成的类包装器内重试。
 	c := mustBuild(t, `private compute(a: number): number {
@@ -345,7 +328,6 @@ func TestTypeScriptMethodClassWrap(t *testing.T) {
 		t.Errorf("wrapped parse must keep snippet-relative lines: got %d, want 2", first.StartLine)
 	}
 }
-
 func TestJavaScriptDoWhile(t *testing.T) {
 	c := mustBuild(t, `function f(n) {
   let i = 0;
@@ -368,11 +350,9 @@ func TestJavaScriptDoWhile(t *testing.T) {
 		t.Errorf("do-while condition must see the body's def: %v", ch.Defs)
 	}
 }
-
 // ---------------------------------------------------------------------------
 // Java
 // ---------------------------------------------------------------------------
-
 func TestJavaMethodConstructsAndChains(t *testing.T) {
 	c := mustBuild(t, `int f(int a) {
   int x = a + 1;
@@ -398,7 +378,6 @@ func TestJavaMethodConstructsAndChains(t *testing.T) {
   return x;
 }
 `, "java")
-
 	for _, want := range []EdgeLabel{LabelTrue, LabelFalse, LabelLoopBack, LabelBreak, LabelContinue, LabelCase, LabelException, LabelFinally, LabelReturn} {
 		if !hasEdgeLabel(c, want) {
 			t.Errorf("missing %s edge", want)
@@ -429,7 +408,6 @@ func TestJavaMethodConstructsAndChains(t *testing.T) {
 		}
 	}
 }
-
 func TestJavaEnhancedForHeader(t *testing.T) {
 	c := mustBuild(t, `int sum(java.util.List<Integer> items) {
   int s = 0;
@@ -447,7 +425,6 @@ func TestJavaEnhancedForHeader(t *testing.T) {
 		t.Errorf("enhanced-for must use items: %v", hdr.Uses)
 	}
 }
-
 // Java 方法调用名称不得注册为变量使用。
 func TestJavaMethodNameNotAUse(t *testing.T) {
 	c := mustBuild(t, `int f(java.util.List<Integer> list) {
@@ -463,7 +440,6 @@ func TestJavaMethodNameNotAUse(t *testing.T) {
 		}
 	}
 }
-
 // Java 箭头形式 switch：`case 1 -> { … }` 永不穿透。分支体不得通过幻影 seq 边彼此链接；
 // switch 后的使用必须看到每个分支的定义但不穿透。
 func TestJavaArrowSwitchNoFallthrough(t *testing.T) {
@@ -496,11 +472,9 @@ func TestJavaArrowSwitchNoFallthrough(t *testing.T) {
 		}
 	}
 }
-
 // ---------------------------------------------------------------------------
 // Rust
 // ---------------------------------------------------------------------------
-
 func TestRustMatchLoopsAndChains(t *testing.T) {
 	c := mustBuild(t, `fn f(a: i32) -> i32 {
     let mut x = a + 1;
@@ -522,7 +496,6 @@ func TestRustMatchLoopsAndChains(t *testing.T) {
     return x;
 }
 `, "rust")
-
 	for _, want := range []EdgeLabel{LabelTrue, LabelFalse, LabelLoopBack, LabelBreak, LabelCase, LabelReturn} {
 		if !hasEdgeLabel(c, want) {
 			t.Errorf("missing %s edge", want)
@@ -542,7 +515,6 @@ func TestRustMatchLoopsAndChains(t *testing.T) {
 		t.Errorf("for header must define i: %v", hdr.Defs)
 	}
 }
-
 // Rust 带标签的 break：`break 'outer` 必须退出外层循环，
 // 以便外层 loop_end（持有 `return s`）保持可达。修复前标签从未解析，
 // break 泄漏到最内层循环。
@@ -577,7 +549,6 @@ func TestRustLabeledBreakExitsOuter(t *testing.T) {
 		t.Errorf("loop label `outer` must not register as a use: %v", br.Uses)
 	}
 }
-
 // Rust match guard：guard 条件作为 `condition` 字段存在于 match_pattern 上；
 // 其读取不得成为杀死真实参数定义的幻影绑定定义。
 func TestRustMatchGuardReadsNotDefines(t *testing.T) {
@@ -606,7 +577,6 @@ func TestRustMatchGuardReadsNotDefines(t *testing.T) {
 		t.Errorf("capture y must be a definition: %v", pat.Defs)
 	}
 }
-
 func TestRustIfLetBindsInHeader(t *testing.T) {
 	c := mustBuild(t, `fn f(opt: Option<i32>) -> i32 {
     let mut x = 0;
@@ -632,11 +602,9 @@ func TestRustIfLetBindsInHeader(t *testing.T) {
 		t.Errorf("v's use must chain to the if-let binding")
 	}
 }
-
 // ---------------------------------------------------------------------------
 // Ruby
 // ---------------------------------------------------------------------------
-
 func TestRubyConstructsAndChains(t *testing.T) {
 	c := mustBuild(t, `def f(a)
   x = a + 1
@@ -660,7 +628,6 @@ func TestRubyConstructsAndChains(t *testing.T) {
   return x
 end
 `, "ruby")
-
 	for _, want := range []EdgeLabel{LabelTrue, LabelFalse, LabelLoopBack, LabelBreak, LabelCase, LabelReturn} {
 		if !hasEdgeLabel(c, want) {
 			t.Errorf("missing %s edge", want)
@@ -675,7 +642,6 @@ end
 		t.Errorf("case-arm defs must union at the return: %v", ch.Defs)
 	}
 }
-
 func TestRubyRescueEnsureAndBlocks(t *testing.T) {
 	c := mustBuild(t, `def f(items)
   total = 0
@@ -693,7 +659,6 @@ func TestRubyRescueEnsureAndBlocks(t *testing.T) {
   total
 end
 `, "ruby")
-
 	if !hasEdgeLabel(c, LabelException) || !hasEdgeLabel(c, LabelFinally) {
 		t.Fatalf("begin/rescue/ensure must wire exception+finally edges")
 	}
@@ -740,7 +705,6 @@ end
 		t.Errorf("ensure must merge try and rescue defs: %v", chT.Defs)
 	}
 }
-
 func TestRubyUnlessAndModifiers(t *testing.T) {
 	c := mustBuild(t, `def f(x)
   y = 0
@@ -763,12 +727,10 @@ end
 		}
 	}
 }
-
 // ---------------------------------------------------------------------------
 // nested construct stress: every language parses a nested
 // if-in-loop-in-if shape and produces a connected graph.
 // ---------------------------------------------------------------------------
-
 func TestNestedShapesAllLanguages(t *testing.T) {
 	cases := map[string]string{
 		"go": `func f(a int) int {

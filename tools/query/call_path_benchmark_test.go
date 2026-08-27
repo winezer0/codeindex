@@ -1,11 +1,9 @@
 package query
-
 import (
 	"context"
 	"path/filepath"
 	"strconv"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -13,7 +11,6 @@ import (
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func BenchmarkTraceCallPathBackends(b *testing.B) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		b.Run(backend, func(b *testing.B) {
@@ -40,7 +37,6 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		for _, scenario := range []string{"high_fanout_reachable", "high_fanout_unreachable", "unbalanced_frontiers"} {
@@ -71,7 +67,6 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 		}
 	}
 }
-
 func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -103,7 +98,6 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 		}
 	}
 }
-
 func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store.ContextReader {
 	b.Helper()
 	nodes := make([]*basetypes.Node, 0, count)
@@ -117,7 +111,6 @@ func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store
 	}
 	return benchmarkBackendStore(b, backend, nodes, edges)
 }
-
 func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.ContextReader {
 	b.Helper()
 	applyQuerySQLiteScope(b, nodes, edges)
@@ -135,7 +128,6 @@ func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node
 	store.AddBatchContext(context.Background(), nodes, edges)
 	return store
 }
-
 func benchmarkScopedNodeID(id string) string {
 	node := &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id,
 		WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: "."}
@@ -146,7 +138,6 @@ func benchmarkScopedNodeID(id string) string {
 	node.ScopeID = scopeID
 	return node.InitID()
 }
-
 func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edge, int) {
 	nodes := []*basetypes.Node{
 		{ID: "source", Kind: basetypes.KindFunction},
@@ -177,7 +168,6 @@ func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edg
 	}
 	return nodes, edges, 2
 }
-
 func benchmarkBoolPointer(value bool) *bool {
 	return &value
 }

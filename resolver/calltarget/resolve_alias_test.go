@@ -1,16 +1,12 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveExternalImportAliasRemainsBoundary verifies that external aliases do not bind to local same-name functions.
 func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store := graph_memory.New()
@@ -53,7 +49,6 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.Equal(t, "external-sdk", target.PkgName)
 	require.Equal(t, "execute", target.Name)
 }
-
 // TestResolveLocalImportAliasByPath verifies that local module aliases precisely locate same-name symbols via import path.
 func TestResolveLocalImportAliasByPath(t *testing.T) {
 	store := graph_memory.New()
@@ -77,7 +72,6 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
 	store.AddEdgeContext(context.Background(), call)
-
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))
 	require.Equal(t, wanted.ID, call.To)
@@ -85,7 +79,6 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	require.False(t, basetypes.IsExternalEdge(call))
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 }
-
 func TestResolveLocalImportAliasThroughReExport(t *testing.T) {
 	store := graph_memory.New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "app/main.ts", Language: basetypes.LanguageTypeScript}
@@ -110,12 +103,10 @@ func TestResolveLocalImportAliasThroughReExport(t *testing.T) {
 	}))
 	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript, IsResolved: false}, basetypes.EdgeCalls, caller.FilePath, 3)
 	require.NoError(t, store.AddEdgeContext(context.Background(), call))
-
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))
 	require.Equal(t, wanted.ID, call.To)
 }
-
 func TestResolveLocalImportAliasThroughWildcardReExport(t *testing.T) {
 	ctx := context.Background()
 	store := graph_memory.New()
@@ -135,7 +126,6 @@ func TestResolveLocalImportAliasThroughWildcardReExport(t *testing.T) {
 	require.True(t, mustResolveEdge(t, resolver, resolverContext, call))
 	require.Equal(t, wanted.ID, call.To)
 }
-
 func TestResolveLocalImportAliasThroughAmbiguousReExport(t *testing.T) {
 	ctx := context.Background()
 	store := graph_memory.New()
@@ -166,7 +156,6 @@ func TestResolveLocalImportAliasThroughAmbiguousReExport(t *testing.T) {
 	require.NotEqual(t, serviceTS.ID, call.To)
 	require.NotEqual(t, serviceJS.ID, call.To)
 }
-
 func TestResolveLocalImportAliasThroughCyclicReExport(t *testing.T) {
 	ctx := context.Background()
 	store := graph_memory.New()
@@ -193,7 +182,6 @@ func TestResolveLocalImportAliasThroughCyclicReExport(t *testing.T) {
 	resolverContext := mustBuildResolverContext(t, ctx, store)
 	require.False(t, mustResolveEdge(t, resolver, resolverContext, call), "cyclic re-export must remain unresolved")
 }
-
 func TestResolveLocalImportAliasThroughAmbiguousReExportSources(t *testing.T) {
 	ctx := context.Background()
 	store := graph_memory.New()
@@ -220,7 +208,6 @@ func TestResolveLocalImportAliasThroughAmbiguousReExportSources(t *testing.T) {
 	require.NotEqual(t, aRun.ID, call.To)
 	require.NotEqual(t, bRun.ID, call.To)
 }
-
 // TestUniqueImportPathCandidate verifies exact directory matching and ambiguity rejection rules.
 func TestUniqueImportPathCandidate(t *testing.T) {
 	exact := &basetypes.Node{ID: "exact", Kind: basetypes.KindFunction, FilePath: "src/alpha/Worker.kt"}

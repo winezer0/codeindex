@@ -1,16 +1,13 @@
 package passes
-
 import (
 	"context"
 	"path/filepath"
 	"strconv"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
 // Returns the number of edges redirected to synthesized nodes.
 func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -21,7 +18,6 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 	synthesized, _, err := SynthesizeExternalCallsWithFilter(ctx, g, filter)
 	return synthesized, err
 }
-
 // SynthesizeExternalCallsWithFilter creates external placeholders and removes configured low-value calls.
 func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
 	var stats callfilter.Stats
@@ -122,7 +118,6 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 	stats.Merge(cleanupStats)
 	return synthesized, stats, nil
 }
-
 // externalTargetScopeMatches reports whether a persisted external target is
 // already canonical for the caller's graph scope. Scoped graphs must not keep
 // a shared unscoped synthetic target, even when that target already exists.
@@ -132,7 +127,6 @@ func externalTargetScopeMatches(target string, fallback *basetypes.Node) bool {
 	}
 	return basetypes.ParseToNode(target).ScopeID == fallback.ScopeID
 }
-
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
 // that were already materialized by another resolver pass.
 func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -183,7 +177,6 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 	}
 	return updated, nil
 }
-
 // isStructuredStandardLibraryCall identifies resolved external call targets
 // without a local file definition.
 func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
@@ -200,7 +193,6 @@ func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
 	}
 	return stdlib.IsStdLib(language, target.PkgName) && knownStdlibExternalTarget(edge, target, language)
 }
-
 // isStructuredStdlibReceiverCall checks whether a stdlib receiver method call already has a structured target.
 func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	moduleClass, ok := externalTargetClass(e)
@@ -217,14 +209,12 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	}
 	return knownStdlibExternalTarget(e, toNode, language)
 }
-
 // buildExternalCallToNode constructs a placeholder node for an external call.
 func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClass) (basetypes.ToNode, bool) {
 	importPath := parseExternalTarget(e.To, moduleClass)
 	if importPath == "" {
 		return basetypes.ToNode{}, false
 	}
-
 	oldTo := basetypes.ParseToNode(e.To)
 	language := externalCallLanguage(oldTo)
 	if language == "" {
@@ -249,7 +239,6 @@ func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClas
 	}
 	return toNode, true
 }
-
 func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, language string) bool {
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return true
@@ -267,7 +256,6 @@ func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, la
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalCallName(target, target.PkgName))
 	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
 }
-
 func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.ArityRange {
 	if edge != nil && edge.ArgCount != nil {
 		return edge.ArgCount

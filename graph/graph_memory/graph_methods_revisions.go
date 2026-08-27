@@ -1,5 +1,4 @@
 package graph_memory
-
 // EdgeIdentityRevisions returns the cumulative number of edge identity changes with provenance
 // information over the graph's lifetime. The count is driven by both SetEdgeProvenance and AddEdge
 // updating edges in place; the value is monotonically increasing and never decrements.

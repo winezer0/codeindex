@@ -1,11 +1,8 @@
 package importlink
-
 import (
 	"sort"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // annotateImportCandidates records importlink multi-candidate fallback metadata.
 func annotateImportCandidates(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	if e == nil {
@@ -23,7 +20,6 @@ func annotateImportCandidates(e *basetypes.Edge, candidates []*basetypes.Node, s
 	e.Meta[basetypes.MetaCandidateSource] = source
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 }
-
 // importCandidateIDs extracts deduplicated and sorted candidate file node IDs.
 func importCandidateIDs(candidates []*basetypes.Node) []string {
 	seen := map[string]struct{}{}

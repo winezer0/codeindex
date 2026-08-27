@@ -1,14 +1,10 @@
 package graph_memory
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestPersistEdgeAttributesKeepsLiveEdgeChanges(t *testing.T) {
 	ctx := context.Background()
 	store := New()
@@ -28,26 +24,22 @@ func TestPersistEdgeAttributesKeepsLiveEdgeChanges(t *testing.T) {
 		t.Fatalf("live edge attributes = %#v", got)
 	}
 }
-
 func TestAddEdgePreservesViaWhenDuplicateIncomingEdgeOmitsIt(t *testing.T) {
 	ctx := context.Background()
 	store := New()
 	first := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	second := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls}
-
 	if err := store.AddEdgeContext(ctx, first); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddEdgeContext(ctx, second); err != nil {
 		t.Fatal(err)
 	}
-
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 1 || got.Vias[0] != basetypes.ViaGRPCStub {
 		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
 	}
 }
-
 func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store := New()
@@ -57,7 +49,6 @@ func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}); err != nil {
 		t.Fatal(err)
 	}
-
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 2 || got.Vias[0] != basetypes.ViaGRPCStub || got.Vias[1] != basetypes.ViaTemporalStub {
 		t.Fatalf("conflicting Vias = %#v", got.Vias)
@@ -66,7 +57,6 @@ func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 		t.Fatalf("Via conflict must not create metadata: %#v", got.Meta)
 	}
 }
-
 func TestPersistEdgeAttributesMergesViasIntoStoredEdge(t *testing.T) {
 	ctx := context.Background()
 	store := New()
@@ -83,7 +73,6 @@ func TestPersistEdgeAttributesMergesViasIntoStoredEdge(t *testing.T) {
 	if err := store.PersistEdgeAttributesContext(ctx, incoming); err != nil {
 		t.Fatal(err)
 	}
-
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 2 || got.Vias[0] != basetypes.ViaGRPCStub || got.Vias[1] != basetypes.ViaTemporalStub {
 		t.Fatalf("persisted Vias = %#v", got.Vias)

@@ -1,9 +1,7 @@
 // Package contracts contains graph-wide contract resolution passes.
 package contracts
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
@@ -11,7 +9,6 @@ import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Options defines the graph-level callbacks needed during contract resolution.
 type Options struct {
 	Context           context.Context
@@ -19,14 +16,12 @@ type Options struct {
 	ReadSourceForNode func(*basetypes.Node) ([]byte, bool)
 	ReadSourceForPath func(string) []byte
 }
-
 func withContractReadSession(ctx context.Context, g graph_store.ContextGraphWriter, fn func(graph_store.ContextReader) error) error {
 	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
 		return provider.WithContextReadSession(ctx, fn)
 	}
 	return fn(g)
 }
-
 // Resolve performs full-graph contract resolution and writes derived edges into the graph.
 // Returns the match result for testing and caller observation.
 func Resolve(g graph_store.ContextGraphWriter, opts Options) (matching.MatchResult, error) {
@@ -74,7 +69,6 @@ func Resolve(g graph_store.ContextGraphWriter, opts Options) (matching.MatchResu
 	}
 	return result, nil
 }
-
 func commitMatchedEdges(ctx context.Context, g graph_store.ContextGraphWriter, result matching.MatchResult) error {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
@@ -87,7 +81,6 @@ func commitMatchedEdges(ctx context.Context, g graph_store.ContextGraphWriter, r
 	}
 	return nil
 }
-
 func inlineWrappers(ctx context.Context, g graph_store.ContextGraphWriter, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForNode == nil {
 		return nil
@@ -139,7 +132,6 @@ func inlineWrappers(ctx context.Context, g graph_store.ContextGraphWriter, reg *
 	}
 	return nil
 }
-
 func joinPrefixes(ctx context.Context, g graph_store.ContextGraphWriter, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForPath == nil {
 		return nil
@@ -156,10 +148,8 @@ func joinPrefixes(ctx context.Context, g graph_store.ContextGraphWriter, reg *co
 	prefix.JoinRouterPrefixes(reg, paths, opts.ReadSourceForPath)
 	return nil
 }
-
 func scanFilePaths(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]string, error) {
 	seen := make(map[string]struct{})
-
 	var paths []string
 	nodes, err := ContractNodes(ctx, g, repoPrefix)
 	if err != nil {

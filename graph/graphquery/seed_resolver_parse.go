@@ -1,29 +1,24 @@
 package graphquery
-
 import (
 	"context"
 	"path"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type seedParts struct {
 	packagePath string
 	typeName    string
 	receiver    string
 	method      string
 }
-
 type receiverInfo struct {
 	typeName string
 	pkgName  string
 	reason   string
 }
-
 func parseSeedParts(query SeedQuery) seedParts {
 	parts := seedParts{packagePath: query.Package, typeName: query.TypeName, receiver: query.Receiver}
 	canonicalID := query.NodeID
@@ -99,7 +94,6 @@ func parseSeedParts(query SeedQuery) seedParts {
 	}
 	return parts
 }
-
 func normalizeSeedText(text string) string {
 	text = strings.TrimSpace(text)
 	if target, ok := repoutils.ParseUnresolvedTarget(text); ok {
@@ -116,7 +110,6 @@ func normalizeSeedText(text string) string {
 	}
 	return strings.ReplaceAll(text, "::", ".")
 }
-
 func isResolvedCallEvidence(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
@@ -128,7 +121,6 @@ func isResolvedCallEvidence(edge *basetypes.Edge) bool {
 		return basetypes.OriginScore(edge.Origin) >= 0.9
 	}
 }
-
 func receiverTypeName(name string) string {
 	name = strings.TrimSpace(strings.TrimPrefix(name, "*"))
 	if index := strings.LastIndex(name, "."); index >= 0 {
@@ -136,7 +128,6 @@ func receiverTypeName(name string) string {
 	}
 	return name
 }
-
 func seedTargetNameMatches(id, method string) bool {
 	if method == "" {
 		return false
@@ -150,11 +141,9 @@ func seedTargetNameMatches(id, method string) bool {
 	}
 	return basetypes.UnresolvedName(id) == method || target.Name == method
 }
-
 func looksLikeExpression(text string) bool {
 	return strings.Contains(text, ".") || strings.Contains(text, "::") || repoutils.IsUnresolvedTarget(text)
 }
-
 func seedImportBinding(bindings []graph_store.ImportBinding, localName string) (graph_store.ImportBinding, bool) {
 	for _, binding := range bindings {
 		if binding.LocalName == localName {
@@ -163,7 +152,6 @@ func seedImportBinding(bindings []graph_store.ImportBinding, localName string) (
 	}
 	return graph_store.ImportBinding{}, false
 }
-
 func importBindingMatchesNode(binding graph_store.ImportBinding, node *basetypes.Node) (bool, bool) {
 	if node == nil || binding.ImportPath == "" {
 		return false, false
@@ -177,7 +165,6 @@ func importBindingMatchesNode(binding graph_store.ImportBinding, node *basetypes
 	}
 	return node.PkgName == packageName, false
 }
-
 func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basetypes.Node) bool {
 	if node == nil {
 		return false
@@ -206,15 +193,12 @@ func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basety
 		compatibleSeedScope(node.ScopeID, contextNode.ScopeID) &&
 		compatibleSeedScope(node.ProjectID, contextNode.ProjectID)
 }
-
 func compatibleSeedScope(left, right string) bool {
 	return left == "" || right == "" || left == right
 }
-
 func lineBefore(declaration, reference int) bool {
 	return reference <= 0 || declaration <= reference
 }
-
 func contextError(ctx context.Context) error {
 	if ctx == nil {
 		return nil
@@ -226,7 +210,6 @@ func contextError(ctx context.Context) error {
 		return nil
 	}
 }
-
 func sortSeedCandidates(candidates []SeedCandidate) {
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if candidates[i].Score != candidates[j].Score {
@@ -235,7 +218,6 @@ func sortSeedCandidates(candidates []SeedCandidate) {
 		return candidates[i].Node.ID < candidates[j].Node.ID
 	})
 }
-
 func rankedCandidates(candidates map[string]SeedCandidate, policy SeedResolvePolicy) []SeedCandidate {
 	result := make([]SeedCandidate, 0, len(candidates))
 	for _, candidate := range candidates {
@@ -250,7 +232,6 @@ func rankedCandidates(candidates map[string]SeedCandidate, policy SeedResolvePol
 	}
 	return result
 }
-
 func markAmbiguous(candidates []SeedCandidate) {
 	if len(candidates) < 2 {
 		return
@@ -260,7 +241,6 @@ func markAmbiguous(candidates []SeedCandidate) {
 		candidates[i].Ambiguous = true
 	}
 }
-
 func mergeCandidate(candidates map[string]SeedCandidate, incoming SeedCandidate) {
 	if incoming.Node == nil {
 		return
@@ -275,7 +255,6 @@ func mergeCandidate(candidates map[string]SeedCandidate, incoming SeedCandidate)
 		candidates[incoming.Node.ID] = existing
 	}
 }
-
 func appendUniqueStrings(values []string, additions ...string) []string {
 	for _, addition := range additions {
 		if addition == "" {

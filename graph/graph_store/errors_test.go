@@ -1,12 +1,9 @@
 package graph_store
-
 import (
 	"errors"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestValidateNodeIdentity(t *testing.T) {
 	canonical := func(scopeID string) string {
 		return basetypes.ToNode{
@@ -19,7 +16,6 @@ func TestValidateNodeIdentity(t *testing.T) {
 			IsResolved: true,
 		}.ToNodeID()
 	}
-
 	tests := []struct {
 		name    string
 		node    *basetypes.Node
@@ -45,7 +41,6 @@ func TestValidateNodeIdentity(t *testing.T) {
 		})
 	}
 }
-
 func TestValidatePersistedNode(t *testing.T) {
 	scopeID := "scope-a"
 	node := &basetypes.Node{
@@ -57,7 +52,6 @@ func TestValidatePersistedNode(t *testing.T) {
 		StartLine: node.StartLine, StartCol: node.StartCol, ScopeID: scopeID,
 		IsResolved: true,
 	}.ToNodeID()
-
 	tests := []struct {
 		name    string
 		mutate  func(*basetypes.Node)
@@ -87,7 +81,6 @@ func TestValidatePersistedNode(t *testing.T) {
 		})
 	}
 }
-
 func TestValidatePersistedNodeRejectsToNodeOnlyAndIncompleteIdentity(t *testing.T) {
 	scopeID := "scope-a"
 	tests := []struct {
@@ -131,7 +124,6 @@ func TestValidatePersistedNodeRejectsToNodeOnlyAndIncompleteIdentity(t *testing.
 		})
 	}
 }
-
 func TestValidatePersistedNodeRejectsColumnCompatibility(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 0, ScopeID: "scope-a"}
 	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, StartCol: 1, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
@@ -139,7 +131,6 @@ func TestValidatePersistedNodeRejectsColumnCompatibility(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
 	}
 }
-
 func TestValidatePersistedNodeRejectsEncodedOptionalFieldConflict(t *testing.T) {
 	scopeID := "scope-a"
 	node := &basetypes.Node{
@@ -155,7 +146,6 @@ func TestValidatePersistedNodeRejectsEncodedOptionalFieldConflict(t *testing.T) 
 		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
 	}
 }
-
 func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) {
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
 	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Caller", IsResolved: true}.ToNodeID()
@@ -168,7 +158,6 @@ func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) 
 		t.Fatalf("calls edge error = %v, want %v", err, ErrPersistedEdgeEndpoint)
 	}
 }
-
 func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testing.T) {
 	scopeID := "scope-a"
 	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
@@ -181,7 +170,6 @@ func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testin
 		Language: "go", Version: "v3.0.1", IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-
 	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
@@ -189,7 +177,6 @@ func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testin
 		t.Fatalf("unscoped unresolved module target error = %v", err)
 	}
 }
-
 func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 	scopeID := "scope-a"
 	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
@@ -202,7 +189,6 @@ func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 		Language: "go", Version: "v3.0.1", ScopeID: scopeID, IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-
 	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
@@ -210,7 +196,6 @@ func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 		t.Fatalf("scoped unresolved module target should be accepted: %v", err)
 	}
 }
-
 func TestValidateFinalGraphSnapshotRejectsOrphanEndpoint(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 1, ScopeID: "scope-a"}
 	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
@@ -220,7 +205,6 @@ func TestValidateFinalGraphSnapshotRejectsOrphanEndpoint(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrPersistedEdgeEndpoint)
 	}
 }
-
 func TestValidatePersistedEdgesRejectsQueryCandidateBranch(t *testing.T) {
 	err := ValidatePersistedEdges([]*basetypes.Edge{{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,

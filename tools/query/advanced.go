@@ -1,5 +1,4 @@
 package query
-
 import (
 	"context"
 	"fmt"
@@ -7,18 +6,15 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var impactKinds = map[basetypes.EdgeKind]bool{
 	basetypes.EdgeCalls:      true,
 	basetypes.EdgeImports:    true,
 	basetypes.EdgeReferences: true,
 }
-
 // RiskHotspots 返回函数和方法的可解释静态审计优先级。
 //
 // 入参：
@@ -86,7 +82,6 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		TruncationReason: truncationReason,
 	}, nil
 }
-
 func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, error) {
 	reachable := make(map[string]bool)
 	queue := make([]string, 0)
@@ -125,7 +120,6 @@ func entrypointReachability(ctx context.Context, store graph_store.ContextReader
 	}
 	return reachable, len(queue) > 0 && budget <= 0, nil
 }
-
 func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsRequest) []*basetypes.Node {
 	filtered := nodes
 	if req.NodeKind != "" {
@@ -148,7 +142,6 @@ func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsR
 	}
 	return byFile
 }
-
 func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node) (map[string]graph_store.NodeFanRow, error) {
 	ids := make([]string, 0, len(nodes))
 	for _, node := range nodes {
@@ -178,7 +171,6 @@ func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*
 	}
 	return out, nil
 }
-
 func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) toolscontract.RiskHotspot {
 	inValue := float64(fan.FanIn)
 	outValue := float64(fan.FanOut)
@@ -207,11 +199,9 @@ func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) t
 		EntrypointReachable: entry, Factors: factors, FactorDetails: details,
 	}
 }
-
 func sameGraphPath(left, right string) bool {
 	return filepath.ToSlash(strings.TrimSpace(left)) == filepath.ToSlash(strings.TrimSpace(right))
 }
-
 func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 	count := 0
 	for _, edge := range edges {
@@ -221,7 +211,6 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 	}
 	return count
 }
-
 // DependencyImpact 沿调用、导入和引用边反向查找受影响符号。
 //
 // 入参：
@@ -310,7 +299,6 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 	}
 	return result, nil
 }
-
 // scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
 func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen map[string]bool, filter toolscontract.ScopeFilter, depthBound *bool) error {
 	edges, err := readInEdges(ctx, s.store, id)
@@ -335,7 +323,6 @@ func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen ma
 	}
 	return nil
 }
-
 // ExplainNodeEdges 解释指定节点的相邻图边及其来源证据。
 //
 // 入参：
@@ -394,7 +381,6 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 	}
 	return result, nil
 }
-
 // edgeDescription returns a human-readable explanation for a given edge kind.
 func edgeDescription(kind basetypes.EdgeKind) string {
 	switch kind {

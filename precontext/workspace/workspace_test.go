@@ -1,5 +1,4 @@
 package workspace
-
 import (
 	"context"
 	"os"
@@ -7,7 +6,6 @@ import (
 	"sort"
 	"testing"
 )
-
 func TestParsePackageJSONWorkspaces(t *testing.T) {
 	cases := []struct {
 		name string
@@ -59,7 +57,6 @@ func TestParsePackageJSONWorkspaces(t *testing.T) {
 		})
 	}
 }
-
 func TestParsePnpmWorkspaceYAML(t *testing.T) {
 	cases := []struct {
 		name string
@@ -106,7 +103,6 @@ func TestParsePnpmWorkspaceYAML(t *testing.T) {
 		})
 	}
 }
-
 func TestParseCargoWorkspace(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -157,7 +153,6 @@ func TestParseCargoWorkspace(t *testing.T) {
 		})
 	}
 }
-
 func TestWorkspaceRootNodeID(t *testing.T) {
 	cases := []struct {
 		eco     WorkspaceEcosystem
@@ -174,7 +169,6 @@ func TestWorkspaceRootNodeID(t *testing.T) {
 		}
 	}
 }
-
 // writeFiles materialises a map of repo-relative path → content under
 // dir, creating parent directories as needed.
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -189,7 +183,6 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 		}
 	}
 }
-
 func TestDetectAndResolveWorkspace(t *testing.T) {
 	cases := []struct {
 		name        string
@@ -257,7 +250,6 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeFiles(t, root, c.files)
-
 			manifest, err := Detect(context.Background(), root)
 			if err != nil {
 				t.Fatal(err)
@@ -274,7 +266,6 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 			if manifest.Ecosystem != c.wantEco {
 				t.Errorf("ecosystem = %q, want %q", manifest.Ecosystem, c.wantEco)
 			}
-
 			members, err := ResolveMembers(context.Background(), root, manifest)
 			if err != nil {
 				t.Fatal(err)
@@ -290,7 +281,6 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 		})
 	}
 }
-
 // equalStrings compares two string slices for order-sensitive equality,
 // treating nil and empty as equal.
 func equalStrings(a, b []string) bool {

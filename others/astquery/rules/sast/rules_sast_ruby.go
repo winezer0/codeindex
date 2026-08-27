@@ -1,9 +1,7 @@
 package sast
-
 // Ruby SAST starter pack. The existing sql-string-concat /
 // hardcoded-secret detectors already cover Ruby; this file adds
 // language-specific patterns.
-
 func registerRubyEval(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-eval-use",
@@ -17,7 +15,6 @@ func registerRubyEval(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyYAMLMarshal(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-yaml-load",
@@ -32,7 +29,6 @@ func registerRubyYAMLMarshal(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyOpen3(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-open3-with-string",
@@ -46,7 +42,6 @@ func registerRubyOpen3(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyExecBacktick(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-shell-backtick",
@@ -59,7 +54,6 @@ func registerRubyExecBacktick(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyConstantize(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-constantize",
@@ -72,7 +66,6 @@ func registerRubyConstantize(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyMassAssignment(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-mass-assignment-params-permit-all",
@@ -86,7 +79,6 @@ func registerRubyMassAssignment(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyRailsSendFile(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-rails-send-file-user-input",
@@ -101,7 +93,6 @@ func registerRubyRailsSendFile(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyRailsHTMLSafe(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-html-safe",
@@ -114,7 +105,6 @@ func registerRubyRailsHTMLSafe(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyDigestWeakHash(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-digest-md5-sha1",
@@ -128,7 +118,6 @@ func registerRubyDigestWeakHash(registry *Registry) {
 		},
 	})
 }
-
 func registerRubyOpenURIRedirect(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "ruby-open-uri-with-userdata",

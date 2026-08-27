@@ -1,14 +1,11 @@
 package cfg
-
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/golang"
 )
-
 // ---------------------------------------------------------------------------
 // Go
 // ---------------------------------------------------------------------------
-
 var goSpec = &langSpec{
 	name:    "go",
 	grammar: golang.GetLanguage,
@@ -41,7 +38,6 @@ var goSpec = &langSpec{
 	paramSkipKinds:    map[string]bool{"type_identifier": true, "qualified_type": true},
 	dispatch:          goDispatch,
 }
-
 // goDispatch Go语言语法节点调度，处理if/for/switch/break/return等控制流
 func goDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
@@ -109,7 +105,6 @@ func goDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
-
 // goJumpLabel 提取break/continue后可选的标记名
 func goJumpLabel(n *sitter.Node, src []byte) string {
 	if lbl := childOfType(n, "label_name"); lbl != nil {
@@ -117,7 +112,6 @@ func goJumpLabel(n *sitter.Node, src []byte) string {
 	}
 	return ""
 }
-
 // buildGoSwitch 处理Go表达式switch、类型switch、select；case默认不穿透，仅fallthrough显式串联分支
 func (b *builder) buildGoSwitch(n *sitter.Node) {
 	b.ensureCur()

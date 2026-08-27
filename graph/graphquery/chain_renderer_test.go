@@ -1,13 +1,10 @@
 package graphquery
-
 import (
 	"encoding/json"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestRenderChainFormats(t *testing.T) {
 	chain := renderTestChain()
 	tests := []struct {
@@ -43,7 +40,6 @@ func TestRenderChainFormats(t *testing.T) {
 		})
 	}
 }
-
 func TestRenderChainSupportsMetadataOnlyAndMultipleChains(t *testing.T) {
 	chain := renderTestChain()
 	options := RenderOptions{IncludeSource: false, IncludeEdgeDetails: false}
@@ -51,22 +47,18 @@ func TestRenderChainSupportsMetadataOnlyAndMultipleChains(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, text, "-[edge]->")
 	require.NotContains(t, text, "Sink()")
-
 	markdown, err := RenderChains([]VulnerabilityChain{chain, chain}, RenderMarkdown, options)
 	require.NoError(t, err)
 	require.Equal(t, 2, countOccurrences(markdown, "## Vulnerability Chain"))
 	require.NotContains(t, markdown, "~~~text")
-
 	jsonOutput, err := RenderChains([]VulnerabilityChain{chain}, RenderJSON)
 	require.NoError(t, err)
 	require.True(t, json.Valid([]byte(jsonOutput)))
 }
-
 func TestRenderChainRejectsUnknownFormat(t *testing.T) {
 	_, err := RenderChain(renderTestChain(), ChainRenderFormat("xml"))
 	require.Error(t, err)
 }
-
 func renderTestChain() VulnerabilityChain {
 	definitionSource := &SourceSnippet{
 		Available: true, Lines: []SourceLine{{Number: 3, Text: "func Source() {"}, {Number: 4, Text: "\tSink()"}, {Number: 5, Text: "}"}},
@@ -82,7 +74,6 @@ func renderTestChain() VulnerabilityChain {
 		Hops: []ChainHop{{From: source, Edge: edge, To: sink, CallSite: callSite}},
 	}
 }
-
 func countOccurrences(value, part string) int {
 	count := 0
 	for len(value) > 0 {
@@ -95,7 +86,6 @@ func countOccurrences(value, part string) int {
 	}
 	return count
 }
-
 func indexOf(value, part string) int {
 	for index := 0; index+len(part) <= len(value); index++ {
 		if value[index:index+len(part)] == part {

@@ -1,15 +1,12 @@
 package graph_sqlite_test
-
 import (
 	"context"
 	"path/filepath"
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
-
 func openMtimeTestStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "mtime.sqlite"))
@@ -19,12 +16,10 @@ func openMtimeTestStore(t *testing.T) *graph_sqlite.Store {
 	t.Cleanup(func() { _ = store.Close() })
 	return store
 }
-
 func TestReplaceFileMtimes(t *testing.T) {
 	store := openMtimeTestStore(t)
 	var replacer graph_store.ContextFileMtimeReplacer = store
 	scopeID := registerSQLiteTestScope(t, store, "mtime").ScopeID
-
 	tests := []struct {
 		name  string
 		input map[string]int64
@@ -48,7 +43,6 @@ func TestReplaceFileMtimes(t *testing.T) {
 		})
 	}
 }
-
 func TestReplaceFileMtimesEmptySnapshotIsNoOp(t *testing.T) {
 	store := openMtimeTestStore(t)
 	scopeID := registerSQLiteTestScope(t, store, "mtime").ScopeID
@@ -67,7 +61,6 @@ func TestReplaceFileMtimesEmptySnapshotIsNoOp(t *testing.T) {
 		t.Fatalf("FileMtimes = %v, want %v", got, want)
 	}
 }
-
 func TestReplaceFileMtimesCanonicalizesPaths(t *testing.T) {
 	store := openMtimeTestStore(t)
 	scopeID := registerSQLiteTestScope(t, store, "mtime").ScopeID
@@ -82,7 +75,6 @@ func TestReplaceFileMtimesCanonicalizesPaths(t *testing.T) {
 		t.Fatalf("FileMtimes = %v, want canonical path", got)
 	}
 }
-
 func TestDeleteFileMtimes(t *testing.T) {
 	store := openMtimeTestStore(t)
 	scopeID := registerSQLiteTestScope(t, store, "mtime").ScopeID

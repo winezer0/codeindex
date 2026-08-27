@@ -1,15 +1,11 @@
 package indexer_test
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestIndexCtx_GraphQLContractTruth verifies that GraphQL fields are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GraphQLContractTruth(t *testing.T) {
 	if testing.Short() {
@@ -25,7 +21,6 @@ const query = `+"`"+`query GetUser($id: ID!) {
 }`+"`"+`
 func fetchUser() {}
 `)
-
 	graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
 	provider := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "graphql", "provider", "user")
 	consumer := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "graphql", "consumer", "user")
@@ -33,7 +28,6 @@ func fetchUser() {}
 	decoy := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "graphql", "provider", "users")
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
-
 // TestIndexCtx_GRPCContractTruth verifies that proto providers and Go consumers are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GRPCContractTruth(t *testing.T) {
 	if testing.Short() {
@@ -50,7 +44,6 @@ func fetch(ctx Context, conn Conn) {
   userClient.GetUser(ctx, request)
 }
 `)
-
 	graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
 	provider := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "grpc", "provider", "GetUser")
 	consumer := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "grpc", "consumer", "GetUser")
@@ -58,7 +51,6 @@ func fetch(ctx Context, conn Conn) {
 	decoy := requireContractNode(t, graph_testutil.AllNodes(t, context.Background(), graph), "grpc", "provider", "ListUsers")
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
-
 // requireExactContractMatch verifies that the consumer has exactly one contract match target.
 func requireExactContractMatch(t *testing.T, edges []*basetypes.Edge, providerID string) {
 	t.Helper()
@@ -71,7 +63,6 @@ func requireExactContractMatch(t *testing.T, edges []*basetypes.Edge, providerID
 	require.Len(t, matches, 1)
 	require.Equal(t, providerID, matches[0].To)
 }
-
 // requireContractNode locates a unique contract node by protocol, role, and field or method.
 func requireContractNode(t *testing.T, nodes []*basetypes.Node, protocol, role, operation string) *basetypes.Node {
 	t.Helper()

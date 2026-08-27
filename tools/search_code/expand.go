@@ -1,12 +1,9 @@
 package searchcode
-
 import (
 	"strings"
 	"unicode"
 )
-
 const maxSearchTerms = 8
-
 func expandTerms(query string) []string {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -32,7 +29,6 @@ func expandTerms(query string) []string {
 	}
 	return terms
 }
-
 func splitIdentifier(value string) []string {
 	var words []string
 	var current []rune
@@ -56,7 +52,6 @@ func splitIdentifier(value string) []string {
 	flush()
 	return words
 }
-
 func appendUnique(values []string, value string) []string {
 	for _, existing := range values {
 		if strings.EqualFold(existing, value) {

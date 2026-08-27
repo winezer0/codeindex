@@ -1,11 +1,8 @@
 package graph_sqlite
-
 import (
 	"encoding/json"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func encodeVias(vias []string) (string, error) {
 	normalized := basetypes.NormalizeVias(vias)
 	if normalized == nil {
@@ -17,7 +14,6 @@ func encodeVias(vias []string) (string, error) {
 	}
 	return string(data), nil
 }
-
 func decodeVias(raw string) ([]string, error) {
 	if raw == "" || raw == "null" {
 		return nil, nil

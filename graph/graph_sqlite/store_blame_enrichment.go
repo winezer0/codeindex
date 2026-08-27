@@ -1,21 +1,15 @@
 package graph_sqlite
-
 import (
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 var (
 	_ graphsidecar.BlameWriter = (*Store)(nil)
 	_ graphsidecar.BlameReader = (*Store)(nil)
 )
-
 const blameChunk = 150
-
 const blameCols = `node_id, scope_id, repo_prefix, commit_sha, email, ts`
-
 func (s *Store) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 	if len(rows) == 0 {
 		return nil
@@ -58,7 +52,6 @@ func (s *Store) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 	}
 	return tx.Commit()
 }
-
 func (s *Store) DeleteBlame(scopeID string, nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -115,7 +108,6 @@ func (s *Store) DeleteBlame(scopeID string, nodeIDs []string) error {
 	}
 	return tx.Commit()
 }
-
 func (s *Store) BlameRows(scopeID string) []graphsidecar.Blame {
 	var (
 		rows *sql.Rows

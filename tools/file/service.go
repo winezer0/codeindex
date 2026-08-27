@@ -1,6 +1,5 @@
 // Package file provides root-confined repository file operations.
 package file
-
 import (
 	"context"
 	"errors"
@@ -8,22 +7,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
 	contract "github.com/winezer0/codeindex/tools/contract"
 )
-
 const (
 	defaultReadLines = 400
 	defaultListLimit = 200
 	defaultMaxBytes  = 4 << 20
 )
-
 var (
 	ErrRootRequired = errors.New("file service: repository root is required")
 	ErrPathDenied   = errors.New("file service: path is outside repository root")
 	ErrNotAllowed   = errors.New("file service: path is outside allowed inventory")
 )
-
 // Config configures a root-confined repository file service.
 type Config struct {
 	RepoRoot     string
@@ -31,7 +26,6 @@ type Config struct {
 	MaxListLimit int
 	MaxFileBytes int64
 }
-
 // Service performs bounded read-only repository operations.
 type Service struct {
 	root         string
@@ -39,7 +33,6 @@ type Service struct {
 	maxListLimit int
 	maxFileBytes int64
 }
-
 // New creates a file service rooted at the configured repository directory.
 func New(config Config) (*Service, error) {
 	if strings.TrimSpace(config.RepoRoot) == "" {
@@ -63,7 +56,6 @@ func New(config Config) (*Service, error) {
 		maxFileBytes: positiveInt64Or(config.MaxFileBytes, defaultMaxBytes),
 	}, nil
 }
-
 // ReadFile reads a bounded line range from one allowed source file.
 func (s *Service) ReadFile(ctx context.Context, req contract.ReadFileRequest) (contract.ReadFileResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -94,7 +86,6 @@ func (s *Service) ReadFile(ctx context.Context, req contract.ReadFileRequest) (c
 		StartLine: start, EndLine: end, TotalLines: len(lines), Truncated: end < len(lines),
 	}, nil
 }
-
 // CodeSnippet reads a source range and adds bounded surrounding context.
 func (s *Service) CodeSnippet(ctx context.Context, req contract.CodeSnippetRequest) (contract.CodeSnippetResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -127,18 +118,15 @@ func (s *Service) CodeSnippet(ctx context.Context, req contract.CodeSnippetReque
 		StartLine: actualStart, EndLine: actualEnd, TotalLines: len(lines), Truncated: actualEnd < len(lines),
 	}, nil
 }
-
 // ListFiles lists entries in a repository directory.
 func (s *Service) ListFiles(ctx context.Context, req contract.ListFilesRequest) (contract.ListFilesResult, error) {
 	return s.list(ctx, req.Path, req.Pattern, req.Limit, req.AllowedPaths)
 }
-
 // GlobFiles lists entries matching a repository-relative glob pattern.
 func (s *Service) GlobFiles(ctx context.Context, req contract.GlobFilesRequest) (contract.GlobFilesResult, error) {
 	result, err := s.list(ctx, req.Path, req.Pattern, req.Limit, req.AllowedPaths)
 	return contract.GlobFilesResult{Files: result.Files, Truncated: result.Truncated}, err
 }
-
 func (s *Service) list(ctx context.Context, pathValue, pattern string, limit int, allowed []string) (contract.ListFilesResult, error) {
 	base, _, err := s.resolveDirectory(pathValue, allowed)
 	if err != nil {
@@ -178,7 +166,6 @@ func (s *Service) list(ctx context.Context, pathValue, pattern string, limit int
 	}
 	return result, nil
 }
-
 func (s *Service) resolveFile(pathValue string, allowed []string) (string, string, error) {
 	full, relative, err := s.resolveAny(filepath.Join(s.root, filepath.FromSlash(pathValue)), allowed)
 	if err != nil {
@@ -196,7 +183,6 @@ func (s *Service) resolveFile(pathValue string, allowed []string) (string, strin
 	}
 	return full, relative, nil
 }
-
 func (s *Service) resolveDirectory(pathValue string, allowed []string) (string, string, error) {
 	full := s.root
 	if strings.TrimSpace(pathValue) != "" {
@@ -211,7 +197,6 @@ func (s *Service) resolveDirectory(pathValue string, allowed []string) (string, 
 	}
 	return resolved, relative, nil
 }
-
 func (s *Service) resolveAny(pathValue string, allowed []string) (string, string, error) {
 	root, err := filepath.EvalSymlinks(s.root)
 	if err != nil {
@@ -241,7 +226,6 @@ func (s *Service) resolveAny(pathValue string, allowed []string) (string, string
 	}
 	return resolved, filepath.ToSlash(relative), nil
 }
-
 // pathHasNoSymlink verifies every existing component without following links.
 // It is used only when Windows denies EvalSymlinks for an otherwise readable
 // path; lexical containment remains enforced by resolveAny before this check.
@@ -272,7 +256,6 @@ func pathHasNoSymlink(root, candidate string) bool {
 	}
 	return true
 }
-
 func (s *Service) allowed(relative string, allowed []string, ancestors bool) bool {
 	if len(allowed) == 0 {
 		return true
@@ -285,7 +268,6 @@ func (s *Service) allowed(relative string, allowed []string, ancestors bool) boo
 	}
 	return false
 }
-
 func (s *Service) readLines(pathValue string) ([]string, error) {
 	info, err := os.Stat(pathValue)
 	if err != nil {
@@ -300,7 +282,6 @@ func (s *Service) readLines(pathValue string) ([]string, error) {
 	}
 	return strings.Split(string(data), "\n"), nil
 }
-
 func normalize(value string) string {
 	clean := filepath.Clean(strings.TrimSpace(strings.ReplaceAll(value, "\\", "/")))
 	if clean == "." {
@@ -308,28 +289,24 @@ func normalize(value string) string {
 	}
 	return filepath.ToSlash(clean)
 }
-
 func positiveOr(value, fallback int) int {
 	if value > 0 {
 		return value
 	}
 	return fallback
 }
-
 func positiveInt64Or(value, fallback int64) int64 {
 	if value > 0 {
 		return value
 	}
 	return fallback
 }
-
 func min(left, right int) int {
 	if left < right {
 		return left
 	}
 	return right
 }
-
 func max(left, right int) int {
 	if left > right {
 		return left

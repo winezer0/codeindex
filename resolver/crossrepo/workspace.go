@@ -1,16 +1,12 @@
 package crossrepo
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type workspaceIndex struct {
 	members map[string]map[string]struct{}
 }
-
 func buildWorkspaceIndex(ctx context.Context, g graph_store.ContextReader, wsFn func(repoPrefix string) string) (*workspaceIndex, error) {
 	idx := &workspaceIndex{members: make(map[string]map[string]struct{})}
 	if wsFn == nil {
@@ -37,7 +33,6 @@ func buildWorkspaceIndex(ctx context.Context, g graph_store.ContextReader, wsFn 
 	}
 	return idx, nil
 }
-
 func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
 	if repoA == repoB {
 		return true
@@ -51,11 +46,9 @@ func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
 	}
 	return false
 }
-
 type reachabilityChecker struct {
 	reachable map[string]map[string]struct{}
 }
-
 func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*reachabilityChecker, error) {
 	rc := &reachabilityChecker{reachable: make(map[string]map[string]struct{})}
 	add := func(callerFile, dir string) {
@@ -71,7 +64,6 @@ func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*
 		}
 		set[dir] = struct{}{}
 	}
-
 	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
 	if err != nil {
 		return nil, err
@@ -81,7 +73,6 @@ func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
-
 	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeImports)
 	if err != nil {
 		return nil, err
@@ -108,7 +99,6 @@ func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*
 	}
 	return rc, nil
 }
-
 func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
 	dirs, ok := rc.reachable[canonicalGraphPath(callerFile)]
 	if !ok {
@@ -117,7 +107,6 @@ func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
 	_, reachable := dirs[canonicalGraphPath(targetDir)]
 	return reachable
 }
-
 func isUnresolvedImport(to string) bool {
 	if isCanonicalExternalTarget(to) {
 		return true

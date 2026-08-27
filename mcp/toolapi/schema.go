@@ -1,5 +1,4 @@
 package toolapi
-
 func objectSchema(properties map[string]any, required []string) map[string]any {
 	if properties == nil {
 		properties = map[string]any{}
@@ -10,7 +9,6 @@ func objectSchema(properties map[string]any, required []string) map[string]any {
 	}
 	return out
 }
-
 func callQuerySchema() map[string]any {
 	return objectSchema(withScopeFilter(map[string]any{
 		"symbol":      stringSchema("Target symbol query."),
@@ -19,7 +17,6 @@ func callQuerySchema() map[string]any {
 		"scan_budget": integerSchema("Maximum number of scanned edges."),
 	}), []string{"symbol"})
 }
-
 func withScopeFilter(properties map[string]any) map[string]any {
 	if properties == nil {
 		properties = map[string]any{}
@@ -29,7 +26,6 @@ func withScopeFilter(properties map[string]any) map[string]any {
 	}
 	return properties
 }
-
 func scopeFilterProperties() map[string]any {
 	return map[string]any{
 		"workspace_id": stringSchema("Optional workspace identity filter."),
@@ -40,19 +36,15 @@ func scopeFilterProperties() map[string]any {
 		"language":     stringSchema("Optional programming language filter."),
 	}
 }
-
 func stringSchema(description string) map[string]any {
 	return map[string]any{"type": "string", "description": description}
 }
-
 func integerSchema(description string) map[string]any {
 	return map[string]any{"type": "integer", "description": description}
 }
-
 func booleanSchema(description string) map[string]any {
 	return map[string]any{"type": "boolean", "description": description}
 }
-
 func stringArraySchema(description string) map[string]any {
 	return map[string]any{
 		"type":        "array",

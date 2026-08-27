@@ -1,15 +1,11 @@
 package graph_sqlite
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.FileInvalidationWriter = (*Store)(nil)
-
 // InvalidateFilesContext atomically removes generated graph and freshness data
 // for several files while retaining user-configured import bindings.
 func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.CodeScope, files []string) (int, int, error) {
@@ -29,7 +25,6 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 	if len(paths) == 0 {
 		return 0, 0, nil
 	}
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -37,7 +32,6 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 		return 0, 0, backendErr("invalidate_files_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
-
 	var nodeIDs []string
 	for _, path := range paths {
 		rows, err := tx.QueryContext(ctx, `SELECT id FROM nodes WHERE scope_id = ? AND project_id = ? AND file_path = ?`, codeScope.ScopeID, codeScope.ProjectID, path)
@@ -58,7 +52,6 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 		}
 		_ = rows.Close()
 	}
-
 	var edgesRemoved int
 	for _, id := range nodeIDs {
 		result, err := tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? OR to_id = ?`, id, id)
@@ -101,7 +94,6 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 	s.projectionRev.Add(1)
 	return len(nodeIDs), edgesRemoved, contextErr(ctx)
 }
-
 func canonicalSQLiteInvalidationPaths(files []string) ([]string, error) {
 	seen := make(map[string]struct{}, len(files))
 	paths := make([]string, 0, len(files))

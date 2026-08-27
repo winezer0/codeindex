@@ -1,11 +1,8 @@
 package contractmodel
-
 import (
 	"path/filepath"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ContractNodeID returns the actual graph node ID corresponding to the Contract.
 func ContractNodeID(c Contract) string {
 	if c.NodeID != "" {

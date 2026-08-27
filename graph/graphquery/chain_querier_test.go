@@ -1,20 +1,16 @@
 package graphquery
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestChainQueryServiceQueryChains verifies ordinary path hydration through the unified service.
 func TestChainQueryServiceQueryChains(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
 	addQueryNode(graph, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
 	addQueryEdge(graph, "source", "sink", basetypes.EdgeCalls)
-
 	service := mustChainQueryService(t, graph, nil)
 	chains, err := service.QueryChains(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
@@ -27,7 +23,6 @@ func TestChainQueryServiceQueryChains(t *testing.T) {
 		t.Fatalf("QueryChains() = %#v", chains)
 	}
 }
-
 // TestChainQueryServiceCancellation verifies cancellation is returned before graph work.
 func TestChainQueryServiceCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -38,7 +33,6 @@ func TestChainQueryServiceCancellation(t *testing.T) {
 		t.Fatalf("QueryChains(cancelled) error = %v", err)
 	}
 }
-
 func TestChainQueryServicePropagatesQueryErrors(t *testing.T) {
 	sentinel := errors.New("reader failed")
 	reader := &failingEdgeReader{

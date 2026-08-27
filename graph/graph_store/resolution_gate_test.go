@@ -1,11 +1,9 @@
 package graph_store
-
 import (
 	"context"
 	"errors"
 	"testing"
 )
-
 func TestResolutionGateCancellation(t *testing.T) {
 	var gate ResolutionGate
 	release, err := gate.Acquire(context.Background())

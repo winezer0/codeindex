@@ -1,12 +1,9 @@
 package graph_sqlite
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 )
-
 // ValidateAnalysisContractContext rejects missing or stale persisted index
 // contracts. A readable graph must always identify the analysis contract that
 // produced it; fixture databases must persist an explicit current snapshot as

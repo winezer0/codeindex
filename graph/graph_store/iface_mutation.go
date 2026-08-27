@@ -1,12 +1,9 @@
 package graph_store
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // MutationWriter is the cancellation-aware graph mutation surface. Context
 // is checked before a mutation starts and before a backend enters a potentially
 // expensive batch operation.
@@ -25,7 +22,6 @@ type MutationWriter interface {
 	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
 	EvictRepoContext(context.Context, scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error)
 }
-
 // FileInvalidationWriter atomically removes all generated data owned by a set
 // of repository files while preserving user-configured import bindings.
 type FileInvalidationWriter interface {

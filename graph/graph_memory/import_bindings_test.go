@@ -1,15 +1,12 @@
 package graph_memory
-
 import (
 	"context"
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -34,7 +31,6 @@ func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 		t.Fatalf("binding=%+v", got)
 	}
 }
-
 func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 	codeScope := testImportScope("repo", "project")
 	base := graph_store.ImportBinding{FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "pkg"}
@@ -65,7 +61,6 @@ func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 		})
 	}
 }
-
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	g := New()
 	firstID, err := scope.BuildScopeID("ws-a", "same", ".")
@@ -95,7 +90,6 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 		t.Fatalf("second scope bindings=%+v err=%v", got, err)
 	}
 }
-
 func TestImportBindingsKeepUserConfiguration(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -120,7 +114,6 @@ func TestImportBindingsKeepUserConfiguration(t *testing.T) {
 		t.Fatalf("source=%q", got.ResolutionSource)
 	}
 }
-
 func TestImportBindingsListUsesResolutionPriority(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -139,7 +132,6 @@ func TestImportBindingsListUsesResolutionPriority(t *testing.T) {
 		t.Fatalf("bindings=%+v", got)
 	}
 }
-
 func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -155,7 +147,6 @@ func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 		t.Fatalf("bindings=%+v err=%v", got, err)
 	}
 }
-
 func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 	g := New()
 	first := testImportScope("repo-a", "project")
@@ -187,7 +178,6 @@ func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 		t.Fatalf("repo-b binding found=%v err=%v", found, err)
 	}
 }
-
 func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -200,7 +190,6 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-
 	got := g.DrainImportBindings()
 	for i := range rows {
 		rows[i].WorkspaceID = codeScope.WorkspaceID
@@ -220,7 +209,6 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 		t.Fatalf("remaining bindings = %+v, want empty", remaining)
 	}
 }
-
 func testImportScope(repoPrefix, projectID string) scope.CodeScope {
 	workspaceID := "test-workspace-" + repoPrefix
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)

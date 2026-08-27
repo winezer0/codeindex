@@ -1,18 +1,14 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveSyntheticUnresolvedMarksLowConfidence verifies dynamic fallback metadata.
 func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	tests := []struct {
@@ -32,12 +28,10 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: "go"})
 			edge := &basetypes.Edge{From: "caller", Kind: test.edgeKind}
 			resolver := New(store)
-
 			resolved := resolver.resolveSyntheticUnresolved(&ResolverContext{
 				context:  context.Background(),
 				nodeByID: map[string]*basetypes.Node{"caller": {ID: "caller", Language: "go"}},
 			}, edge, basetypes.ToNode{}, "dynamicTarget")
-
 			require.True(t, resolved)
 			assert.Equal(t, test.wantOrigin, edge.Origin)
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
@@ -50,7 +44,6 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 		})
 	}
 }
-
 // TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
 func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	store := graph_memory.New()
@@ -64,9 +57,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	count := mustResolveAll(t, New(store))
-
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
 	target := basetypes.ParseUnifiedNodeID(resolved.To)
@@ -74,7 +65,6 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	assert.Equal(t, basetypes.KindField, target.NodeKind)
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
 }
-
 // TestResolveSyntheticUnresolvedInheritsScopeWhenPkgNameMissing verifies scope propagation for hollow callers.
 func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
 	store := graph_memory.New()
@@ -92,15 +82,12 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	count := mustResolveAll(t, New(store))
-
 	require.Equal(t, 1, count)
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads).To)
 	assert.Equal(t, "repo-a", target.PkgName)
 	assert.Equal(t, scopeID, target.ScopeID)
 }
-
 // TestResolveSyntheticUnresolvedInheritsSourceFilePkgName verifies file context is used when caller node is absent.
 func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	store := graph_memory.New()
@@ -114,14 +101,11 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	count := mustResolveAll(t, New(store))
-
 	require.Equal(t, 1, count)
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
 	assert.Equal(t, "file/pkg", target.PkgName)
 }
-
 // TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode verifies synthetic fallback does not bind arbitrary same-name nodes.
 func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	store := graph_memory.New()
@@ -137,9 +121,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 			Kind: basetypes.EdgeReads,
 		}},
 	)
-
 	count := mustResolveAll(t, New(store))
-
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
 	assert.NotEqual(t, "field_a", resolved.To)
@@ -149,7 +131,6 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	target := basetypes.ParseUnifiedNodeID(resolved.To)
 	assert.Equal(t, "cmd", target.PkgName)
 }
-
 // TestResolveSyntheticTypeRelationInheritsPkgName verifies unresolved type relations get typed synthetic placeholders.
 func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 	tests := []struct {
@@ -172,9 +153,7 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.ToNodeID(),
 				Kind: test.edgeKind,
 			})
-
 			count := mustResolveAll(t, New(store))
-
 			require.Equal(t, 1, count)
 			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)
 			target := basetypes.ParseUnifiedNodeID(resolved.To)
@@ -189,7 +168,6 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 		})
 	}
 }
-
 func requireSingleOutEdge(t *testing.T, store *graph_memory.Graph, from string, kind basetypes.EdgeKind) *basetypes.Edge {
 	t.Helper()
 	var matched *basetypes.Edge

@@ -1,11 +1,8 @@
 package userrules
-
 import (
 	"testing"
-
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
-
 func TestLoadUserRulesDataIntoUsesProvidedRegistry(t *testing.T) {
 	registry := detector.NewRegistry()
 	count, err := LoadUserRulesDataInto([]byte(`[[rule]]
@@ -20,7 +17,6 @@ go = "(call_expression) @match"
 		t.Fatalf("rule was not loaded into the supplied registry: count=%d", count)
 	}
 }
-
 func TestLoadUserRulesDataIntoRejectsNilRegistry(t *testing.T) {
 	if _, err := LoadUserRulesDataInto([]byte("[[rule]]"), nil); err == nil {
 		t.Fatal("nil registry unexpectedly accepted")

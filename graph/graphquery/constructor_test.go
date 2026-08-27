@@ -1,12 +1,9 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
-
 func mustQueryEngine(t *testing.T, reader graph_store.ContextQueryReader) *QueryEngine {
 	t.Helper()
 	engine, err := NewContextQueryEngine(context.Background(), reader)
@@ -15,7 +12,6 @@ func mustQueryEngine(t *testing.T, reader graph_store.ContextQueryReader) *Query
 	}
 	return engine
 }
-
 func mustQueryContext(t *testing.T, engine *QueryEngine, ctx context.Context, request QueryRequest) QueryResult {
 	t.Helper()
 	result, err := engine.QueryContext(ctx, request)
@@ -24,7 +20,6 @@ func mustQueryContext(t *testing.T, engine *QueryEngine, ctx context.Context, re
 	}
 	return result
 }
-
 func mustDispatchProjector(t *testing.T, reader graph_store.ContextProjectionReader) *DispatchProjector {
 	t.Helper()
 	projector, err := newContextDispatchProjector(context.Background(), reader)
@@ -33,7 +28,6 @@ func mustDispatchProjector(t *testing.T, reader graph_store.ContextProjectionRea
 	}
 	return projector
 }
-
 func mustChainQueryService(t *testing.T, reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *ChainQueryService {
 	t.Helper()
 	service, err := NewContextChainQueryService(context.Background(), reader, source, options...)

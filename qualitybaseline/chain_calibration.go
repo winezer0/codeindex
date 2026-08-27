@@ -1,14 +1,11 @@
 package qualitybaseline
-
 import (
 	"fmt"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ChainHop identifies one ordered relation in a labelled chain.
 type ChainHop struct {
 	From           string             `json:"from"`
@@ -18,7 +15,6 @@ type ChainHop struct {
 	ResolverReason string             `json:"resolver_reason,omitempty"`
 	Speculative    bool               `json:"speculative,omitempty"`
 }
-
 // ChainLabel records the expected and observed state of one generated chain.
 type ChainLabel struct {
 	ID           string     `json:"id"`
@@ -28,13 +24,11 @@ type ChainLabel struct {
 	ExpectedHops []ChainHop `json:"expected_hops,omitempty"`
 	ObservedHops []ChainHop `json:"observed_hops,omitempty"`
 }
-
 // ObservedChainPath associates a query result with a reviewed chain sample.
 type ObservedChainPath struct {
 	ID   string              `json:"id"`
 	Path graphquery.CallPath `json:"path"`
 }
-
 // ChainCalibrationStats summarizes chain and hop quality for one dimension.
 type ChainCalibrationStats struct {
 	Samples            int     `json:"samples"`
@@ -56,13 +50,11 @@ type ChainCalibrationStats struct {
 	HopRecall          float64 `json:"hop_recall"`
 	ExactPathRate      float64 `json:"exact_path_rate"`
 }
-
 // ChainCalibration summarizes chain existence, hop accuracy, and metadata quality.
 type ChainCalibration struct {
 	ChainCalibrationStats
 	ByLanguage map[string]ChainCalibrationStats `json:"by_language,omitempty"`
 }
-
 // ChainHopFromEdge converts persisted edge evidence into a chain label hop.
 func ChainHopFromEdge(edge *basetypes.Edge) ChainHop {
 	if edge == nil {
@@ -74,7 +66,6 @@ func ChainHopFromEdge(edge *basetypes.Edge) ChainHop {
 		Speculative:    edge.Origin == basetypes.OriginSpeculative,
 	}
 }
-
 // ChainHopsFromCallPath converts a generated call path into ordered hop evidence.
 func ChainHopsFromCallPath(path graphquery.CallPath) []ChainHop {
 	hops := make([]ChainHop, 0, len(path.Edges))
@@ -83,7 +74,6 @@ func ChainHopsFromCallPath(path graphquery.CallPath) []ChainHop {
 	}
 	return hops
 }
-
 // EvaluateChainCalibration computes exact path and per-hop quality metrics.
 func EvaluateChainCalibration(labels []ChainLabel) ChainCalibration {
 	result := ChainCalibration{ByLanguage: make(map[string]ChainCalibrationStats)}
@@ -95,7 +85,6 @@ func EvaluateChainCalibration(labels []ChainLabel) ChainCalibration {
 	}
 	return result
 }
-
 // EvaluateObservedChainCalibration evaluates call paths returned by graphquery.
 func EvaluateObservedChainCalibration(labels []ChainLabel, observed []ObservedChainPath) (ChainCalibration, error) {
 	if err := ValidateChainLabels(labels); err != nil {
@@ -122,7 +111,6 @@ func EvaluateObservedChainCalibration(labels []ChainLabel, observed []ObservedCh
 	}
 	return EvaluateChainCalibration(resolved), nil
 }
-
 // ValidateChainLabels checks the structural integrity of labelled chains.
 func ValidateChainLabels(labels []ChainLabel) error {
 	seen := make(map[string]struct{}, len(labels))
@@ -151,7 +139,6 @@ func ValidateChainLabels(labels []ChainLabel) error {
 	}
 	return nil
 }
-
 // SortedChainLanguages returns deterministic language groups for reporting.
 func (calibration ChainCalibration) SortedChainLanguages() []string {
 	result := make([]string, 0, len(calibration.ByLanguage))
@@ -161,7 +148,6 @@ func (calibration ChainCalibration) SortedChainLanguages() []string {
 	sort.Strings(result)
 	return result
 }
-
 func updateChainStats(stats *ChainCalibrationStats, label ChainLabel) {
 	stats.Samples++
 	updateStats(&stats.ExpectedChains, &stats.ObservedChains, &stats.TruePositive, &stats.FalsePositive, &stats.FalseNegative, label.Expected, label.Observed)
@@ -189,7 +175,6 @@ func updateChainStats(stats *ChainCalibrationStats, label ChainLabel) {
 	stats.HopRecall = ratio(stats.HopTruePositive, stats.ExpectedHops)
 	stats.ExactPathRate = ratio(stats.ExactPathMatches, stats.ExpectedChains)
 }
-
 func compareHops(expected, observed []ChainHop) (int, int, int) {
 	expectedCounts := hopCounts(expected)
 	observedCounts := hopCounts(observed)
@@ -203,7 +188,6 @@ func compareHops(expected, observed []ChainHop) (int, int, int) {
 	}
 	return truePositive, len(observed) - truePositive, len(expected) - truePositive
 }
-
 func hopCounts(hops []ChainHop) map[string]int {
 	counts := make(map[string]int, len(hops))
 	for _, hop := range hops {
@@ -211,11 +195,9 @@ func hopCounts(hops []ChainHop) map[string]int {
 	}
 	return counts
 }
-
 func hopKey(hop ChainHop) string {
 	return strings.Join([]string{hop.From, hop.To, string(hop.Kind)}, "\x00")
 }
-
 func equalHops(expected, observed []ChainHop) bool {
 	if len(expected) != len(observed) {
 		return false
@@ -227,12 +209,10 @@ func equalHops(expected, observed []ChainHop) bool {
 	}
 	return true
 }
-
 func lowConfidenceMetadataMissing(hop ChainHop) bool {
 	score := basetypes.OriginScore(hop.Origin)
 	return score > 0 && score <= basetypes.OriginScore(basetypes.OriginASTInferredFallback) && !hop.Speculative && hop.ResolverReason == ""
 }
-
 func edgeStringMeta(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {
 		return ""
@@ -243,7 +223,6 @@ func edgeStringMeta(edge *basetypes.Edge, key string) string {
 	}
 	return value
 }
-
 func edgeBoolMeta(edge *basetypes.Edge, key string) bool {
 	if edge == nil || edge.Meta == nil {
 		return false

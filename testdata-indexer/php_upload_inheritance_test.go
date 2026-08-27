@@ -1,22 +1,17 @@
 package testdata_indexer_test
-
 import (
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestIndexer_PHPSimpleUploadLookup verifies inheritance and upload call lookup in the shared PHP fixture.
 func TestIndexer_PHPSimpleUploadLookup(t *testing.T) {
 	edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, _, _ := indexerRun(t, simpleFixturePath("php"))
-
 	require.Zero(t, failedFiles, "PHP simple fixture must index without failed files")
 	require.GreaterOrEqual(t, fileCount, 8, "PHP simple fixture should contain the upload classes")
 	require.Greater(t, nodeCount, 0, "PHP simple fixture should produce nodes")
 	require.Greater(t, edgeCount, 0, "PHP simple fixture should produce edges")
-
 	for _, want := range []string{
 		"BaseController",
 		"UploadController",
@@ -29,7 +24,6 @@ func TestIndexer_PHPSimpleUploadLookup(t *testing.T) {
 	} {
 		require.NotNil(t, findPHPDeclaration(nodes, want), "expected PHP declaration %s to be indexed", want)
 	}
-
 	assertPHPExtends(t, edges, "UploadController", "BaseController")
 	assertPHPExtends(t, edges, "LocalFileUploader", "AbstractFileUploader")
 	assertPHPExtends(t, edges, "OssFileUploader", "AbstractFileUploader")
@@ -42,7 +36,6 @@ func TestIndexer_PHPSimpleUploadLookup(t *testing.T) {
 	assertPHPCallAbsent(t, edges, phpCallExpectation{"controller/UploadController.php", "UploadController", "upload", "UploadController", "upload"})
 	assertPHPCallAbsent(t, edges, phpCallExpectation{"upload/UploadService.php", "UploadService", "upload", "UploadService", "upload"})
 }
-
 // findPHPDeclaration finds a PHP class or interface declaration by name.
 func findPHPDeclaration(nodes []*basetypes.Node, name string) *basetypes.Node {
 	for _, node := range nodes {
@@ -53,19 +46,16 @@ func findPHPDeclaration(nodes []*basetypes.Node, name string) *basetypes.Node {
 	}
 	return nil
 }
-
 // assertPHPExtends checks one PHP class extension relation.
 func assertPHPExtends(t *testing.T, edges []*basetypes.Edge, fromName, targetName string) {
 	t.Helper()
 	assertPHPRelation(t, edges, basetypes.EdgeExtends, fromName, targetName)
 }
-
 // assertPHPImplements checks one PHP interface implementation relation.
 func assertPHPImplements(t *testing.T, edges []*basetypes.Edge, fromName, targetName string) {
 	t.Helper()
 	assertPHPRelation(t, edges, basetypes.EdgeImplements, fromName, targetName)
 }
-
 // assertPHPRelation checks a named PHP structural relation.
 func assertPHPRelation(t *testing.T, edges []*basetypes.Edge, kind basetypes.EdgeKind, fromName, targetName string) {
 	t.Helper()
@@ -81,7 +71,6 @@ func assertPHPRelation(t *testing.T, edges []*basetypes.Edge, kind basetypes.Edg
 	}
 	t.Fatalf("missing PHP %s relation %s -> %s", kind, fromName, targetName)
 }
-
 type phpCallExpectation struct {
 	sourceFile   string
 	fromType     string
@@ -89,7 +78,6 @@ type phpCallExpectation struct {
 	targetType   string
 	targetMethod string
 }
-
 // assertPHPCallTarget checks an exact resolved PHP method call.
 func assertPHPCallTarget(t *testing.T, edges []*basetypes.Edge, want phpCallExpectation) {
 	t.Helper()
@@ -109,7 +97,6 @@ func assertPHPCallTarget(t *testing.T, edges []*basetypes.Edge, want phpCallExpe
 	}
 	t.Fatalf("missing resolved PHP call %s.%s -> %s.%s in %s", want.fromType, want.fromMethod, want.targetType, want.targetMethod, want.sourceFile)
 }
-
 // assertPHPCallAbsent rejects a forbidden PHP method call target.
 func assertPHPCallAbsent(t *testing.T, edges []*basetypes.Edge, want phpCallExpectation) {
 	t.Helper()

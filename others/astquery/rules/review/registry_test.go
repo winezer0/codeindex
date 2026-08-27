@@ -1,13 +1,9 @@
 package review
-
 import (
 	"testing"
-
 	"github.com/stretchr/testify/require"
-
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
-
 // TestRegisterUsesProvidedRegistry verifies isolated review registration.
 func TestRegisterUsesProvidedRegistry(t *testing.T) {
 	registry := detector.NewRegistry()
@@ -15,7 +11,6 @@ func TestRegisterUsesProvidedRegistry(t *testing.T) {
 	detectors := registry.ByCategory(detector.CategoryReview)
 	require.NotEmpty(t, detectors)
 }
-
 // TestRegisterRejectsNilRegistry verifies the explicit registration boundary.
 func TestRegisterRejectsNilRegistry(t *testing.T) {
 	require.Error(t, Register(nil))

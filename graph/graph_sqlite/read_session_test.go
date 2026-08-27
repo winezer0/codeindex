@@ -1,23 +1,19 @@
 package graph_sqlite
-
 import (
 	"context"
 	"errors"
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestContextReadSessionKeepsOneSQLiteSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "session.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	require.NoError(t, store.AddNodeContext(context.Background(), &basetypes.Node{ID: "before"}))
-
 	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
 		before, err := reader.AllNodesContext(context.Background())
 		if err != nil {
@@ -38,13 +34,11 @@ func TestContextReadSessionKeepsOneSQLiteSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 }
-
 func TestContextReadSessionPushesDownNodeQuery(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "query-session.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	require.NoError(t, store.AddNodeContext(context.Background(), &basetypes.Node{ID: "query-node", Name: "QueryNode"}))
-
 	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
 		queryReader, ok := reader.(graph_store.ContextNodeQueryReader)
 		require.True(t, ok)
@@ -56,7 +50,6 @@ func TestContextReadSessionPushesDownNodeQuery(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
-
 func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "binding-session.sqlite"))
 	require.NoError(t, err)
@@ -65,7 +58,6 @@ func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{{
 		FilePath: "main.go", LocalName: "before", ImportedName: "before", ImportPath: "example/before",
 	}}))
-
 	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
 		bindingReader, ok := reader.(graph_store.ScopedImportBindingReader)
 		require.True(t, ok)
@@ -88,19 +80,16 @@ func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 	require.Len(t, latest, 1)
 	require.Equal(t, "after", latest[0].LocalName)
 }
-
 func readSessionTestScope(t *testing.T) scope.CodeScope {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID("read-session-workspace", "read-session-repo", ".")
 	require.NoError(t, err)
 	return scope.CodeScope{WorkspaceID: "read-session-workspace", RepoPrefix: "read-session-repo", ProjectID: ".", ScopeID: scopeID}
 }
-
 func TestContextReadSessionRejectsUseAfterCallback(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "closed-session.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-
 	var reader graph_store.ContextReader
 	require.NoError(t, store.WithContextReadSession(context.Background(), func(current graph_store.ContextReader) error {
 		reader = current
@@ -109,12 +98,10 @@ func TestContextReadSessionRejectsUseAfterCallback(t *testing.T) {
 	_, err = reader.GetNodeContext(context.Background(), "missing")
 	require.ErrorIs(t, err, graph_store.ErrContextReadSessionClosed)
 }
-
 func TestContextReadSessionPropagatesCancellation(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "cancel-session.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-
 	ctx, cancel := context.WithCancel(context.Background())
 	err = store.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
 		cancel()

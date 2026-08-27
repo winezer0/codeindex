@@ -1,12 +1,9 @@
 package graph_memory
-
 import (
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 func TestEnrichmentRowsUseScopeAndNodeKey(t *testing.T) {
 	g := New()
 	scopeA := registerMemoryTestScope(t, g, "a")
@@ -19,7 +16,6 @@ func TestEnrichmentRowsUseScopeAndNodeKey(t *testing.T) {
 	require.NoError(t, g.BulkSetReleases(scopeB, []graphsidecar.Release{{NodeID: "shared", RepoPrefix: "b", AddedIn: "v2"}}))
 	require.NoError(t, g.BulkSetBlame(scopeA, []graphsidecar.Blame{{NodeID: "shared", RepoPrefix: "a", Commit: "a"}}))
 	require.NoError(t, g.BulkSetBlame(scopeB, []graphsidecar.Blame{{NodeID: "shared", RepoPrefix: "b", Commit: "b"}}))
-
 	require.Len(t, g.ChurnRows(scopeA), 1)
 	require.Len(t, g.ChurnRows(scopeB), 1)
 	require.Len(t, g.CoverageRows(scopeA), 1)
@@ -28,7 +24,6 @@ func TestEnrichmentRowsUseScopeAndNodeKey(t *testing.T) {
 	require.Len(t, g.ReleaseRows(scopeB), 1)
 	require.Len(t, g.BlameRows(scopeA), 1)
 	require.Len(t, g.BlameRows(scopeB), 1)
-
 	require.NoError(t, g.DeleteChurn(scopeA, []string{"shared"}))
 	require.NoError(t, g.DeleteCoverage(scopeA, []string{"shared"}))
 	require.NoError(t, g.DeleteReleases(scopeA, []string{"shared"}))
@@ -42,7 +37,6 @@ func TestEnrichmentRowsUseScopeAndNodeKey(t *testing.T) {
 	require.Len(t, g.ReleaseRows(scopeB), 1)
 	require.Len(t, g.BlameRows(scopeB), 1)
 }
-
 func TestEnrichmentWritesRejectUnknownScope(t *testing.T) {
 	g := New()
 	require.ErrorContains(t, g.BulkSetChurn("missing", []graphsidecar.Churn{{NodeID: "n"}}), "not registered")

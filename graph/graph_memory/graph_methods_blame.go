@@ -1,11 +1,8 @@
 package graph_memory
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 // BulkSetBlame in-memory implementation: batch write interface for code blame information
 func (g *Graph) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 	g.snapshotMu.RLock()
@@ -32,7 +29,6 @@ func (g *Graph) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 	}
 	return nil
 }
-
 // DeleteBlame in-memory implementation: batch delete interface for code blame information
 func (g *Graph) DeleteBlame(scopeID string, nodeIDs []string) error {
 	g.snapshotMu.RLock()
@@ -55,7 +51,6 @@ func (g *Graph) DeleteBlame(scopeID string, nodeIDs []string) error {
 	}
 	return nil
 }
-
 // BlameRows queries code blame information; passing an empty repo prefix returns data for all repositories
 func (g *Graph) BlameRows(scopeID string) []graphsidecar.Blame {
 	g.blameEnrichMu.Lock()

@@ -1,21 +1,17 @@
 package graph_memory
-
 import (
 	"context"
 	"fmt"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var (
 	_ graph_store.ScopedImportBindingWriter  = (*Graph)(nil)
 	_ graph_store.ScopedImportBindingCleaner = (*Graph)(nil)
 	_ graph_store.ScopedImportBindingReader  = (*Graph)(nil)
 )
-
 // ReplaceImportBindingsInScopeContext replaces bindings within one complete code scope.
 func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	g.snapshotMu.RLock()
@@ -57,14 +53,12 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	g.edgeMutGen.Add(1)
 	return ctx.Err()
 }
-
 // DrainImportBindings returns all import bindings and releases their in-memory storage.
 func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 	g.snapshotMu.RLock()
 	defer g.snapshotMu.RUnlock()
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
-
 	bindings := make([]graph_store.ImportBinding, 0)
 	for _, rows := range g.importBindings {
 		bindings = append(bindings, rows...)
@@ -100,7 +94,6 @@ func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 	})
 	return bindings
 }
-
 func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
 	g.snapshotMu.RLock()
 	defer g.snapshotMu.RUnlock()
@@ -123,7 +116,6 @@ func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 	g.edgeMutGen.Add(1)
 	return ctx.Err()
 }
-
 func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
 	g.snapshotMu.RLock()
 	defer g.snapshotMu.RUnlock()
@@ -175,7 +167,6 @@ func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 	}
 	return ctx.Err()
 }
-
 func (g *Graph) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	bindings, err := g.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 	if err != nil {
@@ -188,7 +179,6 @@ func (g *Graph) FindImportBindingInScopeContext(ctx context.Context, codeScope s
 	}
 	return graph_store.ImportBinding{}, false, nil
 }
-
 func (g *Graph) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -209,7 +199,6 @@ func (g *Graph) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 	sort.Slice(bindings, func(i, j int) bool { return importBindingLess(bindings[i], bindings[j]) })
 	return bindings, ctx.Err()
 }
-
 func importBindingLess(left, right graph_store.ImportBinding) bool {
 	if importBindingPriority(left.ResolutionSource) != importBindingPriority(right.ResolutionSource) {
 		return importBindingPriority(left.ResolutionSource) < importBindingPriority(right.ResolutionSource)
@@ -231,7 +220,6 @@ func importBindingLess(left, right graph_store.ImportBinding) bool {
 	}
 	return left.ImportedName < right.ImportedName
 }
-
 func importBindingPriority(source string) int {
 	switch source {
 	case basetypes.ImportBindingSourceUserConfig:
@@ -242,11 +230,9 @@ func importBindingPriority(source string) int {
 		return 2
 	}
 }
-
 func scopedImportBindingFileKey(scopeID, filePath string) string {
 	return "scope:" + scopeID + "\x00" + filePath
 }
-
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
@@ -264,7 +250,6 @@ func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.
 	binding.ProjectID = codeScope.ProjectID
 	return binding, nil
 }
-
 func (g *Graph) deleteImportBindingsForScopes(scopeIDs map[string]struct{}) {
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()

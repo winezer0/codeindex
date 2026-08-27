@@ -1,14 +1,11 @@
 package qualitybaseline
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestEvaluateChainCalibration(t *testing.T) {
 	labels := []ChainLabel{
 		{
@@ -35,7 +32,6 @@ func TestEvaluateChainCalibration(t *testing.T) {
 			ObservedHops: []ChainHop{chainHop("a", "b", basetypes.OriginASTInferredFallback, "")},
 		},
 	}
-
 	if err := ValidateChainLabels(labels); err != nil {
 		t.Fatalf("ValidateChainLabels: %v", err)
 	}
@@ -53,7 +49,6 @@ func TestEvaluateChainCalibration(t *testing.T) {
 		t.Fatalf("Java hop recall = %v, want 0.5", got.ByLanguage[basetypes.LanguageJava].HopRecall)
 	}
 }
-
 func TestValidateChainLabelsRejectsInvalidStructure(t *testing.T) {
 	invalid := []ChainLabel{
 		{ID: "duplicate", Language: basetypes.LanguageGo},
@@ -67,7 +62,6 @@ func TestValidateChainLabelsRejectsInvalidStructure(t *testing.T) {
 		t.Fatal("expected chain without hops must fail validation")
 	}
 }
-
 func TestEvaluateObservedChainCalibrationUsesQueryPaths(t *testing.T) {
 	labels := []ChainLabel{
 		{ID: "path", Language: basetypes.LanguageGo, Expected: true,
@@ -82,7 +76,6 @@ func TestEvaluateObservedChainCalibrationUsesQueryPaths(t *testing.T) {
 		t.Fatalf("observed chain calibration = %#v", calibration)
 	}
 }
-
 func TestChainHopFromEdgePreservesProvenance(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
@@ -100,7 +93,6 @@ func TestChainHopFromEdgePreservesProvenance(t *testing.T) {
 		t.Fatalf("path hops = %+v", hops)
 	}
 }
-
 func TestValidateGraphInvariants(t *testing.T) {
 	validNodes := []*basetypes.Node{{ID: "a"}, {ID: "b"}}
 	validEdges := []*basetypes.Edge{{
@@ -109,7 +101,6 @@ func TestValidateGraphInvariants(t *testing.T) {
 	if report := ValidateGraphInvariants(validNodes, validEdges); !report.Valid() {
 		t.Fatalf("valid graph violations = %+v", report.Violations)
 	}
-
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
 	validEdges = append(validEdges, &basetypes.Edge{
 		From: "a", To: unresolved, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferredFallback,
@@ -118,14 +109,12 @@ func TestValidateGraphInvariants(t *testing.T) {
 	if report := ValidateGraphInvariants(validNodes, validEdges); !report.Valid() {
 		t.Fatalf("valid unresolved graph violations = %+v", report.Violations)
 	}
-
 	invalid := []*basetypes.Edge{{From: "a", To: "missing", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferredFallback}}
 	report := ValidateGraphInvariants(validNodes, invalid)
 	if report.Valid() || !hasViolation(report, "missing_to_node") || !hasViolation(report, "low_confidence_missing_metadata") {
 		t.Fatalf("invalid graph report = %+v", report)
 	}
 }
-
 func TestValidateGraphInvariantsContext(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "a"})
@@ -141,11 +130,9 @@ func TestValidateGraphInvariantsContext(t *testing.T) {
 		t.Fatalf("context graph violations = %+v", report.Violations)
 	}
 }
-
 func chainHop(from, to string, origin string, reason string) ChainHop {
 	return ChainHop{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: origin, ResolverReason: reason}
 }
-
 func hasViolation(report GraphInvariantReport, code string) bool {
 	for _, violation := range report.Violations {
 		if violation.Code == code {

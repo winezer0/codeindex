@@ -1,10 +1,8 @@
 package sast
-
 // Go SAST starter pack. Cross-language rules that already cover Go
 // (sql-string-concat, weak-crypto, hardcoded-secret, http-client-no-timeout,
 // goroutine-without-recover, panic-in-library) live in detectors.go;
 // this file adds Go-specific patterns absent from the legacy list.
-
 func registerGoSQLOpenWithHardcodedDSN(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-sql-open-hardcoded-dsn",
@@ -21,7 +19,6 @@ func registerGoSQLOpenWithHardcodedDSN(registry *Registry) {
 		},
 	})
 }
-
 func registerGoOSChmodWorldWritable(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-os-chmod-world-writable",
@@ -38,7 +35,6 @@ func registerGoOSChmodWorldWritable(registry *Registry) {
 		},
 	})
 }
-
 func registerGoEnvGetenvSensitive(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-getenv-sensitive-fallback",
@@ -55,7 +51,6 @@ func registerGoEnvGetenvSensitive(registry *Registry) {
 		},
 	})
 }
-
 func registerGoExpvarPublishAuditHook(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-expvar-publish-audit",
@@ -70,7 +65,6 @@ func registerGoExpvarPublishAuditHook(registry *Registry) {
 		},
 	})
 }
-
 func registerGoCommandExecution(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -105,7 +99,6 @@ func registerGoCommandExecution(registry *Registry) {
 		},
 	)
 }
-
 func registerGoTLSInsecure(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -138,7 +131,6 @@ func registerGoTLSInsecure(registry *Registry) {
 		},
 	)
 }
-
 func registerGoTemplateUnsafe(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -157,7 +149,6 @@ func registerGoTemplateUnsafe(registry *Registry) {
 		},
 	)
 }
-
 func registerGoJWTNone(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-jwt-none-alg",
@@ -171,7 +162,6 @@ func registerGoJWTNone(registry *Registry) {
 		},
 	})
 }
-
 func registerGoFilepathTraversal(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-filepath-join-user-input",
@@ -186,7 +176,6 @@ func registerGoFilepathTraversal(registry *Registry) {
 		},
 	})
 }
-
 func registerGoBcryptCost(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-bcrypt-cost-too-low",
@@ -202,7 +191,6 @@ func registerGoBcryptCost(registry *Registry) {
 		},
 	})
 }
-
 func registerGoMathRandForCrypto(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-math-rand-for-crypto",
@@ -215,7 +203,6 @@ func registerGoMathRandForCrypto(registry *Registry) {
 		},
 	})
 }
-
 func registerGoCSRFDisable(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-gorilla-csrf-disable",
@@ -231,7 +218,6 @@ func registerGoCSRFDisable(registry *Registry) {
 		},
 	})
 }
-
 func registerGoSSRFAuditHook(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-http-do-with-userdata",
@@ -246,7 +232,6 @@ func registerGoSSRFAuditHook(registry *Registry) {
 		},
 	})
 }
-
 func registerGoCORSAllowAll(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-cors-allow-all-origins",
@@ -262,7 +247,6 @@ func registerGoCORSAllowAll(registry *Registry) {
 		},
 	})
 }
-
 func registerGoXMLDecoderNoEntity(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "go-xml-decoder-no-strict",

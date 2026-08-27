@@ -1,16 +1,12 @@
 package graphquery
-
 import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ChainRenderFormat selects a human-readable or machine-readable chain format.
 type ChainRenderFormat string
-
 const (
 	// RenderText renders a compact plain-text chain.
 	RenderText ChainRenderFormat = "text"
@@ -19,13 +15,11 @@ const (
 	// RenderJSON renders the complete hydrated chain as JSON.
 	RenderJSON ChainRenderFormat = "json"
 )
-
 // RenderOptions controls source and edge details in human-readable output.
 type RenderOptions struct {
 	IncludeSource      bool
 	IncludeEdgeDetails bool
 }
-
 // RenderChain renders one hydrated vulnerability chain.
 func RenderChain(chain VulnerabilityChain, format ChainRenderFormat, options ...RenderOptions) (string, error) {
 	configured := renderOptions(options)
@@ -44,7 +38,6 @@ func RenderChain(chain VulnerabilityChain, format ChainRenderFormat, options ...
 		return "", fmt.Errorf("unsupported chain render format: %s", format)
 	}
 }
-
 // RenderChains renders multiple hydrated vulnerability chains.
 func RenderChains(chains []VulnerabilityChain, format ChainRenderFormat, options ...RenderOptions) (string, error) {
 	configured := renderOptions(options)
@@ -68,7 +61,6 @@ func RenderChains(chains []VulnerabilityChain, format ChainRenderFormat, options
 	}
 	return strings.Join(parts, "\n\n"), nil
 }
-
 // renderOptions applies source-rich defaults when options are omitted.
 func renderOptions(options []RenderOptions) RenderOptions {
 	if len(options) == 0 {
@@ -76,7 +68,6 @@ func renderOptions(options []RenderOptions) RenderOptions {
 	}
 	return options[0]
 }
-
 // renderTextChain renders one chain as plain text.
 func renderTextChain(chain VulnerabilityChain, options RenderOptions) string {
 	var builder strings.Builder
@@ -97,7 +88,6 @@ func renderTextChain(chain VulnerabilityChain, options RenderOptions) string {
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }
-
 // renderMarkdownChain renders one chain as Markdown.
 func renderMarkdownChain(chain VulnerabilityChain, options RenderOptions) string {
 	var builder strings.Builder
@@ -121,7 +111,6 @@ func renderMarkdownChain(chain VulnerabilityChain, options RenderOptions) string
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }
-
 // formatHopText formats one chain hop for plain-text output.
 func formatHopText(hop ChainHop, includeDetails bool) string {
 	label := "edge"
@@ -134,7 +123,6 @@ func formatHopText(hop ChainHop, includeDetails bool) string {
 	}
 	return fmt.Sprintf("%s -[%s%s]-> %s\n", nodeDisplay(hop.From), label, location, nodeDisplay(hop.To))
 }
-
 // writeTextSnippet appends numbered source lines to plain-text output.
 func writeTextSnippet(builder *strings.Builder, snippet *SourceSnippet, prefix string) {
 	if snippet == nil {
@@ -150,7 +138,6 @@ func writeTextSnippet(builder *strings.Builder, snippet *SourceSnippet, prefix s
 		fmt.Fprintf(builder, "%s%d | %s\n", prefix, line.Number, line.Text)
 	}
 }
-
 // writeMarkdownSnippet appends a fenced Markdown source block.
 func writeMarkdownSnippet(builder *strings.Builder, snippet *SourceSnippet) {
 	if snippet == nil {
@@ -168,7 +155,6 @@ func writeMarkdownSnippet(builder *strings.Builder, snippet *SourceSnippet) {
 	}
 	builder.WriteString("   ~~~\n")
 }
-
 // writeMarkdownDefinition appends one named definition block.
 func writeMarkdownDefinition(builder *strings.Builder, title string, snippet *SourceSnippet) {
 	if snippet == nil {
@@ -177,7 +163,6 @@ func writeMarkdownDefinition(builder *strings.Builder, title string, snippet *So
 	fmt.Fprintf(builder, "\n### %s\n", title)
 	writeMarkdownSnippet(builder, snippet)
 }
-
 // endpointDisplay formats an endpoint and its candidate score.
 func endpointDisplay(endpoint VulnerabilityEndpoint) string {
 	label := nodeDisplay(endpoint.Node)
@@ -186,7 +171,6 @@ func endpointDisplay(endpoint VulnerabilityEndpoint) string {
 	}
 	return label
 }
-
 // nodeDisplay formats a node name and definition position.
 func nodeDisplay(node NodeSnapshot) string {
 	name := node.QualName
@@ -204,7 +188,6 @@ func nodeDisplay(node NodeSnapshot) string {
 	}
 	return name
 }
-
 // edgeDisplay formats an edge kind for chain output.
 func edgeDisplay(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -212,12 +195,10 @@ func edgeDisplay(edge *basetypes.Edge) string {
 	}
 	return string(edge.Kind)
 }
-
 // markdownInline escapes values used inside Markdown code spans.
 func markdownInline(value string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(value, "`", "'"), "\n", " ")
 }
-
 // supportedRenderFormat validates the public renderer format set.
 func supportedRenderFormat(format ChainRenderFormat) bool {
 	return format == RenderText || format == RenderMarkdown || format == RenderJSON

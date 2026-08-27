@@ -1,12 +1,9 @@
 package graph_sqlite
-
 import (
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // roundTrip encodes Meta to JSON and decodes it back, the persist->reload
 // path every reader sees after a daemon restart / store hydration.
 func roundTrip(t *testing.T, in map[string]any) map[string]any {
@@ -24,7 +21,6 @@ func roundTrip(t *testing.T, in map[string]any) map[string]any {
 	}
 	return out
 }
-
 // TestMetaRoundTripExactTypes is a fidelity canary: every key read through a raw type
 // assertion in the audit must survive the JSON round-trip with its exact Go type, otherwise
 // the corresponding reader silently corrupts.
@@ -56,7 +52,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		"is_generated":           false,         // Extra tail (bool)
 	}
 	got := roundTrip(t, node)
-
 	assertType[int](t, got, "complexity", 7)
 	assertType[int](t, got, "loop_depth", 2)
 	assertType[int](t, got, "parse_errors", 0)
@@ -67,7 +62,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPublic)
 	assertType[string](t, got, "some_plugin_flag", "go_linkname")
 	assertType[bool](t, got, "is_generated", false)
-
 	// Shape must rebuild as *contracts.Shape, not map[string]any.
 	gotShape, ok := got["shape"].(*Shape)
 	if !ok {
@@ -76,7 +70,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	if !reflect.DeepEqual(gotShape, shape) {
 		t.Errorf("shape mismatch: %+v vs %+v", gotShape, shape)
 	}
-
 	// response_envelope must be []map[string]any, not []any.
 	if _, ok := got["response_envelope"].([]map[string]any); !ok {
 		t.Errorf("response_envelope: want []map[string]any, got %T", got["response_envelope"])
@@ -87,7 +80,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 			t.Errorf("%s: want []string, got %T", k, got[k])
 		}
 	}
-
 	// Nested map children keep exact types.
 	churn := got["churn"].(map[string]any)
 	assertType[int](t, churn, "commit_count", 12)
@@ -100,7 +92,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	la := got["last_authored"].(map[string]any)
 	assertType[int64](t, la, "timestamp", int64(1700000000))
 }
-
 func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	edge := map[string]any{
 		"candidate_count": 2,
@@ -118,13 +109,11 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[int](t, got, "clone_tokens", 128)
 	assertType[string](t, got, "synthesized_by", "grpc")
 }
-
 func TestDecodeRejectsNonJSONMeta(t *testing.T) {
 	if _, err := decodeMeta([]byte{0x03, 0x10, 0x00}); err == nil {
 		t.Fatal("decodeMeta accepted a non-JSON metadata blob")
 	}
 }
-
 func TestEncodeMetaEmpty(t *testing.T) {
 	b, err := encodeMeta(nil)
 	if err != nil || b != nil {
@@ -139,7 +128,6 @@ func TestEncodeMetaEmpty(t *testing.T) {
 		t.Fatalf("decodeMeta(nil) = %v, %v; want nil, nil", m, err)
 	}
 }
-
 func assertType[T comparable](t *testing.T, m map[string]any, key string, want T) {
 	t.Helper()
 	v, ok := m[key]

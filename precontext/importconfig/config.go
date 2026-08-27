@@ -1,51 +1,41 @@
 // Package importconfig loads repository import-name overrides.
 package importconfig
-
 import (
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
 )
-
 const fileName = ".codeindex.imports.yaml"
-
 // Entry maps one language import path to the declared package or module name.
 type Entry struct {
 	Language    string `yaml:"language"`
 	ImportPath  string `yaml:"import_path"`
 	PackageName string `yaml:"package_name"`
 }
-
 type document struct {
 	Imports []Entry `yaml:"imports"`
 }
-
 // Overrides stores import names grouped by language.
 type Overrides struct {
 	byLanguage map[string]map[string]string
 }
-
 // Names returns import names for one language as parser context data.
 func (o Overrides) Names(language string) basetypes.ImportNames {
 	return basetypes.ImportNames{ByPath: o.byLanguage[strings.ToLower(language)]}
 }
-
 // Has reports whether an explicit user override exists for an import.
 func (o Overrides) Has(language, importPath string) bool {
 	_, ok := o.PackageName(language, importPath)
 	return ok
 }
-
 // PackageName returns the configured declared package name for an import.
 func (o Overrides) PackageName(language, importPath string) (string, bool) {
 	name, ok := o.Names(language).ByPath[importPath]
 	return name, ok && name != ""
 }
-
 // Load reads root/.codeindex.imports.yaml and returns mappings keyed by language and path.
 func Load(root string) (Overrides, error) {
 	data, err := os.ReadFile(filepath.Join(root, fileName))
@@ -61,7 +51,6 @@ func Load(root string) (Overrides, error) {
 	}
 	return buildMappings(doc.Imports)
 }
-
 func buildMappings(entries []Entry) (Overrides, error) {
 	out := make(map[string]map[string]string)
 	for _, entry := range entries {

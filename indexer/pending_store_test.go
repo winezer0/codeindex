@@ -1,15 +1,12 @@
 package indexer
-
 import (
 	"context"
 	"strings"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestPendingDataflowStoreProcessesBatchesAndRetainsSurvivors(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(64)
 	defer store.Close()
@@ -36,7 +33,6 @@ func TestPendingDataflowStoreProcessesBatchesAndRetainsSurvivors(t *testing.T) {
 		t.Fatal("unresolved fact was lost")
 	}
 }
-
 func TestPendingDataflowStoreKeepsFactsOnProcessorError(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(64)
 	defer store.Close()
@@ -50,7 +46,6 @@ func TestPendingDataflowStoreKeepsFactsOnProcessorError(t *testing.T) {
 		t.Fatalf("processor failure lost pending fact: err=%v", err)
 	}
 }
-
 func TestPendingDataflowStoreHonorsCancellationWithoutDetaching(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(64)
 	defer store.Close()
@@ -66,7 +61,6 @@ func TestPendingDataflowStoreHonorsCancellationWithoutDetaching(t *testing.T) {
 		t.Fatalf("canceled process changed pending state: err=%v", err)
 	}
 }
-
 func TestPendingDataflowStoreRejectsTruncatedSpill(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(1)
 	defer store.Close()
@@ -85,7 +79,6 @@ func TestPendingDataflowStoreRejectsTruncatedSpill(t *testing.T) {
 		t.Fatalf("truncated spill was accepted or fact was lost: err=%v", err)
 	}
 }
-
 func TestPendingDataflowStoreRejectsSpillLimit(t *testing.T) {
 	store := newPendingDataflowStoreWithLimits(1, 32)
 	defer store.Close()
@@ -96,7 +89,6 @@ func TestPendingDataflowStoreRejectsSpillLimit(t *testing.T) {
 		t.Fatalf("spill limit error = %v", err)
 	}
 }
-
 func TestDetachPreexistingDataflowEdgesRemovesExactCallSite(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -136,7 +128,6 @@ func TestDetachPreexistingDataflowEdgesRemovesExactCallSite(t *testing.T) {
 		t.Fatalf("migrated dataflow lines = %v, want [10 20]", lines)
 	}
 }
-
 func TestFinalizePendingDataflowReturnsBoundedEvidence(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(64)
 	defer store.Close()

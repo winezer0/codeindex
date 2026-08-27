@@ -1,5 +1,4 @@
 package graph_sqlite
-
 import (
 	"context"
 	"fmt"
@@ -7,7 +6,6 @@ import (
 	"runtime"
 	"sync"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -16,7 +14,6 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestContextEdgeBatchUsesOneLogicalResultPerNode(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "batch.sqlite"))
 	require.NoError(t, err)
@@ -25,20 +22,17 @@ func TestContextEdgeBatchUsesOneLogicalResultPerNode(t *testing.T) {
 		[]*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}},
 		[]*basetypes.Edge{{From: "a", To: "b"}, {From: "a", To: "c"}, {From: "c", To: "a"}},
 	)
-
 	out, err := store.GetOutEdgesByNodeIDsContext(context.Background(), []string{"a", "b", "a", "missing"})
 	require.NoError(t, err)
 	require.Len(t, out["a"], 2)
 	require.Empty(t, out["b"])
 	require.Empty(t, out["missing"])
-
 	in, err := store.GetInEdgesByNodeIDsContext(context.Background(), []string{"a", "b", "c"})
 	require.NoError(t, err)
 	require.Len(t, in["a"], 1)
 	require.Len(t, in["b"], 1)
 	require.Len(t, in["c"], 1)
 }
-
 func TestProjectionInputsContextReadsOneSQLiteSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	require.NoError(t, err)
@@ -47,7 +41,6 @@ func TestProjectionInputsContextReadsOneSQLiteSnapshot(t *testing.T) {
 		[]*basetypes.Node{{ID: "a"}, {ID: "b"}},
 		[]*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}},
 	)
-
 	nodes, edges, err := store.ProjectionInputsContext(context.Background())
 	require.NoError(t, err)
 	require.Len(t, nodes, 2)
@@ -55,13 +48,11 @@ func TestProjectionInputsContextReadsOneSQLiteSnapshot(t *testing.T) {
 	require.Equal(t, "a", edges[0].From)
 	require.Equal(t, "b", edges[0].To)
 }
-
 func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection-concurrent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "root", Kind: basetypes.KindFunction})
-
 	const rounds = 100
 	start := make(chan struct{})
 	var writerWG sync.WaitGroup
@@ -79,7 +70,6 @@ func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing
 		}
 	}()
 	close(start)
-
 	for i := 0; i < rounds*2; i++ {
 		nodes, edges, readErr := store.ProjectionInputsContext(context.Background())
 		require.NoError(t, readErr)
@@ -98,7 +88,6 @@ func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing
 	}
 	writerWG.Wait()
 }
-
 func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 	ctx := context.Background()
 	store, err := Open(filepath.Join(t.TempDir(), "projection-persistence.sqlite"))
@@ -122,7 +111,6 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 			{From: fn.ID, To: field.ID, Kind: basetypes.EdgeReads},
 			{From: testNode.ID, To: fn.ID, Kind: basetypes.EdgeTests},
 		}))
-
 	engine, err := graphquery.NewContextQueryEngine(ctx, store)
 	require.NoError(t, err)
 	for _, request := range []graphquery.QueryRequest{
@@ -134,14 +122,12 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 		require.NoError(t, queryErr)
 		require.Len(t, result.Paths, 1)
 	}
-
 	stored, err := store.AllEdgesContext(ctx)
 	require.NoError(t, err)
 	for _, edge := range stored {
 		require.False(t, basetypes.IsProjectionEdge(edge.Kind), "projection edge was persisted: %#v", edge)
 	}
 }
-
 // TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses verifies that
 // resolver retries cannot duplicate the authoritative Provides row.
 func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T) {
@@ -149,7 +135,6 @@ func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T)
 	store, err := Open(filepath.Join(t.TempDir(), "resolver-provides.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-
 	route := &basetypes.Node{
 		ID: "route-contract", Kind: basetypes.KindContract, Name: "http::GET::/users",
 		FilePath: "routes.go",
@@ -166,14 +151,12 @@ func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T)
 	require.NoError(t, store.AddNodeContext(ctx, route))
 	_, err = contracts.Resolve(store, contracts.Options{Context: ctx})
 	require.NoError(t, err)
-
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
 	require.NoError(t, store.AddNodeContext(ctx, handler))
 	for i := 0; i < 2; i++ {
 		_, err = contracts.Resolve(store, contracts.Options{Context: ctx})
 		require.NoError(t, err)
 	}
-
 	edges, err := store.AllEdgesContext(ctx)
 	require.NoError(t, err)
 	provides := 0

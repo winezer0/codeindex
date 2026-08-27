@@ -1,10 +1,8 @@
 package routeguard
-
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ShouldFilter determines whether a single contract should be filtered.
 // Parameter c is the contract to check; returns true if the path is not an HTTP route.
 func ShouldFilter(c contractmodel.Contract) bool {
@@ -17,7 +15,6 @@ func ShouldFilter(c contractmodel.Contract) bool {
 	}
 	return !IsHTTPPath(path)
 }
-
 // FilterHTTPPaths filters out non-HTTP path contracts.
 // Parameter contracts is the list of contracts; returns the kept list and the number filtered.
 func FilterHTTPPaths(contracts []contractmodel.Contract) (kept []contractmodel.Contract, removed int) {

@@ -1,20 +1,16 @@
 // Command origin-calibration evaluates a reviewed Origin annotation dataset.
 package main
-
 import (
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
-
 	"github.com/winezer0/codeindex/qualitybaseline"
 )
-
 type cliOptions struct {
 	input    string
 	observed string
 }
-
 func main() {
 	options := cliOptions{}
 	flag.StringVar(&options.input, "input", "", "JSON origin label dataset; defaults to the embedded baseline")
@@ -25,7 +21,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-
 func run(options cliOptions) error {
 	var (
 		dataset qualitybaseline.OriginLabelDataset

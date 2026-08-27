@@ -1,15 +1,12 @@
 // Package matching — Layer 3: provider↔consumer pairing + orphan detection.
 package matching
-
 import (
 	"reflect"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type CrossLink struct {
 	ContractID   string                 `json:"contract_id"`
 	Provider     contractmodel.Contract `json:"provider"`
@@ -18,13 +15,11 @@ type CrossLink struct {
 	CrossProject bool                   `json:"cross_project"`
 	IntraProject bool                   `json:"intra_project"`
 }
-
 type MatchResult struct {
 	Matched         []CrossLink              `json:"matched"`
 	OrphanProviders []contractmodel.Contract `json:"orphan_providers"`
 	OrphanConsumers []contractmodel.Contract `json:"orphan_consumers"`
 }
-
 // Match analyzes the registry and pairs providers and consumers using tuple matching:
 // (Workspace, Project, ID, Role)
 func Match(reg *contractmodel.Registry) MatchResult {
@@ -32,7 +27,6 @@ func Match(reg *contractmodel.Registry) MatchResult {
 	var providers []contractmodel.Contract
 	var consumers []contractmodel.Contract
 	seenLinks := map[[2]string]bool{}
-
 	for _, c := range reg.All() {
 		switch c.Role {
 		case contractmodel.RoleProvider:
@@ -41,7 +35,6 @@ func Match(reg *contractmodel.Registry) MatchResult {
 			consumers = append(consumers, c)
 		}
 	}
-
 	for _, consumer := range consumers {
 		for _, provider := range providers {
 			// Workspace isolation: different workspaces do not match
@@ -73,7 +66,6 @@ func Match(reg *contractmodel.Registry) MatchResult {
 			})
 		}
 	}
-
 	// Collect orphan contracts
 	matchedProviders := map[string]bool{}
 	matchedConsumers := map[string]bool{}
@@ -91,10 +83,8 @@ func Match(reg *contractmodel.Registry) MatchResult {
 			result.OrphanConsumers = append(result.OrphanConsumers, c)
 		}
 	}
-
 	// RPC cross-IDL canonical join pairing
 	joinRPCCanonical(&result)
-
 	// Sort results for deterministic output (map iteration order is random in goroutine).
 	sort.Slice(result.Matched, func(i, j int) bool {
 		if result.Matched[i].ContractID != result.Matched[j].ContractID {
@@ -108,10 +98,8 @@ func Match(reg *contractmodel.Registry) MatchResult {
 	sort.Slice(result.OrphanConsumers, func(i, j int) bool {
 		return result.OrphanConsumers[i].ID < result.OrphanConsumers[j].ID
 	})
-
 	return result
 }
-
 // contractIdentity returns a stable identity for a single contract instance to prevent identical ContractIDs from overwriting each other.
 func contractIdentity(c contractmodel.Contract) string {
 	if c.NodeID != "" {
@@ -119,7 +107,6 @@ func contractIdentity(c contractmodel.Contract) string {
 	}
 	return strings.Join([]string{c.RepoPrefix, c.EffectiveWorkspace(), c.EffectiveProject(), c.FilePath, c.SymbolID, c.ID, string(c.Role)}, "\x00")
 }
-
 // contractsMatch checks whether two contracts match.
 func contractsMatch(a, b contractmodel.Contract) bool {
 	// gRPC and Thrift are grouped as the same RPC type, matched by service/method name.
@@ -145,7 +132,6 @@ func contractsMatch(a, b contractmodel.Contract) bool {
 	// Matched by Meta fields.
 	return metaMatch(a.Meta, b.Meta)
 }
-
 func graphqlMatch(a, b contractmodel.Contract) bool {
 	aField, _ := a.Meta[basetypes.MetaField].(string)
 	bField, _ := b.Meta[basetypes.MetaField].(string)
@@ -156,19 +142,16 @@ func graphqlMatch(a, b contractmodel.Contract) bool {
 	bType, _ := b.Meta[basetypes.MetaType].(string)
 	return aType == "" || bType == "" || aType == bType
 }
-
 // isRPCType checks whether the type is an RPC type.
 func isRPCType(t contractmodel.ContractType) bool {
 	return t == contractmodel.ContractGRPC || t == contractmodel.ContractThrift
 }
-
 // rpcMatch matches RPC contracts (by service/method name).
 func rpcMatch(a, b contractmodel.Contract) bool {
 	aSvc, aMethod := extractRPCInfo(a)
 	bSvc, bMethod := extractRPCInfo(b)
 	return aSvc == bSvc && aMethod == bMethod
 }
-
 // extractRPCInfo extracts the service and method names from a contract.
 func extractRPCInfo(c contractmodel.Contract) (service, method string) {
 	if s, ok := c.Meta[basetypes.MetaService].(string); ok {
@@ -192,7 +175,6 @@ func extractRPCInfo(c contractmodel.Contract) (service, method string) {
 	}
 	return
 }
-
 // metaMatch matches by Meta fields.
 func metaMatch(a, b map[string]any) bool {
 	if a == nil || b == nil {
@@ -205,20 +187,16 @@ func metaMatch(a, b map[string]any) bool {
 	}
 	return true
 }
-
 // --- RPC canonical join ---
-
 // rpcServiceMethod extracts the normalized service and method names from a contract.
 func rpcServiceMethod(c contractmodel.Contract) (service, method string) {
 	return extractRPCInfo(c)
 }
-
 // canonicalRPCSignature returns the canonical signature of an RPC contract (lowercase service/method).
 func canonicalRPCSignature(c contractmodel.Contract) string {
 	svc, method := rpcServiceMethod(c)
 	return strings.ToLower(svc) + "/" + strings.ToLower(method)
 }
-
 // joinRPCCanonical performs cross-IDL pairing for RPC-family contracts (gRPC + Thrift) that were not
 // exactly matched, using normalized service/method names.
 func joinRPCCanonical(result *MatchResult) {
@@ -229,7 +207,6 @@ func joinRPCCanonical(result *MatchResult) {
 		matchedProviders[link.Provider.ID] = true
 		matchedConsumers[link.Consumer.ID] = true
 	}
-
 	// Filter unmatched RPC providers and consumers
 	var unmatchedProviders []contractmodel.Contract
 	var unmatchedConsumers []contractmodel.Contract
@@ -243,7 +220,6 @@ func joinRPCCanonical(result *MatchResult) {
 			unmatchedConsumers = append(unmatchedConsumers, c)
 		}
 	}
-
 	// Index providers by (workspace, canonicalSign)
 	type rpcCanonicalKey struct {
 		workspace string
@@ -260,7 +236,6 @@ func joinRPCCanonical(result *MatchResult) {
 			providerIndex[k] = p
 		}
 	}
-
 	// Match consumers using canonical join
 	seenCanonical := map[[2]string]bool{}
 	for _, consumer := range unmatchedConsumers {
@@ -287,7 +262,6 @@ func joinRPCCanonical(result *MatchResult) {
 				consumer.EffectiveProject() != "",
 		})
 	}
-
 	// Remove matched contracts from orphan lists
 	matchedProviders = map[string]bool{}
 	matchedConsumers = map[string]bool{}
@@ -307,7 +281,6 @@ func joinRPCCanonical(result *MatchResult) {
 	result.OrphanProviders = filterOrphans(result.OrphanProviders, matchedProviders)
 	result.OrphanConsumers = filterOrphans(result.OrphanConsumers, matchedConsumers)
 }
-
 // ContractFromNode rebuilds a Contract from a KindContract node in the graph.
 func ContractFromNode(n *basetypes.Node) contractmodel.Contract {
 	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}

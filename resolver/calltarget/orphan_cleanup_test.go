@@ -1,21 +1,17 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestCleanupOrphanSyntheticNodesRemovesOnlyUntargetedNodes(t *testing.T) {
 	g := graph_memory.New()
 	keep := &basetypes.Node{ID: "keep", Kind: basetypes.KindFunction, Name: "Keep", Meta: map[string]any{basetypes.MetaSynthetic: true}}
 	drop := &basetypes.Node{ID: "drop", Kind: basetypes.KindFunction, Name: "Drop", Meta: map[string]any{basetypes.MetaSynthetic: true}}
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"}
 	require.NoError(t, g.AddBatchContext(context.Background(), []*basetypes.Node{caller, keep, drop}, []*basetypes.Edge{{From: "caller", To: "keep", Kind: basetypes.EdgeCalls}}))
-
 	removed, err := New(g).cleanupOrphanSyntheticNodes(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, 1, removed)

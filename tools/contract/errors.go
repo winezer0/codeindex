@@ -1,12 +1,9 @@
 package contract
-
 import (
 	"context"
 	"errors"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
-
 var (
 	// ErrNilStore indicates that a query service has no graph store.
 	ErrNilStore = errors.New("nil graph store")
@@ -23,10 +20,8 @@ var (
 	// ErrBackendUnavailable indicates that the graph backend cannot serve the operation.
 	ErrBackendUnavailable = graph_store.ErrBackendUnavailable
 )
-
 // BackendError is the shared graph backend error contract.
 type BackendError = graph_store.BackendError
-
 // WrapBackendError marks a backend failure without losing its original cause.
 func WrapBackendError(op string, err error) error {
 	if err == nil {
@@ -34,7 +29,6 @@ func WrapBackendError(op string, err error) error {
 	}
 	return graph_store.WrapBackendError("query", op, err)
 }
-
 // ErrorCode returns the stable transport-neutral code for a contract error.
 // Unknown non-nil errors are classified as internal_error.
 func ErrorCode(err error) string {

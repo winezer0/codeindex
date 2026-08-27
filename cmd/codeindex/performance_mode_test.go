@@ -1,11 +1,8 @@
 package main
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/pipeline"
 )
-
 func TestParserExtractOptions(t *testing.T) {
 	tests := []struct {
 		name             string
@@ -24,7 +21,6 @@ func TestParserExtractOptions(t *testing.T) {
 		})
 	}
 }
-
 func TestParseFlagsPerformanceMode(t *testing.T) {
 	args, err := parseFlags([]string{"--repo", ".", "--disable-value-flow"})
 	if err != nil {

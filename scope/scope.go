@@ -1,6 +1,5 @@
 // Package scope defines the canonical identity and location contracts used by codeindex.
 package scope
-
 import (
 	"crypto/sha256"
 	"encoding/base32"
@@ -11,17 +10,14 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
 	"golang.org/x/text/unicode/norm"
 )
-
 const (
 	identityVersion = "v3"
 	// IdentityVersion is the persisted scope identity contract version.
 	IdentityVersion = 3
 	base32Encoding  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 )
-
 // CodeScope identifies one physical project in a workspace.
 type CodeScope struct {
 	IdentityVersion int
@@ -30,13 +26,11 @@ type CodeScope struct {
 	ProjectID       string
 	ScopeID         string
 }
-
 // RepositoryScope identifies one repository within a workspace by its canonical prefix.
 type RepositoryScope struct {
 	WorkspaceID string
 	RepoPrefix  string
 }
-
 // ValidateRepositoryScope verifies the stable repository identity tuple.
 func ValidateRepositoryScope(value RepositoryScope) error {
 	if strings.TrimSpace(value.WorkspaceID) == "" {
@@ -47,14 +41,12 @@ func ValidateRepositoryScope(value RepositoryScope) error {
 	}
 	return nil
 }
-
 // CodeLocation identifies a source location within a code scope.
 type CodeLocation struct {
 	Scope    CodeScope
 	PkgName  string
 	FilePath string
 }
-
 // ScopeFilter selects scopes using exact-match fields. Empty fields are unrestricted.
 type ScopeFilter struct {
 	WorkspaceID string
@@ -63,7 +55,6 @@ type ScopeFilter struct {
 	Package     string
 	Language    string
 }
-
 // BuildScopeID returns a compact deterministic identity for a project scope.
 func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	if strings.TrimSpace(workspaceID) == "" {
@@ -77,7 +68,6 @@ func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	}
 	return "s_" + digestBase32(identityVersion, workspaceID, repoPrefix, projectID, 12), nil
 }
-
 // ValidateCodeScope verifies the persisted identity tuple and its deterministic ScopeID.
 func ValidateCodeScope(value CodeScope) error {
 	if value.IdentityVersion == 0 {
@@ -95,7 +85,6 @@ func ValidateCodeScope(value CodeScope) error {
 	}
 	return nil
 }
-
 // ProjectID returns the normalized repository-relative project root.
 func ProjectID(repoRoot, projectRoot string) (string, error) {
 	rel, err := relativePathWithin(repoRoot, projectRoot)
@@ -113,7 +102,6 @@ func ProjectID(repoRoot, projectRoot string) (string, error) {
 	}
 	return rel, nil
 }
-
 // RepositoryFilePath returns a canonical repository-relative source path.
 func RepositoryFilePath(repoRoot, filePath string) (string, error) {
 	if strings.TrimSpace(repoRoot) == "" || strings.TrimSpace(filePath) == "" {
@@ -128,7 +116,6 @@ func RepositoryFilePath(repoRoot, filePath string) (string, error) {
 	}
 	return rel, nil
 }
-
 // NormalizeRepositoryPath canonicalizes a path already expressed relative to a repository.
 func NormalizeRepositoryPath(filePath string) (string, error) {
 	if strings.TrimSpace(filePath) == "" {
@@ -146,7 +133,6 @@ func NormalizeRepositoryPath(filePath string) (string, error) {
 	}
 	return path, nil
 }
-
 // ValidateProjectID validates the stable project identity contract.
 func ValidateProjectID(projectID string) error {
 	if projectID == "." {
@@ -165,7 +151,6 @@ func ValidateProjectID(projectID string) error {
 	}
 	return nil
 }
-
 func normalizeRelativePath(value string) (string, error) {
 	value = normalizeUnicode(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, "\\", "/")
@@ -189,7 +174,6 @@ func normalizeRelativePath(value string) (string, error) {
 	}
 	return strings.Join(clean, "/"), nil
 }
-
 func normalizeUnicode(value string) string {
 	if !utf8.ValidString(value) {
 		return value
@@ -204,7 +188,6 @@ func normalizeUnicode(value string) string {
 	}
 	return b.String()
 }
-
 // canonicalInputPath resolves symlinks/junctions when the path exists and
 // otherwise returns an absolute cleaned path. Identity construction must use
 // the same physical root for aliases while still supporting pre-index paths.
@@ -222,7 +205,6 @@ func canonicalInputPath(value string) string {
 	}
 	return filepath.Clean(value)
 }
-
 func relativePathWithin(rootPath, targetPath string) (string, error) {
 	root := canonicalInputPath(rootPath)
 	target := canonicalInputPath(targetPath)
@@ -242,7 +224,6 @@ func relativePathWithin(rootPath, targetPath string) (string, error) {
 	}
 	return "", fmt.Errorf("target %q is outside root %q", targetPath, rootPath)
 }
-
 func caseInsensitiveRelative(root, target string) (string, bool) {
 	root = filepath.ToSlash(filepath.Clean(root))
 	target = filepath.ToSlash(filepath.Clean(target))
@@ -266,7 +247,6 @@ func caseInsensitiveRelative(root, target string) (string, bool) {
 	}
 	return strings.Join(targetParts[len(rootParts):], "/"), true
 }
-
 func pathParts(value string) []string {
 	parts := strings.Split(strings.Trim(value, "/"), "/")
 	result := make([]string, 0, len(parts))
@@ -277,7 +257,6 @@ func pathParts(value string) []string {
 	}
 	return result
 }
-
 func isAbsolutePathLike(value string) bool {
 	value = strings.TrimSpace(value)
 	if filepath.IsAbs(value) || strings.HasPrefix(value, "/") || strings.HasPrefix(value, "\\") {
@@ -288,7 +267,6 @@ func isAbsolutePathLike(value string) bool {
 	}
 	return strings.HasPrefix(strings.ReplaceAll(value, "\\", "/"), "//")
 }
-
 func digestBase32(parts ...any) string {
 	s := strings.Builder{}
 	for _, part := range parts[:len(parts)-1] {

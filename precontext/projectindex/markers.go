@@ -1,6 +1,5 @@
 // Package projectindex defines project boundary indices and marker lists.
 package projectindex
-
 // ProjectMarkers is the list of configuration files that identify project roots.
 // During Phase0 project index scanning, any directory containing one of these markers is treated as a project boundary.
 var ProjectMarkers = []string{

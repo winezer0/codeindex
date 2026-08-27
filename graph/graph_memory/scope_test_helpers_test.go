@@ -1,14 +1,11 @@
 package graph_memory
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func registerMemoryTestScope(t *testing.T, g *Graph, label string) string {
 	t.Helper()
 	repository := memoryTestRepositoryScope(label)
@@ -17,11 +14,9 @@ func registerMemoryTestScope(t *testing.T, g *Graph, label string) string {
 	require.NoError(t, g.RegisterScopeContext(context.Background(), scope.CodeScope{ScopeID: id, WorkspaceID: repository.WorkspaceID, RepoPrefix: label, ProjectID: "."}))
 	return id
 }
-
 func memoryTestRepositoryScope(label string) scope.RepositoryScope {
 	return scope.RepositoryScope{WorkspaceID: "workspace-" + label, RepoPrefix: label}
 }
-
 func canonicalMemoryTestNode(node *basetypes.Node) *basetypes.Node {
 	node.ID = basetypes.ToNode{
 		NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath,
@@ -32,7 +27,6 @@ func canonicalMemoryTestNode(node *basetypes.Node) *basetypes.Node {
 	}.ToNodeID()
 	return node
 }
-
 func stampMemoryTestNode(node *basetypes.Node, label string) *basetypes.Node {
 	repository := memoryTestRepositoryScope(label)
 	node.WorkspaceID = repository.WorkspaceID

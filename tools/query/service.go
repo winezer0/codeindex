@@ -1,10 +1,8 @@
 package query
-
 import (
 	"context"
 	"sort"
 	"sync"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -15,15 +13,12 @@ import (
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var ()
-
 const (
 	defaultLimit    = 20
 	defaultMaxEdges = 80
 	defaultMaxDepth = 6
 )
-
 // Service 提供基于数据库图产物的查询核心实现。
 type Service struct {
 	store         graph_store.ContextReader
@@ -36,7 +31,6 @@ type Service struct {
 	queryRevision analysiscontract.Revision
 	queryReady    bool
 }
-
 // NewService creates the protocol-neutral query service.
 //
 // 入参：
@@ -48,7 +42,6 @@ type Service struct {
 func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")
 }
-
 // NewServiceWithRoot creates a query service with an optional raw-search root.
 func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service, error) {
 	if store == nil {
@@ -78,7 +71,6 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		fileService:  fileService,
 	}, nil
 }
-
 func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTracer, error) {
 	s.callPathMu.Lock()
 	defer s.callPathMu.Unlock()
@@ -97,7 +89,6 @@ func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTr
 	}
 	return s.queryEngine.CallPathTracer(), nil
 }
-
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 	if n == nil {
 		return toolscontract.NodeInfo{}
@@ -117,7 +108,6 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 		ScopeID:     n.ScopeID,
 	}
 }
-
 func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 	if e == nil {
 		return toolscontract.EdgeInfo{}
@@ -146,7 +136,6 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		DynamicReceiver:   edgeMetaString(e, basetypes.MetaDynReceiver),
 	}
 }
-
 func edgeMetaString(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {
 		return ""
@@ -157,7 +146,6 @@ func edgeMetaString(edge *basetypes.Edge, key string) string {
 	}
 	return value
 }
-
 func edgeMetaBool(edge *basetypes.Edge, key string) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -165,7 +153,6 @@ func edgeMetaBool(edge *basetypes.Edge, key string) bool {
 	value, ok := edge.Meta[key].(bool)
 	return ok && value
 }
-
 func edgeMetaInt(edge *basetypes.Edge, key string) int {
 	if edge == nil || edge.Meta == nil {
 		return 0
@@ -181,7 +168,6 @@ func edgeMetaInt(edge *basetypes.Edge, key string) int {
 		return 0
 	}
 }
-
 func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]bool) []toolscontract.EdgeInfo {
 	if limit <= 0 {
 		limit = defaultMaxEdges
@@ -201,7 +187,6 @@ func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]
 	}
 	return out
 }
-
 func edgeKindSet(kinds []basetypes.EdgeKind) map[basetypes.EdgeKind]bool {
 	if len(kinds) == 0 {
 		return nil
@@ -214,7 +199,6 @@ func edgeKindSet(kinds []basetypes.EdgeKind) map[basetypes.EdgeKind]bool {
 	}
 	return out
 }
-
 func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 	if len(kinds) == 0 {
 		return nil
@@ -227,7 +211,6 @@ func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 	}
 	return out
 }
-
 func (s *Service) resolveNodeWithFilter(ctx context.Context, query string, filter toolscontract.ScopeFilter) (*basetypes.Node, error) {
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
@@ -259,7 +242,6 @@ func (s *Service) resolveNodeWithFilter(ctx context.Context, query string, filte
 	}
 	return nil, toolscontract.ErrNodeNotFound
 }
-
 func sortNodes(nodes []*basetypes.Node) {
 	sort.SliceStable(nodes, func(i, j int) bool {
 		if nodes[i] == nil || nodes[j] == nil {
@@ -268,14 +250,12 @@ func sortNodes(nodes []*basetypes.Node) {
 		return nodes[i].ID < nodes[j].ID
 	})
 }
-
 func clampLimit(limit int) int {
 	if limit <= 0 {
 		return defaultLimit
 	}
 	return limit
 }
-
 func clampDepth(depth int) int {
 	if depth <= 0 {
 		return defaultMaxDepth

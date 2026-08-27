@@ -1,18 +1,14 @@
 package graphquery
-
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	root := t.TempDir()
 	writeHydratorSource(t, root, "handler.go", "package app\n\nfunc Source() {\n\tSink()\n}\n\nfunc Sink() {}\n")
@@ -35,11 +31,9 @@ func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	})
 	provider, err := NewFileSourceProvider(root)
 	require.NoError(t, err)
-
 	chain, err := NewPathHydrator(graph, provider).HydratePath(context.Background(), Path{
 		Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID),
 	})
-
 	require.NoError(t, err)
 	require.Equal(t, "app.Source", chain.Source.Node.QualName)
 	require.Equal(t, basetypes.LanguageGo, chain.Source.Node.Language)
@@ -54,7 +48,6 @@ func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	require.Equal(t, "app.Sink", chain.Sink.Node.QualName)
 	require.Equal(t, "func Sink() {}", chain.Sink.Node.Definition.Text)
 }
-
 func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source", QualName: "app.Source"}
@@ -63,18 +56,15 @@ func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph.AddNodeContext(context.Background(), sink)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
 	query := QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID)}}}
-
 	raw, err := query.RawContext(context.Background(), graph)
 	require.NoError(t, err)
 	chains, err := NewPathHydrator(nil, nil).HydrateResult(context.Background(), raw)
-
 	require.NoError(t, err)
 	require.Len(t, raw.Nodes, 2)
 	require.Len(t, chains, 1)
 	require.True(t, chains[0].Source.Node.Resolved)
 	require.Equal(t, "app.Sink", chains[0].Sink.Node.QualName)
 }
-
 func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"}
@@ -87,7 +77,6 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 		Sources:     []SeedCandidate{{Node: source, Score: 0.95, Reason: "typed receiver match", Evidence: []string{"import"}}},
 		Targets:     []SeedCandidate{{Node: sink, Score: 1, Reason: "exact node id"}},
 	}
-
 	raw := RawVulnerabilityResult{
 		QueryResult: result.QueryResult,
 		Sources:     result.Sources,
@@ -95,7 +84,6 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 		Nodes:       result.Nodes,
 	}
 	chains, err := NewPathHydrator(graph, nil).HydrateResult(context.Background(), raw)
-
 	require.NoError(t, err)
 	require.Len(t, chains, 1)
 	require.Equal(t, 0.95, chains[0].Source.Score)
@@ -104,7 +92,6 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 	require.Equal(t, "exact node id", chains[0].Sink.Reason)
 	require.Equal(t, 0.95, chains[0].Confidence)
 }
-
 func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"}
@@ -114,11 +101,9 @@ func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 		TypeName: "DB", PkgName: "database/sql", Language: basetypes.LanguageGo,
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
-
 	chain, err := NewPathHydrator(graph, nil).HydratePath(context.Background(), Path{
 		Nodes: []string{source.ID, unresolved.ToNodeID()}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID),
 	})
-
 	require.NoError(t, err)
 	require.Len(t, chain.Hops, 1)
 	require.False(t, chain.Sink.Node.Resolved)
@@ -127,7 +112,6 @@ func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 	require.Equal(t, "QueryContext", chain.Sink.Node.Method)
 	require.Equal(t, "database/sql", chain.Sink.Node.PkgName)
 }
-
 func TestPathHydratorSupportsMetadataOnlyModeAndCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	node := &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Node", FilePath: "missing.go", StartLine: 1}
@@ -136,12 +120,10 @@ func TestPathHydratorSupportsMetadataOnlyModeAndCancellation(t *testing.T) {
 	chain, err := hydrator.HydratePath(context.Background(), Path{Nodes: []string{node.ID}})
 	require.NoError(t, err)
 	require.Nil(t, chain.Source.Node.Definition)
-
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err = hydrator.HydratePath(ctx, Path{Nodes: []string{node.ID}})
 	require.ErrorIs(t, err, context.Canceled)
-
 	provider, err := NewFileSourceProvider(t.TempDir())
 	require.NoError(t, err)
 	chain, err = NewPathHydrator(graph, provider).HydratePath(context.Background(), Path{Nodes: []string{node.ID}})
@@ -150,7 +132,6 @@ func TestPathHydratorSupportsMetadataOnlyModeAndCancellation(t *testing.T) {
 	require.False(t, chain.Source.Node.Definition.Available)
 	require.NotEmpty(t, chain.Source.Node.Definition.Error)
 }
-
 func writeHydratorSource(t *testing.T, root, name, content string) {
 	t.Helper()
 	path := filepath.Join(root, name)

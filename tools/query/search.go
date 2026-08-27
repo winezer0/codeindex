@@ -1,12 +1,9 @@
 package query
-
 import (
 	"context"
-
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // SearchSymbols preserves the narrow symbol-search contract over the hybrid engine.
 func (s *Service) SearchSymbols(ctx context.Context, req toolscontract.SearchSymbolsRequest) ([]toolscontract.SymbolSearchHit, error) {
 	hits, err := s.searchCode(ctx, toolscontract.SearchCodeRequest{
@@ -25,7 +22,6 @@ func (s *Service) SearchSymbols(ctx context.Context, req toolscontract.SearchSym
 	kinds := nodeKindSet(req.Kinds)
 	return s.decorateResolution(ctx, result, req, kinds)
 }
-
 func (s *Service) decorateResolution(ctx context.Context, hits []toolscontract.SymbolSearchHit, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) ([]toolscontract.SymbolSearchHit, error) {
 	if len(hits) == 0 {
 		return hits, nil
@@ -54,7 +50,6 @@ func (s *Service) decorateResolution(ctx context.Context, hits []toolscontract.S
 	}
 	return hits, nil
 }
-
 func (s *Service) exactCandidateCount(ctx context.Context, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) (int, error) {
 	if node, err := readNode(ctx, s.store, req.Query); err != nil {
 		return 0, err
@@ -78,7 +73,6 @@ func (s *Service) exactCandidateCount(ctx context.Context, req toolscontract.Sea
 	}
 	return count, nil
 }
-
 func searchNodeAllowed(n *basetypes.Node, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) bool {
 	if n == nil || (req.WorkspaceID != "" && n.WorkspaceID != req.WorkspaceID) || (req.RepoPrefix != "" && n.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && n.ProjectID != req.ProjectID) || (req.ScopeID != "" && n.ScopeID != req.ScopeID) || (req.Package != "" && n.PkgName != req.Package) || (req.Language != "" && n.Language != req.Language) {
 		return false

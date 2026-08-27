@@ -1,15 +1,12 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"errors"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // EnsureResolvedTargetAndRetargetEdgeContext atomically inserts a missing
 // resolved target and rewrites the edge identity in one SQLite transaction.
 func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, node *basetypes.Node, edge *basetypes.Edge) (bool, error) {
@@ -33,7 +30,6 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 		edge.To = oldTo
 		return false, err
 	}
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -53,7 +49,6 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 			return false, err
 		}
 	}
-
 	var marker int
 	err = tx.QueryRowContext(ctx, `SELECT 1 FROM nodes WHERE id = ?`, node.ID).Scan(&marker)
 	nodeCreated := false
@@ -69,7 +64,6 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 		edge.To = oldTo
 		return false, err
 	}
-
 	if changed {
 		oldKey := *reindex.OldKey
 		deleteEdge := tx.Stmt(s.stmtDeleteEdgeByKey)

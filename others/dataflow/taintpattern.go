@@ -1,11 +1,8 @@
 package dataflow
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TaintPattern 用于在全图中解析污点源头/汇点匹配规则
 // 默认规则：节点名称模糊子串匹配（大小写不敏感）；
 // `exact:Name` 前缀开启名称完全精准匹配；
@@ -16,7 +13,6 @@ type TaintPattern struct {
 	PathMatch func(string) bool
 	KindMatch func(basetypes.NodeKind) bool
 }
-
 // ParsePattern 将字符串编译为 TaintPattern 匹配器，支持以下语法规则：
 //
 //   - "Name"            → 节点名称不区分大小写模糊子串匹配
@@ -69,12 +65,10 @@ func ParsePattern(raw string) TaintPattern {
 	}
 	return p
 }
-
 // Empty 判断表达式是否为空、无任何匹配规则
 func (p TaintPattern) Empty() bool {
 	return p.Raw == "" || (p.NameMatch == nil && p.PathMatch == nil && p.KindMatch == nil)
 }
-
 // matches 判断节点是否全部满足表达式所有匹配规则；未配置的匹配规则自动跳过校验
 func (p TaintPattern) matches(n *basetypes.Node) bool {
 	if n == nil {
@@ -91,7 +85,6 @@ func (p TaintPattern) matches(n *basetypes.Node) bool {
 	}
 	return true
 }
-
 // chainName 拼接名称匹配条件，多条件逻辑与
 func chainName(prev, next func(string) bool) func(string) bool {
 	if prev == nil {
@@ -99,7 +92,6 @@ func chainName(prev, next func(string) bool) func(string) bool {
 	}
 	return func(s string) bool { return prev(s) && next(s) }
 }
-
 // chainKind 拼接节点类型匹配条件，多条件逻辑与
 func chainKind(prev, next func(basetypes.NodeKind) bool) func(basetypes.NodeKind) bool {
 	if prev == nil {

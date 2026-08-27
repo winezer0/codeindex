@@ -1,10 +1,8 @@
 package pkgindex
-
 import (
 	"path/filepath"
 	"strings"
 )
-
 // cIncludePackageName derives the include package name from a C/C++ header or source file path.
 func (idx *PackageIndex) cIncludePackageName(relDir, fileName string) string {
 	base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
@@ -13,7 +11,6 @@ func (idx *PackageIndex) cIncludePackageName(relDir, fileName string) string {
 	pkg = strings.TrimPrefix(pkg, "include.")
 	return pkg
 }
-
 // trimCIncludeExt strips common C/C++ include file extensions.
 func trimCIncludeExt(importPath string) string {
 	for _, ext := range []string{".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx"} {

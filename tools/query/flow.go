@@ -1,13 +1,10 @@
 package query
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 // FlowBetween 查询两个节点之间的数据流路径。
 //
 // 入参：
@@ -41,7 +38,6 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}, nil
 }
-
 // FindDataflowPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
 //
 // 入参：
@@ -75,7 +71,6 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}, nil
 }
-
 func validateScopedNodeIDs(ctx context.Context, store graph_store.ContextReader, ids []string, filter toolscontract.ScopeFilter) error {
 	if scopeFilterEmpty(filter) {
 		return nil
@@ -91,7 +86,6 @@ func validateScopedNodeIDs(ctx context.Context, store graph_store.ContextReader,
 	}
 	return nil
 }
-
 func filterDataflowPaths(ctx context.Context, store graph_store.ContextReader, paths []dataflow.Path, filter toolscontract.ScopeFilter) ([]dataflow.Path, error) {
 	if scopeFilterEmpty(filter) {
 		return paths, nil

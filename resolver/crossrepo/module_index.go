@@ -1,23 +1,18 @@
 package crossrepo
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // depModuleIndex maps (repo, modulePath) → contract nodes for Go-style dep:: resolution.
 type depModuleIndex struct {
 	byRepo map[string][]depModuleEntry
 }
-
 type depModuleEntry struct {
 	modulePath string
 	node       *basetypes.Node
 }
-
 // buildDepModuleIndex collects dep:: contract nodes per repo.
 func buildDepModuleIndex(ctx context.Context, g graph_store.ContextReader) (*depModuleIndex, error) {
 	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
@@ -44,7 +39,6 @@ func buildDepModuleIndex(ctx context.Context, g graph_store.ContextReader) (*dep
 	}
 	return idx, nil
 }
-
 // Lookup finds a module node by repo and import path.
 func (idx *depModuleIndex) Lookup(repo, importPath string) *basetypes.Node {
 	for _, entry := range idx.byRepo[repo] {
@@ -54,7 +48,6 @@ func (idx *depModuleIndex) Lookup(repo, importPath string) *basetypes.Node {
 	}
 	return nil
 }
-
 func extractModulePath(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {

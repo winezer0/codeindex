@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"strconv"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestCallPathTracerLongOneSidedSearch(t *testing.T) {
 	graph := graph_memory.New()
 	for i := 0; i < 256; i++ {

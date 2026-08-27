@@ -1,11 +1,8 @@
 package graphquery
-
 import (
 	"context"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // QueryForwardSeeds resolves source expressions and follows their outgoing paths.
 func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)
@@ -30,7 +27,6 @@ func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery
 	result.QueryResult = applySeedConfidence(result.QueryResult, candidateScores(candidates), nil)
 	return result, nil
 }
-
 // QueryReverseSeeds resolves sink expressions and follows their incoming paths.
 func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)
@@ -55,7 +51,6 @@ func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, 
 	result.QueryResult = applySeedConfidence(result.QueryResult, nil, candidateScores(candidates))
 	return result, nil
 }
-
 // QueryBetweenSeeds resolves source and sink expressions and searches between all candidate pairs.
 func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)
@@ -89,14 +84,12 @@ func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []Se
 	)
 	return result, nil
 }
-
 func (e *QueryEngine) collectResultNodes(ctx context.Context, result QueryResult, candidates ...[]SeedCandidate) (map[string]*basetypes.Node, error) {
 	if e == nil || e.view == nil || e.view.ContextReader() == nil {
 		return nil, nil
 	}
 	return collectResultNodesContext(ctx, e.view.ContextReader(), result, candidates...)
 }
-
 func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuery, policy Policy) ([]SeedCandidate, error) {
 	if e == nil || e.view == nil || e.view.ContextReader() == nil {
 		return nil, nil
@@ -123,7 +116,6 @@ func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuer
 	markAmbiguous(result)
 	return result, nil
 }
-
 func candidateIDs(candidates []SeedCandidate) []string {
 	ids := make([]string, 0, len(candidates))
 	seen := make(map[string]struct{}, len(candidates))
@@ -139,7 +131,6 @@ func candidateIDs(candidates []SeedCandidate) []string {
 	}
 	return ids
 }
-
 func candidateScores(candidates []SeedCandidate) map[string]float64 {
 	scores := make(map[string]float64, len(candidates))
 	for _, candidate := range candidates {
@@ -150,7 +141,6 @@ func candidateScores(candidates []SeedCandidate) map[string]float64 {
 	}
 	return scores
 }
-
 func applySeedConfidence(result QueryResult, starts, targets map[string]float64) QueryResult {
 	for index := range result.Paths {
 		path := &result.Paths[index]
@@ -165,21 +155,18 @@ func applySeedConfidence(result QueryResult, starts, targets map[string]float64)
 	}
 	return result
 }
-
 func firstPathNode(path Path) string {
 	if len(path.Nodes) == 0 {
 		return ""
 	}
 	return path.Nodes[0]
 }
-
 func lastPathNode(path Path) string {
 	if len(path.Nodes) == 0 {
 		return ""
 	}
 	return path.Nodes[len(path.Nodes)-1]
 }
-
 func minConfidence(left, right float64) float64 {
 	if right > 0 && right < left {
 		return right

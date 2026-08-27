@@ -1,12 +1,9 @@
 package sast
-
 import (
 	"github.com/winezer0/parser/prequery"
 )
-
 // so each file stays under ~1500 LOC. Plugin ID references in
 // References:[] map back to the Bandit plugin numbers for cross-check.
-
 func registerPythonTryExceptPass(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-try-except-pass",
@@ -20,7 +17,6 @@ func registerPythonTryExceptPass(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonRequestsTimeout(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-requests-no-timeout",
@@ -44,7 +40,6 @@ func registerPythonRequestsTimeout(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonHTTPSConnection(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-httpsconnection-no-context",
@@ -68,7 +63,6 @@ func registerPythonHTTPSConnection(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonCElementTreeImport(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-cElementTree-import",
@@ -83,7 +77,6 @@ func registerPythonCElementTreeImport(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonTempnam(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-os-tempnam",
@@ -98,7 +91,6 @@ func registerPythonTempnam(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonPyCryptoDeprecated(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-pycrypto-deprecated-import",
@@ -112,7 +104,6 @@ func registerPythonPyCryptoDeprecated(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonSSLNoVersion(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-ssl-wrap-socket-no-version",
@@ -127,7 +118,6 @@ func registerPythonSSLNoVersion(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonLinuxCmdWildcard(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-shell-cmd-with-wildcard",
@@ -143,7 +133,6 @@ func registerPythonLinuxCmdWildcard(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonMarkupSafe(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-markupsafe-markup",
@@ -157,7 +146,6 @@ func registerPythonMarkupSafe(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonJsonPickle(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-jsonpickle-decode",
@@ -171,7 +159,6 @@ func registerPythonJsonPickle(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonCGIDeprecated(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-cgi-import-deprecated",
@@ -184,7 +171,6 @@ func registerPythonCGIDeprecated(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonHardcodedAssignment(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-hardcoded-credential-assignment",
@@ -201,7 +187,6 @@ func registerPythonHardcodedAssignment(registry *Registry) {
 		PostFilter: secretLiteralLooksReal,
 	})
 }
-
 func registerPythonSubprocessNoShellAudit(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-subprocess-no-shell-audit",
@@ -216,7 +201,6 @@ func registerPythonSubprocessNoShellAudit(registry *Registry) {
 		},
 	})
 }
-
 func registerPythonNumpyRandomSeed(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "py-numpy-random-fixed-seed",
@@ -234,11 +218,9 @@ func registerPythonNumpyRandomSeed(registry *Registry) {
 		},
 	})
 }
-
 // ---------------------------------------------------------------------------
 //      starlette debug, scapy.send tx flooding hooks, asyncpg etc.
 // ---------------------------------------------------------------------------
-
 func registerPythonBanditExtras(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -300,7 +282,6 @@ func registerPythonBanditExtras(registry *Registry) {
 		},
 	)
 }
-
 func registerPythonCryptoKeys(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -343,7 +324,6 @@ func registerPythonCryptoKeys(registry *Registry) {
 		},
 	)
 }
-
 // 17. Mongo / Redis injection
 func registerPythonMongoRedis(registry *Registry) {
 	registerSAST(registry,
@@ -371,7 +351,6 @@ func registerPythonMongoRedis(registry *Registry) {
 		},
 	)
 }
-
 func registerPythonFrameworkExtras(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{

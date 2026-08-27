@@ -1,12 +1,9 @@
 package graph_sqlite
-
 import (
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/scope"
 )
-
 // ensureIdentityVersion records the scope identity contract for a new database
 // and rejects any existing database without the current contract marker.
 func ensureIdentityVersion(db *sql.DB, fresh bool) error {

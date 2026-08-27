@@ -1,17 +1,13 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestNodeStructuredFieldsRoundTrip verifies complete persistence and retrieval of node structured fields.
 func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	store, err := Open(":memory:")
@@ -25,7 +21,6 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 		ProjectID: "project", ArgCount: &argCount,
 	}
 	store.AddNodeContext(context.Background(), node)
-
 	got := graph_testutil.Node(t, context.Background(), store, node.ID)
 	require.NotNil(t, got)
 	require.Equal(t, node.StartCol, got.StartCol)
@@ -35,7 +30,6 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	require.NotNil(t, got.ArgCount)
 	require.True(t, got.ArgCount.Contains(0))
 }
-
 // TestEdgeArgCountRoundTrip verifies that call arity ranges survive SQLite persistence.
 func TestEdgeArgCountRoundTrip(t *testing.T) {
 	store, err := Open(":memory:")
@@ -61,7 +55,6 @@ func TestEdgeArgCountRoundTrip(t *testing.T) {
 	require.True(t, seen["1..*"])
 	require.True(t, seen["1..2"])
 }
-
 // TestScopedQualNameIndexRejectsOldSchema verifies that an old schema requires a rebuild.
 func TestScopedQualNameIndexRejectsOldSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
@@ -77,12 +70,10 @@ func TestScopedQualNameIndexRejectsOldSchema(t *testing.T) {
 	CREATE UNIQUE INDEX nodes_by_qual ON nodes(qual_name) WHERE qual_name <> '';`)
 	require.NoError(t, err)
 	require.NoError(t, database.Close())
-
 	if _, err := Open(path); err == nil {
 		t.Fatal("Open accepted an old schema")
 	}
 }
-
 // TestScopedQualNameAllowsIndependentRepositories verifies that QualName uniqueness is scoped by workspace and repository.
 func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	store, err := Open(":memory:")
@@ -94,7 +85,6 @@ func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	store.AddNodeContext(context.Background(), second)
 	require.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), store))
 }
-
 // TestScopedQualNameAllowsDuplicateSymbols preserves distinct nodes sharing a local QualName.
 func TestScopedQualNameAllowsDuplicateSymbols(t *testing.T) {
 	store, err := Open(":memory:")

@@ -1,16 +1,12 @@
 package importlink
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveFileImportsKeepsMultiFileNamespaceAsModule verifies that multi-file namespaces do not arbitrarily link a single file.
 func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	store := graph_memory.New()
@@ -23,12 +19,10 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 		TargetModuleClass: basetypes.ModuleLocalProject,
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	fileResolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
 	moduleResolved, err := ResolveExternalImports(context.Background(), store)
 	assert.NoError(t, err)
-
 	assert.Equal(t, 0, fileResolved)
 	assert.Equal(t, 1, moduleResolved)
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
@@ -38,7 +32,6 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
-
 // TestResolveFileImportsHandlesLanguageLocalPaths 验证语言专用本地路径解析，入参为测试上下文，返回值为空。
 func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 	tests := []struct {
@@ -57,7 +50,6 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 			store.AddNodeContext(context.Background(), &basetypes.Node{ID: test.filePath, Kind: basetypes.KindFile, FilePath: test.filePath})
 			edge := importEdge(test.sourceFile, test.importPath, basetypes.ModuleLocalProject)
 			store.AddEdgeContext(context.Background(), edge)
-
 			resolved, err := ResolveFileImports(context.Background(), store)
 			assert.NoError(t, err)
 			assert.Equal(t, 1, resolved)
@@ -66,7 +58,6 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 		})
 	}
 }
-
 // TestResolveFileImportsUsesStructuredImportPath 验证包符号导入优先使用结构化包路径，入参为测试上下文，返回值为空。
 func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 	store := graph_memory.New()
@@ -77,14 +68,12 @@ func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 		basetypes.MetaImportedName: "execute",
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, "alpha/Service.kt", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 }
-
 // TestResolveExternalImportsClassifiesFallback 验证本地未命中和真实外部依赖分类，入参为测试上下文，返回值为空。
 func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 	tests := []struct {
@@ -104,7 +93,6 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			store := graph_memory.New()
 			edge := importEdge("src/main.ts", test.importPath, test.module)
 			store.AddEdgeContext(context.Background(), edge)
-
 			resolved, err := ResolveExternalImports(context.Background(), store)
 			assert.NoError(t, err)
 			assert.Equal(t, 1, resolved)
@@ -123,7 +111,6 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 		})
 	}
 }
-
 func importEdge(sourceFile, importPath string, module basetypes.ModuleClass) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:               sourceFile,
@@ -135,7 +122,6 @@ func importEdge(sourceFile, importPath string, module basetypes.ModuleClass) *ba
 		SourceFile:         sourceFile,
 	}
 }
-
 // TestResolveFileImportsPrefersLocalHeaderBeforeExternal verifies that local headers take precedence over external materialization.
 func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	store := graph_memory.New()
@@ -154,19 +140,16 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 		SourceFile:         "src/main.c",
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	fileResolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
 	externalResolved, err := ResolveExternalImports(context.Background(), store)
 	assert.NoError(t, err)
-
 	assert.Equal(t, 1, fileResolved)
 	assert.Equal(t, 0, externalResolved)
 	assert.Equal(t, "include/foo.h", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 	assert.NotEqual(t, basetypes.ModuleDependency, edge.TargetModuleClass)
 }
-
 // TestResolveFileImportsResolvesBareHeaderRelativeToSource verifies that local headers without directory prefix are resolved relative to the source file directory.
 func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	store := graph_memory.New()
@@ -180,15 +163,12 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 		SourceFile:        "src/handler.cpp",
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
-
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, "src/handler.h", edge.To)
 	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
 }
-
 // TestResolveFileImportsResolvesRootRelativeModule verifies that dot-relative imports from root directory files can link to target files.
 func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 	store := graph_memory.New()
@@ -201,10 +181,8 @@ func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 		SourceFile:        "main.ts",
 	}
 	store.AddEdgeContext(context.Background(), edge)
-
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
-
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, "service.ts", edge.To)
 }

@@ -1,10 +1,8 @@
 package commentstrip
-
 import (
 	"strings"
 	"testing"
 )
-
 func TestRegisteredLanguageAliases(t *testing.T) {
 	for language, syntax := range languageSyntax {
 		language, syntax := language, syntax
@@ -25,7 +23,6 @@ func TestRegisteredLanguageAliases(t *testing.T) {
 		})
 	}
 }
-
 func TestRegisteredLanguageFilenameAliases(t *testing.T) {
 	cases := map[string]string{
 		"main.go":    "// removed\nvalue\n",

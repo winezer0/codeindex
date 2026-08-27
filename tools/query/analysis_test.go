@@ -1,16 +1,13 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestFindEntrypoints(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -42,10 +39,8 @@ func TestFindEntrypoints(t *testing.T) {
 		})
 	}
 }
-
 func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
-
 	t.Run("reports scanned nodes", func(t *testing.T) {
 		result, err := svc.FindEntrypoints(context.Background(), toolscontract.FindEntrypointsRequest{})
 		if err != nil {
@@ -58,7 +53,6 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 			t.Fatalf("Truncated = true, want false with default limit")
 		}
 	})
-
 	t.Run("reports limit truncation", func(t *testing.T) {
 		result, err := svc.FindEntrypoints(context.Background(), toolscontract.FindEntrypointsRequest{Limit: 1})
 		if err != nil {
@@ -75,7 +69,6 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 		}
 	})
 }
-
 func TestDeadCodeCandidates(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -115,10 +108,8 @@ func TestDeadCodeCandidates(t *testing.T) {
 		})
 	}
 }
-
 func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
-
 	result, err := svc.DeadCodeCandidates(context.Background(), toolscontract.DeadCodeCandidatesRequest{})
 	if err != nil {
 		t.Fatalf("DeadCodeCandidates: %v", err)
@@ -129,7 +120,6 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	if result.Truncated {
 		t.Fatalf("Truncated = true, want false with default limit")
 	}
-
 	// Force truncation with limit=0 clamped to 1 candidate while 2 exist (include tests)
 	result2, err := svc.DeadCodeCandidates(context.Background(), toolscontract.DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
 	if err != nil {
@@ -145,7 +135,6 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 		t.Fatalf("TruncationReason = %q, want %q", result2.TruncationReason, toolscontract.TruncationReasonLimit)
 	}
 }
-
 func TestIsTestNodeMultiLanguage(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -196,7 +185,6 @@ func TestIsTestNodeMultiLanguage(t *testing.T) {
 		})
 	}
 }
-
 func newAnalysisService(t *testing.T) *Service {
 	t.Helper()
 	store := newAnalysisStore()
@@ -206,7 +194,6 @@ func newAnalysisService(t *testing.T) *Service {
 	}
 	return service
 }
-
 func newFallbackAnalysisService(t *testing.T) *Service {
 	t.Helper()
 	service, err := NewService(readerOnly{ContextReader: newAnalysisStore()})
@@ -215,7 +202,6 @@ func newFallbackAnalysisService(t *testing.T) *Service {
 	}
 	return service
 }
-
 func newAnalysisStore() *graph_memory.Graph {
 	store := graph_memory.New()
 	handle := node("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3)
@@ -234,17 +220,14 @@ func newAnalysisStore() *graph_memory.Graph {
 	)
 	return store
 }
-
 func frameworkEntry(from, to string) *basetypes.Edge {
 	entry := edge(from, to, basetypes.EdgeFrameworkEntry, 1)
 	entry.Vias = []string{basetypes.ViaFrameworkEntry}
 	return entry
 }
-
 type readerOnly struct {
 	graph_store.ContextReader
 }
-
 func entrypointIDs(findings []toolscontract.EntrypointFinding) []string {
 	ids := make([]string, 0, len(findings))
 	for _, finding := range findings {
@@ -252,7 +235,6 @@ func entrypointIDs(findings []toolscontract.EntrypointFinding) []string {
 	}
 	return ids
 }
-
 func deadCodeIDs(candidates []toolscontract.DeadCodeCandidate) []string {
 	ids := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {

@@ -1,13 +1,10 @@
 package graphquery
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // DispatchProjector derives interface or parent method dispatch candidates.
 type DispatchProjector struct {
 	forward          map[string][]string
@@ -18,13 +15,11 @@ type DispatchProjector struct {
 	inputCount       int
 	contextReader    graph_store.ContextProjectionReader
 }
-
 type dispatchTypeTarget struct {
 	id    string
 	name  string
 	scope string
 }
-
 // newContextDispatchProjector builds the dispatch index through the strict
 // context-aware reader contract.
 func newContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
@@ -51,7 +46,6 @@ func newContextDispatchProjector(ctx context.Context, reader graph_store.Context
 	}
 	return p, nil
 }
-
 // Revision returns the graph mutation revision bound to this dispatch index.
 func (p *DispatchProjector) Revision() uint64 {
 	if p == nil {
@@ -59,7 +53,6 @@ func (p *DispatchProjector) Revision() uint64 {
 	}
 	return p.analysisRevision.ProjectionRevision
 }
-
 // AnalysisRevision returns the complete cache identity bound to this index.
 func (p *DispatchProjector) AnalysisRevision() analysiscontract.Revision {
 	if p == nil {
@@ -67,7 +60,6 @@ func (p *DispatchProjector) AnalysisRevision() analysiscontract.Revision {
 	}
 	return p.analysisRevision
 }
-
 // InputCount returns the snapshot facts inspected to build the index.
 func (p *DispatchProjector) InputCount() int {
 	if p == nil {
@@ -75,7 +67,6 @@ func (p *DispatchProjector) InputCount() int {
 	}
 	return p.inputCount
 }
-
 // OutgoingContext returns interface-to-concrete method dispatch edges.
 func (p *DispatchProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || !policy.IncludeDispatch {
@@ -86,7 +77,6 @@ func (p *DispatchProjector) OutgoingContext(ctx context.Context, nodeID string, 
 	}
 	return p.edgesFor(nodeID, p.forward, policy.MaxFanout), nil
 }
-
 // IncomingContext returns concrete-to-interface method dispatch edges.
 func (p *DispatchProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || !policy.IncludeDispatch {
@@ -97,7 +87,6 @@ func (p *DispatchProjector) IncomingContext(ctx context.Context, nodeID string, 
 	}
 	return p.reverseEdgesFor(nodeID, policy.MaxFanout), nil
 }
-
 func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string, maxFanout int) []*basetypes.Edge {
 	from := nodeID
 	targets := index[nodeID]
@@ -112,7 +101,6 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string, m
 	}
 	return out
 }
-
 func (p *DispatchProjector) reverseEdgesFor(nodeID string, maxFanout int) []*basetypes.Edge {
 	targets := p.backward[nodeID]
 	targets = dispatchDiagnosticWindow(targets, maxFanout)
@@ -126,7 +114,6 @@ func (p *DispatchProjector) reverseEdgesFor(nodeID string, maxFanout int) []*bas
 	}
 	return out
 }
-
 // dispatchDiagnosticWindow retains one edge beyond the traversal budget so the
 // query engine can report fan-out truncation without materializing every edge.
 func dispatchDiagnosticWindow(targets []string, maxFanout int) []string {
@@ -135,7 +122,6 @@ func dispatchDiagnosticWindow(targets []string, maxFanout int) []string {
 	}
 	return targets
 }
-
 func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextProjectionReader) error {
 	var (
 		nodes []*basetypes.Node
@@ -168,7 +154,6 @@ func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader
 	buildDispatchIndexFrom(p, nodes, edges, nodesByID)
 	return contextError(ctx)
 }
-
 func nodesByID(nodes []*basetypes.Node) map[string]*basetypes.Node {
 	out := make(map[string]*basetypes.Node, len(nodes))
 	for _, node := range nodes {
@@ -178,7 +163,6 @@ func nodesByID(nodes []*basetypes.Node) map[string]*basetypes.Node {
 	}
 	return out
 }
-
 func buildDispatchIndexFrom(p *DispatchProjector, nodes []*basetypes.Node, edges []*basetypes.Edge, nodesByID map[string]*basetypes.Node) {
 	methodOwners := make(map[string][]string)
 	typeRelations := make(map[string][]string)
@@ -255,7 +239,6 @@ func buildDispatchIndexFrom(p *DispatchProjector, nodes []*basetypes.Node, edges
 		}
 	}
 }
-
 func dispatchNodeIDs(edges []*basetypes.Edge) []string {
 	ids := make([]string, 0, len(edges)*2)
 	seen := make(map[string]struct{}, len(edges)*2)
@@ -276,7 +259,6 @@ func dispatchNodeIDs(edges []*basetypes.Edge) []string {
 	}
 	return ids
 }
-
 func (p *DispatchProjector) addRelation(concrete, parent string) {
 	if concrete == "" || parent == "" {
 		return
@@ -300,7 +282,6 @@ func (p *DispatchProjector) addRelation(concrete, parent string) {
 		p.forward[parent] = append(p.forward[parent], concrete)
 	}
 }
-
 func addDispatchSeen(index map[string]map[string]struct{}, key, value string) bool {
 	values := index[key]
 	if values == nil {
@@ -313,14 +294,12 @@ func addDispatchSeen(index map[string]map[string]struct{}, key, value string) bo
 	values[value] = struct{}{}
 	return true
 }
-
 func sameMethod(left, right *basetypes.Node) bool {
 	if left == nil || right == nil || left.Name == "" || left.Name != right.Name {
 		return false
 	}
 	return left.ArgCount == nil || right.ArgCount == nil || left.ArgCount.String() == right.ArgCount.String()
 }
-
 func compatibleMethodScope(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false
@@ -331,11 +310,9 @@ func compatibleMethodScope(left, right *basetypes.Node) bool {
 		compatibleScopeValue(left.ScopeID, right.ScopeID) &&
 		compatibleScopeValue(left.ProjectID, right.ProjectID)
 }
-
 func compatibleScopeValue(left, right string) bool {
 	return left == "" || right == "" || left == right
 }
-
 func nodeScopeKey(node *basetypes.Node, typeName string) string {
 	if node == nil {
 		return "\x00" + typeName
@@ -343,7 +320,6 @@ func nodeScopeKey(node *basetypes.Node, typeName string) string {
 	return node.Language + "\x00" + node.RepoPrefix + "\x00" + node.WorkspaceID +
 		"\x00" + node.ScopeID + "\x00" + node.ProjectID + "\x00" + node.PkgName + "\x00" + typeName
 }
-
 func containsDispatchTarget(values []dispatchTypeTarget, target dispatchTypeTarget) bool {
 	for _, value := range values {
 		if value.id == target.id && value.name == target.name && value.scope == target.scope {
@@ -352,7 +328,6 @@ func containsDispatchTarget(values []dispatchTypeTarget, target dispatchTypeTarg
 	}
 	return false
 }
-
 func appendDispatchTargets(values []dispatchTypeTarget, targets ...dispatchTypeTarget) []dispatchTypeTarget {
 	for _, target := range targets {
 		if !containsDispatchTarget(values, target) {

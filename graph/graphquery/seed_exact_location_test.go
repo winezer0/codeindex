@@ -1,15 +1,12 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestSeedQueryBetweenSeedsUsesExactCallSites verifies precise source and sink lookup in one chain.
 func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph := graph_memory.New()
@@ -28,7 +25,6 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
-
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(), []SeedQuery{
 		{Text: "ReadParam", ContextNodeID: handler.ID, FilePath: "handler.go", Line: 12, ExactFilePath: "handler.go", ExactLine: 12, ExactSymbol: "app.ReadParam"},
 	}, []SeedQuery{
@@ -36,62 +32,51 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true, ReturnMode: ReturnTopPaths,
 	})
-
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)
 	require.Len(t, result.Targets, 1)
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{source.ID, middle.ID, sink.ID}, result.Paths[0].Nodes)
 }
-
 // TestSeedResolverExactCallSiteRequiresCaller verifies that call-site constraints do not become definition matching.
 func TestSeedResolverExactCallSiteRequiresCaller(t *testing.T) {
 	graph := graph_memory.New()
 	method := &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "Exec", QualName: "app.Exec", FilePath: "exec.go", StartLine: 3, EndLine: 8, Language: basetypes.LanguageGo}
 	graph.AddNodeContext(context.Background(), method)
-
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		NodeID: method.ID, ExactFilePath: "handler.go", ExactLine: 31,
 	}, SeedResolvePolicy{})
-
 	require.NoError(t, err)
 	require.Empty(t, candidates)
 }
-
 // TestSeedResolverExactLocationRunsBeforeCandidateLimit verifies that filtering precedes MaxCandidates.
 func TestSeedResolverExactLocationRunsBeforeCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "first", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.First.Query", FilePath: "first.go", StartLine: 10, Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "second", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.Second.Query", FilePath: "second.go", StartLine: 20, Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
-
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "Query", ExactFilePath: "second.go", ExactLine: 20, ExactSymbol: "pkg.Second.Query",
 	}, SeedResolvePolicy{AllowFuzzy: true, MaxCandidates: 1})
-
 	require.NoError(t, err)
 	require.Len(t, candidates, 1)
 	require.Equal(t, "second", candidates[0].Node.ID)
 }
-
 // TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol verifies definition matching details.
 func TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "run", Kind: basetypes.KindFunction, Name: "Run", QualName: "app.Run", FilePath: "pkg/main.go", StartLine: 10, EndLine: 20, Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
 	resolver := NewSeedResolver(graph)
-
 	candidates, err := resolver.Resolve(context.Background(), SeedQuery{
 		Text: "Run", ExactFilePath: `pkg\main.go`, ExactLine: 10, ExactEndLine: 20, ExactSymbol: "app.Run",
 	}, SeedResolvePolicy{AllowFuzzy: true})
 	require.NoError(t, err)
 	require.Len(t, candidates, 1)
-
 	candidates, err = resolver.Resolve(context.Background(), SeedQuery{
 		Text: "Run", ExactFilePath: "pkg/main.go", ExactLine: 10, ExactEndLine: 20, ExactSymbol: "other.Run",
 	}, SeedResolvePolicy{AllowFuzzy: true})
 	require.NoError(t, err)
 	require.Empty(t, candidates)
 }
-
 // TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls verifies UNRS targets retain call-site matching.
 func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T) {
 	graph := newSeedContextGraph()
@@ -102,12 +87,10 @@ func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T)
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
-
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		NodeID: unresolved.ToNodeID(), Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go", Line: 31,
 		ExactFilePath: "handler.go", ExactLine: 31,
 	}, SeedResolvePolicy{})
-
 	require.NoError(t, err)
 	require.Len(t, candidates, 1)
 	require.Equal(t, method.ID, candidates[0].Node.ID)

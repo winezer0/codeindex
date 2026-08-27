@@ -1,11 +1,9 @@
 package excludes
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
 )
-
 // TestPolicyMatch verifies all policy exclusion sources through one entry point.
 func TestPolicyMatch(t *testing.T) {
 	root := t.TempDir()
@@ -14,7 +12,6 @@ func TestPolicyMatch(t *testing.T) {
 		filepath.Join(root, ".gitignore"),
 		"*.generated.go\nnested/*.secret.go\n!custom/data.go\n",
 	)
-
 	policy, err := NewPolicy(PolicyOptions{
 		Root:             root,
 		Patterns:         []string{"custom/**", "caf\u00e9/"},
@@ -27,7 +24,6 @@ func TestPolicyMatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewPolicy() error = %v", err)
 	}
-
 	tests := []struct {
 		name  string
 		path  string
@@ -56,7 +52,6 @@ func TestPolicyMatch(t *testing.T) {
 		})
 	}
 }
-
 // TestPolicyMatchOutsideRoot verifies that paths outside the repository are rejected.
 func TestPolicyMatchOutsideRoot(t *testing.T) {
 	root := t.TempDir()
@@ -69,7 +64,6 @@ func TestPolicyMatchOutsideRoot(t *testing.T) {
 		t.Fatal("Match() error = nil, want outside-root error")
 	}
 }
-
 // TestPolicySourceSwitches verifies each exclusion source can be disabled independently.
 func TestPolicySourceSwitches(t *testing.T) {
 	root := t.TempDir()
@@ -135,13 +129,11 @@ func TestPolicySourceSwitches(t *testing.T) {
 		})
 	}
 }
-
 func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
 	firstRoot := t.TempDir()
 	secondRoot := t.TempDir()
 	writePolicyFile(t, filepath.Join(firstRoot, ".gitignore"), "first.go\n")
 	writePolicyFile(t, filepath.Join(secondRoot, ".gitignore"), "second.go\n")
-
 	spec := DefaultPolicySpec()
 	first, err := spec.Build(firstRoot, nil)
 	if err != nil {
@@ -154,7 +146,6 @@ func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
 	if first.Root() != firstRoot || second.Root() != secondRoot {
 		t.Fatalf("policy roots = (%q, %q), want (%q, %q)", first.Root(), second.Root(), firstRoot, secondRoot)
 	}
-
 	firstIgnored, err := first.Match(filepath.Join(firstRoot, "first.go"), false)
 	if err != nil || !firstIgnored {
 		t.Fatalf("first policy Match() = (%v, %v), want (true, nil)", firstIgnored, err)
@@ -168,11 +159,9 @@ func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
 		t.Fatalf("cross-root Match() = (%v, %v), want (false, error)", wrongRootIgnored, err)
 	}
 }
-
 func TestZeroPolicySpecUsesSafeDefaults(t *testing.T) {
 	root := t.TempDir()
 	writePolicyFile(t, filepath.Join(root, ".gitignore"), "ignored.go\n")
-
 	policy, err := (PolicySpec{Patterns: []string{"custom/"}}).Build(root, nil)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
@@ -192,7 +181,6 @@ func TestZeroPolicySpecUsesSafeDefaults(t *testing.T) {
 		}
 	}
 }
-
 func TestPolicySpecCanDisableDefaultsExplicitly(t *testing.T) {
 	root := t.TempDir()
 	spec := DefaultPolicySpec()
@@ -217,7 +205,6 @@ func TestPolicySpecCanDisableDefaultsExplicitly(t *testing.T) {
 		}
 	}
 }
-
 // TestPolicyExplicitSourceEnable verifies explicit true values preserve matching.
 func TestPolicyExplicitSourceEnable(t *testing.T) {
 	root := t.TempDir()
@@ -239,7 +226,6 @@ func TestPolicyExplicitSourceEnable(t *testing.T) {
 		}
 	}
 }
-
 // writePolicyFile writes a hard-coded policy fixture.
 func writePolicyFile(t *testing.T, path, content string) {
 	t.Helper()
@@ -250,7 +236,6 @@ func writePolicyFile(t *testing.T, path, content string) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 }
-
 // TestPolicyRulesBuiltin verifies built-in rules through the shared gitignore engine.
 func TestPolicyRulesBuiltin(t *testing.T) {
 	t.Parallel()
@@ -286,7 +271,6 @@ func TestPolicyRulesBuiltin(t *testing.T) {
 		})
 	}
 }
-
 // TestPolicyRulesNegation verifies ordered policy negation with explicit parent inclusion.
 func TestPolicyRulesNegation(t *testing.T) {
 	t.Parallel()
@@ -316,7 +300,6 @@ func TestPolicyRulesNegation(t *testing.T) {
 		})
 	}
 }
-
 // TestPolicyRulesCommentsAndEmpty verifies inert policy lines are accepted.
 func TestPolicyRulesCommentsAndEmpty(t *testing.T) {
 	t.Parallel()

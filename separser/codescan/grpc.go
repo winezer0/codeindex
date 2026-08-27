@@ -1,33 +1,27 @@
 // Package codescan provides source code supplementary contract scanners.
 package codescan
-
 import (
 	"context"
 	"regexp"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
-
 // GRPCExtractor extracts gRPC service contracts.
 type GRPCExtractor struct{}
-
 // SupportedLanguages returns the list of supported languages.
 func (e *GRPCExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "protobuf"}
 }
-
 // Extract scans gRPC patterns in source code and returns contracts.
 func (e *GRPCExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".proto") {
 		lang = "protobuf"
 	}
-
 	var out []contractmodel.Contract
 	if lang == "protobuf" {
 		out = append(out, extractProtoProviders(filePath, string(src))...)
@@ -36,12 +30,10 @@ func (e *GRPCExtractor) Extract(ctx context.Context, filePath string, src []byte
 	out = append(out, e.extractConsumers(ctx, lang, filePath, src, store)...)
 	return out
 }
-
 type protoServiceSpec struct {
 	name string
 	body string
 }
-
 func extractProtoProviders(filePath, text string) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	for _, service := range parseProtoServices(text) {
@@ -59,7 +51,6 @@ func extractProtoProviders(filePath, text string) []contractmodel.Contract {
 	}
 	return out
 }
-
 func parseProtoServices(text string) []protoServiceSpec {
 	serviceRe := regexp.MustCompile(`service\s+(\w+)\s*\{`)
 	var services []protoServiceSpec
@@ -74,7 +65,6 @@ func parseProtoServices(text string) []protoServiceSpec {
 	}
 	return services
 }
-
 func parseProtoMethods(body string) []string {
 	rpcRe := regexp.MustCompile(`rpc\s+(\w+)\s*\(\s*(?:stream\s+)?\w+\s*\)\s+returns\s+\(\s*(?:stream\s+)?\w+\s*\)`)
 	var methods []string
@@ -83,12 +73,10 @@ func parseProtoMethods(body string) []string {
 	}
 	return methods
 }
-
 func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if lang != "go" {
 		return nil
 	}
-
 	text := string(src)
 	lines := strings.Split(text, "\n")
 	fileNodes, err := sortedFileNodes(ctx, store, filePath)
@@ -96,7 +84,6 @@ func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, fi
 		return nil
 	}
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
-
 	var out []contractmodel.Contract
 	for _, m := range regRe.FindAllStringSubmatchIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
@@ -116,7 +103,6 @@ func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, fi
 	}
 	return out
 }
-
 func (e *GRPCExtractor) extractConsumers(ctx context.Context, lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	text := string(src)
 	lines := strings.Split(text, "\n")
@@ -124,7 +110,6 @@ func (e *GRPCExtractor) extractConsumers(ctx context.Context, lang, filePath str
 	if err != nil {
 		return nil
 	}
-
 	switch lang {
 	case "go":
 		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcGoClientServices(text))
@@ -136,36 +121,30 @@ func (e *GRPCExtractor) extractConsumers(ctx context.Context, lang, filePath str
 		return nil
 	}
 }
-
 func grpcGoClientServices(text string) map[string]string {
 	re := regexp.MustCompile(`(?m)(\w+)\s*(?::=|=)\s*(?:[\w.]+\.)?New(\w+)Client\s*\(`)
 	services := rpcClientServices(text, re)
 	mergeRPCClientServices(services, text, regexp.MustCompile(`(?m)var\s+(\w+)\s+(?:[\w.]+\.)?(\w+Client)\b`))
 	return services
 }
-
 func grpcTSClientServices(text string) map[string]string {
 	re := regexp.MustCompile(`(?m)(?:const|let|var)?\s*(\w+)\s*=\s*new\s+(\w+Client)\s*\(`)
 	return rpcClientServices(text, re)
 }
-
 func grpcPythonClientServices(text string) map[string]string {
 	re := regexp.MustCompile(`(?m)(\w+)\s*=\s*(?:[\w.]+_grpc\.)?(\w+Stub)\s*\(`)
 	return rpcClientServices(text, re)
 }
-
 func rpcClientServices(text string, re *regexp.Regexp) map[string]string {
 	services := make(map[string]string)
 	mergeRPCClientServices(services, text, re)
 	return services
 }
-
 func mergeRPCClientServices(services map[string]string, text string, re *regexp.Regexp) {
 	for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
 		services[text[m[2]:m[3]]] = normalizeClientService(text[m[4]:m[5]])
 	}
 }
-
 func grpcMethodConsumers(
 	filePath string,
 	text string,
@@ -207,7 +186,6 @@ func grpcMethodConsumers(
 	}
 	return out
 }
-
 func inferGrpcServiceFromReceiver(receiver, text string, offset int) (string, bool) {
 	if !isGrpcClientCall(receiver, text, offset) {
 		return "", false
@@ -221,18 +199,15 @@ func inferGrpcServiceFromReceiver(receiver, text string, offset int) (string, bo
 	}
 	return service, true
 }
-
 func startsWithUpper(value string) bool {
 	return value != "" && value[0] >= 'A' && value[0] <= 'Z'
 }
-
 func isGrpcClientCall(serviceName string, text string, offset int) bool {
 	prefix := text[max(0, offset-60):offset]
 	return strings.Contains(prefix, "New") || strings.Contains(prefix, "Client") ||
 		strings.Contains(prefix, "Stub") || strings.Contains(prefix, "grpc") ||
 		strings.Contains(prefix, "proto")
 }
-
 func sortedFileNodes(ctx context.Context, store memstore.ContextStore, filePath string) ([]*basetypes.Node, error) {
 	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
 	if err != nil {
@@ -241,7 +216,6 @@ func sortedFileNodes(ctx context.Context, store memstore.ContextStore, filePath 
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 	return fileNodes, nil
 }
-
 func max(a, b int) int {
 	if a > b {
 		return a

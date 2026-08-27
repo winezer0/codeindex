@@ -1,12 +1,9 @@
 package graphquery
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func stringSet(values []string) map[string]struct{} {
 	set := make(map[string]struct{}, len(values))
 	for _, value := range values {
@@ -16,7 +13,6 @@ func stringSet(values []string) map[string]struct{} {
 	}
 	return set
 }
-
 func containsString(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {
@@ -25,7 +21,6 @@ func containsString(values []string, target string) bool {
 	}
 	return false
 }
-
 func uniqueStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
@@ -41,7 +36,6 @@ func uniqueStrings(values []string) []string {
 	}
 	return result
 }
-
 func cancelled(ctx context.Context) bool {
 	if ctx == nil {
 		return false
@@ -53,7 +47,6 @@ func cancelled(ctx context.Context) bool {
 		return false
 	}
 }
-
 func initialStates(nodes []string) []traversalState {
 	states := make([]traversalState, 0, len(nodes))
 	seen := make(map[string]struct{}, len(nodes))
@@ -69,7 +62,6 @@ func initialStates(nodes []string) []traversalState {
 	}
 	return states
 }
-
 func shouldRecord(state traversalState, targets map[string]struct{}, roots []string) bool {
 	if len(targets) > 0 {
 		_, ok := targets[state.node]
@@ -77,7 +69,6 @@ func shouldRecord(state traversalState, targets map[string]struct{}, roots []str
 	}
 	return state.depth > 0 && !containsString(roots, state.node)
 }
-
 func betterPath(candidate, current Path) bool {
 	if len(candidate.Edges) != len(current.Edges) {
 		return len(candidate.Edges) < len(current.Edges)
@@ -89,7 +80,6 @@ func betterPath(candidate, current Path) bool {
 	}
 	return pathKey(candidate) < pathKey(current)
 }
-
 func pathConfidence(path Path) float64 {
 	if len(path.Edges) == 0 {
 		return 1
@@ -106,7 +96,6 @@ func pathConfidence(path Path) float64 {
 	}
 	return confidence
 }
-
 func pathKey(path Path) string {
 	key := ""
 	for index, node := range path.Nodes {
@@ -117,7 +106,6 @@ func pathKey(path Path) string {
 	}
 	return key
 }
-
 func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	nodes := append(append([]string(nil), path.Nodes...), node)
 	edges := append(append([]*basetypes.Edge(nil), path.Edges...), edge)
@@ -133,7 +121,6 @@ func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: state}
 }
-
 func reversePath(path Path) Path {
 	nodes := make([]string, len(path.Nodes))
 	for i := range path.Nodes {
@@ -149,7 +136,6 @@ func reversePath(path Path) Path {
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: path.State}
 }
-
 func combinePaths(left, right Path) Path {
 	right = reversePath(right)
 	nodes := append(append([]string(nil), left.Nodes...), right.Nodes[1:]...)
@@ -163,14 +149,12 @@ func combinePaths(left, right Path) Path {
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: minConfidence(pathConfidence(left), pathConfidence(right)), State: state}
 }
-
 func observeEdges(result *QueryResult, edges []*basetypes.Edge) {
 	if result == nil {
 		return
 	}
 	observeStats(&result.Stats, edges)
 }
-
 func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
 	if stats == nil {
 		return
@@ -191,7 +175,6 @@ func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
 		}
 	}
 }
-
 func mergeQueryStats(left, right QueryStats) QueryStats {
 	left.VisitedStates += right.VisitedStates
 	left.TraversedEdges += right.TraversedEdges

@@ -1,16 +1,13 @@
 package graph_sqlite_test
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
@@ -27,7 +24,6 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, basetypes.ImportBindingSourceGoPackages, got.ResolutionSource)
-
 	configured := semantic
 	configured.LocalName = "configured"
 	configured.ResolutionSource = basetypes.ImportBindingSourceUserConfig
@@ -41,7 +37,6 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, basetypes.ImportBindingSourceUserConfig, got.ResolutionSource)
 }
-
 func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
@@ -70,7 +65,6 @@ func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 		})
 	}
 }
-
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	s := openConstValStore(t)
 	firstID, err := scope.BuildScopeID("ws-a", "same", ".")
@@ -92,7 +86,6 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, "second", got[0].LocalName)
 }
-
 func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	s := openConstValStore(t)
 	first := testImportScope("repo-a", ".")
@@ -112,7 +105,6 @@ func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 }
-
 func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", ".")
@@ -127,7 +119,6 @@ func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 	assert.Equal(t, 0, got[0].BindingOrdinal)
 	assert.Equal(t, 1, got[1].BindingOrdinal)
 }
-
 func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
@@ -144,7 +135,6 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{derived}))
 	require.NoError(t, s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{configured}))
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo"})
-
 	s.EvictRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	_, found, err := s.FindImportBindingInScopeContext(context.Background(), codeScope, "main.go", "derived")
 	require.NoError(t, err)
@@ -154,7 +144,6 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, basetypes.ImportBindingSourceUserConfig, got.ResolutionSource)
 }
-
 func testImportScope(repoPrefix, projectID string) scope.CodeScope {
 	workspaceID := "test-workspace-" + repoPrefix
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)

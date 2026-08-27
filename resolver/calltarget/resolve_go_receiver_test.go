@@ -1,13 +1,10 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveGoEmbeddedReceiverMethod resolves a method through Go struct embedding.
 func TestResolveGoEmbeddedReceiverMethod(t *testing.T) {
 	store := graph_memory.New()
@@ -20,13 +17,11 @@ func TestResolveGoEmbeddedReceiverMethod(t *testing.T) {
 		NodeKind: basetypes.KindMethod, Name: "Exec", Method: "Exec", Language: basetypes.LanguageGo,
 	}.ToNodeID(), basetypes.EdgeCalls)
 	call.Meta = receiverTypeMeta("InterfaceImpl")
-
 	store.AddBatchContext(context.Background(), []*basetypes.Node{owner, child, parent, caller, target}, []*basetypes.Edge{
 		{From: owner.ID, To: child.ID, Kind: basetypes.EdgeComposes, Meta: embeddedCompositionMeta()},
 		{From: child.ID, To: parent.ID, Kind: basetypes.EdgeComposes, Meta: embeddedCompositionMeta()},
 		call,
 	})
-
 	if count := mustResolveAll(t, New(store)); count < 1 {
 		t.Fatalf("expected a resolved embedded receiver call, got %d changes", count)
 	}
@@ -38,7 +33,6 @@ func TestResolveGoEmbeddedReceiverMethod(t *testing.T) {
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
-
 func embeddedCompositionMeta() map[string]any {
 	return map[string]any{
 		basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded,

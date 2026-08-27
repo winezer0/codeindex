@@ -1,9 +1,7 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -12,34 +10,28 @@ import (
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestNodeQueriesRequireTheRequestedScope(t *testing.T) {
 	service, scopeA, scopeB := newScopedQueryService(t)
 	ctx := context.Background()
-
 	hits, err := service.SearchSymbols(ctx, toolscontract.SearchSymbolsRequest{Query: "Handle", ScopeID: scopeA.ScopeID})
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	require.Equal(t, queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle").ID, hits[0].Node.ID)
-
 	result, err := service.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{Query: "Handle", ScopeID: scopeB.ScopeID})
 	require.NoError(t, err)
 	require.Equal(t, queryTestNode(scopeB, "b:handle", basetypes.KindFunction, "Handle").ID, result.Node.ID)
 	require.Len(t, result.Callees, 1)
 	require.Equal(t, queryTestNode(scopeB, "b:sink", basetypes.KindFunction, "sink").ID, result.Callees[0].ID)
-
 	callees, err := service.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "Handle", ScopeID: scopeA.ScopeID, Depth: 1})
 	require.NoError(t, err)
 	require.Len(t, callees.Nodes, 1)
 	require.Equal(t, queryTestNode(scopeA, "a:sink", basetypes.KindFunction, "sink").ID, callees.Nodes[0].ID)
-
 	summary, err := service.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: "main.go", ScopeID: scopeA.ScopeID})
 	require.NoError(t, err)
 	for _, node := range summary.Symbols {
 		require.Equal(t, scopeA.ScopeID, node.ScopeID)
 	}
 }
-
 func TestStatusUsesScopeIDKeysWhenRepoPrefixesCollide(t *testing.T) {
 	service, scopeA, scopeB := newScopedQueryService(t)
 	status, err := service.CodeindexStatus(context.Background())
@@ -50,7 +42,6 @@ func TestStatusUsesScopeIDKeysWhenRepoPrefixesCollide(t *testing.T) {
 	require.Equal(t, scopeA.ScopeID, status.RepoStats[scopeA.ScopeID].ScopeID)
 	require.Equal(t, scopeB.ScopeID, status.RepoStats[scopeB.ScopeID].ScopeID)
 }
-
 func TestSQLiteNodeQueryUsesCompleteScope(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(":memory:")
@@ -64,17 +55,14 @@ func TestSQLiteNodeQueryUsesCompleteScope(t *testing.T) {
 		queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle"),
 		queryTestNode(scopeB, "b:handle", basetypes.KindFunction, "Handle"),
 	}, nil))
-
 	nodes, err := store.QueryNodesContext(ctx, graphStoreNodeQueryForScope(scopeA.ScopeID))
 	require.NoError(t, err)
 	require.Len(t, nodes, 1)
 	require.Equal(t, queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle").ID, nodes[0].ID)
 }
-
 func graphStoreNodeQueryForScope(scopeID string) graph_store.NodeQuery {
 	return graph_store.NodeQuery{ScopeIDs: []string{scopeID}}
 }
-
 func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeScope) {
 	t.Helper()
 	g := graph_memory.New()
@@ -99,7 +87,6 @@ func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeS
 	require.NoError(t, err)
 	return service, scopeA, scopeB
 }
-
 func queryTestScope(workspaceSuffix string) scope.CodeScope {
 	workspaceID := "workspace-" + workspaceSuffix
 	scopeID, err := scope.BuildScopeID(workspaceID, "same", ".")
@@ -108,7 +95,6 @@ func queryTestScope(workspaceSuffix string) scope.CodeScope {
 	}
 	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: "same", ProjectID: ".", ScopeID: scopeID}
 }
-
 func queryTestNode(codeScope scope.CodeScope, id string, kind basetypes.NodeKind, name string) *basetypes.Node {
 	filePath := "main.go"
 	if kind == basetypes.KindFile {

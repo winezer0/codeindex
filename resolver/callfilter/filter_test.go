@@ -1,11 +1,8 @@
 package callfilter
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -89,14 +86,12 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		})
 	}
 }
-
 func TestEmbeddedFingerprintIsStableAndNonEmpty(t *testing.T) {
 	first := EmbeddedFingerprint()
 	if first == "" || first == "unavailable" || first != EmbeddedFingerprint() {
 		t.Fatalf("embedded fingerprint = %q", first)
 	}
 }
-
 func TestIsBuiltinTargetMatchesRegisteredMethods(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -126,7 +121,6 @@ func TestIsBuiltinTargetMatchesRegisteredMethods(t *testing.T) {
 		})
 	}
 }
-
 func TestMatchCallRejectsNonCallAndNonExternalTargets(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -148,7 +142,6 @@ func TestMatchCallRejectsNonCallAndNonExternalTargets(t *testing.T) {
 		})
 	}
 }
-
 func TestCommandExecutionTargetsAreNotLowValueRules(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -172,7 +165,6 @@ func TestCommandExecutionTargetsAreNotLowValueRules(t *testing.T) {
 		})
 	}
 }
-
 func TestMatchCallRejectsLocalSameNameTargetAcrossParserStdLanguages(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -189,7 +181,6 @@ func TestMatchCallRejectsLocalSameNameTargetAcrossParserStdLanguages(t *testing.
 		}
 	}
 }
-
 func TestMatchBuiltinRequiresLocalPackageEvidence(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -209,7 +200,6 @@ func TestMatchBuiltinRequiresLocalPackageEvidence(t *testing.T) {
 		t.Fatal("mismatched non-empty package hint was inferred as builtins")
 	}
 }
-
 func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -248,7 +238,6 @@ func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 		})
 	}
 }
-
 func TestEmbeddedRulesRejectWrongPackageAndSymbol(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -282,7 +271,6 @@ func TestEmbeddedRulesRejectWrongPackageAndSymbol(t *testing.T) {
 		})
 	}
 }
-
 func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -325,13 +313,11 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 			if !matched || match.RuleID != test.ruleID {
 				t.Fatalf("positive match = %#v, matched = %v, want %q", match, matched, test.ruleID)
 			}
-
 			wrongSymbol := positive
 			wrongSymbol.Name, wrongSymbol.Method = test.wrongSym, test.wrongSym
 			if _, matched := filter.MatchCall(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: wrongSymbol.ToNodeID(), Meta: test.meta}); matched {
 				t.Fatal("wrong symbol matched")
 			}
-
 			wrongPackage := positive
 			wrongPackage.PkgName = test.wrongPkg
 			wrongMeta := test.meta

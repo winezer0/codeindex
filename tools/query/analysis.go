@@ -1,27 +1,22 @@
 package query
-
 import (
 	"context"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var deadCodeNodeKinds = []basetypes.NodeKind{
 	basetypes.KindFunction,
 	basetypes.KindMethod,
 }
-
 var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 	basetypes.KindFunction: {basetypes.EdgeCalls},
 	basetypes.KindMethod:   {basetypes.EdgeCalls},
 }
-
 // FindEntrypoints 查找框架运行时或 Go main 函数触发的代码入口。
 //
 // 入参：
@@ -78,7 +73,6 @@ func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEnt
 	}
 	return result, nil
 }
-
 // DeadCodeCandidates 查找没有有效调用入边的函数和方法候选。
 //
 // 入参：
@@ -121,14 +115,12 @@ func (s *Service) DeadCodeCandidates(ctx context.Context, req toolscontract.Dead
 	}
 	return result, nil
 }
-
 func deadCodeCandidates(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
 	if optimized, ok := store.(graph_store.ContextDeadCodeCandidator); ok {
 		return optimized.DeadCodeCandidatesContext(ctx, deadCodeNodeKinds, deadCodeIncomingKinds)
 	}
 	return deadCodeFallback(ctx, store)
 }
-
 func deadCodeFallback(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
 	out := make([]*basetypes.Node, 0)
 	for _, kind := range deadCodeNodeKinds {
@@ -148,11 +140,9 @@ func deadCodeFallback(ctx context.Context, store graph_store.ContextReader) ([]*
 	}
 	return out, nil
 }
-
 func entrypointAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, includeTests bool) bool {
 	return nodeMatchesScopeFilter(node, filter) && (includeTests || !isTestNode(node))
 }
-
 func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node *basetypes.Node, req toolscontract.DeadCodeCandidatesRequest) (bool, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	if !entrypointAllowed(node, filter, req.IncludeTests) || len(entrypointKinds(node)) > 0 {
@@ -168,7 +158,6 @@ func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node 
 	}
 	return len(entrypointEvidence(edges)) == 0, nil
 }
-
 func entrypointKinds(node *basetypes.Node) []string {
 	kinds := entrypoints.EntryPointKinds(node)
 	if node != nil && node.Kind == basetypes.KindFunction && node.Language == "go" && node.Name == "main" {
@@ -176,7 +165,6 @@ func entrypointKinds(node *basetypes.Node) []string {
 	}
 	return uniqueStrings(kinds)
 }
-
 func entrypointEvidence(edges []*basetypes.Edge) []toolscontract.EdgeInfo {
 	out := make([]toolscontract.EdgeInfo, 0, len(edges))
 	for _, edge := range edges {
@@ -186,7 +174,6 @@ func entrypointEvidence(edges []*basetypes.Edge) []toolscontract.EdgeInfo {
 	}
 	return out
 }
-
 func hasIncomingCall(edges []*basetypes.Edge) bool {
 	for _, edge := range edges {
 		if edge != nil && edge.Kind == basetypes.EdgeCalls {
@@ -195,7 +182,6 @@ func hasIncomingCall(edges []*basetypes.Edge) bool {
 	}
 	return false
 }
-
 // isTestNode detects test code by file naming conventions across multiple languages.
 func isTestNode(node *basetypes.Node) bool {
 	if node == nil {
@@ -217,7 +203,6 @@ func isTestNode(node *basetypes.Node) bool {
 	}
 	return false
 }
-
 func uniqueStrings(values []string) []string {
 	seen := make(map[string]bool, len(values))
 	out := make([]string, 0, len(values))

@@ -1,12 +1,9 @@
 package entrypoints
-
 import (
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestDetectAlembicRequiresMigrationPath(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -16,7 +13,6 @@ func TestDetectAlembicRequiresMigrationPath(t *testing.T) {
 		{name: "migration path", relPath: "migrations/versions/001_init.py", want: 3},
 		{name: "business path", relPath: "service/upgrade_tools.py", want: 0},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			nodes := []*basetypes.Node{
@@ -24,7 +20,6 @@ func TestDetectAlembicRequiresMigrationPath(t *testing.T) {
 				node("upgrade", basetypes.KindFunction, "upgrade", "python"),
 				node("downgrade", basetypes.KindFunction, "downgrade", "python"),
 			}
-
 			got := detectForTest(tc.relPath, "python", nil, nodes, nil).count
 			require.Equal(t, tc.want, got)
 			if tc.want == 0 {
@@ -35,7 +30,6 @@ func TestDetectAlembicRequiresMigrationPath(t *testing.T) {
 		})
 	}
 }
-
 func TestDetectNextJSClassifiesPagesAPIByPosition(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -46,14 +40,12 @@ func TestDetectNextJSClassifiesPagesAPIByPosition(t *testing.T) {
 		{name: "page named api", relPath: "pages/users/api.ts", want: "nextjs:page"},
 		{name: "app route", relPath: "src/app/users/route.ts", want: "nextjs:route"},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			nodes := []*basetypes.Node{
 				node("file", basetypes.KindFile, tc.relPath, "typescript"),
 				node("gssp", basetypes.KindFunction, "getServerSideProps", "typescript"),
 			}
-
 			got := detectForTest(tc.relPath, "typescript", nil, nodes, nil).count
 			require.Equal(t, 2, got)
 			require.Equal(t, tc.want, EntryPointKind(nodes[0]))
@@ -62,7 +54,6 @@ func TestDetectNextJSClassifiesPagesAPIByPosition(t *testing.T) {
 		})
 	}
 }
-
 func TestDetectASPNetUsesSourceHintWhenProvided(t *testing.T) {
 	tests := []struct {
 		name string
@@ -72,20 +63,17 @@ func TestDetectASPNetUsesSourceHintWhenProvided(t *testing.T) {
 		{name: "aspnet host", src: []byte("var builder = WebApplication.CreateBuilder(args);"), want: 2},
 		{name: "console program", src: []byte("Console.WriteLine(\"hello\");"), want: 0},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			nodes := []*basetypes.Node{
 				node("file", basetypes.KindFile, "Program.cs", "csharp"),
 				node("main", basetypes.KindFunction, "Main", "csharp"),
 			}
-
 			got := detectForTest("Program.cs", "csharp", tc.src, nodes, nil).count
 			require.Equal(t, tc.want, got)
 		})
 	}
 }
-
 func TestDetectJavaUsesCanonicalAnnotationNodes(t *testing.T) {
 	class := node("class", basetypes.KindType, "UserController", basetypes.LanguageJava)
 	method := node("method", basetypes.KindMethod, "getUsers", basetypes.LanguageJava)
@@ -96,22 +84,17 @@ func TestDetectJavaUsesCanonicalAnnotationNodes(t *testing.T) {
 		{From: class.ID, To: rest.ID, Kind: basetypes.EdgeAnnotated},
 		{From: method.ID, To: get.ID, Kind: basetypes.EdgeAnnotated},
 	}
-
 	got := detectForTest("src/main/java/UserController.java", "java", nil, nodes, edges).count
-
 	require.Equal(t, 2, got)
 	require.Equal(t, "spring:controller", EntryPointKind(class))
 	require.Equal(t, "spring:handler", EntryPointKind(method))
 }
-
 func TestDetectAddsFrameworkEntryEdges(t *testing.T) {
 	file := node("file", basetypes.KindFile, "pages/api/users.ts", "typescript")
 	handler := node("gssp", basetypes.KindFunction, "getServerSideProps", "typescript")
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{file, handler}}
-
 	first := Detect("pages/api/users.ts", "typescript", nil, result)
 	second := Detect("pages/api/users.ts", "typescript", nil, result)
-
 	require.Equal(t, 2, first)
 	require.Equal(t, 0, second)
 	requireEntryEdge(t, result, file, "nextjs:api")
@@ -119,7 +102,6 @@ func TestDetectAddsFrameworkEntryEdges(t *testing.T) {
 	require.Len(t, frameworkEntryEdges(result), 2)
 	require.Len(t, runtimeNodes(result), 1)
 }
-
 func TestDetectKeepsMultipleEntryPointKindsIdempotently(t *testing.T) {
 	method := node("method", basetypes.KindMethod, "setup", basetypes.LanguageJava)
 	testAnno := annotationNode("Test")
@@ -129,11 +111,9 @@ func TestDetectKeepsMultipleEntryPointKindsIdempotently(t *testing.T) {
 		{From: method.ID, To: testAnno.ID, Kind: basetypes.EdgeAnnotated},
 		{From: method.ID, To: beforeAnno.ID, Kind: basetypes.EdgeAnnotated},
 	}
-
 	result := &basetypes.ExtractionResult{Nodes: nodes, Edges: edges}
 	first := Detect("src/test/java/UserControllerTest.java", "java", nil, result)
 	second := Detect("src/test/java/UserControllerTest.java", "java", nil, result)
-
 	require.Equal(t, 1, first)
 	require.Equal(t, 0, second)
 	require.Equal(t, "junit:test", EntryPointKind(method))
@@ -141,7 +121,6 @@ func TestDetectKeepsMultipleEntryPointKindsIdempotently(t *testing.T) {
 	requireEntryEdge(t, result, method, "junit:test")
 	requireEntryEdge(t, result, method, "junit:fixture")
 }
-
 func TestEntryPointHelpersUseKindsOnly(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -163,7 +142,6 @@ func TestEntryPointHelpersUseKindsOnly(t *testing.T) {
 			kinds: []string{"spring:handler", "junit:test"},
 		},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.kind != "", IsEntryPoint(tc.node))
@@ -172,22 +150,18 @@ func TestEntryPointHelpersUseKindsOnly(t *testing.T) {
 		})
 	}
 }
-
 func TestRegisterAddsCustomDetector(t *testing.T) {
 	restore := preserveRegistry()
 	defer restore()
 	Register(nil)
 	Register(customDetector{})
 	nodes := []*basetypes.Node{node("file", basetypes.KindFile, "main.go", "go")}
-
 	first := detectForTest("main.go", "go", nil, nodes, nil).count
 	second := detectForTest("main.go", "go", nil, nodes, nil).count
-
 	require.Equal(t, 1, first)
 	require.Equal(t, 0, second)
 	require.Equal(t, "custom:go", EntryPointKind(nodes[0]))
 }
-
 func TestDetectSkipsUnsupportedLanguageAndInvalidNextPath(t *testing.T) {
 	tests := []struct {
 		name string
@@ -198,7 +172,6 @@ func TestDetectSkipsUnsupportedLanguageAndInvalidNextPath(t *testing.T) {
 		{name: "next invalid extension", path: "pages/index.css", lang: "typescript"},
 		{name: "next outside app pages", path: "src/routes/index.ts", lang: "typescript"},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			nodes := []*basetypes.Node{node("file", basetypes.KindFile, tc.path, tc.lang)}
@@ -207,38 +180,29 @@ func TestDetectSkipsUnsupportedLanguageAndInvalidNextPath(t *testing.T) {
 		})
 	}
 }
-
 func TestDetectJavaLegacyAnnotationFallback(t *testing.T) {
 	method := node("method", basetypes.KindMethod, "handle", basetypes.LanguageJava)
 	edges := []*basetypes.Edge{
 		{From: method.ID, To: "annotation::java::GET", Kind: basetypes.EdgeAnnotated},
 	}
-
 	got := detectForTest("src/main/java/Resource.java", "java", nil, []*basetypes.Node{method}, edges).count
-
 	require.Equal(t, 1, got)
 	require.Equal(t, "jaxrs:handler", EntryPointKind(method))
 }
-
 func TestDetectASPNetWithoutSourceKeepsCompatibility(t *testing.T) {
 	nodes := []*basetypes.Node{
 		node("file", basetypes.KindFile, "Program.cs", "csharp"),
 		node("configure", basetypes.KindMethod, "Configure", "csharp"),
 	}
-
 	got := detectForTest("Program.cs", "csharp", nil, nodes, nil).count
-
 	require.Equal(t, 2, got)
 	require.Equal(t, "aspnet:host", EntryPointKind(nodes[0]))
 	require.Equal(t, "aspnet:host", EntryPointKind(nodes[1]))
 }
-
 type customDetector struct{}
-
 func (customDetector) Supports(lang string) bool {
 	return lang == "go"
 }
-
 func (customDetector) Detect(input Input) int {
 	count := 0
 	for _, n := range input.Result.Nodes {
@@ -248,7 +212,6 @@ func (customDetector) Detect(input Input) int {
 	}
 	return count
 }
-
 func preserveRegistry() func() {
 	registryMu.Lock()
 	old := registry
@@ -260,17 +223,14 @@ func preserveRegistry() func() {
 		registryMu.Unlock()
 	}
 }
-
 type detectResult struct {
 	count  int
 	result *basetypes.ExtractionResult
 }
-
 func detectForTest(relPath, lang string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) detectResult {
 	result := &basetypes.ExtractionResult{Nodes: nodes, Edges: edges}
 	return detectResult{count: Detect(relPath, lang, src, result), result: result}
 }
-
 func node(id string, kind basetypes.NodeKind, name, lang string) *basetypes.Node {
 	n := &basetypes.Node{
 		ID:       id,
@@ -282,7 +242,6 @@ func node(id string, kind basetypes.NodeKind, name, lang string) *basetypes.Node
 	n.InitID()
 	return n
 }
-
 func annotationNode(name string) *basetypes.Node {
 	id := basetypes.ToNode{
 		NodeKind:   basetypes.KindType,
@@ -302,7 +261,6 @@ func annotationNode(name string) *basetypes.Node {
 		},
 	}
 }
-
 func requireEntryEdge(t *testing.T, result *basetypes.ExtractionResult, target *basetypes.Node, kind string) {
 	t.Helper()
 	for _, edge := range result.Edges {
@@ -318,7 +276,6 @@ func requireEntryEdge(t *testing.T, result *basetypes.ExtractionResult, target *
 	}
 	require.Failf(t, "missing framework entry edge", "target=%s kind=%s", target.ID, kind)
 }
-
 func frameworkEntryEdges(result *basetypes.ExtractionResult) []*basetypes.Edge {
 	var out []*basetypes.Edge
 	for _, edge := range result.Edges {
@@ -328,7 +285,6 @@ func frameworkEntryEdges(result *basetypes.ExtractionResult) []*basetypes.Edge {
 	}
 	return out
 }
-
 func runtimeNodes(result *basetypes.ExtractionResult) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, n := range result.Nodes {

@@ -1,13 +1,10 @@
 package indexer
-
 import (
 	"runtime"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 )
-
 // TestDefaultConfigUsesLogicalCPUCount verifies the zero default delegates to runtime CPU detection.
 func TestDefaultConfigUsesLogicalCPUCount(t *testing.T) {
 	cfg := DefaultConfig()
@@ -18,7 +15,6 @@ func TestDefaultConfigUsesLogicalCPUCount(t *testing.T) {
 		t.Fatalf("default worker count = %d, want %d", got, runtime.NumCPU())
 	}
 }
-
 // TestApplyFullValueFlowCandidatesPreservesScopedIDs verifies parser-local candidate conversion.
 func TestApplyFullValueFlowCandidatesPreservesScopedIDs(t *testing.T) {
 	id := (basetypes.ToNode{
@@ -31,7 +27,6 @@ func TestApplyFullValueFlowCandidatesPreservesScopedIDs(t *testing.T) {
 		t.Fatalf("candidate config = %#v", cfg)
 	}
 }
-
 // TestApplyFullValueFlowCandidatesPreservesParserOptions verifies incremental option updates.
 func TestApplyFullValueFlowCandidatesPreservesParserOptions(t *testing.T) {
 	cfg := DefaultConfig()

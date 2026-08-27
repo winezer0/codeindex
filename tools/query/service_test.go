@@ -1,18 +1,14 @@
 package query
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 	svc := newTestService(t)
-
 	got, err := svc.CodeindexStatus(context.Background())
 	if err != nil {
 		t.Fatalf("CodeindexStatus: %v", err)
@@ -36,7 +32,6 @@ func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 		t.Fatalf("dataflow_query_engine capability missing")
 	}
 }
-
 func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
@@ -59,7 +54,6 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 		t.Fatalf("dynamic edge info = %+v", got)
 	}
 }
-
 func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "import", To: (basetypes.ToNode{
@@ -84,10 +78,8 @@ func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 		t.Fatalf("candidate evidence = %+v, want module-a", got.CandidateEvidence)
 	}
 }
-
 func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	svc := newTestService(t)
-
 	hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Limit: 5})
 	if err != nil {
 		t.Fatalf("SearchSymbols: %v", err)
@@ -98,7 +90,6 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	assertStringSlice(t, edgeStrings(hits[0].Node.ID, hits[0].OutEdges), []string{
 		"main.go::Handle-calls-main.go::RunCommand",
 	})
-
 	ctx, err := svc.GetSymbolContext(context.Background(), toolscontract.SymbolContextRequest{Query: "Handle"})
 	if err != nil {
 		t.Fatalf("GetSymbolContext: %v", err)
@@ -117,10 +108,8 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
 	})
 }
-
 func TestCallsAndTraceCallPath(t *testing.T) {
 	svc := newTestService(t)
-
 	callees, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5})
 	if err != nil {
 		t.Fatalf("FindCallees: %v", err)
@@ -133,7 +122,6 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::Handle-calls-main.go::RunCommand",
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
-
 	callers, err := svc.FindCallers(context.Background(), toolscontract.CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5})
 	if err != nil {
 		t.Fatalf("FindCallers: %v", err)
@@ -142,7 +130,6 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::RunCommand",
 		"main.go::Handle",
 	})
-
 	path, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{
 		Source: "main.go::Handle",
 		Target: "std::os/exec::Command",
@@ -161,7 +148,6 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
 }
-
 func TestGraphQueryReturnsStructuredConfidenceEvidence(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.GraphQuery(context.Background(), toolscontract.GraphQueryRequest{
@@ -184,7 +170,6 @@ func TestGraphQueryReturnsStructuredConfidenceEvidence(t *testing.T) {
 		t.Fatalf("graph edge confidence evidence = %+v", result.Edges)
 	}
 }
-
 func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{
@@ -198,7 +183,6 @@ func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 		t.Fatalf("filtered callees = %+v, want no AST edges below threshold", result)
 	}
 }
-
 func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -240,7 +224,6 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 		t.Fatalf("sink confidence = %v, want edge confidence 0.9", finding.Sink.Confidence)
 	}
 }
-
 func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -266,7 +249,6 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }
-
 func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	ctx := context.Background()
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
@@ -290,7 +272,6 @@ func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 		t.Fatalf("boundary = %+v", result.Boundaries[0])
 	}
 }
-
 func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	ctx := context.Background()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
@@ -328,7 +309,6 @@ func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		t.Fatalf("dynamic candidates = %+v, want one candidate branch", with)
 	}
 }
-
 func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	ctx := context.Background()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
@@ -365,7 +345,6 @@ func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		t.Fatalf("dynamic paths = %#v, result = %#v, want candidate projection", with.Paths, with)
 	}
 }
-
 func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
 	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "missing-source", Target: "missing-target"})
 	if err != nil {
@@ -375,7 +354,6 @@ func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
 		t.Fatalf("result = %+v, want source-not-found gap", result)
 	}
 }
-
 func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
@@ -404,7 +382,6 @@ func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 		t.Fatalf("disabled dispatch result = %+v, err=%v", result, err)
 	}
 }
-
 func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	graph := &dispatchCountingGraph{Graph: graph_memory.New()}
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
@@ -455,7 +432,6 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 		t.Fatalf("projection snapshots after provenance = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
 	}
 }
-
 func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -485,26 +461,21 @@ func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 		t.Fatalf("TraceCallPath after Implements = %+v, err=%v", after, err)
 	}
 }
-
 type dispatchCountingGraph struct {
 	*graph_memory.Graph
 	nodeSnapshots int
 	edgeSnapshots int
 }
-
 func (g *dispatchCountingGraph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	g.nodeSnapshots++
 	return g.Graph.AllNodesContext(ctx)
 }
-
 func (g *dispatchCountingGraph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	g.edgeSnapshots++
 	return g.Graph.AllEdgesContext(ctx)
 }
-
 func TestFileSummaryAndFlow(t *testing.T) {
 	svc := newTestService(t)
-
 	summary, err := svc.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{FilePath: "main.go"})
 	if err != nil {
 		t.Fatalf("GetFileSummary: %v", err)
@@ -558,9 +529,7 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		"main.go::Handle#local:tmp@+1",
 		"main.go::RunCommand#param:cmd",
 	})
-
 }
-
 func TestServiceValidationErrors(t *testing.T) {
 	if _, err := NewService(nil); !errors.Is(err, toolscontract.ErrNilStore) {
 		t.Fatalf("NewService(nil) err = %v, want toolscontract.ErrNilStore", err)
@@ -573,10 +542,8 @@ func TestServiceValidationErrors(t *testing.T) {
 		t.Fatalf("GetSymbolContext missing err = %v, want toolscontract.ErrNodeNotFound", err)
 	}
 }
-
 func TestSearchSymbolsLanguageFilter(t *testing.T) {
 	svc := newTestService(t)
-
 	t.Run("matching language returns results", func(t *testing.T) {
 		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: "go"})
 		if err != nil {
@@ -589,7 +556,6 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 			t.Fatalf("hit ID = %q, want main.go::Handle", hits[0].Node.ID)
 		}
 	})
-
 	t.Run("non-matching language returns empty", func(t *testing.T) {
 		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: "python"})
 		if err != nil {
@@ -599,7 +565,6 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 			t.Fatalf("hits = %d, want 0 for non-matching language", len(hits))
 		}
 	})
-
 	t.Run("empty language returns all", func(t *testing.T) {
 		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: ""})
 		if err != nil {
@@ -610,7 +575,6 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 		}
 	})
 }
-
 func newTestService(t *testing.T) *Service {
 	t.Helper()
 	g := graph_memory.New()
@@ -621,7 +585,6 @@ func newTestService(t *testing.T) *Service {
 	}
 	return svc
 }
-
 func testNodes() []*basetypes.Node {
 	return []*basetypes.Node{
 		node("main.go", basetypes.KindFile, "main.go", "main.go", 1),
@@ -634,7 +597,6 @@ func testNodes() []*basetypes.Node {
 		node("main.go::Safe", basetypes.KindFunction, "Safe", "main.go", 20),
 	}
 }
-
 func testEdges() []*basetypes.Edge {
 	return []*basetypes.Edge{
 		edge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
@@ -647,7 +609,6 @@ func testEdges() []*basetypes.Edge {
 		edge("main.go::Handle#local:tmp@+1", "main.go::RunCommand#param:cmd", basetypes.EdgeArgOf, 5),
 	}
 }
-
 func node(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
 	return &basetypes.Node{
 		ID:        id,
@@ -659,7 +620,6 @@ func node(id string, kind basetypes.NodeKind, name, file string, line int) *base
 		Language:  "go",
 	}
 }
-
 func edge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       from,
@@ -670,7 +630,6 @@ func edge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 		Origin:     basetypes.OriginASTResolved,
 	}
 }
-
 func assertStringSlice(t *testing.T, got, want []string) {
 	t.Helper()
 	if len(got) != len(want) {
@@ -682,7 +641,6 @@ func assertStringSlice(t *testing.T, got, want []string) {
 		}
 	}
 }
-
 func nodeIDs(nodes []toolscontract.NodeInfo) []string {
 	out := make([]string, 0, len(nodes))
 	for _, n := range nodes {
@@ -690,7 +648,6 @@ func nodeIDs(nodes []toolscontract.NodeInfo) []string {
 	}
 	return out
 }
-
 func edgeStrings(_ string, edges []toolscontract.EdgeInfo) []string {
 	out := make([]string, 0, len(edges))
 	for _, e := range edges {

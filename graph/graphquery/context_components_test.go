@@ -1,15 +1,12 @@
 package graphquery
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestContextComponentsRejectNilReader(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
@@ -20,7 +17,6 @@ func TestContextComponentsRejectNilReader(t *testing.T) {
 		t.Fatalf("relation query error = %v, want ErrContextReaderUnavailable", err)
 	}
 }
-
 func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
@@ -32,7 +28,6 @@ func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 		t.Fatalf("trace error = %v, want context.Canceled", err)
 	}
 }
-
 func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
@@ -48,7 +43,6 @@ func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 		t.Fatalf("dispatch construction error = %v, want context.Canceled", err)
 	}
 }
-
 func TestRawContextRejectsUnavailableReader(t *testing.T) {
 	query := QueryResult{Paths: []Path{{Nodes: []string{"source"}}}}
 	if _, err := query.RawContext(context.Background(), nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {

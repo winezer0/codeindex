@@ -1,13 +1,9 @@
 package entrypoints
-
 import "github.com/winezer0/parser/basetypes"
-
 type alembicDetector struct{}
-
 func (alembicDetector) Supports(lang string) bool {
 	return supportsLang(lang, "python")
 }
-
 func (alembicDetector) Detect(input Input) int {
 	if !isAlembicPath(input.RelPath) {
 		return 0
@@ -24,7 +20,6 @@ func (alembicDetector) Detect(input Input) int {
 	if !hasUpgrade || !hasDowngrade {
 		return 0
 	}
-
 	count := 0
 	for _, n := range input.Result.Nodes {
 		if isAlembicNode(n) && addEntryPoint(input, n, "alembic:migration") {
@@ -33,12 +28,10 @@ func (alembicDetector) Detect(input Input) int {
 	}
 	return count
 }
-
 func isAlembicPath(relPath string) bool {
 	segs := pathSegments(relPath)
 	return segmentIndex(segs, "alembic") >= 0 || segmentIndex(segs, "migrations") >= 0
 }
-
 func isAlembicNode(n *basetypes.Node) bool {
 	if n == nil {
 		return false

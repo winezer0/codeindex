@@ -1,13 +1,10 @@
 package graphquery
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // AllEdgesContext filters a full edge snapshot through a context-aware
 // snapshot reader.
 func AllEdgesContext(ctx context.Context, reader graph_store.ContextSnapshotReader, opts FilterOptions) ([]*basetypes.Edge, error) {
@@ -20,7 +17,6 @@ func AllEdgesContext(ctx context.Context, reader graph_store.ContextSnapshotRead
 	}
 	return FilterEdges(edges, opts), nil
 }
-
 // OutEdgesContext returns filtered outgoing edges through the narrow edge port.
 func OutEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) ([]*basetypes.Edge, error) {
 	if reader == nil {
@@ -32,7 +28,6 @@ func OutEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, 
 	}
 	return FilterEdges(edges, opts), nil
 }
-
 // InEdgesContext returns filtered incoming edges through the narrow edge port.
 func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) ([]*basetypes.Edge, error) {
 	if reader == nil {
@@ -44,20 +39,17 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 	}
 	return FilterEdges(edges, opts), nil
 }
-
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {
 	AllowedKinds    []basetypes.EdgeKind
 	AllowedFamilies []basetypes.RelationFamily
 	Confidence      ConfidenceFilter
 }
-
 // Decision is the result of evaluating one edge against query filters.
 type Decision struct {
 	Allowed bool
 	Reason  string
 }
-
 // Diagnostic describes a filter configuration or selector problem.
 type Diagnostic struct {
 	Code    string
@@ -65,7 +57,6 @@ type Diagnostic struct {
 	Family  basetypes.RelationFamily
 	Count   int
 }
-
 const (
 	ReasonEmptyEdge         = "empty_edge"
 	ReasonConfidence        = "confidence"
@@ -75,7 +66,6 @@ const (
 	DiagnosticUnknownOrigin = "unknown_origin"
 	DiagnosticUnknownState  = "unknown_resolution_state"
 )
-
 // FilterEdges filters the given edge collection while preserving original order.
 func FilterEdges(edges []*basetypes.Edge, opts FilterOptions) []*basetypes.Edge {
 	if len(edges) == 0 {
@@ -89,12 +79,10 @@ func FilterEdges(edges []*basetypes.Edge, opts FilterOptions) []*basetypes.Edge 
 	}
 	return out
 }
-
 // FilterEdgesWithDiagnostics filters edges and reports selector diagnostics.
 func FilterEdgesWithDiagnostics(edges []*basetypes.Edge, opts FilterOptions) ([]*basetypes.Edge, []Diagnostic) {
 	return FilterEdges(edges, opts), ValidateOptions(opts)
 }
-
 // Evaluate determines whether one edge satisfies all configured filters.
 func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	if edge == nil {
@@ -111,7 +99,6 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	}
 	return Decision{Allowed: true}
 }
-
 // ExpandedKinds returns the deterministic union of exact and family selectors.
 func ExpandedKinds(opts FilterOptions) []basetypes.EdgeKind {
 	allowed, configured := allowedKinds(opts)
@@ -126,7 +113,6 @@ func ExpandedKinds(opts FilterOptions) []basetypes.EdgeKind {
 	}
 	return result
 }
-
 // ValidateOptions reports unsupported relation and confidence selectors.
 func ValidateOptions(opts FilterOptions) []Diagnostic {
 	result := validateConfidenceFilter(opts.Confidence)
@@ -153,7 +139,6 @@ func ValidateOptions(opts FilterOptions) []Diagnostic {
 	}
 	return result
 }
-
 func validateConfidenceFilter(filter ConfidenceFilter) []Diagnostic {
 	var result []Diagnostic
 	for _, origin := range uniqueFilterStrings(filter.Origins) {
@@ -173,7 +158,6 @@ func validateConfidenceFilter(filter ConfidenceFilter) []Diagnostic {
 	}
 	return result
 }
-
 // ResolutionStateOf derives target shape without storing state on an edge.
 func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	if edge == nil {
@@ -189,7 +173,6 @@ func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	}
 	return StateResolved
 }
-
 // ConfidenceAllows applies the unified origin, score, and state policy.
 func ConfidenceAllows(edge *basetypes.Edge, filter ConfidenceFilter) bool {
 	if edge == nil {
@@ -213,7 +196,6 @@ func ConfidenceAllows(edge *basetypes.Edge, filter ConfidenceFilter) bool {
 	}
 	return true
 }
-
 func allowedKinds(opts FilterOptions) (map[basetypes.EdgeKind]struct{}, bool) {
 	if len(opts.AllowedKinds) == 0 && len(opts.AllowedFamilies) == 0 {
 		return nil, false
@@ -227,7 +209,6 @@ func allowedKinds(opts FilterOptions) (map[basetypes.EdgeKind]struct{}, bool) {
 	}
 	return allowed, true
 }
-
 func uniqueFamilies(values []basetypes.RelationFamily) []basetypes.RelationFamily {
 	seen := make(map[basetypes.RelationFamily]struct{}, len(values))
 	result := make([]basetypes.RelationFamily, 0, len(values))
@@ -240,7 +221,6 @@ func uniqueFamilies(values []basetypes.RelationFamily) []basetypes.RelationFamil
 	}
 	return result
 }
-
 func uniqueFilterStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
@@ -253,7 +233,6 @@ func uniqueFilterStrings(values []string) []string {
 	}
 	return result
 }
-
 func containsFilterString(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {

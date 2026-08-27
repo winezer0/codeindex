@@ -151,7 +151,6 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
 -- and per-repo wipes don't clobber other repos' shingle sets. node_id
 -- scope_id + node_id is the PK (the scoped join key back to nodes.id); like file_mtimes this is a
 -- WITHOUT ROWID sidecar so the PK index IS the table.
-
 -- constant_values is the per-KindConstant literal-value sidecar: one row
 -- per constant whose RHS is a string / numeric literal, keyed by scope_id + node_id
 -- (the scoped join key back to nodes.id). Lifting the value out of the JSON Meta
@@ -169,7 +168,6 @@ CREATE TABLE IF NOT EXISTS constant_values (
     value         TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (scope_id, node_id)
 ) WITHOUT ROWID;
-
 CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(scope_id, file_path);
 
 CREATE TABLE IF NOT EXISTS import_bindings (

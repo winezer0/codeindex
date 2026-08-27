@@ -1,21 +1,16 @@
 package graph_memory
-
 import (
 	"context"
 	"fmt"
 	"runtime"
 	"sync"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // =============================================================================
 // Scaled graph benchmarks — simulate RPi memory constraints
 // =============================================================================
-
 // graphSizes defines graph sizes for sub-benchmarks.
 // "Tiny" approximates a small project on RPi, "Large" approximates a medium monorepo.
 var graphSizes = []struct {
@@ -30,7 +25,6 @@ var graphSizes = []struct {
 	{"XL_50K", 50_000, 150_000},
 	{"XXL_100K", 100_000, 300_000},
 }
-
 func buildScaledGraph(nodes, edges int) *Graph {
 	g := New()
 	for i := range nodes {
@@ -51,7 +45,6 @@ func buildScaledGraph(nodes, edges int) *Graph {
 	}
 	return g
 }
-
 func BenchmarkGraph_AddNode_Scaled(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -68,7 +61,6 @@ func BenchmarkGraph_AddNode_Scaled(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkGraph_GetNode_Scaled(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -81,7 +73,6 @@ func BenchmarkGraph_GetNode_Scaled(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkGraph_AllNodes_Scaled(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -94,7 +85,6 @@ func BenchmarkGraph_AllNodes_Scaled(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkGraph_Stats_Scaled(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -107,11 +97,9 @@ func BenchmarkGraph_Stats_Scaled(b *testing.B) {
 		})
 	}
 }
-
 // =============================================================================
 // Eviction benchmarks — critical for memory-constrained devices
 // =============================================================================
-
 func BenchmarkGraph_EvictFile(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -128,11 +116,9 @@ func BenchmarkGraph_EvictFile(b *testing.B) {
 		})
 	}
 }
-
 // =============================================================================
 // Concurrent access benchmarks — RPi has 4 cores, contention matters
 // =============================================================================
-
 func BenchmarkGraph_ConcurrentRead(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -149,7 +135,6 @@ func BenchmarkGraph_ConcurrentRead(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkGraph_ConcurrentReadWrite(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -175,11 +160,9 @@ func BenchmarkGraph_ConcurrentReadWrite(b *testing.B) {
 		})
 	}
 }
-
 // =============================================================================
 // Memory footprint measurement
 // =============================================================================
-
 func BenchmarkGraph_MemoryFootprint(b *testing.B) {
 	for _, sz := range graphSizes {
 		b.Run(sz.name, func(b *testing.B) {
@@ -190,10 +173,8 @@ func BenchmarkGraph_MemoryFootprint(b *testing.B) {
 				var before runtime.MemStats
 				runtime.ReadMemStats(&before)
 				b.StartTimer()
-
 				g := buildScaledGraph(sz.nodes, sz.edges)
 				_ = graph_testutil.NodeCount(b, context.Background(), g) // prevent optimization
-
 				b.StopTimer()
 				runtime.GC()
 				var after runtime.MemStats
@@ -205,15 +186,12 @@ func BenchmarkGraph_MemoryFootprint(b *testing.B) {
 		})
 	}
 }
-
 // =============================================================================
 // GC pressure benchmark — important for RPi's limited memory bandwidth
 // =============================================================================
-
 func BenchmarkGraph_GCPressure(b *testing.B) {
 	b.ReportAllocs()
 	g := buildScaledGraph(50_000, 150_000)
-
 	// Simulate churn: add and evict files repeatedly
 	b.ResetTimer()
 	for i := range b.N {
@@ -229,24 +207,20 @@ func BenchmarkGraph_GCPressure(b *testing.B) {
 		}
 	}
 }
-
 // =============================================================================
 // Lock contention benchmark — simulates RPi's 4-core scenario
 // =============================================================================
-
 func BenchmarkGraph_LockContention(b *testing.B) {
 	for _, goroutines := range []int{2, 4, 8} {
 		b.Run(fmt.Sprintf("goroutines_%d", goroutines), func(b *testing.B) {
 			b.ReportAllocs()
 			g := buildScaledGraph(1000, 3000)
 			b.ResetTimer()
-
 			var wg sync.WaitGroup
 			opsPerGoroutine := b.N / goroutines
 			if opsPerGoroutine == 0 {
 				opsPerGoroutine = 1
 			}
-
 			for gr := range goroutines {
 				wg.Add(1)
 				go func(id int) {

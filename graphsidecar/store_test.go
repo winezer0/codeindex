@@ -1,17 +1,14 @@
 package graphsidecar
-
 import (
 	"reflect"
 	"testing"
 )
-
 type testStore struct {
 	churn    []Churn
 	coverage []Coverage
 	releases []Release
 	blame    []Blame
 }
-
 func (s *testStore) BulkSetChurn(scopeID string, rows []Churn) error {
 	for i := range rows {
 		rows[i].ScopeID = scopeID
@@ -48,7 +45,6 @@ func (s *testStore) BulkSetBlame(scopeID string, rows []Blame) error {
 }
 func (s *testStore) DeleteBlame(_ string, _ []string) error { return nil }
 func (s *testStore) BlameRows(_ string) []Blame             { return s.blame }
-
 var (
 	_ ChurnWriter    = (*testStore)(nil)
 	_ ChurnReader    = (*testStore)(nil)
@@ -59,7 +55,6 @@ var (
 	_ BlameWriter    = (*testStore)(nil)
 	_ BlameReader    = (*testStore)(nil)
 )
-
 func TestStoreContractsPreserveRows(t *testing.T) {
 	tests := []struct {
 		name string

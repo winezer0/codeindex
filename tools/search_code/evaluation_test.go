@@ -1,14 +1,11 @@
 package searchcode
-
 import (
 	"context"
 	"testing"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestAuditQueryEvaluationSet(t *testing.T) {
 	store := graph_memory.New()
 	store.AddBatchContext(context.Background(), []*basetypes.Node{
@@ -30,7 +27,6 @@ func TestAuditQueryEvaluationSet(t *testing.T) {
 		{query: "文件写入", want: "file.go::WriteFile"},
 		{query: "sql query", want: "db.go::ExecuteQuery"},
 	}
-
 	var totalLatency time.Duration
 	var maxLatency time.Duration
 	var top1, top5, results int
@@ -68,7 +64,6 @@ func TestAuditQueryEvaluationSet(t *testing.T) {
 			reciprocalRank += 1.0 / float64(rank)
 		}
 	}
-
 	total := float64(len(cases))
 	recallAt1 := float64(top1) / total
 	recallAt5 := float64(top5) / total

@@ -1,14 +1,11 @@
 package graph_memory
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // CloneContext creates an isolated graph snapshot suitable for staging an
 // incremental parse. Nodes, edges, metadata, bindings, scopes, and sidecars
 // are copied so resolver writes cannot mutate the published graph.
@@ -34,7 +31,6 @@ func (g *Graph) CloneContext(ctx context.Context) (*Graph, error) {
 	clone.edgeMutGen.Store(g.edgeMutGen.Load())
 	return clone, nil
 }
-
 func (g *Graph) snapshotStructure(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, nil, err
@@ -61,7 +57,6 @@ func (g *Graph) snapshotStructure(ctx context.Context) ([]*basetypes.Node, []*ba
 	}
 	return nodes, edges, contextErr(ctx)
 }
-
 // ReplaceFromContext atomically publishes an isolated graph snapshot into the
 // existing graph object. Keeping the object identity lets existing readers and
 // indexer owners observe the new projection without a pointer swap.
@@ -119,38 +114,32 @@ func (g *Graph) ReplaceFromContext(ctx context.Context, source *Graph) error {
 	g.allEdgesCacheGen = 0
 	return nil
 }
-
 func (g *Graph) copyAuxiliaryStateFrom(source *Graph) {
 	source.churnEnrichMu.Lock()
 	g.churnEnrichMu.Lock()
 	g.churnEnrich = cloneMap(source.churnEnrich)
 	g.churnEnrichMu.Unlock()
 	source.churnEnrichMu.Unlock()
-
 	source.coverageEnrichMu.Lock()
 	g.coverageEnrichMu.Lock()
 	g.coverageEnrich = cloneMap(source.coverageEnrich)
 	g.coverageEnrichMu.Unlock()
 	source.coverageEnrichMu.Unlock()
-
 	source.releaseEnrichMu.Lock()
 	g.releaseEnrichMu.Lock()
 	g.releaseEnrich = cloneMap(source.releaseEnrich)
 	g.releaseEnrichMu.Unlock()
 	source.releaseEnrichMu.Unlock()
-
 	source.blameEnrichMu.Lock()
 	g.blameEnrichMu.Lock()
 	g.blameEnrich = cloneMap(source.blameEnrich)
 	g.blameEnrichMu.Unlock()
 	source.blameEnrichMu.Unlock()
-
 	source.constValuesMu.Lock()
 	g.constValuesMu.Lock()
 	g.constValues = cloneMap(source.constValues)
 	g.constValuesMu.Unlock()
 	source.constValuesMu.Unlock()
-
 	source.importBindingsMu.RLock()
 	g.importBindingsMu.Lock()
 	g.importBindings = make(map[string][]graph_store.ImportBinding, len(source.importBindings))
@@ -159,7 +148,6 @@ func (g *Graph) copyAuxiliaryStateFrom(source *Graph) {
 	}
 	g.importBindingsMu.Unlock()
 	source.importBindingsMu.RUnlock()
-
 	source.scopesMu.RLock()
 	g.scopesMu.Lock()
 	g.scopes = make(map[string]scope.CodeScope, len(source.scopes))
@@ -173,7 +161,6 @@ func (g *Graph) copyAuxiliaryStateFrom(source *Graph) {
 	g.scopesMu.Unlock()
 	source.scopesMu.RUnlock()
 }
-
 func cloneMap[K comparable, V any](source map[K]V) map[K]V {
 	if source == nil {
 		return nil

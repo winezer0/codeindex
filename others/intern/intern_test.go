@@ -1,19 +1,16 @@
 package intern
-
 import (
 	"fmt"
 	"sync"
 	"testing"
 	"unsafe"
 )
-
 // backing returns the address of a string's backing array, so two
 // strings can be checked for *sharing storage* rather than just being
 // byte-equal.
 func backing(s string) uintptr {
 	return uintptr(unsafe.Pointer(unsafe.StringData(s)))
 }
-
 func TestString_EqualInputsShareBacking(t *testing.T) {
 	// Two independently-allocated but equal strings.
 	a := fmt.Sprintf("repo/%s", "pkg/foo.go::Bar")
@@ -30,19 +27,16 @@ func TestString_EqualInputsShareBacking(t *testing.T) {
 		t.Fatal("interned equal strings do not share a backing array")
 	}
 }
-
 func TestString_Empty(t *testing.T) {
 	if got := String(""); got != "" {
 		t.Fatalf("String(\"\") = %q, want empty", got)
 	}
 }
-
 func TestString_DistinctInputsDistinctValues(t *testing.T) {
 	if String("alpha") == String("beta") {
 		t.Fatal("distinct strings interned to the same value")
 	}
 }
-
 // TestString_Concurrent 用多个 goroutine 并发实习一组重叠的字符串。
 // 在 -race 下运行；同时断言每个 goroutine 对每个值使用同一个规范化后备数组。
 func TestString_Concurrent(t *testing.T) {

@@ -1,15 +1,12 @@
 package modulelink
-
 import (
 	"context"
 	"errors"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // MaterializeInput represents the input required for module context graph enrichment.
 type MaterializeInput struct {
 	Context        context.Context
@@ -20,7 +17,6 @@ type MaterializeInput struct {
 	OwnModulePath  string
 	ManifestSource string
 }
-
 // Materialize writes the Phase0 pre-module context into the graph.
 func Materialize(input MaterializeInput) error {
 	if input.Graph == nil {
@@ -45,7 +41,6 @@ func Materialize(input MaterializeInput) error {
 	_, err = linkModuleImportsWithTargets(ctx, input.Graph, importNodes, input.Specs, input.OwnModulePath, batchTargets)
 	return err
 }
-
 func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, filePath string, specs []manifest.Spec) (map[moduleTargetKey][]string, error) {
 	nodes, edges := BuildGraphArtifacts(filePath, specs)
 	if err := g.AddBatchContext(ctx, nodes, edges); err != nil {
@@ -53,7 +48,6 @@ func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphW
 	}
 	return moduleTargetIndexFromNodes(nodes)
 }
-
 func filterImportNodesByScopes(nodes []*basetypes.Node, targets map[moduleTargetKey][]string) []*basetypes.Node {
 	if len(nodes) == 0 || len(targets) == 0 {
 		return nodes
@@ -78,7 +72,6 @@ func filterImportNodesByScopes(nodes []*basetypes.Node, targets map[moduleTarget
 	}
 	return filtered
 }
-
 func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
@@ -90,7 +83,6 @@ func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraph
 	}
 	return g.AddBatchContext(ctx, nil, edges)
 }
-
 // collectImportNodes returns all import nodes in the graph.
 func collectImportNodes(ctx context.Context, g graph_store.ContextGraphWriter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node

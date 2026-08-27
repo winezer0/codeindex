@@ -1,15 +1,12 @@
 package passes
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
-
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
 func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -20,7 +17,6 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 	count, _, err := ResolveLanguageBuiltinsWithFilter(ctx, g, filter)
 	return count, err
 }
-
 // ResolveLanguageBuiltinsWithFilter resolves builtins and removes configured low-value calls.
 func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
 	var stats callfilter.Stats
@@ -88,7 +84,6 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 	stats.Merge(cleanupStats)
 	return count, stats, nil
 }
-
 func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
 	targetNode := basetypes.ParseUnifiedNodeID(e.To)
 	if targetNode.IsResolved {
@@ -108,7 +103,6 @@ func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *
 	tn, ok := lookupLanguageBuiltinToNode(lang, targetNode)
 	return tn, ok, nil
 }
-
 func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetypes.ToNode, bool) {
 	for _, name := range builtinNameCandidates(target) {
 		kind, ok := builtin.Lookup(lang, name)
@@ -128,7 +122,6 @@ func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetype
 	}
 	return basetypes.ToNode{}, false
 }
-
 func languageBuiltinNodeKind(kind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
 	if target.Method != "" || kind == basetypes.KindMethod {
 		return basetypes.KindMethod
@@ -142,7 +135,6 @@ func languageBuiltinNodeKind(kind basetypes.NodeKind, target basetypes.ToNode) b
 		return basetypes.KindFunction
 	}
 }
-
 func builtinNameCandidates(target basetypes.ToNode) []string {
 	name := target.Name
 	method := target.Method
@@ -159,7 +151,6 @@ func builtinNameCandidates(target basetypes.ToNode) []string {
 	}
 	return out
 }
-
 func simpleBuiltinType(name string) string {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -170,7 +161,6 @@ func simpleBuiltinType(name string) string {
 	}
 	return strings.TrimSpace(name)
 }
-
 func materializeLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGraphWriter, fallbackID string, tn basetypes.ToNode) (*basetypes.Node, error) {
 	fallback, err := graph_store.ReadNodeStrict(ctx, g, fallbackID)
 	if err != nil {
@@ -188,7 +178,6 @@ func materializeLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGr
 	node.Meta = map[string]any{basetypes.MetaBuiltin: true}
 	return node, nil
 }
-
 func callerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {

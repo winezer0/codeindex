@@ -1,12 +1,9 @@
 package searchcode
-
 import (
 	"sort"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type candidate struct {
 	node          *basetypes.Node
 	score         float64
@@ -18,11 +15,9 @@ type candidate struct {
 	outEdges      []*basetypes.Edge
 	contextLoaded bool
 }
-
 func (c *candidate) add(stage, term string, score float64) {
 	c.addRank(stage, term, 0, score)
 }
-
 func (c *candidate) addRank(stage, term string, rank int, score float64) {
 	if c.stages == nil {
 		c.stages = make(map[string]bool)
@@ -47,7 +42,6 @@ func (c *candidate) addRank(stage, term string, rank int, score float64) {
 		c.stageScores[stage] = score
 	}
 }
-
 func (c *candidate) finalize() {
 	if c == nil {
 		return
@@ -75,7 +69,6 @@ func (c *candidate) finalize() {
 		}
 	}
 }
-
 func lexicalScore(node *basetypes.Node, query, term string) float64 {
 	if node == nil {
 		return 0
@@ -99,7 +92,6 @@ func lexicalScore(node *basetypes.Node, query, term string) float64 {
 	}
 	return 0.45
 }
-
 func sortedCandidates(values map[string]*candidate) []*candidate {
 	out := make([]*candidate, 0, len(values))
 	for _, value := range values {
@@ -114,7 +106,6 @@ func sortedCandidates(values map[string]*candidate) []*candidate {
 	})
 	return out
 }
-
 func stageList(stages map[string]bool) []string {
 	order := []string{"exact", "keyword", "graph", "fts", "fallback"}
 	result := make([]string, 0, len(stages))
@@ -125,7 +116,6 @@ func stageList(stages map[string]bool) []string {
 	}
 	return result
 }
-
 func termList(terms map[string]bool) []string {
 	result := make([]string, 0, len(terms))
 	for term := range terms {
@@ -134,7 +124,6 @@ func termList(terms map[string]bool) []string {
 	sort.Strings(result)
 	return result
 }
-
 func minFloat(left, right float64) float64 {
 	if left < right {
 		return left

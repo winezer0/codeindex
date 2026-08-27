@@ -1,23 +1,18 @@
 package graph_sqlite
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
 	defer s.Close()
 	codeScope := testEvictScope("repo")
-
 	repoFile := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFile, Name: "file.go", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	repoFn := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "run", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	require.NoError(t, s.AddNodeContext(context.Background(), repoFile))
@@ -26,7 +21,6 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	externalFn := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
 	require.NoError(t, s.AddNodeContext(context.Background(), externalFn))
 	require.NoError(t, s.AddEdgeContext(context.Background(), &basetypes.Edge{From: repoFn.ID, To: externalFn.ID, Kind: basetypes.EdgeCalls, SourceFile: "file.go"}))
-
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", FilePath: "generated.go", LocalName: "generated", ImportedName: "generated", ImportPath: "example/generated",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
@@ -35,7 +29,6 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 		RepoPrefix: "repo", FilePath: "user.go", LocalName: "user", ImportedName: "user", ImportPath: "example/user",
 		ResolutionSource: basetypes.ImportBindingSourceUserConfig,
 	}}))
-
 	_, err = s.db.Exec(`
 		INSERT INTO file_mtimes(scope_id, repo_prefix, file_path, mtime_ns) VALUES (?, 'repo', 'file.go', 1);
 		INSERT INTO constant_values(scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES (?, 'repo:fn', ?, 'repo', 'file.go', '1');
@@ -47,13 +40,11 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, extractor_versions) VALUES (?, ?, 'repo', '.', '{}');`,
 		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID)
 	require.NoError(t, err)
-
 	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}
 	nodes, edges, err := s.EvictRepoContext(context.Background(), repository)
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
 	require.Equal(t, 0, len(graph_testutil.NodesByRepoPrefix(t, context.Background(), s, "repo")))
-
 	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
 		var count int
 		require.NoError(t, s.db.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE scope_id = ?", codeScope.ScopeID).Scan(&count))
@@ -63,7 +54,6 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM import_bindings WHERE repo_prefix = 'repo' AND resolution_source = ?`, basetypes.ImportBindingSourceUserConfig).Scan(&userCount))
 	require.Equal(t, 1, userCount)
 }
-
 func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	ctx := context.Background()
 	s, err := Open(":memory:")
@@ -73,7 +63,6 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	scopeB := testEvictScope("repo-b")
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeA))
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeB))
-
 	aNode := canonicalSQLiteTestNode(&basetypes.Node{
 		Kind: basetypes.KindFile, Name: "a.go", FilePath: "a.go",
 		WorkspaceID: scopeA.WorkspaceID,
@@ -86,7 +75,6 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	})
 	require.NoError(t, s.AddNodeContext(ctx, aNode))
 	require.NoError(t, s.AddNodeContext(ctx, bNode))
-
 	nodes, edges, err := s.EvictRepoContext(ctx, scope.RepositoryScope{
 		WorkspaceID: scopeA.WorkspaceID,
 		RepoPrefix:  scopeA.RepoPrefix,
@@ -94,7 +82,6 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, nodes)
 	require.Equal(t, 0, edges)
-
 	removed, err := s.GetNodeContext(ctx, aNode.ID)
 	require.NoError(t, err)
 	require.Nil(t, removed)
@@ -102,12 +89,10 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, remaining)
 }
-
 func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
 	defer s.Close()
-
 	codeScope := testEvictScope("repo")
 	otherScope := testEvictScope("other")
 	oldNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
@@ -115,21 +100,17 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	require.NoError(t, s.AddNodeContext(context.Background(), oldNode))
 	require.NoError(t, s.AddNodeContext(context.Background(), otherNode))
 	newNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{newNode}, nil))
 	s.AbortShadowLoadContext(context.Background())
-
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))
 	require.Nil(t, graph_testutil.Node(t, context.Background(), s, newNode.ID))
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, otherNode.ID))
 }
-
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
 	defer s.Close()
-
 	codeScope := testEvictScope("repo")
 	oldNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	require.NoError(t, s.AddNodeContext(context.Background(), oldNode))
@@ -144,7 +125,6 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: "repo", ProjectID: ".", ExtractorVersions: `{"__codeindex_context_contract":2}`,
 	}))
 	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
-
 	require.Nil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, newNode.ID))
 	bindings, err := s.ListImportBindingsInScopeContext(context.Background(), codeScope, "new.go")
@@ -157,7 +137,6 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 }
-
 func testEvictScope(repoPrefix string) scope.CodeScope {
 	workspaceID := "workspace"
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, ".")

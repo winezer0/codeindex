@@ -1,10 +1,8 @@
 package synthesis
-
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // contractNode converts a Contract to a canonical KindContract node.
 func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *basetypes.Node {
 	nodeID := contractmodel.ContractNodeID(c)
@@ -41,7 +39,6 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		Meta:        meta,
 	}
 }
-
 // contractSymbolEdges constructs symbol-to-contract relationship edges for a Contract.
 func contractSymbolEdges(c contractmodel.Contract, sourceID string) []*basetypes.Edge {
 	if c.ID == "" {
@@ -64,7 +61,6 @@ func contractSymbolEdges(c contractmodel.Contract, sourceID string) []*basetypes
 	}
 	return edges
 }
-
 // routeProvidesAllowed prevents unresolved parser facts from becoming authoritative edges.
 func routeProvidesAllowed(c contractmodel.Contract) bool {
 	if c.Meta == nil {
@@ -73,7 +69,6 @@ func routeProvidesAllowed(c contractmodel.Contract) bool {
 	state, _ := c.Meta[basetypes.MetaRouterResolutionState].(string)
 	return state != basetypes.RouterResolutionCandidate && state != basetypes.RouterResolutionDynamic
 }
-
 // isDispatchableRouteType reports whether a contract can dispatch to a handler.
 func isDispatchableRouteType(contractType contractmodel.ContractType) bool {
 	switch contractType {
@@ -83,7 +78,6 @@ func isDispatchableRouteType(contractType contractmodel.ContractType) bool {
 		return false
 	}
 }
-
 func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	switch c.Type {
 	case contractmodel.ContractTopic:
@@ -96,7 +90,6 @@ func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	}
 	return "", false
 }
-
 func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	origin := contractOrigin(c)
 	edge := &basetypes.Edge{
@@ -117,7 +110,6 @@ func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.E
 	edge.NormalizeEdge()
 	return edge
 }
-
 func contractOrigin(c contractmodel.Contract) string {
 	if c.Origin != "" {
 		return c.Origin

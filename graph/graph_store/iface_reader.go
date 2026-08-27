@@ -1,18 +1,14 @@
 package graph_store
-
 import (
 	"context"
 	"errors"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ContextNodeReader provides context-aware node lookups.
 type ContextNodeReader interface {
 	GetNodeContext(context.Context, string) (*basetypes.Node, error)
 	GetNodesByIDsContext(context.Context, []string) (map[string]*basetypes.Node, error)
 }
-
 // ContextEdgeReader provides context-aware adjacency lookups.
 type ContextEdgeReader interface {
 	GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
@@ -20,19 +16,16 @@ type ContextEdgeReader interface {
 	GetOutEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 }
-
 // ContextSnapshotReader provides context-aware full graph snapshots.
 type ContextSnapshotReader interface {
 	AllNodesContext(context.Context) ([]*basetypes.Node, error)
 	AllEdgesContext(context.Context) ([]*basetypes.Edge, error)
 }
-
 // ContextStatsReader provides context-aware graph statistics.
 type ContextStatsReader interface {
 	StatsContext(context.Context) (GraphStats, error)
 	RepoStatsContext(context.Context) (map[string]GraphStats, error)
 }
-
 // ContextGraphReader combines node, adjacency, and snapshot reads needed by
 // graph-level resolution without requiring statistics.
 type ContextGraphReader interface {
@@ -40,13 +33,11 @@ type ContextGraphReader interface {
 	ContextEdgeReader
 	ContextSnapshotReader
 }
-
 // ContextQueryReader is the strict graph-read contract consumed by GraphQuery.
 // It deliberately contains no synchronous methods.
 type ContextQueryReader interface {
 	ContextGraphReader
 }
-
 // ContextReader is the complete cancellation-aware read surface used by
 // query, resolver, and other application modules. Every graph read goes
 // through this contract; composition roots provide the initial context.
@@ -68,13 +59,11 @@ type ContextReader interface {
 	EdgeIdentityRevisionsContext(context.Context) (int, error)
 	VerifyEdgeIdentitiesContext(context.Context) error
 }
-
 // ContextReadSessionProvider executes multiple reads against one consistent
 // backend snapshot and closes the reader when the callback returns.
 type ContextReadSessionProvider interface {
 	WithContextReadSession(context.Context, func(ContextReader) error) error
 }
-
 // RequireContextQueryReader validates the strict query-reader contract.
 func RequireContextQueryReader(reader ContextQueryReader) (ContextQueryReader, error) {
 	if reader == nil {
@@ -82,38 +71,31 @@ func RequireContextQueryReader(reader ContextQueryReader) (ContextQueryReader, e
 	}
 	return reader, nil
 }
-
 // ContextProjectionReader is the narrow contract needed to build graph
 // projections from nodes and full edge snapshots.
 type ContextProjectionReader interface {
 	ContextNodeReader
 	ContextSnapshotReader
 }
-
 // ContextProjectionSnapshotReader provides the atomic node/edge input used to
 // build a graph projection.
 type ContextProjectionSnapshotReader interface {
 	ProjectionInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
 }
-
 // ContextProjectionRevisionReader exposes the mutation revision bound to a
 // projection snapshot for cache identity and diagnostics.
 type ContextProjectionRevisionReader interface {
 	ProjectionRevisionContext(context.Context) (uint64, error)
 }
-
 // ContextAnalysisContractValidator rejects persisted graph data produced by a
 // different parser/resolver contract before a query projection is built.
 type ContextAnalysisContractValidator interface {
 	ValidateAnalysisContractContext(context.Context) error
 }
-
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
-
 // ErrContextReadSessionClosed identifies a reader used after its callback ended.
 var ErrContextReadSessionClosed = errors.New("graph store: context read session closed")
-
 // ErrNilContext identifies an operation invoked without a caller context.
 var ErrNilContext = errors.New("graph store: nil context")

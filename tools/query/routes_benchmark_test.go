@@ -1,16 +1,12 @@
 package query
-
 import (
 	"fmt"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const syntheticRouteCount = 1000
-
 // BenchmarkQueryRoutesSynthetic records a repeatable large route-query baseline.
 func BenchmarkQueryRoutesSynthetic(b *testing.B) {
 	service := syntheticRouteService(b, syntheticRouteCount)
@@ -26,7 +22,6 @@ func BenchmarkQueryRoutesSynthetic(b *testing.B) {
 		}
 	}
 }
-
 // TestQueryRoutesSyntheticLimitIsStable verifies large inputs stay bounded and deterministic.
 func TestQueryRoutesSyntheticLimitIsStable(t *testing.T) {
 	service := syntheticRouteService(t, 100)
@@ -47,7 +42,6 @@ func TestQueryRoutesSyntheticLimitIsStable(t *testing.T) {
 		t.Fatalf("first = %#v, second = %#v", first, second)
 	}
 }
-
 func syntheticRouteService(tb testing.TB, count int) *Service {
 	tb.Helper()
 	graph := graph_memory.New()
@@ -69,7 +63,6 @@ func syntheticRouteService(tb testing.TB, count int) *Service {
 	}
 	return service
 }
-
 func syntheticNode(kind basetypes.NodeKind, name, path string, line int) *basetypes.Node {
 	id := basetypes.ToNode{NodeKind: kind, Name: name, FilePath: path, StartLine: line, Language: "go", IsResolved: true}.ToNodeID()
 	meta := map[string]any(nil)

@@ -1,15 +1,12 @@
 package passes
-
 import (
 	"context"
 	"strconv"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func BenchmarkSynthesizeExternalCallsFilter(b *testing.B) {
 	ctx := context.Background()
 	filter, err := callfilter.LoadEmbedded()
@@ -49,7 +46,6 @@ func BenchmarkSynthesizeExternalCallsFilter(b *testing.B) {
 		})
 	}
 }
-
 func benchmarkCallGraph(b *testing.B) *graph_memory.Graph {
 	b.Helper()
 	ctx := context.Background()

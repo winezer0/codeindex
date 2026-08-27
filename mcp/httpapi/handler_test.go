@@ -1,5 +1,4 @@
 package httpapi
-
 import (
 	"bytes"
 	"context"
@@ -9,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
@@ -17,21 +15,17 @@ import (
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type testEnvelope struct {
 	OK     bool            `json:"ok"`
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  *ErrorDetail    `json:"error,omitempty"`
 }
-
 func TestHandlerHealthAndTools(t *testing.T) {
 	handler := newTestHandler(t)
-
 	health := requestJSON(t, handler, http.MethodGet, "/health", nil)
 	if !health.OK || string(health.Result) != `{"state":"ok"}` {
 		t.Fatalf("health = %+v, want ok state", health)
 	}
-
 	tools := requestJSON(t, handler, http.MethodGet, "/v1/tools", nil)
 	var list []toolapi.ToolInfo
 	if err := json.Unmarshal(tools.Result, &list); err != nil {
@@ -39,7 +33,6 @@ func TestHandlerHealthAndTools(t *testing.T) {
 	}
 	assertStableToolNames(t, list)
 }
-
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
@@ -57,17 +50,13 @@ func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 		}
 	}
 }
-
 func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 	handler := newTestHandler(t)
 	body := []byte(`{"query":"Handle","limit":5}`)
-
 	generic := requestJSON(t, handler, http.MethodPost, "/v1/tools/search_symbols", body)
 	assertSearchHit(t, generic)
-
 	rest := requestJSON(t, handler, http.MethodPost, "/v1/search_symbols", body)
 	assertSearchHit(t, rest)
-
 	status := requestJSON(t, handler, http.MethodGet, "/v1/status", nil)
 	var result toolscontract.StatusResult
 	if err := json.Unmarshal(status.Result, &result); err != nil {
@@ -77,7 +66,6 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 		t.Fatalf("status = %+v, want ready counts", result)
 	}
 }
-
 func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 	handler := newTestHandler(t)
 	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}`))
@@ -92,7 +80,6 @@ func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 		t.Fatalf("gap lower bound = %v, want null", result.Gaps[0].LowerBound)
 	}
 }
-
 func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	handler := newCallPathHandler(t)
 	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target","include_dispatch":false}`))
@@ -104,7 +91,6 @@ func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 		t.Fatalf("result = %+v, want complete two-hop path", result)
 	}
 }
-
 func TestHandlerReturnsStableErrors(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -120,7 +106,6 @@ func TestHandlerReturnsStableErrors(t *testing.T) {
 		{name: "method not allowed", method: http.MethodGet, path: "/v1/search_symbols", wantStatus: http.StatusMethodNotAllowed, wantCode: "method_not_allowed"},
 		{name: "body too large", method: http.MethodPost, path: "/v1/search_symbols", body: []byte(`{"query":"Handle"}`), wantStatus: http.StatusRequestEntityTooLarge, wantCode: "request_too_large"},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := newTestHandler(t)
@@ -138,7 +123,6 @@ func TestHandlerReturnsStableErrors(t *testing.T) {
 		})
 	}
 }
-
 func TestHandlerPropagatesCancellationTimeoutAndBackendErrors(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -170,19 +154,16 @@ func TestHandlerPropagatesCancellationTimeoutAndBackendErrors(t *testing.T) {
 		})
 	}
 }
-
 func canceledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	return ctx
 }
-
 func expiredContext() context.Context {
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	cancel()
 	return ctx
 }
-
 func newClosedSQLiteHandler(t *testing.T) http.Handler {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "closed.sqlite"))
@@ -202,7 +183,6 @@ func newClosedSQLiteHandler(t *testing.T) http.Handler {
 	}
 	return NewHandler(registry)
 }
-
 func assertSearchHit(t *testing.T, env testEnvelope) {
 	t.Helper()
 	if !env.OK {
@@ -216,7 +196,6 @@ func assertSearchHit(t *testing.T, env testEnvelope) {
 		t.Fatalf("hits = %+v, want Handle", hits)
 	}
 }
-
 func requestJSON(t *testing.T, handler http.Handler, method, path string, body []byte) testEnvelope {
 	t.Helper()
 	rec := performRequest(handler, method, path, body)
@@ -225,14 +204,12 @@ func requestJSON(t *testing.T, handler http.Handler, method, path string, body [
 	}
 	return decodeEnvelope(t, rec)
 }
-
 func performRequest(handler http.Handler, method, path string, body []byte) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, bytes.NewReader(body))
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
 }
-
 func decodeEnvelope(t *testing.T, rec *httptest.ResponseRecorder) testEnvelope {
 	t.Helper()
 	var env testEnvelope
@@ -241,12 +218,10 @@ func decodeEnvelope(t *testing.T, rec *httptest.ResponseRecorder) testEnvelope {
 	}
 	return env
 }
-
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 	return newTestHandlerWithMaxBody(t, 0)
 }
-
 func newTestHandlerWithMaxBody(t *testing.T, maxBody int64) http.Handler {
 	t.Helper()
 	g := graph_memory.New()
@@ -272,7 +247,6 @@ func newTestHandlerWithMaxBody(t *testing.T, maxBody int64) http.Handler {
 	}
 	return NewHandler(registry)
 }
-
 func newCallPathHandler(t *testing.T) http.Handler {
 	t.Helper()
 	g := graph_memory.New()
@@ -297,7 +271,6 @@ func newCallPathHandler(t *testing.T) http.Handler {
 	}
 	return NewHandler(registry)
 }
-
 func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
 	return &basetypes.Node{
 		ID:        id,
@@ -309,7 +282,6 @@ func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *
 		Language:  "go",
 	}
 }
-
 func testEdge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       from,

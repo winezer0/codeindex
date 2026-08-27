@@ -1,12 +1,9 @@
 package synthesis
-
 import (
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func fromParserEvents(input Input) []contractmodel.Contract {
 	providerByEvent := make(map[string][]string)
 	registrationByEvent := make(map[string]string)
@@ -23,7 +20,6 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 			}
 		}
 	}
-
 	var out []contractmodel.Contract
 	for _, n := range input.Nodes {
 		if n == nil {
@@ -47,7 +43,6 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 	}
 	return out
 }
-
 // routeSymbolID selects a confirmed route handler without falling back to the registration function.
 func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID string, nodes []*basetypes.Node) string {
 	if event == nil || !isRouteEvent(event) {
@@ -73,7 +68,6 @@ func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID s
 	}
 	return ""
 }
-
 // appendUniqueString appends a non-empty candidate without changing discovery order.
 func appendUniqueString(values []string, value string) []string {
 	if value == "" {
@@ -86,7 +80,6 @@ func appendUniqueString(values []string, value string) []string {
 	}
 	return append(values, value)
 }
-
 // isRouteEvent reports whether a node contains an HTTP route event.
 func isRouteEvent(node *basetypes.Node) bool {
 	if node == nil || node.Kind != basetypes.KindEvent || node.Meta == nil {
@@ -95,7 +88,6 @@ func isRouteEvent(node *basetypes.Node) bool {
 	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
 	return kind == basetypes.EventKindRoute
 }
-
 // routeHandlerCandidates reads handler names attached by a parser route extractor.
 func routeHandlerCandidates(node *basetypes.Node) []string {
 	if node == nil || node.Meta == nil {
@@ -104,7 +96,6 @@ func routeHandlerCandidates(node *basetypes.Node) []string {
 	values, _ := node.Meta[basetypes.MetaRouteHandlers].([]string)
 	return values
 }
-
 // findRouteHandlerNode resolves a local route handler candidate by name or qualified name.
 func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.Node {
 	candidate = strings.TrimSpace(candidate)
@@ -135,7 +126,6 @@ func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.
 	}
 	return nil
 }
-
 // routeHandlerQualifiedName returns the best local qualified handler name.
 func routeHandlerQualifiedName(node *basetypes.Node) string {
 	if node == nil || node.Name == "" {
@@ -149,7 +139,6 @@ func routeHandlerQualifiedName(node *basetypes.Node) string {
 	}
 	return node.Name
 }
-
 // isCallableRouteNode reports whether a node can serve as a route handler.
 func isCallableRouteNode(node *basetypes.Node) bool {
 	if node == nil {
@@ -162,7 +151,6 @@ func isCallableRouteNode(node *basetypes.Node) bool {
 		return false
 	}
 }
-
 func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	eventKind, _ := n.Meta[basetypes.MetaEventKind].(string)
 	switch eventKind {
@@ -178,7 +166,6 @@ func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *contractmo
 		return nil
 	}
 }
-
 func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	path, _ := n.Meta[basetypes.MetaPath].(string)
 	if path == "" {
@@ -216,7 +203,6 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),
 	}
 }
-
 // copyRouterEventMeta preserves single-file router facts needed by graph-wide context resolution.
 func copyRouterEventMeta(target, source map[string]any) {
 	for _, key := range []string{
@@ -229,7 +215,6 @@ func copyRouterEventMeta(target, source map[string]any) {
 		}
 	}
 }
-
 func topicContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	topic, _ := n.Meta[basetypes.MetaTopic].(string)
 	if topic == "" {
@@ -249,7 +234,6 @@ func topicContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.
 		Meta: map[string]any{basetypes.MetaTopic: topic, basetypes.MetaTransport: transport},
 	}
 }
-
 func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	path, _ := n.Meta[basetypes.MetaPath].(string)
 	if path == "" {
@@ -262,7 +246,6 @@ func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Con
 		Meta: map[string]any{basetypes.MetaEvent: path}, Origin: parserContractOrigin(n),
 	}
 }
-
 func diContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	token, _ := n.Meta[basetypes.MetaDIToken].(string)
 	if token == "" {
@@ -280,7 +263,6 @@ func diContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Con
 		Meta: map[string]any{basetypes.MetaToken: token}, Origin: parserContractOrigin(n),
 	}
 }
-
 func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	key, _ := n.Meta[basetypes.MetaKey].(string)
 	if key == "" {
@@ -294,7 +276,6 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *con
 		Meta: map[string]any{basetypes.MetaKey: key, basetypes.MetaSource: source}, Origin: parserContractOrigin(n),
 	}
 }
-
 func parserContractOrigin(n *basetypes.Node) string {
 	if n != nil && n.Meta != nil {
 		if origin, _ := n.Meta[basetypes.MetaOrigin].(string); origin != "" {
@@ -310,7 +291,6 @@ func parserContractOrigin(n *basetypes.Node) string {
 	}
 	return basetypes.OriginASTResolved
 }
-
 func languageForFramework(framework string) string {
 	switch framework {
 	case basetypes.FrameworkGin, basetypes.FrameworkEcho, basetypes.FrameworkChi, basetypes.FrameworkFiber:

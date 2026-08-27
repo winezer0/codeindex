@@ -1,11 +1,9 @@
 // Package parserctx builds the read-only context used by the parser.
 package parserctx
-
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
@@ -14,7 +12,6 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Input represents the context needed to build a per-file ParserContext.
 type Input struct {
 	AbsRoot      string
@@ -30,7 +27,6 @@ type Input struct {
 	TSAliasCache *tsalias.Cache
 	ImportNames  basetypes.ImportNames
 }
-
 // Build constructs the read-only context for a single-file parser.
 func Build(input Input) (*basetypes.ParserContext, error) {
 	root := effectiveAbsRoot(input.AbsRoot)
@@ -86,7 +82,6 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 		},
 	}, nil
 }
-
 func lookupProject(idx *projectindex.Index, relPath string) projectindex.Project {
 	if idx == nil {
 		return projectindex.Project{ID: ".", RelRoot: "."}
@@ -97,7 +92,6 @@ func lookupProject(idx *projectindex.Index, relPath string) projectindex.Project
 	}
 	return project
 }
-
 func effectiveAbsRoot(absRoot string) string {
 	if absRoot == "" {
 		absRoot = "."
@@ -107,14 +101,12 @@ func effectiveAbsRoot(absRoot string) string {
 	}
 	return absRoot
 }
-
 func detectModuleName(idx *pkgindex.PackageIndex) string {
 	if idx != nil {
 		return idx.ModulePath()
 	}
 	return ""
 }
-
 func dependencies(specs []manifest.Spec) map[string]string {
 	deps := make(map[string]string, len(specs))
 	for _, spec := range specs {
@@ -122,7 +114,6 @@ func dependencies(specs []manifest.Spec) map[string]string {
 	}
 	return deps
 }
-
 func addDependencyHint(deps map[string]string, spec manifest.Spec) {
 	if spec.Path == "" {
 		return
@@ -135,11 +126,9 @@ func addDependencyHint(deps map[string]string, spec manifest.Spec) {
 		deps[spec.Replace] = spec.Version
 	}
 }
-
 func isLocalModuleReplacement(path string) bool {
 	return strings.HasPrefix(path, ".") || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\")
 }
-
 func workspacePkgs(idx *pkgindex.PackageIndex) map[string]bool {
 	pkgs := map[string]bool{}
 	if idx == nil {
@@ -159,7 +148,6 @@ func workspacePkgs(idx *pkgindex.PackageIndex) map[string]bool {
 	}
 	return pkgs
 }
-
 func addWorkspaceDirHints(pkgs map[string]bool, modulePath, dir string) {
 	dir = filepath.ToSlash(dir)
 	if dir == "." || dir == "" {
@@ -170,7 +158,6 @@ func addWorkspaceDirHints(pkgs map[string]bool, modulePath, dir string) {
 		pkgs[modulePath+"/"+dir] = true
 	}
 }
-
 func pathAliases(root, relPath, repoPrefix string, cache *tsalias.Cache) map[string]string {
 	if cache == nil {
 		return nil
@@ -182,7 +169,6 @@ func pathAliases(root, relPath, repoPrefix string, cache *tsalias.Cache) map[str
 	aliasMap := collection.FindForFile(relPath)
 	return pathAliasesFromTS(aliasMap)
 }
-
 func pathAliasesFromTS(aliasMap *tsalias.Map) map[string]string {
 	if aliasMap == nil {
 		return nil
@@ -200,19 +186,16 @@ func pathAliasesFromTS(aliasMap *tsalias.Map) map[string]string {
 	}
 	return out
 }
-
 func firstAliasTarget(entry tsalias.Alias) string {
 	if len(entry.Targets) > 0 {
 		return entry.Targets[0].Prefix
 	}
 	return entry.TargetPrefix
 }
-
 func normalizeAliasKey(alias string) string {
 	alias = strings.TrimSuffix(alias, "*")
 	return strings.TrimRight(alias, "/.\\:")
 }
-
 func normalizeAliasTarget(aliasMap *tsalias.Map, target string) string {
 	target = strings.TrimSuffix(target, "*")
 	if aliasMap.BaseURL != "" {

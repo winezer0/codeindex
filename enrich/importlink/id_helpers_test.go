@@ -1,11 +1,8 @@
 package importlink
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestParseImportTarget(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -41,7 +38,6 @@ func TestParseImportTarget(t *testing.T) {
 		},
 		{name: "ordinary node ID", target: "src/lib/helper.ts", want: "", ok: false},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ok := ParseImportTarget(tt.target)

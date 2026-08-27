@@ -1,15 +1,11 @@
 package dataflow
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -25,9 +21,7 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			graph := argumentMaterializeGraph(test.meta, test.paramMeta, test.ownerMeta)
-
 			MaterializeParams(context.Background(), graph)
-
 			edges := graph_testutil.OutEdges(t, context.Background(), graph, "caller")
 			if len(edges) != 1 || edges[0].To != "callee#param:x" {
 				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
@@ -35,7 +29,6 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 		})
 	}
 }
-
 func argumentMaterializeGraph(argMeta, paramMeta, ownerMeta map[string]any) *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(),
@@ -51,7 +44,6 @@ func argumentMaterializeGraph(argMeta, paramMeta, ownerMeta map[string]any) *gra
 	)
 	return graph
 }
-
 func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 	tests := []struct {
 		name string
@@ -69,9 +61,7 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			graph := returnMaterializeGraph(test.meta)
-
 			MaterializeParams(context.Background(), graph)
-
 			edges := graph_testutil.InEdges(t, context.Background(), graph, "result")
 			if len(edges) != 1 || edges[0].From != test.want || edges[0].Kind != basetypes.EdgeReturnsTo {
 				t.Fatalf("return edges = %+v, want %s --returns_to--> result", edges, test.want)
@@ -79,7 +69,6 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 		})
 	}
 }
-
 func returnMaterializeGraph(meta map[string]any) *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(),

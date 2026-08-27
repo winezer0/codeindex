@@ -1,12 +1,9 @@
 package passes
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func dynamicConstantValue(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge, name string) string {
 	if name == "" {
 		return ""
@@ -59,7 +56,6 @@ func dynamicConstantValue(ctx context.Context, g graph_store.ContextReader, edge
 	}
 	return ""
 }
-
 func sameConstantScope(caller, constant *basetypes.Node) bool {
 	if caller == nil || constant == nil {
 		return true
@@ -72,7 +68,6 @@ func sameConstantScope(caller, constant *basetypes.Node) bool {
 	}
 	return true
 }
-
 func uniqueConstantKeys(values map[string]string) []string {
 	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {

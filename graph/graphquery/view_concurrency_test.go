@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"sync"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestContextQueryEngineCanBeSharedConcurrently(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(),
@@ -19,7 +16,6 @@ func TestContextQueryEngineCanBeSharedConcurrently(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewContextQueryEngine() error = %v", err)
 	}
-
 	const workers = 8
 	const iterations = 25
 	var wg sync.WaitGroup

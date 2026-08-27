@@ -1,17 +1,14 @@
 package query
-
 import (
 	"context"
 	"fmt"
 	"sort"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // CodeindexStatus 返回当前索引数据库产物的健康状态和能力清单。
 //
 // 入参：无。
@@ -73,7 +70,6 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 	result.Preparation = preparationResult(result)
 	return result, nil
 }
-
 func scopedGraphStats(ctx context.Context, store graph_store.ContextReader, scopes []scope.CodeScope) (map[string]toolscontract.GraphSummary, error) {
 	nodes, err := readAllNodes(ctx, store)
 	if err != nil {
@@ -143,7 +139,6 @@ func scopedGraphStats(ctx context.Context, store graph_store.ContextReader, scop
 	}
 	return result, nil
 }
-
 func preparationResult(status toolscontract.StatusResult) toolscontract.PreparationResult {
 	result := toolscontract.PreparationResult{State: "ready", Freshness: "unknown", RepoCount: len(status.RepoPrefixes)}
 	for language := range status.ByLanguage {
@@ -177,19 +172,16 @@ func preparationResult(status toolscontract.StatusResult) toolscontract.Preparat
 	}
 	return result
 }
-
 func countFiles(ctx context.Context, store graph_store.ContextReader) (int, error) {
 	nodes, err := readNodesByKind(ctx, store, basetypes.KindFile)
 	return len(nodes), err
 }
-
 func statusState(stats graph_store.GraphStats) string {
 	if stats.TotalNodes == 0 {
 		return "missing"
 	}
 	return "ready"
 }
-
 func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, result *toolscontract.StatusResult) error {
 	if reporter, ok := store.(graph_store.DBStatReporter); ok {
 		dbBytes, walBytes := reporter.DBStats()
@@ -215,7 +207,6 @@ func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, 
 	result.RepoIndexes = indexes
 	return nil
 }
-
 func repoIndexes(
 	ctx context.Context,
 	reader graph_store.RepoIndexStateReader,
@@ -239,7 +230,6 @@ func repoIndexes(
 	}
 	return out, nil
 }
-
 func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 	return toolscontract.RepoIndex{
 		ScopeID:           state.ScopeID,
@@ -255,7 +245,6 @@ func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 		ExtractorVersions: state.ExtractorVersions,
 	}
 }
-
 func readScopes(ctx context.Context, store graph_store.ContextReader) ([]scope.CodeScope, error) {
 	registry, ok := store.(graph_store.ScopeRegistry)
 	if !ok {
@@ -263,7 +252,6 @@ func readScopes(ctx context.Context, store graph_store.ContextReader) ([]scope.C
 	}
 	return registry.ListScopesContext(ctx, scope.ScopeFilter{})
 }
-
 func scopeInfos(values []scope.CodeScope) []toolscontract.ScopeInfo {
 	if len(values) == 0 {
 		return nil
@@ -274,7 +262,6 @@ func scopeInfos(values []scope.CodeScope) []toolscontract.ScopeInfo {
 	}
 	return out
 }
-
 func capabilities(ctx context.Context, store graph_store.ContextReader) (map[string]bool, error) {
 	symbolSearcher := false
 	if capability, ok := store.(graph_store.ContextSearchIndexCapability); ok {

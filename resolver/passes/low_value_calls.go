@@ -1,22 +1,18 @@
 package passes
-
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // FilteredCall identifies a call edge selected for removal before target materialization.
 type FilteredCall struct {
 	Key   basetypes.EdgeKey
 	Match callfilter.Match
 }
-
 // RemoveFilteredCalls removes filtered calls and their directly associated data-flow edges.
 func RemoveFilteredCalls(ctx context.Context, g graph_store.ContextGraphWriter, calls []FilteredCall) (callfilter.Stats, error) {
 	stats := callfilter.Stats{FilteredCallsByRule: make(map[string]int)}
@@ -79,7 +75,6 @@ func RemoveFilteredCalls(ctx context.Context, g graph_store.ContextGraphWriter, 
 	}
 	return stats, nil
 }
-
 func isRelatedCallEdge(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
@@ -93,7 +88,6 @@ func isRelatedCallEdge(edge *basetypes.Edge) bool {
 		return false
 	}
 }
-
 func relatedEdgeMatches(edge *basetypes.Edge, callKey basetypes.EdgeKey) bool {
 	if edge == nil {
 		return false
@@ -110,7 +104,6 @@ func relatedEdgeMatches(edge *basetypes.Edge, callKey basetypes.EdgeKey) bool {
 	calleeTarget, _ := edge.Meta[basetypes.MetaCalleeTarget].(string)
 	return strings.TrimSpace(calleeTarget) != "" && calleeTarget == callKey.To
 }
-
 func hasCallEvidence(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -121,7 +114,6 @@ func hasCallEvidence(edge *basetypes.Edge) bool {
 	calleeTarget, _ := edge.Meta[basetypes.MetaCalleeTarget].(string)
 	return strings.TrimSpace(calleeTarget) != ""
 }
-
 func hasReturnsToCallMarker(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -130,14 +122,12 @@ func hasReturnsToCallMarker(edge *basetypes.Edge) bool {
 	_, hasTarget := edge.Meta[basetypes.MetaCalleeTarget]
 	return marked || hasTarget
 }
-
 func sameCallSite(edge *basetypes.Edge, callKey basetypes.EdgeKey) bool {
 	if edge == nil {
 		return false
 	}
 	return filepath.ToSlash(edge.SourceFile) == filepath.ToSlash(callKey.FilePath) && edgeLine(edge) == callKey.Line
 }
-
 func edgeLine(edge *basetypes.Edge) int {
 	if edge == nil || edge.Meta == nil {
 		return edge.Line

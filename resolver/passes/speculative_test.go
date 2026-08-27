@@ -1,15 +1,12 @@
 package passes
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -65,7 +62,6 @@ func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *test
 		t.Fatalf("second run changed = %d, want idempotent zero", changed)
 	}
 }
-
 func TestResolveSpeculativeDispatchResolvesCrossFileConstantKey(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -95,7 +91,6 @@ func TestResolveSpeculativeDispatchResolvesCrossFileConstantKey(t *testing.T) {
 		t.Fatalf("constant candidates = %#v", resolved)
 	}
 }
-
 func TestResolveSpeculativeDispatchReadsConstantSidecar(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -131,7 +126,6 @@ func TestResolveSpeculativeDispatchReadsConstantSidecar(t *testing.T) {
 		t.Fatalf("sidecar candidates = %#v", resolved)
 	}
 }
-
 func TestResolveSpeculativeDispatchUsesTypeRelationsForReceiver(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -165,7 +159,6 @@ func TestResolveSpeculativeDispatchUsesTypeRelationsForReceiver(t *testing.T) {
 	}
 	t.Fatalf("relation candidates = %#v", resolved)
 }
-
 func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -204,7 +197,6 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	}
 	t.Fatal("expected dynamic call edge")
 }
-
 func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -240,7 +232,6 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 	}
 	t.Fatal("expected dynamic call edge")
 }
-
 func dynamicDispatchTestScope(t *testing.T) scope.CodeScope {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -249,7 +240,6 @@ func dynamicDispatchTestScope(t *testing.T) scope.CodeScope {
 	}
 	return scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
 }
-
 func dynamicDispatchTestNode(codeScope scope.CodeScope, kind basetypes.NodeKind, name, filePath, typeName string) *basetypes.Node {
 	node := &basetypes.Node{Kind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageTypeScript, TypeName: typeName, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
 	node.InitID()

@@ -1,12 +1,9 @@
 package contract
-
 import (
 	"time"
-
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ScopeFilter restricts node-oriented queries to one or more exact scope
 // dimensions. Empty fields are unrestricted and all non-empty fields use AND.
 type ScopeFilter struct {
@@ -17,7 +14,6 @@ type ScopeFilter struct {
 	Package     string `json:"package,omitempty"`
 	Language    string `json:"language,omitempty"`
 }
-
 // NodeInfo is the compact node shape returned by query tools.
 type NodeInfo struct {
 	ID          string             `json:"id"`
@@ -33,7 +29,6 @@ type NodeInfo struct {
 	ProjectID   string             `json:"project_id,omitempty"`
 	ScopeID     string             `json:"scope_id,omitempty"`
 }
-
 // EdgeInfo is the compact edge shape returned by query tools.
 type EdgeInfo struct {
 	From             string             `json:"from"`
@@ -60,7 +55,6 @@ type EdgeInfo struct {
 	DynamicKeyKind    string                        `json:"dynamic_key_kind,omitempty"`
 	DynamicReceiver   string                        `json:"dynamic_receiver,omitempty"`
 }
-
 // StatusResult describes the currently loaded graph database product.
 type StatusResult struct {
 	State                string                  `json:"state"`
@@ -81,7 +75,6 @@ type StatusResult struct {
 	WALBytes             int64                   `json:"wal_bytes,omitempty"`
 	Preparation          PreparationResult       `json:"preparation"`
 }
-
 // PreparationResult describes whether the loaded index is usable without writing it.
 type PreparationResult struct {
 	State        string   `json:"state"`
@@ -91,7 +84,6 @@ type PreparationResult struct {
 	RepoCount    int      `json:"repo_count"`
 	Capabilities []string `json:"capabilities,omitempty"`
 }
-
 // GraphSummary contains per-repository graph counts.
 type GraphSummary struct {
 	ScopeID     string         `json:"scope_id,omitempty"`
@@ -103,7 +95,6 @@ type GraphSummary struct {
 	ByKind      map[string]int `json:"by_kind,omitempty"`
 	ByLanguage  map[string]int `json:"by_language,omitempty"`
 }
-
 // RepoIndex contains persisted freshness metadata for one repository.
 type RepoIndex struct {
 	ScopeID           string `json:"scope_id,omitempty"`
@@ -118,7 +109,6 @@ type RepoIndex struct {
 	EdgeCount         int    `json:"edge_count,omitempty"`
 	ExtractorVersions string `json:"extractor_versions,omitempty"`
 }
-
 // ScopeInfo is the readable scope mapping returned by status and discovery tools.
 type ScopeInfo struct {
 	ScopeID     string `json:"scope_id"`
@@ -126,7 +116,6 @@ type ScopeInfo struct {
 	RepoPrefix  string `json:"repo_prefix,omitempty"`
 	ProjectID   string `json:"project_id"`
 }
-
 // SearchSymbolsRequest configures symbol search.
 type SearchSymbolsRequest struct {
 	Query       string               `json:"query"`
@@ -139,7 +128,6 @@ type SearchSymbolsRequest struct {
 	Language    string               `json:"language,omitempty"`
 	Kinds       []basetypes.NodeKind `json:"kinds,omitempty"`
 }
-
 // SearchCodeRequest configures graph-aware hybrid code search.
 type SearchCodeRequest struct {
 	Query       string               `json:"query"`
@@ -152,7 +140,6 @@ type SearchCodeRequest struct {
 	Language    string               `json:"language,omitempty"`
 	Kinds       []basetypes.NodeKind `json:"kinds,omitempty"`
 }
-
 // SymbolSearchHit is a ranked symbol search result.
 type SymbolSearchHit struct {
 	Node            NodeInfo   `json:"node"`
@@ -163,7 +150,6 @@ type SymbolSearchHit struct {
 	CandidateCount  int        `json:"candidate_count,omitempty"`
 	Recommended     bool       `json:"recommended,omitempty"`
 }
-
 // CodeSearchHit is a hybrid search result with recall provenance.
 type CodeSearchHit struct {
 	Node         NodeInfo   `json:"node"`
@@ -173,7 +159,6 @@ type CodeSearchHit struct {
 	InEdges      []EdgeInfo `json:"in_edges,omitempty"`
 	OutEdges     []EdgeInfo `json:"out_edges,omitempty"`
 }
-
 // GrepCodeRequest configures bounded raw repository text search.
 type GrepCodeRequest struct {
 	Pattern         string   `json:"pattern"`
@@ -183,20 +168,17 @@ type GrepCodeRequest struct {
 	MaxResults      int      `json:"max_results,omitempty"`
 	AllowedPaths    []string `json:"allowed_paths,omitempty"`
 }
-
 // GrepCodeMatch is one raw text search match.
 type GrepCodeMatch struct {
 	FilePath string `json:"file_path"`
 	Line     int    `json:"line"`
 	Content  string `json:"content"`
 }
-
 // GrepCodeResult contains raw matches and bounded-search state.
 type GrepCodeResult struct {
 	Matches   []GrepCodeMatch `json:"matches,omitempty"`
 	Truncated bool            `json:"truncated"`
 }
-
 // SymbolContextRequest identifies a symbol and limits edge expansion.
 type SymbolContextRequest struct {
 	ID          string               `json:"id,omitempty"`
@@ -210,7 +192,6 @@ type SymbolContextRequest struct {
 	MaxEdges    int                  `json:"max_edges,omitempty"`
 	EdgeKinds   []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
 }
-
 // SymbolContextResult describes a symbol with nearby graph evidence.
 type SymbolContextResult struct {
 	Node          NodeInfo   `json:"node"`
@@ -221,7 +202,6 @@ type SymbolContextResult struct {
 	DataFlows     []EdgeInfo `json:"data_flows,omitempty"`
 	Uncertainties []string   `json:"uncertainties,omitempty"`
 }
-
 // FileSummaryRequest identifies a file graph slice.
 type FileSummaryRequest struct {
 	FilePath    string `json:"file_path"`
@@ -234,7 +214,6 @@ type FileSummaryRequest struct {
 	Limit       int    `json:"limit,omitempty"`
 	ScanBudget  int    `json:"scan_budget,omitempty"`
 }
-
 // FileSummaryResult summarizes a file-level subgraph.
 type FileSummaryResult struct {
 	FilePath         string         `json:"file_path"`
@@ -249,7 +228,6 @@ type FileSummaryResult struct {
 	Truncated        bool           `json:"truncated"`
 	TruncationReason string         `json:"truncation_reason,omitempty"`
 }
-
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
 	Symbol                   string           `json:"symbol"`
@@ -265,7 +243,6 @@ type CallQueryRequest struct {
 	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
 	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
 }
-
 // CallQueryResult contains reachable call nodes and edges.
 type CallQueryResult struct {
 	Root             NodeInfo            `json:"root"`
@@ -277,7 +254,6 @@ type CallQueryResult struct {
 	Truncated        bool                `json:"truncated"`
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
-
 // CallPathRequest asks for bounded call paths between two symbols.
 type CallPathRequest struct {
 	Source                   string               `json:"source"`
@@ -299,13 +275,11 @@ type CallPathRequest struct {
 	ScanBudget               int                  `json:"scan_budget,omitempty"`
 	MaxCandidateBranches     int                  `json:"max_candidate_branches,omitempty"`
 }
-
 // ConfidenceFilter selects target shapes and evidence origins.
 type ConfidenceFilter struct {
 	Origins []string `json:"origins,omitempty"`
 	States  []string `json:"states,omitempty"`
 }
-
 // CallPathResult contains ordered node paths and call edges.
 type CallPathResult struct {
 	Paths            []GraphPath     `json:"paths,omitempty"`
@@ -317,7 +291,6 @@ type CallPathResult struct {
 	LowerBound       *int            `json:"lower_bound"`
 	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
-
 // EdgeRef identifies one persisted edge without turning its target into a
 // confirmed node in a path result.
 type EdgeRef struct {
@@ -329,7 +302,6 @@ type EdgeRef struct {
 	ArgCount string             `json:"arg_count,omitempty"`
 	Alias    string             `json:"alias,omitempty"`
 }
-
 // PotentialPath preserves the confirmed prefix and unresolved boundary of a
 // possible call chain. BoundaryEdge is always retained; evidence_edges remain
 // optional query explanation data on Gap.
@@ -343,7 +315,6 @@ type PotentialPath struct {
 	ResolverReason    string                        `json:"resolver_reason,omitempty"`
 	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
 }
-
 // Gap explains incomplete call-path evidence. It must not be interpreted as
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
@@ -364,7 +335,6 @@ type Gap struct {
 	Truncated         bool                          `json:"truncated,omitempty"`
 	LowerBound        *int                          `json:"lower_bound"`
 }
-
 // GraphPath is an ordered graph traversal path.
 type GraphPath struct {
 	NodeIDs          []string   `json:"node_ids"`
@@ -376,7 +346,6 @@ type GraphPath struct {
 	Truncated        bool       `json:"truncated,omitempty"`
 	LowerBound       *int       `json:"lower_bound"`
 }
-
 // AuditContextRequest configures a bounded audit-navigation context query.
 type AuditContextRequest struct {
 	Entry           string `json:"entry,omitempty"`
@@ -393,7 +362,6 @@ type AuditContextRequest struct {
 	ScanBudget      int    `json:"scan_budget,omitempty"`
 	IncludeDataflow bool   `json:"include_dataflow,omitempty"`
 }
-
 // AuditContextResult aggregates bounded graph evidence for an audit anchor.
 type AuditContextResult struct {
 	Anchor        *NodeInfo               `json:"anchor,omitempty"`
@@ -406,7 +374,6 @@ type AuditContextResult struct {
 	Truncated     bool                    `json:"truncated"`
 	Uncertainties []string                `json:"uncertainties,omitempty"`
 }
-
 // ReachableSinksRequest finds caller-specified sink patterns reachable by calls.
 type ReachableSinksRequest struct {
 	Entry        string           `json:"entry"`
@@ -422,7 +389,6 @@ type ReachableSinksRequest struct {
 	ScanBudget   int              `json:"scan_budget,omitempty"`
 	Confidence   ConfidenceFilter `json:"confidence,omitempty"`
 }
-
 // ReachableSinksResult contains reachable sink symbols and call paths.
 type ReachableSinksResult struct {
 	Root              NodeInfo               `json:"root"`
@@ -435,7 +401,6 @@ type ReachableSinksResult struct {
 	Truncated         bool                   `json:"truncated"`
 	TruncationReason  string                 `json:"truncation_reason,omitempty"`
 }
-
 // SourceSinkCandidatesRequest finds paths for caller-specified source and sink patterns.
 type SourceSinkCandidatesRequest struct {
 	SourcePatterns []string         `json:"source_patterns"`
@@ -452,14 +417,12 @@ type SourceSinkCandidatesRequest struct {
 	Confidence     ConfidenceFilter `json:"confidence,omitempty"`
 	CandidateLimit int              `json:"candidate_limit,omitempty"`
 }
-
 // SourceSinkCandidate is one source/sink pair with static data-flow evidence.
 type SourceSinkCandidate struct {
 	Source NodeInfo        `json:"source"`
 	Sink   NodeInfo        `json:"sink"`
 	Paths  []dataflow.Path `json:"paths,omitempty"`
 }
-
 // SourceSinkCandidatesResult contains bounded caller-defined source/sink matches.
 type SourceSinkCandidatesResult struct {
 	Candidates       []SourceSinkCandidate `json:"candidates,omitempty"`
@@ -468,7 +431,6 @@ type SourceSinkCandidatesResult struct {
 	Truncated        bool                  `json:"truncated"`
 	TruncationReason string                `json:"truncation_reason,omitempty"`
 }
-
 // FlowBetweenRequest configures data-flow path lookup.
 type FlowBetweenRequest struct {
 	SourceID    string           `json:"source_id"`
@@ -484,7 +446,6 @@ type FlowBetweenRequest struct {
 	ScanBudget  int              `json:"scan_budget,omitempty"`
 	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
 }
-
 // FlowBetweenResult contains data-flow paths.
 type FlowBetweenResult struct {
 	Paths            []dataflow.Path `json:"paths,omitempty"`
@@ -493,7 +454,6 @@ type FlowBetweenResult struct {
 	Truncated        bool            `json:"truncated"`
 	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
-
 // DataflowPathsRequest configures a multi-source to multi-target data-flow query.
 type DataflowPathsRequest struct {
 	SourceIDs   []string         `json:"source_ids"`
@@ -509,7 +469,6 @@ type DataflowPathsRequest struct {
 	ScanBudget  int              `json:"scan_budget,omitempty"`
 	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
 }
-
 // DataflowPathsResult contains paths, scan counters, and truncation state.
 type DataflowPathsResult struct {
 	Paths            []dataflow.Path `json:"paths,omitempty"`
@@ -518,7 +477,6 @@ type DataflowPathsResult struct {
 	Truncated        bool            `json:"truncated"`
 	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
-
 // FindEntrypointsRequest configures entry point discovery.
 type FindEntrypointsRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
@@ -531,14 +489,12 @@ type FindEntrypointsRequest struct {
 	Limit        int    `json:"limit,omitempty"`
 	ScanBudget   int    `json:"scan_budget,omitempty"`
 }
-
 // EntrypointFinding describes one framework or runtime entry point.
 type EntrypointFinding struct {
 	Node     NodeInfo   `json:"node"`
 	Kinds    []string   `json:"kinds"`
 	Evidence []EdgeInfo `json:"evidence,omitempty"`
 }
-
 // FindEntrypointsResult contains discovered entry points.
 type FindEntrypointsResult struct {
 	Findings         []EntrypointFinding `json:"findings,omitempty"`
@@ -546,7 +502,6 @@ type FindEntrypointsResult struct {
 	Truncated        bool                `json:"truncated"`
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
-
 // DeadCodeCandidatesRequest configures structural dead-code discovery.
 type DeadCodeCandidatesRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
@@ -558,13 +513,11 @@ type DeadCodeCandidatesRequest struct {
 	IncludeTests bool   `json:"include_tests,omitempty"`
 	Limit        int    `json:"limit,omitempty"`
 }
-
 // DeadCodeCandidate describes a symbol without a valid call-site reference.
 type DeadCodeCandidate struct {
 	Node   NodeInfo `json:"node"`
 	Reason string   `json:"reason"`
 }
-
 // DeadCodeCandidatesResult contains structural dead-code candidates.
 type DeadCodeCandidatesResult struct {
 	Candidates       []DeadCodeCandidate `json:"candidates,omitempty"`
@@ -572,7 +525,6 @@ type DeadCodeCandidatesResult struct {
 	Truncated        bool                `json:"truncated"`
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
-
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
 	RepoPrefix     string `json:"repo_prefix,omitempty"`
@@ -586,7 +538,6 @@ type RiskHotspotsRequest struct {
 	EntrypointOnly bool   `json:"entrypoint_only,omitempty"`
 	Limit          int    `json:"limit,omitempty"`
 }
-
 // HotspotFactorDetail explains one weighted contribution to a hotspot score.
 type HotspotFactorDetail struct {
 	Name         string  `json:"name"`
@@ -594,7 +545,6 @@ type HotspotFactorDetail struct {
 	Weight       float64 `json:"weight"`
 	Contribution float64 `json:"contribution"`
 }
-
 // RiskHotspot describes an explainable static-analysis priority signal, not a vulnerability.
 type RiskHotspot struct {
 	Node                NodeInfo              `json:"node"`
@@ -605,7 +555,6 @@ type RiskHotspot struct {
 	Factors             []string              `json:"factors"`
 	FactorDetails       []HotspotFactorDetail `json:"factor_details"`
 }
-
 // RiskHotspotsResult contains ranked, explainable static-analysis priorities.
 type RiskHotspotsResult struct {
 	Hotspots         []RiskHotspot       `json:"hotspots,omitempty"`
@@ -617,7 +566,6 @@ type RiskHotspotsResult struct {
 	Truncated        bool                `json:"truncated"`
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
-
 // DependencyImpactRequest configures bounded reverse dependency traversal.
 type DependencyImpactRequest struct {
 	Target      string `json:"target"`
@@ -631,7 +579,6 @@ type DependencyImpactRequest struct {
 	Limit       int    `json:"limit,omitempty"`
 	ScanBudget  int    `json:"scan_budget,omitempty"`
 }
-
 // DependencyImpactResult contains affected nodes, evidence paths, and budget state.
 type DependencyImpactResult struct {
 	Root             NodeInfo    `json:"root"`
@@ -642,7 +589,6 @@ type DependencyImpactResult struct {
 	Truncated        bool        `json:"truncated"`
 	TruncationReason string      `json:"truncation_reason,omitempty"`
 }
-
 // ExplainNodeEdgesRequest identifies a node and bounds its adjacent edge output.
 type ExplainNodeEdgesRequest struct {
 	ID          string `json:"id,omitempty"`
@@ -655,14 +601,12 @@ type ExplainNodeEdgesRequest struct {
 	Language    string `json:"language,omitempty"`
 	MaxEdges    int    `json:"max_edges,omitempty"`
 }
-
 // EdgeExplanation groups evidence edges by their stable graph meaning.
 type EdgeExplanation struct {
 	Kind        basetypes.EdgeKind `json:"kind"`
 	Description string             `json:"description"`
 	Edges       []EdgeInfo         `json:"edges,omitempty"`
 }
-
 // ExplainNodeEdgesResult contains grouped, explainable adjacent graph evidence.
 type ExplainNodeEdgesResult struct {
 	Node  NodeInfo          `json:"node"`

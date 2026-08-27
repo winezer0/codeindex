@@ -1,19 +1,15 @@
 package moduleindex
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/winezer0/codeindex/precontext/projectindex"
 )
-
 func TestScanResolvesNestedProjectModules(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "go.mod", "module root.example\n")
 	writeModuleFile(t, root, "services/api/go.mod", "module example.com/services/api\n")
 	writeModuleFile(t, root, "tools/api/package.json", `{"name":"@example/tools-api"}`)
-
 	projects := projectindex.New()
 	if err := projects.ScanRepo(root); err != nil {
 		t.Fatal(err)
@@ -22,7 +18,6 @@ func TestScanResolvesNestedProjectModules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	service, ok := modules.LookupRelPath("services/api/main.go", "go")
 	if !ok || service.ProjectID != "services/api" || service.Name != "example.com/services/api" {
 		t.Fatalf("service module = %#v, found = %v", service, ok)
@@ -32,7 +27,6 @@ func TestScanResolvesNestedProjectModules(t *testing.T) {
 		t.Fatalf("tools module = %#v, found = %v", tools, ok)
 	}
 }
-
 func TestScanPreservesPackageAliases(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "package.json", `{"dependencies":{"shared":"npm:@example/shared@1.0.0"}}`)
@@ -49,7 +43,6 @@ func TestScanPreservesPackageAliases(t *testing.T) {
 		t.Fatalf("module aliases = %#v, found = %v", module.Aliases, ok)
 	}
 }
-
 func TestLookupRelPathFallsBackToRootProject(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "services/api/go.mod", "module example.com/services/api\n")
@@ -66,7 +59,6 @@ func TestLookupRelPathFallsBackToRootProject(t *testing.T) {
 		t.Fatal("LookupRelPath() found a root Go module without a root manifest")
 	}
 }
-
 func TestScanDetectsSupportedLanguageModuleContexts(t *testing.T) {
 	tests := []struct {
 		name, manifest, content, source, wantName, wantLanguage string
@@ -101,7 +93,6 @@ func TestScanDetectsSupportedLanguageModuleContexts(t *testing.T) {
 		})
 	}
 }
-
 func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "go.mod", "module example.com/backend\n\nrequire github.com/acme/lib v1.0.0\n")
@@ -114,7 +105,6 @@ func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	goModule, ok := modules.LookupRelPath("main.go", "go")
 	if !ok || goModule.Name != "example.com/backend" || goModule.Ecosystem != "go" || len(goModule.Dependencies) != 1 {
 		t.Fatalf("Go module = %#v, found = %v", goModule, ok)
@@ -124,7 +114,6 @@ func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
 		t.Fatalf("npm module = %#v, found = %v", npmModule, ok)
 	}
 }
-
 func TestScanKeepsFirstManifestForSameEcosystem(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "pom.xml", "<project><artifactId>maven-app</artifactId><dependencies><dependency><groupId>maven</groupId><artifactId>only</artifactId><version>1</version></dependency></dependencies></project>")
@@ -142,7 +131,6 @@ func TestScanKeepsFirstManifestForSameEcosystem(t *testing.T) {
 		t.Fatalf("Java module = %#v, found = %v", module, ok)
 	}
 }
-
 func TestScanSupportsSetupPyWithRequirements(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "setup.py", `from setuptools import setup; setup(name="legacy-app")`)
@@ -160,7 +148,6 @@ func TestScanSupportsSetupPyWithRequirements(t *testing.T) {
 		t.Fatalf("Python module = %#v, found = %v", module, ok)
 	}
 }
-
 func TestScanRejectsInvalidStructuredManifest(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "package.json", `{invalid`)
@@ -172,7 +159,6 @@ func TestScanRejectsInvalidStructuredManifest(t *testing.T) {
 		t.Fatal("Scan() succeeded with invalid package.json")
 	}
 }
-
 func TestModulesForProjectReturnsStableEcosystemOrder(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "go.mod", "module example.com/backend\n")
@@ -190,7 +176,6 @@ func TestModulesForProjectReturnsStableEcosystemOrder(t *testing.T) {
 		t.Fatalf("ModulesForProject() = %#v", got)
 	}
 }
-
 func writeModuleFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(relPath))

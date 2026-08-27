@@ -1,12 +1,9 @@
 package graph_memory
-
 import (
 	"iter"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // NodesByKinds is the in-memory reference implementation: batch query for multiple node kinds.
 // Iterates over each node kind and delegates to the single-kind iterator; overall cost is
 // equivalent to the traditional full-scan-and-filter approach.
@@ -59,7 +56,6 @@ func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 		}
 	}
 }
-
 // GetNodesByIDs batch-queries nodes by their qualified names; the batch version of
 // GetNodeByQualName. Only returns qualified names for which a node was found; missing
 // keys in the result indicate nodes that were not found.
@@ -89,7 +85,6 @@ func (g *Graph) getNodesByQualNames(qualNames []string) map[string]*basetypes.No
 	}
 	return out
 }
-
 // FindNodesByName queries all nodes matching a short name.
 //
 // Implementation: iterates the name indexes of all shards.
@@ -120,7 +115,6 @@ func (g *Graph) findNodesByName(name string) []*basetypes.Node {
 	}
 	return out
 }
-
 // FindNodesByNameContaining performs a fuzzy node query: matches nodes whose name contains
 // the specified substring (case-insensitive). The in-memory side maintains no substring
 // index, so it iterates the exact-name-grouped index set directly; the cost is roughly

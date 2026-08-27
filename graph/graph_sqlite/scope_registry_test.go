@@ -1,23 +1,19 @@
 package graph_sqlite
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func canonicalSQLiteTestNode(node *basetypes.Node) *basetypes.Node {
 	if node != nil {
 		node.InitID()
 	}
 	return node
 }
-
 func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -38,7 +34,6 @@ func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T
 	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
 		From: source.ID, To: unresolved, Kind: basetypes.EdgeCalls,
 	}))
-
 	edges, err := s.EdgesWithUnresolvedTargetContext(ctx)
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
@@ -49,15 +44,12 @@ func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T
 	count, err := s.NodeCountContext(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
-
 	err = s.AddEdgeContext(ctx, &basetypes.Edge{From: unresolved, To: unresolved, Kind: basetypes.EdgeCalls})
 	require.ErrorIs(t, err, graph_store.ErrPersistedEdgeEndpoint)
-
 	badNode := &basetypes.Node{ID: unresolved, Kind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID}
 	err = s.AddNodeContext(ctx, badNode)
 	require.ErrorIs(t, err, graph_store.ErrPersistedNodeUnresolved)
 }
-
 func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -80,14 +72,12 @@ func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) 
 		From: source.ID, To: unresolved, Kind: basetypes.EdgeDependsOnModule,
 		SourceFile: source.FilePath, Line: source.StartLine,
 	}))
-
 	edges, err := s.EdgesWithUnresolvedTargetContext(ctx)
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, unresolved, edges[0].To)
 	require.Nil(t, graph_testutil.Node(t, ctx, s, unresolved))
 }
-
 func TestNodeWriteRegistersScope(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -102,7 +92,6 @@ func TestNodeWriteRegistersScope(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, value, got)
 }
-
 func TestValidateScopeIntegrityRejectsMissingNodeScope(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -118,7 +107,6 @@ func TestValidateScopeIntegrityRejectsMissingNodeScope(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorContains(t, s.ValidateScopeIntegrityContext(ctx), `scope "`+scopeID+`" is not registered`)
 }
-
 func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -130,11 +118,9 @@ func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 		Kind: basetypes.KindFunction, ScopeID: scopeID,
 		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	})))
-
 	err = s.AddNodeContext(ctx, &basetypes.Node{ID: "unscoped", Kind: basetypes.KindFunction, WorkspaceID: "ws"})
 	require.ErrorContains(t, err, "scope ID is required")
 }
-
 func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -146,7 +132,6 @@ func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		StartLine: 1, StartCol: 1, ScopeID: "other-scope", IsResolved: true,
 	}.ToNodeID()
-
 	err = s.AddNodeContext(ctx, &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",

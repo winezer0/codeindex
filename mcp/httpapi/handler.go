@@ -1,6 +1,5 @@
 // Package httpapi adapts transport-neutral MCP tools to a JSON HTTP API.
 package httpapi
-
 import (
 	"context"
 	"encoding/json"
@@ -8,35 +7,28 @@ import (
 	"io"
 	"net/http"
 	"strings"
-
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	contract "github.com/winezer0/codeindex/tools/contract"
 )
-
 const defaultMaxBodyBytes int64 = 1 << 20
-
 // Option 配置 HTTP API handler 的行为。
 type Option func(*Server)
-
 // Server 是 MCP 工具的 HTTP API transport 适配器。
 type Server struct {
 	registry     *toolapi.Registry
 	maxBodyBytes int64
 }
-
 // Response 是 HTTP API 的统一响应 envelope。
 type Response struct {
 	OK     bool         `json:"ok"`
 	Result any          `json:"result,omitempty"`
 	Error  *ErrorDetail `json:"error,omitempty"`
 }
-
 // ErrorDetail 是 HTTP API 的稳定错误结构。
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
-
 // WithMaxBodyBytes 设置单次请求体最大字节数。
 //
 // 入参：
@@ -53,7 +45,6 @@ func WithMaxBodyBytes(max int64) Option {
 		server.maxBodyBytes = max
 	}
 }
-
 // NewHandler 创建 MCP HTTP API handler。
 //
 // 入参：
@@ -72,7 +63,6 @@ func NewHandler(registry *toolapi.Registry, opts ...Option) http.Handler {
 	}
 	return server
 }
-
 // ServeHTTP 按 HTTP 路由分发 MCP 工具调用。
 //
 // 入参：
@@ -90,7 +80,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleEndpointCall(w, r)
 	}
 }
-
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET")
@@ -98,7 +87,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, Response{OK: true, Result: map[string]string{"state": "ok"}})
 }
-
 func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeMethodNotAllowed(w, "GET")
@@ -106,7 +94,6 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, Response{OK: true, Result: s.registry.List()})
 }
-
 func (s *Server) handleToolCall(w http.ResponseWriter, r *http.Request, name string) {
 	if r.Method != http.MethodPost {
 		writeMethodNotAllowed(w, "POST")
@@ -118,7 +105,6 @@ func (s *Server) handleToolCall(w http.ResponseWriter, r *http.Request, name str
 	}
 	s.callTool(w, r, name)
 }
-
 func (s *Server) handleEndpointCall(w http.ResponseWriter, r *http.Request) {
 	name, ok := endpointToolName(r.URL.Path)
 	if !ok {
@@ -135,7 +121,6 @@ func (s *Server) handleEndpointCall(w http.ResponseWriter, r *http.Request) {
 	}
 	s.callTool(w, r, name)
 }
-
 func (s *Server) callTool(w http.ResponseWriter, r *http.Request, name string) {
 	payload, ok := s.readPayload(w, r)
 	if !ok {
@@ -143,7 +128,6 @@ func (s *Server) callTool(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	s.callRegistry(w, r, name, payload)
 }
-
 func (s *Server) readPayload(w http.ResponseWriter, r *http.Request) (json.RawMessage, bool) {
 	if r.Body == nil {
 		return nil, true
@@ -157,7 +141,6 @@ func (s *Server) readPayload(w http.ResponseWriter, r *http.Request) (json.RawMe
 	}
 	return json.RawMessage(body), true
 }
-
 func (s *Server) callRegistry(w http.ResponseWriter, r *http.Request, name string, payload json.RawMessage) {
 	result, err := s.registry.CallContext(r.Context(), name, payload)
 	if err != nil {
@@ -166,7 +149,6 @@ func (s *Server) callRegistry(w http.ResponseWriter, r *http.Request, name strin
 	}
 	writeJSON(w, http.StatusOK, Response{OK: true, Result: result})
 }
-
 func endpointToolName(path string) (string, bool) {
 	if path == "/v1/status" {
 		return "codeindex_status", true
@@ -180,7 +162,6 @@ func endpointToolName(path string) (string, bool) {
 	}
 	return name, true
 }
-
 func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
 	w.Header().Set("Allow", allow)
 	writeJSON(w, http.StatusMethodNotAllowed, Response{
@@ -191,7 +172,6 @@ func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
 		},
 	})
 }
-
 func writeError(w http.ResponseWriter, err error) {
 	writeJSON(w, statusForError(err), Response{
 		OK: false,
@@ -201,13 +181,11 @@ func writeError(w http.ResponseWriter, err error) {
 		},
 	})
 }
-
 func writeJSON(w http.ResponseWriter, status int, resp Response) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(resp)
 }
-
 func statusForError(err error) int {
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -226,7 +204,6 @@ func statusForError(err error) int {
 		return http.StatusInternalServerError
 	}
 }
-
 func codeForError(err error) string {
 	switch {
 	case errors.Is(err, toolapi.ErrInvalidRequest):
@@ -239,7 +216,6 @@ func codeForError(err error) string {
 		return contract.ErrorCode(err)
 	}
 }
-
 func isMaxBytesError(err error) bool {
 	var maxErr *http.MaxBytesError
 	return errors.As(err, &maxErr)

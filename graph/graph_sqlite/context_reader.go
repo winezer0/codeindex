@@ -1,21 +1,17 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"errors"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.ContextQueryReader = (*Store)(nil)
 var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextReadSessionProvider = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
-
 // GetNodeContext reads one node with a context-aware SQLite query.
 func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -30,7 +26,6 @@ func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node,
 	}
 	return node, nil
 }
-
 // GetNodesByIDsContext reads a node batch with context-aware SQLite queries.
 func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -58,31 +53,26 @@ func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 	}
 	return out, nil
 }
-
 // GetOutEdgesContext reads outgoing edges with a context-aware SQLite query.
 func (s *Store) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return s.queryEdgesContext(ctx, s.stmtOutEdges, nodeID)
 }
-
 // GetInEdgesContext reads incoming edges with a context-aware SQLite query.
 func (s *Store) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return s.queryEdgesContext(ctx, s.stmtInEdges, nodeID)
 }
-
 func (s *Store) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
 	return s.queryEdgesByNodeIDsContext(ctx, ids, "from_id", func(edge *basetypes.Edge) string { return edge.From })
 }
-
 func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
 	return s.queryEdgesByNodeIDsContext(ctx, ids, "to_id", func(edge *basetypes.Edge) string { return edge.To })
 }
-
 // ProjectionInputsContext reads all nodes and edges in one SQLite read
 // transaction. Dispatch projection must not combine two independently timed
 // statements: a concurrent writer could otherwise produce a mixed graph.
@@ -125,7 +115,6 @@ func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node,
 	committed = true
 	return nodes, edges, nil
 }
-
 // AllNodesContext scans all nodes with a context-aware SQLite query.
 func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -152,7 +141,6 @@ func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 	}
 	return out, contextErr(ctx)
 }
-
 // AllEdgesContext scans all edges with a context-aware SQLite query.
 func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -179,12 +167,10 @@ func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	}
 	return out, contextErr(ctx)
 }
-
 // StatsContext returns exact aggregate statistics for the whole database.
 func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
 	return s.StatsQueryContext(ctx, graph_store.NodeQuery{})
 }
-
 // RepoStatsContext returns per-repository statistics using context-aware
 // SQLite statements. Unlike RepoStats, backend errors are returned.
 func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
@@ -242,7 +228,6 @@ func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 	}
 	return out, contextErr(ctx)
 }
-
 func (s *Store) GetNodeByQualNameContext(ctx context.Context, name string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -253,7 +238,6 @@ func (s *Store) GetNodeByQualNameContext(ctx context.Context, name string) (*bas
 	}
 	return rows[0], nil
 }
-
 func (s *Store) GetNodesByQualNamesContext(ctx context.Context, names []string) (map[string]*basetypes.Node, error) {
 	uniq := dedupeNonEmpty(names)
 	if len(uniq) == 0 {
@@ -277,11 +261,9 @@ func (s *Store) GetNodesByQualNamesContext(ctx context.Context, names []string) 
 	}
 	return out, contextErr(ctx)
 }
-
 func (s *Store) FindNodesByNameContext(ctx context.Context, name string) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ?`, name)
 }
-
 func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	if name == "" {
 		return nil, nil
@@ -294,7 +276,6 @@ func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name strin
 	}
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), query, args...)
 }
-
 func (s *Store) FindNodesByNamesContext(ctx context.Context, names []string) (map[string][]*basetypes.Node, error) {
 	uniq := dedupeNonEmpty(names)
 	if len(uniq) == 0 {
@@ -316,19 +297,15 @@ func (s *Store) FindNodesByNamesContext(ctx context.Context, names []string) (ma
 	}
 	return out, contextErr(ctx)
 }
-
 func (s *Store) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE file_path = ?`, path)
 }
-
 func (s *Store) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
 }
-
 func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {
 	return queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 }
-
 func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	// Unresolved IDs are structured values, not a storage-level prefix contract.
 	// Select only targets without a materialized node and let the shared parser
@@ -346,26 +323,22 @@ func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basety
 	}
 	return filtered, nil
 }
-
 func (s *Store) NodeCountContext(ctx context.Context) (int, error) {
 	var count int
 	err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&count)
 	return count, backendErr("node_count", err)
 }
-
 func (s *Store) EdgeCountContext(ctx context.Context) (int, error) {
 	var count int
 	err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM edges`).Scan(&count)
 	return count, backendErr("edge_count", err)
 }
-
 func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err
 	}
 	return int(s.edgeIdentityRevs.Load()), nil
 }
-
 // ProjectionRevisionContext returns the process-lifetime graph projection revision.
 func (s *Store) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {
@@ -373,7 +346,6 @@ func (s *Store) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	}
 	return s.projectionRev.Load(), contextErr(ctx)
 }
-
 func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -382,13 +354,11 @@ func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	// adjacency identity traversal to perform.
 	return nil
 }
-
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {
 	args := stringArgs(ids)
 	query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE id IN (` + placeholders(len(args)) + `)`
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), query, args...)
 }
-
 func queryNodesRowsContext(ctx context.Context, queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, query string, args ...any) ([]*basetypes.Node, error) {
@@ -410,7 +380,6 @@ func queryNodesRowsContext(ctx context.Context, queryer interface {
 	}
 	return out, nil
 }
-
 func queryEdgesRowsContext(ctx context.Context, queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, query string, args ...any) ([]*basetypes.Edge, error) {
@@ -432,7 +401,6 @@ func queryEdgesRowsContext(ctx context.Context, queryer interface {
 	}
 	return out, nil
 }
-
 func (s *Store) queryEdgesByNodeIDsContext(ctx context.Context, ids []string, column string, key func(*basetypes.Edge) string) (map[string][]*basetypes.Edge, error) {
 	uniq := uniqueIDs(ids)
 	if len(uniq) == 0 {
@@ -461,7 +429,6 @@ func (s *Store) queryEdgesByNodeIDsContext(ctx context.Context, ids []string, co
 	}
 	return out, contextErr(ctx)
 }
-
 func (s *Store) queryEdgesContext(ctx context.Context, stmt *sql.Stmt, id string) ([]*basetypes.Edge, error) {
 	rows, err := s.readStmt(ctx, stmt).QueryContext(ctx, id)
 	if err != nil {
@@ -481,7 +448,6 @@ func (s *Store) queryEdgesContext(ctx context.Context, stmt *sql.Stmt, id string
 	}
 	return out, nil
 }
-
 func uniqueIDs(ids []string) []string {
 	seen := make(map[string]struct{}, len(ids))
 	out := make([]string, 0, len(ids))
@@ -497,7 +463,6 @@ func uniqueIDs(ids []string) []string {
 	}
 	return out
 }
-
 func stringArgs(values []string) []any {
 	out := make([]any, len(values))
 	for i, value := range values {
@@ -505,7 +470,6 @@ func stringArgs(values []string) []any {
 	}
 	return out
 }
-
 func placeholders(count int) string {
 	if count == 0 {
 		return ""
@@ -516,14 +480,12 @@ func placeholders(count int) string {
 	}
 	return out
 }
-
 func contextErr(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
 }
-
 func backendErr(op string, err error) error {
 	if err == nil {
 		return nil

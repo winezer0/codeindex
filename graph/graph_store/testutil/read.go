@@ -1,21 +1,17 @@
 // Package testutil contains error-aware graph read helpers for tests.
 package testutil
-
 import (
 	"context"
 	"fmt"
 	"iter"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type TestingT interface {
 	Helper()
 	Fatalf(format string, args ...any)
 }
-
 type nodeReader interface {
 	GetNodeContext(context.Context, string) (*basetypes.Node, error)
 }
@@ -68,12 +64,9 @@ type repoStatsReader interface {
 	RepoStatsContext(context.Context) (map[string]graph_store.GraphStats, error)
 }
 type noTest struct{}
-
 func (noTest) Helper()                           {}
 func (noTest) Fatalf(format string, args ...any) { panic(fmt.Errorf(format, args...)) }
-
 var noT TestingT = noTest{}
-
 func NodeNoT(ctx context.Context, r nodeReader, id string) *basetypes.Node {
 	return Node(noT, ctx, r, id)
 }
@@ -89,7 +82,6 @@ func AllEdgesNoT(ctx context.Context, r allEdgesReader) []*basetypes.Edge {
 func OutEdgesNoT(ctx context.Context, r outEdgesReader, id string) []*basetypes.Edge {
 	return OutEdges(noT, ctx, r, id)
 }
-
 func Node(t TestingT, ctx context.Context, r nodeReader, id string) *basetypes.Node {
 	return read(t, func() (*basetypes.Node, error) { return r.GetNodeContext(ctx, id) })
 }
@@ -231,7 +223,6 @@ func RepoPrefixValues(t TestingT, ctx context.Context, r interface {
 		return out, nil
 	})
 }
-
 func read[T any](t TestingT, fn func() (T, error)) T {
 	t.Helper()
 	value, err := fn()
@@ -240,7 +231,6 @@ func read[T any](t TestingT, fn func() (T, error)) T {
 	}
 	return value
 }
-
 func seqNodes(values []*basetypes.Node) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
 		for _, value := range values {

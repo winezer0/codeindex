@@ -1,17 +1,13 @@
 package dataflow
-
 import (
 	"context"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const DefaultScanBudget = 5000
-
 // Query 配置规则无关的多源到多目标数据流路径查询。
 type Query struct {
 	SourceIDs  []string
@@ -21,7 +17,6 @@ type Query struct {
 	ScanBudget int
 	Confidence graphquery.ConfidenceFilter
 }
-
 // QueryResult 返回路径证据、扫描量和截断状态。
 type QueryResult struct {
 	Paths            []Path `json:"paths,omitempty"`
@@ -30,7 +25,6 @@ type QueryResult struct {
 	Truncated        bool   `json:"truncated"`
 	TruncationReason string `json:"truncation_reason,omitempty"`
 }
-
 type pathSearch struct {
 	engine     *Engine
 	ctx        context.Context
@@ -43,7 +37,6 @@ type pathSearch struct {
 	depthBound bool
 	err        error
 }
-
 // FindPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
 func (e *Engine) FindPathsContext(ctx context.Context, query Query) (QueryResult, error) {
 	if ctx == nil {
@@ -87,7 +80,6 @@ func (e *Engine) FindPathsContext(ctx context.Context, query Query) (QueryResult
 	search.finish()
 	return search.result, nil
 }
-
 func (e *Engine) existingIDs(ctx context.Context, values []string) ([]string, error) {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
@@ -101,7 +93,6 @@ func (e *Engine) existingIDs(ctx context.Context, values []string) ([]string, er
 	}
 	return out, nil
 }
-
 func normalizeQuery(query Query) Query {
 	query.SourceIDs = uniqueSorted(query.SourceIDs)
 	query.TargetIDs = uniqueSorted(query.TargetIDs)
@@ -116,7 +107,6 @@ func normalizeQuery(query Query) Query {
 	}
 	return query
 }
-
 func (s *pathSearch) fromSource(sourceID string) {
 	if sourceID == "" {
 		return
@@ -129,7 +119,6 @@ func (s *pathSearch) fromSource(sourceID string) {
 	visited := map[string]bool{sourceID: true}
 	s.walk(sourceID, 0, []string{sourceID}, nil, visited)
 }
-
 func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeStep, visited map[string]bool) {
 	if s.stop {
 		return
@@ -175,7 +164,6 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		delete(visited, edge.To)
 	}
 }
-
 func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) {
 	edgesResult, err := s.engine.g.GetOutEdgesContext(s.ctx, nodeID)
 	if err != nil {
@@ -199,7 +187,6 @@ func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) 
 		}
 	}
 }
-
 // dataflowConfidenceAllows applies the same Origin/score/state policy as call
 // graph queries. Legacy edges without Origin are classified before filtering.
 func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter graphquery.ConfidenceFilter) bool {
@@ -213,7 +200,6 @@ func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter graphq
 	copy.Origin = origin
 	return graphquery.ConfidenceAllows(&copy, filter)
 }
-
 func (s *pathSearch) scanEdge(edge *basetypes.Edge) bool {
 	if s.result.ScannedEdges >= s.query.ScanBudget {
 		s.result.Truncated = true
@@ -227,7 +213,6 @@ func (s *pathSearch) scanEdge(edge *basetypes.Edge) bool {
 	}
 	return true
 }
-
 func (s *pathSearch) addPath(path Path) {
 	key := pathStableKey(path)
 	if s.seenPaths[key] {
@@ -241,7 +226,6 @@ func (s *pathSearch) addPath(path Path) {
 		s.stop = true
 	}
 }
-
 func (s *pathSearch) finish() {
 	s.result.ScannedNodes = len(s.seenNodes)
 	if !s.result.Truncated && s.depthBound {
@@ -249,7 +233,6 @@ func (s *pathSearch) finish() {
 		s.result.TruncationReason = "max_depth"
 	}
 }
-
 func uniqueSorted(values []string) []string {
 	seen := make(map[string]bool, len(values))
 	out := make([]string, 0, len(values))
@@ -263,7 +246,6 @@ func uniqueSorted(values []string) []string {
 	sort.Strings(out)
 	return out
 }
-
 func stringSet(values []string) map[string]bool {
 	out := make(map[string]bool, len(values))
 	for _, value := range values {
@@ -271,15 +253,12 @@ func stringSet(values []string) map[string]bool {
 	}
 	return out
 }
-
 func appendCopy(values []string, value string) []string {
 	return append(append([]string(nil), values...), value)
 }
-
 func appendStep(values []EdgeStep, value EdgeStep) []EdgeStep {
 	return append(append([]EdgeStep(nil), values...), value)
 }
-
 func pathStableKey(path Path) string {
 	parts := append([]string(nil), path.IDs...)
 	for _, edge := range path.Edges {
@@ -287,7 +266,6 @@ func pathStableKey(path Path) string {
 	}
 	return strings.Join(parts, "\x00")
 }
-
 func edgeStableKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""

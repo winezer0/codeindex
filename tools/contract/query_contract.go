@@ -1,5 +1,4 @@
 package contract
-
 const (
 	// QueryContractVersion is the consumer contract version.
 	QueryContractVersion = "codeindex-query-v2"

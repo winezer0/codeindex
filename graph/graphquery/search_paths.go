@@ -1,19 +1,15 @@
 package graphquery
-
 import (
 	"context"
 	"sort"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type pathState struct {
 	node  string
 	path  Path
 	seen  map[string]struct{}
 	depth int
 }
-
 // enumerateForward returns multiple source-to-target or source-to-leaf paths.
 func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -34,7 +30,6 @@ func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []st
 	}
 	return result
 }
-
 // enumerateReverse returns multiple source-to-sink paths while starting from sinks.
 func (e *QueryEngine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -55,7 +50,6 @@ func (e *QueryEngine) enumerateReverse(ctx context.Context, sinks, sources []str
 	}
 	return result
 }
-
 // enumerateBetween returns multiple paths for every requested source/sink pair.
 func (e *QueryEngine) enumerateBetween(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -78,7 +72,6 @@ func (e *QueryEngine) enumerateBetween(ctx context.Context, starts, targets []st
 	}
 	return result
 }
-
 func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets map[string]struct{}, reverse bool, policy Policy) QueryResult {
 	result := QueryResult{}
 	if root == "" {
@@ -131,14 +124,12 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 	}
 	return result
 }
-
 func (e *QueryEngine) traversalEdges(ctx context.Context, nodeID string, reverse bool, policy Policy) ([]*basetypes.Edge, error) {
 	if reverse {
 		return e.view.IncomingContext(ctx, nodeID, policy)
 	}
 	return e.view.OutgoingContext(ctx, nodeID, policy)
 }
-
 func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool) bool {
 	if len(targets) > 0 {
 		if state.depth == 0 {
@@ -166,7 +157,6 @@ func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState,
 	result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
 	return false
 }
-
 func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 	result.Visited += part.Visited
 	result.Stats = mergeQueryStats(result.Stats, part.Stats)
@@ -196,7 +186,6 @@ func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 	})
 	return result
 }
-
 func cloneStringSet(values map[string]struct{}) map[string]struct{} {
 	clone := make(map[string]struct{}, len(values)+1)
 	for value := range values {

@@ -1,23 +1,18 @@
 package commentstrip
-
 import (
 	"bytes"
 	"strings"
 )
-
 type commentKind uint8
-
 const (
 	lineComment commentKind = iota
 	blockComment
 )
-
 type sourceScanner struct {
 	source []byte
 	syntax commentSyntax
 	opts   Options
 }
-
 func scanSource(source string, syntax commentSyntax, opts Options) string {
 	scanner := sourceScanner{
 		source: []byte(source),
@@ -26,7 +21,6 @@ func scanSource(source string, syntax commentSyntax, opts Options) string {
 	}
 	return string(scanner.scan())
 }
-
 func (s sourceScanner) scan() []byte {
 	out := make([]byte, 0, len(s.source))
 	for i := 0; i < len(s.source); {
@@ -50,7 +44,6 @@ func (s sourceScanner) scan() []byte {
 	}
 	return out
 }
-
 func (s sourceScanner) scanQuoted(start int) (int, bool) {
 	if s.syntax.longBracket {
 		if end, ok := scanLongBracket(s.source, start); ok {
@@ -65,7 +58,6 @@ func (s sourceScanner) scanQuoted(start int) (int, bool) {
 	}
 	return 0, false
 }
-
 func scanQuoted(source []byte, start int, quote string) (int, bool) {
 	multiline := quote == "`" || len(quote) == 3
 	i := start + len(quote)
@@ -84,7 +76,6 @@ func scanQuoted(source []byte, start int, quote string) (int, bool) {
 	}
 	return 0, false
 }
-
 func (s sourceScanner) scanComment(start int) (int, commentKind, bool) {
 	if s.syntax.longBracket && hasToken(s.source, start, "--") {
 		if end, ok := scanLongBracket(s.source, start+2); ok {
@@ -101,7 +92,6 @@ func (s sourceScanner) scanComment(start int) (int, commentKind, bool) {
 	}
 	return 0, lineComment, false
 }
-
 func scanLongBracket(source []byte, start int) (int, bool) {
 	if start < 0 || start >= len(source) || source[start] != '[' {
 		return 0, false
@@ -120,7 +110,6 @@ func scanLongBracket(source []byte, start int) (int, bool) {
 	}
 	return len(source), true
 }
-
 func scanLineComment(source []byte, start int) int {
 	for i := start; i < len(source); i++ {
 		if source[i] == '\n' {
@@ -129,7 +118,6 @@ func scanLineComment(source []byte, start int) int {
 	}
 	return len(source)
 }
-
 func scanBlockComment(source []byte, start int, syntax commentSyntax) int {
 	depth := 1
 	i := start + len(syntax.blockOpen)
@@ -151,7 +139,6 @@ func scanBlockComment(source []byte, start int, syntax commentSyntax) int {
 	}
 	return len(source)
 }
-
 func (s sourceScanner) shouldPreserve(raw []byte, kind commentKind) bool {
 	text := strings.TrimSpace(string(raw))
 	if s.opts.PreserveDocComments && s.isDocComment(text, kind) {
@@ -165,14 +152,12 @@ func (s sourceScanner) shouldPreserve(raw []byte, kind commentKind) bool {
 	}
 	return s.opts.PreserveMarkedComments && containsMarker(text, defaultPreserveKeywords)
 }
-
 func (s sourceScanner) isDocComment(text string, kind commentKind) bool {
 	if kind == lineComment {
 		return s.hasPrefix(text, s.syntax.docLinePrefixes)
 	}
 	return s.hasPrefix(text, s.syntax.docBlockPrefixes)
 }
-
 func (s sourceScanner) hasPrefix(text string, prefixes []string) bool {
 	for _, prefix := range prefixes {
 		if strings.HasPrefix(text, prefix) {
@@ -181,12 +166,10 @@ func (s sourceScanner) hasPrefix(text string, prefixes []string) bool {
 	}
 	return false
 }
-
 var defaultPreserveKeywords = []string{
 	"todo", "fixme", "hack", "note", "bug", "xxx",
 	"nolint", "noqa", "nosec", "eslint-disable", "prettier-ignore",
 }
-
 func containsMarker(text string, custom []string) bool {
 	lower := strings.ToLower(text)
 	for _, marker := range defaultPreserveKeywords {
@@ -201,7 +184,6 @@ func containsMarker(text string, custom []string) bool {
 	}
 	return false
 }
-
 func maskComment(out, raw []byte) []byte {
 	for _, b := range raw {
 		switch b {
@@ -213,7 +195,6 @@ func maskComment(out, raw []byte) []byte {
 	}
 	return out
 }
-
 func hasToken(source []byte, start int, token string) bool {
 	if token == "" || start < 0 || start+len(token) > len(source) {
 		return false

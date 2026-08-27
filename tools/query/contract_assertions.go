@@ -1,7 +1,5 @@
 package query
-
 import toolscontract "github.com/winezer0/codeindex/tools/contract"
-
 var _ toolscontract.QueryService = (*Service)(nil)
 var _ toolscontract.SearchService = (*Service)(nil)
 var _ toolscontract.FileService = (*Service)(nil)

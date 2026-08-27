@@ -1,7 +1,5 @@
 package workspace
-
 import "encoding/json"
-
 // ParsePackageJSONWorkspaces parses a root package.json and extracts workspace
 // member patterns. Supports both the array form "workspaces": ["packages/*"]
 // and Yarn's object form "workspaces": { "packages": ["packages/*"] }.

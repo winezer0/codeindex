@@ -1,12 +1,9 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 func TestAuditNavigationQueries(t *testing.T) {
 	svc := newTestService(t)
 	tests := []struct {
@@ -54,7 +51,6 @@ func TestAuditNavigationQueries(t *testing.T) {
 		t.Run(test.name, test.run)
 	}
 }
-
 func TestSearchResolutionAndPreparationState(t *testing.T) {
 	svc := newTestService(t)
 	hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Limit: 5})
@@ -72,7 +68,6 @@ func TestSearchResolutionAndPreparationState(t *testing.T) {
 		t.Fatalf("preparation = %+v, want queryable graph with unknown freshness", status.Preparation)
 	}
 }
-
 func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 	svc := newTestService(t)
 	auditResult, err := svc.GetAuditContext(context.Background(), toolscontract.AuditContextRequest{Symbol: "Handle", ScanBudget: 1})

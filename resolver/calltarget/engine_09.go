@@ -1,6 +1,5 @@
 // Migrated declarations: callsite_index.go, candidate_meta.go, method_set.go, receiver_matching.go, receiver_scope.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolve_reexports.go, resolver.go, stdlib_receiver.go, synthetic_unresolved.go, type_relations.go, upgrade_weak_origins.go.
 package calltarget
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -12,7 +11,6 @@ import (
 	"strings"
 	"time"
 )
-
 // relationTargetNode resolves a relation endpoint without crossing identity scope.
 func relationTargetNode(ctx *ResolverContext, edge *basetypes.Edge, parent string, child *basetypes.Node) *basetypes.Node {
 	if ctx == nil || edge == nil || child == nil {
@@ -34,7 +32,6 @@ func relationTargetNode(ctx *ResolverContext, edge *basetypes.Edge, parent strin
 	}
 	return match
 }
-
 // annotateCandidateEvidence records weak candidates without changing the edge target.
 func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
 	if e == nil {
@@ -55,7 +52,6 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 	decision.Source = reason
 	return decision.Apply(e).Changed
 }
-
 func uniqueStrictImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
 	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
 	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
@@ -76,7 +72,6 @@ func uniqueStrictImportPathTypeCandidate(candidates []*basetypes.Node, importPat
 	}
 	return nil
 }
-
 func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
 	candidates := typeRelationCandidates(ctx.nodesByName[targetName], e.Kind)
 	if len(candidates) == 0 {
@@ -97,7 +92,6 @@ func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	return false
 }
-
 func concreteCallHasStructuralEvidence(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) bool {
 	if ctx == nil || edge == nil || target == nil || target.Kind != basetypes.KindMethod || target.FilePath == "" {
 		return false
@@ -118,7 +112,6 @@ func concreteCallHasStructuralEvidence(ctx *ResolverContext, edge *basetypes.Edg
 	_, _, ok := receiverCandidateRank(ctx, target, callerType, edge)
 	return ok
 }
-
 // scopedTypePathContains follows only same-scope type relation edges.
 func scopedTypePathContains(ctx *ResolverContext, current, target string, seen map[string]bool) bool {
 	if current == "" || seen[current] {
@@ -138,7 +131,6 @@ func scopedTypePathContains(ctx *ResolverContext, current, target string, seen m
 	}
 	return false
 }
-
 func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) (string, error) {
 	for _, call := range ctx.callsiteCalls(e) {
 		matches, err := r.resolvedCallTargetNameMatches(ctx, call, targetName)
@@ -158,7 +150,6 @@ func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *baset
 	}
 	return "", nil
 }
-
 // sameFileValueCandidate returns the value node candidate in the same file that is closest to the call site.
 func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) *basetypes.Node {
 	var found *basetypes.Node
@@ -178,7 +169,6 @@ func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string
 	}
 	return found
 }
-
 // workspaceCandidate returns candidates in the same workspace and whether the workspace constraint is active.
 func (r *Resolver) workspaceCandidate(request resolution.Request, candidates []*basetypes.Node, excludeCaller bool) (*basetypes.Node, bool) {
 	callerRepo := request.Scope.PackageName
@@ -198,7 +188,6 @@ func (r *Resolver) workspaceCandidate(request resolution.Request, candidates []*
 	})
 	return candidate, true
 }
-
 // localTypedAsType reads the type name from the local variable's typed_as edge.
 func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
 	for _, edge := range ctx.outEdgesByNode[localID] {
@@ -218,7 +207,6 @@ func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string
 	}
 	return ""
 }
-
 // ResolveAllResult resolves UNRS semantic edges and returns invocation-local metrics.
 func (r *Resolver) ResolveAllResult(ctx context.Context) (RunResult, error) {
 	if ctx == nil {
@@ -238,7 +226,6 @@ func (r *Resolver) ResolveAllResult(ctx context.Context) (RunResult, error) {
 	result.Metrics, err = MeasureResolutionMetrics(ctx, r.graph, time.Since(started))
 	return result, err
 }
-
 // ensureResolverNode persists a materialized target before deferred edge
 // reindexes are flushed and exposes it to the current resolver context.
 func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWriter, node *basetypes.Node) error {
@@ -258,7 +245,6 @@ func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWrit
 	ctx.nodeByID[existing.ID] = existing
 	return nil
 }
-
 func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, name string, kind basetypes.NodeKind) {
 	if ctx == nil || edge == nil || name == "" {
 		return
@@ -278,7 +264,6 @@ func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, nam
 	}
 	annotateCandidateMeta(edge, candidates, "synthetic_unresolved_candidates")
 }
-
 // resolveCompositionTargetNode resolves the new EdgeComposes target schema for all consumers.
 func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
 	if ctx == nil || edge == nil {
@@ -297,7 +282,6 @@ func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *b
 	}
 	return methodSetTypeNode(ctx, edge, rawName, ctx.nodeByID[edge.From])
 }
-
 // uniqueWeakReceiverCandidate identifies a legacy unscoped single candidate.
 func uniqueWeakReceiverCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil || receiverType == "" || qualifiedReceiverPackage(receiverType) != "" {
@@ -316,7 +300,6 @@ func uniqueWeakReceiverCandidate(ctx *ResolverContext, candidates []*basetypes.N
 	}
 	return count == 1
 }
-
 func receiverRelationScopeAllows(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false
@@ -335,7 +318,6 @@ func receiverRelationScopeAllows(left, right *basetypes.Node) bool {
 	}
 	return true
 }
-
 // sameRepoCandidate returns the unique candidate in the same repository as the receiving variable.
 func sameRepoCandidate(anchor *basetypes.Node, candidates []*basetypes.Node) *basetypes.Node {
 	repo := pkgName(anchor)
@@ -354,7 +336,6 @@ func sameRepoCandidate(anchor *basetypes.Node, candidates []*basetypes.Node) *ba
 	}
 	return found
 }
-
 func findReExportedCandidate(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol, visited map[string]struct{}) reexportCandidate {
 	if ctx == nil || edge == nil || imported.targetFileID == "" {
 		return reexportCandidate{}
@@ -373,7 +354,6 @@ func findReExportedCandidate(ctx *ResolverContext, edge *basetypes.Edge, importe
 	}
 	return reexportCandidate{}
 }
-
 type callsiteKey struct {
 	file string
 	line int

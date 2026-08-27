@@ -1,10 +1,8 @@
 package graphquery
-
 import (
 	"reflect"
 	"testing"
 )
-
 func TestResolutionStatesContract(t *testing.T) {
 	want := []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
 	if got := ResolutionStates(); !reflect.DeepEqual(got, want) {

@@ -3,7 +3,6 @@
 // go-gitignore): a leading '/' anchors to the root, a trailing '/' restricts to
 // directories, '!' negates, and '**' matches any number of path segments.
 package excludes
-
 // BuiltinPatterns returns an isolated copy of unconditional exclusion patterns.
 // TestPatterns are intentionally opt-in through PolicyOptions.ExcludeTests.
 func BuiltinPatterns() []string {

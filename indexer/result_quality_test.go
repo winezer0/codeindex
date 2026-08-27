@@ -1,12 +1,9 @@
 package indexer
-
 import (
 	"fmt"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestQualitySummaryAggregatesFileStageAndDiagnostics(t *testing.T) {
 	file := basetypes.NewFileQualitySummary("main.php", basetypes.LanguagePHP)
 	file.AddStage(basetypes.StageReport{
@@ -26,7 +23,6 @@ func TestQualitySummaryAggregatesFileStageAndDiagnostics(t *testing.T) {
 		t.Fatalf("diagnostic quality = %+v", summary)
 	}
 }
-
 func TestQualitySummaryBoundsMergedDiagnosticSamples(t *testing.T) {
 	var left, right QualitySummary
 	for i := 0; i < maxQualityDiagnosticSamples; i++ {
@@ -41,7 +37,6 @@ func TestQualitySummaryBoundsMergedDiagnosticSamples(t *testing.T) {
 		t.Fatalf("diagnostic count = %d", left.DiagnosticCounts[basetypes.DiagnosticParseError])
 	}
 }
-
 func qualityFileWithDiagnostic(path string) basetypes.FileQualitySummary {
 	file := basetypes.NewFileQualitySummary(path, basetypes.LanguagePHP)
 	file.AddStage(basetypes.StageReport{

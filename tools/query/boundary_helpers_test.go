@@ -1,13 +1,10 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestQueryBudgetPreservesHighestPriorityTruncation(t *testing.T) {
 	tracker := newQueryBudgetTracker(2)
 	if !tracker.allowNode() || tracker.allowEdges(2) != 0 || !tracker.stats.truncated {
@@ -23,7 +20,6 @@ func TestQueryBudgetPreservesHighestPriorityTruncation(t *testing.T) {
 		t.Fatalf("consumed tracker = %#v", tracker)
 	}
 }
-
 func TestQueryBoundaryHelpers(t *testing.T) {
 	if !sameGraphPath(`dir\a.go`, "dir/a.go") || countEdges([]*basetypes.Edge{nil, {Kind: basetypes.EdgeCalls}, {Kind: basetypes.EdgeReferences}}, basetypes.EdgeCalls) != 1 {
 		t.Fatal("graph path or edge counting mismatch")

@@ -1,12 +1,9 @@
 package graph_memory
-
 import (
 	"iter"
-
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // EdgesWithUnresolvedTarget iterates over all edges whose target is unresolved.
 // Filters edges whose target is a canonical unresolved ID; this is the core method
 // the resolver uses to select pending edges. It also accepts the repository-prefixed
@@ -28,7 +25,6 @@ func (g *Graph) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 		}
 	}
 }
-
 // DrainEdges iterates and yields all edges, releasing the graph's internal edge storage
 // shard by shard. Semantics match DrainNodes; intended for persistence handoff only,
 // not for general queries.
@@ -63,7 +59,6 @@ func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 		}
 	}
 }
-
 // GetOutEdges returns the out-edges of a node.
 func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
 	g.snapshotMu.RLock()
@@ -76,7 +71,6 @@ func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
 	copy(out, src)
 	return out
 }
-
 // GetInEdges returns the in-edges of a node.
 func (g *Graph) getInEdges(nodeID string) []*basetypes.Edge {
 	g.snapshotMu.RLock()
@@ -89,7 +83,6 @@ func (g *Graph) getInEdges(nodeID string) []*basetypes.Edge {
 	copy(out, src)
 	return out
 }
-
 // GetOutEdgesByNodeIDs batch-queries out-edges for multiple nodes, returning a
 // node-ID -> out-edge-list map. The in-memory implementation wraps the single-node
 // query in a loop, with cost equivalent to a hand-written caller loop.
@@ -113,7 +106,6 @@ func (g *Graph) getOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge 
 	}
 	return out
 }
-
 // GetInEdgesByNodeIDs batch-queries in-edges for multiple nodes; the counterpart of
 // GetOutEdgesByNodeIDs. Usage conventions match GetOutEdgesByNodeIDs.
 func (g *Graph) getInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
@@ -132,7 +124,6 @@ func (g *Graph) getInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	}
 	return out
 }
-
 // evictEdgesLocked is the shared edge-removal core used by both EvictFile and EvictRepo.
 // The caller must hold the write lock on all shards.
 //
@@ -146,7 +137,6 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 			g.edgeMutGen.Add(1)
 		}
 	}()
-
 	// Phase 1: remove outgoing edges from every evicted node. Use the
 	// parallel outEdgeKeys slice to look up each entry's insertion-time
 	// edgeKey rather than recomputing keyOf — the latter races with
@@ -168,7 +158,6 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 		delete(s.outEdgeKeys, id)
 		delete(s.outEdgeIdx, id)
 	}
-
 	// Phase 2: remove incoming edges to every evicted node (from
 	// non-evicted sources — same-direction edges were already handled
 	// in phase 1 and counted). Each surviving source's repo is read
@@ -194,10 +183,8 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 		delete(s.inEdgeKeys, id)
 		delete(s.inEdgeIdx, id)
 	}
-
 	return removed
 }
-
 // VerifyEdgeIdentities validates identity consistency for all edges.
 // Iterates all edges and verifies that the source's out-edge and the target's in-edge
 // point to the same *Edge instance with identical identity hashes.

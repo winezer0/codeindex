@@ -1,18 +1,14 @@
 package testdata_indexer_test
-
 import (
 	"fmt"
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride(t *testing.T) {
 	absRoot := easyFixturePath("php")
 	edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)
-
 	require.False(t, hasPHPRunTarget(edges, "InterfaceImpl"),
 		"FuncCall.php:11 must not resolve new VulnChild()->run() to InterfaceImpl.run; calls at site: %s",
 		phpFuncCallDump(edges))
@@ -20,7 +16,6 @@ func TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride(t *testing.T) {
 		"FuncCall.php:11 should resolve new VulnChild()->run() to VulnChild.run; calls at site: %s",
 		phpFuncCallDump(edges))
 }
-
 func hasPHPRunTarget(edges []*basetypes.Edge, typeName string) bool {
 	for _, edge := range edges {
 		if !sameEdgeLocation(edge, "FuncCall.php", 11) || edge.Kind != basetypes.EdgeCalls {
@@ -33,7 +28,6 @@ func hasPHPRunTarget(edges []*basetypes.Edge, typeName string) bool {
 	}
 	return false
 }
-
 func phpFuncCallDump(edges []*basetypes.Edge) string {
 	var out []string
 	for _, edge := range edges {

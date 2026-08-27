@@ -1,17 +1,13 @@
 package graph_sqlite_test
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "attributes.sqlite")
@@ -44,7 +40,6 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-
 	store, err = graph_sqlite.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +54,6 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 		t.Fatalf("reopened edge attributes = %#v", got)
 	}
 }
-
 func TestAddEdgePromotesViaFromDuplicate(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "duplicate-via.sqlite")
@@ -68,20 +62,17 @@ func TestAddEdgePromotesViaFromDuplicate(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}); err != nil {
 		t.Fatal(err)
 	}
-
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 1 || got.Vias[0] != basetypes.ViaGRPCStub {
 		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
 	}
 }
-
 func TestImportAliasIsPersistedAndPartOfIdentity(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "alias.sqlite"))
@@ -89,7 +80,6 @@ func TestImportAliasIsPersistedAndPartOfIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	first := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "alpha"}
 	second := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "beta"}
 	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
@@ -107,7 +97,6 @@ func TestImportAliasIsPersistedAndPartOfIdentity(t *testing.T) {
 		t.Fatalf("persisted aliases = %#v", seen)
 	}
 }
-
 func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "conflicting-via.sqlite")
@@ -116,20 +105,17 @@ func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}); err != nil {
 		t.Fatal(err)
 	}
-
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 2 || got.Vias[0] != basetypes.ViaGRPCStub || got.Vias[1] != basetypes.ViaTemporalStub {
 		t.Fatalf("conflicting Vias = %#v", got.Vias)
 	}
 }
-
 func TestAddEdgeUpdatesIncomingViaAfterConflict(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "incoming-via.sqlite"))
@@ -137,7 +123,6 @@ func TestAddEdgeUpdatesIncomingViaAfterConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +138,6 @@ func TestAddEdgeUpdatesIncomingViaAfterConflict(t *testing.T) {
 		t.Fatalf("persisted Vias after conflict = %#v", got.Vias)
 	}
 }
-
 func TestAddBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "batch-via.sqlite"))
@@ -161,7 +145,6 @@ func TestAddBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	first := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}
 	second := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
@@ -172,7 +155,6 @@ func TestAddBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 		t.Fatalf("batch persisted Vias = %#v", got.Vias)
 	}
 }
-
 func TestReindexEdgeUsesStoredViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "reindex-via.sqlite"))
@@ -180,7 +162,6 @@ func TestReindexEdgeUsesStoredViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	old := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1, Vias: []string{basetypes.ViaGRPCStub}}
 	conflict := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	incoming := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}
@@ -195,7 +176,6 @@ func TestReindexEdgeUsesStoredViaConflictPolicy(t *testing.T) {
 		t.Fatalf("reindexed edges = %#v", got)
 	}
 }
-
 func TestReindexEdgesUsesStoredViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "reindex-batch-via.sqlite"))
@@ -203,7 +183,6 @@ func TestReindexEdgesUsesStoredViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	old := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1, Vias: []string{basetypes.ViaGRPCStub}}
 	conflict := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	incoming := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}
@@ -215,7 +194,6 @@ func TestReindexEdgesUsesStoredViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
 func TestReindexEdgesAllowsAtomicTargetSwap(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "reindex-swap.sqlite"))
@@ -223,7 +201,6 @@ func TestReindexEdgesAllowsAtomicTargetSwap(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	first := &basetypes.Edge{From: "caller", To: "first", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1}
 	second := &basetypes.Edge{From: "caller", To: "second", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1}
 	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
@@ -252,7 +229,6 @@ func TestReindexEdgesAllowsAtomicTargetSwap(t *testing.T) {
 		t.Fatalf("swapped targets = %#v", seen)
 	}
 }
-
 func TestShadowBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "shadow-via.sqlite"))
@@ -260,7 +236,6 @@ func TestShadowBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	first := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}
 	second := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	if err := store.BeginShadowLoadContext(ctx); err != nil {

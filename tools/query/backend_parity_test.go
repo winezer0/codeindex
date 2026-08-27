@@ -1,23 +1,19 @@
 package query
-
 import (
 	"context"
 	"path/filepath"
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type parityServices struct {
 	memory *Service
 	sqlite *Service
 }
-
 func TestMemorySQLiteQueryParity(t *testing.T) {
 	services := newParityServices(t)
 	tests := []struct {
@@ -95,11 +91,9 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		})
 	}
 }
-
 func boolPointer(value bool) *bool {
 	return &value
 }
-
 func parityID(id string) string {
 	for _, node := range testNodes() {
 		if node.ID != id {
@@ -117,7 +111,6 @@ func parityID(id string) string {
 	}
 	return id
 }
-
 func newParityServices(t *testing.T) parityServices {
 	t.Helper()
 	nodes := parityNodes()
@@ -142,11 +135,9 @@ func newParityServices(t *testing.T) parityServices {
 	}
 	return parityServices{memory: memoryService, sqlite: sqliteService}
 }
-
 func parityNodes() []*basetypes.Node {
 	return testNodes()
 }
-
 func parityEdges() []*basetypes.Edge {
 	edges := testEdges()
 	edges[len(edges)-1].Vias = []string{basetypes.ViaGRPCStub}

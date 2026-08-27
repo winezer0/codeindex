@@ -1,13 +1,10 @@
 package indexer
-
 import (
 	"testing"
 	"time"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestPhase1ProfileReset(t *testing.T) {
 	profile := phase1Profile{}
 	profile.add(fileTiming{
@@ -22,7 +19,6 @@ func TestPhase1ProfileReset(t *testing.T) {
 			Stages: []basetypes.StageTiming{{ID: basetypes.StageParse, Elapsed: time.Millisecond}},
 		},
 	})
-
 	profile.reset()
 	profile.mu.Lock()
 	defer profile.mu.Unlock()

@@ -1,9 +1,7 @@
 package review
-
 // Go idiomatic / correctness review detectors. Severity error|warning;
 // Category CategoryReview. The N+1 and check-then-act rules are emitted
 // optimistically and refined by the graph-grounding post-pass.
-
 func registerGoReviewRules(registry *Registry) {
 	registerSAST(registry,
 		// --- NPE: single-result type assertion that panics on the
@@ -22,7 +20,6 @@ func registerGoReviewRules(registry *Registry) {
                           right: (expression_list (type_assertion_expression) @assert)) @match)`,
 			},
 		},
-
 		// --- Logic error: an inverted error check that returns the
 		// (nil) error it just confirmed is nil. Almost always a
 		// flipped `!=` / `==`.
@@ -46,7 +43,6 @@ func registerGoReviewRules(registry *Registry) {
                         (#match? @errvar "(?i)err"))`,
 			},
 		},
-
 		// --- Check-then-act (TOCTOU / thread-safety): a map presence
 		// check immediately followed by a write to the same map under
 		// the !ok branch. Emitted optimistically; the grounding
@@ -70,7 +66,6 @@ func registerGoReviewRules(registry *Registry) {
                         (#eq? @check @act))`,
 			},
 		},
-
 		// --- N+1: a query-shaped call inside a for-loop body. Emitted
 		// optimistically; the grounding post-pass drops it when the
 		// enclosing symbol provably contains no loop (loop_depth==0).

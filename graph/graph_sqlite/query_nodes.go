@@ -1,13 +1,10 @@
 package graph_sqlite
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // QueryNodesContext pushes structured node filtering, pagination, and
 // cancellation into SQLite.
 func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
@@ -30,7 +27,6 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	}
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
 }
-
 func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	parts := []string{"1=1"}
 	args := make([]any, 0)
@@ -56,7 +52,6 @@ func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	}
 	return strings.Join(parts, " AND "), args
 }
-
 func appendStringInFilter(parts *[]string, args *[]any, column string, values []string) {
 	if len(values) == 0 {
 		return

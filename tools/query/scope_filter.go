@@ -1,21 +1,17 @@
 package query
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func requestScopeFilter(workspaceID, repoPrefix, projectID, scopeID, packageName, language string) toolscontract.ScopeFilter {
 	return toolscontract.ScopeFilter{
 		WorkspaceID: workspaceID, RepoPrefix: repoPrefix,
 		ProjectID: projectID, ScopeID: scopeID, Package: packageName, Language: language,
 	}
 }
-
 func nodeMatchesScopeFilter(node *basetypes.Node, filter toolscontract.ScopeFilter) bool {
 	if node == nil {
 		return false
@@ -27,7 +23,6 @@ func nodeMatchesScopeFilter(node *basetypes.Node, filter toolscontract.ScopeFilt
 		(filter.Package == "" || node.PkgName == filter.Package) &&
 		(filter.Language == "" || node.Language == filter.Language)
 }
-
 func filterNodesByScope(nodes []*basetypes.Node, filter toolscontract.ScopeFilter) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, node := range nodes {
@@ -37,11 +32,9 @@ func filterNodesByScope(nodes []*basetypes.Node, filter toolscontract.ScopeFilte
 	}
 	return out
 }
-
 func scopeFilterEmpty(filter toolscontract.ScopeFilter) bool {
 	return filter == (toolscontract.ScopeFilter{})
 }
-
 func edgeMatchesScopeFilter(ctx context.Context, store graph_store.ContextReader, edge *basetypes.Edge, filter toolscontract.ScopeFilter) (bool, error) {
 	if edge == nil {
 		return false, nil
@@ -59,7 +52,6 @@ func edgeMatchesScopeFilter(ctx context.Context, store graph_store.ContextReader
 	}
 	return nodeMatchesScopeFilter(from, filter) && nodeMatchesScopeFilter(to, filter), nil
 }
-
 func filterEdgesByScope(ctx context.Context, store graph_store.ContextReader, edges []*basetypes.Edge, filter toolscontract.ScopeFilter) ([]*basetypes.Edge, error) {
 	if scopeFilterEmpty(filter) {
 		return edges, nil
@@ -76,7 +68,6 @@ func filterEdgesByScope(ctx context.Context, store graph_store.ContextReader, ed
 	}
 	return out, nil
 }
-
 func nodeIDsMatchScope(ctx context.Context, store graph_store.ContextReader, ids []string, filter toolscontract.ScopeFilter) (bool, error) {
 	if scopeFilterEmpty(filter) {
 		return true, nil
@@ -92,7 +83,6 @@ func nodeIDsMatchScope(ctx context.Context, store graph_store.ContextReader, ids
 	}
 	return true, nil
 }
-
 func readScopedNodes(ctx context.Context, store graph_store.ContextReader, kinds []basetypes.NodeKind, filter toolscontract.ScopeFilter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node
 	if reader, ok := store.(graph_store.ContextNodeQueryReader); ok {
@@ -133,7 +123,6 @@ func readScopedNodes(ctx context.Context, store graph_store.ContextReader, kinds
 	sortNodes(nodes)
 	return nodes, nil
 }
-
 func readScopedTextNodes(ctx context.Context, store graph_store.ContextReader, text string, filter toolscontract.ScopeFilter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node
 	if reader, ok := store.(graph_store.ContextNodeQueryReader); ok {
@@ -172,7 +161,6 @@ func readScopedTextNodes(ctx context.Context, store graph_store.ContextReader, t
 	sortNodes(filtered)
 	return filtered, nil
 }
-
 func optionalFilter(value string) []string {
 	if value == "" {
 		return nil

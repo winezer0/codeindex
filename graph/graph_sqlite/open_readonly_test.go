@@ -1,18 +1,14 @@
 package graph_sqlite
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	graph_store "github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "codeindex.sqlite")
 	writer, err := Open(path)
@@ -42,7 +38,6 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-
 	reader, err := OpenReadOnly(filepath.ToSlash(path))
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +47,6 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }
-
 func TestOpenReadOnlyRequiresCurrentSearchIndex(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "codeindex.sqlite")
 	writer, err := Open(path)

@@ -1,16 +1,13 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ReindexFilesContext stages the changed files and their exact dependents in
 // an isolated graph, runs enrichment and resolution there, and publishes the
 // completed repository snapshot atomically. A parse or resolver failure leaves
@@ -74,7 +71,6 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
-
 	walked, err := idx.walkRepoContext(ctx, absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
@@ -109,7 +105,6 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.Resolution = resolution
 	return result, nil
 }
-
 func (idx *Indexer) cloneIncrementalGraph(ctx context.Context) (*graph_memory.Graph, error) {
 	if source, ok := idx.graph.(*graph_memory.Graph); ok {
 		return source.CloneContext(ctx)
@@ -183,7 +178,6 @@ func (idx *Indexer) cloneIncrementalGraph(ctx context.Context) (*graph_memory.Gr
 	}
 	return stage, nil
 }
-
 func (idx *Indexer) stagingIndexer(stage *graph_memory.Graph) *Indexer {
 	stageResolver := resolver.New(stage)
 	stageResolver.SetWorkspaceMembership(idx.workspaceFn)
@@ -205,7 +199,6 @@ func (idx *Indexer) stagingIndexer(stage *graph_memory.Graph) *Indexer {
 		importNames: idx.importNames,
 	}
 }
-
 func (idx *Indexer) publishIncrementalGraph(ctx context.Context, stage *graph_memory.Graph, files []walkedFile, sidecars graph_store.SidecarSnapshot) error {
 	if target, ok := idx.graph.(*graph_memory.Graph); ok {
 		return target.ReplaceFromContext(ctx, stage)

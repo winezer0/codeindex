@@ -1,23 +1,19 @@
 package testdata_indexer_test
-
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
 )
-
 type businessChainSuite struct {
 	Version int                 `yaml:"version"`
 	Cases   []businessChainCase `yaml:"cases"`
 }
-
 type businessChainCase struct {
 	Name      string              `yaml:"name"`
 	Language  string              `yaml:"language"`
@@ -26,7 +22,6 @@ type businessChainCase struct {
 	Edges     []businessChainEdge `yaml:"edges"`
 	Forbidden []businessChainEdge `yaml:"forbidden"`
 }
-
 type businessCaseMetrics struct {
 	Confirmed     int `yaml:"confirmed"`
 	Candidate     int `yaml:"candidate"`
@@ -35,18 +30,15 @@ type businessCaseMetrics struct {
 	Missing       int `yaml:"missing"`
 	ForbiddenHits int `yaml:"forbidden_hits"`
 }
-
 type businessChainEdge struct {
 	From businessNodeSelector `yaml:"from"`
 	To   businessNodeSelector `yaml:"to"`
 }
-
 type businessNodeSelector struct {
 	File     string `yaml:"file" json:"file"`
 	Name     string `yaml:"name" json:"name"`
 	TypeName string `yaml:"type_name" json:"type_name,omitempty"`
 }
-
 type businessEdgeResult struct {
 	From          businessNodeSelector `json:"from"`
 	To            businessNodeSelector `json:"to"`
@@ -54,7 +46,6 @@ type businessEdgeResult struct {
 	ActualTargets []string             `json:"actual_targets,omitempty"`
 	Forbidden     bool                 `json:"forbidden,omitempty"`
 }
-
 type businessCaseResult struct {
 	Name          string                     `json:"name"`
 	Language      string                     `json:"language"`
@@ -68,7 +59,6 @@ type businessCaseResult struct {
 	Resolution    resolver.ResolutionMetrics `json:"resolution"`
 	Edges         []businessEdgeResult       `json:"edges"`
 }
-
 func TestIndexer_BusinessChainEvaluation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real business-chain evaluation in short mode")
@@ -93,7 +83,6 @@ func TestIndexer_BusinessChainEvaluation(t *testing.T) {
 	}
 	writeBusinessChainReport(t, codeindexRoot, results)
 }
-
 func loadBusinessChainSuite(t *testing.T, path string) businessChainSuite {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -104,7 +93,6 @@ func loadBusinessChainSuite(t *testing.T, path string) businessChainSuite {
 	require.NotEmpty(t, suite.Cases)
 	return suite
 }
-
 func evaluateBusinessCase(t *testing.T, testCase businessChainCase, nodes []*basetypes.Node, edges []*basetypes.Edge) businessCaseResult {
 	t.Helper()
 	result := businessCaseResult{Name: testCase.Name, Language: testCase.Language, Fixture: testCase.Fixture}
@@ -156,14 +144,12 @@ func evaluateBusinessCase(t *testing.T, testCase businessChainCase, nodes []*bas
 	}
 	return result
 }
-
 func (result businessCaseResult) metrics() businessCaseMetrics {
 	return businessCaseMetrics{
 		Confirmed: result.Confirmed, Candidate: result.Candidate, Unresolved: result.Unresolved,
 		Wrong: result.Wrong, Missing: result.Missing, ForbiddenHits: result.ForbiddenHits,
 	}
 }
-
 func findBusinessNode(nodes []*basetypes.Node, selector businessNodeSelector) *basetypes.Node {
 	var match *basetypes.Node
 	for _, node := range nodes {
@@ -179,7 +165,6 @@ func findBusinessNode(nodes []*basetypes.Node, selector businessNodeSelector) *b
 	}
 	return match
 }
-
 func classifyBusinessEdge(from, to *basetypes.Node, edges []*basetypes.Edge, byID map[string]*basetypes.Node) businessEdgeResult {
 	result := businessEdgeResult{Status: "missing"}
 	var unresolved bool
@@ -220,7 +205,6 @@ func classifyBusinessEdge(from, to *basetypes.Node, edges []*basetypes.Edge, byI
 	}
 	return result
 }
-
 func businessCandidateIDs(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
@@ -228,7 +212,6 @@ func businessCandidateIDs(edge *basetypes.Edge) []string {
 	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
 	return ids
 }
-
 func describeBusinessNode(node *basetypes.Node) string {
 	if node == nil {
 		return "unknown"
@@ -236,7 +219,6 @@ func describeBusinessNode(node *basetypes.Node) string {
 	parts := []string{filepath.Base(node.FilePath), node.TypeName, node.Name}
 	return strings.Join(parts, ":")
 }
-
 func writeBusinessChainReport(t *testing.T, codeindexRoot string, results []businessCaseResult) {
 	t.Helper()
 	raw, err := json.MarshalIndent(results, "", "  ")

@@ -1,9 +1,7 @@
 package sast
-
 import (
 	"github.com/winezer0/parser/prequery"
 )
-
 // Bandit-parity Python SAST ruleset. Patterns target the tree-sitter
 // Python grammar; capture names follow the convention
 //
@@ -11,10 +9,8 @@ import (
 // Rules are grouped by vulnerability family so adding a rule to a
 // family (new pickle helper, another deserialiser) is a one-line
 // change.
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonInjection(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -64,10 +60,8 @@ func registerPythonInjection(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonDeserialisation(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -122,11 +116,9 @@ func registerPythonDeserialisation(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 3. Subprocess / shell  (CWE-78)
 // ---------------------------------------------------------------------------
-
 func registerPythonSubprocess(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -220,10 +212,8 @@ func registerPythonSubprocess(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonCryptoWeakHash(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -270,10 +260,8 @@ func registerPythonCryptoWeakHash(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonCryptoWeakCipher(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -305,10 +293,8 @@ func registerPythonCryptoWeakCipher(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonCryptoModeECB(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -326,10 +312,8 @@ func registerPythonCryptoModeECB(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonNetwork(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -414,11 +398,9 @@ func registerPythonNetwork(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 8. SSL / TLS  (CWE-295, CWE-326)
 // ---------------------------------------------------------------------------
-
 func registerPythonSSLTLS(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -473,10 +455,8 @@ func registerPythonSSLTLS(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonXML(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -567,11 +547,9 @@ func registerPythonXML(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 10. Django  (CWE-79 / CWE-89 / CWE-489 / CWE-352)
 // ---------------------------------------------------------------------------
-
 func registerPythonDjango(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -645,11 +623,9 @@ func registerPythonDjango(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 11. Flask  (CWE-489 / CWE-79)
 // ---------------------------------------------------------------------------
-
 func registerPythonFlask(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -704,11 +680,9 @@ func registerPythonFlask(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 12. Jinja2  (CWE-79)
 // ---------------------------------------------------------------------------
-
 func registerPythonJinja(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -738,10 +712,8 @@ func registerPythonJinja(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonSQLi(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -800,11 +772,9 @@ func registerPythonSQLi(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 14. Hardcoded credentials  (CWE-798)
 // ---------------------------------------------------------------------------
-
 func registerPythonHardcoded(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -848,7 +818,6 @@ func registerPythonHardcoded(registry *Registry) {
 		},
 	)
 }
-
 // secretLiteralLooksReal drops obvious placeholder strings so the
 // credential detectors don't spam every example / test fixture.
 // Shared by py-hardcoded-credential-* and py-django-secret-key-*.
@@ -869,11 +838,9 @@ func secretLiteralLooksReal(qr prequery.QueryResult, _ []byte) bool {
 	}
 	return true
 }
-
 // ---------------------------------------------------------------------------
 // 15. Insecure random  (CWE-330)
 // ---------------------------------------------------------------------------
-
 func registerPythonRandom(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -902,10 +869,8 @@ func registerPythonRandom(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonFilesystem(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -947,10 +912,8 @@ func registerPythonFilesystem(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonArchive(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -988,11 +951,9 @@ func registerPythonArchive(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 18. Insecure imports of removed / weak modules
 // ---------------------------------------------------------------------------
-
 func registerPythonImports(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -1019,11 +980,9 @@ func registerPythonImports(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 19. Logging  (CWE-117, CWE-94)
 // ---------------------------------------------------------------------------
-
 func registerPythonLogging(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -1039,11 +998,9 @@ func registerPythonLogging(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 20. requests / urllib  (CWE-295, CWE-918, CWE-22)
 // ---------------------------------------------------------------------------
-
 func registerPythonRequests(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -1090,11 +1047,9 @@ func registerPythonRequests(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // 21. Paramiko / SSH
 // ---------------------------------------------------------------------------
-
 func registerPythonParamiko(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -1109,10 +1064,8 @@ func registerPythonParamiko(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-
 func registerPythonExceptionHandling(registry *Registry) {
 	registerSAST(registry,
 		ruleSpec{
@@ -1128,12 +1081,10 @@ func registerPythonExceptionHandling(registry *Registry) {
 		},
 	)
 }
-
 // ---------------------------------------------------------------------------
 // strings.ToLower / strings.Contains so the rule files don't repeat
 // the import.
 // ---------------------------------------------------------------------------
-
 func trimQuotes(s string) string {
 	if len(s) >= 2 {
 		first, last := s[0], s[len(s)-1]
@@ -1143,7 +1094,6 @@ func trimQuotes(s string) string {
 	}
 	return s
 }
-
 func lower(s string) string {
 	out := make([]byte, len(s))
 	for i := 0; i < len(s); i++ {
@@ -1155,7 +1105,6 @@ func lower(s string) string {
 	}
 	return string(out)
 }
-
 func containsStr(haystack, needle string) bool {
 	if len(needle) == 0 {
 		return true

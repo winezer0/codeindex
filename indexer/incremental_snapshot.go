@@ -1,17 +1,14 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"os"
 	"path/filepath"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact, stage *graph_memory.Graph, affected []string) ([]graph_store.RefFact, error) {
 	if len(facts) == 0 {
 		return nil, nil
@@ -50,14 +47,12 @@ func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact,
 	}
 	return result, nil
 }
-
 func isResolvedRefTarget(targetID string) bool {
 	if targetID == "" {
 		return false
 	}
 	return basetypes.ParseToNode(targetID).IsResolved
 }
-
 func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, current, original graph_store.SidecarSnapshot, changed []string) (graph_store.SidecarSnapshot, error) {
 	nodes, err := stage.AllNodesContext(ctx)
 	if err != nil {
@@ -120,7 +115,6 @@ func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, cu
 		Blame:          append(preserved.Blame, current.Blame...),
 	}, nil
 }
-
 func existingIncrementalFiles(root string, files []string) ([]string, error) {
 	result := make([]string, 0, len(files))
 	for _, file := range files {
@@ -135,7 +129,6 @@ func existingIncrementalFiles(root string, files []string) ([]string, error) {
 	}
 	return result, nil
 }
-
 func repositorySidecarSnapshot(ctx context.Context, stage *graph_memory.Graph, snapshot graph_store.SidecarSnapshot, workspaceID, repoPrefix string) (graph_store.SidecarSnapshot, error) {
 	result := graph_store.SidecarSnapshot{}
 	scopes, err := stage.ListScopesContext(ctx, scope.ScopeFilter{WorkspaceID: workspaceID, RepoPrefix: repoPrefix})

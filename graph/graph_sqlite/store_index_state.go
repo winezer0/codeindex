@@ -1,16 +1,12 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 var _ graph_store.RepoIndexStateInvalidator = (*Store)(nil)
-
 // SetRepoIndexStateContext upserts freshness metadata for one project scope.
 func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.RepoIndexState) error {
 	if err := contextErr(ctx); err != nil {
@@ -38,7 +34,6 @@ func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.Rep
 	}
 	return backendErr("repo_index_state_commit", tx.Commit())
 }
-
 // InvalidateRepoIndexStateContext removes the freshness record after a
 // partial file mutation. It prevents a stale full-index fingerprint from
 // being mistaken for the current graph.
@@ -54,7 +49,6 @@ func (s *Store) InvalidateRepoIndexStateContext(ctx context.Context, scopeID str
 	_, err := s.db.ExecContext(ctx, `DELETE FROM repo_index_state WHERE scope_id = ?`, scopeID)
 	return backendErr("repo_index_state_invalidate", err)
 }
-
 func setRepoIndexStateTxContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, st graph_store.RepoIndexState) error {
@@ -70,7 +64,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
-
 func setRepoIndexStateTx(exec interface {
 	Exec(query string, args ...any) (sql.Result, error)
 }, st graph_store.RepoIndexState) error {
@@ -86,7 +79,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
-
 // GetRepoIndexStateContext returns the recorded freshness provenance for a scope.
 // The bool is false when no row exists yet.
 func (s *Store) GetRepoIndexStateContext(ctx context.Context, scopeID string) (graph_store.RepoIndexState, bool, error) {

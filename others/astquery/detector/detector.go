@@ -1,15 +1,12 @@
 // Package detector defines immutable query detectors and their registry.
 package detector
-
 import (
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
-
 	"github.com/winezer0/parser/prequery"
 )
-
 const (
 	CategorySAST        = "sast"
 	CategoryHygiene     = "hygiene"
@@ -18,7 +15,6 @@ const (
 	CategoryReview      = "review"
 	CategoryDomain      = "domain"
 )
-
 // Detector is a named AST rule with language-specific tree-sitter queries.
 type Detector struct {
 	Name         string
@@ -33,7 +29,6 @@ type Detector struct {
 	ExcludeTests bool
 	PostFilter   func(prequery.QueryResult, []byte) bool
 }
-
 // RuleSpec is the compact definition used by built-in rule packs.
 type RuleSpec struct {
 	Name         string
@@ -48,7 +43,6 @@ type RuleSpec struct {
 	PostFilter   func(prequery.QueryResult, []byte) bool
 	ExcludeTests *bool
 }
-
 // ToDetector converts a rule definition to a normalized detector.
 func (s RuleSpec) ToDetector() *Detector {
 	excludeTests := true
@@ -77,21 +71,17 @@ func (s RuleSpec) ToDetector() *Detector {
 		PostFilter:   s.PostFilter,
 	}
 }
-
 // Registry stores detectors by stable name.
 type Registry struct {
 	mu        sync.RWMutex
 	detectors map[string]*Detector
 }
-
 // NewRegistry creates an empty detector registry.
 func NewRegistry() *Registry {
 	return &Registry{detectors: make(map[string]*Detector)}
 }
-
 // DefaultRegistry is the registry used by the bundled rule pack and query engine.
 var DefaultRegistry = NewRegistry()
-
 // Register adds a detector and rejects duplicate names.
 func (r *Registry) Register(d *Detector) error {
 	if r == nil {
@@ -112,14 +102,12 @@ func (r *Registry) Register(d *Detector) error {
 	r.detectors[copy.Name] = &copy
 	return nil
 }
-
 // MustRegister adds a detector and panics when the definition is invalid.
 func (r *Registry) MustRegister(d *Detector) {
 	if err := r.Register(d); err != nil {
 		panic(err)
 	}
 }
-
 // Lookup returns an isolated detector snapshot by name.
 func (r *Registry) Lookup(name string) *Detector {
 	if r == nil {
@@ -134,7 +122,6 @@ func (r *Registry) Lookup(name string) *Detector {
 	copy := normalize(*d)
 	return &copy
 }
-
 // List returns registered detector names in stable order.
 func (r *Registry) List() []string {
 	if r == nil {
@@ -149,7 +136,6 @@ func (r *Registry) List() []string {
 	sort.Strings(names)
 	return names
 }
-
 // Describe returns read-only metadata for all registered detectors.
 func (r *Registry) Describe() []DetectorInfo {
 	if r == nil {
@@ -174,7 +160,6 @@ func (r *Registry) Describe() []DetectorInfo {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
-
 // ByCategory returns detector snapshots matching any requested category.
 func (r *Registry) ByCategory(categories ...string) []*Detector {
 	wanted := make(map[string]struct{}, len(categories))
@@ -201,24 +186,18 @@ func (r *Registry) ByCategory(categories ...string) []*Detector {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
-
 // RegisterDetector registers a bundled detector in the default registry.
 func RegisterDetector(d *Detector) { DefaultRegistry.MustRegister(d) }
-
 // ListDetectors lists detectors in the default registry.
 func ListDetectors() []string { return DefaultRegistry.List() }
-
 // DescribeDetectors describes detectors in the default registry.
 func DescribeDetectors() []DetectorInfo { return DefaultRegistry.Describe() }
-
 // DetectorsByCategory filters detectors in the default registry.
 func DetectorsByCategory(categories ...string) []*Detector {
 	return DefaultRegistry.ByCategory(categories...)
 }
-
 // LookupDetector returns a detector snapshot from the default registry.
 func LookupDetector(name string) *Detector { return DefaultRegistry.Lookup(name) }
-
 // DetectorInfo is the serializable detector metadata projection.
 type DetectorInfo struct {
 	Name        string   `json:"name"`
@@ -231,7 +210,6 @@ type DetectorInfo struct {
 	References  []string `json:"references,omitempty"`
 	Languages   []string `json:"languages"`
 }
-
 func normalize(d Detector) Detector {
 	d.Name = strings.TrimSpace(d.Name)
 	if d.Severity == "" {
@@ -242,7 +220,6 @@ func normalize(d Detector) Detector {
 	d.Languages = cloneQueries(d.Languages)
 	return d
 }
-
 func cloneQueries(queries map[string]string) map[string]string {
 	if len(queries) == 0 {
 		return nil

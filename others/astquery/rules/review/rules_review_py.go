@@ -1,10 +1,8 @@
 package review
-
 // Python idiomatic / correctness review detectors. Severity
 // error|warning; Category CategoryReview. The N+1 and check-then-act
 // rules are emitted optimistically and refined by the graph-grounding
 // post-pass.
-
 func registerPyReviewRules(registry *Registry) {
 	registerSAST(registry,
 		// --- NPE-class footgun: a mutable default argument. The list /
@@ -21,7 +19,6 @@ func registerPyReviewRules(registry *Registry) {
 				"python": `((default_parameter value: [(list) (dictionary) (set)] @default) @match)`,
 			},
 		},
-
 		// --- Logic error: a comparison of an identifier with itself,
 		// which is constant (always True for ==, always False for !=).
 		// Almost always a typo for a different operand.
@@ -39,7 +36,6 @@ func registerPyReviewRules(registry *Registry) {
                             (#eq? @lhs @rhs))`,
 			},
 		},
-
 		// --- Check-then-act (TOCTOU / thread-safety): a `not in`
 		// membership check on a dict immediately followed by a write to
 		// the same dict. Emitted optimistically; the grounding
@@ -64,7 +60,6 @@ func registerPyReviewRules(registry *Registry) {
                             (#eq? @coll @target))`,
 			},
 		},
-
 		// --- N+1: a query-shaped call inside a for-loop body. Emitted
 		// optimistically; the grounding post-pass drops it when the
 		// enclosing symbol provably contains no loop (loop_depth==0).

@@ -1,16 +1,12 @@
 package cfg
-
 import (
 	"strings"
-
 	sitter "github.com/winezer0/parser/tsitter"
 	rustlang "github.com/winezer0/parser/tsitter/rust"
 )
-
 // ---------------------------------------------------------------------------
 // Rust
 // ---------------------------------------------------------------------------
-
 var rustSpec = &langSpec{
 	name:    "rust",
 	grammar: rustlang.GetLanguage,
@@ -52,7 +48,6 @@ var rustSpec = &langSpec{
 	paramSkipKinds:  map[string]bool{"type_identifier": true, "primitive_type": true, "reference_type": true},
 	dispatch:        rustDispatch,
 }
-
 func rustDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
 	case "block":
@@ -96,21 +91,18 @@ func rustDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
-
 // rustLoopLabel extracts the label off a break/continue expression
 // (`break 'outer`). The vendored grammar exposes the label as a child
 // of node type `label` whose first identifier is the lifetime name.
 func rustLoopLabel(n *sitter.Node, src []byte) string {
 	return rustLabelName(childOfType(n, "label"), src)
 }
-
 // rustLoopOwnLabel extracts the label a loop declares for itself
 // (`'outer: loop { … }`). The label is a `label` child of the loop
 // expression, ahead of the body.
 func rustLoopOwnLabel(n *sitter.Node, src []byte) string {
 	return rustLabelName(childOfType(n, "label"), src)
 }
-
 // rustLabelName normalises a `label` node to its bare name (no
 // leading `'`). The label identifier is the node's first child; fall
 // back to the node text for grammar shapes that inline it.
@@ -124,7 +116,6 @@ func rustLabelName(lbl *sitter.Node, src []byte) string {
 	}
 	return strings.TrimPrefix(strings.TrimSpace(text), "'")
 }
-
 // buildRustMatch dispatches each arm off the subject; arms never
 // fall through and the match is exhaustive, so there is no
 // unmatched-subject edge.

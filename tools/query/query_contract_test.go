@@ -1,12 +1,9 @@
 package query
-
 import (
 	"context"
 	"testing"
-
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 func TestQueryContractStableValues(t *testing.T) {
 	tests := []struct {
 		name string
@@ -25,7 +22,6 @@ func TestQueryContractStableValues(t *testing.T) {
 			}
 		})
 	}
-
 	status, err := newTestService(t).CodeindexStatus(context.Background())
 	if err != nil {
 		t.Fatalf("CodeindexStatus: %v", err)

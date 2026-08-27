@@ -1,13 +1,10 @@
 package qualitybaseline
-
 import (
 	"reflect"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestEvaluateSemanticModes(t *testing.T) {
 	expected := Expectations{
 		ConfirmedRelations: []string{"handler->parse"},
@@ -54,7 +51,6 @@ func TestEvaluateSemanticModes(t *testing.T) {
 		})
 	}
 }
-
 func TestEvaluateDeduplicatesIdentities(t *testing.T) {
 	metrics := Evaluate(SemanticDisabled,
 		Expectations{ConfirmedRelations: []string{"a", "a"}},
@@ -65,7 +61,6 @@ func TestEvaluateDeduplicatesIdentities(t *testing.T) {
 		t.Fatalf("Confirmed = %#v, want %#v", metrics.Confirmed, want)
 	}
 }
-
 func TestSummarizeCandidates(t *testing.T) {
 	result := graphquery.CallPathResult{
 		PotentialPaths: []graphquery.PotentialPath{
@@ -89,7 +84,6 @@ func TestSummarizeCandidates(t *testing.T) {
 		t.Fatalf("SummarizeCandidates() = %#v, want %#v", got, want)
 	}
 }
-
 func TestEvaluateOriginCalibration(t *testing.T) {
 	labels := []OriginLabel{
 		{Language: "lsp", EdgeKind: "calls", Origin: basetypes.OriginLSPResolved, Expected: true, Observed: true},
@@ -121,7 +115,6 @@ func TestEvaluateOriginCalibration(t *testing.T) {
 		t.Fatalf("ValidateOriginCalibration: %v", err)
 	}
 }
-
 func TestLoadAndEvaluateOriginLabelDataset(t *testing.T) {
 	data := []byte(`{
   "version": 1,
@@ -148,7 +141,6 @@ func TestLoadAndEvaluateOriginLabelDataset(t *testing.T) {
 		t.Fatalf("dimension calibration = %#v", calibration)
 	}
 }
-
 func TestLoadOriginLabelDatasetRejectsDuplicates(t *testing.T) {
 	data := []byte(`{
   "version": 1,
@@ -162,7 +154,6 @@ func TestLoadOriginLabelDatasetRejectsDuplicates(t *testing.T) {
 		t.Fatal("duplicate sample IDs must fail validation")
 	}
 }
-
 func TestLoadRealProjectOriginLabelRequiresEvidence(t *testing.T) {
 	data := []byte(`{
   "version": 1,
@@ -181,7 +172,6 @@ func TestLoadRealProjectOriginLabelRequiresEvidence(t *testing.T) {
 		t.Fatal("real project labels without provenance must fail validation")
 	}
 }
-
 func TestEvaluateObservedOriginCalibrationMatchesExactTargets(t *testing.T) {
 	dataset := OriginLabelDataset{
 		Version: 1, Name: "real", DatasetType: "real_project",
@@ -199,7 +189,6 @@ func TestEvaluateObservedOriginCalibrationMatchesExactTargets(t *testing.T) {
 		t.Fatalf("automatic calibration = %#v", calibration)
 	}
 }
-
 func TestEmbeddedOriginLabelDataset(t *testing.T) {
 	dataset, err := LoadEmbeddedOriginLabelDataset()
 	if err != nil {
@@ -219,7 +208,6 @@ func TestEmbeddedOriginLabelDataset(t *testing.T) {
 		t.Fatalf("Kotlin baseline recall = %v, want 1", calibration.ByLanguage[basetypes.LanguageKotlin].Recall)
 	}
 }
-
 func TestValidateOriginCalibrationRejectsUnknownOrigin(t *testing.T) {
 	calibration := OriginCalibration{ByOrigin: map[string]OriginCalibrationBand{"made_up": {Origin: "made_up"}}}
 	if err := ValidateOriginCalibration(calibration); err == nil {
@@ -230,7 +218,6 @@ func TestValidateOriginCalibrationRejectsUnknownOrigin(t *testing.T) {
 		t.Fatalf("OriginUnknown is a valid calibration origin: %v", err)
 	}
 }
-
 func perfectMetrics(mode AnalysisMode, confirmed, combined, paths int) Metrics {
 	return Metrics{
 		Mode:                  mode,

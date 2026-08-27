@@ -1,15 +1,12 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
@@ -44,7 +41,6 @@ func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
 	}
 	t.Fatal("expected dynamic call edge")
 }
-
 func scopedDynamicNode(codeScope scope.CodeScope, kind basetypes.NodeKind, name, filePath, typeName string) *basetypes.Node {
 	node := &basetypes.Node{Kind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageTypeScript, TypeName: typeName, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
 	node.InitID()

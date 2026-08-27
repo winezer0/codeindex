@@ -1,12 +1,9 @@
 package graph_memory
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ReindexEdges performs batch edge reindexing; a batch version of the single ReindexEdge.
 // The in-memory store has no per-transaction overhead, so it loops and executes one by one.
 // This batch interface is primarily designed for disk-backed implementations, where multiple
@@ -26,7 +23,6 @@ func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) error {
 	}
 	return nil
 }
-
 // reindexEdgeByKey moves an edge whose full identity was captured before the
 // caller changed it. Unlike reindexEdge, this remains correct when SourceFile
 // or Line changed together with To.
@@ -45,7 +41,6 @@ func (g *Graph) reindexEdgeByKey(e *basetypes.Edge, oldKey basetypes.EdgeKey) {
 	defer unlock()
 	oldHash := basetypes.HashEdgeKey(oldKey)
 	newHash := basetypes.HashEdgeKey(newKey)
-
 	sFrom := g.shardFor(oldKey.From)
 	// outEdges slot position doesn't move — only the key under which
 	// the sidecar records it changes. Avoid a churn of slice growth by
@@ -69,7 +64,6 @@ func (g *Graph) reindexEdgeByKey(e *basetypes.Edge, oldKey basetypes.EdgeKey) {
 			}
 		}
 	}
-
 	// Move from the old target's inEdges bucket to the new one.
 	sOld := g.shardFor(oldKey.To)
 	removeEdgeFromBucket(sOld.inEdges, sOld.inEdgeKeys, sOld.inEdgeIdx, oldKey.To, oldHash)

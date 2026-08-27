@@ -1,12 +1,9 @@
 package query
-
 import (
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 func TestToGraphQueryConfidencePreservesUnknownSelectorsForDiagnostics(t *testing.T) {
 	filter := toGraphQueryConfidence(toolscontract.ConfidenceFilter{
 		Origins: []string{"unsupported"},

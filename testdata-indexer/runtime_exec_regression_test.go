@@ -1,15 +1,12 @@
 package testdata_indexer_test
-
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestIndexer_RuntimeExecDoesNotSelfResolve(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -21,12 +18,10 @@ func TestIndexer_RuntimeExecDoesNotSelfResolve(t *testing.T) {
 		{name: "java runtime exec", dir: "java", sourceFile: "common/VulnParent.java", line: 6, language: basetypes.LanguageJava},
 		{name: "kotlin runtime exec", dir: "kotlin", sourceFile: "common/VulnParent.kt", line: 5, language: basetypes.LanguageKotlin},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			absRoot := easyFixturePath(tc.dir)
 			edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)
-
 			require.False(t, hasRuntimeExecSelfEdge(edges, tc.sourceFile, tc.line),
 				"Runtime.exec must not resolve to the local VulnParent.exec method; calls at site: %s",
 				runtimeExecCallDump(edges, tc.sourceFile, tc.line))
@@ -36,7 +31,6 @@ func TestIndexer_RuntimeExecDoesNotSelfResolve(t *testing.T) {
 		})
 	}
 }
-
 func hasRuntimeExecSelfEdge(edges []*basetypes.Edge, sourceFile string, line int) bool {
 	for _, edge := range edges {
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != basetypes.EdgeCalls {
@@ -49,7 +43,6 @@ func hasRuntimeExecSelfEdge(edges []*basetypes.Edge, sourceFile string, line int
 	}
 	return false
 }
-
 func hasRuntimeExecBuiltinEdge(edges []*basetypes.Edge, sourceFile string, line int, language string) bool {
 	for _, edge := range edges {
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != basetypes.EdgeCalls {
@@ -65,14 +58,12 @@ func hasRuntimeExecBuiltinEdge(edges []*basetypes.Edge, sourceFile string, line 
 	}
 	return false
 }
-
 func sameEdgeLocation(edge *basetypes.Edge, sourceFile string, line int) bool {
 	if edge == nil || edge.Line != line {
 		return false
 	}
 	return filepath.ToSlash(edge.SourceFile) == sourceFile
 }
-
 func runtimeExecCallDump(edges []*basetypes.Edge, sourceFile string, line int) string {
 	var out []string
 	for _, edge := range edges {
@@ -83,7 +74,6 @@ func runtimeExecCallDump(edges []*basetypes.Edge, sourceFile string, line int) s
 	}
 	return strings.Join(out, " | ")
 }
-
 func targetSymbolName(target basetypes.ToNode) string {
 	if target.Method != "" {
 		return target.Method

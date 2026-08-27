@@ -1,13 +1,10 @@
 package graph_memory
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // BulkSetConstantValuesContext is the in-memory implementation of the cancellation-aware constant-data batch-write
 // interface. Bulk-stores constant data (node ID -> literal value) for the specified scope;
 // duplicate nodes overwrite existing data in place. An empty input performs no operation.
@@ -43,7 +40,6 @@ func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	}
 	return nil
 }
-
 // DeleteConstantValuesByFilesContext is the in-memory implementation of the cancellation-aware constant-data
 // file-scoped delete interface. Batch-deletes all constant data for the specified files
 // under the given scope. Used during file reindexing to ensure old constant data is
@@ -64,7 +60,6 @@ func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 	if _, err := g.requireRegisteredScope(scopeID); err != nil {
 		return err
 	}
-
 	// Convert the file list to a set for faster lookup
 	fileSet := make(map[string]struct{}, len(files))
 	for _, f := range files {
@@ -74,11 +69,9 @@ func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 		}
 		fileSet[canonical] = struct{}{}
 	}
-
 	// Acquire the dedicated mutex for concurrency safety
 	g.constValuesMu.Lock()
 	defer g.constValuesMu.Unlock()
-
 	// Iterate all constant data and delete entries matching the repo and file
 	for key, entry := range g.constValues {
 		// Skip data not belonging to the target scope
@@ -92,7 +85,6 @@ func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 	}
 	return nil
 }
-
 // ConstantValuesByNodeIDsContext is the in-memory implementation of the cancellation-aware constant-data query
 // interface. Batch-queries constant values by node ID list; node IDs with no matching
 // data are silently skipped. Always returns a non-nil map and never returns an error.
@@ -112,11 +104,9 @@ func (g *Graph) ConstantValuesByNodeIDsContext(ctx context.Context, scopeID stri
 	if _, err := g.requireRegisteredScope(scopeID); err != nil {
 		return nil, err
 	}
-
 	// Acquire the dedicated mutex for concurrency-safe reads
 	g.constValuesMu.Lock()
 	defer g.constValuesMu.Unlock()
-
 	// Iterate node IDs and collect constant values
 	for _, id := range nodeIDs {
 		if entry, ok := g.constValues[newScopedNodeKey(scopeID, id)]; ok {

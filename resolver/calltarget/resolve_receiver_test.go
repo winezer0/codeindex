@@ -1,14 +1,10 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testing.T) {
 	store := newTestStore()
 	localExec := &basetypes.Node{
@@ -28,7 +24,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
@@ -36,7 +31,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 		},
 		[]*basetypes.Edge{callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -47,7 +41,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	}
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
-
 func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *testing.T) {
 	store := newTestStore()
 	localExec := &basetypes.Node{
@@ -68,7 +61,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
@@ -76,7 +68,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 		},
 		[]*basetypes.Edge{callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -87,7 +78,6 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	}
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
-
 func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	store := newTestStore()
 	localExec := &basetypes.Node{
@@ -109,7 +99,6 @@ func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	}, []*basetypes.Edge{callEdge}); err != nil {
 		t.Fatal(err)
 	}
-
 	if count := mustResolveAll(t, New(store)); count != 1 {
 		t.Fatalf("expected Kotlin Runtime.exec resolution, got %d", count)
 	}
@@ -118,7 +107,6 @@ func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	}
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageKotlin)
 }
-
 func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	store := newTestStore()
 	target := &basetypes.Node{
@@ -138,7 +126,6 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = receiverTypeMeta("VulnParent")
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
@@ -146,7 +133,6 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 		},
 		[]*basetypes.Edge{callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -156,16 +142,13 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 		t.Fatal("receiver-typed call should resolve to matching owner method")
 	}
 }
-
 func TestReceiverCandidateScopeMatchesFailsClosedForIncompleteIdentity(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", PkgName: "demo", ScopeID: "scope-1"}
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Meta: map[string]any{basetypes.MetaReceiverType: "Worker"}}
-
 	if receiverCandidateScopeMatches(ctx, edge, &basetypes.Node{ID: "candidate", PkgName: "demo"}, "Worker") {
 		t.Fatal("candidate without scope must not bypass a complete caller scope")
 	}
-
 	caller.ScopeID = ""
 	if !receiverCandidateScopeMatches(ctx, edge, &basetypes.Node{ID: "candidate", PkgName: "demo", ScopeID: "scope-2"}, "Worker") {
 		t.Fatal("matching package should remain usable when caller scope is unavailable")
@@ -174,7 +157,6 @@ func TestReceiverCandidateScopeMatchesFailsClosedForIncompleteIdentity(t *testin
 		t.Fatal("different package must not pass the package fallback")
 	}
 }
-
 func TestReceiverMatchedCandidateRejectsIdentitylessCandidates(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
 		"caller": {ID: "caller", Kind: basetypes.KindFunction},
@@ -189,7 +171,6 @@ func TestReceiverMatchedCandidateRejectsIdentitylessCandidates(t *testing.T) {
 		t.Fatal("multiple identity-less candidates must not be guessed")
 	}
 }
-
 func TestScopedTypePathRejectsCrossScopeRelation(t *testing.T) {
 	ctx := &ResolverContext{
 		nodeByID: map[string]*basetypes.Node{
@@ -202,7 +183,6 @@ func TestScopedTypePathRejectsCrossScopeRelation(t *testing.T) {
 		t.Fatal("cross-scope type relation must not satisfy receiver inheritance")
 	}
 }
-
 func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language string) {
 	t.Helper()
 	for _, edge := range edges {
@@ -216,7 +196,6 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 	}
 	t.Fatal("expected Runtime.exec builtin edge")
 }
-
 // TestResolveMethodCall_WithReceiverTypeMatchesParentMethod verifies receiver-typed calls can resolve to inherited parent methods.
 func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	store := newTestStore()
@@ -226,12 +205,10 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = receiverTypeMeta("VulnChild")
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), parent, child, method},
 		[]*basetypes.Edge{{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends}, callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -241,7 +218,6 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 		t.Fatal("child receiver should resolve inherited parent method")
 	}
 }
-
 // TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod verifies that bare method calls can resolve by the owning type's inheritance chain.
 func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testing.T) {
 	store := newTestStore()
@@ -251,7 +227,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
 		[]*basetypes.Edge{
@@ -259,7 +234,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 			callEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected implicit receiver resolution, got %d", count)
@@ -272,7 +246,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
-
 // TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget verifies that import-type extends targets can participate in inheritance resolution.
 func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing.T) {
 	store := newTestStore()
@@ -284,7 +257,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 	midImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnChild", IsResolved: true}.ToNodeID()
 	parentImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnParent", IsResolved: true}.ToNodeID()
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{child, mid, parent, caller, target},
 		[]*basetypes.Edge{
@@ -293,7 +265,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected import extends implicit receiver resolution, got %d", count)
@@ -302,7 +273,6 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 		t.Fatal("import extends target should resolve inherited method")
 	}
 }
-
 // TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner verifies that when TypeName is missing, the owning type can be found via member_of.
 func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	store := newTestStore()
@@ -310,7 +280,6 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	target := &basetypes.Node{ID: "method_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageCpp, IsResolved: false}.ToNodeID()
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{owner, target, caller},
 		[]*basetypes.Edge{
@@ -318,7 +287,6 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected member_of implicit receiver resolution, got %d", count)
@@ -327,7 +295,6 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 		t.Fatal("member_of owner should provide implicit receiver type")
 	}
 }
-
 // TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge verifies that a bound weak call edge can be proven and promoted by an implicit receiver.
 func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T) {
 	store := newTestStore()
@@ -337,7 +304,6 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.cpp", PkgName: "common", TypeName: "VulnParent", Language: basetypes.LanguageCpp}
 	callEdge := makeEdge(caller.ID, target.ID, basetypes.EdgeCalls)
 	callEdge.Origin = basetypes.OriginTextMatched
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
 		[]*basetypes.Edge{
@@ -345,7 +311,6 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 			callEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected text matched call promotion, got %d", count)
@@ -358,7 +323,6 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
-
 // TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod verifies that a variable receiver can have its type inferred from a constructor call.
 func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
@@ -376,7 +340,6 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 	ctorEdge.SourceFile = "FuncCall.js"
 	ctorEdge.Line = 6
 	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, childType, caller, local, target},
 		[]*basetypes.Edge{
@@ -386,7 +349,6 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 			callEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected receiver variable constructor resolution, got %d", count)
@@ -395,7 +357,6 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 		t.Fatal("receiver variable should resolve to inherited parent method")
 	}
 }
-
 // TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod verifies that instantiates can infer receiver type.
 func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
@@ -409,7 +370,6 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 	callEdge.SourceFile = "FuncCall.ts"
 	callEdge.Line = 8
 	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "child"}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, childType, caller, local, target},
 		[]*basetypes.Edge{
@@ -419,7 +379,6 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 			callEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected receiver variable instantiation resolution, got %d", count)
@@ -428,7 +387,6 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 		t.Fatal("instantiated receiver variable should resolve inherited method")
 	}
 }
-
 // TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence verifies that incomplete identity does not confirm a weak call edge.
 func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) {
 	store := newTestStore()
@@ -445,7 +403,6 @@ func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) 
 	ctorEdge.SourceFile = "FuncCall.js"
 	ctorEdge.Line = 11
 	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, local, implType, target},
 		[]*basetypes.Edge{
@@ -454,7 +411,6 @@ func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) 
 			callEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 0 {
 		t.Fatalf("weak receiver evidence should not materialize an edge, got %d", count)
@@ -464,7 +420,6 @@ func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) 
 		t.Fatal("weak receiver edge should keep its original target boundary")
 	}
 }
-
 // TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent verifies that an unrelated receiver does not match a local parent method.
 func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
 	store := newTestStore()
@@ -472,12 +427,10 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), method},
 		[]*basetypes.Edge{callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -488,7 +441,6 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	}
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
-
 // TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch verifies that an unknown receiver remains unresolved.
 func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *testing.T) {
 	store := newTestStore()
@@ -513,7 +465,6 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 		basetypes.MetaReceiverType:     "SpringApplication",
 		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceNone,
 	}
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_main", basetypes.KindMethod, "main", "Application.java", "testdata.java"),
@@ -521,7 +472,6 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 		},
 		[]*basetypes.Edge{callEdge},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count == 0 {
@@ -542,7 +492,6 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 		t.Fatalf("target is not canonical unresolved: %s", edges[0].To)
 	}
 }
-
 func TestResolveMethodCall_StrongReceiverRejectsOwnerlessNameAncestry(t *testing.T) {
 	store := newTestStore()
 	caller := makeNode("fn_ownerless", basetypes.KindMethod, "caller", "main.go", "app")
@@ -568,7 +517,6 @@ func TestResolveMethodCall_StrongReceiverRejectsOwnerlessNameAncestry(t *testing
 		}); err != nil {
 		t.Fatal(err)
 	}
-
 	_ = mustResolveAll(t, New(store))
 	if resolved := findEdge(store, caller.ID, method.ID, basetypes.EdgeCalls); resolved != nil {
 		t.Fatal("strong receiver must reject a candidate without a real method owner relation")

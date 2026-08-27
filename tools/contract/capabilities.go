@@ -1,5 +1,4 @@
 package contract
-
 // Query capability identifiers are shared by direct callers and transport adapters.
 const (
 	CapabilitySymbolSearch       = "symbol_search"

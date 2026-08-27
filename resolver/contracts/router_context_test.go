@@ -1,10 +1,8 @@
 package contracts
-
 import (
 	"context"
 	"fmt"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/separser/contractmodel"
@@ -14,7 +12,6 @@ import (
 	parserjs "github.com/winezer0/parser/languages/javascript"
 	parserpy "github.com/winezer0/parser/languages/python"
 )
-
 // TestResolveRouterContextsJoinsScopedGroups verifies nested scoped prefixes.
 func TestResolveRouterContextsJoinsScopedGroups(t *testing.T) {
 	graph := graph_memory.New()
@@ -36,7 +33,6 @@ func TestResolveRouterContextsJoinsScopedGroups(t *testing.T) {
 	require.Len(t, contracts, 1)
 	require.Equal(t, "/api/users/{p1}", contracts[0].Meta[basetypes.MetaPath])
 }
-
 // TestResolveRouterContextsReportsCycle verifies bounded cycle diagnostics.
 func TestResolveRouterContextsReportsCycle(t *testing.T) {
 	relations := map[routerContextKey][]routerRelation{
@@ -46,7 +42,6 @@ func TestResolveRouterContextsReportsCycle(t *testing.T) {
 	_, diagnostics := resolveRouterPrefix(routerContextKey{file: "routes.go", scope: "setup", symbol: "a"}, relations)
 	require.Equal(t, []string{basetypes.RouterDiagnosticContextCycle}, diagnostics)
 }
-
 // TestResolveRouterContextsReportsTruncation verifies the traversal depth bound.
 func TestResolveRouterContextsReportsTruncation(t *testing.T) {
 	relations := map[routerContextKey][]routerRelation{}
@@ -58,7 +53,6 @@ func TestResolveRouterContextsReportsTruncation(t *testing.T) {
 	_, diagnostics := resolveRouterPrefix(routerContextKey{file: "routes.go", scope: "setup", symbol: "r0"}, relations)
 	require.Equal(t, []string{basetypes.RouterDiagnosticContextTruncated}, diagnostics)
 }
-
 // TestResolveRouterContextsReportsAmbiguousRouter verifies non-guessing diagnostics.
 func TestResolveRouterContextsReportsAmbiguousRouter(t *testing.T) {
 	start := routerContextKey{file: "routes.go", scope: "setup", symbol: "api"}
@@ -69,7 +63,6 @@ func TestResolveRouterContextsReportsAmbiguousRouter(t *testing.T) {
 	_, diagnostics := resolveRouterPrefix(start, relations)
 	require.Equal(t, []string{basetypes.RouterDiagnosticUnresolvedRouter}, diagnostics)
 }
-
 // TestResolveRouterContextsRejectsDynamicPrefix verifies expressions are not joined as paths.
 func TestResolveRouterContextsRejectsDynamicPrefix(t *testing.T) {
 	start := routerContextKey{file: "routes.go", scope: "setup", symbol: "api"}
@@ -80,7 +73,6 @@ func TestResolveRouterContextsRejectsDynamicPrefix(t *testing.T) {
 	require.Empty(t, prefix)
 	require.Equal(t, []string{basetypes.RouterDiagnosticDynamicPath}, diagnostics)
 }
-
 // TestResolveRouterContextsPropagatesCrossFileMount verifies exported router mounts.
 func TestResolveRouterContextsPropagatesCrossFileMount(t *testing.T) {
 	graph := graph_memory.New()
@@ -98,7 +90,6 @@ func TestResolveRouterContextsPropagatesCrossFileMount(t *testing.T) {
 	require.NoError(t, resolveRouterContexts(context.Background(), graph, registry, ""))
 	require.Equal(t, "/admin/users", registry.All()[0].Meta[basetypes.MetaPath])
 }
-
 // TestParserToCodeindexPropagatesChiMount verifies the real cross-package event pipeline.
 func TestParserToCodeindexPropagatesChiMount(t *testing.T) {
 	ctx := context.Background()
@@ -136,7 +127,6 @@ func setup(root chi.Router) { root.Mount("/admin", admin.Router()) }`,
 	}
 	t.Fatalf("missing propagated contract: %#v", registry.All())
 }
-
 // TestParserToCodeindexPropagatesFastifyAutoload verifies JS plugin prefix propagation.
 func TestParserToCodeindexPropagatesFastifyAutoload(t *testing.T) {
 	ctx := context.Background()
@@ -171,7 +161,6 @@ app.register(routes, { prefix: '/api' });`,
 	}
 	t.Fatalf("missing propagated Fastify contract: %#v", registry.All())
 }
-
 // TestParserToCodeindexPropagatesExpressMount verifies JS router mount propagation.
 func TestParserToCodeindexPropagatesExpressMount(t *testing.T) {
 	ctx := context.Background()
@@ -207,14 +196,12 @@ app.use('/api', routes);`,
 	}
 	t.Fatalf("missing propagated Express contract: %#v", registry.All())
 }
-
 // TestParserToCodeindexPropagatesFastAPIRouter verifies Python router mount propagation.
 func TestParserToCodeindexPropagatesFastAPIRouter(t *testing.T) {
 	ctx := context.Background()
 	files := map[string]string{
 		"routes.py": `from fastapi import APIRouter
 router = APIRouter()
-
 @router.get('/users')
 def list_users():
     return []
@@ -247,14 +234,12 @@ app.include_router(router, prefix='/api')
 	}
 	t.Fatalf("missing propagated FastAPI contract: %#v", registry.All())
 }
-
 // TestParserToCodeindexPropagatesFlaskBlueprint verifies Python blueprint mount propagation.
 func TestParserToCodeindexPropagatesFlaskBlueprint(t *testing.T) {
 	ctx := context.Background()
 	files := map[string]string{
 		"routes.py": `from flask import Blueprint
 bp = Blueprint('api', __name__)
-
 @bp.route('/users')
 def list_users():
     return 'ok'
@@ -287,7 +272,6 @@ app.register_blueprint(bp, url_prefix='/api')
 	}
 	t.Fatalf("missing propagated Flask contract: %#v", registry.All())
 }
-
 // routerFactNode builds a compact group fact fixture.
 func routerFactNode(child, parent, prefix string) *basetypes.Node {
 	fact := basetypes.RouterFact{

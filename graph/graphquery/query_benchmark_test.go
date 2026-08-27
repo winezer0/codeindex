@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"fmt"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // BenchmarkQueryRelationSelectors compares exact-kind filtering with family expansion.
 func BenchmarkQueryRelationSelectors(b *testing.B) {
 	graph := benchmarkQueryGraph()
@@ -50,7 +47,6 @@ func BenchmarkQueryRelationSelectors(b *testing.B) {
 		})
 	}
 }
-
 func benchmarkQueryGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for layer := 0; layer < 10; layer++ {

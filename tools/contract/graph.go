@@ -1,7 +1,5 @@
 package contract
-
 const ConfidenceSourceOriginPolicy = "origin_policy"
-
 // GraphQueryRequest selects one bounded graph query operation.
 type GraphQueryRequest struct {
 	QueryType                string           `json:"query_type"`
@@ -17,7 +15,6 @@ type GraphQueryRequest struct {
 	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
 	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
 }
-
 // GraphQueryResult contains structured graph evidence for one operation.
 type GraphQueryResult struct {
 	QueryType string      `json:"query_type"`

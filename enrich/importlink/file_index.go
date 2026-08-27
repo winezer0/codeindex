@@ -1,21 +1,17 @@
 package importlink
-
 import (
 	"context"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type fileIndex struct {
 	fileByPath  map[string]*basetypes.Node
 	filesByBase map[string][]*basetypes.Node
 	filesByStem map[string][]*basetypes.Node
 	filesByDir  map[string][]*basetypes.Node
 }
-
 func buildFileIndex(ctx context.Context, g graph_store.ContextReader) (*fileIndex, error) {
 	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
 	if err != nil {
@@ -23,7 +19,6 @@ func buildFileIndex(ctx context.Context, g graph_store.ContextReader) (*fileInde
 	}
 	return buildFileIndexFromNodes(nodes), nil
 }
-
 func buildFileIndexFromNodes(nodes []*basetypes.Node) *fileIndex {
 	idx := &fileIndex{
 		fileByPath:  make(map[string]*basetypes.Node),
@@ -46,7 +41,6 @@ func buildFileIndexFromNodes(nodes []*basetypes.Node) *fileIndex {
 	}
 	return idx
 }
-
 func (idx *fileIndex) inDir(path string) []*basetypes.Node {
 	path = canonicalFilePath(path)
 	var candidates []*basetypes.Node
@@ -57,7 +51,6 @@ func (idx *fileIndex) inDir(path string) []*basetypes.Node {
 	}
 	return candidates
 }
-
 func (idx *fileIndex) inLastDir(last string) []*basetypes.Node {
 	var candidates []*basetypes.Node
 	for dir, nodes := range idx.filesByDir {
@@ -67,7 +60,6 @@ func (idx *fileIndex) inLastDir(last string) []*basetypes.Node {
 	}
 	return candidates
 }
-
 func (idx *fileIndex) exact(path string) *basetypes.Node {
 	for _, ext := range importProbeExts {
 		probe := canonicalFilePath(path)
@@ -80,7 +72,6 @@ func (idx *fileIndex) exact(path string) *basetypes.Node {
 	}
 	return nil
 }
-
 func (idx *fileIndex) uniqueByName(path string) (*basetypes.Node, []*basetypes.Node) {
 	base := strings.ToLower(filepath.Base(canonicalFilePath(path)))
 	candidates := idx.filesByBase[base]
@@ -92,7 +83,6 @@ func (idx *fileIndex) uniqueByName(path string) (*basetypes.Node, []*basetypes.N
 	}
 	return nil, candidates
 }
-
 func canonicalFilePath(path string) string {
 	return strings.ToLower(filepath.ToSlash(filepath.Clean(path)))
 }

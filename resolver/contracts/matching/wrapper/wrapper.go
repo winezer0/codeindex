@@ -1,17 +1,14 @@
 // Package wrapper provides HTTP client wrapper function chain inlining.
 package wrapper
-
 import (
 	"context"
 	"os"
 	"regexp"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // InlineWrappers identifies HTTP client wrapper functions and inlines them into concrete consumer contracts.
 // Algorithm (BFS propagation):
 // 1. Seed: consumer contracts whose path is /{param} are wrappers.
@@ -24,7 +21,6 @@ func InlineWrappers(contracts []contractmodel.Contract, getInEdges func(string) 
 	if len(contracts) == 0 {
 		return nil
 	}
-
 	var wrappers []string
 	for _, c := range contracts {
 		if c.Type == contractmodel.ContractHTTP && c.Role == contractmodel.RoleConsumer && c.SymbolID != "" {
@@ -33,19 +29,15 @@ func InlineWrappers(contracts []contractmodel.Contract, getInEdges func(string) 
 			}
 		}
 	}
-
 	if len(wrappers) == 0 {
 		return nil
 	}
-
 	seen := make(map[string]bool)
 	for _, w := range wrappers {
 		seen[w] = true
 	}
-
 	var added []contractmodel.Contract
 	maxPasses := 8
-
 	for pass := 0; pass < maxPasses && len(wrappers) > 0; pass++ {
 		var next []string
 		for _, wrapperID := range wrappers {
@@ -98,26 +90,21 @@ func InlineWrappers(contracts []contractmodel.Contract, getInEdges func(string) 
 		}
 		wrappers = next
 	}
-
 	return added
 }
-
 // argKind represents the call argument type.
 type argKind int
-
 const (
 	argNone argKind = iota
 	argLiteral
 	argBareParam
 )
-
 // callArg represents a call argument.
 type callArg struct {
 	kind   argKind
 	method string
 	value  string
 }
-
 // isWrapperPath checks whether the path is a parameterized wrapper path.
 func isWrapperPath(path string) bool {
 	if path == "" {
@@ -125,25 +112,20 @@ func isWrapperPath(path string) bool {
 	}
 	return wrapperPathRE.MatchString(path)
 }
-
 var wrapperPathRE = regexp.MustCompile(`^/\{?[a-zA-Z][a-zA-Z0-9_]*\}?$`)
-
 // extractFirstCallArg extracts the first call argument from source code.
 func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) callArg {
 	lines := strings.Split(string(src), "\n")
 	if line < 1 || line > len(lines) {
 		return callArg{}
 	}
-
 	lineContent := lines[line-1]
 	re := regexp.MustCompile(regexp.QuoteMeta(wrapperName) + `\((.+?)\)`)
 	m := re.FindStringSubmatch(lineContent)
 	if len(m) < 2 {
 		return callArg{}
 	}
-
 	arg := strings.TrimSpace(m[1])
-
 	// Literal path
 	if strings.HasPrefix(arg, "'") || strings.HasPrefix(arg, `"`) || strings.HasPrefix(arg, "`") {
 		value := strings.Trim(arg, `'"`+"`")
@@ -151,7 +133,6 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 			return callArg{kind: argLiteral, value: value}
 		}
 	}
-
 	// Match GET /path format
 	if idx := strings.Index(arg, "/"); idx >= 0 {
 		path := strings.TrimSpace(arg[idx:])
@@ -159,15 +140,12 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 		method := strings.ToUpper(strings.TrimSpace(arg[:idx]))
 		return callArg{kind: argLiteral, method: method, value: path}
 	}
-
 	// Identifier match (argument passthrough)
 	if isIdent(arg) {
 		return callArg{kind: argBareParam, value: arg}
 	}
-
 	return callArg{}
 }
-
 // InlineWrappersFromStore inlines wrapper contracts directly from a graph reader.
 // Functionally equivalent to InlineWrappers, but accepts a graph reader directly
 // and implements callback logic internally.
@@ -209,7 +187,6 @@ func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Cont
 	)
 	return result, callbackErr
 }
-
 func isIdent(s string) bool {
 	if s == "" {
 		return false

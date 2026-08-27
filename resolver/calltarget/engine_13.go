@@ -1,6 +1,5 @@
 // Migrated declarations: api_catalog.go, arity_rules.go, builtin_symbols.go, candidate_meta.go, constructor_calls.go, import_bindings.go, lookup_indexes.go, method_set.go, receiver_matching.go, receiver_scope.go, resolve.go, resolve_alias.go, resolve_argof.go, resolve_from.go, resolve_name.go, resolve_receiver.go, type_relations.go, upgrade_weak_origins.go.
 package calltarget
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -11,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 )
-
 // implicitReceiverType gets the receiver type of the method containing the bare method call.
 func (r *Resolver) implicitReceiverType(ctx *ResolverContext, e *basetypes.Edge) string {
 	caller := r.callerNode(ctx, e)
@@ -23,7 +21,6 @@ func (r *Resolver) implicitReceiverType(ctx *ResolverContext, e *basetypes.Edge)
 	}
 	return r.memberOwnerType(ctx, caller.ID)
 }
-
 func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if e == nil || !isTypeRelationEdge(e.Kind) || !repoutils.IsUnresolvedTarget(e.To) {
 		return false
@@ -35,7 +32,6 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 	removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
 	return err == nil && removed
 }
-
 func setResolverReason(edge *basetypes.Edge, reason string) {
 	if edge == nil || reason == "" {
 		return
@@ -47,7 +43,6 @@ func setResolverReason(edge *basetypes.Edge, reason string) {
 		edge.Meta[basetypes.MetaResolverReason] = reason
 	}
 }
-
 // declarationArity reads the accepted parameter range from a callable node.
 func declarationArity(ctx *ResolverContext, node *basetypes.Node) (basetypes.ArityRange, bool) {
 	if node == nil {
@@ -58,7 +53,6 @@ func declarationArity(ctx *ResolverContext, node *basetypes.Node) (basetypes.Ari
 	}
 	return basetypes.ArityRange{}, false
 }
-
 // languageHint prefers the caller language and falls back to the target language.
 func languageHint(edge *basetypes.Edge, caller *basetypes.Node) string {
 	if caller != nil && caller.Language != "" {
@@ -69,7 +63,6 @@ func languageHint(edge *basetypes.Edge, caller *basetypes.Node) string {
 	}
 	return basetypes.ParseUnifiedNodeID(edge.To).Language
 }
-
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -80,7 +73,6 @@ func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, no
 	}
 	return node.Language, nil
 }
-
 // applyResolvedDecision writes exact-target classification and clears stale candidate projections.
 func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
 	if edge == nil || target == nil {
@@ -91,7 +83,6 @@ func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidenc
 	}
 	return resolution.ResolvedDecision(target, evidence, origin, reason).Apply(edge).Changed
 }
-
 // clearResolvedParserMetaAll clears stale parser markers and returns the changed edges.
 func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
 	changed := make([]*basetypes.Edge, 0)
@@ -102,7 +93,6 @@ func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
 	}
 	return changed
 }
-
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
 	candidates := typeRelationCandidates(ctx.nodesByName[targetName], basetypes.EdgeExtends)
 	if candidate := relationCandidateInReachableDir(ctx, e, candidates); candidate != nil {
@@ -113,7 +103,6 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 	}
 	return nil
 }
-
 // markResolvedImportPath carries an exact resolver import binding to later enrichment stages.
 func markResolvedImportPath(edge *basetypes.Edge, importPath string) {
 	if edge == nil || importPath == "" {
@@ -124,7 +113,6 @@ func markResolvedImportPath(edge *basetypes.Edge, importPath string) {
 	}
 	edge.Meta[basetypes.MetaImportPath] = importPath
 }
-
 // qualifiedReceiverPackage extracts a package qualifier from a receiver type.
 func qualifiedReceiverPackage(receiverType string) string {
 	if index := strings.LastIndex(receiverType, "::"); index > 0 {
@@ -135,7 +123,6 @@ func qualifiedReceiverPackage(receiverType string) string {
 	}
 	return ""
 }
-
 // receiverCallerScopeAllows applies caller identity only when it is available.
 func receiverCallerScopeAllows(caller, receiver *basetypes.Node) bool {
 	if caller == nil {
@@ -146,7 +133,6 @@ func receiverCallerScopeAllows(caller, receiver *basetypes.Node) bool {
 	}
 	return receiverRelationScopeAllows(caller, receiver)
 }
-
 func typeCandidates(candidates []*basetypes.Node) []*basetypes.Node {
 	filtered := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
@@ -157,7 +143,6 @@ func typeCandidates(candidates []*basetypes.Node) []*basetypes.Node {
 	}
 	return filtered
 }
-
 // promoteReturnsToByCallsite promotes the returns-to edge source to the resolved call edge at the same callsite.
 func (r *Resolver) promoteReturnsToByCallsite(ctx *ResolverContext, e *basetypes.Edge) bool {
 	for _, call := range ctx.callsiteCalls(e) {
@@ -168,7 +153,6 @@ func (r *Resolver) promoteReturnsToByCallsite(ctx *ResolverContext, e *basetypes
 	}
 	return false
 }
-
 // needsFromResolution checks whether the From endpoint of the edge is still an unresolved placeholder.
 func needsFromResolution(e *basetypes.Edge) bool {
 	if e == nil {
@@ -179,7 +163,6 @@ func needsFromResolution(e *basetypes.Edge) bool {
 	}
 	return isUnresolvedEndpoint(e.From)
 }
-
 // reachableCandidate returns the first candidate located in the caller's reachable directories.
 func reachableCandidate(candidates []*basetypes.Node, dirs map[string]struct{}) *basetypes.Node {
 	return firstCandidate(candidates, func(node *basetypes.Node) bool {
@@ -190,7 +173,6 @@ func reachableCandidate(candidates []*basetypes.Node, dirs map[string]struct{}) 
 		return ok
 	})
 }
-
 func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
@@ -201,7 +183,6 @@ func edgeLanguage(e *basetypes.Edge) string {
 	}
 	return ""
 }
-
 func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bool {
 	if sameTypeRelationScope(child, parent) {
 		return true
@@ -212,7 +193,6 @@ func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bo
 	target := basetypes.ParseToNode(edge.To)
 	return target.NodeKind == basetypes.KindImport
 }
-
 func typeRelationCandidates(nodes []*basetypes.Node, kind basetypes.EdgeKind) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, node := range nodes {
@@ -223,7 +203,6 @@ func typeRelationCandidates(nodes []*basetypes.Node, kind basetypes.EdgeKind) []
 	}
 	return out
 }
-
 func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) {
 	if ctx == nil || edge == nil || target == nil {
 		return
@@ -234,7 +213,6 @@ func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target 
 	}
 	applyResolvedDecision(edge, target, basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "type_relation")
 }
-
 func setInferredOrigin(edge *basetypes.Edge, reason string) {
 	if edge == nil {
 		return
@@ -242,7 +220,6 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 	edge.Origin = basetypes.OriginASTInferred
 	setResolverReason(edge, reason)
 }
-
 type resolverFactorySpec struct {
 	language    string
 	packagePath string
@@ -252,7 +229,6 @@ type resolverFactorySpec struct {
 	moduleClass basetypes.ModuleClass
 	origin      string
 }
-
 type resolverMethodSpec struct {
 	language     string
 	packagePath  string
@@ -262,7 +238,6 @@ type resolverMethodSpec struct {
 	moduleClass  basetypes.ModuleClass
 	origin       string
 }
-
 func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
 	case basetypes.EdgeCalls, basetypes.EdgeTypedAs, basetypes.EdgeReturns, basetypes.EdgeThrows, basetypes.EdgeReferences,
@@ -272,7 +247,6 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 		return false
 	}
 }
-
 // containsString reports whether a string is already present in a small alias list.
 func containsString(values []string, want string) bool {
 	for _, value := range values {
@@ -282,7 +256,6 @@ func containsString(values []string, want string) bool {
 	}
 	return false
 }
-
 // importName returns the imported symbol name recorded on an import edge.
 func importName(edge *basetypes.Edge, fallback string) string {
 	if edge != nil && edge.Meta != nil {
@@ -292,7 +265,6 @@ func importName(edge *basetypes.Edge, fallback string) string {
 	}
 	return fallback
 }
-
 func promotesMethods(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeComposes || edge.Meta == nil {
 		return false
@@ -302,7 +274,6 @@ func promotesMethods(edge *basetypes.Edge) bool {
 	_, hasPointerMetadata := edge.Meta[basetypes.MetaEmbeddedPointer]
 	return kind == basetypes.CompositionKindEmbedded && promotes && hasPointerMetadata
 }
-
 // receiverConstraintModeFor applies the persisted evidence rule and also guards
 // against interface types that are declared in another indexed file.
 func receiverConstraintModeFor(ctx *ResolverContext, e *basetypes.Edge) receiverConstraintMode {
@@ -312,7 +283,6 @@ func receiverConstraintModeFor(ctx *ResolverContext, e *basetypes.Edge) receiver
 	}
 	return mode
 }
-
 // resolverEdgeKey returns a stable ordering key for same-callsite dataflow edges.
 func resolverEdgeKey(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -322,7 +292,6 @@ func resolverEdgeKey(edge *basetypes.Edge) string {
 		strconv.Itoa(int(edge.TargetModuleClass)) + "\x00" + strconv.Itoa(int(edge.ResolutionState)) + "\x00" + strconv.Itoa(int(edge.TargetRelation)) + "\x00" +
 		strconv.Itoa(int(edge.ResolutionEvidence)) + "\x00" + strconv.Itoa(int(edge.BoundaryKind)) + "\x00" + edge.Origin
 }
-
 func pkgName(n *basetypes.Node) string {
 	if n == nil {
 		return ""
@@ -332,7 +301,6 @@ func pkgName(n *basetypes.Node) string {
 	}
 	return n.RepoPrefix
 }
-
 // uniqueCandidateInFile returns the unique callable candidate within the authoritative target file.
 func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
 	if targetFile == nil || targetFile.FilePath == "" {
@@ -342,7 +310,6 @@ func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.N
 		return canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(targetFile.FilePath)
 	})
 }
-
 func uniqueTypeCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
 	if targetFile == nil || targetFile.FilePath == "" {
 		return nil
@@ -352,7 +319,6 @@ func uniqueTypeCandidateInDirectory(candidates []*basetypes.Node, targetFile *ba
 		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
 	})
 }
-
 func typeCandidatesMatching(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
 	filtered := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range typeCandidates(candidates) {
@@ -362,7 +328,6 @@ func typeCandidatesMatching(candidates []*basetypes.Node, matches func(*basetype
 	}
 	return filtered
 }
-
 // promoteEdgeResolutionFromCall promotes the confidence and origin of the dataflow edge at the same callsite to the resolved call edge.
 func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 	if edge == nil || call == nil || edge.Origin == call.Origin {
@@ -372,5 +337,4 @@ func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 	edge.Origin = call.Origin
 	return true
 }
-
 type receiverConstraintMode uint8

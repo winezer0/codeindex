@@ -1,5 +1,4 @@
 package repoindex
-
 import (
 	"context"
 	"os"
@@ -7,7 +6,6 @@ import (
 	"sort"
 	"strings"
 )
-
 // DetectLayout detects repository layout while honoring cancellation during
 // workspace expansion and nested-repository discovery.
 func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {
@@ -32,7 +30,6 @@ func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {
 		}
 		addRepoInfo(repos, RepoInfo{RootPath: absRoot, RepoPrefix: prefix})
 	}
-
 	nested, err := discoverNestedGitReposContext(ctx, absRoot)
 	if err != nil {
 		return nil, err
@@ -47,7 +44,6 @@ func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {
 		}
 		addRepoInfo(repos, RepoInfo{RootPath: root, RepoPrefix: prefix})
 	}
-
 	out := sortedRepos(repos)
 	workspaceID := detectWorkspaceID(absRoot, out, base.IsWorkspace)
 	if len(out) > 1 {
@@ -69,7 +65,6 @@ func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {
 		IsWorkspace: base.IsWorkspace || len(out) > 1,
 	}, nil
 }
-
 func addRepoInfo(repos map[string]RepoInfo, info RepoInfo) {
 	root := cleanAbs(info.RootPath)
 	if root == "" {
@@ -78,7 +73,6 @@ func addRepoInfo(repos map[string]RepoInfo, info RepoInfo) {
 	info.RootPath = root
 	repos[strings.ToLower(root)] = info
 }
-
 func sortedRepos(repos map[string]RepoInfo) []RepoInfo {
 	out := make([]RepoInfo, 0, len(repos))
 	for _, repoInfo := range repos {
@@ -89,18 +83,15 @@ func sortedRepos(repos map[string]RepoInfo) []RepoInfo {
 	})
 	return out
 }
-
 func detectWorkspaceID(absRoot string, repos []RepoInfo, explicit bool) string {
 	if explicit && len(repos) > 0 && repos[0].WorkspaceID != "" {
 		return repos[0].WorkspaceID
 	}
 	return filepath.Base(absRoot)
 }
-
 func discoverNestedGitRepos(absRoot string) ([]string, error) {
 	return discoverNestedGitReposContext(context.Background(), absRoot)
 }
-
 func discoverNestedGitReposContext(ctx context.Context, absRoot string) ([]string, error) {
 	root := cleanAbs(absRoot)
 	if root == "" {
@@ -125,7 +116,6 @@ func discoverNestedGitReposContext(ctx context.Context, absRoot string) ([]strin
 	sort.Strings(repos)
 	return repos, err
 }
-
 func shouldSkipDiscoveryDir(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	if err != nil || rel == "." {
@@ -139,12 +129,10 @@ func shouldSkipDiscoveryDir(root, path string) bool {
 		return false
 	}
 }
-
 func hasGitBoundary(root string) bool {
 	_, err := os.Stat(filepath.Join(root, ".git"))
 	return err == nil
 }
-
 func cleanAbs(path string) string {
 	if path == "" {
 		return ""

@@ -1,16 +1,12 @@
 package importlink
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveFileImportsPersistsAmbiguousCandidates(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "imports.sqlite"))

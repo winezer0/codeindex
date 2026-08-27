@@ -1,11 +1,8 @@
 package graph_memory
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 // BulkSetChurn is the in-memory implementation of the code-churn batch-write interface.
 // Churn data is a plain value type; storing the reference directly is sufficient — no
 // deep copy is needed.
@@ -23,16 +20,13 @@ func (g *Graph) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
 	if err != nil {
 		return err
 	}
-
 	// Acquire the dedicated mutex for concurrency safety
 	g.churnEnrichMu.Lock()
 	defer g.churnEnrichMu.Unlock()
-
 	// Lazily initialize the storage map, pre-sizing for performance
 	if g.churnEnrich == nil {
 		g.churnEnrich = make(map[scopedNodeKey]graphsidecar.Churn, len(rows))
 	}
-
 	// Iterate and write data, binding the repo identifier uniformly; duplicate nodes
 	// overwrite old values automatically
 	for _, r := range rows {
@@ -42,7 +36,6 @@ func (g *Graph) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
 	}
 	return nil
 }
-
 // DeleteChurn is the in-memory implementation of the code-churn delete interface.
 // Batch-deletes churn statistics by node ID list.
 func (g *Graph) DeleteChurn(scopeID string, nodeIDs []string) error {
@@ -66,7 +59,6 @@ func (g *Graph) DeleteChurn(scopeID string, nodeIDs []string) error {
 	}
 	return nil
 }
-
 // ChurnRows is the in-memory implementation of the code-churn query interface.
 // Queries churn data by repo prefix; an empty repo identifier returns data for all repos.
 func (g *Graph) ChurnRows(scopeID string) []graphsidecar.Churn {

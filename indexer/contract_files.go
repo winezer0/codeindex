@@ -1,15 +1,12 @@
 package indexer
-
 import (
 	"path/filepath"
 	"strings"
 )
-
 const (
 	contractLanguageGraphQL = "graphql"
 	contractLanguageProto   = "protobuf"
 )
-
 // contractSourceLanguage returns the language of contract source files that do not require an AST parser.
 func contractSourceLanguage(path string) (string, bool) {
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -21,7 +18,6 @@ func contractSourceLanguage(path string) (string, bool) {
 		return "", false
 	}
 }
-
 // isContractOnlyLanguage determines whether a file should only run the contract scanner.
 func isContractOnlyLanguage(language string) bool {
 	return language == contractLanguageGraphQL || language == contractLanguageProto

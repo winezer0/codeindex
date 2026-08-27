@@ -1,11 +1,8 @@
 package graph_memory
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 // BulkSetCoverage memory implementation: batch-write interface for code coverage data.
 // Batch-writes coverage statistics for the specified repo; identical node IDs directly overwrite existing records.
 func (g *Graph) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) error {
@@ -33,7 +30,6 @@ func (g *Graph) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) er
 	}
 	return nil
 }
-
 // DeleteCoverage memory implementation: batch-delete interface for code coverage data.
 // Batch-deletes coverage statistics by node ID list.
 func (g *Graph) DeleteCoverage(scopeID string, nodeIDs []string) error {
@@ -57,7 +53,6 @@ func (g *Graph) DeleteCoverage(scopeID string, nodeIDs []string) error {
 	}
 	return nil
 }
-
 // CoverageRows query interface for code coverage data (same logic as the activity query).
 // When an empty repo prefix is given, returns coverage data for all repos; when a repo is specified,
 // returns only the corresponding repo's data.

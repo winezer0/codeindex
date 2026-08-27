@@ -1,16 +1,13 @@
 package pipeline
-
 import (
 	"context"
 	"os"
 	"path/filepath"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ContractInput represents the context required for resolver contract resolution.
 type ContractInput struct {
 	Context    context.Context
@@ -18,7 +15,6 @@ type ContractInput struct {
 	RepoPrefix string
 	RootPath   string
 }
-
 // ResolveContracts executes contract matching, wrapper inlining, and route prefix joining during the resolver phase.
 func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 	if input.Graph == nil {
@@ -45,11 +41,9 @@ func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 		ReadSourceForPath: reader.readSourceForPath,
 	})
 }
-
 type sourceReader struct {
 	rootPath string
 }
-
 func (r sourceReader) readSourceForNode(n *basetypes.Node) ([]byte, bool) {
 	if n == nil || n.FilePath == "" {
 		return nil, false
@@ -60,7 +54,6 @@ func (r sourceReader) readSourceForNode(n *basetypes.Node) ([]byte, bool) {
 	}
 	return data, true
 }
-
 func (r sourceReader) readSourceForPath(filePath string) []byte {
 	data, err := os.ReadFile(r.resolveDiskPath(filePath))
 	if err != nil {
@@ -68,7 +61,6 @@ func (r sourceReader) readSourceForPath(filePath string) []byte {
 	}
 	return data
 }
-
 func (r sourceReader) resolveDiskPath(filePath string) string {
 	if r.rootPath == "" {
 		return filePath

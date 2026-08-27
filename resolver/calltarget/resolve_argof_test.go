@@ -1,12 +1,9 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveArgOfByCallsiteFollowsResolvedCall verifies that argument ownership follows the calls target at the same callsite.
 func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 	store := newTestStore()
@@ -36,7 +33,6 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 			{From: "param_args", To: argTarget, Kind: basetypes.EdgeArgOf, SourceFile: "Application.java", Line: 9},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count == 0 {
 		t.Fatal("expected arg_of callsite alignment")
@@ -48,7 +44,6 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 		t.Fatal("arg_of must not text-match to local InterfaceImpl.run")
 	}
 }
-
 // TestResolveArgOfByCallsitePromotesSameTarget verifies that same-target argument ownership edges synchronize the call edge's origin and confidence.
 func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	store := newTestStore()
@@ -65,7 +60,6 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	argEdge.SourceFile = "cmd_exec/InterfaceImpl.cpp"
 	argEdge.Line = 5
 	argEdge.Origin = basetypes.OriginTextMatched
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_run", basetypes.KindMethod, "run", "cmd_exec/InterfaceImpl.cpp", "cmd_exec"),
@@ -77,7 +71,6 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 			argEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected arg_of promotion, got %d", count)
@@ -90,7 +83,6 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
-
 // TestResolveReturnsToByCallsitePromotesSameSource verifies that returns-to edges synchronize the call edge's origin and confidence at the same callsite.
 func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	store := newTestStore()
@@ -98,7 +90,6 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	returnsEdge.SourceFile = "cmd_exec/InterfaceImpl.java"
 	returnsEdge.Line = 9
 	returnsEdge.Origin = basetypes.OriginTextMatched
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_run", basetypes.KindMethod, "run", "cmd_exec/InterfaceImpl.java", "cmd_exec"),
@@ -110,7 +101,6 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 			returnsEdge,
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected returns_to promotion, got %d", count)

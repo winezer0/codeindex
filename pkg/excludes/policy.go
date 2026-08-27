@@ -1,16 +1,12 @@
 package excludes
-
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/pkg/pathkey"
 	gitignore "github.com/winezer0/goignore"
 )
-
 const policyRuleSource = "<exclusion-policy>"
-
 // PolicyOptions configures all repository exclusion sources.
 type PolicyOptions struct {
 	Root             string
@@ -24,7 +20,6 @@ type PolicyOptions struct {
 	// RespectGitignore controls repository .gitignore matching.
 	RespectGitignore bool
 }
-
 // PolicySpec describes exclusion behavior without binding it to a repository root.
 // Its zero value uses the standard built-in and .gitignore exclusions. To disable
 // one of those sources explicitly, start from DefaultPolicySpec and override it.
@@ -36,7 +31,6 @@ type PolicySpec struct {
 	RespectGitignore bool
 	initialized      bool
 }
-
 // DefaultPolicySpec returns the default indexing exclusion behavior.
 func DefaultPolicySpec() PolicySpec {
 	return PolicySpec{
@@ -46,7 +40,6 @@ func DefaultPolicySpec() PolicySpec {
 		initialized:      true,
 	}
 }
-
 // Build creates a repository-scoped policy from the root-independent specification.
 func (spec PolicySpec) Build(root string, excludedRelRoots []string) (*Policy, error) {
 	if !spec.initialized {
@@ -65,7 +58,6 @@ func (spec PolicySpec) Build(root string, excludedRelRoots []string) (*Policy, e
 		RespectGitignore: spec.RespectGitignore,
 	})
 }
-
 // Policy provides one exclusion entry point for a repository.
 type Policy struct {
 	root             string
@@ -75,7 +67,6 @@ type Policy struct {
 	excludeTests     bool
 	useBuiltin       bool
 }
-
 // Root returns the repository root bound to the policy.
 func (p *Policy) Root() string {
 	if p == nil {
@@ -83,10 +74,8 @@ func (p *Policy) Root() string {
 	}
 	return p.root
 }
-
 // MatchReason identifies the configured source that excluded a path.
 type MatchReason string
-
 const (
 	MatchReasonNone      MatchReason = ""
 	MatchReasonBuiltin   MatchReason = "excluded_builtin"
@@ -94,7 +83,6 @@ const (
 	MatchReasonGitignore MatchReason = "excluded_gitignore"
 	MatchReasonTest      MatchReason = "excluded_test"
 )
-
 // NewPolicy creates a repository-scoped exclusion policy.
 func NewPolicy(options PolicyOptions) (*Policy, error) {
 	root, err := filepath.Abs(options.Root)
@@ -127,13 +115,11 @@ func NewPolicy(options PolicyOptions) (*Policy, error) {
 		useBuiltin:       options.UseBuiltinDirs || options.UseBuiltinFiles,
 	}, nil
 }
-
 // Match reports whether a repository path is excluded by any configured source.
 func (p *Policy) Match(absPath string, isDir bool) (bool, error) {
 	excluded, _, err := p.MatchWithReason(absPath, isDir)
 	return excluded, err
 }
-
 // MatchWithReason reports whether a path is excluded and the applicable policy source.
 func (p *Policy) MatchWithReason(absPath string, isDir bool) (bool, MatchReason, error) {
 	if p == nil {
@@ -158,7 +144,6 @@ func (p *Policy) MatchWithReason(absPath string, isDir bool) (bool, MatchReason,
 	}
 	return true, MatchReasonGitignore, nil
 }
-
 // matchReason returns the highest-priority configured in-memory rule source.
 func (p *Policy) matchReason(rel string, isDir bool) MatchReason {
 	if p.excludeTests && rulesMatch(TestPatterns, rel, isDir) {
@@ -169,7 +154,6 @@ func (p *Policy) matchReason(rel string, isDir bool) MatchReason {
 	}
 	return MatchReasonUserRule
 }
-
 // rulesMatch checks one policy source without changing the policy decision.
 func rulesMatch(patterns []string, rel string, isDir bool) bool {
 	rules, err := compilePolicyRules(patterns)
@@ -179,7 +163,6 @@ func rulesMatch(patterns []string, rel string, isDir bool) bool {
 	matched, _ := rules.MatchesPathHow(rel, isDir)
 	return matched
 }
-
 // compilePolicyRules compiles normalized in-memory exclusion rules.
 func compilePolicyRules(patterns []string) (*gitignore.RuleSet, error) {
 	normalized := make([]string, len(patterns))
@@ -188,7 +171,6 @@ func compilePolicyRules(patterns []string) (*gitignore.RuleSet, error) {
 	}
 	return gitignore.CompileLines(policyRuleSource, normalized)
 }
-
 // policyPatterns combines built-in, caller-provided, and optional test patterns.
 func policyPatterns(options PolicyOptions) []string {
 	capacity := len(options.Patterns)
@@ -214,7 +196,6 @@ func policyPatterns(options PolicyOptions) []string {
 	}
 	return combined
 }
-
 // relativePath resolves a path relative to the policy root and rejects outside paths.
 func (p *Policy) relativePath(absPath string) (string, error) {
 	rel, err := filepath.Rel(p.root, filepath.Clean(absPath))

@@ -1,10 +1,8 @@
 package searchcode
-
 import (
 	"slices"
 	"testing"
 )
-
 func TestExpandTermsSplitsIdentifiersAndAddsEquivalents(t *testing.T) {
 	terms := expandTerms("auth_login")
 	for _, want := range []string{"auth_login", "auth", "authentication", "login"} {
@@ -16,14 +14,12 @@ func TestExpandTermsSplitsIdentifiersAndAddsEquivalents(t *testing.T) {
 		t.Fatalf("terms = %d, want at most %d", len(terms), maxSearchTerms)
 	}
 }
-
 func TestExpandTermsKeepsOriginalQueryFirst(t *testing.T) {
 	terms := expandTerms("RunCommand")
 	if len(terms) == 0 || terms[0] != "RunCommand" {
 		t.Fatalf("terms = %v, want original query first", terms)
 	}
 }
-
 func TestExpandTermsChineseSecurityVocabulary(t *testing.T) {
 	for _, test := range []struct {
 		query string

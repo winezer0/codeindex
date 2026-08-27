@@ -1,12 +1,9 @@
 package analysiscontract
-
 import (
 	"encoding/json"
 	"testing"
-
 	"github.com/winezer0/parser/langmeta/externalapi"
 )
-
 func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 	revision := Current(17)
 	if revision.ProjectionRevision != 17 || revision.ParserContractRevision != ParserContractRevision {
@@ -29,7 +26,6 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 		}
 	}
 }
-
 func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
 	base := Current(1)
 	cases := []Revision{
@@ -49,7 +45,6 @@ func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
 		}
 	}
 }
-
 func TestContractSnapshotRoundTrip(t *testing.T) {
 	snapshot := ContractSnapshot()
 	if ContractStale(snapshot) {
@@ -63,7 +58,6 @@ func TestContractSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("contract = %#v", metadata)
 	}
 }
-
 func TestContractStaleRejectsUnknownFields(t *testing.T) {
 	snapshot := ContractSnapshot()
 	if ContractStale(snapshot[:len(snapshot)-1]+`,"future":1}`) == false {

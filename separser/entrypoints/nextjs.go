@@ -1,19 +1,14 @@
 package entrypoints
-
 import (
 	"path"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type nextJSDetector struct{}
-
 var nextAppSpecialFiles = map[string]bool{
 	"page": true, "layout": true, "route": true, "loading": true,
 	"error": true, "not-found": true, "template": true,
 	"default": true, "global-error": true,
 }
-
 var nextEntrySymbols = map[string]bool{
 	"getServerSideProps":   true,
 	"getStaticProps":       true,
@@ -22,17 +17,14 @@ var nextEntrySymbols = map[string]bool{
 	"generateMetadata":     true,
 	"middleware":           true,
 }
-
 func (nextJSDetector) Supports(lang string) bool {
 	return supportsLang(lang, "typescript", "javascript")
 }
-
 func (nextJSDetector) Detect(input Input) int {
 	kind := nextKind(input.RelPath)
 	if kind == "" {
 		return 0
 	}
-
 	count := 0
 	for _, n := range input.Result.Nodes {
 		switch {
@@ -48,7 +40,6 @@ func (nextJSDetector) Detect(input Input) int {
 	}
 	return count
 }
-
 func nextKind(relPath string) string {
 	ext := path.Ext(relPath)
 	switch ext {
@@ -58,7 +49,6 @@ func nextKind(relPath string) string {
 	}
 	segs := pathSegments(relPath)
 	base := path.Base(relPath[:len(relPath)-len(ext)])
-
 	if segmentIndex(segs, "app") >= 0 && nextAppSpecialFiles[base] {
 		if base == "route" {
 			return "nextjs:route"

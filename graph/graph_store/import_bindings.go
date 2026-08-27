@@ -1,14 +1,11 @@
 package graph_store
-
 import (
 	"context"
 	"fmt"
 	"strings"
-
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ImportBinding stores one source-file import binding.
 // The source position identifies the import spec so semantic enrichment can replace
 // parser-derived names without leaving stale rows behind.
@@ -32,7 +29,6 @@ type ImportBinding struct {
 	ModuleClass         basetypes.ModuleClass
 	ResolutionState     basetypes.ResolutionState
 }
-
 // ValidateImportBinding checks the identity fields required by every backend.
 func ValidateImportBinding(binding ImportBinding) error {
 	fields := []struct {
@@ -53,24 +49,20 @@ func ValidateImportBinding(binding ImportBinding) error {
 	}
 	return nil
 }
-
 // ScopedImportBindingWriter persists bindings using the complete code scope.
 type ScopedImportBindingWriter interface {
 	ReplaceImportBindingsInScopeContext(context.Context, scope.CodeScope, string, []ImportBinding) error
 	UpsertImportBindingsInScopeContext(context.Context, []ImportBinding) error
 }
-
 // ScopedImportBindingCleaner removes bindings using the complete code scope.
 type ScopedImportBindingCleaner interface {
 	DeleteImportBindingsInScopeContext(context.Context, scope.CodeScope, string) error
 }
-
 // ScopedImportBindingReader queries bindings using the complete code scope.
 type ScopedImportBindingReader interface {
 	FindImportBindingInScopeContext(context.Context, scope.CodeScope, string, string) (ImportBinding, bool, error)
 	ListImportBindingsInScopeContext(context.Context, scope.CodeScope, string) ([]ImportBinding, error)
 }
-
 // ScopedImportBindingSnapshotReader reads every binding in one project scope
 // for reverse-dependency and incremental invalidation analysis.
 type ScopedImportBindingSnapshotReader interface {

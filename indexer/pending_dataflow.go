@@ -1,12 +1,9 @@
 package indexer
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // detachPreexistingDataflowEdges upgrades parser results that were written by
 // an older or direct parser consumer before the indexer persistence boundary.
 // Parser normalization remains untouched; the indexer removes only transient
@@ -43,7 +40,6 @@ func (idx *Indexer) detachPreexistingDataflowEdges(ctx context.Context) error {
 	}
 	return nil
 }
-
 func (idx *Indexer) rescopePendingFact(fact *basetypes.DataflowFact) {
 	if idx == nil || fact == nil {
 		return

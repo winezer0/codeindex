@@ -1,20 +1,14 @@
 package entrypoints
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type javaDetector struct{}
-
 const javaAnnoPrefix = "annotation::java::"
-
 type javaAnnoRule struct {
 	name string
 	kind string
 }
-
 var javaEntryClassAnnos = []javaAnnoRule{
 	{"RestController", "spring:controller"},
 	{"Controller", "spring:controller"},
@@ -26,7 +20,6 @@ var javaEntryClassAnnos = []javaAnnoRule{
 	{"WebServlet", "servlet:endpoint"},
 	{"ServerEndpoint", "websocket:endpoint"},
 }
-
 var javaEntryMethodAnnos = []javaAnnoRule{
 	{"RequestMapping", "spring:handler"},
 	{"GetMapping", "spring:handler"},
@@ -52,11 +45,9 @@ var javaEntryMethodAnnos = []javaAnnoRule{
 	{"DELETE", "jaxrs:handler"},
 	{"HEAD", "jaxrs:handler"},
 }
-
 func (javaDetector) Supports(lang string) bool {
 	return supportsLang(lang, "java")
 }
-
 func (javaDetector) Detect(input Input) int {
 	annos := javaAnnotations(input.Result.Nodes, input.Result.Edges)
 	count := 0
@@ -74,7 +65,6 @@ func (javaDetector) Detect(input Input) int {
 	}
 	return count
 }
-
 func javaAnnotations(nodes []*basetypes.Node, edges []*basetypes.Edge) map[string]map[string]bool {
 	namesByID := javaAnnotationNames(nodes)
 	out := map[string]map[string]bool{}
@@ -96,7 +86,6 @@ func javaAnnotations(nodes []*basetypes.Node, edges []*basetypes.Edge) map[strin
 	}
 	return out
 }
-
 func javaAnnotationNames(nodes []*basetypes.Node) map[string]string {
 	out := map[string]string{}
 	for _, n := range nodes {
@@ -109,13 +98,11 @@ func javaAnnotationNames(nodes []*basetypes.Node) map[string]string {
 	}
 	return out
 }
-
 func isAnnotationNode(n *basetypes.Node) bool {
 	kind, _ := n.Meta[basetypes.MetaKind].(string)
 	synthetic, _ := n.Meta[basetypes.MetaSynthetic].(bool)
 	return kind == "annotation" || synthetic
 }
-
 func legacyJavaAnnotationName(id string) string {
 	name, ok := strings.CutPrefix(id, javaAnnoPrefix)
 	if ok {
@@ -127,7 +114,6 @@ func legacyJavaAnnotationName(id string) string {
 	}
 	return ""
 }
-
 func stampMatching(input Input, n *basetypes.Node, annos map[string]bool, rules []javaAnnoRule) bool {
 	marked := false
 	for _, rule := range rules {
@@ -137,7 +123,6 @@ func stampMatching(input Input, n *basetypes.Node, annos map[string]bool, rules 
 	}
 	return marked
 }
-
 func stampJavaMethod(input Input, n *basetypes.Node, annos map[string]bool) bool {
 	marked := stampMatching(input, n, annos, javaEntryMethodAnnos)
 	if marked {

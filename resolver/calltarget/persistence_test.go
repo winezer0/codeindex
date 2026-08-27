@@ -1,16 +1,12 @@
 package calltarget
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "resolver.sqlite"))
@@ -39,7 +35,6 @@ func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 		t.Fatalf("persisted edge retained resolver reason: %v", got.Meta)
 	}
 }
-
 func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "builtin.sqlite"))
@@ -47,7 +42,6 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	nodeID := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo, IsResolved: true,
@@ -68,7 +62,6 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 		t.Fatalf("persisted builtin node = %#v", got)
 	}
 }
-
 func TestResolveAllPersistsSameTargetDataflowPromotion(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "dataflow.sqlite"))

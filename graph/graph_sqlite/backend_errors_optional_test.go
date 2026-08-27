@@ -1,15 +1,12 @@
 package graph_sqlite
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
@@ -18,7 +15,6 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 	codeScopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	require.NoError(t, err)
 	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ScopeID: codeScopeID, ProjectID: "."}
-
 	tests := []struct {
 		name string
 		call func() error
@@ -79,7 +75,6 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 			},
 		},
 	}
-
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			require.ErrorIs(t, test.call(), graph_store.ErrBackendUnavailable)

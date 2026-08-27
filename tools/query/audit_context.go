@@ -1,15 +1,12 @@
 package query
-
 import (
 	"context"
 	"path"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // GetAuditContext returns bounded graph evidence around a symbol, entry point, or file.
 func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditContextRequest) (toolscontract.AuditContextResult, error) {
 	anchor, err := s.auditAnchor(ctx, req)
@@ -82,7 +79,6 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 	}
 	return result, nil
 }
-
 func (s *Service) auditAnchor(ctx context.Context, req toolscontract.AuditContextRequest) (toolscontract.NodeInfo, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	query := firstNonEmpty(req.Entry, req.Symbol)
@@ -104,7 +100,6 @@ func (s *Service) auditAnchor(ctx context.Context, req toolscontract.AuditContex
 	sortNodes(nodes)
 	return nodeInfo(nodes[0]), nil
 }
-
 // FindReachableSinks finds caller-provided sink patterns reachable from an entry.
 func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.ReachableSinksRequest) (toolscontract.ReachableSinksResult, error) {
 	if req.Entry == "" || len(req.SinkPatterns) == 0 {
@@ -174,11 +169,9 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	}
 	return result, nil
 }
-
 func auditGraphConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
 	return toGraphQueryConfidence(filter)
 }
-
 func potentialFindingsFromPaths(
 	paths []graphquery.PotentialPath, nodes map[string]*basetypes.Node,
 	patterns []string, filter toolscontract.ScopeFilter, limit int,
@@ -207,7 +200,6 @@ func potentialFindingsFromPaths(
 	}
 	return findings
 }
-
 func graphPathFromCallPath(path graphquery.CallPath) toolscontract.GraphPath {
 	result := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy, State: string(path.State)}
 	for _, edge := range path.Edges {
@@ -216,14 +208,12 @@ func graphPathFromCallPath(path graphquery.CallPath) toolscontract.GraphPath {
 	}
 	return result
 }
-
 func lastTruncationReason(reasons []string) string {
 	if len(reasons) == 0 {
 		return ""
 	}
 	return reasons[len(reasons)-1]
 }
-
 func minCallPathConfidence(left, right float64) float64 {
 	if right <= 0 {
 		return left
@@ -233,7 +223,6 @@ func minCallPathConfidence(left, right float64) float64 {
 	}
 	return left
 }
-
 func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 	if edge == nil {
 		return false
@@ -272,7 +261,6 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 	}
 	return false
 }
-
 func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 	target := basetypes.ParseToNode(edge.To)
 	info := toolscontract.PotentialSinkInfo{
@@ -298,7 +286,6 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 	}
 	return info
 }
-
 // FindSourceToSinkCandidates finds static data-flow candidates from caller-specified patterns.
 func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontract.SourceSinkCandidatesRequest) (toolscontract.SourceSinkCandidatesResult, error) {
 	if len(req.SourcePatterns) == 0 || len(req.SinkPatterns) == 0 {
@@ -342,7 +329,6 @@ func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontr
 	}
 	return result, nil
 }
-
 func matchingNodes(nodes []*basetypes.Node, patterns []string, filter toolscontract.ScopeFilter, limit int, tracker *queryBudgetTracker) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0)
 	for _, node := range nodes {
@@ -361,7 +347,6 @@ func matchingNodes(nodes []*basetypes.Node, patterns []string, filter toolscontr
 	sortNodes(out)
 	return out
 }
-
 func matchesAny(node *basetypes.Node, patterns []string) bool {
 	for _, pattern := range patterns {
 		if nodeMatches(node, pattern) {
@@ -370,7 +355,6 @@ func matchesAny(node *basetypes.Node, patterns []string) bool {
 	}
 	return false
 }
-
 func nodeMatches(node *basetypes.Node, pattern string) bool {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
@@ -386,7 +370,6 @@ func nodeMatches(node *basetypes.Node, pattern string) bool {
 	}
 	return false
 }
-
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if value != "" {

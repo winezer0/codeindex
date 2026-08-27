@@ -1,7 +1,5 @@
 package commentstrip
-
 import "strings"
-
 type commentSyntax struct {
 	lineMarkers       []string
 	blockOpen         string
@@ -13,9 +11,7 @@ type commentSyntax struct {
 	docBlockPrefixes  []string
 	directivePrefixes []string
 }
-
 var languageSyntax = buildLanguageSyntax()
-
 func buildLanguageSyntax() map[string]commentSyntax {
 	result := make(map[string]commentSyntax)
 	registerSyntax(result, cStyleSyntax, cStyleLanguages...)
@@ -29,13 +25,11 @@ func buildLanguageSyntax() map[string]commentSyntax {
 	registerSyntax(result, markupSyntax, markupLanguages...)
 	return result
 }
-
 func registerSyntax(registry map[string]commentSyntax, syntax commentSyntax, languages ...string) {
 	for _, language := range languages {
 		registry[language] = syntax
 	}
 }
-
 func syntaxForLanguage(language string) (commentSyntax, error) {
 	key := normalizeLanguage(language)
 	if syntax, ok := languageSyntax[key]; ok {
@@ -43,7 +37,6 @@ func syntaxForLanguage(language string) (commentSyntax, error) {
 	}
 	return commentSyntax{}, unsupportedLanguage(language)
 }
-
 func normalizeLanguage(language string) string {
 	key := strings.ToLower(strings.TrimSpace(language))
 	if slash := strings.LastIndexAny(key, `/\\`); slash >= 0 {

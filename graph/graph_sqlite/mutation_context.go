@@ -1,22 +1,18 @@
 package graph_sqlite
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
-
 func mutationContext(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
 }
-
 func (s *Store) projectionMutation(op string, err error) error {
 	if err = backendErr(op, err); err != nil {
 		return err
@@ -24,7 +20,6 @@ func (s *Store) projectionMutation(op string, err error) error {
 	s.projectionRev.Add(1)
 	return nil
 }
-
 func (s *Store) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -37,7 +32,6 @@ func (s *Store) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	}
 	return s.projectionMutation("add_node", s.addNodeContext(ctx, n))
 }
-
 func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -59,7 +53,6 @@ func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	}
 	return s.projectionMutation("add_batch", s.addBatchContext(ctx, nodes, edges))
 }
-
 func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.Node) error {
 	if node == nil {
 		return nil
@@ -75,7 +68,6 @@ func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.No
 		ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 	})
 }
-
 func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
 	active := s.scopedMode.Load()
 	if !active {
@@ -99,14 +91,12 @@ func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
 	}
 	return nil
 }
-
 func (s *Store) validateEdgesForWrite(edges []*basetypes.Edge) error {
 	if s.scopedMode.Load() {
 		return graph_store.ValidateScopedPersistedEdges(edges)
 	}
 	return graph_store.ValidatePersistedEdges(edges)
 }
-
 func (s *Store) validateEdgeEndpointsContext(ctx context.Context, batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	active := s.scopedMode.Load()
 	if !active {
@@ -151,7 +141,6 @@ func (s *Store) validateEdgeEndpointsContext(ctx context.Context, batchNodes []*
 	}
 	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
 }
-
 func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -169,7 +158,6 @@ func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	e = edges[0]
 	return s.projectionMutation("add_edge", s.addEdgeContext(ctx, e))
 }
-
 func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge, origin string) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return false, err
@@ -186,7 +174,6 @@ func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	}
 	return changed, err
 }
-
 func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -199,7 +186,6 @@ func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	}
 	return s.projectionMutation("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
 }
-
 func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -212,7 +198,6 @@ func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	}
 	return s.projectionMutation("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
 }
-
 func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -231,7 +216,6 @@ func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	}
 	return s.projectionMutation("reindex_edges", s.reindexEdgesContext(ctx, batch))
 }
-
 func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, err
@@ -254,7 +238,6 @@ func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	}
 	return changed, err
 }
-
 func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return false, err
@@ -265,7 +248,6 @@ func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	}
 	return removed, err
 }
-
 // RemoveEdgesByKeyContext removes exact edge identities in one SQLite transaction.
 func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -277,7 +259,6 @@ func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 	}
 	return removed, err
 }
-
 func (s *Store) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
@@ -290,7 +271,6 @@ func (s *Store) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, 
 	}
 	return nodes, edges, err
 }
-
 func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
@@ -301,7 +281,6 @@ func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int
 	}
 	return nodes, edges, err
 }
-
 func (s *Store) EvictRepoContext(ctx context.Context, repository scope.RepositoryScope) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err

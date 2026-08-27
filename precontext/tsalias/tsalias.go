@@ -1,6 +1,5 @@
 // Package tsalias builds the TypeScript path-alias context declared in tsconfig.json / jsconfig.json.
 package tsalias
-
 import (
 	"context"
 	"encoding/json"
@@ -11,7 +10,6 @@ import (
 	"sort"
 	"strings"
 )
-
 // Alias is a single alias entry in a paths mapping.
 type Alias struct {
 	AliasPrefix  string
@@ -21,13 +19,11 @@ type Alias struct {
 	Targets      []AliasTarget
 	HasWildcard  bool
 }
-
 // AliasTarget is the target replacement value split around *.
 type AliasTarget struct {
 	Prefix string
 	Suffix string
 }
-
 // Map is the alias context declared by a single tsconfig/jsconfig file.
 type Map struct {
 	Entries   []Alias
@@ -35,12 +31,10 @@ type Map struct {
 	DirPrefix string
 	RepoRoot  string
 }
-
 // Collection aggregates all alias contexts discovered in a repository.
 type Collection struct {
 	scopes []*Map
 }
-
 // Maps returns the internal alias mapping list, primarily for testing and read-only observation.
 func (c *Collection) Maps() []*Map {
 	if c == nil {
@@ -48,7 +42,6 @@ func (c *Collection) Maps() []*Map {
 	}
 	return c.scopes
 }
-
 // FindForFile returns the alias context closest to relPath.
 func (c *Collection) FindForFile(relPath string) *Map {
 	if c == nil {
@@ -65,13 +58,11 @@ func (c *Collection) FindForFile(relPath string) *Map {
 	}
 	return nil
 }
-
 // Load scans a repository and builds the TypeScript path-alias context.
 func Load(repoRoot string) *Collection {
 	collection, _ := LoadContext(context.Background(), repoRoot)
 	return collection
 }
-
 // LoadContext scans a repository for TypeScript path aliases while honoring
 // cancellation during directory traversal.
 func LoadContext(ctx context.Context, repoRoot string) (*Collection, error) {
@@ -97,7 +88,6 @@ func LoadContext(ctx context.Context, repoRoot string) (*Collection, error) {
 		".next":        {},
 		".nuxt":        {},
 	}
-
 	err := filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
 		if cancelErr := ctx.Err(); cancelErr != nil {
 			return cancelErr
@@ -132,7 +122,6 @@ func LoadContext(ctx context.Context, repoRoot string) (*Collection, error) {
 	})
 	return &Collection{scopes: scopes}, nil
 }
-
 func shouldSkipAliasWalk(d fs.DirEntry, err error, skipDirs map[string]struct{}) bool {
 	if err != nil {
 		return errors.Is(err, fs.ErrPermission) && d != nil && d.IsDir()
@@ -143,7 +132,6 @@ func shouldSkipAliasWalk(d fs.DirEntry, err error, skipDirs map[string]struct{})
 	_, skip := skipDirs[d.Name()]
 	return skip
 }
-
 func aliasDir(repoRoot, path string) (string, error) {
 	rel, err := filepath.Rel(repoRoot, path)
 	if err != nil {
@@ -155,7 +143,6 @@ func aliasDir(repoRoot, path string) (string, error) {
 	}
 	return dirRel, nil
 }
-
 func parseConfigFile(absPath, dirPrefix, repoRoot string) *Map {
 	data, err := os.ReadFile(absPath)
 	if err != nil {
@@ -189,7 +176,6 @@ func parseConfigFile(absPath, dirPrefix, repoRoot string) *Map {
 	})
 	return m
 }
-
 func splitAlias(pattern string, targets []string) (Alias, bool) {
 	if len(targets) == 0 {
 		return Alias{}, false
@@ -215,7 +201,6 @@ func splitAlias(pattern string, targets []string) (Alias, bool) {
 	a.TargetSuffix = a.Targets[0].Suffix
 	return a, true
 }
-
 func splitAliasTarget(patternStar int, target string) (AliasTarget, bool) {
 	tStar := strings.Index(target, "*")
 	if (patternStar == -1) != (tStar == -1) {
@@ -226,7 +211,6 @@ func splitAliasTarget(patternStar int, target string) (AliasTarget, bool) {
 	}
 	return AliasTarget{Prefix: target[:tStar], Suffix: target[tStar+1:]}, true
 }
-
 func stripJSONC(data []byte) []byte {
 	out := make([]byte, 0, len(data))
 	inString, escaped := false, false
@@ -254,7 +238,6 @@ func stripJSONC(data []byte) []byte {
 	}
 	return stripTrailingCommas(out)
 }
-
 func appendStringByte(out []byte, c byte, inString, escaped *bool) []byte {
 	out = append(out, c)
 	switch {
@@ -267,7 +250,6 @@ func appendStringByte(out []byte, c byte, inString, escaped *bool) []byte {
 	}
 	return out
 }
-
 func skipComment(data []byte, index *int) (emitNewline bool, ok bool) {
 	i := *index
 	switch data[i+1] {
@@ -293,7 +275,6 @@ func skipComment(data []byte, index *int) (emitNewline bool, ok bool) {
 		return false, false
 	}
 }
-
 func stripTrailingCommas(data []byte) []byte {
 	out := make([]byte, 0, len(data))
 	inString, escaped := false, false
@@ -315,7 +296,6 @@ func stripTrailingCommas(data []byte) []byte {
 	}
 	return out
 }
-
 func commaBeforeCloser(data []byte, index int) bool {
 	for j := index + 1; j < len(data); j++ {
 		switch data[j] {

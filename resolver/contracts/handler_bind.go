@@ -1,14 +1,11 @@
 package contracts
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
 		return nil
@@ -42,7 +39,6 @@ func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, r
 	}
 	return nil
 }
-
 func contractNodesMissingSymbol(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
 	nodes, err := ContractNodes(ctx, g, repoPrefix)
@@ -70,7 +66,6 @@ func contractNodesMissingSymbol(ctx context.Context, g graph_store.ContextReader
 	}
 	return out, nil
 }
-
 func railsRouteTarget(n *basetypes.Node) (string, string) {
 	meta, ok := n.Meta[basetypes.MetaContractMeta].(map[string]any)
 	if !ok || meta == nil {
@@ -80,14 +75,12 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	action, _ := meta[basetypes.MetaAction].(string)
 	return controller, action
 }
-
 func graphNodesInScope(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	if repoPrefix == "" {
 		return g.AllNodesContext(ctx)
 	}
 	return graph_store.ReadNodesByQueryStrict(ctx, g, graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}})
 }
-
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
 	controllerClass := railsControllerClass(controller)
 	controllerFile := railsControllerFile(controller)
@@ -107,14 +100,12 @@ func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *ba
 	}
 	return nil
 }
-
 func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	if contractNode.Meta == nil {
 		contractNode.Meta = make(map[string]any)
 	}
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
-
 func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter, actionNode, contractNode *basetypes.Node) error {
 	hasEdge, err := hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID)
 	if err != nil {
@@ -142,7 +133,6 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 	edge.NormalizeEdge()
 	return g.AddEdgeContext(ctx, edge)
 }
-
 func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, from, to string) (bool, error) {
 	edges, err := g.GetInEdgesContext(ctx, to)
 	if err != nil {
@@ -155,7 +145,6 @@ func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, fr
 	}
 	return false, nil
 }
-
 func contractOrigin(n *basetypes.Node) string {
 	if n == nil || n.Meta == nil {
 		return basetypes.OriginTextMatched
@@ -165,7 +154,6 @@ func contractOrigin(n *basetypes.Node) string {
 	}
 	return basetypes.OriginTextMatched
 }
-
 func railsControllerClass(controller string) string {
 	parts := strings.FieldsFunc(controller, func(r rune) bool {
 		return r == '_' || r == '/' || r == '-'
@@ -183,7 +171,6 @@ func railsControllerClass(controller string) string {
 	b.WriteString("Controller")
 	return b.String()
 }
-
 func railsControllerFile(controller string) string {
 	name := strings.ReplaceAll(controller, "/", "_")
 	name = strings.ReplaceAll(name, "-", "_")

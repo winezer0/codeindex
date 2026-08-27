@@ -1,9 +1,7 @@
 package sast
-
 // Rust SAST starter pack. The legacy unsafe-rust-* family already
 // covers unsafe blocks / unwrap / panic-macro / assert-macro. This
 // file adds security-specific patterns absent from that bundle.
-
 func registerRustCommandShell(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-command-sh-c",
@@ -21,7 +19,6 @@ func registerRustCommandShell(registry *Registry) {
 		},
 	})
 }
-
 func registerRustWeakCryptoCrate(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-md5-or-sha1-crate",
@@ -37,7 +34,6 @@ func registerRustWeakCryptoCrate(registry *Registry) {
 		},
 	})
 }
-
 func registerRustHttpInsecure(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-reqwest-danger-accept-invalid-certs",
@@ -53,7 +49,6 @@ func registerRustHttpInsecure(registry *Registry) {
 		},
 	})
 }
-
 func registerRustMemForget(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-mem-forget",
@@ -68,7 +63,6 @@ func registerRustMemForget(registry *Registry) {
 		},
 	})
 }
-
 func registerRustTransmute(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-mem-transmute",
@@ -83,7 +77,6 @@ func registerRustTransmute(registry *Registry) {
 		},
 	})
 }
-
 func registerRustEnvFromUser(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-env-set-from-user",
@@ -98,7 +91,6 @@ func registerRustEnvFromUser(registry *Registry) {
 		},
 	})
 }
-
 func registerRustStdRandForCrypto(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "rust-thread-rng-for-crypto",

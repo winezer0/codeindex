@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"strconv"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 	graph := benchmarkCallPathGraph()
 	tracer := newCallPathTracer(newContextGraphView(graph))
@@ -25,7 +22,6 @@ func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 	b.ReportMetric(float64(result.Stats.VisitedStates), "scanned_nodes/op")
 	b.ReportMetric(float64(result.Stats.TraversedEdges), "scanned_edges/op")
 }
-
 func BenchmarkUnidirectionalCallPath(b *testing.B) {
 	graph := benchmarkCallPathGraph()
 	view := newContextGraphView(graph)
@@ -42,7 +38,6 @@ func BenchmarkUnidirectionalCallPath(b *testing.B) {
 	b.ReportMetric(float64(scannedNodes), "scanned_nodes/op")
 	b.ReportMetric(float64(scannedEdges), "scanned_edges/op")
 }
-
 func BenchmarkCallPathShapes(b *testing.B) {
 	scenarios := []struct {
 		name   string
@@ -82,7 +77,6 @@ func BenchmarkCallPathShapes(b *testing.B) {
 		})
 	}
 }
-
 func BenchmarkCandidateCallPath(b *testing.B) {
 	graph, unresolved := benchmarkCandidateCallPathGraph()
 	tracer := newCallPathTracer(newContextGraphView(graph))
@@ -104,7 +98,6 @@ func BenchmarkCandidateCallPath(b *testing.B) {
 	b.ReportMetric(float64(result.Stats.TraversedEdges), "edges/op")
 	b.ReportMetric(float64(result.Stats.CandidateBranches), "candidates/op")
 }
-
 func TestCallPathScanBaselines(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -133,7 +126,6 @@ func TestCallPathScanBaselines(t *testing.T) {
 		})
 	}
 }
-
 func TestCandidateCallPathBaseline(t *testing.T) {
 	graph, _ := benchmarkCandidateCallPathGraph()
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "sink", CallPathPolicy{
@@ -157,7 +149,6 @@ func TestCandidateCallPathBaseline(t *testing.T) {
 		t.Fatalf("stats = %+v, want one candidate branch, three states, and three traversed edges", result.Stats)
 	}
 }
-
 func benchmarkCandidateCallPathGraph() (*graph_memory.Graph, string) {
 	graph := graph_memory.New()
 	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "candidate", ScopeID: "source"}).ToNodeID()
@@ -174,7 +165,6 @@ func benchmarkCandidateCallPathGraph() (*graph_memory.Graph, string) {
 	})
 	return graph, unresolved
 }
-
 func benchmarkHighFanoutGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: "source"}, {ID: "target"}}, nil)
@@ -186,13 +176,11 @@ func benchmarkHighFanoutGraph() *graph_memory.Graph {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "branch-0", To: "target", Kind: basetypes.EdgeCalls})
 	return graph
 }
-
 func benchmarkHighFanoutUnreachableGraph() *graph_memory.Graph {
 	graph := benchmarkHighFanoutGraph()
 	graph.RemoveEdgeContext(context.Background(), "branch-0", "target", basetypes.EdgeCalls)
 	return graph
 }
-
 func benchmarkUnbalancedGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: "source"}, {ID: "middle"}, {ID: "target"}}, []*basetypes.Edge{
@@ -206,7 +194,6 @@ func benchmarkUnbalancedGraph() *graph_memory.Graph {
 	}
 	return graph
 }
-
 func benchmarkCallPathGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for i := 0; i < 256; i++ {
@@ -218,7 +205,6 @@ func benchmarkCallPathGraph() *graph_memory.Graph {
 	}
 	return graph
 }
-
 func benchmarkUnidirectional(view *GraphView, sourceID, targetID string, maxDepth, scanBudget int) (int, int, bool) {
 	type state struct {
 		id    string

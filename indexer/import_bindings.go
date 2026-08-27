@@ -1,14 +1,11 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // persistParserImportBindings materializes syntax-level import facts for every language.
 func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, lang string, pc *basetypes.ParserContext, result *basetypes.ExtractionResult) error {
 	scopedWriter, ok := idx.graph.(graph_store.ScopedImportBindingWriter)
@@ -26,7 +23,6 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 	bindings := importBindingFacts(relPath, lang, pc, facts)
 	return scopedWriter.ReplaceImportBindingsInScopeContext(ctx, scope.CodeScope{WorkspaceID: pc.Workspace.WorkspaceID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, ScopeID: pc.Workspace.ScopeID}, relPath, bindings)
 }
-
 func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts []basetypes.ImportBindingFact) []graph_store.ImportBinding {
 	bindings := make([]graph_store.ImportBinding, 0, len(facts))
 	for _, fact := range facts {

@@ -1,15 +1,11 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.FileInvalidationWriter = (*Graph)(nil)
-
 // InvalidateFilesContext atomically removes generated data for several files
 // and preserves user-configured import bindings in the same scope.
 func (g *Graph) InvalidateFilesContext(ctx context.Context, codeScope scope.CodeScope, files []string) (int, int, error) {
@@ -29,7 +25,6 @@ func (g *Graph) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 	if len(paths) == 0 {
 		return 0, 0, nil
 	}
-
 	g.lockAllWrite()
 	nodes := make([]*basetypes.Node, 0)
 	for _, shard := range g.shards {
@@ -59,14 +54,12 @@ func (g *Graph) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 	edgesRemoved := g.evictEdgesLocked(evictedIDs)
 	g.deleteSidecarsForNodes(nil, nodes)
 	g.unlockAllWrite()
-
 	bindingsRemoved := g.deleteGeneratedImportBindings(codeScope.ScopeID, paths)
 	if (len(nodes) > 0 || bindingsRemoved > 0) && edgesRemoved == 0 {
 		g.edgeMutGen.Add(1)
 	}
 	return len(nodes), edgesRemoved, mutationContext(ctx)
 }
-
 func canonicalInvalidationPaths(files []string) ([]string, error) {
 	seen := make(map[string]struct{}, len(files))
 	paths := make([]string, 0, len(files))
@@ -86,7 +79,6 @@ func canonicalInvalidationPaths(files []string) ([]string, error) {
 	}
 	return paths, nil
 }
-
 func (g *Graph) deleteGeneratedImportBindings(scopeID string, files []string) int {
 	removed := 0
 	g.importBindingsMu.Lock()

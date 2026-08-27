@@ -1,14 +1,11 @@
 package dataflow
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // refineFixtureSrc is the function the refinement tests reason
 // about. Binding sites (snippet lines):
 //
@@ -25,9 +22,7 @@ const refineFixtureSrc = `func F(a int) int {
 	d := b
 	return d
 }`
-
 const refineOwner = "main.go::F"
-
 // refineGraph wires the binding nodes and value_flow edges. The
 // b@+2 → d@+5 edge is deliberately stale: by line 5 the b binding
 // from line 2 has been overwritten, so the reaching-definitions
@@ -49,7 +44,6 @@ func refineGraph(t *testing.T) *graph_memory.Graph {
 	add(refineOwner+"#local:b@+2", basetypes.KindLocal, "b", 2)
 	add(refineOwner+"#local:c@+3", basetypes.KindLocal, "c", 3)
 	add(refineOwner+"#local:d@+5", basetypes.KindLocal, "d", 5)
-
 	flow := func(from, to string, line int) {
 		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeValueFlow,
@@ -63,7 +57,6 @@ func refineGraph(t *testing.T) *graph_memory.Graph {
 	flow(refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 5)
 	return g
 }
-
 func fixtureResolver(t *testing.T, calls *int) SourceResolver {
 	return func(fn *basetypes.Node) (FuncSource, error) {
 		if calls != nil {
@@ -75,11 +68,9 @@ func fixtureResolver(t *testing.T, calls *int) SourceResolver {
 		return FuncSource{Src: []byte(refineFixtureSrc), StartLine: 1}, nil
 	}
 }
-
 func TestRefinerConfirmsTrueFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-
 	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 1 {
 		t.Fatalf("expected one single-hop path, got %+v", paths)
@@ -89,11 +80,9 @@ func TestRefinerConfirmsTrueFlow(t *testing.T) {
 		t.Errorf("param→local flow should be confirmed, got %q", step.Refined)
 	}
 }
-
 func TestRefinerConfirmsChainedFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-
 	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:c@+3", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
@@ -102,11 +91,9 @@ func TestRefinerConfirmsChainedFlow(t *testing.T) {
 		t.Errorf("live local→local flow should be confirmed, got %q", got)
 	}
 }
-
 func TestRefinerPrunesStaleFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-
 	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
@@ -115,7 +102,6 @@ func TestRefinerPrunesStaleFlow(t *testing.T) {
 	if step.Refined != RefinedPruned {
 		t.Errorf("stale flow (b reassigned before d := b) should be pruned, got %q", step.Refined)
 	}
-
 	// Pruning must cost confidence relative to the unrefined run.
 	plain := mustFlow(t, New(g), refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
 	if !(paths[0].Confidence < plain[0].Confidence) {
@@ -123,7 +109,6 @@ func TestRefinerPrunesStaleFlow(t *testing.T) {
 			paths[0].Confidence, plain[0].Confidence)
 	}
 }
-
 func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 	// Two same-length paths from b@+2 to a common sink — one through
 	// the live binding c@+3, one through the stale hop to d@+5. After
@@ -141,7 +126,6 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 		})
 	}
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-
 	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
 	if len(paths) != 2 {
 		t.Fatalf("expected two competing paths, got %+v", paths)
@@ -157,7 +141,6 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 		t.Errorf("confirmed path confidence %v must beat pruned %v", first.Confidence, second.Confidence)
 	}
 }
-
 // 绑定 ID 带有 `@<position>` 后缀的参数（每个非 Go 提取器都会生成的形式）
 // 仍必须锚定到 CFG 的 param 语句上，以便跳转被优化，而非静默跳过。
 func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
@@ -173,7 +156,6 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "a", FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 1})
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "b", FilePath: "shape.go", Language: "go", StartLine: 2, EndLine: 2})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: localID, Kind: basetypes.EdgeValueFlow, SourceFile: "shape.go", Line: 2, Origin: basetypes.OriginASTResolved})
-
 	resolve := func(fn *basetypes.Node) (FuncSource, error) {
 		return FuncSource{Src: []byte("func F(a int) int {\n\tb := a\n\treturn b\n}"), StartLine: 1}, nil
 	}
@@ -186,7 +168,6 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 		t.Errorf("positional-param flow must be confirmed, got %q (the @0 suffix must be stripped)", got)
 	}
 }
-
 // 比竞争剪枝路径更长的已确认路径仍必须排在其前面：当长度是主要排序键时，
 // 仅靠置信度降级无法将剪枝跳转移至更短的已确认路径之前，因此剪枝路径必须绝对下沉。
 func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
@@ -207,7 +188,6 @@ func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go::Mid", Kind: basetypes.KindFunction, Name: "Mid", FilePath: "main.go", Language: "go", StartLine: 15, EndLine: 16})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineOwner + "#local:c@+3", To: "main.go::Mid", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "main.go::Mid", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
-
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
 	if len(paths) < 2 {
@@ -231,12 +211,10 @@ func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 		t.Fatalf("the pruned path must remain in the result set (demoted, not dropped): %+v", paths)
 	}
 }
-
 func TestRefinerCachesPerFunctionCFG(t *testing.T) {
 	g := refineGraph(t)
 	calls := 0
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &calls), 0))
-
 	// Two hops inside the same function: a→b→c. One CFG build.
 	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:c@+3", 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 2 {
@@ -251,7 +229,6 @@ func TestRefinerCachesPerFunctionCFG(t *testing.T) {
 		}
 	}
 }
-
 func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
 	// Function-level nodes (no #local:/#param: binding form) are out
 	// of refinement scope and stay unmarked.
@@ -260,7 +237,6 @@ func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
 		g.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id, FilePath: "x.go", Language: "go", StartLine: 1, EndLine: 2})
 	}
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, SourceFile: "x.go", Origin: basetypes.OriginASTResolved})
-
 	resolverCalls := 0
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &resolverCalls), 0))
 	paths := mustFlow(t, e, "A", "B", 0, 0)
@@ -274,7 +250,6 @@ func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
 		t.Errorf("out-of-scope hops must not trigger CFG builds (%d calls)", resolverCalls)
 	}
 }
-
 func TestRefinerSurvivesResolverFailure(t *testing.T) {
 	g := refineGraph(t)
 	failing := func(fn *basetypes.Node) (FuncSource, error) {
@@ -289,7 +264,6 @@ func TestRefinerSurvivesResolverFailure(t *testing.T) {
 		t.Errorf("unresolvable source must leave hops unmarked, got %q", got)
 	}
 }
-
 func TestSplitBindingID(t *testing.T) {
 	cases := []struct {
 		id          string

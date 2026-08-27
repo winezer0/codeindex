@@ -1,14 +1,11 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // buildIndexMetadata prepares the complete file-time ledger and repository
 // freshness state for a graph snapshot.
 func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
@@ -39,7 +36,6 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, 
 		ExtractorVersions: contextContractSnapshot(),
 	}, nil
 }
-
 // persistIndexMetadata stores the completed index's stable graph counts and file-time ledger.
 func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []walkedFile) error {
 	mtimes, state, err := idx.buildIndexMetadata(ctx, files, idx.graph)

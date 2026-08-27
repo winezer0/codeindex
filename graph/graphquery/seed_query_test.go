@@ -1,32 +1,26 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestSeedQueryEntryPointsReturnPathsForAllDirections(t *testing.T) {
 	graph := newSeedPathGraph()
 	engine := newContextQueryEngine(graph)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
-
 	forward, err := engine.QueryForwardSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, policy)
 	require.NoError(t, err)
 	require.Len(t, forward.Sources, 1)
 	require.Contains(t, forward.Nodes, "sourceA")
 	require.Contains(t, forward.Nodes, "sinkA")
 	require.Equal(t, []string{"sourceA", "middleA", "sinkA"}, forward.Paths[0].Nodes)
-
 	reverse, err := engine.QueryReverseSeeds(context.Background(), []SeedQuery{{NodeID: "sinkA"}}, policy)
 	require.NoError(t, err)
 	require.Len(t, reverse.Targets, 1)
 	require.Equal(t, []string{"sourceA", "middleA", "sinkA"}, reverse.Paths[0].Nodes)
-
 	between, err := engine.QueryBetweenSeeds(context.Background(),
 		[]SeedQuery{{NodeID: "sourceA"}, {NodeID: "sourceB"}},
 		[]SeedQuery{{NodeID: "sinkA"}, {NodeID: "sinkB"}}, policy)
@@ -37,7 +31,6 @@ func TestSeedQueryEntryPointsReturnPathsForAllDirections(t *testing.T) {
 	require.Equal(t, []string{"sourceA", "middleA", "sinkA"}, between.Paths[0].Nodes)
 	require.Equal(t, []string{"sourceB", "middleB", "sinkB"}, between.Paths[1].Nodes)
 }
-
 func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "short", "longA", "longB", "sink"} {
@@ -49,7 +42,6 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 	addSeedPathEdge(graph, "longA", "longB")
 	addSeedPathEdge(graph, "longB", "sink")
 	engine := newContextQueryEngine(graph)
-
 	tests := []struct {
 		name      string
 		mode      ReturnMode
@@ -72,7 +64,6 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 		})
 	}
 }
-
 func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"sourceA", "sourceB", "shared", "sink"} {
@@ -83,7 +74,6 @@ func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 	addSeedPathEdge(graph, "shared", "sink")
 	engine := newContextQueryEngine(graph)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
-
 	forward, err := engine.QueryForwardSeeds(context.Background(), []SeedQuery{
 		{NodeID: "sourceA"}, {NodeID: "sourceB"},
 	}, policy)
@@ -91,38 +81,30 @@ func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 	require.Len(t, forward.Paths, 2)
 	require.Equal(t, []string{"sourceA", "shared", "sink"}, forward.Paths[0].Nodes)
 	require.Equal(t, []string{"sourceB", "shared", "sink"}, forward.Paths[1].Nodes)
-
 	reverse, err := engine.QueryReverseSeeds(context.Background(), []SeedQuery{{NodeID: "sink"}}, policy)
 	require.NoError(t, err)
 	require.Len(t, reverse.Paths, 2)
 	require.Equal(t, []string{"sourceA", "shared", "sink"}, reverse.Paths[0].Nodes)
 	require.Equal(t, []string{"sourceB", "shared", "sink"}, reverse.Paths[1].Nodes)
 }
-
 func TestSeedQueryHonorsCancelledContext(t *testing.T) {
 	graph := newSeedPathGraph()
 	engine := newContextQueryEngine(graph)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-
 	_, err := engine.QueryForwardSeeds(ctx, []SeedQuery{{NodeID: "sourceA"}}, Policy{})
-
 	require.ErrorIs(t, err, context.Canceled)
 }
-
 func TestSeedQueryHonorsTraversalDepthBudget(t *testing.T) {
 	graph := newSeedPathGraph()
 	engine := newContextQueryEngine(graph)
-
 	result, err := engine.QueryBetweenSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, []SeedQuery{{NodeID: "sinkA"}}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 1,
 	})
-
 	require.NoError(t, err)
 	require.Empty(t, result.Paths)
 	require.True(t, result.Truncated)
 }
-
 func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
@@ -134,20 +116,17 @@ func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
-
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(),
 		[]SeedQuery{{Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go"}},
 		[]SeedQuery{{NodeID: sink.ID}},
 		Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true},
 	)
-
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)
 	require.Equal(t, method.ID, result.Sources[0].Node.ID)
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{method.ID, sink.ID}, result.Paths[0].Nodes)
 }
-
 func newSeedPathGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for _, id := range []string{"sourceA", "sourceB", "middleA", "middleB", "sinkA", "sinkB"} {
@@ -159,7 +138,6 @@ func newSeedPathGraph() *graph_memory.Graph {
 	addSeedPathEdge(graph, "middleB", "sinkB")
 	return graph
 }
-
 func addSeedPathEdge(graph *graph_memory.Graph, from, to string) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 }

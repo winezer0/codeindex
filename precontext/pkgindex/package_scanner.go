@@ -1,15 +1,12 @@
 package pkgindex
-
 import (
 	"bufio"
 	"io"
 	"os"
 	"strings"
 )
-
 const maxPackageScanLineBytes = 64 * 1024
 const maxPackageScanBytes = 1 * 1024 * 1024
-
 // scanGoFile extracts the package name from a Go source file.
 func (idx *PackageIndex) scanGoFile(path string) string {
 	return scanSourceLines(path, func(line string) (string, bool) {
@@ -24,7 +21,6 @@ func (idx *PackageIndex) scanGoFile(path string) string {
 		return "", true
 	})
 }
-
 // scanJavaFile extracts the package name from a Java source file.
 func (idx *PackageIndex) scanJavaFile(path string) string {
 	return scanSourceLines(path, func(line string) (string, bool) {
@@ -40,7 +36,6 @@ func (idx *PackageIndex) scanJavaFile(path string) string {
 		return "", true
 	})
 }
-
 // scanPackageDeclFile extracts the package name from a file with package/namespace declarations.
 func scanPackageDeclFile(path, prefix, suffix string) string {
 	return scanSourceLines(path, func(line string) (string, bool) {
@@ -60,7 +55,6 @@ func scanPackageDeclFile(path, prefix, suffix string) string {
 		return strings.ReplaceAll(pkg, "\\", "."), true
 	})
 }
-
 // scanCSharpNamespaceFile extracts the namespace declaration from a C# source file.
 func scanCSharpNamespaceFile(path string) string {
 	return scanSourceLines(path, func(line string) (string, bool) {
@@ -77,14 +71,12 @@ func scanCSharpNamespaceFile(path string) string {
 		return strings.TrimSpace(ns), true
 	})
 }
-
 func scanSourceLines(path string, visit func(string) (string, bool)) string {
 	file, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
 	defer file.Close()
-
 	scanner := bufio.NewScanner(io.LimitReader(file, maxPackageScanBytes))
 	scanner.Buffer(make([]byte, 4096), maxPackageScanLineBytes)
 	for scanner.Scan() {

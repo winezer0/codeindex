@@ -1,11 +1,8 @@
 package contracts
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/resolver"
@@ -15,7 +12,6 @@ import (
 	parsergraphrelations "github.com/winezer0/parser/graphrelations"
 	parserphp "github.com/winezer0/parser/languages/php"
 )
-
 func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	t.Helper()
 	run, err := r.ResolveAllResult(context.Background())
@@ -24,7 +20,6 @@ func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	}
 	return run.Resolved
 }
-
 // TestRouteProvidesRemainIdempotentAcrossPipelineStages verifies repeated parser, synthesis, and resolver passes.
 func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 	ctx := context.Background()
@@ -40,7 +35,6 @@ func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 	parsergraphrelations.EnsureRouteProvides(parserResult)
 	parsergraphrelations.EnsureRouteProvides(parserResult)
 	require.Len(t, parserResult.Edges, 1)
-
 	contract := contractmodel.Contract{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "routes.go", Language: basetypes.LanguageGo, Line: 3, Origin: basetypes.OriginTextMatched,
@@ -49,7 +43,6 @@ func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 	synthesisResult := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	synthesis.Append(synthesisResult, []contractmodel.Contract{contract})
 	synthesis.Append(synthesisResult, []contractmodel.Contract{contract})
-
 	require.Len(t, synthesisResult.Nodes, 2)
 	require.Len(t, synthesisResult.Edges, 1)
 	store := newContractTestStore(synthesisResult.Nodes, synthesisResult.Edges)
@@ -57,7 +50,6 @@ func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 		_, err := Resolve(store, Options{Context: ctx})
 		require.NoError(t, err)
 	}
-
 	providesByTarget := make(map[string]int)
 	for _, edge := range graph_testutil.AllEdges(t, ctx, store) {
 		if edge != nil && edge.Kind == basetypes.EdgeProvides && edge.From == "handler" {
@@ -72,7 +64,6 @@ func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 	}
 	require.Equal(t, 1, providesByTarget[contractID])
 }
-
 func TestHandlerProvideBindingDoesNotConfuseDifferentContracts(t *testing.T) {
 	ctx := context.Background()
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler", FilePath: "routes.go"}
@@ -81,13 +72,11 @@ func TestHandlerProvideBindingDoesNotConfuseDifferentContracts(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{handler, first, second}, []*basetypes.Edge{{
 		From: handler.ID, To: first.ID, Kind: basetypes.EdgeProvides,
 	}})
-
 	require.NoError(t, addHandlerProvideEdge(ctx, store, handler, second))
 	edges := graph_testutil.AllEdges(t, ctx, store)
 	require.NotNil(t, findEdge(edges, handler.ID, first.ID, basetypes.EdgeProvides))
 	require.NotNil(t, findEdge(edges, handler.ID, second.ID, basetypes.EdgeProvides))
 }
-
 // TestResolveThinkPHPHandlerAcrossFiles verifies qualified controller action binding.
 func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
 	ctx := context.Background()
@@ -116,7 +105,6 @@ func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
 	}
 	t.Fatal("missing ThinkPHP contract")
 }
-
 func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	synthesis.Append(result, []contractmodel.Contract{{
@@ -135,17 +123,14 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	result.Edges[0].From = "scoped-handler"
 	result.Edges[0].To = "scoped-contract-node"
 	store := newContractTestStore(result.Nodes, result.Edges)
-
 	reg, err := BuildRegistry(context.Background(), store, "")
 	require.NoError(t, err)
 	all := reg.All()
-
 	require.Len(t, all, 1)
 	require.Equal(t, "http::GET::/users", all[0].ID)
 	require.Equal(t, "scoped-handler", all[0].SymbolID)
 	require.Equal(t, contractmodel.RoleProvider, all[0].Role)
 }
-
 func TestResolve_WritesContractMatchEdge(t *testing.T) {
 	nodes := []*basetypes.Node{
 		contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider),
@@ -156,15 +141,12 @@ func TestResolve_WritesContractMatchEdge(t *testing.T) {
 		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
 	}
 	store := newContractTestStore(nodes, edges)
-
 	result, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	require.Len(t, result.Matched, 1)
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
 	require.Nil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
 }
-
 func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 	node := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	node.RepoPrefix = "repo-a"
@@ -176,11 +158,9 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{node}, []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
-
 	reg, err := BuildRegistry(context.Background(), store, "repo-a")
 	require.NoError(t, err)
 	got, ok := contractByID(reg.All(), "http::GET::/users")
-
 	require.True(t, ok)
 	require.Equal(t, "repo-a", got.RepoPrefix)
 	require.Equal(t, "ws-1", got.WorkspaceID)
@@ -189,7 +169,6 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 	require.Equal(t, "example/app", got.Meta[basetypes.MetaModuleName])
 	require.Equal(t, "ws-1", got.Meta[basetypes.MetaWorkspaceID])
 }
-
 func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 	provider := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	provider.WorkspaceID = "ws-1"
@@ -201,14 +180,11 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
 	})
-
 	result, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	require.Empty(t, result.Matched)
 	require.Nil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
 }
-
 func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users/{p1}", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
@@ -223,28 +199,22 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
 	}
 	store := newContractTestStore([]*basetypes.Node{route, action}, nil)
-
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	require.Equal(t, "UsersController.show", route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "UsersController.show", "route-contract", basetypes.EdgeProvides))
 }
-
 func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
 	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
-
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
-
 // TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses verifies
 // that adding a handler after an unresolved pass still materializes one Provides edge.
 func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *testing.T) {
@@ -257,11 +227,9 @@ func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *tes
 	}
 	store := graph_memory.New()
 	require.NoError(t, store.AddNodeContext(ctx, route))
-
 	_, err := Resolve(store, Options{Context: ctx})
 	require.NoError(t, err)
 	require.Empty(t, graph_testutil.AllEdges(t, ctx, store))
-
 	handler := &basetypes.Node{
 		ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go",
 	}
@@ -270,7 +238,6 @@ func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *tes
 		_, err = Resolve(store, Options{Context: ctx})
 		require.NoError(t, err)
 	}
-
 	var provides int
 	for _, edge := range graph_testutil.AllEdges(t, ctx, store) {
 		if edge != nil && edge.From == handler.ID && edge.To == route.ID && edge.Kind == basetypes.EdgeProvides {
@@ -279,7 +246,6 @@ func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *tes
 	}
 	require.Equal(t, 1, provides)
 }
-
 func TestResolve_PromotesCandidateAfterUniqueHandlerBinding(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
@@ -289,14 +255,11 @@ func TestResolve_PromotesCandidateAfterUniqueHandlerBinding(t *testing.T) {
 	}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
 	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
-
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	meta := route.Meta[basetypes.MetaContractMeta].(map[string]any)
 	require.Equal(t, basetypes.RouterResolutionResolved, meta[basetypes.MetaRouterResolutionState])
 }
-
 func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = "stale-handler"
@@ -306,10 +269,8 @@ func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
 	auth := &basetypes.Node{ID: "auth", Kind: basetypes.KindFunction, Name: "Authenticate", FilePath: "handlers.go"}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
 	store := newContractTestStore([]*basetypes.Node{route, auth, handler}, nil)
-
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-
 	require.Empty(t, route.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, []string{basetypes.RouterDiagnosticAmbiguousHandler}, route.Meta[basetypes.MetaRouterDiagnostics])
 	require.ElementsMatch(t, []string{auth.ID, handler.ID}, route.Meta[basetypes.MetaRouterCandidateIDs])
@@ -317,7 +278,6 @@ func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
 	require.Nil(t, findEdge(edges, auth.ID, route.ID, basetypes.EdgeProvides))
 	require.Nil(t, findEdge(edges, handler.ID, route.ID, basetypes.EdgeProvides))
 }
-
 func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.PkgName = "repo"
@@ -328,16 +288,13 @@ func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) 
 	}
 	store := graph_memory.New()
 	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, nil)
-
 	resolved := mustResolveAll(t, resolver.New(store))
 	require.Equal(t, 0, resolved)
-
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
 	require.Equal(t, handler.ID, graph_testutil.Node(t, context.Background(), store, route.ID).Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
-
 func contractNode(id string, contractID string, role contractmodel.Role) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindContract, Name: contractID, FilePath: "app.go",
@@ -352,7 +309,6 @@ func contractNode(id string, contractID string, role contractmodel.Role) *basety
 		},
 	}
 }
-
 func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range edges {
 		if e != nil && e.From == from && e.To == to && e.Kind == kind {

@@ -1,15 +1,12 @@
 package passes
-
 import (
 	"context"
 	"sort"
 	"strconv"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
 func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -18,7 +15,6 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 		return 0, err
 	}
 	count := 0
-
 	// Collect existing implements edges to avoid duplicates.
 	existing := map[basetypes.EdgeKey]bool{}
 	existingByNames := map[edgeNameKey]bool{}
@@ -34,7 +30,6 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 			}
 		}
 	}
-
 	for _, impl := range index.types {
 		methods := index.methodSet(impl.ID)
 		for _, iface := range index.interfaces {
@@ -67,12 +62,10 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 	}
 	return count, nil
 }
-
 type edgeNameKey struct {
 	from string
 	to   string
 }
-
 func edgeNames(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge) (edgeNameKey, error) {
 	if edge == nil {
 		return edgeNameKey{}, nil
@@ -87,7 +80,6 @@ func edgeNames(ctx context.Context, g graph_store.ContextReader, edge *basetypes
 	}
 	return edgeNameKey{from: fromName, to: edgeTargetName(edge.To)}, nil
 }
-
 func edgeTargetName(to string) string {
 	target := basetypes.ParseUnifiedNodeID(to)
 	if target.Name != "" {
@@ -101,7 +93,6 @@ func edgeTargetName(to string) string {
 	}
 	return ""
 }
-
 func trailingPackageName(pkg string) string {
 	if idx := strings.LastIndex(pkg, "."); idx >= 0 {
 		pkg = pkg[idx+1:]
@@ -111,7 +102,6 @@ func trailingPackageName(pkg string) string {
 	}
 	return pkg
 }
-
 type relationshipIndex struct {
 	edges          []*basetypes.Edge
 	types          []*basetypes.Node
@@ -122,7 +112,6 @@ type relationshipIndex struct {
 	methodsByOwner map[string]map[string]*basetypes.Node
 	parents        map[string][]string
 }
-
 // newRelationshipIndex snapshots graph facts required by type relationship passes.
 func newRelationshipIndex(ctx context.Context, g graph_store.ContextReader) (relationshipIndex, error) {
 	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
@@ -179,7 +168,6 @@ func newRelationshipIndex(ctx context.Context, g graph_store.ContextReader) (rel
 	}
 	return index, nil
 }
-
 func indexedMethodOwner(method *basetypes.Node, byName map[string][]*basetypes.Node) string {
 	if method == nil {
 		return ""
@@ -202,7 +190,6 @@ func indexedMethodOwner(method *basetypes.Node, byName map[string][]*basetypes.N
 	}
 	return ""
 }
-
 // relationshipEdgeKey returns a stable ordering key for relation snapshots.
 func relationshipEdgeKey(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -210,13 +197,11 @@ func relationshipEdgeKey(edge *basetypes.Edge) string {
 	}
 	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line)
 }
-
 func (index relationshipIndex) methodSet(typeID string) map[string]bool {
 	methods := map[string]bool{}
 	index.addMethodSet(typeID, methods, map[string]struct{}{})
 	return methods
 }
-
 func (index relationshipIndex) addMethodSet(typeID string, methods map[string]bool, seen map[string]struct{}) {
 	if _, exists := seen[typeID]; exists {
 		return
@@ -232,7 +217,6 @@ func (index relationshipIndex) addMethodSet(typeID string, methods map[string]bo
 		index.addMethodSet(parent, methods, seen)
 	}
 }
-
 // findMethodOwner returns the ID of the type node that owns the method n.
 func findMethodOwner(n *basetypes.Node, all []*basetypes.Node) string {
 	for _, c := range all {
@@ -248,7 +232,6 @@ func findMethodOwner(n *basetypes.Node, all []*basetypes.Node) string {
 	}
 	return ""
 }
-
 func extractMethodSetWithInheritance(ctx context.Context, n *basetypes.Node, all []*basetypes.Node, g graph_store.ContextReader) (map[string]bool, error) {
 	methods := extractMethodSet(n, all)
 	// Traverse EdgeExtends to collect inherited methods from parent types.
@@ -257,7 +240,6 @@ func extractMethodSetWithInheritance(ctx context.Context, n *basetypes.Node, all
 	}
 	return methods, nil
 }
-
 // collectInheritedMethods recursively collects methods from parent types via EdgeExtends.
 func collectInheritedMethods(ctx context.Context, n *basetypes.Node, all []*basetypes.Node, g graph_store.ContextReader, methods map[string]bool) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
@@ -285,7 +267,6 @@ func collectInheritedMethods(ctx context.Context, n *basetypes.Node, all []*base
 	}
 	return nil
 }
-
 func extractMethodSet(n *basetypes.Node, all []*basetypes.Node) map[string]bool {
 	methods := methodSetFromMeta(n)
 	for _, c := range all {
@@ -299,7 +280,6 @@ func extractMethodSet(n *basetypes.Node, all []*basetypes.Node) map[string]bool 
 	}
 	return methods
 }
-
 func methodSetFromMeta(n *basetypes.Node) map[string]bool {
 	methods := map[string]bool{}
 	if n == nil || n.Meta == nil {
@@ -321,13 +301,11 @@ func methodSetFromMeta(n *basetypes.Node) map[string]bool {
 	}
 	return methods
 }
-
 func sameReceiver(a, b *basetypes.Node) bool {
 	ra, _ := a.Meta[basetypes.MetaReceiver].(string)
 	rb, _ := b.Meta[basetypes.MetaReceiver].(string)
 	return ra != "" && ra == rb
 }
-
 func implementsAll(impl, iface map[string]bool) bool {
 	if len(impl) < len(iface) {
 		return false
@@ -339,10 +317,8 @@ func implementsAll(impl, iface map[string]bool) bool {
 	}
 	return true
 }
-
 // findNodeID searches for a type node by name, preferring nodes in the same
 // package path (matching by ID suffix or FilePath).
-
 func findNodeID(ctx context.Context, g graph_store.ContextReader, name string) (string, error) {
 	var fallback *basetypes.Node
 	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)
@@ -369,7 +345,6 @@ func findNodeID(ctx context.Context, g graph_store.ContextReader, name string) (
 	}
 	return "", nil
 }
-
 func childrenOf(ctx context.Context, g graph_store.ContextReader, parent *basetypes.Node) ([]*basetypes.Node, error) {
 	var children []*basetypes.Node
 	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)

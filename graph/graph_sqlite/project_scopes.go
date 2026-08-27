@@ -1,11 +1,8 @@
 package graph_sqlite
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
-
 // ListProjectScopesContext returns grouped project scopes using SQLite aggregation.
 func (s *Store) ListProjectScopesContext(ctx context.Context) ([]graph_store.ProjectScope, error) {
 	if err := contextErr(ctx); err != nil {

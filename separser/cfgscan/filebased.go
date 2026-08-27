@@ -1,39 +1,32 @@
 // Package cfgscan provides file-system route contract extraction.
 // Modern frontend framework routes are determined by file paths, not code content.
 package cfgscan
-
 import (
 	"context"
 	"path/filepath"
 	"regexp"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
-
 // FileBasedExtractor detects file-system route definitions.
 type FileBasedExtractor struct{}
-
 // SupportedLanguages returns the list of supported languages.
 func (e *FileBasedExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript}
 }
-
 // Extract scans file-system route patterns in file paths and returns contracts.
 func (e *FileBasedExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if lang != basetypes.LanguageTypeScript && lang != basetypes.LanguageJavaScript {
 		return nil
 	}
-
 	framework, routePath, method, pattern := detectFileBasedRoute(filePath)
 	if routePath == "" {
 		return nil
 	}
-
 	contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, routePath)
 	meta := map[string]any{
 		basetypes.MetaPath:        canonicalPath,
@@ -56,12 +49,10 @@ func (e *FileBasedExtractor) Extract(ctx context.Context, filePath string, src [
 		Origin:   basetypes.OriginTextMatched,
 	}}
 }
-
 // slashPath normalizes path separators.
 func slashPath(p string) string {
 	return strings.ReplaceAll(filepath.ToSlash(p), "\\", "/")
 }
-
 // Regex: dynamic segment [param], catch-all [...param], optional [[...param]]
 var (
 	nextDynamicRe  = regexp.MustCompile(`\[([^\[\]]+)\]`)
@@ -69,7 +60,6 @@ var (
 	nextOptCatchRe = regexp.MustCompile(`\[\[\.\.\.([^\[\]]+)\]\]`)
 	remixDynamicRe = regexp.MustCompile(`^\$(.+)$`)
 )
-
 // detectFileBasedRoute detects file-system routes.
 func detectFileBasedRoute(filePath string) (framework, routePath, method, pattern string) {
 	p := slashPath(filePath)
@@ -77,7 +67,6 @@ func detectFileBasedRoute(filePath string) (framework, routePath, method, patter
 	if len(segs) < 2 {
 		return "", "", "", ""
 	}
-
 	// Remix: app/routes/...
 	if len(segs) >= 2 && segs[0] == "app" && segs[1] == "routes" {
 		return detectRemix(segs[2:])
@@ -94,10 +83,8 @@ func detectFileBasedRoute(filePath string) (framework, routePath, method, patter
 	if segs[0] == "app" {
 		return detectNextApp(segs[1:])
 	}
-
 	return "", "", "", ""
 }
-
 // normalizeNextSeg normalizes a Next.js path segment.
 func normalizeNextSeg(seg string) (string, bool) {
 	if strings.HasPrefix(seg, "(") && strings.HasSuffix(seg, ")") {
@@ -114,7 +101,6 @@ func normalizeNextSeg(seg string) (string, bool) {
 	}
 	return seg, true
 }
-
 // detectNextApp detects Next.js App Router.
 func detectNextApp(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
@@ -143,7 +129,6 @@ func detectNextApp(segs []string) (framework, routePath, method, pattern string)
 	}
 	return basetypes.FrameworkNextJSApp, "/" + strings.Join(pathSegs, "/"), method, pattern
 }
-
 // detectNextPages detects Next.js Pages Router.
 func detectNextPages(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
@@ -186,7 +171,6 @@ func detectNextPages(segs []string) (framework, routePath, method, pattern strin
 	}
 	return "", "", "", ""
 }
-
 func normalizeNextPagesSegs(segs []string) []string {
 	out := make([]string, 0, len(segs))
 	for _, s := range segs {
@@ -201,7 +185,6 @@ func normalizeNextPagesSegs(segs []string) []string {
 	}
 	return out
 }
-
 // detectSvelteKit detects SvelteKit routes.
 func detectSvelteKit(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
@@ -228,7 +211,6 @@ func detectSvelteKit(segs []string) (framework, routePath, method, pattern strin
 	}
 	return basetypes.FrameworkSvelteKit, "/" + strings.Join(pathSegs, "/"), method, pattern
 }
-
 // detectRemix detects Remix routes.
 func detectRemix(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
@@ -262,11 +244,9 @@ func detectRemix(segs []string) (framework, routePath, method, pattern string) {
 		return basetypes.FrameworkRemix, "/" + strings.Join(pathSegs, "/"), "GET", pattern
 	}
 }
-
 func isJSExt(name string) bool {
 	ext := filepath.Ext(name)
 	return ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".svelte"
 }
-
 // Ensure basetypes is used.
 var _ = basetypes.KindContract

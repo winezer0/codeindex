@@ -1,17 +1,14 @@
 package indexer
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsemitter"
 )
-
 func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -24,7 +21,6 @@ func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 		{name: "missing workspace", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo"}}, wantErr: "parser precontext workspace ID is empty"},
 		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := validateParserPrecontext(tt.context)
@@ -36,7 +32,6 @@ func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 		})
 	}
 }
-
 func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	root := t.TempDir()
 	writeParserContextTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")
@@ -44,7 +39,6 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	writeParserContextTestFile(t, root, "tsconfig.json", `{"compilerOptions":{"baseUrl":".","paths":{"@app/*":["src/app/*"]}}}`)
 	writeParserContextTestFile(t, root, "internal/service/service.go", "package service\n")
 	writeParserContextTestFile(t, root, "src/app/util.ts", "export const x = 1\n")
-
 	idx := &Indexer{
 		graph:       graph_memory.New(),
 		repoPrefix:  "repo-a",
@@ -52,7 +46,6 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 		rootPath:    root,
 	}
 	idx.Phase0PreScan(root)
-
 	pc, err := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
 	require.NoError(t, err)
 	require.Equal(t, "repo-a|.", pc.Workspace.RepoPrefix)
@@ -64,19 +57,16 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.True(t, pc.Module.WorkspacePkgs["example.com/app/internal/service"])
 	require.True(t, pc.Module.WorkspacePkgs["src/app"])
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
-
 	em := &tsemitter.NodeEmitter{Context: pc}
 	path, moduleClass := em.ApplyImportContext("@app/util", basetypes.ModuleUnknown)
 	require.Equal(t, "src/app/util", path)
 	require.Equal(t, basetypes.ModuleLocalProject, moduleClass)
 	require.Equal(t, basetypes.ModuleUnknown, pc.ClassifyImportModule("github.com/acme/lib/pkg"))
 }
-
 func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 	root := t.TempDir()
 	writeParserContextTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")
 	writeParserContextTestFile(t, root, "pkg/foo/foo.go", "package foo\n")
-
 	idx := &Indexer{
 		repoPrefix:  "repo-a",
 		workspaceID: "ws-1",
@@ -87,7 +77,6 @@ func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 		RepoPrefix:  "repo-a",
 		WorkspaceID: "ws-1",
 	}}
-
 	pc, err := idx.buildParserContext("pkg/foo/foo.go", basetypes.LanguageGo)
 	require.NoError(t, err)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
@@ -95,7 +84,6 @@ func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 	require.Empty(t, pc.Module.Dependencies)
 	require.Empty(t, pc.Module.WorkspacePkgs)
 }
-
 func writeParserContextTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

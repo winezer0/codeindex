@@ -1,14 +1,10 @@
 package graph_sqlite
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 var _ graph_store.ScopedImportBindingSnapshotReader = (*Store)(nil)
-
 // ListAllImportBindingsInScopeContext returns every binding in a project scope
 // in stable source-position order.
 func (s *Store) ListAllImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope) ([]graph_store.ImportBinding, error) {

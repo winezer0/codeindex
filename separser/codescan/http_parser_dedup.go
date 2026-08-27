@@ -1,13 +1,10 @@
 package codescan
-
 import (
 	"context"
 	"path/filepath"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
-
 // hasParserGinRoute reports whether the parser already emitted a Gin route event at a source line.
 func hasParserGinRoute(ctx context.Context, store memstore.ContextStore, filePath string, line int, handler string) bool {
 	if store == nil {
@@ -41,7 +38,6 @@ func hasParserGinRoute(ctx context.Context, store memstore.ContextStore, filePat
 	}
 	return false
 }
-
 func routeHandlerNames(value any) []string {
 	values, _ := value.([]string)
 	return values

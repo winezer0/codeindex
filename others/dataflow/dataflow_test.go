@@ -1,14 +1,11 @@
 package dataflow
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range ids {
@@ -21,7 +18,6 @@ func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 	}
 	return g
 }
-
 func addEdge(g *graph_memory.Graph, kind basetypes.EdgeKind, from, to string) {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From:       from,
@@ -31,7 +27,6 @@ func addEdge(g *graph_memory.Graph, kind basetypes.EdgeKind, from, to string) {
 		Origin:     basetypes.OriginASTResolved,
 	})
 }
-
 func TestEngine_FlowBetween_Direct(t *testing.T) {
 	g := newGraphWithNodes("A", "B")
 	addEdge(g, basetypes.EdgeValueFlow, "A", "B")
@@ -47,7 +42,6 @@ func TestEngine_FlowBetween_Direct(t *testing.T) {
 		t.Errorf("confidence out of range: %v", paths[0].Confidence)
 	}
 }
-
 func TestEngine_FlowBetween_UsesSharedConfidencePolicy(t *testing.T) {
 	g := newGraphWithNodes("A", "B", "C")
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginTextMatched})
@@ -68,7 +62,6 @@ func TestEngine_FlowBetween_UsesSharedConfidencePolicy(t *testing.T) {
 		t.Fatalf("origin-filtered flow = %+v, want one derived path", allowed)
 	}
 }
-
 func TestEngine_FlowBetween_MultiHop(t *testing.T) {
 	g := newGraphWithNodes("A", "B", "C", "D")
 	addEdge(g, basetypes.EdgeValueFlow, "A", "B")
@@ -83,7 +76,6 @@ func TestEngine_FlowBetween_MultiHop(t *testing.T) {
 		t.Errorf("unexpected length: %d", paths[0].Length())
 	}
 }
-
 func TestEngine_FlowBetween_NoPath(t *testing.T) {
 	g := newGraphWithNodes("A", "B", "C")
 	addEdge(g, basetypes.EdgeValueFlow, "A", "B")
@@ -93,7 +85,6 @@ func TestEngine_FlowBetween_NoPath(t *testing.T) {
 		t.Errorf("expected no paths, got %+v", paths)
 	}
 }
-
 func TestEngine_FlowBetween_DepthBound(t *testing.T) {
 	// 5-hop chain: A → B → C → D → E → F
 	g := newGraphWithNodes("A", "B", "C", "D", "E", "F")
@@ -112,7 +103,6 @@ func TestEngine_FlowBetween_DepthBound(t *testing.T) {
 		t.Errorf("max_depth=5 should reach F, got %+v", paths)
 	}
 }
-
 func TestEngine_FlowBetween_MultiplePaths(t *testing.T) {
 	// Diamond:  A → B → D
 	//           A → C → D
@@ -127,7 +117,6 @@ func TestEngine_FlowBetween_MultiplePaths(t *testing.T) {
 		t.Fatalf("expected 2 paths through diamond, got %d: %+v", len(paths), paths)
 	}
 }
-
 func TestEngine_FlowBetween_IgnoresNonDataflow(t *testing.T) {
 	g := newGraphWithNodes("A", "B")
 	// Calls is not a dataflow edge; the BFS must skip it.
@@ -137,7 +126,6 @@ func TestEngine_FlowBetween_IgnoresNonDataflow(t *testing.T) {
 		t.Errorf("expected no paths on call-only graph, got %+v", got)
 	}
 }
-
 func TestEngine_FlowBetween_SelfPath(t *testing.T) {
 	g := newGraphWithNodes("A")
 	e := New(g)
@@ -146,7 +134,6 @@ func TestEngine_FlowBetween_SelfPath(t *testing.T) {
 		t.Errorf("expected one trivial self-path, got %+v", paths)
 	}
 }
-
 func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 	g := graph_memory.New()
 	addNamedFunc := func(id, name string) {
@@ -162,7 +149,6 @@ func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 	addNamedFunc("pkg.DBQuery", "DBQuery")
 	addEdge(g, basetypes.EdgeValueFlow, "pkg.GetEnv", "pkg.Mid")
 	addEdge(g, basetypes.EdgeArgOf, "pkg.Mid", "pkg.DBQuery")
-
 	e := New(g)
 	src := ParsePattern("name:Env")
 	sink := ParsePattern("name:Query")
@@ -178,7 +164,6 @@ func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 		t.Errorf("path missing on finding")
 	}
 }
-
 func TestEngine_TaintPaths_RanksByLength(t *testing.T) {
 	g := graph_memory.New()
 	for _, name := range []string{"src1", "src2", "mid", "sink"} {
@@ -191,7 +176,6 @@ func TestEngine_TaintPaths_RanksByLength(t *testing.T) {
 	// src2 → mid → sink (2 hops)
 	addEdge(g, basetypes.EdgeValueFlow, "src2", "mid")
 	addEdge(g, basetypes.EdgeValueFlow, "mid", "sink")
-
 	e := New(g)
 	src := ParsePattern("name:src")
 	sink := ParsePattern("exact:sink")
@@ -203,7 +187,6 @@ func TestEngine_TaintPaths_RanksByLength(t *testing.T) {
 		t.Errorf("expected src1 first (1 hop), got %s", findings[0].Source.ID)
 	}
 }
-
 func TestParsePattern_Combined(t *testing.T) {
 	p := ParsePattern("name:foo kind:method")
 	if p.Empty() {
@@ -222,7 +205,6 @@ func TestParsePattern_Combined(t *testing.T) {
 		t.Error("baz should not match name:foo clause")
 	}
 }
-
 func TestParsePattern_Exact(t *testing.T) {
 	p := ParsePattern("exact:Foo")
 	matchNode := func(name string) bool {
@@ -235,7 +217,6 @@ func TestParsePattern_Exact(t *testing.T) {
 		t.Error("exact match must not hit FooBar")
 	}
 }
-
 func TestParsePattern_Path(t *testing.T) {
 	p := ParsePattern("path:cmd/ name:main")
 	matchNode := func(name, path string) bool {

@@ -1,5 +1,4 @@
 package graphquery_test
-
 import (
 	"context"
 	"fmt"
@@ -8,14 +7,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // BenchmarkDispatchProjectionScale measures complete Dispatch index builds and
 // cached queries. Set MGC_GRAPH_BENCH_SIZES=100000,1000000 for large runs.
 func BenchmarkDispatchProjectionScale(b *testing.B) {
@@ -52,7 +49,6 @@ func BenchmarkDispatchProjectionScale(b *testing.B) {
 		}
 	}
 }
-
 func graphBenchmarkSizes() []int {
 	raw := strings.TrimSpace(os.Getenv("MGC_GRAPH_BENCH_SIZES"))
 	if raw == "" {
@@ -70,7 +66,6 @@ func graphBenchmarkSizes() []int {
 	}
 	return sizes
 }
-
 func benchmarkDispatchStore(b *testing.B, backend string, size int) (graph_store.ContextReader, func()) {
 	b.Helper()
 	ctx := context.Background()
@@ -92,7 +87,6 @@ func benchmarkDispatchStore(b *testing.B, backend string, size int) (graph_store
 	}
 	return store, func() { _ = store.Close() }
 }
-
 func benchmarkDispatchFacts(size int) ([]*basetypes.Node, []*basetypes.Edge) {
 	implementations := max(1, (size-2)/2)
 	nodes := make([]*basetypes.Node, 0, 2+implementations*2)

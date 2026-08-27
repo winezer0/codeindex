@@ -1,6 +1,5 @@
 // Migrated declarations: arity_rules.go, lookup_indexes.go, resolve.go, resolve_factory_receiver.go, resolver.go.
 package calltarget
-
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"time"
 )
-
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	if basetypes.IsDynamicCallEdge(e) {
 		return false, nil
@@ -114,10 +112,8 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		}
 		return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 	}
-
 	return false, nil
 }
-
 func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
@@ -133,7 +129,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 		}
 		set[dir] = struct{}{}
 	}
-
 	nodes, err := graph_store.ReadNodesByKindStrict(ctx.context, g, basetypes.KindFile)
 	if err != nil {
 		return err
@@ -160,7 +155,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 			ctx.addPersistedImportBindings(bindings)
 		}
 	}
-
 	edges, err := graph_store.ReadEdgesByKindStrict(ctx.context, g, basetypes.EdgeImports)
 	if err != nil {
 		return err
@@ -214,7 +208,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 	}
 	return nil
 }
-
 // resolveExternalMethod creates a canonical external method node for a typed receiver.
 func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.Edge, spec resolverMethodSpec) (bool, error) {
 	if r == nil || r.graph == nil || edge == nil || spec.packagePath == "" || spec.name == "" {
@@ -300,7 +293,6 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	}
 	return true, nil
 }
-
 // SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
 func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
 	metrics := ResolutionMetrics{ResolutionDuration: duration, CandidateSources: make(map[string]int)}
@@ -371,7 +363,6 @@ func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 	}
 	return metrics
 }
-
 // isCallableCandidate reports whether a node can be selected as a call target.
 func isCallableCandidate(node *basetypes.Node) bool {
 	return node != nil && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod)

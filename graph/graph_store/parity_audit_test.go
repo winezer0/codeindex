@@ -1,5 +1,4 @@
 package graph_store
-
 import (
 	"go/ast"
 	"go/parser"
@@ -10,18 +9,14 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Static spec consistency test cases, dedicated to controlling the redundancy and
 // abandonment of node and edge enumeration constants in the code graph.
-
 // The audit computes the current parser/codeindex schema relationship at test time.
 //
 //	parity_audit_test.go:77: schema-parity audit found 6 orphan kind(s) — wire emitter or remove from schema:
 //	       (historical orphan-kind example removed after schema cleanup)
-
 // Graph schema definition vs. extractor consistency audit.
 //
 // The graph package defines approximately 30 node types (NodeKind) and 55 associated
@@ -53,7 +48,6 @@ func TestSchemaParityAudit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("locate repo root: %v", err)
 	}
-
 	parserRoot, err := findParserRoot(repoRoot)
 	if err != nil {
 		t.Fatalf("locate parser root: %v", err)
@@ -65,12 +59,10 @@ func TestSchemaParityAudit(t *testing.T) {
 	if len(declared) == 0 {
 		t.Fatal("scan returned zero declarations — audit is broken")
 	}
-
 	usage, err := scanKindUsageModules(repoRoot, parserRoot, declared)
 	if err != nil {
 		t.Fatalf("scan usage: %v", err)
 	}
-
 	var orphans []string
 	for _, d := range declared {
 		if isQueryOnlyKind(d) {
@@ -96,13 +88,11 @@ func TestSchemaParityAudit(t *testing.T) {
 			len(orphans), strings.Join(orphans, "\n"))
 	}
 }
-
 // isQueryOnlyKind excludes derived relations from the persisted-schema orphan audit.
 // They are valid public query relations, but must never be treated as persisted facts.
 func isQueryOnlyKind(d kindDecl) bool {
 	return d.Kind == "EdgeKind" && basetypes.IsProjectionEdge(basetypes.EdgeKind(d.Name))
 }
-
 func scanKindUsageModules(repoRoot, parserRoot string, declared []kindDecl) (map[string]int, error) {
 	usage, err := scanModuleKindUsage(repoRoot, declared)
 	if err != nil {
@@ -117,7 +107,6 @@ func scanKindUsageModules(repoRoot, parserRoot string, declared []kindDecl) (map
 	}
 	return usage, nil
 }
-
 // reservedKinds is an explicit whitelist for constants that are defined but whose
 // business generation logic has intentionally not yet been implemented. Every entry
 // must be accompanied by a comment explaining the reason; no constant should remain here
@@ -125,7 +114,6 @@ func scanKindUsageModules(repoRoot, parserRoot string, declared []kindDecl) (map
 // logic or delete the constant definition outright.
 var reservedKinds = map[string]bool{
 	// ===== Newly added orphan constants (2026-07 audit, 2nd batch: 20 EdgeKind) =====
-
 	// EdgeReturns: links a function/method to its return-value type.
 	// The semantic edge-type constant is declared; independent emit will be wired
 	// when P2 CallProcessor enhances its output.
@@ -194,9 +182,7 @@ var reservedKinds = map[string]bool{
 	// keys. Infrastructure-side variable-declaration association; depends on
 	// K8s/Dockerfile parsers for emit.
 	"EdgeUsesEnv": true,
-
 	// ===== Newly added orphan constants (2026-07 audit, 1st batch) =====
-
 	// EdgeQueries: HTTP/GraphQL/REST query-parameter adaptation association edges.
 	// Query parameters are currently stored in node metadata query_params and have not
 	// been promoted to a standalone edge type. Independent emit will be wired when
@@ -226,7 +212,6 @@ var reservedKinds = map[string]bool{
 	// writes. Configuration provenance feature, paired with EdgeReadsConfig. Depends on
 	// the config extractor for emit; not yet developed.
 	"EdgeWritesConfig": true,
-
 	// KindAgent: CI/CD Agent/Worker node type.
 	// Will be used for code modeling of CI agents such as GitHub Actions, Jenkins, and
 	// Argo Workflow. Agent-related functionality is currently expressed indirectly via
@@ -305,7 +290,6 @@ var reservedKinds = map[string]bool{
 	// (e.g., YAML config files, LDAP) for emit; not yet developed.
 	"KindTeam": true,
 }
-
 // kindDecl is a single NodeKind / EdgeKind constant declaration we
 // extracted from internal/graph. The Path / Line locate it for the
 // failure message so the next sweep knows where to look.
@@ -315,7 +299,6 @@ type kindDecl struct {
 	Path string
 	Line int
 }
-
 // extractKindDeclarations parses every .go file under the given
 // directory and returns each `const Name SomeKind = ...` whose RHS
 // type is NodeKind or EdgeKind. Anything else is ignored — the audit
@@ -323,7 +306,6 @@ type kindDecl struct {
 func extractKindDeclarations(dir string) ([]kindDecl, error) {
 	var out []kindDecl
 	fset := token.NewFileSet()
-
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -373,7 +355,6 @@ func extractKindDeclarations(dir string) ([]kindDecl, error) {
 	}
 	return out, nil
 }
-
 // simpleTypeName pulls the identifier name out of a simple type
 // expression. Returns false for any expression that isn't a bare
 // identifier — qualified names, function types, etc. — because the
@@ -385,7 +366,6 @@ func simpleTypeName(expr ast.Expr) (string, bool) {
 	}
 	return id.Name, true
 }
-
 // findRepoRoot walks up from the test's working directory looking
 // for go.mod. Lets the audit run from any package depth — the test
 // stays at internal/graph but the scan needs the repo root.
@@ -405,7 +385,6 @@ func findRepoRoot() (string, error) {
 		dir = parent
 	}
 }
-
 // findParserRoot resolves the parser module beside the codeindex module. The
 // normal checkout uses ../parser; worktree layouts may use a suffixed sibling
 // such as parser-repoprefix.
@@ -423,7 +402,6 @@ func findParserRoot(repoRoot string) (string, error) {
 			break
 		}
 	}
-
 	// Preserve support for layouts that keep parser in a prefixed sibling
 	// directory (for example parser-repoprefix).
 	parent := filepath.Dir(repoRoot)
@@ -442,7 +420,6 @@ func findParserRoot(repoRoot string) (string, error) {
 	}
 	return "", os.ErrNotExist
 }
-
 func formatOrphan(d kindDecl) string {
 	rel := d.Path
 	if root, err := findRepoRoot(); err == nil {
@@ -452,7 +429,6 @@ func formatOrphan(d kindDecl) string {
 	}
 	return "  " + d.Kind + "." + d.Name + " (declared at " + rel + ":" + itoa(d.Line) + ")"
 }
-
 // stripGoComments removes line and block comments from Go source so
 // the usage scan only counts identifiers that actually appear in
 // executable code. Without this a constant mentioned in a docstring
@@ -537,7 +513,6 @@ func stripGoComments(src string) string {
 	}
 	return b.String()
 }
-
 func itoa(n int) string {
 	// Tiny helper so the audit file doesn't need strconv just for one
 	// formatter. Keeps the import set minimal — easier to read at a

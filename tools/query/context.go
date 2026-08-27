@@ -1,14 +1,11 @@
 package query
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // GetSymbolContext 查询单个符号的定义信息、邻接边、调用关系和数据流邻接边。
 //
 // 入参：
@@ -77,7 +74,6 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 	}
 	return result, nil
 }
-
 func (s *Service) nodesFromEdges(
 	ctx context.Context,
 	edges []*basetypes.Edge,
@@ -113,7 +109,6 @@ func (s *Service) nodesFromEdges(
 	}
 	return out, nil
 }
-
 func dataflowEdges(inEdges, outEdges []*basetypes.Edge, limit int) []toolscontract.EdgeInfo {
 	out := make([]toolscontract.EdgeInfo, 0, limit)
 	add := func(edges []*basetypes.Edge) {
@@ -133,7 +128,6 @@ func dataflowEdges(inEdges, outEdges []*basetypes.Edge, limit int) []toolscontra
 	}
 	return out
 }
-
 func (s *Service) symbolDataflowEdges(
 	ctx context.Context,
 	nodeID string,
@@ -206,7 +200,6 @@ func (s *Service) symbolDataflowEdges(
 	}
 	return out, nil
 }
-
 func dataflowEdgesForScope(ctx context.Context, store graph_store.ContextReader, inEdges, outEdges []*basetypes.Edge, limit int, filter toolscontract.ScopeFilter) ([]toolscontract.EdgeInfo, error) {
 	inEdges, err := filterEdgesByScope(ctx, store, inEdges, filter)
 	if err != nil {

@@ -1,16 +1,13 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestApplyImportBinding(t *testing.T) {
 	g := graph_memory.New()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -33,7 +30,6 @@ func TestApplyImportBinding(t *testing.T) {
 		t.Fatalf("pkg_name = %q", target.PkgName)
 	}
 }
-
 func TestApplyImportBindingQualifiesReceiverType(t *testing.T) {
 	g := graph_memory.New()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -44,7 +40,6 @@ func TestApplyImportBindingQualifiesReceiverType(t *testing.T) {
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID,
 		FilePath: "main.java", ImportPath: "alpha/Service", LocalName: "Service", ImportedName: "Service",
 	}}))
-
 	edge := &basetypes.Edge{From: caller.ID, Meta: map[string]any{basetypes.MetaReceiverType: "Service"}}
 	target := &basetypes.ToNode{PkgName: "Service"}
 	r := New(g)
@@ -53,7 +48,6 @@ func TestApplyImportBindingQualifiesReceiverType(t *testing.T) {
 	require.Equal(t, "alpha/Service", target.PkgName)
 	require.Equal(t, "alpha.Service", edge.Meta[basetypes.MetaReceiverType])
 }
-
 func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReceiverType: "UserService"}}
 	applyReceiverImportBinding(edge, "UserService", "./service")
@@ -61,7 +55,6 @@ func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) 
 		t.Fatalf("receiver type = %#v, want UserService", got)
 	}
 }
-
 func TestApplyImportBindingUsesReceiverAliasWhenTargetPackageIsIncomplete(t *testing.T) {
 	for _, targetPackage := range []string{"", "*"} {
 		t.Run("target_package="+targetPackage, func(t *testing.T) {

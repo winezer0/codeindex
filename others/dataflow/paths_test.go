@@ -1,14 +1,11 @@
 package dataflow
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestEngineFindPaths 验证多源多目标查询、去重、排序和有界状态。
 func TestEngineFindPaths(t *testing.T) {
 	tests := []struct {
@@ -43,9 +40,7 @@ func TestEngineFindPaths(t *testing.T) {
 			query := test.query
 			query.SourceIDs = test.sources
 			query.TargetIDs = test.targets
-
 			result := mustFindPaths(t, engine, query)
-
 			assert.Equal(t, test.wantPaths, pathIDs(result.Paths))
 			assert.Equal(t, test.wantReason, result.TruncationReason)
 			assert.Equal(t, test.wantReason != "", result.Truncated)
@@ -56,20 +51,16 @@ func TestEngineFindPaths(t *testing.T) {
 		})
 	}
 }
-
 // TestEngineFindPathsPreservesDistinctEdgeEvidence 验证相同节点序列的不同边类型不会被去重。
 func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
 	addEdge(graph, basetypes.EdgeValueFlow, "S", "T")
 	addEdge(graph, basetypes.EdgeArgOf, "S", "T")
-
 	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
-
 	require.Len(t, result.Paths, 2)
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeArgOf), basetypes.EdgeKind(result.Paths[0].Edges[0].Kind))
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeValueFlow), basetypes.EdgeKind(result.Paths[1].Edges[0].Kind))
 }
-
 // TestEngineFindPathsPreservesViaEvidence 验证路径保留底层边的解析机制证据。
 func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
@@ -77,24 +68,19 @@ func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 		From: "S", To: "T", Kind: basetypes.EdgeArgOf,
 		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Vias: []string{basetypes.ViaGRPCStub},
 	})
-
 	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
-
 	require.Len(t, result.Paths, 1)
 	assert.Equal(t, []string{basetypes.ViaGRPCStub}, result.Paths[0].Edges[0].Vias)
 }
-
 // TestEngineFindPathsRejectsMissingNodes 验证查询不会为不存在的节点生成零跳路径。
 func TestEngineFindPathsRejectsMissingNodes(t *testing.T) {
 	result := mustFindPaths(t, newPathTestEngine(), Query{
 		SourceIDs: []string{"missing"}, TargetIDs: []string{"missing"},
 	})
-
 	assert.Nil(t, result.Paths)
 	assert.Zero(t, result.ScannedNodes)
 	assert.Zero(t, result.ScannedEdges)
 }
-
 func newPathTestEngine() *Engine {
 	graph := newGraphWithNodes("S1", "S2", "A", "B", "T1", "T2")
 	addEdge(graph, basetypes.EdgeValueFlow, "S1", "A")
@@ -104,7 +90,6 @@ func newPathTestEngine() *Engine {
 	addEdge(graph, basetypes.EdgeReturnsTo, "B", "T2")
 	return New(graph)
 }
-
 func pathIDs(paths []Path) [][]string {
 	if len(paths) == 0 {
 		return nil

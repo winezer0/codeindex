@@ -1,15 +1,11 @@
 package resolution
-
 import (
 	"reflect"
 	"sort"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // CandidateRefinementState classifies a monotonic candidate-set update.
 type CandidateRefinementState string
-
 const (
 	RefinementInactive  CandidateRefinementState = "inactive"
 	RefinementNarrowed  CandidateRefinementState = "narrowed"
@@ -17,13 +13,11 @@ const (
 	RefinementExpanded  CandidateRefinementState = "expanded"
 	RefinementConflict  CandidateRefinementState = "conflict"
 )
-
 // CandidateRefinement contains the stable candidates admitted by monotonic refinement.
 type CandidateRefinement struct {
 	Candidates []Candidate
 	State      CandidateRefinementState
 }
-
 // CandidateDecision builds a deterministic unresolved or ambiguous decision.
 func CandidateDecision(candidates []Candidate, evidence basetypes.ResolutionEvidence, origin, reason string) Decision {
 	stable := normalizeCandidates(candidates)
@@ -32,7 +26,6 @@ func CandidateDecision(candidates []Candidate, evidence basetypes.ResolutionEvid
 		Origin: origin, Reason: reason, Source: reason, CandidateTotal: len(stable),
 	}
 }
-
 // TruncatedCandidateDecision builds a bounded candidate decision without persisting branches.
 func TruncatedCandidateDecision(total int, evidence basetypes.ResolutionEvidence, origin, reason, source string) Decision {
 	if total < 0 {
@@ -43,12 +36,10 @@ func TruncatedCandidateDecision(total int, evidence basetypes.ResolutionEvidence
 		Reason: reason, Source: source, CandidateTotal: total, Truncated: true,
 	}
 }
-
 // ResolvedDecision builds an exact-target decision.
 func ResolvedDecision(target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) Decision {
 	return Decision{State: basetypes.ResolutionResolved, Target: target, Evidence: evidence, Origin: origin, Reason: reason, Source: reason}
 }
-
 // RefineCandidateSet applies the monotonic candidate-set rules without mutating an edge.
 func RefineCandidateSet(candidates []Candidate, existingIDs []string, allowExpansion bool) CandidateRefinement {
 	stable := normalizeCandidates(candidates)
@@ -73,7 +64,6 @@ func RefineCandidateSet(candidates []Candidate, existingIDs []string, allowExpan
 	}
 	return CandidateRefinement{Candidates: intersection, State: state}
 }
-
 // ExistingCandidateIDs reads the stable candidate projection used for monotonic refinement.
 func ExistingCandidateIDs(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
@@ -91,7 +81,6 @@ func ExistingCandidateIDs(edge *basetypes.Edge) []string {
 	}
 	return nil
 }
-
 // Apply writes one call-target decision to the persisted main edge.
 func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
@@ -115,7 +104,6 @@ func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
 	result.CandidateConflict = after.Meta != nil && after.Meta[basetypes.MetaCandidateStatus] == basetypes.CandidateStatusConflict
 	return result
 }
-
 func applyResolved(edge *basetypes.Edge, decision Decision) {
 	edge.To = decision.Target.ID
 	edge.ResolutionState = basetypes.ResolutionResolved
@@ -126,7 +114,6 @@ func applyResolved(edge *basetypes.Edge, decision Decision) {
 	clearCandidateMeta(edge)
 	setResolverReason(edge, decision.Reason)
 }
-
 func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 	ensureEdgeMeta(edge)
 	edge.ResolutionEvidence |= decision.Evidence
@@ -143,7 +130,6 @@ func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 	}
 	writeCandidateMeta(edge, refined.Candidates, decision)
 }
-
 func applyTruncatedCandidateMeta(edge *basetypes.Edge, decision Decision) {
 	delete(edge.Meta, basetypes.MetaCandidateIDs)
 	delete(edge.Meta, basetypes.MetaCandidateEvidence)
@@ -153,7 +139,6 @@ func applyTruncatedCandidateMeta(edge *basetypes.Edge, decision Decision) {
 	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusTruncated
 	setResolverReason(edge, decision.Reason)
 }
-
 func writeCandidateMeta(edge *basetypes.Edge, candidates []Candidate, decision Decision) {
 	ids := make([]string, 0, len(candidates))
 	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
@@ -178,7 +163,6 @@ func writeCandidateMeta(edge *basetypes.Edge, candidates []Candidate, decision D
 	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
 	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
 }
-
 func normalizeCandidates(candidates []Candidate) []Candidate {
 	byID := make(map[string]Candidate, len(candidates))
 	for _, candidate := range candidates {
@@ -196,7 +180,6 @@ func normalizeCandidates(candidates []Candidate) []Candidate {
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Node.ID < result[j].Node.ID })
 	return result
 }
-
 func normalizeCandidateIDs(ids []string) []string {
 	seen := make(map[string]struct{}, len(ids))
 	result := make([]string, 0, len(ids))
@@ -213,7 +196,6 @@ func normalizeCandidateIDs(ids []string) []string {
 	sort.Strings(result)
 	return result
 }
-
 func intersectCandidates(candidates []Candidate, existingIDs []string) []Candidate {
 	wanted := make(map[string]struct{}, len(existingIDs))
 	for _, id := range existingIDs {
@@ -227,7 +209,6 @@ func intersectCandidates(candidates []Candidate, existingIDs []string) []Candida
 	}
 	return result
 }
-
 func containsCandidateIDs(candidates []Candidate, ids []string) bool {
 	contained := make(map[string]struct{}, len(candidates))
 	for _, candidate := range candidates {
@@ -240,7 +221,6 @@ func containsCandidateIDs(candidates []Candidate, ids []string) bool {
 	}
 	return true
 }
-
 func candidateIDsEqual(candidates []Candidate, ids []string) bool {
 	if len(candidates) != len(ids) {
 		return false
@@ -252,33 +232,28 @@ func candidateIDsEqual(candidates []Candidate, ids []string) bool {
 	}
 	return true
 }
-
 func candidateResolutionState(count int) basetypes.ResolutionState {
 	if count > 1 {
 		return basetypes.ResolutionAmbiguous
 	}
 	return basetypes.ResolutionUnresolved
 }
-
 func applyMonotonicOrigin(edge *basetypes.Edge, origin string) {
 	if origin != "" && (edge.Origin == "" || basetypes.OriginScore(origin) >= basetypes.OriginScore(edge.Origin)) {
 		edge.Origin = origin
 	}
 }
-
 func decisionSource(decision Decision) string {
 	if decision.Source != "" {
 		return decision.Source
 	}
 	return decision.Reason
 }
-
 func ensureEdgeMeta(edge *basetypes.Edge) {
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)
 	}
 }
-
 func setResolverReason(edge *basetypes.Edge, reason string) {
 	ensureEdgeMeta(edge)
 	if reason == "" {
@@ -287,7 +262,6 @@ func setResolverReason(edge *basetypes.Edge, reason string) {
 	}
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
-
 func clearCandidateMeta(edge *basetypes.Edge) {
 	if edge.Meta == nil {
 		return
@@ -298,7 +272,6 @@ func clearCandidateMeta(edge *basetypes.Edge) {
 	delete(edge.Meta, basetypes.MetaCandidateEvidence)
 	delete(edge.Meta, basetypes.MetaCandidateStatus)
 }
-
 type decisionEdgeState struct {
 	To       string
 	State    basetypes.ResolutionState
@@ -306,7 +279,6 @@ type decisionEdgeState struct {
 	Origin   string
 	Meta     map[string]any
 }
-
 func decisionEdgeStateOf(edge *basetypes.Edge) decisionEdgeState {
 	state := decisionEdgeState{To: edge.To, State: edge.ResolutionState, Evidence: edge.ResolutionEvidence, Origin: edge.Origin}
 	if edge.Meta == nil {

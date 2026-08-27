@@ -1,24 +1,20 @@
 // Package codescan provides HTTP REST protocol contract extraction.
 package codescan
-
 import (
 	"context"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
-
 // HTTPExtractor detects cross-language HTTP route provider and consumer patterns.
 type HTTPExtractor struct {
 	// ClientAliases are project-defined wrapper HTTP client function names.
 	ClientAliases []string
 }
-
 // SupportedLanguages returns the list of supported languages.
 func (h *HTTPExtractor) SupportedLanguages() []string {
 	return []string{
@@ -27,7 +23,6 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 		basetypes.LanguageRust, basetypes.LanguageCSharp, basetypes.LanguageRuby, basetypes.LanguagePHP, basetypes.LanguageElixir,
 	}
 }
-
 // Extract scans HTTP route patterns in source code and returns contracts.
 func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang := detectLanguage(filePath)
@@ -36,10 +31,8 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			return nil
 		}
 	}
-
 	text := string(src)
 	lines := strings.Split(text, "\n")
-
 	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
 	if err != nil {
 		return nil
@@ -56,9 +49,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 	sort.Slice(fileNodes, func(i, j int) bool {
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})
-
 	var out []contractmodel.Contract
-
 	for _, pat := range httpPatterns {
 		if !patternMatchesLang(pat, lang) {
 			continue
@@ -97,7 +88,6 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			if hasHandler || pat.frameworkFor != nil {
 				symbolID = ""
 			}
-
 			meta := map[string]any{
 				basetypes.MetaMethod:    method,
 				basetypes.MetaPath:      canonicalPath,
@@ -121,7 +111,6 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				Meta:     meta,
 				Origin:   basetypes.OriginTextMatched,
 			})
-
 			if handler != "" {
 				meta[basetypes.MetaRouteHandlers] = []string{handler}
 				if handlerNode := findFunctionNode(fileNodes, handler); handlerNode != nil {
@@ -130,19 +119,15 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			}
 		}
 	}
-
 	if len(h.ClientAliases) > 0 {
 		out = append(out, h.detectClientAliasConsumers(filePath, src, lines, fileNodes)...)
 	}
 	if lang == basetypes.LanguageGo {
 		out = append(out, detectGoHTTPConsumers(filePath, src, lines, fileNodes)...)
 	}
-
 	return out
 }
-
 // --- Internal types ---
-
 type httpPattern struct {
 	re           *regexp.Regexp
 	role         contractmodel.Role
@@ -156,7 +141,6 @@ type httpPattern struct {
 	candidate    bool
 	languages    []string
 }
-
 func patternMatchesLang(pat httpPattern, lang string) bool {
 	if len(pat.languages) == 0 {
 		return true
@@ -168,7 +152,6 @@ func patternMatchesLang(pat httpPattern, lang string) bool {
 	}
 	return false
 }
-
 var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
@@ -297,9 +280,7 @@ var httpPatterns = []httpPattern{
 		languages: []string{basetypes.LanguageRust},
 	},
 }
-
 // --- Helper functions ---
-
 func detectLanguage(filePath string) string {
 	switch filepath.Ext(filePath) {
 	case ".go":
@@ -331,7 +312,6 @@ func detectLanguage(filePath string) string {
 	}
 	return ""
 }
-
 var prefilterMarkers = map[string][][]byte{
 	"go":         {[]byte("http."), []byte(".Get("), []byte(".Post("), []byte(".GET("), []byte(".POST("), []byte("HandleFunc"), []byte("Handle("), []byte("Group("), []byte("NewRequest"), []byte("Client.")},
 	"typescript": {[]byte("fetch("), []byte("axios"), []byte("@Get("), []byte("app."), []byte("router.")},
@@ -346,7 +326,6 @@ var prefilterMarkers = map[string][][]byte{
 	"php":        {[]byte("$_GET"), []byte("$_POST"), []byte("curl_")},
 	"elixir":     {[]byte("HTTPoison"), []byte("Tesla.")},
 }
-
 func hasAny(src []byte, markers [][]byte) bool {
 	text := string(src)
 	for _, m := range markers {
@@ -356,7 +335,6 @@ func hasAny(src []byte, markers [][]byte) bool {
 	}
 	return false
 }
-
 func mentionsAnyAlias(src []byte, aliases []string) bool {
 	if len(aliases) == 0 {
 		return false
@@ -369,7 +347,6 @@ func mentionsAnyAlias(src []byte, aliases []string) bool {
 	}
 	return false
 }
-
 func findFunctionNode(nodes []*basetypes.Node, name string) *basetypes.Node {
 	for _, n := range nodes {
 		if n != nil && (n.Name == name || n.QualName == name) {
@@ -378,7 +355,6 @@ func findFunctionNode(nodes []*basetypes.Node, name string) *basetypes.Node {
 	}
 	return nil
 }
-
 func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, lines []string, fileNodes []*basetypes.Node) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	text := string(src)
@@ -389,7 +365,6 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID("CALL", path)
 			lineNum := contractmodel.LineAtOffset(lines, m[0])
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
-
 			meta := map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaAlias: alias}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
@@ -408,6 +383,5 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 	}
 	return out
 }
-
 // Ensure sort is used
 var _ = sort.Slice

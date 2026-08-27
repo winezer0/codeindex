@@ -1,7 +1,5 @@
 package sast
-
 // PHP SAST starter pack.
-
 func registerPHPEval(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-eval-use",
@@ -15,7 +13,6 @@ func registerPHPEval(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPShellExec(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-shell-exec",
@@ -30,7 +27,6 @@ func registerPHPShellExec(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPUnserialize(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-unserialize",
@@ -44,7 +40,6 @@ func registerPHPUnserialize(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPSQLConcat(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-mysql-query-concat",
@@ -60,7 +55,6 @@ func registerPHPSQLConcat(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPWeakHash(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-md5-sha1",
@@ -73,7 +67,6 @@ func registerPHPWeakHash(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPFileInclude(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-file-include-with-variable",
@@ -89,7 +82,6 @@ func registerPHPFileInclude(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPEchoUserInput(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-echo-user-input",
@@ -104,7 +96,6 @@ func registerPHPEchoUserInput(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPPregReplaceE(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-preg-replace-e-modifier",
@@ -119,7 +110,6 @@ func registerPHPPregReplaceE(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPMySQLDeprecated(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-mysql-extension-removed",
@@ -132,7 +122,6 @@ func registerPHPMySQLDeprecated(registry *Registry) {
 		},
 	})
 }
-
 func registerPHPCURLNoVerify(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "php-curl-no-verify",

@@ -1,16 +1,13 @@
 package modulelink
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestModulePathMatcherMatch verifies that the module path matcher matches by longest path prefix.
 func TestModulePathMatcherMatch(t *testing.T) {
 	matcher := newModulePathMatcher([]string{
@@ -19,7 +16,6 @@ func TestModulePathMatcherMatch(t *testing.T) {
 		"lodash",
 		"react",
 	})
-
 	tests := []struct {
 		name       string
 		importPath string
@@ -32,14 +28,12 @@ func TestModulePathMatcherMatch(t *testing.T) {
 		{name: "boundary", importPath: "reactive/core", want: ""},
 		{name: "empty", importPath: "", want: ""},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, matcher.match(tt.importPath))
 		})
 	}
 }
-
 func TestLinkModuleImportsUsesPersistedCanonicalTarget(t *testing.T) {
 	ctx := context.Background()
 	g := graph_memory.New()
@@ -57,7 +51,6 @@ func TestLinkModuleImportsUsesPersistedCanonicalTarget(t *testing.T) {
 	}
 	importNode.CanonicalizeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{module, importNode}, nil))
-
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
 	assert.Equal(t, 1, emitted)
@@ -66,14 +59,12 @@ func TestLinkModuleImportsUsesPersistedCanonicalTarget(t *testing.T) {
 	assert.Len(t, edges, 1)
 	assert.Equal(t, module.ID, edges[0].To)
 }
-
 func TestLinkModuleImportsPreservesAmbiguousCanonicalTargets(t *testing.T) {
 	ctx := context.Background()
 	g := graph_memory.New()
 	spec := manifest.Spec{Ecosystem: "go", Path: "github.com/gin-gonic/gin", Version: "v1.9.0"}
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	assert.NoError(t, err)
-
 	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
 	first := nodes[1]
 	first.WorkspaceID, first.RepoPrefix, first.ProjectID, first.ScopeID = "workspace", "repo", ".", scopeID
@@ -88,7 +79,6 @@ func TestLinkModuleImportsPreservesAmbiguousCanonicalTargets(t *testing.T) {
 	}
 	importNode.CanonicalizeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{first, &second, importNode}, nil))
-
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
 	assert.Equal(t, 1, emitted)
@@ -99,7 +89,6 @@ func TestLinkModuleImportsPreservesAmbiguousCanonicalTargets(t *testing.T) {
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edges[0].Meta[basetypes.MetaResolverReason])
 	assert.Equal(t, []string{first.ID, second.ID}, edges[0].Meta[basetypes.MetaCandidateIDs])
 }
-
 func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 	ctx := context.Background()
 	g := graph_memory.New()
@@ -113,7 +102,6 @@ func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 	}
 	importNode.CanonicalizeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{importNode}, nil))
-
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
 	assert.Equal(t, 1, emitted)
@@ -129,12 +117,10 @@ func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin)
 	assert.NotContains(t, edges[0].Meta, basetypes.MetaSpeculative)
 }
-
 func TestLinkModuleImportsIgnoresUnscopedModuleCandidate(t *testing.T) {
 	spec := manifest.Spec{Ecosystem: "go", Path: "gopkg.in/yaml.v3", Version: "v3.0.1"}
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	assert.NoError(t, err)
-
 	scopedNodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
 	scoped := scopedNodes[1]
 	scoped.WorkspaceID, scoped.RepoPrefix, scoped.ProjectID, scoped.ScopeID = "workspace", "repo", ".", scopeID

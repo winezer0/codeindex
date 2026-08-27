@@ -1,39 +1,28 @@
 package graph_store
-
 import (
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ErrBackendUnavailable identifies a graph backend that cannot serve an operation.
 var ErrBackendUnavailable = errors.New("backend unavailable")
-
 // ErrProjectionEdgePersistence identifies an attempted query projection write.
 var ErrProjectionEdgePersistence = errors.New("query projection edge cannot be persisted")
-
 // ErrNodeIdentityScope identifies a canonical node ID whose scope disagrees with the node record.
 var ErrNodeIdentityScope = errors.New("node ID scope does not match node scope")
-
 // ErrNodeIdentityInvalid identifies a node ID that is not in the canonical ToNode format.
 var ErrNodeIdentityInvalid = errors.New("node ID is not canonical")
-
 // ErrPersistedNodeOpaque identifies a scoped node ID outside the ToNode namespace.
 var ErrPersistedNodeOpaque = errors.New("persisted node ID is opaque")
-
 // ErrPersistedNodeUnresolved identifies an unresolved ID in the persisted node table.
 var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
-
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
-
 // ErrPersistedEdgeEndpoint identifies an edge endpoint that is not canonical
 // for a scoped graph write.
 var ErrPersistedEdgeEndpoint = errors.New("persisted edge endpoint is not canonical")
-
 // ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
 func ValidateNodeIdentity(node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" || node.ID == "" {
@@ -55,7 +44,6 @@ func ValidateNodeIdentity(node *basetypes.Node) error {
 	}
 	return nil
 }
-
 // ValidatePersistedNode validates a node before it enters a scoped graph store.
 func ValidatePersistedNode(node *basetypes.Node) error {
 	if node == nil {
@@ -70,7 +58,6 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if !strings.HasPrefix(node.ID, basetypes.ResolvedNodePrefix) {
 		return fmt.Errorf("%w: id=%q", ErrPersistedNodeOpaque, node.ID)
 	}
-
 	parsed := basetypes.ParseToNode(node.ID)
 	if parsed.ID == "" || !parsed.IsResolved {
 		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
@@ -83,7 +70,6 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	}
 	return nil
 }
-
 func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
 	// These ToNode-only extensions cannot identify a persisted Node independently.
 	if parsed.Method != "" || parsed.ImportType != "" || parsed.Alias != "" || parsed.PosIndex != 0 {
@@ -97,7 +83,6 @@ func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) boo
 		parsed.Version == node.Version &&
 		parsed.ScopeID == node.ScopeID && reflect.DeepEqual(parsed.ArgCount, node.ArgCount)
 }
-
 // ValidatePersistedEdges rejects query-only edges at graph mutation boundaries.
 func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 	for _, edge := range edges {
@@ -113,7 +98,6 @@ func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 	}
 	return nil
 }
-
 // ValidateScopedPersistedEdges enforces the final scoped endpoint contract.
 // Unresolved identities are targets only; a source must always be a real node.
 func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
@@ -133,7 +117,6 @@ func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
 	}
 	return nil
 }
-
 // ValidateScopedEdgeEndpoints verifies that every canonical endpoint in a
 // scoped edge set has a corresponding persisted or same-batch node.
 func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
@@ -160,7 +143,6 @@ func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*base
 	}
 	return nil
 }
-
 // ValidateScopedGraphSnapshot validates the final graph identity and endpoint
 // invariants. Unscoped legacy in-memory graphs are intentionally outside this
 // persistence contract.
@@ -188,7 +170,6 @@ func ValidateScopedGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edg
 	}
 	return ValidateScopedEdgeEndpoints(nodeSet, edges)
 }
-
 // ValidateFinalGraphSnapshot validates every persisted node and endpoint.
 // Unlike the legacy scoped validator, it never silently accepts an unscoped
 // graph with opaque IDs at a final audit boundary.
@@ -205,14 +186,12 @@ func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge
 	}
 	return ValidateScopedEdgeEndpoints(nodeSet, edges)
 }
-
 // BackendError preserves the backend operation and original cause.
 type BackendError struct {
 	Backend string
 	Op      string
 	Err     error
 }
-
 func (e *BackendError) Error() string {
 	if e == nil {
 		return ErrBackendUnavailable.Error()
@@ -228,14 +207,12 @@ func (e *BackendError) Error() string {
 	}
 	return fmt.Sprintf("%s: %s/%s: %v", ErrBackendUnavailable, e.Backend, e.Op, e.Err)
 }
-
 func (e *BackendError) Unwrap() error {
 	if e == nil {
 		return ErrBackendUnavailable
 	}
 	return errors.Join(ErrBackendUnavailable, e.Err)
 }
-
 // WrapBackendError classifies a backend failure without losing its cause.
 func WrapBackendError(backend, op string, err error) error {
 	if err == nil {

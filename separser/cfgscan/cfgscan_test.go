@@ -1,20 +1,16 @@
 package cfgscan
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
-
 type testExtractor interface {
 	Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
-
 func TestCfgScanExtractors(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -47,7 +43,6 @@ func TestCfgScanExtractors(t *testing.T) {
 			extractor: &GoModExtractor{},
 			filePath:  "go.mod",
 			source: `module example/app
-
 require (
 	github.com/gin-gonic/gin v1.10.0
 )`,
@@ -102,11 +97,9 @@ paths:
 			wantParams: []string{"id"},
 		},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := tt.extractor.Extract(context.Background(), tt.filePath, []byte(tt.source), memstore.New())
-
 			require.NotEmpty(t, got)
 			require.Equal(t, tt.wantID, got[0].ID)
 			require.Equal(t, tt.wantType, got[0].Type)
@@ -120,7 +113,6 @@ paths:
 		})
 	}
 }
-
 func TestCfgScanExtractors_NoMatch(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -134,11 +126,9 @@ func TestCfgScanExtractors_NoMatch(t *testing.T) {
 		{name: "Play non routes file", extractor: &PlayExtractor{}, filePath: "application.conf", source: "play.http.secret.key=x"},
 		{name: "File based unknown path", extractor: &FileBasedExtractor{}, filePath: "src/lib/user.ts", source: "export const x = 1"},
 	}
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := tt.extractor.Extract(context.Background(), tt.filePath, []byte(tt.source), memstore.New())
-
 			require.Empty(t, got)
 		})
 	}

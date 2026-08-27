@@ -1,5 +1,4 @@
 package callfilter
-
 import (
 	"bytes"
 	"crypto/sha256"
@@ -9,19 +8,15 @@ import (
 	"io"
 	"strings"
 	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
 )
-
 //go:embed rules/*.yaml
 var ruleFiles embed.FS
-
 var embeddedFingerprint struct {
 	once  sync.Once
 	value string
 }
-
 // EmbeddedFingerprint identifies the exact embedded resolver rule content.
 func EmbeddedFingerprint() string {
 	embeddedFingerprint.once.Do(func() {
@@ -35,12 +30,10 @@ func EmbeddedFingerprint() string {
 	})
 	return embeddedFingerprint.value
 }
-
 type ruleDocument struct {
 	Version int    `yaml:"version"`
 	Rules   []rule `yaml:"rules"`
 }
-
 type rule struct {
 	ID       string   `yaml:"id"`
 	Language string   `yaml:"language"`
@@ -48,13 +41,11 @@ type rule struct {
 	Symbols  []string `yaml:"symbols"`
 	Reason   string   `yaml:"reason"`
 }
-
 var embeddedRules struct {
 	once   sync.Once
 	filter *Filter
 	err    error
 }
-
 // LoadEmbedded loads and validates the compiled-in filtering rules once.
 func LoadEmbedded() (*Filter, error) {
 	embeddedRules.once.Do(func() {
@@ -67,7 +58,6 @@ func LoadEmbedded() (*Filter, error) {
 	})
 	return embeddedRules.filter, embeddedRules.err
 }
-
 func parseRules(data []byte) (*Filter, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
@@ -109,7 +99,6 @@ func parseRules(data []byte) (*Filter, error) {
 	}
 	return NewFilter(index), nil
 }
-
 func validateRule(item rule, seenIDs map[string]struct{}) error {
 	item.ID = strings.TrimSpace(item.ID)
 	item.Language = strings.TrimSpace(item.Language)
@@ -138,7 +127,6 @@ func validateRule(item rule, seenIDs map[string]struct{}) error {
 	}
 	return nil
 }
-
 func supportedLanguage(language string) bool {
 	switch language {
 	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageCSharp,

@@ -1,16 +1,13 @@
 package cfg
-
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	jslang "github.com/winezer0/parser/tsitter/javascript"
 	tsxlang "github.com/winezer0/parser/tsitter/tsx"
 	tslang "github.com/winezer0/parser/tsitter/typescript"
 )
-
 // ---------------------------------------------------------------------------
 // JavaScript / TypeScript
 // ---------------------------------------------------------------------------
-
 // jsLikeSpec 生成JS/TS/TSX共用语言规范，仅区分语法库与标识名
 func jsLikeSpec(name string, grammar func() *sitter.Language) *langSpec {
 	return &langSpec{
@@ -58,13 +55,11 @@ func jsLikeSpec(name string, grammar func() *sitter.Language) *langSpec {
 		dispatch:        jsDispatch,
 	}
 }
-
 var (
 	jsSpec  = jsLikeSpec("javascript", jslang.GetLanguage)
 	tsSpec  = jsLikeSpec("typescript", tslang.GetLanguage)
 	tsxSpec = jsLikeSpec("tsx", tsxlang.GetLanguage)
 )
-
 func jsDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
 	case "statement_block":
@@ -127,7 +122,6 @@ func jsDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
-
 // buildJsSwitch models C-style fallthrough: consecutive cases chain
 // unless a break/return terminated the previous one; break targets
 // the switch end. Java arrow rules (`case 1 -> …`) never fall
@@ -198,7 +192,6 @@ func (b *builder) buildJsSwitch(n *sitter.Node) {
 	}
 	b.cur = after
 }
-
 // buildCaseGroupBody 先输出case匹配条件表达式语句，再输出分支内业务语句
 // 同时兼容两类语法结构：
 // JS 的 switch_case / switch_default（通过value字段存放匹配值、多个body字段存放分支语句）
@@ -228,7 +221,6 @@ func (b *builder) buildCaseGroupBody(c *sitter.Node) {
 		}
 	}
 }
-
 func fieldText(n *sitter.Node, field string, src []byte) string {
 	if c := n.ChildByFieldName(field); c != nil {
 		return c.Content(src)

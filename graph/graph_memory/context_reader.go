@@ -1,15 +1,11 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.ContextQueryReader = (*Graph)(nil)
 var _ graph_store.ContextReader = (*Graph)(nil)
-
 // GetNodeContext reads a node while honoring context cancellation.
 func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -21,7 +17,6 @@ func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node,
 	}
 	return node, nil
 }
-
 // GetNodesByIDsContext reads a batch of nodes while honoring context cancellation.
 func (g *Graph) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -47,7 +42,6 @@ func (g *Graph) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 	}
 	return out, contextErr(ctx)
 }
-
 // GetOutEdgesContext reads outgoing edges while honoring context cancellation.
 func (g *Graph) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -59,7 +53,6 @@ func (g *Graph) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*baset
 	}
 	return edges, nil
 }
-
 // GetInEdgesContext reads incoming edges while honoring context cancellation.
 func (g *Graph) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -71,7 +64,6 @@ func (g *Graph) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basety
 	}
 	return edges, nil
 }
-
 func (g *Graph) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -88,7 +80,6 @@ func (g *Graph) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (
 	}
 	return out, nil
 }
-
 func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -105,7 +96,6 @@ func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 	}
 	return out, nil
 }
-
 // AllNodesContext returns a graph snapshot while honoring cancellation.
 func (g *Graph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -117,7 +107,6 @@ func (g *Graph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 	}
 	return nodes, nil
 }
-
 // AllEdgesContext returns a graph snapshot while honoring cancellation.
 func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -129,7 +118,6 @@ func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	}
 	return edges, nil
 }
-
 // StatsContext returns graph statistics while honoring cancellation at the
 // snapshot boundary. The in-memory aggregation itself is synchronous.
 func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
@@ -142,7 +130,6 @@ func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error
 	}
 	return stats, nil
 }
-
 // RepoStatsContext returns per-repository statistics while honoring
 // cancellation at the snapshot boundary.
 func (g *Graph) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
@@ -155,7 +142,6 @@ func (g *Graph) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 	}
 	return stats, nil
 }
-
 func (g *Graph) GetNodeByQualNameContext(ctx context.Context, name string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -163,7 +149,6 @@ func (g *Graph) GetNodeByQualNameContext(ctx context.Context, name string) (*bas
 	node := g.getNodeByQualName(name)
 	return node, contextErr(ctx)
 }
-
 func (g *Graph) GetNodesByQualNamesContext(ctx context.Context, names []string) (map[string]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -171,7 +156,6 @@ func (g *Graph) GetNodesByQualNamesContext(ctx context.Context, names []string) 
 	values := g.getNodesByQualNames(names)
 	return values, contextErr(ctx)
 }
-
 func (g *Graph) FindNodesByNameContext(ctx context.Context, name string) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -179,7 +163,6 @@ func (g *Graph) FindNodesByNameContext(ctx context.Context, name string) ([]*bas
 	nodes := g.findNodesByName(name)
 	return nodes, contextErr(ctx)
 }
-
 func (g *Graph) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -187,7 +170,6 @@ func (g *Graph) FindNodesByNameContainingContext(ctx context.Context, name strin
 	nodes := g.findNodesByNameContaining(name, limit)
 	return nodes, contextErr(ctx)
 }
-
 func (g *Graph) FindNodesByNamesContext(ctx context.Context, names []string) (map[string][]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -195,7 +177,6 @@ func (g *Graph) FindNodesByNamesContext(ctx context.Context, names []string) (ma
 	values := g.findNodesByNames(names)
 	return values, contextErr(ctx)
 }
-
 func (g *Graph) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -203,7 +184,6 @@ func (g *Graph) GetFileNodesContext(ctx context.Context, path string) ([]*basety
 	nodes := g.getFileNodes(path)
 	return nodes, contextErr(ctx)
 }
-
 func (g *Graph) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -217,7 +197,6 @@ func (g *Graph) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind)
 	}
 	return nodes, nil
 }
-
 func (g *Graph) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -231,7 +210,6 @@ func (g *Graph) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind)
 	}
 	return edges, nil
 }
-
 func (g *Graph) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -245,28 +223,24 @@ func (g *Graph) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basety
 	}
 	return edges, nil
 }
-
 func (g *Graph) NodeCountContext(ctx context.Context) (int, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err
 	}
 	return g.nodeCount(), contextErr(ctx)
 }
-
 func (g *Graph) EdgeCountContext(ctx context.Context) (int, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err
 	}
 	return g.edgeCount(), contextErr(ctx)
 }
-
 func (g *Graph) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err
 	}
 	return g.EdgeIdentityRevisions(), contextErr(ctx)
 }
-
 // ProjectionRevisionContext returns the authoritative graph projection revision.
 func (g *Graph) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {
@@ -274,7 +248,6 @@ func (g *Graph) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	}
 	return g.edgeMutGen.Load(), contextErr(ctx)
 }
-
 func (g *Graph) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -284,7 +257,6 @@ func (g *Graph) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	}
 	return contextErr(ctx)
 }
-
 func contextErr(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext

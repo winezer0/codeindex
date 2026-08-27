@@ -1,6 +1,5 @@
 // Migrated declarations: method_set.go, resolve.go.
 package calltarget
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,7 +8,6 @@ import (
 	"path"
 	"strings"
 )
-
 func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if runCtx == nil {
 		return 0, graph_store.ErrNilContext
@@ -246,7 +244,6 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	}
 	return count, nil
 }
-
 func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
@@ -288,7 +285,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 			ctx.reexportsByFile[edge.From] = append(ctx.reexportsByFile[edge.From], edge)
 		}
 	}
-
 	nodes, err := graph_store.ReadAllNodesStrict(runCtx, g)
 	if err != nil {
 		return nil, err
@@ -307,7 +303,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 			ctx.addImportAlias(edge)
 		}
 	}
-
 	fileNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindFile)
 	if err != nil {
 		return nil, err
@@ -323,7 +318,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		dir := canonicalGraphDir(n.FilePath)
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
-
 	contractNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindContract)
 	if err != nil {
 		return nil, err
@@ -343,7 +337,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
 	sortResolverContext(ctx)
-
 	if err := ctx.buildReachabilityIndex(g); err != nil {
 		return nil, err
 	}
@@ -355,7 +348,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 	}
 	return ctx, nil
 }
-
 func sameMethodSetNamespace(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false

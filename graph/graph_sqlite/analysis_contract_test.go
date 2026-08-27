@@ -1,15 +1,12 @@
 package graph_sqlite
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	if err != nil {
@@ -33,7 +30,6 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	if _, err := OpenReadOnly(filepath.ToSlash(path)); err == nil {
 		t.Fatal("stale analysis contract was accepted")
 	}
-
 	path = filepath.Join(t.TempDir(), "current.sqlite")
 	store, err = Open(path)
 	if err != nil {
@@ -55,7 +51,6 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	}
 	_ = reader.Close()
 }
-
 func TestReadOnlyRejectsMissingAnalysisContract(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing-contract.sqlite")
 	store, err := Open(path)
@@ -69,7 +64,6 @@ func TestReadOnlyRejectsMissingAnalysisContract(t *testing.T) {
 		t.Fatal("missing analysis contract was accepted")
 	}
 }
-
 func TestReadOnlyRejectsStaleAnalysisContractInAnyScope(t *testing.T) {
 	firstScope, err := scope.BuildScopeID("workspace", "repo-a", ".")
 	if err != nil {

@@ -1,13 +1,10 @@
 package passes
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func dynamicTypeRelations(ctx context.Context, g graph_store.ContextReader) (map[string]map[string]struct{}, error) {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
@@ -41,7 +38,6 @@ func dynamicTypeRelations(ctx context.Context, g graph_store.ContextReader) (map
 	}
 	return closeDynamicTypeRelations(result), nil
 }
-
 func dynamicRelationAllowed(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
@@ -55,7 +51,6 @@ func dynamicRelationAllowed(edge *basetypes.Edge) bool {
 	promotes, _ := edge.Meta[basetypes.MetaPromotesMethods].(bool)
 	return promotes
 }
-
 func closeDynamicTypeRelations(relations map[string]map[string]struct{}) map[string]map[string]struct{} {
 	for key, parents := range relations {
 		changed := true
@@ -73,7 +68,6 @@ func closeDynamicTypeRelations(relations map[string]map[string]struct{}) map[str
 	}
 	return relations
 }
-
 func keyForTypeKey(base, name string) string {
 	parts := strings.Split(base, "\x00")
 	if len(parts) == 0 {
@@ -82,7 +76,6 @@ func keyForTypeKey(base, name string) string {
 	parts[len(parts)-1] = name
 	return strings.Join(parts, "\x00")
 }
-
 func dynamicTypeKey(node *basetypes.Node, name string) string {
 	if node == nil {
 		return "\x00" + name
@@ -90,7 +83,6 @@ func dynamicTypeKey(node *basetypes.Node, name string) string {
 	return node.Language + "\x00" + node.RepoPrefix + "\x00" + node.WorkspaceID +
 		"\x00" + node.ScopeID + "\x00" + node.ProjectID + "\x00" + node.PkgName + "\x00" + name
 }
-
 func typeName(node *basetypes.Node) string {
 	if node == nil {
 		return ""

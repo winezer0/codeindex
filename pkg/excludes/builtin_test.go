@@ -1,7 +1,5 @@
 package excludes
-
 import "testing"
-
 // TestTestPatternsMatchCommonTestSources verifies the opt-in test policy across supported ecosystems.
 func TestTestPatternsMatchCommonTestSources(t *testing.T) {
 	t.Parallel()
@@ -34,7 +32,6 @@ func TestTestPatternsMatchCommonTestSources(t *testing.T) {
 		})
 	}
 }
-
 // TestBuiltinDoesNotContainTestPatterns verifies tests remain an opt-in exclusion policy.
 func TestBuiltinDoesNotContainTestPatterns(t *testing.T) {
 	t.Parallel()
@@ -53,7 +50,6 @@ func TestBuiltinDoesNotContainTestPatterns(t *testing.T) {
 		}
 	}
 }
-
 // TestBuiltinMatchesCacheDirectories verifies cache and agent state directories are always excluded.
 func TestBuiltinMatchesCacheDirectories(t *testing.T) {
 	t.Parallel()
@@ -81,7 +77,6 @@ func TestBuiltinMatchesCacheDirectories(t *testing.T) {
 		}
 	}
 }
-
 // TestBuiltinPatternsReturnsIsolatedCopy verifies callers cannot mutate the global policies.
 func TestBuiltinPatternsReturnsIsolatedCopy(t *testing.T) {
 	t.Parallel()

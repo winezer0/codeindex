@@ -1,10 +1,8 @@
 package graphquery
-
 import (
 	"context"
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -13,7 +11,6 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestQueryBetweenFindsCrossFileCallChain verifies a persisted call chain across files.
 func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 	tests := []struct {
@@ -27,7 +24,6 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := test.store(t)
 			addCrossFileCallChain(store)
-
 			result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
 				Starts:  []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
 				Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
@@ -37,7 +33,6 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 					ReturnMode:   ReturnShortestPair,
 				},
 			})
-
 			require.False(t, result.Truncated)
 			require.Len(t, result.Paths, 1)
 			require.Equal(t, []string{
@@ -50,19 +45,16 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 		})
 	}
 }
-
 // TestQueryBetweenSeedsFindsCrossFileCallChain verifies qualified-name seed resolution.
 func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
-
 	result, err := mustQueryEngine(t, store).QueryBetweenSeeds(
 		context.Background(),
 		[]SeedQuery{{QualName: "handlers.Handle", FilePath: "internal/handlers/handler.go"}},
 		[]SeedQuery{{QualName: "os/exec.Command", FilePath: "stdlib/os/exec.go"}},
 		Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 4},
 	)
-
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)
 	require.Len(t, result.Targets, 1)
@@ -75,12 +67,10 @@ func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 	require.Equal(t, "handlers.Handle", result.Sources[0].Node.QualName)
 	require.Equal(t, "os/exec.Command", result.Targets[0].Node.QualName)
 }
-
 // TestChainQueryServiceHydratesCrossFileChain verifies the consumer-facing chain result.
 func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
-
 	chains, err := mustChainQueryService(t, store, nil).QueryChains(
 		context.Background(),
 		QueryRequest{
@@ -91,7 +81,6 @@ func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 		},
 		HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false},
 	)
-
 	require.NoError(t, err)
 	require.Len(t, chains, 1)
 	require.Equal(t, "internal/handlers/handler.go", chains[0].Source.Node.FilePath)
@@ -99,12 +88,10 @@ func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 	require.Len(t, chains[0].Hops, 2)
 	require.Equal(t, "internal/services/exec.go", chains[0].Hops[0].To.FilePath)
 }
-
 // TestQueryBetweenProjectsCrossFileInterfaceDispatch verifies query-time polymorphic dispatch.
 func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileDispatchChain(store)
-
 	result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
 		Starts:  []string{crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")},
 		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
@@ -114,7 +101,6 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 			MaxDepth:        5,
 		},
 	})
-
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{
 		crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go"),
@@ -127,7 +113,6 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	require.Equal(t, "internal/handlers/handler.go", result.Paths[0].Edges[0].SourceFile)
 	require.Equal(t, "internal/services/shell_runner.go", result.Paths[0].Edges[2].SourceFile)
 }
-
 // newSQLiteTestStore creates a real SQLite-backed graph reader for integration tests.
 func newSQLiteTestStore(t *testing.T) graph_store.Store {
 	t.Helper()
@@ -142,7 +127,6 @@ func newSQLiteTestStore(t *testing.T) graph_store.Store {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return store
 }
-
 // addCrossFileCallChain adds a minimal resolved chain with file-accurate metadata.
 func addCrossFileCallChain(store graph_store.Store) {
 	handler := crossFileNode("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")
@@ -154,7 +138,6 @@ func addCrossFileCallChain(store graph_store.Store) {
 	store.AddEdgeContext(context.Background(), crossFileEdge(handler.ID, execute.ID, "internal/handlers/handler.go", 14))
 	store.AddEdgeContext(context.Background(), crossFileEdge(execute.ID, command.ID, "internal/services/exec.go", 8))
 }
-
 // addCrossFileDispatchChain adds an interface call in one file and its implementation in another.
 func addCrossFileDispatchChain(store graph_store.Store) {
 	dispatchHandler := crossFileNode("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")
@@ -166,14 +149,12 @@ func addCrossFileDispatchChain(store graph_store.Store) {
 	for _, node := range []*basetypes.Node{dispatchHandler, runner, shellRunner, runnerRun, shellRun, command} {
 		store.AddNodeContext(context.Background(), node)
 	}
-
 	store.AddEdgeContext(context.Background(), crossFileEdge(dispatchHandler.ID, runnerRun.ID, "internal/handlers/handler.go", 8))
 	store.AddEdgeContext(context.Background(), crossFileEdge(shellRun.ID, command.ID, "internal/services/shell_runner.go", 12))
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: shellRunner.ID, To: runner.ID, Kind: basetypes.EdgeImplements})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: runnerRun.ID, To: runner.ID, Kind: basetypes.EdgeMemberOf})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: shellRun.ID, To: shellRunner.ID, Kind: basetypes.EdgeMemberOf})
 }
-
 // crossFileNode creates a node whose path proves that the chain crosses files.
 func crossFileNode(id string, kind basetypes.NodeKind, qualName, filePath string) *basetypes.Node {
 	scopeID, _ := scope.BuildScopeID("workspace-query", "repo-query", ".")
@@ -185,7 +166,6 @@ func crossFileNode(id string, kind basetypes.NodeKind, qualName, filePath string
 	node.InitID()
 	return node
 }
-
 // crossFileMethod creates a method node owned by a type in a separate file.
 func crossFileMethod(id, typeName, filePath string) *basetypes.Node {
 	scopeID, _ := scope.BuildScopeID("workspace-query", "repo-query", ".")
@@ -197,20 +177,16 @@ func crossFileMethod(id, typeName, filePath string) *basetypes.Node {
 	node.InitID()
 	return node
 }
-
 func crossFileNodeID(id string, kind basetypes.NodeKind, qualName, filePath string) string {
 	return crossFileNode(id, kind, qualName, filePath).ID
 }
-
 func crossFileMethodID(id, typeName, filePath string) string {
 	return crossFileMethod(id, typeName, filePath).ID
 }
-
 // crossFileEdge creates a call edge with its originating source file and line.
 func crossFileEdge(from, to, filePath string, line int) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: line}
 }
-
 // edgeKinds returns the ordered edge kinds in one query path.
 func edgeKinds(path Path) []basetypes.EdgeKind {
 	result := make([]basetypes.EdgeKind, 0, len(path.Edges))
@@ -219,7 +195,6 @@ func edgeKinds(path Path) []basetypes.EdgeKind {
 	}
 	return result
 }
-
 // edgeFiles returns the ordered source files in one query path.
 func edgeFiles(path Path) []string {
 	result := make([]string, 0, len(path.Edges))

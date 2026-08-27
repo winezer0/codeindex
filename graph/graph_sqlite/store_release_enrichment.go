@@ -1,22 +1,16 @@
 package graph_sqlite
-
 import (
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 var (
 	_ graphsidecar.ReleaseWriter = (*Store)(nil)
 	_ graphsidecar.ReleaseReader = (*Store)(nil)
 )
-
 // releaseChunk bounds rows per multi-row INSERT (4 params/row).
 const releaseChunk = 240
-
 const releaseCols = `node_id, scope_id, repo_prefix, added_in`
-
 // BulkSetReleases persists release rows for one repo prefix, chunked.
 func (s *Store) BulkSetReleases(scopeID string, rows []graphsidecar.Release) error {
 	if len(rows) == 0 {
@@ -31,13 +25,11 @@ func (s *Store) BulkSetReleases(scopeID string, rows []graphsidecar.Release) err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-
 	for start := 0; start < len(rows); start += releaseChunk {
 		end := start + releaseChunk
 		if end > len(rows) {
@@ -62,7 +54,6 @@ func (s *Store) BulkSetReleases(scopeID string, rows []graphsidecar.Release) err
 	}
 	return tx.Commit()
 }
-
 // DeleteReleases drops release rows for the supplied node ids, chunked.
 func (s *Store) DeleteReleases(scopeID string, nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
@@ -89,16 +80,13 @@ func (s *Store) DeleteReleases(scopeID string, nodeIDs []string) error {
 	if len(uniq) == 0 {
 		return nil
 	}
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-
 	for start := 0; start < len(uniq); start += releaseChunk {
 		end := start + releaseChunk
 		if end > len(uniq) {
@@ -123,7 +111,6 @@ func (s *Store) DeleteReleases(scopeID string, nodeIDs []string) error {
 	}
 	return tx.Commit()
 }
-
 // ReleaseRows returns release rows for repoPrefix; empty → all repos.
 func (s *Store) ReleaseRows(scopeID string) []graphsidecar.Release {
 	var (
@@ -139,7 +126,6 @@ func (s *Store) ReleaseRows(scopeID string) []graphsidecar.Release {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
-
 	var out []graphsidecar.Release
 	for rows.Next() {
 		var e graphsidecar.Release

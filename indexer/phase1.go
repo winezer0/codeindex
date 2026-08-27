@@ -1,5 +1,4 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
@@ -8,13 +7,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths []string, res *IndexResult) {
 	if ctx == nil {
@@ -38,7 +35,6 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 			Elapsed:   time.Since(started),
 		})
 	}
-
 	if workers <= 1 {
 		for _, relPath := range relPaths {
 			parseFile(relPath)
@@ -53,7 +49,6 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 		idx.phase1Stats.log(idx.logger)
 		return
 	}
-
 	jobs := make(chan string)
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {
@@ -95,7 +90,6 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 	}
 	idx.phase1Stats.log(idx.logger)
 }
-
 // parseSingleFile parses a single file: transform, extract, coverage domain filtering, repo prefix tagging, graph write.
 func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string, res *IndexResult) {
 	if ctx == nil || ctx.Err() != nil {
@@ -108,7 +102,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		idx.phase1Stats.add(timing)
 	}()
 	fullPath := filepath.Join(absRoot, relPath)
-
 	readStarted := time.Now()
 	src, err := os.ReadFile(fullPath)
 	timing.read = time.Since(readStarted)
@@ -121,11 +114,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		})
 		return
 	}
-
 	if idx.transforms != nil {
 		src = idx.transforms.run(ctx, relPath, src)
 	}
-
 	languageStarted := time.Now()
 	lang, _ := idx.effectiveLanguage(relPath, src)
 	timing.language = time.Since(languageStarted)
@@ -141,7 +132,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		})
 		return
 	}
-
 	extractStarted := time.Now()
 	var result *basetypes.ExtractionResult
 	if err := validateParserPrecontext(idx.prectx); err != nil {
@@ -153,14 +143,12 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		idx.recordParseFailure(res, relPath, lang, nil, err)
 		return
 	}
-
 	if isContractOnlyLanguage(lang) {
 		quality := basetypes.NewFileQualitySummary(relPath, lang)
 		quality.Finalize()
 		result = &basetypes.ExtractionResult{Quality: quality}
 	} else if cr, pooled := idx.submitToParsePool(relPath, lang, src, pc); pooled {
 		timing.poolWait = cr.PoolWait
-
 		if cr.Crashed {
 			if idx.parseQuar != nil {
 				idx.parsePoolMu.RLock()
@@ -206,7 +194,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	timing.extract = time.Since(extractStarted)
 	timing.parser = result.Timing
 	defer releaseResultTree(result)
-
 	postProcessStarted := time.Now()
 	// Per-file post-processing
 	resultfilter.Apply(relPath, resultfilter.Config{
@@ -216,14 +203,11 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		EnableConcurrency: idx.config.EnableConcurrency,
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
-
 	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	result.NormalizeEdges()
-
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
-
 	repairs, err := idx.applyIdentityScope(absRoot, relPath, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
@@ -257,7 +241,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	timing.postProcess = time.Since(postProcessStarted)
-
 	graphWriteStarted := time.Now()
 	if err := idx.graph.AddBatchContext(ctx, result.Nodes, result.Edges); err != nil {
 		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticGraphWriteFailed, err)
@@ -278,7 +261,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		})
 		return
 	}
-
 	idx.updateIndexResult(func() {
 		res.FileCount++
 		res.NodeCount += len(result.Nodes)
@@ -296,7 +278,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		}
 	})
 }
-
 func releaseResultTree(result *basetypes.ExtractionResult) {
 	if result == nil || result.Tree == nil {
 		return
@@ -304,7 +285,6 @@ func releaseResultTree(result *basetypes.ExtractionResult) {
 	result.Tree.Release()
 	result.Tree = nil
 }
-
 // recordParseFailure records a production parsing precondition failure.
 func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language string, result *basetypes.ExtractionResult, err error) {
 	if res == nil || err == nil {
@@ -321,7 +301,6 @@ func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language strin
 		res.Quality.AddFile(quality)
 	})
 }
-
 func failedFileQuality(relPath, language string, quality basetypes.FileQualitySummary, code string, err error) basetypes.FileQualitySummary {
 	if quality.FilePath == "" {
 		quality.FilePath = relPath
@@ -337,14 +316,12 @@ func failedFileQuality(relPath, language string, quality basetypes.FileQualitySu
 	quality.AddDiagnostic(basetypes.StageDiagnostic{Code: code, Message: message, FilePath: relPath})
 	return quality
 }
-
 // updateIndexResult serially merges indexing statistics from parallel file tasks.
 func (idx *Indexer) updateIndexResult(update func()) {
 	idx.resultMu.Lock()
 	defer idx.resultMu.Unlock()
 	update()
 }
-
 // extractFile performs in-process parsing of a single file.
 func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *basetypes.ParserContext) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
@@ -353,7 +330,6 @@ func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *bas
 	}
 	return ext.Extract(relPath, src, pc)
 }
-
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.
 func (idx *Indexer) detectEntrypoints(relPath, lang string, src []byte, result *basetypes.ExtractionResult) int {
 	if result == nil {

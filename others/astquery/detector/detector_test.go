@@ -1,7 +1,5 @@
 package detector
-
 import "testing"
-
 func TestRegistryRejectsDuplicatesAndReturnsSnapshots(t *testing.T) {
 	registry := NewRegistry()
 	original := &Detector{
@@ -13,7 +11,6 @@ func TestRegistryRejectsDuplicatesAndReturnsSnapshots(t *testing.T) {
 	}
 	original.Tags[0] = "changed"
 	original.Languages["Go"] = "changed"
-
 	got := registry.Lookup("demo")
 	if got == nil || got.Tags[0] != "security" || got.Languages["go"] != "(identifier) @match" {
 		t.Fatalf("registry returned a mutable or unnormalized detector: %#v", got)
@@ -22,7 +19,6 @@ func TestRegistryRejectsDuplicatesAndReturnsSnapshots(t *testing.T) {
 		t.Fatal("duplicate detector registration unexpectedly succeeded")
 	}
 }
-
 func TestRuleSpecToDetectorDefaults(t *testing.T) {
 	got := (RuleSpec{Name: "rule", Pat: map[string]string{"Go": "(identifier) @match"}}).ToDetector()
 	if got.Category != CategorySAST || got.Severity != "warning" || !got.ExcludeTests {

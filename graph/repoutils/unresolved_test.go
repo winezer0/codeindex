@@ -1,11 +1,8 @@
 package repoutils
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestUnresolvedTargetRequiresCanonicalID(t *testing.T) {
 	canonical := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
 	for _, tc := range []struct {
@@ -25,7 +22,6 @@ func TestUnresolvedTargetRequiresCanonicalID(t *testing.T) {
 		})
 	}
 }
-
 func TestUnresolvedNameRejectsBareID(t *testing.T) {
 	if got := UnresolvedName("UNRS::Run"); got != "" {
 		t.Fatalf("UnresolvedName(bare) = %q, want empty", got)

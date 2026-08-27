@@ -1,15 +1,11 @@
 package toolapi
-
 import (
 	"sort"
 	"sync"
 	"time"
-
 	contract "github.com/winezer0/codeindex/tools/contract"
 )
-
 const metricsWindowCapacity = 256
-
 type invocationMetric struct {
 	duration     time.Duration
 	scannedNodes int
@@ -17,25 +13,21 @@ type invocationMetric struct {
 	error        bool
 	reason       string
 }
-
 type toolMetricWindow struct {
 	backend       string
 	executionPath string
 	samples       []invocationMetric
 	next          int
 }
-
 type performanceMetrics struct {
 	mu      sync.Mutex
 	windows map[string]*toolMetricWindow
 }
-
 // PerformanceReport 返回有界窗口内的工具性能聚合，不包含查询参数或源码。
 type PerformanceReport struct {
 	WindowCapacity int               `json:"window_capacity"`
 	Tools          []ToolPerformance `json:"tools,omitempty"`
 }
-
 // ToolPerformance 描述单个工具的执行成本聚合，不代表代码质量或漏洞结论。
 type ToolPerformance struct {
 	ToolName          string         `json:"tool_name"`
@@ -49,11 +41,9 @@ type ToolPerformance struct {
 	ScannedEdges      int64          `json:"scanned_edges"`
 	Truncations       map[string]int `json:"truncations,omitempty"`
 }
-
 func newPerformanceMetrics() *performanceMetrics {
 	return &performanceMetrics{windows: make(map[string]*toolMetricWindow)}
 }
-
 func (m *performanceMetrics) record(tool Tool, metric invocationMetric) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -69,7 +59,6 @@ func (m *performanceMetrics) record(tool Tool, metric invocationMetric) {
 	window.samples[window.next] = metric
 	window.next = (window.next + 1) % metricsWindowCapacity
 }
-
 func (m *performanceMetrics) report() PerformanceReport {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -80,7 +69,6 @@ func (m *performanceMetrics) report() PerformanceReport {
 	sort.SliceStable(report.Tools, func(i, j int) bool { return report.Tools[i].ToolName < report.Tools[j].ToolName })
 	return report
 }
-
 func summarizeWindow(name string, window *toolMetricWindow) ToolPerformance {
 	result := ToolPerformance{
 		ToolName: name, Backend: window.backend, ExecutionPath: window.executionPath,
@@ -106,7 +94,6 @@ func summarizeWindow(name string, window *toolMetricWindow) ToolPerformance {
 	result.P95DurationMicros = percentile(durations, 95)
 	return result
 }
-
 func percentile(sortedValues []int64, percent int) int64 {
 	if len(sortedValues) == 0 {
 		return 0
@@ -114,7 +101,6 @@ func percentile(sortedValues []int64, percent int) int64 {
 	index := (percent*len(sortedValues) + 99) / 100
 	return sortedValues[index-1]
 }
-
 func resultScanStats(result any) (int, int, string) {
 	switch value := result.(type) {
 	case contract.FileSummaryResult:

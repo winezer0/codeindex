@@ -1,15 +1,12 @@
 package passes
-
 import (
 	"context"
 	"path"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func dynamicImportIsShadowed(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -17,7 +14,6 @@ func dynamicImportIsShadowed(edge *basetypes.Edge) bool {
 	shadowed, _ := edge.Meta[basetypes.MetaImportShadowed].(bool)
 	return shadowed
 }
-
 func dynamicImportConstraintFor(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge, caller *basetypes.Node, fact basetypes.DynamicCallFact) (dynamicImportConstraint, error) {
 	constraint := dynamicImportConstraint{}
 	if edge != nil && edge.Meta != nil {
@@ -59,7 +55,6 @@ func dynamicImportConstraintFor(ctx context.Context, g graph_store.ContextReader
 	}
 	return dynamicImportConstraint{importPath: binding.ImportPath, importedName: binding.ImportedName}, nil
 }
-
 func dynamicCandidateMatchesImport(caller, candidate *basetypes.Node, importPath string) bool {
 	if candidate == nil || strings.TrimSpace(importPath) == "" {
 		return false
@@ -85,7 +80,6 @@ func dynamicCandidateMatchesImport(caller, candidate *basetypes.Node, importPath
 	return withoutExt == cleanImport || withoutExt == path.Join(cleanImport, "index") ||
 		strings.HasSuffix(withoutExt, "/"+cleanImport)
 }
-
 func canonicalDynamicPath(value string) string {
 	value = strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
 	if value == "" {
@@ -93,11 +87,9 @@ func canonicalDynamicPath(value string) string {
 	}
 	return path.Clean(value)
 }
-
 func isConcreteImportedName(name string) bool {
 	return name != "" && name != "*" && name != "default"
 }
-
 func simpleDynamicTypeName(name string) string {
 	name = strings.TrimPrefix(strings.TrimSpace(name), "*")
 	if index := strings.LastIndexAny(name, "/."); index >= 0 {

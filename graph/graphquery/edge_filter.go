@@ -1,16 +1,13 @@
 package graphquery
-
 import (
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const (
 	diagnosticStates    = "state_budget"
 	diagnosticFanout    = "fanout_budget"
 	diagnosticCancelled = "cancelled"
 )
-
 func filterOptions(policy Policy) FilterOptions {
 	return FilterOptions{
 		AllowedKinds:    policy.AllowedKinds,
@@ -18,7 +15,6 @@ func filterOptions(policy Policy) FilterOptions {
 		Confidence:      policy.Confidence,
 	}
 }
-
 func policyDiagnostics(policy Policy) []QueryDiagnostic {
 	diagnostics := ValidateOptions(filterOptions(policy))
 	result := make([]QueryDiagnostic, 0, len(diagnostics))
@@ -30,7 +26,6 @@ func policyDiagnostics(policy Policy) []QueryDiagnostic {
 	}
 	return result
 }
-
 func relationContext(edge *basetypes.Edge) RelationContext {
 	if edge == nil {
 		return RelationContext{}
@@ -58,7 +53,6 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 	}
 	return context
 }
-
 // metadataString returns a string metadata value without exposing malformed metadata.
 func metadataString(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {

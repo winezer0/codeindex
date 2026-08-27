@@ -1,7 +1,5 @@
 package graph_memory
-
 import "github.com/winezer0/parser/basetypes"
-
 // GetFileNodes 返回指定文件中定义的全部节点。
 func (g *Graph) getFileNodes(filePath string) []*basetypes.Node {
 	g.snapshotMu.RLock()
@@ -14,7 +12,6 @@ func (g *Graph) getFileNodes(filePath string) []*basetypes.Node {
 	}
 	return out
 }
-
 // EvictFile 删除指定文件的节点及相关边。
 func (g *Graph) evictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()

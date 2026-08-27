@@ -1,7 +1,5 @@
 package contract
-
 import "github.com/winezer0/parser/basetypes"
-
 // PotentialSinkInfo describes an unresolved call edge that matches a sink rule.
 type PotentialSinkInfo struct {
 	Edge         EdgeInfo                      `json:"edge"`
@@ -12,7 +10,6 @@ type PotentialSinkInfo struct {
 	Reason       string                        `json:"reason,omitempty"`
 	Candidates   []basetypes.CandidateEvidence `json:"candidates,omitempty"`
 }
-
 // PotentialSinkFinding keeps one potential sink boundary and its confirmed path prefix together.
 type PotentialSinkFinding struct {
 	Sink PotentialSinkInfo `json:"sink"`

@@ -1,6 +1,5 @@
 // Package main starts the codeindex MCP HTTP API server.
 package main
-
 import (
 	"context"
 	"errors"
@@ -12,14 +11,12 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/httpapi"
 	mcpjsonrpc "github.com/winezer0/codeindex/mcp/jsonrpc"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	"github.com/winezer0/codeindex/tools/query"
 )
-
 type cliArgs struct {
 	dbPath          string
 	repoPath        string
@@ -28,7 +25,6 @@ type cliArgs struct {
 	maxBodyBytes    int64
 	shutdownTimeout time.Duration
 }
-
 func main() {
 	args, err := parseArgs(os.Args[1:], os.Stderr)
 	if err != nil {
@@ -40,7 +36,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-
 func parseArgs(args []string, output io.Writer) (cliArgs, error) {
 	parsed := cliArgs{
 		dbPath:          "codeindex.sqlite",
@@ -77,7 +72,6 @@ func parseArgs(args []string, output io.Writer) (cliArgs, error) {
 	}
 	return parsed, nil
 }
-
 func run(parent context.Context, args cliArgs) (err error) {
 	store, err := graph_sqlite.Open(args.dbPath)
 	if err != nil {
@@ -88,7 +82,6 @@ func run(parent context.Context, args cliArgs) (err error) {
 			err = fmt.Errorf("close sqlite store: %w", closeErr)
 		}
 	}()
-
 	service, err := query.NewServiceWithRoot(store, args.repoPath)
 	if err != nil {
 		return fmt.Errorf("create mcp service: %w", err)
@@ -111,17 +104,14 @@ func run(parent context.Context, args cliArgs) (err error) {
 	}
 	return serve(parent, server, args.shutdownTimeout)
 }
-
 func serve(parent context.Context, server *http.Server, shutdownTimeout time.Duration) error {
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
 	errCh := make(chan error, 1)
 	go func() {
 		fmt.Fprintf(os.Stderr, "Serving codeindex MCP HTTP API on http://%s\n", server.Addr)
 		errCh <- server.ListenAndServe()
 	}()
-
 	select {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)

@@ -1,15 +1,12 @@
 package graph_memory
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestNodeWriteRegistersScope(t *testing.T) {
 	g := New()
 	scopeID, err := scope.BuildScopeID("ws", "prefix", "services/api")
@@ -22,13 +19,11 @@ func TestNodeWriteRegistersScope(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, value, got)
 }
-
 func TestNodeWriteRejectsInvalidScope(t *testing.T) {
 	g := New()
 	ctx := context.Background()
 	scopeID, err := scope.BuildScopeID("ws", "repo", "services/api")
 	require.NoError(t, err)
-
 	err = g.AddNodeContext(ctx, canonicalMemoryTestNode(&basetypes.Node{
 		Kind: basetypes.KindFunction, Name: "Run",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "other-repo", ProjectID: "services/api",
@@ -38,7 +33,6 @@ func TestNodeWriteRejectsInvalidScope(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, node)
 }
-
 func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	g := New()
 	ctx := context.Background()
@@ -48,11 +42,9 @@ func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 		Kind: basetypes.KindFunction, ScopeID: scopeID,
 		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	})))
-
 	err = g.AddNodeContext(ctx, &basetypes.Node{ID: "unscoped", Kind: basetypes.KindFunction, WorkspaceID: "ws"})
 	require.ErrorContains(t, err, "scope ID is required")
 }
-
 func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 	g := New()
 	ctx := context.Background()
@@ -62,7 +54,6 @@ func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		StartLine: 1, StartCol: 1, ScopeID: "other-scope", IsResolved: true,
 	}.ToNodeID()
-
 	err = g.AddNodeContext(ctx, &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",

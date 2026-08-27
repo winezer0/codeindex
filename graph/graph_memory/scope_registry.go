@@ -1,20 +1,16 @@
 package graph_memory
-
 import (
 	"context"
 	"errors"
 	"fmt"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type scopeTuple struct {
 	workspaceID, repoPrefix, projectID string
 }
-
 func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -50,7 +46,6 @@ func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	g.scopesMu.Unlock()
 	return mutationContext(ctx)
 }
-
 func registerNodeScope(g *Graph, ctx context.Context, node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" {
 		return nil
@@ -60,7 +55,6 @@ func registerNodeScope(g *Graph, ctx context.Context, node *basetypes.Node) erro
 		ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 	})
 }
-
 func (g *Graph) validateNodesForWrite(nodes []*basetypes.Node) error {
 	active := g.scopedMode()
 	if !active {
@@ -84,14 +78,12 @@ func (g *Graph) validateNodesForWrite(nodes []*basetypes.Node) error {
 	}
 	return nil
 }
-
 func (g *Graph) scopedMode() bool {
 	g.scopesMu.RLock()
 	active := len(g.scopes) > 0
 	g.scopesMu.RUnlock()
 	return active
 }
-
 func (g *Graph) GetScopeContext(ctx context.Context, scopeID string) (scope.CodeScope, bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return scope.CodeScope{}, false, err
@@ -101,7 +93,6 @@ func (g *Graph) GetScopeContext(ctx context.Context, scopeID string) (scope.Code
 	g.scopesMu.RUnlock()
 	return value, ok, mutationContext(ctx)
 }
-
 func (g *Graph) requireRegisteredScope(scopeID string) (scope.CodeScope, error) {
 	if scopeID == "" {
 		return scope.CodeScope{}, errors.New("scope ID is required")
@@ -114,7 +105,6 @@ func (g *Graph) requireRegisteredScope(scopeID string) (scope.CodeScope, error) 
 	}
 	return value, nil
 }
-
 func (g *Graph) ListScopesContext(ctx context.Context, filter scope.ScopeFilter) ([]scope.CodeScope, error) {
 	if err := mutationContext(ctx); err != nil {
 		return nil, err
@@ -131,7 +121,6 @@ func (g *Graph) ListScopesContext(ctx context.Context, filter scope.ScopeFilter)
 	sort.Slice(result, func(i, j int) bool { return result[i].ScopeID < result[j].ScopeID })
 	return result, mutationContext(ctx)
 }
-
 func scopeMatches(value scope.CodeScope, filter scope.ScopeFilter) bool {
 	return (filter.WorkspaceID == "" || value.WorkspaceID == filter.WorkspaceID) &&
 		(filter.RepoPrefix == "" || value.RepoPrefix == filter.RepoPrefix) &&

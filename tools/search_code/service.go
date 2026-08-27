@@ -1,15 +1,11 @@
 package searchcode
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const defaultLimit = 20
-
 func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 	if strings.TrimSpace(req.Query) == "" {
 		return nil, ErrEmptyQuery
@@ -70,7 +66,6 @@ func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 	}
 	return result, nil
 }
-
 func (s *Searcher) collectExact(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool) error {
 	nodes := make([]*basetypes.Node, 0, 4)
 	if node, err := s.store.GetNodeContext(ctx, req.Query); err != nil {
@@ -93,7 +88,6 @@ func (s *Searcher) collectExact(ctx context.Context, candidates map[string]*cand
 	}
 	return ctx.Err()
 }
-
 func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	query := graph_store.NodeQuery{
 		Text: term, Kinds: kindStrings(req.Kinds), Languages: languageFilter(req.Language),
@@ -119,7 +113,6 @@ func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]
 	}
 	return nil
 }
-
 func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	searcher, ok := s.store.(graph_store.ContextSymbolBundleSearcher)
 	if !ok {
@@ -138,7 +131,6 @@ func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*ca
 	}
 	return nil
 }
-
 func (s *Searcher) collectFTS(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	searcher, ok := s.store.(graph_store.ContextSymbolSearcher)
 	if !ok {
@@ -153,7 +145,6 @@ func (s *Searcher) collectFTS(ctx context.Context, candidates map[string]*candid
 	}
 	return s.addFTSHits(ctx, candidates, req, kinds, term, hits)
 }
-
 func (s *Searcher) addFTSHits(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, hits []graph_store.SymbolHit) error {
 	for index, hit := range hits {
 		if err := ctx.Err(); err != nil {
@@ -171,11 +162,9 @@ func (s *Searcher) addFTSHits(ctx context.Context, candidates map[string]*candid
 	}
 	return nil
 }
-
 func (s *Searcher) addNode(candidates map[string]*candidate, node *basetypes.Node, req Request, kinds map[basetypes.NodeKind]bool, stage, term string, score float64) bool {
 	return s.addNodeRank(candidates, node, req, kinds, stage, term, score, 0)
 }
-
 func (s *Searcher) addNodeRank(candidates map[string]*candidate, node *basetypes.Node, req Request, kinds map[basetypes.NodeKind]bool, stage, term string, score float64, rank int) bool {
 	if !nodeAllowed(node, req, kinds) {
 		return false
@@ -188,14 +177,12 @@ func (s *Searcher) addNodeRank(candidates map[string]*candidate, node *basetypes
 	item.addRank(stage, term, rank, score)
 	return true
 }
-
 func nodeAllowed(node *basetypes.Node, req Request, kinds map[basetypes.NodeKind]bool) bool {
 	if node == nil || (req.WorkspaceID != "" && node.WorkspaceID != req.WorkspaceID) || (req.RepoPrefix != "" && node.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && node.ProjectID != req.ProjectID) || (req.ScopeID != "" && node.ScopeID != req.ScopeID) || (req.Package != "" && node.PkgName != req.Package) || (req.Language != "" && node.Language != req.Language) {
 		return false
 	}
 	return len(kinds) == 0 || kinds[node.Kind]
 }
-
 func readNames(ctx context.Context, store graph_store.ContextReader, term string, limit int) ([]*basetypes.Node, error) {
 	nodes, err := store.FindNodesByNameContext(ctx, term)
 	if err != nil {
@@ -210,15 +197,12 @@ func readNames(ctx context.Context, store graph_store.ContextReader, term string
 	}
 	return append(nodes, more...), nil
 }
-
 func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
 	return store.GetInEdgesContext(ctx, id)
 }
-
 func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
 	return store.GetOutEdgesContext(ctx, id)
 }
-
 func kindStrings(kinds []basetypes.NodeKind) []string {
 	values := make([]string, len(kinds))
 	for i, kind := range kinds {
@@ -226,14 +210,12 @@ func kindStrings(kinds []basetypes.NodeKind) []string {
 	}
 	return values
 }
-
 func languageFilter(language string) []string {
 	if language == "" {
 		return nil
 	}
 	return []string{language}
 }
-
 func stringFilter(value string) []string {
 	if value == "" {
 		return nil

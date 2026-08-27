@@ -1,15 +1,12 @@
 package query
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestAdvancedTools(t *testing.T) {
 	svc := newTestService(t)
 	tests := []struct {
@@ -46,7 +43,6 @@ func TestAdvancedTools(t *testing.T) {
 		})
 	}
 }
-
 func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: string(basetypes.KindFunction), Limit: 1})
@@ -69,7 +65,6 @@ func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 		t.Fatalf("truncation = %v/%q, want limit truncation", result.Truncated, result.TruncationReason)
 	}
 }
-
 func TestRiskHotspotsRejectsUnsupportedNodeKind(t *testing.T) {
 	svc := newTestService(t)
 	_, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: string(basetypes.KindFile)})
@@ -77,7 +72,6 @@ func TestRiskHotspotsRejectsUnsupportedNodeKind(t *testing.T) {
 		t.Fatalf("error = %v, want invalid hotspot node kind", err)
 	}
 }
-
 func TestRiskHotspotsReachabilityUsesUnfilteredScope(t *testing.T) {
 	g := graph_memory.New()
 	nodes := []*basetypes.Node{
@@ -105,10 +99,8 @@ func TestRiskHotspotsReachabilityUsesUnfilteredScope(t *testing.T) {
 		t.Fatalf("hotspots = %+v, want reachable method", result.Hotspots)
 	}
 }
-
 func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 	svc := newTestService(t)
-
 	t.Run("reports scanned nodes on full traversal", func(t *testing.T) {
 		result, err := svc.DependencyImpact(context.Background(), toolscontract.DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 100})
 		if err != nil {
@@ -128,7 +120,6 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 			t.Fatalf("Truncated = true, want false for full traversal")
 		}
 	})
-
 	t.Run("reports max_depth truncation", func(t *testing.T) {
 		result, err := svc.DependencyImpact(context.Background(), toolscontract.DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 1, Limit: 10, ScanBudget: 100})
 		if err != nil {
@@ -145,7 +136,6 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, toolscontract.TruncationReasonMaxDepth)
 		}
 	})
-
 	t.Run("reports limit truncation", func(t *testing.T) {
 		result, err := svc.DependencyImpact(context.Background(), toolscontract.DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 1, ScanBudget: 100})
 		if err != nil {
@@ -161,7 +151,6 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, toolscontract.TruncationReasonLimit)
 		}
 	})
-
 	t.Run("scan_budget truncation reports correctly", func(t *testing.T) {
 		// With budget=1, first edge passes (1 > 1 = false), second edge triggers (2 > 1 = true)
 		// Target RunCommand has in-edges: Handle->RunCommand (calls) + param:cmd->RunCommand (param_of)
@@ -179,7 +168,6 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 		}
 	})
 }
-
 func TestEdgeDescriptionCoversAllCoreKinds(t *testing.T) {
 	coreKinds := []basetypes.EdgeKind{
 		basetypes.EdgeCalls, basetypes.EdgeImports, basetypes.EdgeReExports,

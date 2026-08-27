@@ -1,5 +1,4 @@
 package jsonrpc
-
 import (
 	"bytes"
 	"context"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
@@ -18,14 +16,12 @@ import (
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type testResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *rpcError       `json:"error,omitempty"`
 }
-
 func TestHandleInitializeToolsListAndPing(t *testing.T) {
 	server := newTestServer(t)
 	tests := []struct {
@@ -37,7 +33,6 @@ func TestHandleInitializeToolsListAndPing(t *testing.T) {
 		{name: "tools list", raw: `{"jsonrpc":"2.0","id":"tools","method":"tools/list"}`, assert: assertToolsList},
 		{name: "ping", raw: `{"jsonrpc":"2.0","id":3,"method":"ping"}`, assert: assertEmptyObject},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			raw, ok := server.Handle([]byte(tc.raw))
@@ -48,11 +43,9 @@ func TestHandleInitializeToolsListAndPing(t *testing.T) {
 		})
 	}
 }
-
 func TestHandleToolsCallReturnsContentText(t *testing.T) {
 	server := newTestServer(t)
 	raw := `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"search_symbols","arguments":{"query":"Handle","limit":5}}}`
-
 	resp := callAndDecode(t, server, raw)
 	var result toolCallResult
 	if err := json.Unmarshal(resp.Result, &result); err != nil {
@@ -65,7 +58,6 @@ func TestHandleToolsCallReturnsContentText(t *testing.T) {
 		t.Fatalf("tool text = %s, want Handle result", result.Content[0].Text)
 	}
 }
-
 func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 	server := newTestServer(t)
 	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}}}`
@@ -88,7 +80,6 @@ func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 		t.Fatalf("result = %+v, want target gap with null lower bound", result)
 	}
 }
-
 func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	server := newCallPathServer(t)
 	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"source","target":"target","include_dispatch":false}}}`
@@ -108,11 +99,9 @@ func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 		t.Fatalf("result = %+v, want complete two-hop path", result)
 	}
 }
-
 func TestHandleToolsCallReturnsToolErrorResult(t *testing.T) {
 	server := newTestServer(t)
 	raw := `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"search_symbols","arguments":{}}}`
-
 	resp := callAndDecode(t, server, raw)
 	if resp.Error != nil {
 		t.Fatalf("jsonrpc error = %+v, want tool result error", resp.Error)
@@ -125,7 +114,6 @@ func TestHandleToolsCallReturnsToolErrorResult(t *testing.T) {
 		t.Fatalf("tool result = %+v, want empty query tool error", result)
 	}
 }
-
 func TestHandleContextPropagatesCancellationTimeoutAndBackendErrors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -165,26 +153,22 @@ func TestHandleContextPropagatesCancellationTimeoutAndBackendErrors(t *testing.T
 		})
 	}
 }
-
 func statusToolName(name string) string {
 	if name == "backend" {
 		return "codeindex_status"
 	}
 	return "search_symbols"
 }
-
 func canceledContext() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	return ctx
 }
-
 func expiredContext() context.Context {
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	cancel()
 	return ctx
 }
-
 func newClosedSQLiteServer(t *testing.T) *Server {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "closed.sqlite"))
@@ -208,7 +192,6 @@ func newClosedSQLiteServer(t *testing.T) *Server {
 	}
 	return server
 }
-
 func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 	server := newTestServer(t)
 	tests := []struct {
@@ -222,7 +205,6 @@ func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 		{name: "missing method handler", raw: `{"jsonrpc":"2.0","id":1,"method":"resources/list"}`, wantCode: codeMethodNotFound},
 		{name: "invalid params", raw: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"arguments":{}}}`, wantCode: codeInvalidParams},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			resp := callAndDecode(t, server, tc.raw)
@@ -234,12 +216,10 @@ func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 			}
 		})
 	}
-
 	if raw, ok := server.Handle([]byte(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)); ok || raw != nil {
 		t.Fatalf("notification response = %s, %v; want none", string(raw), ok)
 	}
 }
-
 func TestServeStdioProcessesContentLengthFramedMessages(t *testing.T) {
 	server := newTestServer(t)
 	messages := []string{
@@ -252,7 +232,6 @@ func TestServeStdioProcessesContentLengthFramedMessages(t *testing.T) {
 		fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(msg), msg)
 	}
 	var out bytes.Buffer
-
 	err := server.ServeStdio(context.Background(), &input, &out)
 	if err != nil {
 		t.Fatalf("ServeStdio: %v", err)
@@ -268,14 +247,12 @@ func TestServeStdioProcessesContentLengthFramedMessages(t *testing.T) {
 		t.Fatalf("second response has error: %s", frames[1])
 	}
 }
-
 func TestServeStdioHandlesBatchRequest(t *testing.T) {
 	server := newTestServer(t)
 	batch := `[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":2,"method":"ping"}]`
 	var input bytes.Buffer
 	fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(batch), batch)
 	var out bytes.Buffer
-
 	err := server.ServeStdio(context.Background(), &input, &out)
 	if err != nil {
 		t.Fatalf("ServeStdio batch: %v", err)
@@ -292,7 +269,6 @@ func TestServeStdioHandlesBatchRequest(t *testing.T) {
 		t.Fatalf("batch responses = %d, want 2", len(responses))
 	}
 }
-
 // parseFrames extracts JSON bodies from Content-Length framed output.
 func parseFrames(t *testing.T, data []byte) [][]byte {
 	t.Helper()
@@ -307,14 +283,12 @@ func parseFrames(t *testing.T, data []byte) [][]byte {
 	}
 	return frames
 }
-
 func TestNewServerRejectsNilRegistry(t *testing.T) {
 	_, err := NewServer(nil)
 	if !errors.Is(err, ErrNilRegistry) {
 		t.Fatalf("NewServer(nil) err = %v, want ErrNilRegistry", err)
 	}
 }
-
 func assertInitialize(t *testing.T, resp testResponse) {
 	t.Helper()
 	var result initializeResult
@@ -334,7 +308,6 @@ func assertInitialize(t *testing.T, resp testResponse) {
 		t.Fatalf("instructions = %q, want mention of codeindex_status", result.Instructions)
 	}
 }
-
 func assertToolsList(t *testing.T, resp testResponse) {
 	t.Helper()
 	var result struct {
@@ -348,7 +321,6 @@ func assertToolsList(t *testing.T, resp testResponse) {
 		t.Fatalf("input schema = %+v, want object schema", result.Tools[0].InputSchema)
 	}
 }
-
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
@@ -366,14 +338,12 @@ func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 		}
 	}
 }
-
 func assertEmptyObject(t *testing.T, resp testResponse) {
 	t.Helper()
 	if string(resp.Result) != "{}" {
 		t.Fatalf("result = %s, want {}", resp.Result)
 	}
 }
-
 func callAndDecode(t *testing.T, server *Server, raw string) testResponse {
 	t.Helper()
 	data, ok := server.Handle([]byte(raw))
@@ -382,7 +352,6 @@ func callAndDecode(t *testing.T, server *Server, raw string) testResponse {
 	}
 	return decodeResponse(t, data)
 }
-
 func decodeResponse(t *testing.T, raw []byte) testResponse {
 	t.Helper()
 	var resp testResponse
@@ -394,7 +363,6 @@ func decodeResponse(t *testing.T, raw []byte) testResponse {
 	}
 	return resp
 }
-
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	g := graph_memory.New()
@@ -421,7 +389,6 @@ func newTestServer(t *testing.T) *Server {
 	}
 	return server
 }
-
 func newCallPathServer(t *testing.T) *Server {
 	t.Helper()
 	g := graph_memory.New()
@@ -450,7 +417,6 @@ func newCallPathServer(t *testing.T) *Server {
 	}
 	return server
 }
-
 func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
 	return &basetypes.Node{
 		ID:        id,
@@ -462,7 +428,6 @@ func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *
 		Language:  "go",
 	}
 }
-
 func testEdge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       from,

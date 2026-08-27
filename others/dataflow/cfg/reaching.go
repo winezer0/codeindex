@@ -1,24 +1,20 @@
 package cfg
-
 import (
 	"math/bits"
 	"sort"
 )
-
 // Definition 单条变量定义位点：关联对应语句索引，ID代表该定义在位图中的比特位下标
 type Definition struct {
 	ID   int    `json:"id"`
 	Stmt int    `json:"stmt"`
 	Var  string `json:"var"`
 }
-
 // UseChain 变量读取与所有可抵达该读取的定义链路；Defs存储有序定义语句下标
 type UseChain struct {
 	Stmt int    `json:"stmt"`
 	Var  string `json:"var"`
 	Defs []int  `json:"defs"`
 }
-
 // ReachingDefinitions 不动点迭代完整输出结果：定义总表、每个基本块入口/出口定义位图、语句粒度定义-使用链
 type ReachingResult struct {
 	Defs   []Definition
@@ -26,7 +22,6 @@ type ReachingResult struct {
 	In     [][]int
 	Out    [][]int
 }
-
 // ChainsFor 取出指定语句所有变量读取-定义关联链
 func (r *ReachingResult) ChainsFor(stmt int) []UseChain {
 	var out []UseChain
@@ -37,7 +32,6 @@ func (r *ReachingResult) ChainsFor(stmt int) []UseChain {
 	}
 	return out
 }
-
 // ReachingDefinitions 执行经典GEN/KILL单调不动点到达定值数据流分析
 // 核心公式：
 //
@@ -47,7 +41,6 @@ func (r *ReachingResult) ChainsFor(stmt int) []UseChain {
 // 迭代收敛后逐块回放语句，为每一处变量读取绑定所有可抵达的定义；使用uint64位图压缩集合运算，单块传递函数复杂度O(定义总数/64)
 func (c *CFG) ReachingDefinitions() *ReachingResult {
 	res := &ReachingResult{}
-
 	// 1. Number every definition and group them by variable.
 	defsByVar := map[string][]int{}
 	defID := map[[2]interface{}]int{} // (stmt, var) → def ID; stmts dedupe vars already
@@ -62,7 +55,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 	nDefs := len(res.Defs)
 	nBlocks := len(c.Blocks)
 	words := (nDefs + 63) / 64
-
 	newSet := func() bitset { return make(bitset, words) }
 	allDefsOf := func(v string) bitset {
 		s := newSet()
@@ -71,7 +63,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 		}
 		return s
 	}
-
 	// 2. Per-block GEN (downward-exposed defs) and KILL (every def of
 	// a variable the block writes).
 	gen := make([]bitset, nBlocks)
@@ -90,7 +81,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 		}
 		gen[i], kill[i] = g, k
 	}
-
 	// 3. Predecessor / successor lists.
 	preds := make([][]int, nBlocks)
 	succs := make([][]int, nBlocks)
@@ -98,7 +88,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 		preds[e.To] = append(preds[e.To], e.From)
 		succs[e.From] = append(succs[e.From], e.To)
 	}
-
 	// 4. Worklist fixpoint.
 	in := make([]bitset, nBlocks)
 	out := make([]bitset, nBlocks)
@@ -116,7 +105,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 		b := work[0]
 		work = work[1:]
 		inWork[b] = false
-
 		newIn := newSet()
 		for _, p := range preds[b] {
 			newIn.or(out[p])
@@ -135,7 +123,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 			}
 		}
 	}
-
 	// 5. Statement-granular replay: thread the live set through each
 	// block, linking uses before applying the statement's defs.
 	for bi, bl := range c.Blocks {
@@ -170,7 +157,6 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 		}
 		return res.Chains[i].Var < res.Chains[j].Var
 	})
-
 	// 6. Export IN/OUT as sorted definition-ID lists.
 	res.In = make([][]int, nBlocks)
 	res.Out = make([][]int, nBlocks)
@@ -180,33 +166,27 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 	}
 	return res
 }
-
 // bitset 基于uint64切片实现的固定宽度位图，每一位对应一条Definition的ID
 type bitset []uint64
-
 func (s bitset) set(i int) { s[i/64] |= 1 << (uint(i) % 64) }
 func (s bitset) get(i int) bool {
 	return s[i/64]&(1<<(uint(i)%64)) != 0
 }
-
 func (s bitset) or(o bitset) {
 	for i := range s {
 		s[i] |= o[i]
 	}
 }
-
 func (s bitset) andNot(o bitset) {
 	for i := range s {
 		s[i] &^= o[i]
 	}
 }
-
 func (s bitset) clone() bitset {
 	c := make(bitset, len(s))
 	copy(c, s)
 	return c
 }
-
 func (s bitset) equal(o bitset) bool {
 	for i := range s {
 		if s[i] != o[i] {
@@ -215,7 +195,6 @@ func (s bitset) equal(o bitset) bool {
 	}
 	return true
 }
-
 // ids enumerates the set bits ascending.
 func (s bitset) ids() []int {
 	var out []int

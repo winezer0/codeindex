@@ -1,13 +1,10 @@
 package indexer
-
 import (
 	"runtime"
-
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 )
-
 // TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
 type TransformRule struct {
 	// Name is the human-readable name of the rule, used only for logging.
@@ -22,7 +19,6 @@ type TransformRule struct {
 	// TimeoutSeconds limits command runtime; 0 means use the default timeout (30 seconds).
 	TimeoutSeconds int
 }
-
 // IndexConfig is the configuration struct for the new indexer package (slim version).
 // Compared to the reference version, it trims clones, npm alias, workspace membership, and other config items.
 type IndexConfig struct {
@@ -40,12 +36,10 @@ type IndexConfig struct {
 	ExcludeTests bool
 	// TransformRules is a list of content transform rules, applied in declared order.
 	TransformRules []TransformRule
-
 	// RepoPrefix is the canonical name-and-workspace-relative-realpath identity within WorkspaceID.
 	RepoPrefix string
 	// WorkspaceID is the hard-boundary slug of the graph, identifying the owning workspace.
 	WorkspaceID string
-
 	// EnableFuncShape controls whether to keep function parameter/generic parameter/closure nodes.
 	EnableFuncShape bool
 	// EnableTypeShape controls whether to keep type alias/composition edges.
@@ -62,7 +56,6 @@ type IndexConfig struct {
 	ParserOptions pipeline.ExtractOptions
 	// FullValueFlowCandidates enables full value flow for selected callable IDs.
 	FullValueFlowCandidates []string
-
 	// CrashIsolation controls whether to isolate tree-sparsing parsing into a subprocess.
 	CrashIsolation bool
 	// EnableLSP controls whether to enable LSP language server-assisted parsing.
@@ -79,7 +72,6 @@ type IndexConfig struct {
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
 }
-
 // ExclusionSpec converts the legacy indexer exclusion fields into one policy specification.
 func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
 	spec := excludes.DefaultPolicySpec()
@@ -87,7 +79,6 @@ func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
 	spec.ExcludeTests = cfg.ExcludeTests
 	return spec
 }
-
 // workerCount returns the configured count or the logical CPU count for non-positive values.
 func workerCount(maxWorkers int) int {
 	if maxWorkers > 0 {
@@ -95,7 +86,6 @@ func workerCount(maxWorkers int) int {
 	}
 	return runtime.NumCPU()
 }
-
 // DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
@@ -111,7 +101,6 @@ func DefaultConfig() IndexConfig {
 		EnableSCIP:                true,
 	}
 }
-
 // ApplyFullValueFlowCandidates returns a configuration with candidate-scoped full value flow enabled.
 func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexConfig {
 	cfg.FullValueFlowCandidates = append([]string(nil), candidates...)
@@ -126,7 +115,6 @@ func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexCon
 	}
 	return cfg
 }
-
 // cloneParserOptions copies parser stage maps and value-flow options.
 func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions {
 	cloned := pipeline.ExtractOptions{
@@ -146,7 +134,6 @@ func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions
 	}
 	return cloned
 }
-
 // normalizeParserCandidates removes empty and duplicate parser IDs.
 func normalizeParserCandidates(candidates []string) []string {
 	seen := make(map[string]struct{}, len(candidates))
@@ -163,7 +150,6 @@ func normalizeParserCandidates(candidates []string) []string {
 	}
 	return result
 }
-
 // localCandidateIDs converts post-index node IDs into parser owner IDs.
 func localCandidateIDs(candidates []string) []string {
 	result := make([]string, 0, len(candidates))

@@ -1,11 +1,9 @@
 package manifest
-
 import (
 	"bufio"
 	"bytes"
 	"strings"
 )
-
 // ParseGoMod parses go.mod file content, converting each dependency into a
 // Spec struct and returning the collection.
 // Supports three common syntax forms:
@@ -98,7 +96,6 @@ func ParseGoMod(source []byte) []Spec {
 	}
 	return specs
 }
-
 // parseReplace extracts the original and target module paths from a replace
 // directive line. Returns empty strings if the line does not match the
 // standard `from [version] => to [version]` format.

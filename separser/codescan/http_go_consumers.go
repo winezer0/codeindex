@@ -1,26 +1,21 @@
 package codescan
-
 import (
 	"regexp"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
 var (
 	goHTTPClientCallRe = regexp.MustCompile(`\b([A-Za-z_]\w*)\.(Get|Post|Head)\s*\(\s*"([^"]+)"\s*(?:,|\))`)
 	goHTTPRequestRe    = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*(?:,\s*[A-Za-z_]\w*)?\s*:?=\s*([A-Za-z_]\w*)\.NewRequest(?:WithContext)?\s*\(([^\n]*)\)`)
 	goHTTPDoRe         = regexp.MustCompile(`\b([A-Za-z_]\w*)\.Do\s*\(\s*([A-Za-z_]\w*)\s*\)`)
 )
-
 // detectGoHTTPConsumers extracts statically identifiable net/http client calls.
 func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []*basetypes.Node) []contractmodel.Contract {
 	text := string(src)
 	imports := goImportBindings(text)
 	var out []contractmodel.Contract
-
 	for _, match := range goHTTPClientCallRe.FindAllStringSubmatchIndex(text, -1) {
 		receiver := text[match[2]:match[3]]
 		if !hasNetHTTPImport(imports) || !goHTTPClientReceiver(text, receiver) {
@@ -30,7 +25,6 @@ func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []
 		path := text[match[6]:match[7]]
 		out = append(out, makeGoHTTPConsumer(filePath, lines, nodes, match[0], method, path))
 	}
-
 	for _, match := range goHTTPRequestRe.FindAllStringSubmatchIndex(text, -1) {
 		requestName := text[match[2]:match[3]]
 		packageAlias := text[match[4]:match[5]]
@@ -46,12 +40,10 @@ func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []
 	}
 	return out
 }
-
 func isNetHTTPAlias(imports map[string]string, alias string) bool {
 	_, ok := stdlib.LookupFunction(basetypes.LanguageGo, imports[alias], "Get")
 	return ok
 }
-
 func hasNetHTTPImport(imports map[string]string) bool {
 	for _, importPath := range imports {
 		if _, ok := stdlib.LookupFunction(basetypes.LanguageGo, importPath, "NewRequest"); ok {
@@ -60,7 +52,6 @@ func hasNetHTTPImport(imports map[string]string) bool {
 	}
 	return false
 }
-
 func goHTTPClientReceiver(source, receiver string) bool {
 	if receiver == "" {
 		return false
@@ -79,7 +70,6 @@ func goHTTPClientReceiver(source, receiver string) bool {
 	}
 	return false
 }
-
 func parseGoNewRequestArgs(args, packageAlias string) (string, string, bool) {
 	parts := splitGoCallArgs(args)
 	if len(parts) < 2 {
@@ -115,7 +105,6 @@ func parseGoNewRequestArgs(args, packageAlias string) (string, string, bool) {
 	}
 	return strings.ToUpper(methodExpr), strings.Trim(pathExpr, `"`), true
 }
-
 func splitGoCallArgs(args string) []string {
 	var parts []string
 	depth := 0
@@ -137,7 +126,6 @@ func splitGoCallArgs(args string) []string {
 	}
 	return append(parts, args[start:])
 }
-
 func goRequestIsConsumed(source, requestName string, requestOffset int) bool {
 	for _, match := range goHTTPDoRe.FindAllStringSubmatchIndex(source, -1) {
 		receiver := source[match[2]:match[3]]
@@ -148,7 +136,6 @@ func goRequestIsConsumed(source, requestName string, requestOffset int) bool {
 	}
 	return false
 }
-
 func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node, offset int, method, path string) contractmodel.Contract {
 	contractID, canonicalPath, params := contractmodel.MakeHTTPContractID(method, path)
 	line := contractmodel.LineAtOffset(lines, offset)

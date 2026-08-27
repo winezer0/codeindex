@@ -1,11 +1,8 @@
 package contractmodel
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // FindEnclosingSymbol finds the nearest symbol node that contains the specified line number.
 func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	var best *basetypes.Node
@@ -24,7 +21,6 @@ func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	}
 	return best.ID
 }
-
 // LineAtOffset calculates the 1-based line number from a byte offset.
 func LineAtOffset(lines []string, offset int) int {
 	pos := 0
@@ -36,7 +32,6 @@ func LineAtOffset(lines []string, offset int) int {
 	}
 	return len(lines)
 }
-
 // NormalizeHTTPPath normalizes an HTTP path.
 func NormalizeHTTPPath(path string) string {
 	path = strings.TrimSpace(path)
@@ -54,7 +49,6 @@ func NormalizeHTTPPath(path string) string {
 	}
 	return path
 }
-
 // ApplyParserContextToContract supplements contract fields and metadata with parser context.
 func ApplyParserContextToContract(c *Contract, pc *basetypes.ParserContext) {
 	if c == nil || pc == nil {
@@ -67,7 +61,6 @@ func ApplyParserContextToContract(c *Contract, pc *basetypes.ParserContext) {
 		applyModuleContextToContract(c, pc.Module)
 	}
 }
-
 func applyWorkspaceContextToContract(c *Contract, wc *basetypes.WorkspaceContext) {
 	if wc == nil {
 		return
@@ -86,7 +79,6 @@ func applyWorkspaceContextToContract(c *Contract, wc *basetypes.WorkspaceContext
 	setContractMeta(&c.Meta, basetypes.MetaProjectID, wc.ProjectID)
 	setContractMeta(&c.Meta, basetypes.MetaWorkspaceRoot, wc.Root)
 }
-
 func applyModuleContextToContract(c *Contract, mc *basetypes.ModuleContext) {
 	if mc == nil {
 		return
@@ -95,7 +87,6 @@ func applyModuleContextToContract(c *Contract, mc *basetypes.ModuleContext) {
 	setContractMeta(&c.Meta, basetypes.MetaModuleRoot, mc.Root)
 	setContractMeta(&c.Meta, basetypes.MetaModuleLanguage, mc.Language)
 }
-
 func setContractMeta(meta *map[string]any, key, value string) {
 	if key == "" || value == "" {
 		return

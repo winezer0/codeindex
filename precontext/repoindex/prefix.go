@@ -1,5 +1,4 @@
 package repoindex
-
 import (
 	"context"
 	"fmt"
@@ -8,9 +7,7 @@ import (
 	"runtime"
 	"strings"
 )
-
 const repoPrefixSeparator = "|"
-
 // BuildRepoPrefix builds the externally visible repository identity from a logical name and path.
 func BuildRepoPrefix(repoName, workspaceRoot, repoRoot string) (string, error) {
 	name := strings.TrimSpace(repoName)
@@ -23,7 +20,6 @@ func BuildRepoPrefix(repoName, workspaceRoot, repoRoot string) (string, error) {
 	if strings.TrimSpace(repoRoot) == "" {
 		return "", fmt.Errorf("repository root is empty")
 	}
-
 	workspacePath, err := canonicalRepoPath(workspaceRoot)
 	if err != nil {
 		return "", fmt.Errorf("canonicalize workspace root: %w", err)
@@ -43,14 +39,12 @@ func BuildRepoPrefix(repoName, workspaceRoot, repoRoot string) (string, error) {
 	if runtime.GOOS == "windows" {
 		relative = strings.ToLower(relative)
 	}
-
 	escapedRelative := escapeRepoPrefixPart(relative)
 	if strings.HasSuffix(name, repoPrefixSeparator+escapedRelative) {
 		return name, nil
 	}
 	return escapeRepoPrefixPart(name) + repoPrefixSeparator + escapedRelative, nil
 }
-
 func qualifyRepoInfos(ctx context.Context, workspaceRoot string, repos []RepoInfo) error {
 	if ctx == nil {
 		ctx = context.Background()
@@ -67,11 +61,9 @@ func qualifyRepoInfos(ctx context.Context, workspaceRoot string, repos []RepoInf
 	}
 	return nil
 }
-
 func canonicalRepoPath(path string) (string, error) {
 	return canonicalRepoPathWith(path, filepath.EvalSymlinks)
 }
-
 func canonicalRepoPathWith(path string, resolveSymlinks func(string) (string, error)) (string, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
@@ -94,7 +86,6 @@ func canonicalRepoPathWith(path string, resolveSymlinks func(string) (string, er
 	}
 	return resolved, nil
 }
-
 func escapeRepoPrefixPart(value string) string {
 	value = strings.ReplaceAll(value, "%", "%25")
 	return strings.ReplaceAll(value, repoPrefixSeparator, "%7C")

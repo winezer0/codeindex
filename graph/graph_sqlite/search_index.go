@@ -1,5 +1,4 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
@@ -7,14 +6,10 @@ import (
 	"fmt"
 	"math"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
-
 const searchIndexVersion = 3
-
 var errSearchIndexUnavailable = errors.New("sqlite search index is unavailable")
-
 func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	if !fresh {
 		var version int
@@ -59,7 +54,6 @@ func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	}
 	return nil
 }
-
 func rebuildSearchIndex(db *sql.DB) error {
 	if _, err := db.Exec(`DELETE FROM node_search_fts`); err != nil {
 		return fmt.Errorf("clear search index: %w", err)
@@ -71,7 +65,6 @@ func rebuildSearchIndex(db *sql.DB) error {
 	}
 	return nil
 }
-
 // SearchIndexAvailableContext reports whether the current database contains the FTS index.
 func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 	if s == nil || s.db == nil {
@@ -90,7 +83,6 @@ func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 	}
 	return name == "node_search_fts", contextErr(ctx)
 }
-
 // SearchSymbolsContext searches the SQLite FTS5 index and applies repository,
 // language, and node-kind filters before returning ranked node IDs.
 func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.SymbolQuery) ([]graph_store.SymbolHit, error) {
@@ -154,7 +146,6 @@ func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.Symb
 	}
 	return result, nil
 }
-
 func ftsTerms(query string) string {
 	parts := strings.Fields(strings.TrimSpace(query))
 	quoted := make([]string, 0, len(parts))
@@ -166,7 +157,6 @@ func ftsTerms(query string) string {
 	}
 	return strings.Join(quoted, " OR ")
 }
-
 func bm25Score(rank float64) float64 {
 	if math.IsNaN(rank) || math.IsInf(rank, 0) {
 		return 0
@@ -176,6 +166,5 @@ func bm25Score(rank float64) float64 {
 	}
 	return 1 / (1 + rank)
 }
-
 var _ graph_store.ContextSymbolSearcher = (*Store)(nil)
 var _ graph_store.ContextSearchIndexCapability = (*Store)(nil)

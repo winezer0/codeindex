@@ -1,15 +1,11 @@
 package astquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
-
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
-
 // TestPythonRulesCompile 对每个注册的 Python SAST 规则使用桩源码驱动测试，
 // 以便在单元测试时捕获 tree-sitter 模式编译错误，而不是等待端到端的 `analyze sast` 调用。
 func TestPythonRulesCompile(t *testing.T) {
@@ -36,7 +32,6 @@ func TestPythonRulesCompile(t *testing.T) {
 		})
 	}
 }
-
 // Per-rule 触发测试。表驱动：每个条目将规则名称与（a）必须触发规则的源码和（b）不得触发规则的源码配对。
 func TestPythonRulesFire(t *testing.T) {
 	cases := []struct {
@@ -54,7 +49,6 @@ func TestPythonRulesFire(t *testing.T) {
 		{"py-compile-use",
 			`code = compile("print(1)", "<str>", "exec")`,
 			`code = 'print(1)'`},
-
 		// --- Deserialisation
 		{"py-pickle-load",
 			`import pickle
@@ -76,7 +70,6 @@ cfg = yaml.safe_load(text)`},
 db = shelve.open("path")`,
 			`import json
 db = json.load(open("path"))`},
-
 		// --- Subprocess
 		{"py-subprocess-shell-true",
 			`import subprocess
@@ -98,7 +91,6 @@ subprocess.check_output(["ls"])`},
 os.spawnl(os.P_WAIT, "/bin/ls", "ls")`,
 			`import subprocess
 subprocess.run(["ls"])`},
-
 		// --- Crypto
 		{"py-hashlib-weak-direct",
 			`import hashlib
@@ -121,7 +113,6 @@ h = hashlib.new("sha256")`},
 c = AES.new(key, AES.MODE_ECB)`,
 			`from Crypto.Cipher import AES
 c = AES.new(key, AES.MODE_GCM, nonce)`},
-
 		// --- Network
 		{"py-telnetlib-import",
 			`import telnetlib`,
@@ -144,7 +135,6 @@ p = poplib.POP3_SSL(host)`},
 s = smtplib.SMTP(host)`,
 			`import smtplib
 s = smtplib.SMTP_SSL(host)`},
-
 		// --- SSL/TLS
 		{"py-ssl-unverified-context",
 			`import ssl
@@ -168,7 +158,6 @@ c.set_missing_host_key_policy(paramiko.AutoAddPolicy())`,
 			`import paramiko
 c = paramiko.SSHClient()
 c.set_missing_host_key_policy(paramiko.RejectPolicy())`},
-
 		// --- XML
 		{"py-xml-etree-no-defusedxml",
 			`from xml.etree import ElementTree
@@ -180,7 +169,6 @@ ET.parse(path)`},
 minidom.parseString(s)`,
 			`from defusedxml import minidom
 minidom.parseString(s)`},
-
 		// --- Django / Flask / Jinja
 		{"py-django-mark-safe",
 			`from django.utils.safestring import mark_safe
@@ -201,7 +189,6 @@ html = escape(user_input)`},
 env = jinja2.Environment(autoescape=False)`,
 			`import jinja2
 env = jinja2.Environment(autoescape=True)`},
-
 		// --- SQLi
 		{"py-sqli-execute-format",
 			`cursor.execute("SELECT * FROM t WHERE x = {}".format(v))`,
@@ -212,7 +199,6 @@ env = jinja2.Environment(autoescape=True)`},
 		{"py-sqli-execute-fstring",
 			`cursor.execute(f"SELECT * FROM t WHERE x = {v}")`,
 			`cursor.execute("SELECT * FROM t WHERE x = %s", (v,))`},
-
 		// --- Hardcoded credentials
 		{"py-hardcoded-credential-keyword-arg",
 			`connect(host="db", password="actualSecret123")`,
@@ -223,7 +209,6 @@ env = jinja2.Environment(autoescape=True)`},
 		{"py-django-secret-key-hardcoded",
 			`SECRET_KEY = "actualSecret123Xyz"`,
 			`SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]`},
-
 		// --- Random
 		{"py-random-for-secret",
 			`import random
@@ -235,7 +220,6 @@ token = secrets.randbits(64)`},
 sid = uuid.uuid1()`,
 			`import uuid
 sid = uuid.uuid4()`},
-
 		// --- Filesystem
 		{"py-tempfile-mktemp",
 			`import tempfile
@@ -246,7 +230,6 @@ fd, name = tempfile.mkstemp()`},
 			`open("/tmp/foo")`,
 			`import tempfile
 tempfile.mkstemp()`},
-
 		// --- Archives
 		{"py-tarfile-extractall",
 			`import tarfile
@@ -259,7 +242,6 @@ t.extractall(dest, filter="data")`},
 			`import shutil
 shutil.unpack_archive(p, d)`,
 			`# nothing`},
-
 		// --- Imports
 		{"py-import-pickle",
 			`import pickle`,
@@ -267,14 +249,12 @@ shutil.unpack_archive(p, d)`,
 		{"py-import-subprocess",
 			`import subprocess`,
 			`import json`},
-
 		// --- Logging
 		{"py-logging-config-listen",
 			`import logging.config
 t = logging.config.listen()`,
 			`import logging.config
 logging.config.dictConfig(cfg)`},
-
 		// --- requests
 		{"py-requests-verify-false",
 			`import requests
@@ -285,14 +265,12 @@ r = requests.get(url, verify=True)`},
 			`from urllib import request
 request.urlopen(url)`,
 			`# nothing`},
-
 		// --- Paramiko
 		{"py-paramiko-exec-command",
 			`ssh = paramiko.SSHClient()
 ssh.connect(host)
 stdin, out, err = ssh.exec_command(cmd)`,
 			`# nothing`},
-
 		// --- Exception handling
 		{"py-try-except-continue",
 			`for x in xs:
@@ -306,13 +284,11 @@ stdin, out, err = ssh.exec_command(cmd)`,
     except Exception:
         log.error("oops")`},
 	}
-
 	for _, c := range cases {
 		c := c
 		t.Run(c.name, func(t *testing.T) {
 			bad := runDetector(t, c.name, "python", "case.py", c.bad)
 			require.GreaterOrEqual(t, bad.Total, 1, "rule %q should fire on bad fixture; got 0 matches", c.name)
-
 			good := runDetector(t, c.name, "python", "case.py", c.good)
 			require.Equal(t, 0, good.Total, "rule %q should be silent on good fixture; got %d matches", c.name, good.Total)
 		})

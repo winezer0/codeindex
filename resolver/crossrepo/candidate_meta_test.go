@@ -1,14 +1,11 @@
 package crossrepo
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestCrossRepoCallAmbiguousFallbackRecordsCandidates verifies that cross-repo fallback records candidate metadata.
 func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	g := graph_memory.New()
@@ -17,17 +14,14 @@ func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", PkgName: "repo_b", WorkspaceID: "myapp"})
 	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls}
 	g.AddEdgeContext(context.Background(), edge)
-
 	cr := mustNewCrossRepoResolver(t, g)
 	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
 	mustResolveAll(t, cr)
-
 	assert.True(t, basetypes.IsUnresolvedTarget(edge.To))
 	assert.Equal(t, 2, edge.Meta[basetypes.MetaCandidateCount])
 	assert.Equal(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, edge.Meta[basetypes.MetaCandidateIDs])
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edge.Meta[basetypes.MetaResolverReason])
 }
-
 func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
 	ctx := context.Background()
 	g := graph_memory.New()
@@ -62,7 +56,6 @@ func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
 		t.Fatalf("candidate metadata = %#v, want one arity-compatible candidate", edge.Meta)
 	}
 }
-
 // TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories verifies the package boundary.
 func TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories(t *testing.T) {
 	candidates := []*basetypes.Node{
@@ -75,7 +68,6 @@ func TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories(t *testing.T) {
 		t.Fatalf("cross-repository candidates = %#v, want other", got)
 	}
 }
-
 // TestCrossRepoCallPreservesDisjointLocalCandidates verifies later providers cannot replace earlier evidence.
 func TestCrossRepoCallPreservesDisjointLocalCandidates(t *testing.T) {
 	ctx := context.Background()

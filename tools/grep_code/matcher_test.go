@@ -1,5 +1,4 @@
 package grepcode
-
 import (
 	"context"
 	"os"
@@ -7,7 +6,6 @@ import (
 	"strings"
 	"testing"
 )
-
 func TestSearchMatchesTextAndHonorsGlob(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("exec.Command(\"sh\")\n"), 0o600); err != nil {
@@ -28,7 +26,6 @@ func TestSearchMatchesTextAndHonorsGlob(t *testing.T) {
 		t.Fatalf("matches = %+v", result.Matches)
 	}
 }
-
 func TestSearchRejectsTraversalAndBoundsResults(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(strings.Repeat("hit\n", 4)), 0o600); err != nil {

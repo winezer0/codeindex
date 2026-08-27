@@ -1,21 +1,17 @@
 package indexer
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "services", "order")
 	require.NoError(t, os.MkdirAll(projectDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "go.mod"), []byte("module example/order\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "main.go"), []byte("package order\n"), 0o644))
-
 	node := &basetypes.Node{
 		Kind:      basetypes.KindFunction,
 		Name:      "Run",
@@ -40,22 +36,18 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-
 	_, err := idx.applyIdentityScope(root, "services/order/main.go", result)
 	require.NoError(t, err)
-
 	parsedNode := basetypes.ParseUnifiedNodeID(node.ID)
 	require.NotEmpty(t, parsedNode.ScopeID)
 	require.NotEqual(t, oldID, node.ID)
 	require.Equal(t, node.ID, result.Edges[0].From)
 	require.Equal(t, node.ID, result.Edges[0].To)
 	require.Equal(t, node.ID, result.ConstValues[0].NodeID)
-
 	parsedUnresolved := basetypes.ParseUnifiedNodeID(result.Edges[1].To)
 	require.False(t, parsedUnresolved.IsResolved)
 	require.Equal(t, parsedNode.ScopeID, parsedUnresolved.ScopeID)
 }
-
 func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1}
 	oldID := node.InitID()
@@ -68,19 +60,15 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
 	idx := &Indexer{repoPrefix: "repo-a", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-
 	_, err := idx.applyIdentityScope(root, "main.go", result)
 	require.NoError(t, err)
-
 	require.Equal(t, externalID, result.Edges[0].To)
 }
-
 func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	root := t.TempDir()
 	projectDir := filepath.Join(root, "services", "order")
 	require.NoError(t, os.MkdirAll(projectDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "go.mod"), []byte("module example/order\n"), 0o644))
-
 	node := &basetypes.Node{
 		Kind:        basetypes.KindFunction,
 		Name:        "Run",
@@ -99,10 +87,8 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-
 	_, err := idx.applyIdentityScope(root, node.FilePath, result)
 	require.NoError(t, err)
-
 	parsed := basetypes.ParseUnifiedNodeID(node.ID)
 	require.Equal(t, "services/order", node.ProjectID)
 	require.Equal(t, node.ScopeID, parsed.ScopeID)
@@ -112,7 +98,6 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	require.NotContains(t, node.Meta, basetypes.MetaWorkspaceID)
 	require.NotContains(t, node.Meta, basetypes.MetaProjectID)
 }
-
 func TestApplyIdentityScopeCanonicalizesMethodNodeName(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
@@ -123,7 +108,6 @@ func TestApplyIdentityScopeCanonicalizesMethodNodeName(t *testing.T) {
 	node := &basetypes.Node{ID: methodID, Kind: basetypes.KindMethod, Name: "Run", FilePath: "main.go", TypeName: "Worker", Language: basetypes.LanguageGo}
 	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace"}
 	idx.Phase0PreScan(root)
-
 	_, err := idx.applyIdentityScope(root, "main.go", &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}})
 	require.NoError(t, err)
 	parsed := basetypes.ParseToNode(node.ID)
@@ -131,7 +115,6 @@ func TestApplyIdentityScopeCanonicalizesMethodNodeName(t *testing.T) {
 	require.Equal(t, "Run", parsed.Name)
 	require.Equal(t, node.ScopeID, parsed.ScopeID)
 }
-
 func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
@@ -142,7 +125,6 @@ func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
 		Edges:       []*basetypes.Edge{{SourceFile: `services\order\main.go`}},
 		ConstValues: []*basetypes.ConstValue{{FilePath: `services\order\main.go`}},
 	}
-
 	repairs, err := idx.applyIdentityScope(root, "services/order/main.go", result)
 	require.NoError(t, err)
 	require.Equal(t, 3, repairs.Paths)

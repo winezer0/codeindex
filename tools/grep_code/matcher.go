@@ -1,5 +1,4 @@
 package grepcode
-
 import (
 	"bytes"
 	"context"
@@ -11,13 +10,10 @@ import (
 	"regexp"
 	"strings"
 )
-
 var skippedDirectories = map[string]bool{
 	".git": true, "node_modules": true, "vendor": true, ".codegraph": true,
 }
-
 var errSearchLimit = errors.New("grep code: search limit reached")
-
 func (s *Searcher) Search(ctx context.Context, req Request) (Result, error) {
 	if strings.TrimSpace(req.Pattern) == "" {
 		return Result{}, ErrEmptyPattern
@@ -95,7 +91,6 @@ func (s *Searcher) Search(ctx context.Context, req Request) (Result, error) {
 	}
 	return result, nil
 }
-
 func (s *Searcher) searchFile(ctx context.Context, re *regexp.Regexp, root, filePath string) ([]Match, bool, error) {
 	info, err := os.Stat(filePath)
 	if err != nil || info.Size() > s.maxFileBytes {
@@ -125,7 +120,6 @@ func (s *Searcher) searchFile(ctx context.Context, re *regexp.Regexp, root, file
 	}
 	return result, len(result) > 0, nil
 }
-
 func (s *Searcher) resolve(requestPath string) (string, error) {
 	root, err := filepath.EvalSymlinks(s.root)
 	if err != nil {
@@ -155,7 +149,6 @@ func (s *Searcher) resolve(requestPath string) (string, error) {
 	}
 	return resolved, nil
 }
-
 // pathHasNoSymlink verifies every existing component without following links.
 // It is used only for the permission-denied fallback around EvalSymlinks.
 func pathHasNoSymlink(root, candidate string) bool {
@@ -185,7 +178,6 @@ func pathHasNoSymlink(root, candidate string) bool {
 	}
 	return true
 }
-
 func matchesGlob(pattern, root, filePath string) bool {
 	if strings.TrimSpace(pattern) == "" {
 		return true
@@ -200,7 +192,6 @@ func matchesGlob(pattern, root, filePath string) bool {
 	matched, _ := path.Match(pattern, path.Base(rel))
 	return matched
 }
-
 func allowedPath(filePath string, allowed []string) bool {
 	if len(allowed) == 0 {
 		return true
@@ -213,7 +204,6 @@ func allowedPath(filePath string, allowed []string) bool {
 	}
 	return false
 }
-
 func minInt(left, right int) int {
 	if left < right {
 		return left

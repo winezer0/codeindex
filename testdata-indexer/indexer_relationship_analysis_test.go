@@ -1,18 +1,14 @@
 package testdata_indexer_test
-
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const goRelationshipAnalysisReportName = "testdata-go-relationship-analysis.json"
-
 type goRelationshipAnalysisReport struct {
 	Language     string                         `json:"language"`
 	SemanticMode string                         `json:"semanticMode"`
@@ -22,7 +18,6 @@ type goRelationshipAnalysisReport struct {
 	Queries      []goRelationshipQuery          `json:"queries"`
 	Findings     goRelationshipResolverFindings `json:"findings"`
 }
-
 type goRelationshipCoverage struct {
 	VisibleFiles           int     `json:"visibleFiles"`
 	IndexedFiles           int     `json:"indexedFiles"`
@@ -33,7 +28,6 @@ type goRelationshipCoverage struct {
 	SyntheticExternalEdges int     `json:"syntheticExternalEdges"`
 	LowConfidenceEdges     int     `json:"lowConfidenceEdges"`
 }
-
 type goEdgeKindStat struct {
 	Kind              string `json:"kind"`
 	Total             int    `json:"total"`
@@ -42,25 +36,21 @@ type goEdgeKindStat struct {
 	SyntheticExternal int    `json:"syntheticExternal"`
 	LowConfidence     int    `json:"lowConfidence"`
 }
-
 type goRelationshipQuery struct {
 	Name    string                 `json:"name"`
 	Filter  string                 `json:"filter"`
 	Total   int                    `json:"total"`
 	Samples []goRelationshipSample `json:"samples"`
 }
-
 type goRelationshipResolverFindings struct {
 	ExternalTargets []analysisCount        `json:"externalTargets"`
 	LowConfidence   []goRelationshipSample `json:"lowConfidence"`
 	Unresolved      []goRelationshipSample `json:"unresolved"`
 }
-
 type analysisCount struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
-
 type goRelationshipSample struct {
 	Kind            string                    `json:"kind"`
 	ModuleClass     basetypes.ModuleClass     `json:"targetModuleClass,omitempty"`
@@ -77,28 +67,22 @@ type goRelationshipSample struct {
 	Origin          string                    `json:"origin,omitempty"`
 	Confidence      float64                   `json:"confidence,omitempty"`
 }
-
 // TestIndexer_GoRelationshipAnalysis_NoSemantic generates a Go non-semantic relationship analysis snapshot.
 func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
-
 	tc := langTestCase{Name: "go", Dir: "go", Supported: true}
 	absRoot := easyFixturePath(tc.Dir)
 	edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
-
 	require.Zero(t, failedFiles, "Go testdata indexing should not fail files")
 	require.Zero(t, skippedFiles, "Go testdata indexing should not skip files")
 	assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)
-
 	visibleFiles, err := scanVisibleFiles(absRoot)
 	require.NoError(t, err)
-
 	report := buildGoRelationshipReport(visibleFiles, nodes, edges, fileCount)
 	require.Greater(t, report.Coverage.Nodes, 0)
 	require.Greater(t, report.Coverage.Edges, 0)
 	require.NotEmpty(t, report.Queries)
-
 	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(report, "", "  ")
@@ -107,7 +91,6 @@ func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	require.NoError(t, os.WriteFile(outPath, raw, 0o644))
 	t.Logf("Go relationship analysis report written: %s", outPath)
 }
-
 func buildGoRelationshipReport(
 	visibleFiles []string,
 	nodes []*basetypes.Node,
@@ -128,7 +111,6 @@ func buildGoRelationshipReport(
 		},
 	}
 }
-
 func buildGoRelationshipCoverage(
 	visibleFiles []string,
 	nodes []*basetypes.Node,
@@ -146,7 +128,6 @@ func buildGoRelationshipCoverage(
 		LowConfidenceEdges:     countGoEdges(edges, isGoLowConfidenceEdge),
 	}
 }
-
 func buildGoRelationshipQueries(edges []*basetypes.Edge) []goRelationshipQuery {
 	return []goRelationshipQuery{
 		newGoRelationshipQuery("calls", "kind=calls", edges, hasGoKind(basetypes.EdgeCalls)),
@@ -157,7 +138,6 @@ func buildGoRelationshipQueries(edges []*basetypes.Edge) []goRelationshipQuery {
 		newGoRelationshipQuery("unresolved", "to starts with UNRS", edges, isGoUnresolvedEdge),
 	}
 }
-
 func newGoRelationshipQuery(
 	name string,
 	filter string,
@@ -172,7 +152,6 @@ func newGoRelationshipQuery(
 		Samples: sampleGoEdges(matches, 8),
 	}
 }
-
 func buildGoEdgeKindStats(edges []*basetypes.Edge) []goEdgeKindStat {
 	byKind := make(map[string][]*basetypes.Edge)
 	for _, e := range edges {
@@ -195,7 +174,6 @@ func buildGoEdgeKindStats(edges []*basetypes.Edge) []goEdgeKindStat {
 	}
 	return stats
 }
-
 func countGoNodeKinds(nodes []*basetypes.Node) []analysisCount {
 	counts := make(map[string]int)
 	for _, n := range nodes {
@@ -205,7 +183,6 @@ func countGoNodeKinds(nodes []*basetypes.Node) []analysisCount {
 	}
 	return sortedGoCounts(counts)
 }
-
 func countGoExternalTargets(edges []*basetypes.Edge) []analysisCount {
 	counts := make(map[string]int)
 	for _, e := range edges {
@@ -216,7 +193,6 @@ func countGoExternalTargets(edges []*basetypes.Edge) []analysisCount {
 	}
 	return topGoCounts(counts, 12)
 }
-
 func filterGoEdges(edges []*basetypes.Edge, match func(*basetypes.Edge) bool) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
 	for _, e := range edges {
@@ -226,7 +202,6 @@ func filterGoEdges(edges []*basetypes.Edge, match func(*basetypes.Edge) bool) []
 	}
 	return out
 }
-
 func countGoEdges(edges []*basetypes.Edge, match func(*basetypes.Edge) bool) int {
 	count := 0
 	for _, e := range edges {
@@ -236,7 +211,6 @@ func countGoEdges(edges []*basetypes.Edge, match func(*basetypes.Edge) bool) int
 	}
 	return count
 }
-
 func sampleGoEdges(edges []*basetypes.Edge, limit int) []goRelationshipSample {
 	sorted := append([]*basetypes.Edge(nil), edges...)
 	sort.Slice(sorted, func(i, j int) bool {
@@ -251,7 +225,6 @@ func sampleGoEdges(edges []*basetypes.Edge, limit int) []goRelationshipSample {
 	}
 	return out
 }
-
 func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	return goRelationshipSample{
@@ -271,13 +244,11 @@ func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
 		Confidence:      basetypes.OriginScore(e.Origin),
 	}
 }
-
 func hasGoKind(kind basetypes.EdgeKind) func(*basetypes.Edge) bool {
 	return func(e *basetypes.Edge) bool {
 		return e != nil && e.Kind == kind
 	}
 }
-
 func isGoTypeRelationEdge(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
@@ -286,7 +257,6 @@ func isGoTypeRelationEdge(e *basetypes.Edge) bool {
 		e.Kind == basetypes.EdgeTypedAs ||
 		e.Kind == basetypes.EdgeReturns
 }
-
 func isGoDataflowEdge(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
@@ -296,22 +266,18 @@ func isGoDataflowEdge(e *basetypes.Edge) bool {
 		e.Kind == basetypes.EdgeArgOf ||
 		e.Kind == basetypes.EdgeValueFlow
 }
-
 func isGoUnresolvedEdge(e *basetypes.Edge) bool {
 	return e == nil || !edgeTargetResolved(e)
 }
-
 func isGoSyntheticExternalEdge(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
 	}
 	return basetypes.IsExternalEdge(e)
 }
-
 func isGoLowConfidenceEdge(e *basetypes.Edge) bool {
 	return e != nil && basetypes.OriginScore(e.Origin) > 0 && basetypes.OriginScore(e.Origin) < 0.8
 }
-
 func sortedGoKeys(values map[string][]*basetypes.Edge) []string {
 	keys := make([]string, 0, len(values))
 	for key := range values {
@@ -320,7 +286,6 @@ func sortedGoKeys(values map[string][]*basetypes.Edge) []string {
 	sort.Strings(keys)
 	return keys
 }
-
 func sortedGoCounts(counts map[string]int) []analysisCount {
 	out := make([]analysisCount, 0, len(counts))
 	for key, count := range counts {
@@ -329,7 +294,6 @@ func sortedGoCounts(counts map[string]int) []analysisCount {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
-
 func topGoCounts(counts map[string]int, limit int) []analysisCount {
 	out := sortedGoCounts(counts)
 	sort.SliceStable(out, func(i, j int) bool {
@@ -343,14 +307,12 @@ func topGoCounts(counts map[string]int, limit int) []analysisCount {
 	}
 	return out
 }
-
 func goEdgeSortKey(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
 	}
 	return e.SourceFile + "|" + string(e.Kind) + "|" + e.To
 }
-
 func ratioForGoReport(numerator int, denominator int) float64 {
 	if denominator == 0 {
 		return 0

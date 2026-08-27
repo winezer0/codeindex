@@ -1,15 +1,12 @@
 package contract
-
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestQueryContractStableValues(t *testing.T) {
 	tests := []struct {
 		name string
@@ -29,7 +26,6 @@ func TestQueryContractStableValues(t *testing.T) {
 		})
 	}
 }
-
 func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 	input := EdgeInfo{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
@@ -53,7 +49,6 @@ func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 		t.Fatalf("decoded EdgeInfo = %+v, want provenance fields", decoded)
 	}
 }
-
 func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
 	input := EdgeInfo{
 		From: "import", To: "unresolved-module", Kind: basetypes.EdgeDependsOnModule,
@@ -79,7 +74,6 @@ func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
 		t.Fatalf("decoded EdgeInfo = %+v, want resolution candidates", decoded)
 	}
 }
-
 func TestErrorCodeStableTransportValues(t *testing.T) {
 	tests := []struct {
 		name string
@@ -111,7 +105,6 @@ func TestErrorCodeStableTransportValues(t *testing.T) {
 		t.Fatal("WrapBackendError(nil) must remain nil")
 	}
 }
-
 func TestQueryErrorsAreDistinct(t *testing.T) {
 	tests := []struct {
 		name string
@@ -132,7 +125,6 @@ func TestQueryErrorsAreDistinct(t *testing.T) {
 		t.Fatal("query errors must be distinct")
 	}
 }
-
 func TestCallPathGapJSONPreservesEvidenceAndUnknownLowerBound(t *testing.T) {
 	value := Gap{
 		Code: "dynamic_dispatch_boundary", BreakpointNodeID: "caller", TargetNodeID: "sink",
@@ -153,7 +145,6 @@ func TestCallPathGapJSONPreservesEvidenceAndUnknownLowerBound(t *testing.T) {
 		t.Fatalf("JSON = %s, want null lower_bound", text)
 	}
 }
-
 func TestCallPathDispatchOptionIsTriState(t *testing.T) {
 	var omitted CallPathRequest
 	encoded, err := json.Marshal(omitted)
@@ -171,7 +162,6 @@ func TestCallPathDispatchOptionIsTriState(t *testing.T) {
 		t.Fatalf("decoded IncludeDispatch = %v, want explicit false", decoded.IncludeDispatch)
 	}
 }
-
 func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {
 	value := ReachableSinksResult{
 		PotentialFindings: []PotentialSinkFinding{{

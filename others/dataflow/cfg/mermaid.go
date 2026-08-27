@@ -1,13 +1,10 @@
 package cfg
-
 import (
 	"fmt"
 	"strings"
 )
-
 // mermaidMaxStmts 限制每个基本块在流程图中展示的语句行数上限，避免超长顺序块撑满图表
 const mermaidMaxStmts = 8
-
 // Mermaid 将当前函数控制流图渲染为Mermaid流程图字符串
 // 入口、出口块使用圆角体育场形状；其余块内部罗列语句。
 // 顺序执行边不显示标签；其余控制流标签标注在箭头上。
@@ -40,7 +37,6 @@ func (c *CFG) Mermaid() string {
 	}
 	return b.String()
 }
-
 // hasEdgeAt 判断是否存在任意一条边与该块相连（入边/出边）
 func (c *CFG) hasEdgeAt(id int) bool {
 	for _, e := range c.Edges {
@@ -50,7 +46,6 @@ func (c *CFG) hasEdgeAt(id int) bool {
 	}
 	return false
 }
-
 // mermaidStmts 将块内语句拼接为<br/>换行分隔的文本，用于Mermaid节点展示
 // contLine为true时开头空一行，适配entry块格式
 func mermaidStmts(bl *Block, contLine bool) string {
@@ -70,7 +65,6 @@ func mermaidStmts(bl *Block, contLine bool) string {
 	}
 	return strings.Join(parts, "<br/>")
 }
-
 // mermaidEscape 转义Mermaid标签内具有语法特殊含义的字符，防止图表渲染错乱
 func mermaidEscape(s string) string {
 	r := strings.NewReplacer(

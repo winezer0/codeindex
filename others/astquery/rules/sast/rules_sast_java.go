@@ -1,9 +1,7 @@
 package sast
-
 // Java SAST starter pack. The legacy `java-string-equality` +
 // `empty-catch` rules in detectors.go cover language-level pitfalls;
 // this file adds JVM security patterns the SAST audit looks for.
-
 func registerJavaCommandExecution(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-runtime-exec",
@@ -22,7 +20,6 @@ func registerJavaCommandExecution(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaProcessBuilder(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-process-builder-shell-args",
@@ -39,7 +36,6 @@ func registerJavaProcessBuilder(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaWeakCrypto(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-message-digest-md5-sha1",
@@ -57,7 +53,6 @@ func registerJavaWeakCrypto(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaInsecureSSL(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-cipher-des-ecb",
@@ -75,7 +70,6 @@ func registerJavaInsecureSSL(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaXMLDecoder(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-xml-decoder",
@@ -88,7 +82,6 @@ func registerJavaXMLDecoder(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaSQLConcat(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-statement-execute-concat",
@@ -105,7 +98,6 @@ func registerJavaSQLConcat(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaRandom(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-random-for-token",
@@ -118,7 +110,6 @@ func registerJavaRandom(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaJWTNone(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-jwt-none-alg",
@@ -134,7 +125,6 @@ func registerJavaJWTNone(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaServletXSS(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-response-write-user-input",
@@ -151,7 +141,6 @@ func registerJavaServletXSS(registry *Registry) {
 		},
 	})
 }
-
 func registerJavaTrustAllCerts(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-trust-all-certs",
@@ -170,7 +159,6 @@ func registerJavaTrustAllCerts(registry *Registry) {
 		// {} / { return; } / { /* ... */ }.
 	})
 }
-
 func registerJavaSecretLiteralAnnotation(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "java-spring-value-hardcoded-secret",

@@ -1,13 +1,10 @@
 package manifest
-
 import (
 	"regexp"
 	"sort"
 	"strings"
 )
-
 var rubyGemPattern = regexp.MustCompile(`(?m)^\s*gem\s+["']([^"']+)["'](?:\s*,\s*["']([^"']+)["'])?`)
-
 // ParseGemfile parses the common Gemfile dependency form. Group-specific
 // development and test gems are marked indirect.
 func ParseGemfile(source []byte) []Spec {
@@ -23,7 +20,6 @@ func ParseGemfile(source []byte) []Spec {
 	sort.Slice(result, func(i, j int) bool { return result[i].Path < result[j].Path })
 	return result
 }
-
 // ParseGemfileName extracts a gemspec-style project name when present.
 func ParseGemfileName(source []byte) string {
 	pattern := regexp.MustCompile(`(?m)^\s*(?:spec\.)?name\s*=\s*["']([^"']+)["']`)

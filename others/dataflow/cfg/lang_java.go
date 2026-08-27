@@ -1,14 +1,11 @@
 package cfg
-
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	javalang "github.com/winezer0/parser/tsitter/java"
 )
-
 // ---------------------------------------------------------------------------
 // Java
 // ---------------------------------------------------------------------------
-
 var javaSpec = &langSpec{
 	name:      "java",
 	grammar:   javalang.GetLanguage,
@@ -47,7 +44,6 @@ var javaSpec = &langSpec{
 	},
 	dispatch: javaDispatch,
 }
-
 func javaDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
 	case "block":
@@ -126,14 +122,12 @@ func javaDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
-
 func javaJumpLabel(n *sitter.Node, src []byte) string {
 	if c := n.NamedChild(0); c != nil && c.Type() == "identifier" {
 		return c.Content(src)
 	}
 	return ""
 }
-
 // javaGroupIsDefault reports whether a Java case group carries the
 // `default` label (a switch_label with no children).
 func javaGroupIsDefault(c *sitter.Node) bool {

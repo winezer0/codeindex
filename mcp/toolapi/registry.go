@@ -1,16 +1,13 @@
 // Package toolapi exposes codeindex MCP tools through a transport-neutral registry.
 package toolapi
-
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"sort"
 	"time"
-
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 var (
 	// ErrNilService 表示工具注册表缺少查询服务。
 	ErrNilService = errors.New("nil mcp service")
@@ -19,10 +16,8 @@ var (
 	// ErrInvalidRequest 表示工具入参 JSON 无法解析。
 	ErrInvalidRequest = errors.New("invalid request")
 )
-
 // Handler 是 transport-neutral 的工具调用函数。
 type Handler func(context.Context, json.RawMessage) (any, error)
-
 // Tool 描述一个可被 HTTP 或 MCP transport 暴露的查询工具。
 type Tool struct {
 	Name          string
@@ -32,21 +27,18 @@ type Tool struct {
 	backend       string
 	executionPath string
 }
-
 // ToolInfo 是对外列举工具时返回的稳定元数据。
 type ToolInfo struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
 }
-
 // Registry 保存工具名到查询实现的映射。
 type Registry struct {
 	tools       map[string]Tool
 	metrics     *performanceMetrics
 	environment toolscontract.QueryEnvironment
 }
-
 // NewRegistry 基于查询服务创建默认工具注册表。
 //
 // 入参：
@@ -72,7 +64,6 @@ func NewRegistry(ctx context.Context, service toolscontract.QueryService) (*Regi
 	reg.registerPerformanceReport()
 	return reg, nil
 }
-
 // List 返回按名称排序的工具元数据。
 //
 // 返回值：
@@ -94,7 +85,6 @@ func (r *Registry) List() []ToolInfo {
 	})
 	return out
 }
-
 // Call 根据工具名和 JSON 入参执行一次工具调用。
 //
 // 入参：
@@ -107,7 +97,6 @@ func (r *Registry) List() []ToolInfo {
 func (r *Registry) Call(name string, payload json.RawMessage) (any, error) {
 	return r.CallContext(context.Background(), name, payload)
 }
-
 // CallContext invokes one registered tool with the caller context.
 func (r *Registry) CallContext(ctx context.Context, name string, payload json.RawMessage) (any, error) {
 	if r == nil {
@@ -129,13 +118,11 @@ func (r *Registry) CallContext(ctx context.Context, name string, payload json.Ra
 	})
 	return result, err
 }
-
 func (r *Registry) register(tool Tool) {
 	tool.backend = r.environment.Backend
 	tool.executionPath = executionPath(tool.Name, r.environment.Capabilities)
 	r.tools[tool.Name] = tool
 }
-
 func (r *Registry) registerPerformanceReport() {
 	r.register(Tool{
 		Name:        "query_performance_report",
@@ -149,7 +136,6 @@ func (r *Registry) registerPerformanceReport() {
 		},
 	})
 }
-
 func executionPath(toolName string, capabilities map[string]bool) string {
 	capabilityByTool := map[string]string{
 		"search_symbols":       toolscontract.CapabilitySymbolSearch,
@@ -167,7 +153,6 @@ func executionPath(toolName string, capabilities map[string]bool) string {
 	}
 	return "fallback"
 }
-
 func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 	r.register(Tool{
 		Name:        "codeindex_status",

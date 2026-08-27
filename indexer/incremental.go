@@ -1,15 +1,12 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // InvalidationResult reports the graph rows removed by a file-level
 // invalidation. The caller may parse the same paths afterwards and publish a
 // fresh index state only after that parse and resolver pass completes.
@@ -18,7 +15,6 @@ type InvalidationResult struct {
 	NodesRemoved int
 	EdgesRemoved int
 }
-
 // InvalidateFilesContext removes all generated graph data owned by files and
 // invalidates the associated import, freshness, and query-cache state.
 //
@@ -56,7 +52,6 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 	if len(paths) == 0 {
 		return InvalidationResult{}, nil
 	}
-
 	result := InvalidationResult{Files: append([]string(nil), paths...)}
 	scopes, err := invalidationScopesForPaths(idx, paths)
 	if err != nil {
@@ -76,12 +71,10 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 	}
 	return result, nil
 }
-
 type invalidationScopeGroup struct {
 	scope scope.CodeScope
 	files []string
 }
-
 func invalidationScopesForPaths(idx *Indexer, paths []string) ([]invalidationScopeGroup, error) {
 	groups := make(map[string]*invalidationScopeGroup)
 	for _, file := range paths {
@@ -107,7 +100,6 @@ func invalidationScopesForPaths(idx *Indexer, paths []string) ([]invalidationSco
 	}
 	return result, nil
 }
-
 func scopeForIndexerPath(idx *Indexer, file string) (scope.CodeScope, error) {
 	projectID := "."
 	if idx != nil && idx.prectx != nil && idx.prectx.ProjectIndex != nil {
@@ -117,7 +109,6 @@ func scopeForIndexerPath(idx *Indexer, file string) (scope.CodeScope, error) {
 	}
 	return scopeForIndexerProject(idx, projectID)
 }
-
 func scopeForIndexerProject(idx *Indexer, projectID string) (scope.CodeScope, error) {
 	if idx == nil || idx.prectx == nil {
 		return scope.CodeScope{}, fmt.Errorf("incremental invalidation precontext is unavailable")
@@ -130,7 +121,6 @@ func scopeForIndexerProject(idx *Indexer, projectID string) (scope.CodeScope, er
 	}
 	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}, nil
 }
-
 func normalizeInvalidationPaths(root string, files []string) ([]string, error) {
 	seen := make(map[string]struct{}, len(files))
 	paths := make([]string, 0, len(files))

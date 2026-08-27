@@ -1,23 +1,18 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var (
 	_ graph_store.ScopedImportBindingWriter  = (*Store)(nil)
 	_ graph_store.ScopedImportBindingCleaner = (*Store)(nil)
 	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
-
 const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_ordinal, binding_kind, resolution_source, origin, module_class, resolution_state`
-
 func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -64,7 +59,6 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	s.projectionRev.Add(1)
 	return nil
 }
-
 func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -88,7 +82,6 @@ func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 	s.projectionRev.Add(1)
 	return nil
 }
-
 func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -127,7 +120,6 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 	}
 	return nil
 }
-
 func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
 	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
@@ -148,7 +140,6 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 	}
 	return nil
 }
-
 func insertImportBindingsContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
@@ -174,7 +165,6 @@ func insertImportBindingsContext(ctx context.Context, exec interface {
 	}
 	return nil
 }
-
 func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindings []graph_store.ImportBinding) error {
 	seen := make(map[string]struct{}, len(bindings))
 	for _, binding := range bindings {
@@ -198,9 +188,7 @@ func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindi
 	}
 	return nil
 }
-
 const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col, binding_ordinal, local_name, import_path, imported_name`
-
 func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	if err := contextErr(ctx); err != nil {
 		return graph_store.ImportBinding{}, false, err
@@ -223,7 +211,6 @@ func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope s
 	}
 	return b, err == nil, backendErr("import_bindings_scope_find", err)
 }
-
 func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -253,16 +240,13 @@ func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 	}
 	return bindings, backendErr("import_bindings_scope_list_rows", rows.Err())
 }
-
 // canonicalImportPath normalizes logical source paths before SQLite key operations.
 func canonicalImportPath(value string) (string, error) {
 	return scope.NormalizeRepositoryPath(value)
 }
-
 type sqlExecutor interface {
 	Exec(query string, args ...any) (sql.Result, error)
 }
-
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
@@ -280,7 +264,6 @@ func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.
 	binding.ProjectID = codeScope.ProjectID
 	return binding, nil
 }
-
 func validateImportBinding(binding graph_store.ImportBinding) error {
 	return graph_store.ValidateImportBinding(binding)
 }

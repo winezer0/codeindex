@@ -1,17 +1,14 @@
 package testdata_indexer_test
-
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type dynamicEvaluationCase struct {
 	Name                   string
 	Dir                    string
@@ -21,7 +18,6 @@ type dynamicEvaluationCase struct {
 	ExpectedCandidateEdges int
 	ExpectedCandidateTotal int
 }
-
 type dynamicEvaluationEdge struct {
 	FilePath       string `json:"file_path"`
 	Line           int    `json:"line"`
@@ -32,7 +28,6 @@ type dynamicEvaluationEdge struct {
 	Resolved       bool   `json:"resolved"`
 	CandidateCount int    `json:"candidate_count"`
 }
-
 type dynamicEvaluationResult struct {
 	Name                 string                           `json:"name"`
 	Dir                  string                           `json:"dir"`
@@ -49,7 +44,6 @@ type dynamicEvaluationResult struct {
 	Resolution           resolver.ResolutionMetrics       `json:"resolution"`
 	DynamicEdges         []dynamicEvaluationEdge          `json:"dynamic_edges,omitempty"`
 }
-
 func dynamicEvaluationCases() []dynamicEvaluationCase {
 	return []dynamicEvaluationCase{
 		{Name: "c", Dir: "c"},
@@ -71,7 +65,6 @@ func dynamicEvaluationCases() []dynamicEvaluationCase {
 		{Name: "ts-import-shadow", Dir: "ts-import-shadow", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 1},
 	}
 }
-
 func dynamicCandidateCount(edge *basetypes.Edge) int {
 	if edge == nil || edge.Meta == nil {
 		return 0
@@ -85,7 +78,6 @@ func dynamicCandidateCount(edge *basetypes.Edge) int {
 		return 0
 	}
 }
-
 func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absRoot string) dynamicEvaluationResult {
 	t.Helper()
 	edges, _, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
@@ -132,7 +124,6 @@ func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absR
 	})
 	return result
 }
-
 // TestIndexer_DynamicDispatchEvaluation measures real testdata evidence and invariants.
 func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 	if testing.Short() {
@@ -154,7 +145,6 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 			t.Logf("dynamic=%d unknown=%d resolved_dynamic=%d candidate_edges=%d candidate_total=%d boundaries=%d files=%d nodes=%d edges=%d", result.Dynamic.DynamicEdgeCount, result.Dynamic.UnknownKeyCount, result.ResolvedDynamicEdges, result.CandidateBackedEdges, result.CandidateTotal, result.BoundaryEdges, result.FileCount, result.NodeCount, result.EdgeCount)
 		})
 	}
-
 	outDir := filepath.Join(codeindexRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(results, "", "  ")

@@ -1,13 +1,10 @@
 package graph_memory
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
 	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding), scopes: make(map[string]scope.CodeScope), scopesByTuple: make(map[scopeTuple]string), resolutionGate: make(chan struct{}, 1)}
@@ -18,10 +15,8 @@ func New() *Graph {
 	}
 	return g
 }
-
 // BackendName identifies the in-memory graph backend.
 func (g *Graph) BackendName() string { return "memory" }
-
 func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
@@ -33,7 +28,6 @@ func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 		return func() { g.resolutionGate <- struct{}{} }, nil
 	}
 }
-
 // AddNode inserts or updates a single node in the graph and maintains all secondary indexes.
 // Idempotency: re-adding a node with the same ID overwrites the existing data in place,
 // producing no duplicates. When the node's file path / name / repo identifier changes,
@@ -46,7 +40,6 @@ func (g *Graph) addNode(n *basetypes.Node) {
 	g.addNodeLocked(s, n)
 	s.mu.Unlock()
 }
-
 // addNodeLocked is the core implementation of AddNode.
 // Precondition: the caller must already hold the write lock on the current shard.
 // Primarily reused by the AddBatch interface, which batches operations to coalesce lock
@@ -61,7 +54,6 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 		s.repoNodeRemove(prev)
 	}
 	s.nodes[n.ID] = n
-
 	if hadPrev {
 		if prev.FilePath != n.FilePath {
 			removeNodeFromBucket(s.byFile, s.byFileIdx, prev.FilePath, n.ID)
@@ -98,7 +90,6 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 			}
 		}
 	}
-
 	addNodeToBucket(s.byFile, s.byFileIdx, n.FilePath, n.ID, n)
 	addNodeToBucket(s.byName, s.byNameIdx, n.Name, n.ID, n)
 	if n.QualName != "" {
@@ -109,7 +100,6 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 	}
 	s.repoNodeAdd(n)
 }
-
 // AddBatch inserts nodes and edges in bulk, grouped by shard, acquiring each shard's
 // write lock only once. Optimization: replaces per-item AddNode/AddEdge lock churn with
 // per-shard locking, greatly reducing lock contention. Background: during cold-start
@@ -143,7 +133,6 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		outEdgesByShard[shardIdx(e.From)] = append(outEdgesByShard[shardIdx(e.From)], e)
 		inEdgesByShard[shardIdx(e.To)] = append(inEdgesByShard[shardIdx(e.To)], e)
 	}
-
 	for i := range numShards {
 		if len(nodesByShard[i]) == 0 && len(outEdgesByShard[i]) == 0 && len(inEdgesByShard[i]) == 0 {
 			continue
@@ -186,7 +175,6 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		s.mu.Unlock()
 	}
 }
-
 // AddEdge inserts or updates a directed edge in the graph.
 // Locks both the "source node shard" and the "target node shard" to guarantee out-edge /
 // in-edge data consistency. Idempotency: edges with identical (source, target, kind,
@@ -225,12 +213,10 @@ func (g *Graph) addEdge(e *basetypes.Edge) {
 		sFrom.repoEdgeAdd(srcRepo, e)
 	}
 }
-
 // shardFor returns the shard instance responsible for the given node / edge ID.
 func (g *Graph) shardFor(id string) *shard {
 	return g.shards[shardIdx(id)]
 }
-
 // GetNode retrieves a node by ID; returns nil if it does not exist.
 func (g *Graph) getNode(id string) *basetypes.Node {
 	g.snapshotMu.RLock()
@@ -240,7 +226,6 @@ func (g *Graph) getNode(id string) *basetypes.Node {
 	defer s.mu.RUnlock()
 	return s.nodes[id]
 }
-
 // NodeCount returns the total number of nodes in the entire graph.
 func (g *Graph) nodeCount() int {
 	total := 0
@@ -251,7 +236,6 @@ func (g *Graph) nodeCount() int {
 	}
 	return total
 }
-
 // EdgeCount returns the total number of out-edges in the entire graph.
 func (g *Graph) edgeCount() int {
 	total := 0
@@ -264,7 +248,6 @@ func (g *Graph) edgeCount() int {
 	}
 	return total
 }
-
 // AllNodes returns a snapshot of all nodes.
 // Acquires read locks on all shards to guarantee a consistent overall data view.
 // Suitable for scenarios requiring a complete, stable node set: data snapshots,
@@ -284,7 +267,6 @@ func (g *Graph) allNodes() []*basetypes.Node {
 	}
 	return out
 }
-
 // AllEdges returns a snapshot of all out-edges in the graph, with a built-in cache.
 // The cache is governed by the version counter edgeMutGen: when no inserts, deletes, or
 // mutations have occurred, the cached slice is reused directly. Any edge change increments
@@ -304,7 +286,6 @@ func (g *Graph) allEdges() []*basetypes.Edge {
 	if g.allEdgesCache != nil && g.allEdgesCacheGen == curGen {
 		return g.allEdgesCache
 	}
-
 	g.lockAllRead()
 	// Pre-size from the per-shard outEdges entry counts. EdgeCount
 	// would re-lock; just sum inline while holding the locks.
@@ -321,18 +302,15 @@ func (g *Graph) allEdges() []*basetypes.Edge {
 		}
 	}
 	g.unlockAllRead()
-
 	g.allEdgesCache = out
 	g.allEdgesCacheGen = curGen
 	return out
 }
-
 // Stats aggregates graph-wide metrics by node type and programming language,
 // returning the overall statistics.
 func (g *Graph) stats() graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()
-
 	byKind := make(map[string]int)
 	byLang := make(map[string]int)
 	totalNodes := 0
@@ -343,14 +321,12 @@ func (g *Graph) stats() graph_store.GraphStats {
 			byLang[n.Language]++
 		}
 	}
-
 	edgeCount := 0
 	for _, s := range g.shards {
 		for _, edges := range s.outEdges {
 			edgeCount += len(edges)
 		}
 	}
-
 	return graph_store.GraphStats{
 		TotalNodes: totalNodes,
 		TotalEdges: edgeCount,

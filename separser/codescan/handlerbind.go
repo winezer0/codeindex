@@ -1,19 +1,15 @@
 // Package codescan provides Rails Controller-Action route binding contract extraction.
 // Laravel routes are handled by the parser PHP RouteProcessor.
 package codescan
-
 import (
 	"context"
 	"regexp"
 	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
-
 type HandlerBindExtractor struct{}
-
 var (
 	railsToRe        = regexp.MustCompile(`to:\s*['"](\w+)#(\w+)['"]`)
 	railsResourcesRe = regexp.MustCompile(`resources\s*:(\w+)`)
@@ -21,7 +17,6 @@ var (
 	railsViaRe       = regexp.MustCompile(`via:\s*:(\w+)`)
 	railsParamRe     = regexp.MustCompile(`:(\w+)`)
 )
-
 var railsResourceRoutes = []struct {
 	action, method, suffix string
 }{
@@ -32,11 +27,9 @@ var railsResourceRoutes = []struct {
 	{"update", "PUT", "/:id"},
 	{"destroy", "DELETE", "/:id"},
 }
-
 func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }
-
 func (e *HandlerBindExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, ".rb") {
 		return nil
@@ -51,14 +44,11 @@ func (e *HandlerBindExtractor) Extract(ctx context.Context, filePath string, src
 	}
 	return e.extractRails(filePath, src, nodes)
 }
-
 func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes []*basetypes.Node) []contractmodel.Contract {
 	lines := strings.Split(string(src), "\n")
 	var out []contractmodel.Contract
-
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
-
 		if m := railsResourcesRe.FindStringSubmatch(trimmed); m != nil {
 			resourceName := m[1]
 			for _, rr := range railsResourceRoutes {
@@ -83,7 +73,6 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			}
 			continue
 		}
-
 		if strings.HasPrefix(trimmed, "match") {
 			toM := railsToRe.FindStringSubmatch(trimmed)
 			if toM == nil {
@@ -116,7 +105,6 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			})
 			continue
 		}
-
 		methodM := railsMethodRe.FindStringSubmatch(trimmed)
 		if methodM == nil {
 			continue
@@ -146,7 +134,6 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 	}
 	return out
 }
-
 func findRailsActionSymbol(nodes []*basetypes.Node, controller, action string) string {
 	if action == "" {
 		return ""
@@ -169,7 +156,6 @@ func findRailsActionSymbol(nodes []*basetypes.Node, controller, action string) s
 	}
 	return ""
 }
-
 func railsControllerClass(controller string) string {
 	parts := strings.FieldsFunc(controller, func(r rune) bool {
 		return r == '_' || r == '/' || r == '-'
@@ -187,13 +173,11 @@ func railsControllerClass(controller string) string {
 	b.WriteString("Controller")
 	return b.String()
 }
-
 func railsControllerFile(controller string) string {
 	name := strings.ReplaceAll(controller, "/", "_")
 	name = strings.ReplaceAll(name, "-", "_")
 	return name + "_controller.rb"
 }
-
 func extractMatchPath(trimmed string) string {
 	start := strings.Index(trimmed, "match")
 	if start < 0 {
@@ -214,7 +198,6 @@ func extractMatchPath(trimmed string) string {
 	}
 	return rest[1 : end+1]
 }
-
 func findClosestAction(actions []struct {
 	controller, action string
 	lineNum            int

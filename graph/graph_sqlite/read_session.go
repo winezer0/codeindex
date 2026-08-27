@@ -1,22 +1,17 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"sync/atomic"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type readTxContextKey struct{}
-
 type readQueryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
-
 func readTxFromContext(ctx context.Context) *sql.Tx {
 	if ctx == nil {
 		return nil
@@ -24,21 +19,18 @@ func readTxFromContext(ctx context.Context) *sql.Tx {
 	tx, _ := ctx.Value(readTxContextKey{}).(*sql.Tx)
 	return tx
 }
-
 func (s *Store) readQueryer(ctx context.Context) readQueryer {
 	if tx := readTxFromContext(ctx); tx != nil {
 		return tx
 	}
 	return s.db
 }
-
 func (s *Store) readStmt(ctx context.Context, stmt *sql.Stmt) *sql.Stmt {
 	if tx := readTxFromContext(ctx); tx != nil {
 		return tx.StmtContext(ctx, stmt)
 	}
 	return stmt
 }
-
 // WithContextReadSession executes a callback against one SQLite read snapshot.
 func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.ContextReader) error) error {
 	if err := contextErr(ctx); err != nil {
@@ -71,14 +63,12 @@ func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.
 	committed = true
 	return nil
 }
-
 type readSessionReader struct {
 	store    *Store
 	tx       *sql.Tx
 	revision uint64
 	closed   atomic.Bool
 }
-
 func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
 	if r.closed.Load() {
 		return nil, graph_store.ErrContextReadSessionClosed
@@ -88,9 +78,7 @@ func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
 	}
 	return context.WithValue(ctx, readTxContextKey{}, r.tx), nil
 }
-
 func (r *readSessionReader) close() { r.closed.Store(true) }
-
 func (r *readSessionReader) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -147,7 +135,6 @@ func (r *readSessionReader) AllEdgesContext(ctx context.Context) ([]*basetypes.E
 	}
 	return r.store.AllEdgesContext(ctx)
 }
-
 func (r *readSessionReader) ListProjectScopesContext(ctx context.Context) ([]graph_store.ProjectScope, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -197,9 +184,7 @@ func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_s
 	}
 	return r.store.QueryNodesContext(ctx, query)
 }
-
 var _ graph_store.ContextNodeQueryReader = (*readSessionReader)(nil)
-
 // FindImportBindingInScopeContext reads one binding from this read snapshot.
 func (r *readSessionReader) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	ctx, err := r.bind(ctx)
@@ -208,7 +193,6 @@ func (r *readSessionReader) FindImportBindingInScopeContext(ctx context.Context,
 	}
 	return r.store.FindImportBindingInScopeContext(ctx, codeScope, filePath, localName)
 }
-
 // ListImportBindingsInScopeContext reads bindings from this read snapshot.
 func (r *readSessionReader) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	ctx, err := r.bind(ctx)
@@ -217,7 +201,6 @@ func (r *readSessionReader) ListImportBindingsInScopeContext(ctx context.Context
 	}
 	return r.store.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 }
-
 func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -281,7 +264,6 @@ func (r *readSessionReader) EdgeIdentityRevisionsContext(ctx context.Context) (i
 	}
 	return r.store.EdgeIdentityRevisionsContext(ctx)
 }
-
 func (r *readSessionReader) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if _, err := r.bind(ctx); err != nil {
 		return 0, err
@@ -309,7 +291,6 @@ func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*bas
 	}
 	return r.store.ProjectionInputsContext(ctx)
 }
-
 var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
 var _ graph_store.ContextAnalysisContractValidator = (*readSessionReader)(nil)

@@ -1,15 +1,11 @@
 package indexer
-
 import (
 	"fmt"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var beforeAddBatchScopeCheck = validateScopedBeforeAddBatch
-
 // validateScopedBeforeAddBatch validates that parser results carry indexing context before writing to the graph.
 func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basetypes.ParserContext) error {
 	if result == nil || pc == nil || pc.Workspace == nil {
@@ -28,14 +24,12 @@ func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basety
 	}
 	return nil
 }
-
 type parserScopeExpectation struct {
 	repoPrefix  string
 	workspaceID string
 	projectID   string
 	scopeID     string
 }
-
 func expectedParserScope(wc *basetypes.WorkspaceContext) parserScopeExpectation {
 	projectID := wc.ProjectID
 	if projectID == "" {
@@ -48,7 +42,6 @@ func expectedParserScope(wc *basetypes.WorkspaceContext) parserScopeExpectation 
 		scopeID:     wc.ScopeID,
 	}
 }
-
 func validateScopedNode(node *basetypes.Node, scope parserScopeExpectation) error {
 	if node == nil {
 		return nil
@@ -76,7 +69,6 @@ func validateScopedNode(node *basetypes.Node, scope parserScopeExpectation) erro
 	}
 	return nil
 }
-
 func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {
 	var toNode basetypes.ToNode
 	if unresolved, ok := repoutils.ParseUnresolvedTarget(id); ok {
@@ -91,7 +83,6 @@ func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {
 	}
 	return validateScopedToNode(toNode, scope)
 }
-
 func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation) error {
 	if edge == nil {
 		return nil
@@ -111,7 +102,6 @@ func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation) erro
 	}
 	return validateScopedToNode(toNode, scope)
 }
-
 func validateScopedToNode(toNode basetypes.ToNode, scope parserScopeExpectation) error {
 	if scope.scopeID == "" {
 		return fmt.Errorf("scope_id is required")
@@ -121,7 +111,6 @@ func validateScopedToNode(toNode basetypes.ToNode, scope parserScopeExpectation)
 	}
 	return nil
 }
-
 func validateContextMeta(meta map[string]any, scope parserScopeExpectation) error {
 	if scope.scopeID == "" {
 		return fmt.Errorf("scope_id is required")
@@ -140,7 +129,6 @@ func validateContextMeta(meta map[string]any, scope parserScopeExpectation) erro
 	}
 	return nil
 }
-
 func metaString(meta map[string]any, key string) string {
 	if meta == nil {
 		return ""

@@ -1,23 +1,18 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestQueryRejectsEmptyRelationFamilyWithoutBroadening(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
-
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationFamily("unknown")}},
 	})
-
 	require.Empty(t, result.Paths)
 	require.Contains(t, result.Diagnostics, QueryDiagnostic{
 		Code: DiagnosticUnknownFamily, Family: basetypes.RelationFamily("unknown"),
@@ -27,7 +22,6 @@ func TestQueryRejectsEmptyRelationFamilyWithoutBroadening(t *testing.T) {
 		Code: DiagnosticEmptyFamily, Message: "relation family selection expanded to no edge kinds", Count: 1,
 	})
 }
-
 func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 	graph := graph_memory.New()
 	edge := &basetypes.Edge{
@@ -35,18 +29,15 @@ func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 		Origin: basetypes.OriginASTInferred, SourceFile: "main.go", Line: 12,
 	}
 	graph.AddEdgeContext(context.Background(), edge)
-
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 2},
 	})
-
 	require.Len(t, result.Paths, 1)
 	require.Same(t, edge, result.Paths[0].Edges[0])
 	require.True(t, result.Paths[0].RelationContexts[0].IsUnresolved)
 	require.Equal(t, 1, result.Stats.UnresolvedEdges)
 }
-
 func TestQueryReportsStateBudgetTruncation(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {
@@ -54,12 +45,10 @@ func TestQueryReportsStateBudgetTruncation(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
-
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxStates: 1},
 	})
-
 	require.True(t, result.Truncated)
 	require.Contains(t, result.Diagnostics, QueryDiagnostic{Code: diagnosticStates, Message: "query state budget was exhausted", Count: 1})
 	require.Contains(t, result.Stats.TruncationReasons, diagnosticStates)

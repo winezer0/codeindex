@@ -1,13 +1,10 @@
 package graph_sqlite
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestRemoveEdgesByKeyContextRemovesOnlyExactEdge(t *testing.T) {
 	store, err := Open(":memory:")
 	if err != nil {

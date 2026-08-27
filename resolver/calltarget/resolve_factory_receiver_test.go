@@ -1,15 +1,11 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveMethodCall_GoStdlibReceiverCatalog materializes an exact imported Go receiver method.
 func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	store := newTestStore()
@@ -38,14 +34,12 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 		basetypes.MetaReceiverType:  "ResponseWriter",
 		basetypes.MetaBindingOrigin: basetypes.OriginASTResolved,
 	}
-
 	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller}, []*basetypes.Edge{call}); err != nil {
 		t.Fatal(err)
 	}
 	if count := mustResolveAll(t, New(store)); count == 0 {
 		t.Fatal("expected stdlib receiver resolution")
 	}
-
 	resolved := findCallEdge(store, caller.ID)
 	if resolved == nil || basetypes.IsUnresolvedTarget(resolved.To) {
 		t.Fatalf("expected canonical ResponseWriter.Write target, got %#v", resolved)
@@ -65,7 +59,6 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 		t.Fatalf("unexpected edge provenance: %#v", resolved)
 	}
 }
-
 func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
 	store := newTestStore()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -96,7 +89,6 @@ func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
 		t.Fatalf("call edge must retain actual arity, got %#v", resolved.ArgCount)
 	}
 }
-
 // TestResolveMethodCall_FromFactoryReturnBindsSQLDB verifies receiver inference from an unresolved method target.
 func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	store := newTestStore()
@@ -130,7 +122,6 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	returnsTo := makeEdge(open.ID, db.ID, basetypes.EdgeReturnsTo)
 	returnsTo.SourceFile = "pkg/handler.go"
 	returnsTo.Line = 12
-
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, db, open},
 		[]*basetypes.Edge{
@@ -139,7 +130,6 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 			call,
 		},
 	)
-
 	if count := mustResolveAll(t, New(store)); count == 0 {
 		t.Fatal("expected factory receiver resolution")
 	}
@@ -155,7 +145,6 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	}
 	t.Fatal("expected database/sql.DB.QueryContext target")
 }
-
 func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T) {
 	store := newTestStore()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -194,7 +183,6 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 		t.Fatalf("unexpected third-party provenance: node=%#v edge=%#v", node, resolved)
 	}
 }
-
 func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 	store := newTestStore()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
@@ -229,7 +217,6 @@ func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 		t.Fatalf("import path = %v, want database/sql", resolved.Meta[basetypes.MetaImportPath])
 	}
 }
-
 // TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary rejects a missing receiver name when two factory values are in scope.
 func TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary(t *testing.T) {
 	store := newTestStore()

@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"strconv"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // MultiTargetCallPathResult contains paths to all reachable targets from one source.
 // The traversal owns one shared budget and preserves unresolved boundaries once.
 type MultiTargetCallPathResult struct {
@@ -18,13 +15,11 @@ type MultiTargetCallPathResult struct {
 	Stats          QueryStats
 	Truncated      bool
 }
-
 type multiTargetCallPathState struct {
 	node  string
 	path  CallPath
 	depth int
 }
-
 // TraceToTargets performs one bounded forward traversal for multiple targets.
 // It is intended for sink discovery where running Trace once per target would
 // repeatedly scan the same caller-side graph prefix.
@@ -49,7 +44,6 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 	if sourceID == "" {
 		return result, nil
 	}
-
 	seenGaps := make(map[string]struct{})
 	addGap := func(gap CallPathGap) {
 		key := gapKey(gap)
@@ -64,7 +58,6 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 	result.Stats.VisitedStates = 1
 	potentialSeen := make(map[string]struct{})
 	stop := false
-
 	for len(queue) > 0 && !stop {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -82,7 +75,6 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 			addGap(CallPathGap{Code: "max_depth", From: state.node, BreakpointNodeID: state.node, Truncated: true, LowerBound: intPointer(state.depth + 1)})
 			continue
 		}
-
 		edgesByNode, err := t.edgesBatch(ctx, []string{state.node}, false, policy)
 		if err != nil {
 			return result, err
@@ -142,7 +134,6 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 	}
 	return result, nil
 }
-
 func (t *CallPathTracer) enqueueMultiTargetState(ctx context.Context, queue *[]multiTargetCallPathState, seen map[string]struct{}, state multiTargetCallPathState, edge *basetypes.Edge, policy CallPathPolicy, result *MultiTargetCallPathResult, addGap func(CallPathGap)) bool {
 	if edge == nil || edge.To == "" {
 		return true
@@ -172,7 +163,6 @@ func (t *CallPathTracer) enqueueMultiTargetState(ctx context.Context, queue *[]m
 	*queue = append(*queue, multiTargetCallPathState{node: edge.To, path: nextPath, depth: state.depth + 1})
 	return true
 }
-
 func extendMultiTargetPath(path CallPath, edge *basetypes.Edge) CallPath {
 	next := CallPath{
 		Nodes:            append([]string(nil), path.Nodes...),
@@ -188,7 +178,6 @@ func extendMultiTargetPath(path CallPath, edge *basetypes.Edge) CallPath {
 	next.State = callPathState(next.Edges)
 	return next
 }
-
 func minCallPathConfidenceValue(left, right float64) float64 {
 	if left <= 0 {
 		return right
@@ -198,7 +187,6 @@ func minCallPathConfidenceValue(left, right float64) float64 {
 	}
 	return left
 }
-
 func consumeMultiTargetEdge(edge *basetypes.Edge, policy CallPathPolicy, result *MultiTargetCallPathResult, breakpoint string, lowerBound int, addGap func(CallPathGap)) bool {
 	if edge == nil {
 		return true
@@ -212,18 +200,15 @@ func consumeMultiTargetEdge(edge *basetypes.Edge, policy CallPathPolicy, result 
 	result.Stats.TraversedEdges++
 	return true
 }
-
 func multiTargetStateKey(node string, state ResolutionState) string {
 	return node + "\x00" + string(state)
 }
-
 func multiTargetBoundaryKey(node string, edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
 	}
 	return node + "\x00" + edgeRefOf(edge).From + "\x00" + edgeRefOf(edge).To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line)
 }
-
 func multiTargetBoundaryStatus(edge *basetypes.Edge) string {
 	return string(StateUnresolved)
 }

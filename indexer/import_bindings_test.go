@@ -1,11 +1,8 @@
 package indexer
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: "scope",
@@ -23,7 +20,6 @@ func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {
 		t.Fatalf("binding = %+v", got)
 	}
 }
-
 func TestParserImportBindingsPreservesBindingMetadata(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: "scope",

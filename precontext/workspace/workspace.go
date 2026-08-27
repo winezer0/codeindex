@@ -1,5 +1,4 @@
 package workspace
-
 import (
 	"context"
 	"os"
@@ -7,7 +6,6 @@ import (
 	"sort"
 	"strings"
 )
-
 // Package manager workspace refers to a project organization where the root
 // configuration file declares a series of sub-member packages. This concept
 // is independent of WorkspaceID (used for repo grouping) and cross-repo
@@ -24,12 +22,10 @@ import (
 //
 // Detection first identifies the workspace root configuration; ResolveMembers
 // then expands globs against the filesystem to resolve real member manifest paths.
-
 // WorkspaceEcosystem identifies the package manager type for a workspace root.
 // The string also serves as the namespace prefix for the virtual root node's
 // unique identifier.
 type WorkspaceEcosystem string
-
 const (
 	// WorkspaceNPM covers both npm and yarn workspaces.
 	// Both rely on the workspaces field in package.json with identical glob rules,
@@ -38,7 +34,6 @@ const (
 	WorkspacePnpm  WorkspaceEcosystem = "pnpm"
 	WorkspaceCargo WorkspaceEcosystem = "cargo"
 )
-
 // WorkspaceManifest holds the recognized package-manager workspace root info:
 // the ecosystem type, the root config file's relative path, and the raw member
 // patterns. Patterns are read verbatim here; globs are NOT expanded — call
@@ -56,7 +51,6 @@ type WorkspaceManifest struct {
 	// empty for them.
 	Exclude []string
 }
-
 // WorkspaceMember represents a resolved workspace sub-member.
 // It stores the member's manifest repo-relative path (the file node the
 // membership edge points to) and the member directory's repo-relative path.
@@ -67,7 +61,6 @@ type WorkspaceMember struct {
 	// Dir is the repo-relative path of the member's directory.
 	Dir string
 }
-
 // memberManifestName returns the manifest filename for a member directory
 // based on the workspace ecosystem type.
 func memberManifestName(eco WorkspaceEcosystem) string {
@@ -76,7 +69,6 @@ func memberManifestName(eco WorkspaceEcosystem) string {
 	}
 	return "package.json"
 }
-
 // Detect scans the repo root for package-manager workspace configurations
 // in order: npm/yarn → pnpm → Cargo. It returns the first match, or nil if
 // the repo is not a workspace root. Most repos use a single package manager,
@@ -134,7 +126,6 @@ func Detect(ctx context.Context, repoRoot string) (*WorkspaceManifest, error) {
 	}
 	return nil, nil
 }
-
 // ResolveMembers expands the workspace patterns against the filesystem.
 // repoRoot is the repo's absolute path. It finds directories that both match
 // a member pattern and contain the ecosystem's manifest file, then wraps them
@@ -210,7 +201,6 @@ func ResolveMembers(ctx context.Context, repoRoot string, m *WorkspaceManifest) 
 	})
 	return members, nil
 }
-
 // expandMemberPattern resolves a single member pattern to matching
 // repo-relative directory paths. Plain paths are treated as literal
 // directories; patterns containing *, ?, or [ are expanded via filesystem
@@ -266,7 +256,6 @@ func expandMemberPattern(ctx context.Context, repoRoot, pattern string) ([]strin
 	sort.Strings(dirs)
 	return dirs, nil
 }
-
 // WorkspaceRootNodeID builds the canonical unique ID for a workspace root node.
 // It uses pkgws:: as the virtual namespace prefix, consistent with the
 // existing module:: and ext:: conventions. Combining the ecosystem type with
@@ -279,7 +268,6 @@ func WorkspaceRootNodeID(eco WorkspaceEcosystem, rootDir string) string {
 	}
 	return "pkgws::" + string(eco) + ":" + rootDir
 }
-
 func cleanPatterns(in []string) []string {
 	if len(in) == 0 {
 		return nil
@@ -296,7 +284,6 @@ func cleanPatterns(in []string) []string {
 	}
 	return out
 }
-
 // unquoteYAMLScalar strips matching surrounding single or double quotes from
 // a YAML scalar value. Values without quotes are returned unchanged.
 func unquoteYAMLScalar(s string) string {
@@ -307,13 +294,11 @@ func unquoteYAMLScalar(s string) string {
 	}
 	return s
 }
-
 // dirExists reports whether the given absolute path exists and is a directory.
 func dirExists(absPath string) bool {
 	info, err := os.Stat(absPath)
 	return err == nil && info.IsDir()
 }
-
 // fileExists reports whether the given absolute path exists and is a regular file.
 func fileExists(absPath string) bool {
 	info, err := os.Stat(absPath)

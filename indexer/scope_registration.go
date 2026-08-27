@@ -1,13 +1,10 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // registerPrecontextScopes registers every project scope before enrichment and
 // resolution can synthesize nodes that do not yet exist in the graph.
 func (idx *Indexer) registerPrecontextScopes(ctx context.Context) error {

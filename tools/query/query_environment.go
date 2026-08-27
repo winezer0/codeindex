@@ -1,12 +1,9 @@
 package query
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 // Environment 返回不包含仓库数据的查询执行环境快照。
 //
 // 返回值：
@@ -21,7 +18,6 @@ func (s *Service) Environment(ctx context.Context) (toolscontract.QueryEnvironme
 	}
 	return toolscontract.QueryEnvironment{Backend: backendName(s.store), Capabilities: caps}, nil
 }
-
 func backendName(store graph_store.ContextReader) string {
 	if identity, ok := store.(graph_store.BackendIdentity); ok {
 		if name := identity.BackendName(); name != "" {

@@ -1,13 +1,10 @@
 package graph_store
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ScopeRegistry persists the canonical mapping from compact ScopeID to its
 // human-readable workspace/repository/project coordinates.
 type ScopeRegistry interface {
@@ -15,7 +12,6 @@ type ScopeRegistry interface {
 	GetScopeContext(context.Context, string) (scope.CodeScope, bool, error)
 	ListScopesContext(context.Context, scope.ScopeFilter) ([]scope.CodeScope, error)
 }
-
 // PopulateNodeScopeContext fills a synthesized node from the canonical scope registry.
 // A fallback node may provide the same scope when the caller uses a scoped wrapper.
 func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node, fallback *basetypes.Node) error {
@@ -28,7 +24,6 @@ func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node,
 	if node.ScopeID == "" {
 		return nil
 	}
-
 	if registry != nil {
 		value, found, err := registry.GetScopeContext(ctx, node.ScopeID)
 		if err != nil {
@@ -43,7 +38,6 @@ func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node,
 		applyNodeScope(node, value)
 		return nil
 	}
-
 	if fallback == nil || fallback.ScopeID != node.ScopeID {
 		return fmt.Errorf("scope registry is required for scope %q", node.ScopeID)
 	}
@@ -61,7 +55,6 @@ func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node,
 	applyNodeScope(node, value)
 	return nil
 }
-
 func validateNodeScope(node *basetypes.Node, value scope.CodeScope) error {
 	if node.WorkspaceID != "" && node.WorkspaceID != value.WorkspaceID {
 		return fmt.Errorf("node scope workspace %q conflicts with %q", node.WorkspaceID, value.WorkspaceID)
@@ -74,14 +67,12 @@ func validateNodeScope(node *basetypes.Node, value scope.CodeScope) error {
 	}
 	return nil
 }
-
 func copyNodeScope(node, source *basetypes.Node) {
 	node.ScopeID = source.ScopeID
 	node.WorkspaceID = source.WorkspaceID
 	node.RepoPrefix = source.RepoPrefix
 	node.ProjectID = source.ProjectID
 }
-
 func applyNodeScope(node *basetypes.Node, value scope.CodeScope) {
 	node.ScopeID = value.ScopeID
 	node.WorkspaceID = value.WorkspaceID

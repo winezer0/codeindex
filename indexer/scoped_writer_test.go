@@ -1,9 +1,7 @@
 package indexer
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	modulelink "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -11,7 +9,6 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestNormalizeScopedNodeCanonicalizesMethodNodeName verifies persisted nodes use Name as the method identity.
 func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 	node := &basetypes.Node{
@@ -20,7 +17,6 @@ func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 		Name:     "*.Query",
 		Language: basetypes.LanguageGo,
 	}
-
 	if err := normalizeScopedNode(node, "repo", "workspace"); err != nil {
 		t.Fatalf("normalizeScopedNode() error = %v", err)
 	}
@@ -36,7 +32,6 @@ func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 		t.Fatalf("normalized scope = %q, want %q", parsed.ScopeID, scopeID)
 	}
 }
-
 // TestNormalizeScopedEdgeScopesExternalTarget verifies semantic edges use the active graph scope.
 func TestNormalizeScopedEdgeScopesExternalTarget(t *testing.T) {
 	edge := &basetypes.Edge{
@@ -61,7 +56,6 @@ func TestNormalizeScopedEdgeScopesExternalTarget(t *testing.T) {
 		t.Fatalf("normalized edge target lost method identity: %#v", target)
 	}
 }
-
 // TestScopedWriterPersistsWorkspaceRootAsCanonicalNode verifies virtual roots are normalized at the write boundary.
 func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	ctx := context.Background()
@@ -69,7 +63,6 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	writer := &scopedWriter{ContextGraphWriter: graph, repoPrefix: "repo", workspaceID: "workspace"}
 	manifest := &workspace.WorkspaceManifest{Ecosystem: workspace.WorkspaceNPM, ManifestPath: "package.json"}
 	members := []workspace.WorkspaceMember{{ManifestPath: "packages/app/package.json", Dir: "packages/app"}}
-
 	rawRoot, _ := modulelink.BuildWorkspaceArtifacts(manifest, members)
 	require.Equal(t, "pkgws::npm:.", rawRoot.ID)
 	require.NoError(t, modulelink.Materialize(modulelink.MaterializeInput{
@@ -78,7 +71,6 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 		Workspace: manifest,
 		Members:   members,
 	}))
-
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	require.NoError(t, err)
 	expected := *rawRoot
@@ -87,7 +79,6 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	expected.ProjectID = "."
 	expected.ScopeID = scopeID
 	expected.InitID()
-
 	persisted, err := graph.GetNodeContext(ctx, expected.ID)
 	require.NoError(t, err)
 	require.NotNil(t, persisted)

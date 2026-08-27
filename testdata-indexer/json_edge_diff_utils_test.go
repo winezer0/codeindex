@@ -1,39 +1,31 @@
 package testdata_indexer_test
-
 import (
 	"encoding/json"
 	"os"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type EdgeJSONDiff struct {
 	Added   []*basetypes.Edge `json:"added"`
 	Removed []*basetypes.Edge `json:"removed"`
 	Updated []EdgeJSONUpdate  `json:"updated"`
 }
-
 type EdgeJSONUpdate struct {
 	Before *basetypes.Edge `json:"before"`
 	After  *basetypes.Edge `json:"after"`
 }
-
 type EdgeKindSummary struct {
 	Kind    basetypes.EdgeKind `json:"kind"`
 	Added   int                `json:"added"`
 	Removed int                `json:"removed"`
 	Updated int                `json:"updated"`
 }
-
 func DiffEdges(before, after []*basetypes.Edge) EdgeJSONDiff {
 	beforeBuckets := bucketEdgesByFullKey(before)
 	afterBuckets := bucketEdgesByFullKey(after)
-
 	added := make([]*basetypes.Edge, 0)
 	removed := make([]*basetypes.Edge, 0)
-
 	keys := make([]basetypes.EdgeKey, 0, len(beforeBuckets)+len(afterBuckets))
 	seen := map[basetypes.EdgeKey]bool{}
 	for k := range beforeBuckets {
@@ -64,7 +56,6 @@ func DiffEdges(before, after []*basetypes.Edge) EdgeJSONDiff {
 		}
 		return a.To < b.To
 	})
-
 	for _, k := range keys {
 		b := beforeBuckets[k]
 		a := afterBuckets[k]
@@ -74,11 +65,9 @@ func DiffEdges(before, after []*basetypes.Edge) EdgeJSONDiff {
 			removed = append(removed, b[len(a):]...)
 		}
 	}
-
 	updated, added2, removed2 := coalesceUpgrades(added, removed)
 	return EdgeJSONDiff{Added: added2, Removed: removed2, Updated: updated}
 }
-
 func SummarizeEdgeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	stats := map[basetypes.EdgeKind]*EdgeKindSummary{}
 	get := func(k basetypes.EdgeKind) *EdgeKindSummary {
@@ -89,7 +78,6 @@ func SummarizeEdgeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 		stats[k] = s
 		return s
 	}
-
 	for _, e := range diff.Added {
 		if e == nil {
 			continue
@@ -108,7 +96,6 @@ func SummarizeEdgeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 		}
 		get(u.After.Kind).Updated++
 	}
-
 	out := make([]EdgeKindSummary, 0, len(stats))
 	for _, v := range stats {
 		out = append(out, *v)
@@ -116,7 +103,6 @@ func SummarizeEdgeDiff(diff EdgeJSONDiff) []EdgeKindSummary {
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })
 	return out
 }
-
 func DiffEdgeJSONFiles(beforePath, afterPath string) (EdgeJSONDiff, error) {
 	before, err := readEdgesJSON(beforePath)
 	if err != nil {
@@ -128,7 +114,6 @@ func DiffEdgeJSONFiles(beforePath, afterPath string) (EdgeJSONDiff, error) {
 	}
 	return DiffEdges(before, after), nil
 }
-
 func readEdgesJSON(path string) ([]*basetypes.Edge, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -140,7 +125,6 @@ func readEdgesJSON(path string) ([]*basetypes.Edge, error) {
 	}
 	return edges, nil
 }
-
 func bucketEdgesByFullKey(edges []*basetypes.Edge) map[basetypes.EdgeKey][]*basetypes.Edge {
 	out := make(map[basetypes.EdgeKey][]*basetypes.Edge, len(edges))
 	for _, e := range edges {
@@ -151,14 +135,12 @@ func bucketEdgesByFullKey(edges []*basetypes.Edge) map[basetypes.EdgeKey][]*base
 	}
 	return out
 }
-
 type edgeLooseKey struct {
 	From     string
 	Kind     basetypes.EdgeKind
 	FilePath string
 	Line     int
 }
-
 func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdate, keptAdded, keptRemoved []*basetypes.Edge) {
 	removedByLoose := make(map[edgeLooseKey][]*basetypes.Edge, len(removed))
 	for _, e := range removed {
@@ -168,10 +150,8 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		lk := edgeLooseKey{From: trailingSym(e.From), Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
 		removedByLoose[lk] = append(removedByLoose[lk], e)
 	}
-
 	usedRemoved := map[*basetypes.Edge]bool{}
 	usedAdded := map[*basetypes.Edge]bool{}
-
 	for _, a := range added {
 		if a == nil {
 			continue
@@ -181,7 +161,6 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		if len(cands) == 0 {
 			continue
 		}
-
 		wantName := trailingSym(a.To)
 		bestIdx := -1
 		bestScore := -1
@@ -208,12 +187,10 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		if b == nil || usedRemoved[b] || a.To == b.To {
 			continue
 		}
-
 		usedRemoved[b] = true
 		usedAdded[a] = true
 		updated = append(updated, EdgeJSONUpdate{Before: b, After: a})
 	}
-
 	for _, a := range added {
 		if a == nil || usedAdded[a] {
 			continue
@@ -226,7 +203,6 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		}
 		keptRemoved = append(keptRemoved, r)
 	}
-
 	sort.Slice(updated, func(i, j int) bool {
 		a, b := updated[i].After, updated[j].After
 		if a.From != b.From {
@@ -245,7 +221,6 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 	})
 	return updated, keptAdded, keptRemoved
 }
-
 func edgeUpgradeScore(beforeTo, afterTo, wantName string) int {
 	if beforeTo == afterTo {
 		return 0
@@ -262,7 +237,6 @@ func edgeUpgradeScore(beforeTo, afterTo, wantName string) int {
 	}
 	return 0
 }
-
 func targetTypeOrPackageName(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	if tn.TypeName != "" {
@@ -273,7 +247,6 @@ func targetTypeOrPackageName(id string) string {
 	}
 	return ""
 }
-
 func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
@@ -281,7 +254,6 @@ func isStubTarget(to string) bool {
 	tn := basetypes.ParseToNode(to)
 	return tn.IsResolved && tn.Ecosys != ""
 }
-
 func trailingSym(id string) string {
 	// Unified format: extract Name via ParseUnifiedNodeID
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
@@ -301,7 +273,6 @@ func trailingSym(id string) string {
 	}
 	return trailingName(id)
 }
-
 func trailingName(id string) string {
 	if i := strings.LastIndex(id, "::"); i >= 0 {
 		id = id[i+2:]

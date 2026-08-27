@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "implementation", "handler", "value", "sink"} {
@@ -40,7 +37,6 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 		basetypes.RelationAccess,
 		basetypes.RelationDataFlow,
 	}
-
 	t.Run("forward", func(t *testing.T) {
 		result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 			Starts: []string{"source"}, Targets: []string{"sink"},
@@ -62,7 +58,6 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 		assertMixedPath(t, result, wantNodes, wantFamilies, edges)
 	})
 }
-
 func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /unsafe", Meta: map[string]any{
@@ -74,7 +69,6 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	calls := mixedEdge("handler", "sink", basetypes.EdgeCalls, "handler.go", 18)
 	graph.AddEdgeContext(context.Background(), provides)
 	graph.AddEdgeContext(context.Background(), calls)
-
 	result := mustQueryContext(t, mustQueryEngine(t, graph), context.Background(), QueryRequest{
 		Starts: []string{"route"}, Direction: DirectionForward,
 		Policy: Policy{
@@ -83,7 +77,6 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 			MaxDepth:        4,
 		},
 	})
-
 	require.Len(t, result.Paths, 1)
 	path := result.Paths[0]
 	require.Equal(t, []string{"route", "handler", "sink"}, path.Nodes)
@@ -93,7 +86,6 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[0].Family)
 	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[1].Family)
 }
-
 func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
@@ -107,7 +99,6 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
-
 	result := mustQueryContext(t, newContextQueryEngine(graph, mustDispatchProjector(t, graph)), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{
@@ -116,14 +107,12 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 			MaxDepth:        4,
 		},
 	})
-
 	require.Len(t, result.Paths, 1)
 	path := result.Paths[0]
 	require.Equal(t, []string{"source", "ifaceRun", "implRun", "sink"}, path.Nodes)
 	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeImplements, path.RelationContexts[1].ProjectionSource)
 }
-
 func TestMixedAccessAndDataFlowFamilies(t *testing.T) {
 	graph := newQueryGraph()
 	for _, id := range []string{"source", "field", "argument", "sink"} {
@@ -132,7 +121,6 @@ func TestMixedAccessAndDataFlowFamilies(t *testing.T) {
 	addQueryEdge(graph, "source", "field", basetypes.EdgeWrites)
 	addQueryEdge(graph, "field", "argument", basetypes.EdgeValueFlow)
 	addQueryEdge(graph, "argument", "sink", basetypes.EdgeArgOf)
-
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{
@@ -141,19 +129,16 @@ func TestMixedAccessAndDataFlowFamilies(t *testing.T) {
 			MaxPaths:        4,
 		},
 	})
-
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"source", "field", "argument", "sink"}, result.Paths[0].Nodes)
 	require.Equal(t, []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationDataFlow, basetypes.RelationDataFlow}, relationFamilies(result.Paths[0]))
 }
-
 func mixedEdge(from, to string, kind basetypes.EdgeKind, file string, line int) *basetypes.Edge {
 	return &basetypes.Edge{
 		From: from, To: to, Kind: kind, SourceFile: file, Line: line,
 		Origin: basetypes.OriginASTResolved,
 	}
 }
-
 func assertMixedPath(t *testing.T, result QueryResult, nodes []string, families []basetypes.RelationFamily, edges []*basetypes.Edge) {
 	t.Helper()
 	require.Len(t, result.Paths, 1)
@@ -165,7 +150,6 @@ func assertMixedPath(t *testing.T, result QueryResult, nodes []string, families 
 		require.Same(t, edge, path.Edges[index])
 	}
 }
-
 func relationFamilies(path Path) []basetypes.RelationFamily {
 	result := make([]basetypes.RelationFamily, 0, len(path.RelationContexts))
 	for _, context := range path.RelationContexts {

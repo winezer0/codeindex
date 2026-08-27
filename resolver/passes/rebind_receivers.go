@@ -1,14 +1,11 @@
 package passes
-
 import (
 	"context"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a
 // placeholder <methodfile>::TypeName ID, rebinding them to the canonical type node.
 // Returns the number of rebound edges.
@@ -38,7 +35,6 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.ContextGraphWrit
 	if len(typesIdx) == 0 {
 		return 0, nil
 	}
-
 	var memberOf []*basetypes.Edge
 	ids := make(map[string]struct{})
 	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeMemberOf)
@@ -65,7 +61,6 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.ContextGraphWrit
 	if err != nil {
 		return 0, err
 	}
-
 	var batch []graph_store.EdgeReindex
 	for _, e := range memberOf {
 		method := nodes[e.From]

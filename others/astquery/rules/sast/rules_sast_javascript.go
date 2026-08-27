@@ -1,10 +1,8 @@
 package sast
-
 // JavaScript / TypeScript SAST rules. Patterns are written once and
 // shipped to both grammars (the JS tree-sitter grammar covers the
 // subset shared with TS; the TS grammar handles the type-suffixed
 // constructs separately). Each rule's Pat carries both keys.
-
 func registerJSEvalFunction(registry *Registry) {
 	pat := `((call_expression function: (identifier) @fn) @match (#match? @fn "^(eval)$"))
             ((new_expression constructor: (identifier) @fn) @match (#eq? @fn "Function"))`
@@ -18,7 +16,6 @@ func registerJSEvalFunction(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerJSDangerousSinks(registry *Registry) {
 	pat := `((assignment_expression
               left: (member_expression property: (property_identifier) @prop)) @match
@@ -33,7 +30,6 @@ func registerJSDangerousSinks(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerJSDocumentWrite(registry *Registry) {
 	pat := `((call_expression
               function: (member_expression object: (identifier) @obj property: (property_identifier) @prop)) @match
@@ -47,7 +43,6 @@ func registerJSDocumentWrite(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 3. React dangerouslySetInnerHTML
 func registerJSReactDangerouslySetHTML(registry *Registry) {
 	registerSAST(registry, ruleSpec{
@@ -65,7 +60,6 @@ func registerJSReactDangerouslySetHTML(registry *Registry) {
 		},
 	})
 }
-
 // 4. child_process.exec / execSync / spawn shell:true
 func registerJSChildProcessExec(registry *Registry) {
 	pat := `((call_expression
@@ -81,7 +75,6 @@ func registerJSChildProcessExec(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerJSRequireWithVariable(registry *Registry) {
 	pat := `((call_expression function: (identifier) @fn
               arguments: (arguments (identifier) @arg)) @match
@@ -95,7 +88,6 @@ func registerJSRequireWithVariable(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerJSCookieFlags(registry *Registry) {
 	pat := `((object (pair key: (property_identifier) @key value: (false))) @match
             (#match? @key "^(secure|httpOnly|httpolnly)$"))`
@@ -108,7 +100,6 @@ func registerJSCookieFlags(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 7. CORS allow-all + credentials true
 func registerJSCORSWildcard(registry *Registry) {
 	pat := `((call_expression
@@ -124,7 +115,6 @@ func registerJSCORSWildcard(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 8. postMessage with target="*"
 func registerJSPostMessageWildcard(registry *Registry) {
 	pat := `((call_expression
@@ -140,7 +130,6 @@ func registerJSPostMessageWildcard(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 9. crypto.createHash('md5'|'sha1')
 func registerJSWeakCryptoSubtle(registry *Registry) {
 	pat := `((call_expression
@@ -156,7 +145,6 @@ func registerJSWeakCryptoSubtle(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 10. Math.random for tokens / IDs
 func registerJSMathRandomForToken(registry *Registry) {
 	pat := `((call_expression
@@ -171,7 +159,6 @@ func registerJSMathRandomForToken(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 11. NODE_TLS_REJECT_UNAUTHORIZED=0
 func registerJSNoTLSReject(registry *Registry) {
 	pat := `((property_identifier) @match (#eq? @match "NODE_TLS_REJECT_UNAUTHORIZED"))
@@ -185,7 +172,6 @@ func registerJSNoTLSReject(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerJSTargetBlankNoopener(registry *Registry) {
 	pat := `((jsx_attribute (property_identifier) @attr (string) @val) @match
             (#eq? @attr "target") (#match? @val "[\"']_blank[\"']"))`
@@ -200,7 +186,6 @@ func registerJSTargetBlankNoopener(registry *Registry) {
 		Pat: map[string]string{"javascript": pat, "tsx": pat},
 	})
 }
-
 func registerJSLocationAssignUserInput(registry *Registry) {
 	pat := `((assignment_expression
               left: (member_expression object: (identifier) @loc property: (property_identifier) @prop)) @match
@@ -219,7 +204,6 @@ func registerJSLocationAssignUserInput(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 // 12. JWT alg=none / verify:false
 func registerJSJWTNone(registry *Registry) {
 	pat := `((object (pair key: (property_identifier) @key value: (string) @val)) @match

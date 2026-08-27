@@ -1,16 +1,12 @@
 // Package sast contains built-in static application security rules.
 package sast
-
 import (
 	"fmt"
-
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
-
 type Detector = detector.Detector
 type Registry = detector.Registry
 type ruleSpec = detector.RuleSpec
-
 const (
 	CategorySAST        = detector.CategorySAST
 	CategoryHygiene     = detector.CategoryHygiene
@@ -18,7 +14,6 @@ const (
 	CategoryPerformance = detector.CategoryPerformance
 	CategoryReview      = detector.CategoryReview
 )
-
 // UnsafePatternDetectors lists legacy rules exposed by unsafe-pattern analysis.
 var UnsafePatternDetectors = []string{
 	"panic-in-library",
@@ -29,13 +24,11 @@ var UnsafePatternDetectors = []string{
 	"unsafe-python-assert",
 	"unsafe-js-throw",
 }
-
 // Register adds all built-in SAST rules to registry.
 func Register(registry *detector.Registry) error {
 	if registry == nil {
 		return fmt.Errorf("rules/sast: nil registry")
 	}
-
 	registerLegacyRules(registry)
 	registerGoRules(registry)
 	registerJavaRules(registry)
@@ -46,7 +39,6 @@ func Register(registry *detector.Registry) error {
 	registerRustRules(registry)
 	return nil
 }
-
 // registerLegacyRules registers rules shared by multiple languages.
 func registerLegacyRules(registry *Registry) {
 	registry.MustRegister(detectorErrorNotWrapped())
@@ -66,7 +58,6 @@ func registerLegacyRules(registry *Registry) {
 	registry.MustRegister(detectorPythonAssert())
 	registry.MustRegister(detectorJSThrowInProd())
 }
-
 // registerGoRules registers Go-specific SAST rules.
 func registerGoRules(registry *Registry) {
 	registerGoCommandExecution(registry)
@@ -85,7 +76,6 @@ func registerGoRules(registry *Registry) {
 	registerGoEnvGetenvSensitive(registry)
 	registerGoExpvarPublishAuditHook(registry)
 }
-
 // registerJavaRules registers Java-specific SAST rules.
 func registerJavaRules(registry *Registry) {
 	registerJavaCommandExecution(registry)
@@ -100,7 +90,6 @@ func registerJavaRules(registry *Registry) {
 	registerJavaTrustAllCerts(registry)
 	registerJavaSecretLiteralAnnotation(registry)
 }
-
 // registerJavaScriptRules registers JavaScript and TypeScript SAST rules.
 func registerJavaScriptRules(registry *Registry) {
 	registerJSEvalFunction(registry)
@@ -119,7 +108,6 @@ func registerJavaScriptRules(registry *Registry) {
 	registerJSTargetBlankNoopener(registry)
 	registerJSLocationAssignUserInput(registry)
 }
-
 // registerPHPRules registers PHP-specific SAST rules.
 func registerPHPRules(registry *Registry) {
 	registerPHPEval(registry)
@@ -133,7 +121,6 @@ func registerPHPRules(registry *Registry) {
 	registerPHPMySQLDeprecated(registry)
 	registerPHPCURLNoVerify(registry)
 }
-
 // registerPythonRules registers Python SAST rules.
 func registerPythonRules(registry *Registry) {
 	registerPythonInjection(registry)
@@ -177,7 +164,6 @@ func registerPythonRules(registry *Registry) {
 	registerPythonSubprocessNoShellAudit(registry)
 	registerPythonNumpyRandomSeed(registry)
 }
-
 // registerRubyRules registers Ruby-specific SAST rules.
 func registerRubyRules(registry *Registry) {
 	registerRubyEval(registry)
@@ -191,7 +177,6 @@ func registerRubyRules(registry *Registry) {
 	registerRubyOpenURIRedirect(registry)
 	registerRubyExecBacktick(registry)
 }
-
 // registerRustRules registers Rust-specific SAST rules.
 func registerRustRules(registry *Registry) {
 	registerRustCommandShell(registry)
@@ -202,7 +187,6 @@ func registerRustRules(registry *Registry) {
 	registerRustEnvFromUser(registry)
 	registerRustStdRandForCrypto(registry)
 }
-
 // registerSAST registers rule specifications in the supplied registry.
 func registerSAST(registry *Registry, items ...ruleSpec) {
 	for _, item := range items {

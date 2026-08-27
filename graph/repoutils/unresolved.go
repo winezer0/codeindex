@@ -1,13 +1,10 @@
 // Package repoutils provides utility functions for repository prefix handling,
 // including unresolved target identification and repo prefix extraction.
 package repoutils
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ParseUnresolvedTarget parses a canonical unresolved ID with an optional repository prefix.
 func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
 	canonical := id
@@ -23,13 +20,11 @@ func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
 	}
 	return basetypes.ParseUnifiedNodeID(canonical), true
 }
-
 // IsUnresolvedTarget reports whether the given node ID is a canonical unresolved placeholder.
 func IsUnresolvedTarget(id string) bool {
 	_, ok := ParseUnresolvedTarget(id)
 	return ok
 }
-
 // UnresolvedName extracts the original symbol name from an unresolved target ID.
 // Unified-format IDs are parsed via ParseUnifiedNodeID and converted to a downstream
 // routing string.
@@ -39,15 +34,12 @@ func UnresolvedName(id string) string {
 	}
 	return ""
 }
-
 // effectiveUnresolvedName converts a unified-format unresolved target ID into a downstream routing string.
 func effectiveUnresolvedName(tn basetypes.ToNode) string {
-
 	// Field access: return the field name directly
 	if tn.NodeKind == basetypes.KindField {
 		return tn.Name
 	}
-
 	// Method call
 	if tn.NodeKind == basetypes.KindMethod {
 		name := tn.Method
@@ -63,7 +55,6 @@ func effectiveUnresolvedName(tn basetypes.ToNode) string {
 		}
 		return "*." + name
 	}
-
 	// Function call with external package qualifier
 	if tn.NodeKind == basetypes.KindFunction && tn.PkgName != "" {
 		if tn.Name != "" {
@@ -71,12 +62,10 @@ func effectiveUnresolvedName(tn basetypes.ToNode) string {
 		}
 		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
-
 	// Import reference
 	if tn.NodeKind == basetypes.KindImport && tn.PkgName != "" {
 		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
-
 	// Default: use the symbol name
 	if tn.Name != "" {
 		return tn.Name

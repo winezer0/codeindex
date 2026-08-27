@@ -1,13 +1,10 @@
 package testdata_indexer_test
-
 import (
 	"strings"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type forbiddenEdgeCase struct {
 	name       string
 	dir        string
@@ -17,7 +14,6 @@ type forbiddenEdgeCase struct {
 	targetName string
 	targetType string
 }
-
 // TestIndexer_KnownWrongEdgesDoNotRegress verifies that historically incorrect edges do not regress.
 func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 	cases := []forbiddenEdgeCase{
@@ -26,7 +22,6 @@ func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 		{name: "kotlin runtime avoids local parent", dir: "kotlin", sourceFile: "common/VulnParent.kt", line: 5, kind: basetypes.EdgeCalls, targetName: "exec", targetType: "VulnParent"},
 		{name: "php new receiver avoids sibling impl", dir: "php", sourceFile: "FuncCall.php", line: 11, kind: basetypes.EdgeCalls, targetName: "run", targetType: "InterfaceImpl"},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath(tc.dir))
@@ -34,7 +29,6 @@ func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 		})
 	}
 }
-
 // TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates ??????????????????
 func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
 	cases := []struct {
@@ -51,7 +45,6 @@ func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
 		{name: "php interface impl implements runner", dir: "php", sourceFile: "cmd_exec/InterfaceImpl.php", line: 6, kind: basetypes.EdgeImplements, targetName: "VulnRunner"},
 		{name: "python interface impl extends child", dir: "python", sourceFile: "cmd_exec/interface_impl.py", line: 3, kind: basetypes.EdgeExtends, targetName: "VulnChild"},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath(tc.dir))
@@ -61,7 +54,6 @@ func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
 		})
 	}
 }
-
 func hasForbiddenTarget(edges []*basetypes.Edge, tc forbiddenEdgeCase) bool {
 	for _, edge := range edges {
 		if !sameEdgeLocation(edge, tc.sourceFile, tc.line) || edge.Kind != tc.kind {
@@ -74,7 +66,6 @@ func hasForbiddenTarget(edges []*basetypes.Edge, tc forbiddenEdgeCase) bool {
 	}
 	return false
 }
-
 func countRelationTargets(edges []*basetypes.Edge, sourceFile string, line int, kind basetypes.EdgeKind, targetName string) (resolved, unresolved int) {
 	for _, edge := range edges {
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != kind {
@@ -92,7 +83,6 @@ func countRelationTargets(edges []*basetypes.Edge, sourceFile string, line int, 
 	}
 	return resolved, unresolved
 }
-
 func dumpEdgesAt(edges []*basetypes.Edge, sourceFile string, line int, kind basetypes.EdgeKind) string {
 	var out []string
 	for _, edge := range edges {

@@ -1,14 +1,10 @@
 package entrypoints
-
 import (
 	"bytes"
 	"path"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 type aspNetDetector struct{}
-
 var aspNetContentHints = [][]byte{
 	[]byte("WebApplication"),
 	[]byte("CreateBuilder"),
@@ -18,11 +14,9 @@ var aspNetContentHints = [][]byte{
 	[]byte("IApplicationBuilder"),
 	[]byte("UseRouting"),
 }
-
 func (aspNetDetector) Supports(lang string) bool {
 	return supportsLang(lang, "csharp")
 }
-
 func (aspNetDetector) Detect(input Input) int {
 	switch path.Base(input.RelPath) {
 	case "Program.cs", "Startup.cs":
@@ -32,7 +26,6 @@ func (aspNetDetector) Detect(input Input) int {
 	if len(input.Src) > 0 && !hasASPNetContentHint(input.Src) {
 		return 0
 	}
-
 	count := 0
 	for _, n := range input.Result.Nodes {
 		switch {
@@ -48,7 +41,6 @@ func (aspNetDetector) Detect(input Input) int {
 	}
 	return count
 }
-
 func hasASPNetContentHint(src []byte) bool {
 	for _, hint := range aspNetContentHints {
 		if bytes.Contains(src, hint) {
@@ -57,7 +49,6 @@ func hasASPNetContentHint(src []byte) bool {
 	}
 	return false
 }
-
 func isASPNetHostFunction(n *basetypes.Node) bool {
 	return n != nil && isFnOrMethod(n.Kind) &&
 		(n.Name == "Main" || n.Name == "ConfigureServices" || n.Name == "Configure")

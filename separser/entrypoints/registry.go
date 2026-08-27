@@ -5,15 +5,12 @@
 // pages, ASP.NET hosts, Spring controllers). Without marking them, dead-code
 // analysis would falsely flag this code as unreachable.
 package entrypoints
-
 import (
 	"path"
 	"strings"
 	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Input represents the data needed for single-file entry point detection.
 // Parameter RelPath is the repository-relative path, Lang is the language name, Src is optional source code content;
 // The return value is written by the specific Detector into the node Meta and entry edges in Result.
@@ -23,24 +20,20 @@ type Input struct {
 	Src     []byte
 	Result  *basetypes.ExtractionResult
 }
-
 // Detector defines a registrable framework entry point detector.
 // Supports checks if the language is supported, Detect returns the number of newly marked entry points.
 type Detector interface {
 	Supports(lang string) bool
 	Detect(input Input) int
 }
-
 // Meta tags written to node Meta maps.
 const (
 	MetaEntryKinds = "entry_points"
 )
-
 var (
 	registryMu sync.RWMutex
 	registry   = defaultDetectors()
 )
-
 // Register registers an entry point detector.
 // Parameter d is the detector implementation; nil detectors are ignored.
 func Register(d Detector) {
@@ -51,7 +44,6 @@ func Register(d Detector) {
 	defer registryMu.Unlock()
 	registry = append(registry, d)
 }
-
 // Detect runs single-file entry point detection using optional source code.
 // Parameter relPath is the repository-relative path, lang is the language name, src is the file source code, result is the extraction result to be supplemented;
 // The return value is the number of newly marked entry points.
@@ -65,7 +57,6 @@ func Detect(relPath, lang string, src []byte, result *basetypes.ExtractionResult
 		Src:     src,
 		Result:  result,
 	}
-
 	total := 0
 	for _, detector := range registeredDetectors() {
 		if detector.Supports(input.Lang) {
@@ -74,13 +65,11 @@ func Detect(relPath, lang string, src []byte, result *basetypes.ExtractionResult
 	}
 	return total
 }
-
 // IsEntryPoint determines whether a node has been marked as a framework entry point.
 // Parameter n is the node to check; the return value indicates whether entry_points is non-empty.
 func IsEntryPoint(n *basetypes.Node) bool {
 	return EntryPointKind(n) != ""
 }
-
 // EntryPointKind returns the primary entry point type of a node.
 // Parameter n is the node to check; returns the first element of entry_points, empty value means it is not an entry point.
 func EntryPointKind(n *basetypes.Node) string {
@@ -90,7 +79,6 @@ func EntryPointKind(n *basetypes.Node) string {
 	}
 	return kinds[0]
 }
-
 // EntryPointKinds returns all entry point types of a node.
 // Parameter n is the node to check; the return value is ordered by write sequence.
 func EntryPointKinds(n *basetypes.Node) []string {
@@ -99,7 +87,6 @@ func EntryPointKinds(n *basetypes.Node) []string {
 	}
 	return metaKinds(n.Meta[MetaEntryKinds])
 }
-
 func defaultDetectors() []Detector {
 	return []Detector{
 		alembicDetector{},
@@ -108,7 +95,6 @@ func defaultDetectors() []Detector {
 		javaDetector{},
 	}
 }
-
 func registeredDetectors() []Detector {
 	registryMu.RLock()
 	defer registryMu.RUnlock()
@@ -116,7 +102,6 @@ func registeredDetectors() []Detector {
 	copy(out, registry)
 	return out
 }
-
 func normalizePath(relPath string) string {
 	return path.Clean(strings.ReplaceAll(relPath, "\\", "/"))
 }

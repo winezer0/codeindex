@@ -1,20 +1,16 @@
 package crossrepo
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type CrossRepoResolver struct {
 	g           graph_store.ContextGraphWriter
 	workspaceFn func(repoPrefix string) string
 }
-
 // crossRepoRun owns all indexes and caches for one ResolveAll invocation.
 // Keeping this state out of CrossRepoResolver makes concurrent runs independent.
 type crossRepoRun struct {
@@ -23,23 +19,19 @@ type crossRepoRun struct {
 	depIdx *depModuleIndex
 	cache  *scopeCache
 }
-
 type crossRepoInputs struct {
 	dirIdx *dirIndex
 	depIdx *depModuleIndex
 	edges  []*basetypes.Edge
 }
-
 // NewCrossRepoResolver creates a resolver whose operations receive their
 // cancellation context explicitly through ResolveAll.
 func NewCrossRepoResolver(g graph_store.ContextGraphWriter) *CrossRepoResolver {
 	return &CrossRepoResolver{g: g}
 }
-
 func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) string) {
 	cr.workspaceFn = fn
 }
-
 func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 	if ctx == nil {
 		return 0, graph_store.ErrNilContext
@@ -83,7 +75,6 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 	}
 	return count, nil
 }
-
 func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter) (crossRepoInputs, error) {
 	var inputs crossRepoInputs
 	build := func(reader graph_store.ContextReader) error {
@@ -104,7 +95,6 @@ func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter)
 	}
 	return inputs, build(g)
 }
-
 func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (bool, error) {
 	importPath, ok := parseImportTarget(e.To)
 	if !ok {
@@ -197,7 +187,6 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	}
 	return false, nil
 }
-
 func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo, origin string) error {
 	e.Origin = origin
 	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
@@ -209,11 +198,9 @@ func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newT
 	}
 	return nil
 }
-
 func isResolved(to string) bool {
 	return !isCanonicalUnresolvedTarget(to)
 }
-
 func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -227,7 +214,6 @@ func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID stri
 	}
 	return n.RepoPrefix, nil
 }
-
 // callerRepoIdentity returns the repository boundary used by cross-repository matching.
 func callerRepoIdentity(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
@@ -239,7 +225,6 @@ func callerRepoIdentity(ctx context.Context, g graph_store.ContextReader, nodeID
 	}
 	return n.PkgName, nil
 }
-
 // crossRepositoryCandidates removes candidates owned by the caller repository.
 func crossRepositoryCandidates(candidates []*basetypes.Node, callerRepo string) []*basetypes.Node {
 	if callerRepo == "" {
@@ -260,7 +245,6 @@ func crossRepositoryCandidates(candidates []*basetypes.Node, callerRepo string) 
 	}
 	return result
 }
-
 func extractCrossRepoName(nodeID string) string {
 	if target, ok := repoutils.ParseUnresolvedTarget(nodeID); ok {
 		return toNodeSymbolName(target)
@@ -274,7 +258,6 @@ func extractCrossRepoName(nodeID string) string {
 	}
 	return ""
 }
-
 func callerWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID string, wsFn func(string) string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -291,7 +274,6 @@ func callerWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID st
 	}
 	return "", nil
 }
-
 func sameWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID, wsID string) (bool, error) {
 	if wsID == "" {
 		return true, nil

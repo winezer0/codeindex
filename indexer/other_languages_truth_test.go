@@ -1,11 +1,8 @@
 package indexer_test
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestOtherLanguagesCrossFileTruth verifies representative cross-file exact targets for other supported languages.
 func TestOtherLanguagesCrossFileTruth(t *testing.T) {
 	if testing.Short() {
@@ -295,7 +292,6 @@ def main():
 			},
 		},
 	}
-
 	runTruthCases(t, cases, map[string]int{
 		basetypes.LanguageC:          2,
 		basetypes.LanguageCpp:        2,

@@ -1,5 +1,4 @@
 package searchcode
-
 var equivalentTerms = map[string][]string{
 	"auth":           {"authentication", "authorize", "login", "signin", "认证", "鉴权"},
 	"authentication": {"auth", "authorize", "login", "signin", "认证", "鉴权"},

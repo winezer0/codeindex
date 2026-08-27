@@ -1,15 +1,12 @@
 package importlink
-
 import (
 	"context"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
@@ -52,7 +49,6 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWrite
 	}
 	return resolved, nil
 }
-
 func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
@@ -89,7 +85,6 @@ func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (i
 	}
 	return resolved, nil
 }
-
 func ResolveWorkspaceImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
@@ -126,7 +121,6 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.ContextGraphWrit
 	}
 	return resolved, nil
 }
-
 func ResolveProjectInternalImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *pkgindex.PackageIndex) (int, error) {
 	if g == nil || idx == nil {
 		return 0, nil
@@ -170,7 +164,6 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.ContextGra
 	}
 	return resolved, nil
 }
-
 func ResolveGoModuleImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil

@@ -1,7 +1,5 @@
 package importconfig
-
 import "testing"
-
 func TestBuildMappings(t *testing.T) {
 	tests := []struct {
 		name    string

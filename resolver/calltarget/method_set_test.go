@@ -1,15 +1,12 @@
 package calltarget
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestResolveMethodCall_UsesPromotedMethodSetWithoutInheritance(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -32,13 +29,11 @@ func TestResolveMethodCall_UsesPromotedMethodSetWithoutInheritance(t *testing.T)
 		},
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, embedded, run}, []*basetypes.Edge{compose, call}))
-
 	require.Equal(t, 1, mustResolveAll(t, New(store)))
 	resolved := findEdge(store, caller.ID, run.ID, basetypes.EdgeCalls)
 	require.NotNil(t, resolved)
 	require.NotContains(t, typeParentNames(mustBuildResolverContext(t, ctx, store), "Wrapper"), "Embedded")
 }
-
 func TestResolveMethodCall_DoesNotPromoteOrdinaryComposition(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -54,12 +49,10 @@ func TestResolveMethodCall_DoesNotPromoteOrdinaryComposition(t *testing.T) {
 	}
 	compose := &basetypes.Edge{From: wrapper.ID, To: address.ID, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Line: 3}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, address, touch}, []*basetypes.Edge{compose, call}))
-
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, touch.ID, basetypes.EdgeCalls))
 	require.Empty(t, typeParentNames(mustBuildResolverContext(t, ctx, store), "Wrapper"))
 }
-
 func TestResolveMethodCall_NestedPromotionAndDirectMethodShadowing(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -82,11 +75,9 @@ func TestResolveMethodCall_NestedPromotionAndDirectMethodShadowing(t *testing.T)
 		makeCall(12), makeCall(13),
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, embedded, base, baseRun}, edges))
-
 	require.Equal(t, 2, mustResolveAll(t, New(store)))
 	require.NotNil(t, findEdge(store, caller.ID, baseRun.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_DirectMethodShadowsPromotedMethod(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -103,12 +94,10 @@ func TestResolveMethodCall_DirectMethodShadowsPromotedMethod(t *testing.T) {
 	}
 	compose := &basetypes.Edge{From: wrapper.ID, To: embedded.ID, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Line: 3, Meta: embeddedCompositionMetaForTest(false)}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, embedded, wrapperRun, embeddedRun}, []*basetypes.Edge{compose, call}))
-
 	require.Equal(t, 1, mustResolveAll(t, New(store)))
 	require.NotNil(t, findEdge(store, caller.ID, wrapperRun.ID, basetypes.EdgeCalls))
 	require.Nil(t, findEdge(store, caller.ID, embeddedRun.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_DoesNotGuessBetweenSameDepthPromotedMethods(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -128,12 +117,10 @@ func TestResolveMethodCall_DoesNotGuessBetweenSameDepthPromotedMethods(t *testin
 		return &basetypes.Edge{From: wrapper.ID, To: to, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Line: line, Meta: embeddedCompositionMetaForTest(false)}
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, left, right, leftRun, rightRun}, []*basetypes.Edge{compose(left.ID, 3), compose(right.ID, 4), call}))
-
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, leftRun.ID, basetypes.EdgeCalls))
 	require.Nil(t, findEdge(store, caller.ID, rightRun.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_IsolatesMethodSetsByScopeAndPackage(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -164,12 +151,10 @@ func TestResolveMethodCall_IsolatesMethodSetsByScopeAndPackage(t *testing.T) {
 	}
 	call.From = caller.ID
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper1, embedded1, run1, wrapper2, embedded2, run2}, []*basetypes.Edge{compose(wrapper1.ID, embedded1.ID, 3), compose(wrapper2.ID, embedded2.ID, 4), call}))
-
 	require.Equal(t, 1, mustResolveAll(t, New(store)))
 	require.NotNil(t, findEdge(store, caller.ID, run1.ID, basetypes.EdgeCalls))
 	require.Nil(t, findEdge(store, caller.ID, run2.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_DeduplicatesSameCallsiteAfterPromotion(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -186,7 +171,6 @@ func TestResolveMethodCall_DeduplicatesSameCallsiteAfterPromotion(t *testing.T) 
 	second := makeCall(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo, PkgName: "demo"}.ToNodeID())
 	second.Vias = []string{"resolver.call"}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, embedded, run}, []*basetypes.Edge{compose, first, second}))
-
 	mustResolveAll(t, New(store))
 	calls := graph_testutil.OutEdges(t, ctx, store, caller.ID)
 	var resolved int
@@ -199,7 +183,6 @@ func TestResolveMethodCall_DeduplicatesSameCallsiteAfterPromotion(t *testing.T) 
 	resolvedEdge := findEdge(store, caller.ID, run.ID, basetypes.EdgeCalls)
 	require.ElementsMatch(t, []string{"parser.call", "resolver.call"}, resolvedEdge.Vias)
 }
-
 func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -222,11 +205,9 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, targetFile, remoteClient, remoteMethod}, []*basetypes.Edge{imports, compose, call}))
-
 	mustResolveAll(t, New(store))
 	require.NotNil(t, findEdge(store, caller.ID, remoteMethod.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -249,11 +230,9 @@ func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, wrongClient, wrongMethod}, []*basetypes.Edge{imports, compose, call}))
-
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, wrongMethod.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -270,11 +249,9 @@ func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t 
 		Kind: basetypes.EdgeComposes, SourceFile: "main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, localMethod}, []*basetypes.Edge{compose, call}))
-
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, localMethod.ID, basetypes.EdgeCalls))
 }
-
 func TestResolveComposition_AnnotatesUnresolvedTarget(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -288,12 +265,10 @@ func TestResolveComposition_AnnotatesUnresolvedTarget(t *testing.T) {
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{wrapper}, []*basetypes.Edge{compose}))
 	mustResolveAll(t, New(store))
-
 	resolvedCompose := findEdge(store, wrapper.ID, compose.To, basetypes.EdgeComposes)
 	require.NotNil(t, resolvedCompose)
 	require.Equal(t, basetypes.ResolverReasonCompositionTargetUnresolved, resolvedCompose.Meta[basetypes.MetaResolverReason])
 }
-
 func TestResolveMethodCall_RespectsEmbeddedPointerMethodSets(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -321,14 +296,12 @@ func TestResolveMethodCall_RespectsEmbeddedPointerMethodSets(t *testing.T) {
 			}
 			compose := &basetypes.Edge{From: wrapper.ID, To: base.ID, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Meta: embeddedCompositionMetaForTest(tt.embeddedPointer)}
 			require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, base, method}, []*basetypes.Edge{compose, call}))
-
 			mustResolveAll(t, New(store))
 			resolved := findEdge(store, caller.ID, method.ID, basetypes.EdgeCalls) != nil
 			require.Equal(t, tt.wantResolved, resolved)
 		})
 	}
 }
-
 func embeddedCompositionMetaForTest(pointer bool) map[string]any {
 	return map[string]any{
 		basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded,
@@ -336,7 +309,6 @@ func embeddedCompositionMetaForTest(pointer bool) map[string]any {
 		basetypes.MetaEmbeddedPointer: pointer,
 	}
 }
-
 func typeParentNames(ctx *ResolverContext, child string) []string {
 	parents := ctx.typeParents[child]
 	result := make([]string, 0, len(parents))

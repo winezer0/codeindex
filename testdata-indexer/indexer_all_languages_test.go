@@ -1,5 +1,4 @@
 package testdata_indexer_test
-
 import (
 	"context"
 	"encoding/json"
@@ -10,16 +9,13 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
-
 type langTestCase struct {
 	Name              string
 	Dir               string
@@ -27,9 +23,7 @@ type langTestCase struct {
 	Supported         bool
 	UnsupportedReason string
 }
-
 const unsupportedExtractorDeferredReason = "extractor support is deferred by the language support policy"
-
 type phaseTimings struct {
 	RegisterAll  time.Duration
 	TestdataScan time.Duration
@@ -38,7 +32,6 @@ type phaseTimings struct {
 	Finalize     time.Duration
 	Total        time.Duration
 }
-
 func allLangTestCases() []langTestCase {
 	return []langTestCase{
 		{Name: "c", Dir: "c", Supported: true},
@@ -58,7 +51,6 @@ func allLangTestCases() []langTestCase {
 		{Name: "ts", Dir: "ts", Supported: true},
 	}
 }
-
 // TestUnsupportedLanguagePolicy 验证长期延期语言集合及原因保持稳定，入参为测试上下文，返回值为空。
 func TestUnsupportedLanguagePolicy(t *testing.T) {
 	var names []string
@@ -71,7 +63,6 @@ func TestUnsupportedLanguagePolicy(t *testing.T) {
 	}
 	require.Equal(t, []string{"dart", "groovy", "ruby", "scala"}, names)
 }
-
 func indexerRun(t *testing.T, absRoot string) (
 	allEdges []*basetypes.Edge,
 	allNodes []*basetypes.Node,
@@ -80,22 +71,18 @@ func indexerRun(t *testing.T, absRoot string) (
 	timings phaseTimings,
 ) {
 	t.Helper()
-
 	totalStart := time.Now()
 	g := graph_memory.New()
 	logger, logs := newObservedLogger()
 	cfg := newTestdataIndexerConfig()
-
 	registerStart := time.Now()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	timings.RegisterAll = time.Since(registerStart)
-
 	scanStart := time.Now()
 	scannedFiles, err := scanVisibleFiles(absRoot)
 	require.NoError(t, err)
 	timings.TestdataScan = time.Since(scanStart)
-
 	indexerStart := time.Now()
 	idx, err := indexer.New(g, reg, cfg, logger)
 	require.NoError(t, err)
@@ -105,18 +92,15 @@ func indexerRun(t *testing.T, absRoot string) (
 		_ = idx.Close()
 		timings.Finalize += time.Since(closeStart)
 	}()
-
 	indexStart := time.Now()
 	res, err := idx.IndexCtx(t.Context(), absRoot)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	timings.IndexCtx = time.Since(indexStart)
-
 	finalizeStart := time.Now()
 	requireSemanticEnrichmentNotCompleted(t, logs)
 	timings.Finalize += time.Since(finalizeStart)
 	timings.Total = time.Since(totalStart)
-
 	t.Logf("phase=register_all elapsed=%s", timings.RegisterAll)
 	t.Logf("phase=testdata_scan elapsed=%s files=%d", timings.TestdataScan, len(scannedFiles))
 	t.Logf("phase=indexer_new elapsed=%s", timings.IndexerNew)
@@ -126,10 +110,8 @@ func indexerRun(t *testing.T, absRoot string) (
 	}
 	t.Logf("phase=finalize elapsed=%s", timings.Finalize)
 	t.Logf("phase=total elapsed=%s", timings.Total)
-
 	return graph_testutil.AllEdges(t, context.Background(), idx.Graph()), graph_testutil.AllNodes(t, context.Background(), idx.Graph()), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
 }
-
 func scanVisibleFiles(absRoot string) ([]string, error) {
 	files := make([]string, 0, 32)
 	err := filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
@@ -148,7 +130,6 @@ func scanVisibleFiles(absRoot string) ([]string, error) {
 	sort.Strings(files)
 	return files, nil
 }
-
 func classifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
 	out := make(map[string][]*basetypes.Edge)
 	for _, e := range edges {
@@ -157,14 +138,12 @@ func classifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
 	}
 	return out
 }
-
 func edgeTargetResolved(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
 	}
 	return !strings.HasPrefix(e.To, basetypes.UnresolvedNodePrefix)
 }
-
 func TestEdgeTargetResolved(t *testing.T) {
 	unresolvedID := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
@@ -179,7 +158,6 @@ func TestEdgeTargetResolved(t *testing.T) {
 		StartCol:   1,
 		IsResolved: true,
 	}.ToNodeID()
-
 	cases := []struct {
 		name string
 		edge *basetypes.Edge
@@ -189,7 +167,6 @@ func TestEdgeTargetResolved(t *testing.T) {
 		{name: "canonical unresolved target", edge: &basetypes.Edge{To: unresolvedID}, want: false},
 		{name: "canonical resolved target", edge: &basetypes.Edge{To: resolvedID}, want: true},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := edgeTargetResolved(tc.edge); got != tc.want {
@@ -198,7 +175,6 @@ func TestEdgeTargetResolved(t *testing.T) {
 		})
 	}
 }
-
 type edgeRecord struct {
 	From       string         `json:"from"`
 	Kind       string         `json:"kind"`
@@ -210,7 +186,6 @@ type edgeRecord struct {
 	Confidence float64        `json:"confidence"`
 	Meta       map[string]any `json:"meta,omitempty"`
 }
-
 type nodeRecord struct {
 	ID       string         `json:"id"`
 	Kind     string         `json:"kind"`
@@ -218,14 +193,12 @@ type nodeRecord struct {
 	Name     string         `json:"name,omitempty"`
 	Meta     map[string]any `json:"meta,omitempty"`
 }
-
 type kindStat struct {
 	Kind       string `json:"kind"`
 	Total      int    `json:"total"`
 	Resolved   int    `json:"resolved"`
 	Unresolved int    `json:"unresolved"`
 }
-
 type indexResult struct {
 	Language          string       `json:"language"`
 	Supported         bool         `json:"supported"`
@@ -241,7 +214,6 @@ type indexResult struct {
 	EdgeDetails       []edgeRecord `json:"edgeDetails,omitempty"`
 	NodeDetails       []nodeRecord `json:"nodeDetails,omitempty"`
 }
-
 func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
 	out := make([]edgeRecord, 0, len(edges))
 	for _, e := range edges {
@@ -262,7 +234,6 @@ func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
 	}
 	return out
 }
-
 func nodesToRecords(nodes []*basetypes.Node) []nodeRecord {
 	out := make([]nodeRecord, 0, len(nodes))
 	for _, n := range nodes {
@@ -279,7 +250,6 @@ func nodesToRecords(nodes []*basetypes.Node) []nodeRecord {
 	}
 	return out
 }
-
 func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
 	byKind := classifyEdges(edges)
 	kinds := make([]string, 0, len(byKind))
@@ -287,7 +257,6 @@ func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
 		kinds = append(kinds, k)
 	}
 	sort.Strings(kinds)
-
 	stats := make([]kindStat, 0, len(kinds))
 	for _, kind := range kinds {
 		es := byKind[kind]
@@ -306,43 +275,35 @@ func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
 	}
 	return stats
 }
-
 func assertLanguageSupportStatus(t *testing.T, tc langTestCase, absRoot string, fileCount, nodeCount, edgeCount int) {
 	t.Helper()
 	visibleFiles, err := scanVisibleFiles(absRoot)
 	require.NoError(t, err)
 	require.NotEmpty(t, visibleFiles, "testdata directory should contain files")
-
 	if !tc.Supported {
 		require.Zero(t, fileCount, "unsupported language must not be counted as indexed files")
 		require.Zero(t, nodeCount, "unsupported language must not report covered nodes")
 		require.Zero(t, edgeCount, "unsupported language must not report covered edges")
 		return
 	}
-
 	require.Greater(t, fileCount, 0, "supported language must index files")
 	require.Greater(t, nodeCount, 0, "supported language must emit nodes")
 	require.Greater(t, edgeCount, 0, "supported language must emit edges")
 }
-
 func TestIndexer_AllLanguages(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping all-language indexer fixture in short mode")
 	}
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
-
 	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
-
 	for _, tc := range allLangTestCases() {
 		t.Run(tc.Name, func(t *testing.T) {
 			langStart := time.Now()
 			absRoot := easyFixturePath(tc.Dir)
 			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings := indexerRun(t, absRoot)
-
 			assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)
-
 			result := indexResult{
 				Language:          tc.Name,
 				Supported:         tc.Supported,
@@ -358,16 +319,13 @@ func TestIndexer_AllLanguages(t *testing.T) {
 				EdgeDetails:       edgesToRecords(edges),
 				NodeDetails:       nodesToRecords(nodes),
 			}
-
 			raw, err := json.MarshalIndent(result, "", "  ")
 			require.NoError(t, err)
-
 			writeStart := time.Now()
 			outPath := filepath.Join(outDir, fmt.Sprintf("testdata-%s-indexer-result.json", tc.Name))
 			require.NoError(t, os.WriteFile(outPath, raw, 0o644))
 			writeElapsed := time.Since(writeStart)
 			langElapsed := time.Since(langStart)
-
 			t.Logf("phase=report_write elapsed=%s path=%s", writeElapsed, outPath)
 			t.Logf("language=%s total_elapsed=%s files=%d nodes=%d edges=%d failed=%d skipped=%d register_all=%s testdata_scan=%s indexer_new=%s index_ctx=%s finalize=%s", tc.Name, langElapsed, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings.RegisterAll, timings.TestdataScan, timings.IndexerNew, timings.IndexCtx, timings.Finalize)
 		})

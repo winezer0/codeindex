@@ -1,5 +1,4 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
@@ -7,13 +6,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // ExpandIncrementalDependentsContext returns source files that have exact
 // parser import dependencies on the supplied files, including transitive
 // dependents. It intentionally does not use basename or similarity matching.
@@ -115,7 +112,6 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 	sort.Strings(result)
 	return result, nil
 }
-
 // incrementalCandidateDependents maps a changed target file to source files
 // whose unresolved edges retain that target as structured candidate evidence.
 // Candidate evidence is a real dependency: deleting or changing the target
@@ -180,7 +176,6 @@ func incrementalCandidateDependents(ctx context.Context, reader graph_store.Cont
 	}
 	return result, nil
 }
-
 func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReader) ([]graph_store.ImportBinding, error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
@@ -212,11 +207,9 @@ func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReade
 	}
 	return result, nil
 }
-
 type incrementalPackageKey struct {
 	scopeID, projectID, language, packageName string
 }
-
 func incrementalPackageDependents(ctx context.Context, reader graph_store.ContextReader, paths []string, query graph_store.NodeQuery) (map[string][]string, error) {
 	nodes, err := incrementalPackageNodes(ctx, reader, query)
 	if err != nil {
@@ -259,14 +252,12 @@ func incrementalPackageDependents(ctx context.Context, reader graph_store.Contex
 	}
 	return result, nil
 }
-
 func incrementalPackageNodes(ctx context.Context, reader graph_store.ContextReader, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
 	if queryReader, ok := reader.(graph_store.ContextNodeQueryReader); ok {
 		return queryReader.QueryNodesContext(ctx, query)
 	}
 	return graph_store.ReadAllNodesStrict(ctx, reader)
 }
-
 func incrementalScopes(ctx context.Context, idx *Indexer) ([]scope.CodeScope, error) {
 	if registry, ok := idx.graph.(graph_store.ScopeRegistry); ok {
 		values, err := registry.ListScopesContext(ctx, scope.ScopeFilter{
@@ -302,7 +293,6 @@ func incrementalScopes(ctx context.Context, idx *Indexer) ([]scope.CodeScope, er
 	}
 	return values, nil
 }
-
 func (idx *Indexer) bindingTargetsFile(absRoot string, binding graph_store.ImportBinding, target string) bool {
 	importPath := strings.TrimSpace(binding.ImportPath)
 	if importPath == "" {

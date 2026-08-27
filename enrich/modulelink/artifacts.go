@@ -1,14 +1,11 @@
 // Package modulelink converts pre-module context into graph artifacts.
 package modulelink
-
 import (
 	"path/filepath"
-
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // BuildGraphArtifacts converts dependency manifests into module nodes and dependency edges.
 func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
 	if len(specs) == 0 {
@@ -30,7 +27,6 @@ func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.N
 	}
 	return nodes, edges
 }
-
 func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node {
 	meta := map[string]any{
 		basetypes.MetaEcosystem: spec.Ecosystem,
@@ -52,7 +48,6 @@ func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node 
 		Meta:     meta,
 	}
 }
-
 func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       basetypes.ToNode{NodeKind: basetypes.KindFile, Name: filepath.Base(filePath), FilePath: filePath, IsResolved: true}.ToNodeID(),
@@ -63,7 +58,6 @@ func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.E
 		Origin:     basetypes.OriginASTResolved,
 	}
 }
-
 // BuildWorkspaceArtifacts converts workspace context into workspace nodes and member edges.
 func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) (*basetypes.Node, []*basetypes.Edge) {
 	if m == nil || len(members) == 0 {
@@ -90,7 +84,6 @@ func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace
 	}
 	return root, edges
 }
-
 func workspaceMemberEdge(rootID string, m *workspace.WorkspaceManifest, member workspace.WorkspaceMember) *basetypes.Edge {
 	memberPath := filepath.ToSlash(member.ManifestPath)
 	return &basetypes.Edge{
@@ -105,16 +98,13 @@ func workspaceMemberEdge(rootID string, m *workspace.WorkspaceManifest, member w
 		},
 	}
 }
-
 func workspaceMemberNodeID(path string) string {
 	return basetypes.ToNode{NodeKind: basetypes.KindFile, Name: filepath.Base(path), FilePath: path, IsResolved: true}.ToNodeID()
 }
-
 func workspaceMemberNode(path string) *basetypes.Node {
 	path = filepath.ToSlash(path)
 	return &basetypes.Node{ID: workspaceMemberNodeID(path), Kind: basetypes.KindFile, Name: filepath.Base(path), FilePath: path}
 }
-
 func manifestLanguage(manifestPath string) string {
 	switch filepath.Base(manifestPath) {
 	case "package.json":

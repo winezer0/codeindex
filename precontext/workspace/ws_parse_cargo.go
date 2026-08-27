@@ -1,7 +1,5 @@
 package workspace
-
 import "github.com/pelletier/go-toml/v2"
-
 // ParseCargoWorkspace parses a Cargo.toml file and extracts the member and
 // exclude rules under the [workspace] table. A Cargo file may be a pure
 // workspace root, a regular package, or both; this method only reads

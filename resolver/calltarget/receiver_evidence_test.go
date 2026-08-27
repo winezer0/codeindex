@@ -1,11 +1,8 @@
 package calltarget
-
 import (
 	"testing"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestReceiverEvidenceSourcePrefersCanonicalValue(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
 		basetypes.MetaReceiverEvidence:   basetypes.ReceiverEvidenceNone,
@@ -15,7 +12,6 @@ func TestReceiverEvidenceSourcePrefersCanonicalValue(t *testing.T) {
 		t.Fatalf("canonical evidence = %q, want none", got)
 	}
 }
-
 func TestReceiverEvidenceNoneDisablesConstraint(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
 		basetypes.MetaReceiverType:     "Client",
@@ -25,7 +21,6 @@ func TestReceiverEvidenceNoneDisablesConstraint(t *testing.T) {
 		t.Fatalf("constraint mode = %d, want inactive", got)
 	}
 }
-
 func TestReceiverEvidenceMissingDefaultsToNone(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReceiverType: "Client"}}
 	if got := receiverEvidenceSource(edge); got != basetypes.ReceiverEvidenceNone {
@@ -35,7 +30,6 @@ func TestReceiverEvidenceMissingDefaultsToNone(t *testing.T) {
 		t.Fatalf("missing evidence mode = %d, want inactive", got)
 	}
 }
-
 func TestReceiverEvidenceCrossFileInterfaceDisablesConstraint(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, PkgName: "demo"}
 	iface := &basetypes.Node{ID: "runner", Kind: basetypes.KindInterface, Name: "Runner", PkgName: "demo"}

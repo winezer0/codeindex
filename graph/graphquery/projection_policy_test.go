@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	graph := graph_memory.New()
 	route := &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: "http"}}
@@ -19,7 +16,6 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls})
-
 	without := mustQueryEngine(t, graph)
 	result, err := without.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
@@ -36,7 +32,6 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 		t.Fatalf("route-enabled result = %+v, error = %v", result, err)
 	}
 }
-
 func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T) {
 	for _, route := range []*basetypes.Node{
 		{ID: "route", Kind: basetypes.KindEvent, Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute}},
@@ -55,7 +50,6 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 		}
 	}
 }
-
 // TestRouteProjectionDeduplicatesRepeatedProvides verifies dynamic edges are not duplicated.
 func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 	edges := []*basetypes.Edge{
@@ -67,7 +61,6 @@ func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 		t.Fatalf("projected edges = %#v", projected)
 	}
 }
-
 // TestDerivedProjectorDeduplicatesLogicalEdges keeps one edge per projection identity.
 func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
 	ctx := context.Background()
@@ -98,7 +91,6 @@ func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-
 	projector := newContextDerivedProjector(graph)
 	projected, err := projector.OutgoingContext(ctx, "fn", Policy{})
 	if err != nil {
@@ -117,7 +109,6 @@ func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
 		}
 	}
 }
-
 // TestRouteProjectionDoesNotPersistReverseEdges verifies query projection leaves graph facts unchanged.
 func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
 	ctx := context.Background()
@@ -141,7 +132,6 @@ func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
 		}
 	}
 }
-
 func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T) {
 	graph := graph_memory.New()
 	ifaceType := &basetypes.Node{ID: "iface-type", Kind: basetypes.KindType, Name: "Iface"}
@@ -154,7 +144,6 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
-
 	engine := mustQueryEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"iface-method"}, Targets: []string{"impl-method"}, Direction: DirectionBidirectional,
@@ -163,7 +152,6 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeDispatchesTo {
 		t.Fatalf("dispatch result = %+v, error = %v", result, err)
 	}
-
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
@@ -180,7 +168,6 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 		t.Fatalf("speculative-enabled result = %+v, error = %v", result, err)
 	}
 }
-
 func TestCallFlowProfileEnablesDispatchProjection(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{
@@ -203,7 +190,6 @@ func TestCallFlowProfileEnablesDispatchProjection(t *testing.T) {
 		t.Fatalf("call-flow result = %+v, error = %v", result, err)
 	}
 }
-
 func TestDataFlowProfileNormalizesReadDirection(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"reader", "value"} {
@@ -223,7 +209,6 @@ func TestDataFlowProfileNormalizesReadDirection(t *testing.T) {
 		t.Fatalf("normalized read edge = %+v", edge)
 	}
 }
-
 func TestDerivedRelationProjector(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{
@@ -257,7 +242,6 @@ func TestDerivedRelationProjector(t *testing.T) {
 		}
 	}
 }
-
 func TestDerivedRelationProjectionRequiresPreciseTargets(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{
@@ -283,7 +267,6 @@ func TestDerivedRelationProjectionRequiresPreciseTargets(t *testing.T) {
 		}
 	}
 }
-
 func TestEventAndContractProfilesNormalizeReverseFacts(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"listener", "topic", "handler", "route"} {
@@ -310,7 +293,6 @@ func TestEventAndContractProfilesNormalizeReverseFacts(t *testing.T) {
 		}
 	}
 }
-
 func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "method", Kind: basetypes.KindMethod})
@@ -329,7 +311,6 @@ func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 		t.Fatalf("analysis revision = %#v, want current contract at projection %d", projector.AnalysisRevision(), want)
 	}
 }
-
 func TestDispatchProjectionLeavesFanoutToTraversal(t *testing.T) {
 	projector := &DispatchProjector{forward: map[string][]string{"iface": {"impl-a", "impl-b"}}}
 	edges, err := projector.OutgoingContext(context.Background(), "iface", Policy{IncludeDispatch: true, MaxFanout: 1})

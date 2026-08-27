@@ -1,12 +1,9 @@
 package calltarget
-
 import (
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
 		"builtin":   {ID: "builtin", Kind: basetypes.KindMethod, Meta: map[string]any{basetypes.MetaBuiltin: true}},
@@ -19,7 +16,6 @@ func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {
 		require.NotEqual(t, basetypes.OriginTextMatched, edge.Origin)
 	}
 }
-
 func TestUpgradeWeakOriginPromotesConcreteInheritedCall(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, TypeName: "Child", ScopeID: "scope", Language: basetypes.LanguageCpp}
 	child := &basetypes.Node{ID: "child", Kind: basetypes.KindType, Name: "Child", ScopeID: "scope"}
@@ -41,7 +37,6 @@ func TestUpgradeWeakOriginPromotesConcreteInheritedCall(t *testing.T) {
 	require.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 	require.Equal(t, target.ID, edge.To)
 }
-
 func TestUpgradeWeakOriginPromotesArgOfFromStrongCallsite(t *testing.T) {
 	ctx := &ResolverContext{edges: []*basetypes.Edge{
 		{Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10, Origin: basetypes.OriginASTResolved},

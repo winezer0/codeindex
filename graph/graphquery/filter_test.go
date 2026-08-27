@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestFilterEdgesDefaultIncludesEveryOrigin(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -17,7 +14,6 @@ func TestFilterEdgesDefaultIncludesEveryOrigin(t *testing.T) {
 	}
 	assert.Equal(t, edges, FilterEdges(edges, FilterOptions{}))
 }
-
 func TestFilterEdgesOnlyPrecise(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved},
@@ -28,7 +24,6 @@ func TestFilterEdgesOnlyPrecise(t *testing.T) {
 		States: []ResolutionState{StateResolved}, Origins: []string{basetypes.OriginLSPResolved, basetypes.OriginASTResolved},
 	}}))
 }
-
 func TestFilterEdgesOriginAllowlist(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -38,7 +33,6 @@ func TestFilterEdgesOriginAllowlist(t *testing.T) {
 	assert.Equal(t, []*basetypes.Edge{edges[1]}, FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginTextMatched}}}))
 	assert.Equal(t, []*basetypes.Edge{edges[0]}, FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}}}))
 }
-
 func TestOutEdgesUsesReader(t *testing.T) {
 	store := graph_memory.New()
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
@@ -48,7 +42,6 @@ func TestOutEdgesUsesReader(t *testing.T) {
 	assert.Len(t, got, 1)
 	assert.Equal(t, "b", got[0].To)
 }
-
 func TestFilterEdgesSupportsKindAndFamilyUnion(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -58,7 +51,6 @@ func TestFilterEdgesSupportsKindAndFamilyUnion(t *testing.T) {
 	got := FilterEdges(edges, FilterOptions{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess}})
 	assert.Equal(t, edges[:2], got)
 }
-
 func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T) {
 	opts := FilterOptions{AllowedFamilies: []basetypes.RelationFamily{"typo"}}
 	diagnostics := ValidateOptions(opts)
@@ -66,7 +58,6 @@ func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T
 	assert.Equal(t, DiagnosticUnknownFamily, diagnostics[0].Code)
 	assert.Empty(t, FilterEdges([]*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}, opts))
 }
-
 func TestValidateOptionsReportsUnknownConfidenceSelectors(t *testing.T) {
 	diagnostics := ValidateOptions(FilterOptions{Confidence: ConfidenceFilter{
 		Origins: []string{basetypes.OriginASTResolved, "unsupported", "unsupported"},
@@ -77,13 +68,11 @@ func TestValidateOptionsReportsUnknownConfidenceSelectors(t *testing.T) {
 		{Code: DiagnosticUnknownState, Message: `resolution state "invalid" is not supported`, Count: 1},
 	}, diagnostics)
 }
-
 func TestEvaluateUsesOriginAllowlist(t *testing.T) {
 	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred}
 	assert.True(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTInferred}}}).Allowed)
 	assert.False(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}}}).Allowed)
 }
-
 func TestResolutionStateOfModuleUnresolvedTargetPreservesCandidateMeaning(t *testing.T) {
 	withoutCandidates := &basetypes.Edge{
 		From: "source", To: basetypes.ToNode{
@@ -92,7 +81,6 @@ func TestResolutionStateOfModuleUnresolvedTargetPreservesCandidateMeaning(t *tes
 		}.ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
 	}
 	assert.Equal(t, StateUnresolved, ResolutionStateOf(withoutCandidates))
-
 	withCandidates := &basetypes.Edge{
 		From: "source", To: withoutCandidates.To, Kind: basetypes.EdgeDependsOnModule,
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"NODE::candidate"}},

@@ -1,15 +1,12 @@
 package graph_sqlite
-
 import (
 	"context"
 	"database/sql"
 	"fmt"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/scope"
 )
-
 func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -31,12 +28,10 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	s.scopedMode.Store(true)
 	return nil
 }
-
 type scopeSQLExecutor interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
-
 func registerScopeContextWithExecutor(ctx context.Context, exec scopeSQLExecutor, value scope.CodeScope) error {
 	var existingID string
 	err := exec.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repo_prefix=? AND project_id=?`, value.WorkspaceID, value.RepoPrefix, value.ProjectID).Scan(&existingID)
@@ -58,7 +53,6 @@ func registerScopeContextWithExecutor(ctx context.Context, exec scopeSQLExecutor
 	_, err = exec.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
 	return err
 }
-
 func (s *Store) GetScopeContext(ctx context.Context, scopeID string) (scope.CodeScope, bool, error) {
 	if err := contextErr(ctx); err != nil {
 		return scope.CodeScope{}, false, err
@@ -73,11 +67,9 @@ func (s *Store) GetScopeContext(ctx context.Context, scopeID string) (scope.Code
 	}
 	return value, true, contextErr(ctx)
 }
-
 func (s *Store) requireRegisteredScope(scopeID string) (scope.CodeScope, error) {
 	return s.requireRegisteredScopeContext(context.Background(), scopeID)
 }
-
 func (s *Store) requireRegisteredScopeContext(ctx context.Context, scopeID string) (scope.CodeScope, error) {
 	if err := contextErr(ctx); err != nil {
 		return scope.CodeScope{}, err
@@ -95,7 +87,6 @@ func (s *Store) requireRegisteredScopeContext(ctx context.Context, scopeID strin
 	}
 	return value, nil
 }
-
 func (s *Store) ListScopesContext(ctx context.Context, filter scope.ScopeFilter) ([]scope.CodeScope, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err

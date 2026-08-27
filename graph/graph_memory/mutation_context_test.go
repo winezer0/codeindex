@@ -1,18 +1,13 @@
 package graph_memory
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 var _ graph_store.MutationWriter = (*Graph)(nil)
-
 func TestMutationWriterHonorsCancellation(t *testing.T) {
 	g := New()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -24,7 +19,6 @@ func TestMutationWriterHonorsCancellation(t *testing.T) {
 		t.Fatalf("cancelled mutation inserted %d nodes", got)
 	}
 }
-
 func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	g := New()
 	err := g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
@@ -32,7 +26,6 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
-
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects every edge mutation boundary.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 	ctx := context.Background()
@@ -74,7 +67,6 @@ func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 		})
 	}
 }
-
 func TestContextReaderPropagatesCancellation(t *testing.T) {
 	g := New()
 	ctx, cancel := context.WithCancel(context.Background())

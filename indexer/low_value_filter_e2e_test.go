@@ -1,14 +1,11 @@
 package indexer
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type lowValueFilterFixture struct {
 	name         string
 	path         string
@@ -19,7 +16,6 @@ type lowValueFilterFixture struct {
 	symbol       string
 	businessName string
 }
-
 // TestLowValueCallFilterRealLanguageFixtures verifies parser-to-resolver behavior for every embedded rule.
 func TestLowValueCallFilterRealLanguageFixtures(t *testing.T) {
 	if testing.Short() {
@@ -103,7 +99,6 @@ fn main() { println!("noise"); rs_business(); }
 `, language: basetypes.LanguageRust, packageName: "std", symbol: "println", businessName: "rs_business",
 		},
 	}
-
 	for _, fixture := range fixtures {
 		fixture := fixture
 		t.Run(fixture.name, func(t *testing.T) {
@@ -113,7 +108,6 @@ fn main() { println!("noise"); rs_business(); }
 				writeFileT(t, dir, "go.mod", "module "+fixture.goModule+"\ngo 1.21\n")
 			}
 			writeFileT(t, dir, fixture.path, fixture.source)
-
 			idx := newTestIndexer(t)
 			idx.Phase0PreScan(dir)
 			require.NotNil(t, idx.prectx)
@@ -124,7 +118,6 @@ fn main() { println!("noise"); rs_business(); }
 			if count := countLowValueCalls(beforeEdges, fixture); count == 0 {
 				t.Fatalf("fixture did not produce the expected parser target; edges=%v", edgeTargetSummaries(beforeEdges))
 			}
-
 			_, err = idx.Phase3ResolveGraphReport(ctx)
 			require.NoError(t, err)
 			afterEdges := graph_testutil.AllEdges(t, ctx, idx.graph)
@@ -135,7 +128,6 @@ fn main() { println!("noise"); rs_business(); }
 		})
 	}
 }
-
 func edgeTargetSummaries(edges []*basetypes.Edge) []string {
 	out := make([]string, 0, len(edges))
 	for _, edge := range edges {
@@ -146,7 +138,6 @@ func edgeTargetSummaries(edges []*basetypes.Edge) []string {
 	}
 	return out
 }
-
 func countLowValueCalls(edges []*basetypes.Edge, fixture lowValueFilterFixture) int {
 	count := 0
 	for _, edge := range edges {
@@ -164,7 +155,6 @@ func countLowValueCalls(edges []*basetypes.Edge, fixture lowValueFilterFixture) 
 	}
 	return count
 }
-
 func countCallsByName(edges []*basetypes.Edge, name string) int {
 	count := 0
 	for _, edge := range edges {

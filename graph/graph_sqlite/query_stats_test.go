@@ -1,14 +1,11 @@
 package graph_sqlite
-
 import (
 	"context"
 	"fmt"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // BenchmarkStatsQueryContext measures aggregate statistics without materializing nodes.
 func BenchmarkStatsQueryContext(b *testing.B) {
 	store, err := Open(":memory:")

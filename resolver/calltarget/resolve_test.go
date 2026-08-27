@@ -1,21 +1,17 @@
 package calltarget
-
 import (
 	"context"
 	"errors"
 	"sync"
 	"testing"
 	"time"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func mustResolveAll(t *testing.T, r *Resolver) int {
 	t.Helper()
 	result, err := r.ResolveAllResult(context.Background())
@@ -24,7 +20,6 @@ func mustResolveAll(t *testing.T, r *Resolver) int {
 	}
 	return result.Resolved
 }
-
 func mustBuildResolverContext(t *testing.T, ctx context.Context, g graph_store.Store) *ResolverContext {
 	t.Helper()
 	got, err := buildResolverContext(ctx, g)
@@ -33,14 +28,12 @@ func mustBuildResolverContext(t *testing.T, ctx context.Context, g graph_store.S
 	}
 	return got
 }
-
 func TestResolveAllRejectsNilContext(t *testing.T) {
 	_, err := New(graph_memory.New()).ResolveAllResult(nil)
 	if !errors.Is(err, graph_store.ErrNilContext) {
 		t.Fatalf("ResolveAll(nil) error = %v, want ErrNilContext", err)
 	}
 }
-
 // TestResolveAllResultSerializesSharedResolverRuns verifies invocation-local metrics on one Resolver instance.
 func TestResolveAllResultSerializesSharedResolverRuns(t *testing.T) {
 	r := New(graph_memory.New())
@@ -64,7 +57,6 @@ func TestResolveAllResultSerializesSharedResolverRuns(t *testing.T) {
 		}
 	}
 }
-
 // TestResolutionMetricsSummarizeCandidateCost verifies outcome and bounded metadata accounting.
 func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 	edges := []*basetypes.Edge{
@@ -83,7 +75,6 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 		t.Fatalf("unexpected evidence metrics: %#v", metrics)
 	}
 }
-
 // TestResolutionMetricsClassifyLatePassCandidates verifies dynamic and cross-repository reporting.
 func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 	dynamic := &basetypes.Edge{
@@ -111,7 +102,6 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 		t.Fatalf("cross-repository metrics = %#v", metrics)
 	}
 }
-
 // TestNewResolutionRequestCarriesProviderConstraints verifies the runtime hand-off is complete.
 func TestNewResolutionRequestCarriesProviderConstraints(t *testing.T) {
 	caller := &basetypes.Node{
@@ -157,7 +147,6 @@ func TestNewResolutionRequestCarriesProviderConstraints(t *testing.T) {
 		t.Fatalf("imported symbol = %#v, ok = %v", imported, ok)
 	}
 }
-
 func TestResolveAllDoesNotFilterFileBackedBuiltinCandidate(t *testing.T) {
 	ctx := context.Background()
 	g := newTestStore()
@@ -187,7 +176,6 @@ func TestResolveAllDoesNotFilterFileBackedBuiltinCandidate(t *testing.T) {
 		t.Fatalf("local builtin candidate edge was removed: %#v", edges)
 	}
 }
-
 func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *basetypes.Edge) bool {
 	t.Helper()
 	got, err := r.resolveEdge(ctx, edge)
@@ -196,13 +184,11 @@ func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *base
 	}
 	return got
 }
-
 func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, FilePath: filePath, PkgName: pkg,
 	}
 }
-
 // canonicalScopedNode initializes the persisted identity after scope fields are populated.
 func canonicalScopedNode(node *basetypes.Node) *basetypes.Node {
 	if node != nil {
@@ -210,26 +196,21 @@ func canonicalScopedNode(node *basetypes.Node) *basetypes.Node {
 	}
 	return node
 }
-
 func makeEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: kind}
 }
-
 func receiverTypeMeta(typeName string) map[string]any {
 	return map[string]any{
 		basetypes.MetaReceiverType:     typeName,
 		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped,
 	}
 }
-
 func unresolvedTestID(name string) string {
 	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
 }
-
 func newTestStore() *graph_memory.Graph {
 	return graph_memory.New()
 }
-
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
 		if e != nil && e.To == to && e.Kind == kind {
@@ -238,7 +219,6 @@ func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKin
 	}
 	return nil
 }
-
 func findCallEdge(store *graph_memory.Graph, from string) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
 		if e != nil && e.Kind == basetypes.EdgeCalls {
@@ -247,7 +227,6 @@ func findCallEdge(store *graph_memory.Graph, from string) *basetypes.Edge {
 	}
 	return nil
 }
-
 func TestResolveByName_SamePackage(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -260,14 +239,11 @@ func TestResolveByName_SamePackage(t *testing.T) {
 			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
-
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-
 	resolved := findCallEdge(store, "fn_caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("same-package name match must remain an unresolved candidate")
@@ -276,7 +252,6 @@ func TestResolveByName_SamePackage(t *testing.T) {
 		t.Fatal("same-package candidate evidence missing")
 	}
 }
-
 func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 	store := newTestStore()
 	route := makeNode("route-contract", basetypes.KindContract, "http::GET::/users", "routes.go", "")
@@ -291,7 +266,6 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
-
 // TestResolveByName_ExactResolutionClearsParserMeta verifies that exact resolution clears stale parser markers.
 func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	store := newTestStore()
@@ -310,7 +284,6 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		},
 		[]*basetypes.Edge{edge},
 	)
-
 	if count := mustResolveAll(t, New(store)); count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
@@ -322,7 +295,6 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		t.Fatalf("candidate edge lost resolver reason: %v", resolved.Meta)
 	}
 }
-
 // TestClearResolvedParserMeta_PreservesWeakReason verifies that low-confidence resolution reasons are not cleared.
 func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	edge := &basetypes.Edge{
@@ -331,14 +303,11 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		},
 	}
-
 	clearResolvedParserMeta(edge)
-
 	if edge.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
 		t.Fatalf("weak resolver reason was removed: %v", edge.Meta)
 	}
 }
-
 // TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge verifies that final convergence overwrites edges resolved by other phases.
 func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	store := newTestStore()
@@ -358,7 +327,6 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		},
 		[]*basetypes.Edge{edge},
 	)
-
 	if count := mustResolveAll(t, New(store)); count != 0 {
 		t.Fatalf("expected no rewrites, got %d", count)
 	}
@@ -367,7 +335,6 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		t.Fatalf("already resolved edge retained resolver reason: %v", resolved.Meta)
 	}
 }
-
 // TestResolveByName_AmbiguousFallbackRecordsCandidates verifies that ambiguous fallback records candidate metadata.
 func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	store := newTestStore()
@@ -381,12 +348,10 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-
 	resolved := findCallEdge(store, "fn_caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("fallback must remain unresolved")
@@ -405,7 +370,6 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 		t.Fatalf("resolver reason = %v", resolved.Meta[basetypes.MetaResolverReason])
 	}
 }
-
 func TestResolveByName_ImportReachable(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -420,11 +384,9 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "pkg_b", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
 		},
 	)
-
 	importlink.ResolveFileImports(context.Background(), store)
 	r := New(store)
 	mustResolveAll(t, r)
-
 	resolved := findCallEdge(store, "fn_caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("reachable-path match must remain unresolved")
@@ -433,7 +395,6 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 		t.Fatal("reachable candidate evidence missing")
 	}
 }
-
 func TestResolveAll_BatchReindex(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -445,7 +406,6 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 			makeEdge("fn_caller", unresolvedTestID("Run"), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -455,7 +415,6 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 		t.Fatal("unresolved candidate evidence not persisted")
 	}
 }
-
 func TestResolveImport_DirectoryMatch(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -467,14 +426,11 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", IsResolved: false}.ToNodeID(), basetypes.EdgeImports),
 		},
 	)
-
 	importlink.ResolveFileImports(context.Background(), store)
-
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("import should resolve to directory-matched file node")
 	}
 }
-
 func TestLayeredConfidence(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -487,10 +443,8 @@ func TestLayeredConfidence(t *testing.T) {
 			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Do", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	mustResolveAll(t, r)
-
 	resolved := findCallEdge(store, "fn_caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("same-package match must remain unresolved")
@@ -499,7 +453,6 @@ func TestLayeredConfidence(t *testing.T) {
 		t.Fatal("same-package candidate evidence missing")
 	}
 }
-
 func TestResolveContext_IndexBuilt(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -512,7 +465,6 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 			makeEdge("n1", unresolvedTestID("Beta"), basetypes.EdgeCalls),
 		},
 	)
-
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	if len(ctx.nodesByName["Alpha"]) != 2 {
 		t.Errorf("expected 2 Alpha nodes, got %d", len(ctx.nodesByName["Alpha"]))
@@ -524,7 +476,6 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 		t.Errorf("expected 3 nodes in nodeByID, got %d", len(ctx.nodeByID))
 	}
 }
-
 func TestResolveByName_NoCandidate(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -535,14 +486,12 @@ func TestResolveByName_NoCandidate(t *testing.T) {
 			makeEdge("fn_caller", unresolvedTestID("NonExistent"), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 0 {
 		t.Fatalf("expected 0 resolutions for non-existent target, got %d", count)
 	}
 }
-
 func TestResolveAll_MultipleEdges(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -556,7 +505,6 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 			makeEdge("fn_caller", unresolvedTestID("B"), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 2 {
@@ -566,7 +514,6 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 		t.Fatal("first call must remain unresolved")
 	}
 }
-
 func TestResolveByName_GlobalFallback(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -578,10 +525,8 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 			makeEdge("fn_caller", unresolvedTestID("DoThing"), basetypes.EdgeCalls),
 		},
 	)
-
 	r := New(store)
 	mustResolveAll(t, r)
-
 	resolved := findCallEdge(store, "fn_caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("global fallback must remain unresolved")
@@ -590,7 +535,6 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 		t.Errorf("global fallback should retain text-matched origin, got %q", resolved.Origin)
 	}
 }
-
 func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -602,15 +546,12 @@ func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", PkgName: "vendor/github.com/gin-gonic/gin"}.ToNodeID(), Kind: basetypes.EdgeImports},
 		},
 	)
-
 	importlink.ResolveFileImports(context.Background(), store)
-
 	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
 	if resolved == nil {
 		t.Fatal("canonical import target should resolve to directory-matched file node")
 	}
 }
-
 func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -630,14 +571,11 @@ func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 			},
 		},
 	)
-
 	importlink.ResolveFileImports(context.Background(), store)
-
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("resolved canonical import ToNode should still resolve to the file node")
 	}
 }
-
 func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -653,7 +591,6 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 			),
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -663,7 +600,6 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 		t.Fatal("method-only name match must remain unresolved")
 	}
 }
-
 func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -687,7 +623,6 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 			},
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -697,7 +632,6 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 		t.Fatal("explicit-import resolved target should rewrite to workspace method")
 	}
 }
-
 func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 	store := newTestStore()
 	toNode := basetypes.ToNode{
@@ -725,7 +659,6 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 			},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 0 {
 		t.Fatalf("expected 0 rewrites, got %d", count)
@@ -737,7 +670,6 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 		t.Fatal("stdlib receiver call must not rewrite to local same-name method")
 	}
 }
-
 func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	store := newTestStore()
 	one := basetypes.ExactArity(1)
@@ -757,7 +689,6 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 			},
 		},
 	)
-
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
@@ -767,7 +698,6 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 		t.Fatal("arity-filtered candidate must remain unresolved")
 	}
 }
-
 func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 	store := newTestStore()
 	zero := basetypes.ExactArity(0)
@@ -787,14 +717,12 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 			},
 		},
 	)
-
 	r := New(store)
 	mustResolveAll(t, r)
 	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
 		t.Fatal("zero-arg candidate must remain unresolved")
 	}
 }
-
 func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 	store := newTestStore()
 	from := basetypes.ToNode{
@@ -812,7 +740,6 @@ func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 			{From: from, To: "local_runner", Kind: basetypes.EdgeValueFlow, SourceFile: "cmd_exec/FuncCall.java", Line: 12},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 from-side resolution, got %d", count)
@@ -824,7 +751,6 @@ func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 		t.Fatal("old unresolved value_flow source should be removed")
 	}
 }
-
 func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 	store := newTestStore()
 	from := basetypes.ToNode{
@@ -845,7 +771,6 @@ func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 			{From: from, To: "local_out", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 21},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 returns_to source resolution, got %d", count)
@@ -857,7 +782,6 @@ func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 		t.Fatal("old unresolved returns_to source should be removed")
 	}
 }
-
 func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 	store := newTestStore()
 	from := basetypes.ToNode{
@@ -877,7 +801,6 @@ func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 			{From: from, To: "method_write", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 16},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 arg_of source resolution, got %d", count)
@@ -889,7 +812,6 @@ func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 		t.Fatal("old unresolved arg_of source should be removed")
 	}
 }
-
 func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 	store := newTestStore()
 	from := basetypes.ToNode{
@@ -909,7 +831,6 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 			{From: from, To: "builtin_system", Kind: basetypes.EdgeArgOf, SourceFile: "common/VulnParent.cpp", Line: 6},
 		},
 	)
-
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 member expression source resolution, got %d", count)

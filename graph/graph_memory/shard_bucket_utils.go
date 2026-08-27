@@ -1,9 +1,7 @@
 package graph_memory
-
 import (
 	"github.com/winezer0/parser/basetypes"
 )
-
 // addNodeToBucket writes a node into the group bucket, guaranteeing idempotency.
 // Logic: if a node with the given ID already exists, overwrite the existing data in
 // place; otherwise append it to the end of the list. Updates the position index
@@ -17,11 +15,9 @@ func addNodeToBucket(bucket map[string][]*basetypes.Node, idx map[string]map[str
 			return
 		}
 	}
-
 	// Node does not exist; append to the tail of the list
 	pos := len(bucket[key])
 	bucket[key] = append(bucket[key], n)
-
 	// Initialize / update the position index
 	inner, ok := idx[key]
 	if !ok {
@@ -30,7 +26,6 @@ func addNodeToBucket(bucket map[string][]*basetypes.Node, idx map[string]map[str
 	}
 	inner[id] = pos
 }
-
 // removeNodeFromBucket removes the specified node from the group bucket using the
 // swap-with-last method. After the swap, updates the index position of the node that
 // was moved into the current position. Returns immediately if the target node does not
@@ -47,10 +42,8 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 	if !exists {
 		return
 	}
-
 	slice := bucket[key]
 	lastIdx := len(slice) - 1
-
 	// Target position is not the tail: swap the last element into the current
 	// position and update its index
 	if pos != lastIdx {
@@ -58,12 +51,10 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 		slice[pos] = swappedNode
 		inner[swappedNode.ID] = pos
 	}
-
 	// Truncate the slice, removing the former tail element (i.e. the target node)
 	slice = slice[:lastIdx]
 	// Delete the index entry for the current node
 	delete(inner, id)
-
 	// Current bucket has no remaining nodes: clean up the bucket index and data container
 	if len(inner) == 0 {
 		delete(idx, key)
@@ -72,7 +63,6 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 		bucket[key] = slice
 	}
 }
-
 // addEdgeToBucket appends edge e into bucket[key]. If the logical identity (edgeKey)
 // already exists, the slot is overwritten in place.
 // Returns:
@@ -99,7 +89,6 @@ func addEdgeToBucket(
 ) (inserted, originChanged bool) {
 	// Compute the logical hash for the current edge (edgeKey -> edgeHash)
 	h := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
-
 	// 1. Index already exists -> check for a match
 	if inner, ok := idx[key]; ok {
 		if pos, exists := inner[h]; exists {
@@ -115,12 +104,10 @@ func addEdgeToBucket(
 			return false, originChanged
 		}
 	}
-
 	// 2. No match: append to tail
 	pos := len(bucket[key])
 	bucket[key] = append(bucket[key], e) // append edge
 	keys[key] = append(keys[key], h)     // record hash synchronously (for use during deletion)
-
 	// Ensure the index exists and write the new position
 	inner, ok := idx[key]
 	if !ok {
@@ -128,10 +115,8 @@ func addEdgeToBucket(
 		idx[key] = inner
 	}
 	inner[h] = pos
-
 	return true, false
 }
-
 // removeEdgeFromBucket removes the edge with the given hash using swap-with-last,
 // maintaining the auxiliary index and hash record. Returns false if the target edge
 // does not exist; returns true on successful removal.
@@ -150,11 +135,9 @@ func removeEdgeFromBucket(bucket map[string][]*basetypes.Edge, keys map[string][
 	if !exists {
 		return false
 	}
-
 	slice := bucket[key]
 	keySlice := keys[key]
 	lastIdx := len(slice) - 1
-
 	// Target position is not the tail: swap the last element into the current
 	// position and update the corresponding index and hash record
 	if pos != lastIdx {
@@ -164,13 +147,11 @@ func removeEdgeFromBucket(bucket map[string][]*basetypes.Edge, keys map[string][
 		keySlice[pos] = swappedKey
 		inner[swappedKey] = pos
 	}
-
 	// Truncate the slice, removing the former tail (completing the deletion)
 	slice = slice[:lastIdx]
 	keySlice = keySlice[:lastIdx]
 	// Clean up the index entry for the current edge
 	delete(inner, k)
-
 	// Bucket data fully cleaned; delete the entire bucket container to release memory
 	if len(inner) == 0 {
 		delete(idx, key)
@@ -180,6 +161,5 @@ func removeEdgeFromBucket(bucket map[string][]*basetypes.Edge, keys map[string][
 		bucket[key] = slice
 		keys[key] = keySlice
 	}
-
 	return true
 }

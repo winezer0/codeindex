@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
 	"sort"
 	"strconv"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
 // and the shared bounds for one call-path query.
 type CallPathPolicy struct {
@@ -25,7 +22,6 @@ type CallPathPolicy struct {
 	MaxStates                int
 	MaxCandidateBranches     int
 }
-
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
 type CallPath struct {
 	Nodes            []string
@@ -34,7 +30,6 @@ type CallPath struct {
 	Confidence       float64
 	State            ResolutionState
 }
-
 // CallPathGap records incomplete reachability evidence without claiming that
 // the target is unreachable or that a finding is safe.
 type CallPathGap struct {
@@ -55,7 +50,6 @@ type CallPathGap struct {
 	Truncated         bool
 	LowerBound        *int
 }
-
 // EdgeRef identifies a persisted edge without treating its target as a node.
 // It is especially important for unresolved boundaries, whose target is not
 // allowed to enter the confirmed node sequence.
@@ -68,7 +62,6 @@ type EdgeRef struct {
 	ArgCount string
 	Alias    string
 }
-
 // PotentialPath preserves a confirmed prefix and an unresolved call boundary.
 // The boundary is evidence, not a confirmed path hop.
 type PotentialPath struct {
@@ -81,7 +74,6 @@ type PotentialPath struct {
 	ResolverReason    string
 	CandidateEvidence []basetypes.CandidateEvidence
 }
-
 // CallPathResult is the backend-neutral result of a bounded call-path query.
 type CallPathResult struct {
 	Paths          []CallPath
@@ -91,17 +83,14 @@ type CallPathResult struct {
 	Truncated      bool
 	LowerBound     *int
 }
-
 // CallPathTracer performs bounded bidirectional traversal over one GraphView.
 type CallPathTracer struct {
 	view *GraphView
 }
-
 // newCallPathTracer creates a tracer over an explicitly configured graph view.
 func newCallPathTracer(view *GraphView) *CallPathTracer {
 	return &CallPathTracer{view: view}
 }
-
 // NewDefaultCallPathTracer builds the canonical query engine and reuses its
 // standard projections so callers cannot accidentally omit required projectors.
 func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQueryReader) (*CallPathTracer, error) {
@@ -111,7 +100,6 @@ func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQue
 	}
 	return engine.CallPathTracer(), nil
 }
-
 // Trace performs a bounded bidirectional search and retains all shortest paths
 // that fit the result bound.
 func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (CallPathResult, error) {
@@ -145,7 +133,6 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 		seenGaps[key] = struct{}{}
 		result.Gaps = append(result.Gaps, g)
 	}
-
 	source, err := reader.GetNodeContext(ctx, sourceID)
 	if err != nil {
 		return result, err
@@ -169,7 +156,6 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 		result.LowerBound = intPointer(0)
 		return result, nil
 	}
-
 	best, forward, reverse, forwardParents, reverseNext, err := t.bidirectional(ctx, sourceID, targetID, policy, &result, addGap)
 	if err != nil {
 		return result, err
@@ -196,7 +182,6 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	result.PotentialPaths = potentialPathsFromGaps(sourceID, result.Gaps, forwardParents, forward)
 	return result, nil
 }
-
 func callPathState(edges []*basetypes.Edge) ResolutionState {
 	state := StateResolved
 	for _, edge := range edges {
@@ -210,7 +195,6 @@ func callPathState(edges []*basetypes.Edge) ResolutionState {
 	}
 	return state
 }
-
 func distinctVisitedStates(forward, reverse map[string]int) int {
 	seen := make(map[string]struct{}, len(forward)+len(reverse))
 	for id := range forward {
@@ -221,7 +205,6 @@ func distinctVisitedStates(forward, reverse map[string]int) int {
 	}
 	return len(seen)
 }
-
 func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 	if len(policy.AllowedKinds) == 0 && policy.Profile != "" {
 		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
@@ -247,7 +230,6 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 	}
 	return policy
 }
-
 func (t *CallPathTracer) bidirectional(ctx context.Context, sourceID, targetID string, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) (int, map[string]int, map[string]int, map[string][]*basetypes.Edge, map[string][]*basetypes.Edge, error) {
 	forward := map[string]int{sourceID: 0}
 	reverse := map[string]int{targetID: 0}
@@ -256,7 +238,6 @@ func (t *CallPathTracer) bidirectional(ctx context.Context, sourceID, targetID s
 	fFrontier, rFrontier := []string{sourceID}, []string{targetID}
 	fDepth, rDepth, best := 0, 0, -1
 	fWork, rWork := len(fFrontier), len(rFrontier)
-
 	for len(fFrontier) > 0 && len(rFrontier) > 0 {
 		var next []string
 		var depth int
@@ -305,7 +286,6 @@ func (t *CallPathTracer) bidirectional(ctx context.Context, sourceID, targetID s
 	}
 	return best, forward, reverse, forwardParents, reverseNext, nil
 }
-
 func (t *CallPathTracer) consumeEdge(edge *basetypes.Edge, policy CallPathPolicy, result *CallPathResult, breakpoint, target string, lowerBound int, addGap func(CallPathGap)) bool {
 	if edge == nil {
 		return true
@@ -319,7 +299,6 @@ func (t *CallPathTracer) consumeEdge(edge *basetypes.Edge, policy CallPathPolicy
 	result.Stats.TraversedEdges++
 	return true
 }
-
 func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if edge == nil {
 		return false
@@ -341,14 +320,12 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	return (policy.IncludeRoutes && edge.Kind == basetypes.EdgeRouteDispatches) ||
 		(policy.IncludeDispatch && edge.Kind == basetypes.EdgeDispatchesTo)
 }
-
 func candidateCarrierAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if !callCandidateExpansionEnabled(policy) || !basetypes.IsUnresolvedTarget(edge.To) || len(CandidateNodeIDsFromEdge(edge)) == 0 {
 		return false
 	}
 	return ConfidenceAllows(edge, ConfidenceFilter{Origins: policy.Confidence.Origins})
 }
-
 func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, policy CallPathPolicy) CallPathGap {
 	code, reason := "filtered_edge", ""
 	if !ConfidenceAllows(edge, policy.Confidence) {
@@ -359,7 +336,6 @@ func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, 
 	}
 	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), Confidence: callPathEdgeConfidence(edge)}
 }
-
 func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, reason string, policy CallPathPolicy) CallPathGap {
 	confidence := callPathEdgeConfidence(edge)
 	if reason == "unresolved_symbol" {
@@ -367,11 +343,9 @@ func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, r
 	}
 	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), CandidateEvidence: candidateEvidence(edge), BoundaryEdge: edge, Confidence: confidence}
 }
-
 func isDispatchEvidence(kind basetypes.EdgeKind) bool {
 	return kind == basetypes.EdgeReferences || kind == basetypes.EdgeMatches || kind == basetypes.EdgeDispatchesTo || kind == basetypes.EdgeImplements
 }
-
 func dispatchReason(kind basetypes.EdgeKind) string {
 	switch kind {
 	case basetypes.EdgeDispatchesTo, basetypes.EdgeImplements:
@@ -382,7 +356,6 @@ func dispatchReason(kind basetypes.EdgeKind) string {
 		return "reference_candidate"
 	}
 }
-
 func candidateNodeIDs(edge *basetypes.Edge, reverse bool) []string {
 	if edge == nil {
 		return nil
@@ -412,7 +385,6 @@ func candidateNodeIDs(edge *basetypes.Edge, reverse bool) []string {
 	}
 	return []string{edge.To}
 }
-
 func candidateEvidence(edge *basetypes.Edge) []basetypes.CandidateEvidence {
 	if edge == nil || edge.Meta == nil {
 		return nil
@@ -441,19 +413,16 @@ func candidateEvidence(edge *basetypes.Edge) []basetypes.CandidateEvidence {
 		return nil
 	}
 }
-
 // CandidateEvidenceFromEdge reads structured resolver candidates from an edge
 // in both in-memory and JSON-decoded metadata representations.
 func CandidateEvidenceFromEdge(edge *basetypes.Edge) []basetypes.CandidateEvidence {
 	return candidateEvidence(edge)
 }
-
 // CandidateNodeIDsFromEdge returns stable candidate node IDs from structured
 // evidence or its persisted ID projection, falling back to the edge endpoint.
 func CandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
 	return candidateNodeIDs(edge, false)
 }
-
 // ExplicitCandidateNodeIDsFromEdge returns only candidate IDs persisted as
 // resolver evidence. It deliberately does not fall back to an unresolved edge
 // endpoint, because that endpoint is a boundary rather than a candidate.
@@ -487,7 +456,6 @@ func ExplicitCandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
 	}
 	return ids
 }
-
 func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
 	mapValue, ok := value.(map[string]any)
 	if !ok {
@@ -511,7 +479,6 @@ func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
 	}
 	return result, result.CandidateID != ""
 }
-
 func candidateIDsFromMeta(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
@@ -531,7 +498,6 @@ func candidateIDsFromMeta(edge *basetypes.Edge) []string {
 		return nil
 	}
 }
-
 func potentialPathsFromGaps(sourceID string, gaps []CallPathGap, parents map[string][]*basetypes.Edge, distances map[string]int) []PotentialPath {
 	paths := make([]PotentialPath, 0)
 	for _, gap := range gaps {
@@ -551,7 +517,6 @@ func potentialPathsFromGaps(sourceID string, gaps []CallPathGap, parents map[str
 	}
 	return paths
 }
-
 func prefixFromParents(sourceID, breakpoint string, parents map[string][]*basetypes.Edge, distances map[string]int) ([]string, []*basetypes.Edge, bool) {
 	if breakpoint == sourceID {
 		return []string{sourceID}, nil, true
@@ -574,7 +539,6 @@ func prefixFromParents(sourceID, breakpoint string, parents map[string][]*basety
 	}
 	return nodes, edges, true
 }
-
 func potentialPathConfidence(prefix []*basetypes.Edge, boundary *basetypes.Edge) float64 {
 	confidence := callPathConfidence(prefix)
 	boundaryConfidence := CallPathBoundaryConfidence(boundary)
@@ -583,7 +547,6 @@ func potentialPathConfidence(prefix []*basetypes.Edge, boundary *basetypes.Edge)
 	}
 	return confidence
 }
-
 func resolverReason(edge *basetypes.Edge) string {
 	if edge != nil && edge.Meta != nil {
 		if reason, ok := edge.Meta[basetypes.MetaResolverReason].(string); ok {
@@ -592,38 +555,32 @@ func resolverReason(edge *basetypes.Edge) string {
 	}
 	return "unresolved_symbol"
 }
-
 func edgeRefOf(edge *basetypes.Edge) EdgeRef {
 	if edge == nil {
 		return EdgeRef{}
 	}
 	return EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, ArgCount: edgeArgCount(edge), Alias: edge.Alias}
 }
-
 func edgeArgCount(edge *basetypes.Edge) string {
 	if edge == nil || edge.ArgCount == nil {
 		return ""
 	}
 	return edge.ArgCount.String()
 }
-
 func evidenceEdges(edge *basetypes.Edge, policy CallPathPolicy) []*basetypes.Edge {
 	if !policy.IncludeEvidenceEdges || edge == nil {
 		return nil
 	}
 	return []*basetypes.Edge{edge}
 }
-
 func gapKey(gap CallPathGap) string {
 	return gap.Code + "\x00" + gap.From + "\x00" + gap.To + "\x00" + string(gap.Kind) + "\x00" + gap.Origin + "\x00" + gap.DispatchReason
 }
-
 func sortedCallEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 	out := append([]*basetypes.Edge(nil), edges...)
 	sort.SliceStable(out, func(i, j int) bool { return edgeSortKey(out[i]) < edgeSortKey(out[j]) })
 	return out
 }
-
 func edgeSortKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""

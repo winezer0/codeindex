@@ -1,27 +1,22 @@
 package importlink
-
 import (
 	"context"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 type importReadSnapshot struct {
 	edges   []*basetypes.Edge
 	files   []*basetypes.Node
 	modules []*basetypes.Node
 	callers map[string]*basetypes.Node
 }
-
 func withImportReadSession(ctx context.Context, g graph_store.ContextGraphWriter, fn func(graph_store.ContextReader) error) error {
 	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
 		return provider.WithContextReadSession(ctx, fn)
 	}
 	return fn(g)
 }
-
 func readImportSnapshot(ctx context.Context, g graph_store.ContextGraphWriter, files, modules, callers bool) (importReadSnapshot, error) {
 	var snapshot importReadSnapshot
 	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
@@ -64,7 +59,6 @@ func readImportSnapshot(ctx context.Context, g graph_store.ContextGraphWriter, f
 	})
 	return snapshot, err
 }
-
 func findFileNodeInNodes(nodes []*basetypes.Node, filePath string) *basetypes.Node {
 	for _, node := range nodes {
 		if node != nil && (node.FilePath == filePath || node.ID == filePath) {
@@ -73,7 +67,6 @@ func findFileNodeInNodes(nodes []*basetypes.Node, filePath string) *basetypes.No
 	}
 	return nil
 }
-
 func findFileNodeInDir(nodes []*basetypes.Node, dir string) *basetypes.Node {
 	if dir == "." || dir == "" {
 		for _, node := range nodes {
@@ -90,11 +83,9 @@ func findFileNodeInDir(nodes []*basetypes.Node, dir string) *basetypes.Node {
 	}
 	return nil
 }
-
 func findModuleByNodes(nodes []*basetypes.Node, importPath string) *basetypes.Node {
 	return findModuleByNodesInScope(nodes, importPath, "")
 }
-
 func findModuleByNodesInScope(nodes []*basetypes.Node, importPath, scopeID string) *basetypes.Node {
 	var best *basetypes.Node
 	bestLen := 0
@@ -134,7 +125,6 @@ func findModuleByNodesInScope(nodes []*basetypes.Node, importPath, scopeID strin
 	}
 	return best
 }
-
 func findModuleForEdge(nodes []*basetypes.Node, importPath string, edge *basetypes.Edge) *basetypes.Node {
 	scopeID := ""
 	if edge != nil {

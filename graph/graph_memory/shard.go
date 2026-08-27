@@ -1,12 +1,9 @@
 package graph_memory
-
 import (
 	"sync"
-
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // numShards controls the number of write shards for the code graph, used to
 // distribute write pressure.
 // Sharding rule: node IDs are assigned to different shards via FNV hashing,
@@ -23,7 +20,6 @@ import (
 // simultaneously. To prevent deadlocks, the code must always acquire locks in
 // ascending order of shard index.
 const numShards = 16
-
 // shardIdx computes the shard index for a given ID using the FNV-1a hash algorithm.
 // The hash logic is implemented manually to avoid heap allocation from the
 // standard library fnv.New32a(). This method is on the hottest execution path
@@ -37,7 +33,6 @@ func shardIdx(id string) int {
 	}
 	return int(h % numShards)
 }
-
 // shard represents a single data shard of the graph. Each shard is responsible for:
 // - storing the subset of node metadata whose IDs hash to this shard
 // - out-edges whose source node resides in this shard
@@ -65,7 +60,6 @@ type shard struct {
 	byName   map[string][]*basetypes.Node // node name -> node list
 	byQual   map[string]*basetypes.Node   // qualified name -> node
 	byRepo   map[string][]*basetypes.Node // repo prefix -> nodes belonging to this shard
-
 	// Auxiliary position indexes: read logic is unchanged (still iterates slices);
 	// only write logic depends on these maps.
 	byFileIdx  map[string]map[string]int             // filePath -> id -> position
@@ -73,7 +67,6 @@ type shard struct {
 	byRepoIdx  map[string]map[string]int             // repoPrefix -> id -> position
 	outEdgeIdx map[string]map[basetypes.EdgeHash]int // fromID -> edge hash -> position
 	inEdgeIdx  map[string]map[basetypes.EdgeHash]int // toID -> edge hash -> position
-
 	// Original edge-hash backup: stored in parallel with outEdges / inEdges,
 	// capturing the hash at insertion time. Solves the index-invalidating /
 	// out-of-bounds panic caused by swap-with-last after an edge redirect
@@ -81,7 +74,6 @@ type shard struct {
 	// swap logic uses the original hash directly.
 	outEdgeKeys map[string][]basetypes.EdgeHash // fromID -> position -> original edge hash
 	inEdgeKeys  map[string][]basetypes.EdgeHash // toID -> position -> original edge hash
-
 	// Repo-level memory statistics: maintained under the shard write lock to
 	// avoid full-scan overhead. RepoMemoryEstimate complexity drops from
 	// O(total nodes + total edges) to O(number of shards).
@@ -92,7 +84,6 @@ type shard struct {
 	repoEdgeBytes map[string]uint64 // repo prefix -> edge byte count
 	repoEdgeCount map[string]int    // repo prefix -> edge count
 }
-
 func newShard() *shard {
 	return &shard{
 		nodes:         make(map[string]*basetypes.Node),
@@ -115,7 +106,6 @@ func newShard() *shard {
 		repoEdgeCount: make(map[string]int),
 	}
 }
-
 // repoNodeAdd registers a node into the statistics for its repo prefix.
 // The caller must hold the current shard's read-write lock.
 // Nodes without a repo prefix (single-repo mode, virtual synthetic nodes)
@@ -128,7 +118,6 @@ func (s *shard) repoNodeAdd(n *basetypes.Node) {
 	s.repoNodeBytes[n.RepoPrefix] += estimate.NodeBytes(n)
 	s.repoNodeCount[n.RepoPrefix]++
 }
-
 // repoNodeRemove reverses the node's repo statistics; used in pairs with repoNodeAdd.
 // Clamps to zero on underflow to prevent unsigned integer (uint64) wrap-around.
 func (s *shard) repoNodeRemove(n *basetypes.Node) {
@@ -149,7 +138,6 @@ func (s *shard) repoNodeRemove(n *basetypes.Node) {
 		delete(s.repoNodeCount, n.RepoPrefix)
 	}
 }
-
 // repoEdgeAdd records edge memory and count statistics under the source node's repo prefix.
 // The source repo prefix parsed at insertion time is stored directly; subsequent
 // target mutations and re-indexing do not need to re-query the source node, improving efficiency.
@@ -161,14 +149,12 @@ func (s *shard) repoEdgeAdd(repoPrefix string, e *basetypes.Edge) {
 	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(e)
 	s.repoEdgeCount[repoPrefix]++
 }
-
 // repoEdgeRemove reverses the repoEdgeAdd operation; used in pairs.
 // Followes the same zero-clamp protection as node removal to prevent unsigned integer underflow.
 func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
 	if repoPrefix == "" || e == nil {
 		return
 	}
-
 	b := estimate.EdgeBytes(e)
 	// Deduct edge byte count; clamp to zero on underflow to prevent uint64 wrap-around
 	if cur := s.repoEdgeBytes[repoPrefix]; cur >= b {
@@ -176,12 +162,10 @@ func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
 	} else {
 		s.repoEdgeBytes[repoPrefix] = 0
 	}
-
 	// Decrement edge count, ensuring the value stays valid
 	if s.repoEdgeCount[repoPrefix] > 0 {
 		s.repoEdgeCount[repoPrefix]--
 	}
-
 	// Edge statistics for this repo are fully cleared; delete the key to release memory
 	if s.repoEdgeBytes[repoPrefix] == 0 && s.repoEdgeCount[repoPrefix] == 0 {
 		delete(s.repoEdgeBytes, repoPrefix)

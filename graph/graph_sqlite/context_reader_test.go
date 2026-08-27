@@ -1,20 +1,16 @@
 package graph_sqlite
-
 import (
 	"context"
 	"errors"
 	"path/filepath"
 	"testing"
 	"time"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 	dir := t.TempDir()
 	sqliteStore, err := Open(filepath.Join(dir, "context.sqlite"))
@@ -31,27 +27,23 @@ func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 		sqliteStore.AddNodeContext(context.Background(), node)
 	}
 	sqliteStore.AddEdgeContext(context.Background(), edges[0])
-
 	ctx := context.Background()
 	memoryNode, memoryErr := memoryStore.GetNodeContext(ctx, "from")
 	sqliteNode, sqliteErr := sqliteStore.GetNodeContext(ctx, "from")
 	require.NoError(t, memoryErr)
 	require.NoError(t, sqliteErr)
 	require.Equal(t, memoryNode, sqliteNode)
-
 	memoryNodes, memoryErr := memoryStore.GetNodesByIDsContext(ctx, []string{"from", "to", "missing"})
 	sqliteNodes, sqliteErr := sqliteStore.GetNodesByIDsContext(ctx, []string{"from", "to", "missing"})
 	require.NoError(t, memoryErr)
 	require.NoError(t, sqliteErr)
 	require.Equal(t, memoryNodes, sqliteNodes)
-
 	memoryOut, memoryErr := memoryStore.GetOutEdgesContext(ctx, "from")
 	sqliteOut, sqliteErr := sqliteStore.GetOutEdgesContext(ctx, "from")
 	require.NoError(t, memoryErr)
 	require.NoError(t, sqliteErr)
 	require.Equal(t, memoryOut, sqliteOut)
 }
-
 func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	require.NoError(t, err)
@@ -59,7 +51,6 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	err = store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
 	require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
 }
-
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects SQLite mutation boundaries.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 	ctx := context.Background()
@@ -101,9 +92,7 @@ func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 			}
 		})
 	}
-
 }
-
 func TestProjectionRevisionChangesAfterMutation(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "revision.sqlite"))
 	require.NoError(t, err)
@@ -125,7 +114,6 @@ func TestProjectionRevisionChangesAfterMutation(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, after, before)
 }
-
 func TestContextReaderRejectsCancellation(t *testing.T) {
 	dir := t.TempDir()
 	store, err := Open(filepath.Join(dir, "cancel.sqlite"))
@@ -133,7 +121,6 @@ func TestContextReaderRejectsCancellation(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-
 	_, err = store.GetNodeContext(ctx, "missing")
 	require.True(t, errors.Is(err, context.Canceled))
 	_, err = store.GetNodesByIDsContext(ctx, []string{"missing"})
@@ -143,7 +130,6 @@ func TestContextReaderRejectsCancellation(t *testing.T) {
 	_, err = store.GetInEdgesContext(ctx, "missing")
 	require.True(t, errors.Is(err, context.Canceled))
 }
-
 func TestContextReaderEmptyBatchMatchesSynchronousResult(t *testing.T) {
 	dir := t.TempDir()
 	store, err := Open(filepath.Join(dir, "empty.sqlite"))
@@ -154,7 +140,6 @@ func TestContextReaderEmptyBatchMatchesSynchronousResult(t *testing.T) {
 	require.Nil(t, got)
 	require.Equal(t, graph_testutil.NodesByIDs(t, context.Background(), store, nil), got)
 }
-
 func TestContextReaderCancellationWhileWaitingForSQLiteConnection(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
@@ -163,28 +148,23 @@ func TestContextReaderCancellationWhileWaitingForSQLiteConnection(t *testing.T) 
 	held, err := store.db.Conn(context.Background())
 	require.NoError(t, err)
 	defer func() { require.NoError(t, held.Close()) }()
-
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	_, err = store.GetNodeContext(ctx, "missing")
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
-
 func TestContextReaderReturnsSQLiteErrorAfterClose(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
-
 	_, err = store.GetOutEdgesContext(context.Background(), "missing")
 	require.ErrorIs(t, err, graph_store.ErrBackendUnavailable)
 	require.Contains(t, err.Error(), "sqlite/query_edges")
 }
-
 func TestContextReaderRejectsNilContext(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
 	defer func() { require.NoError(t, store.Close()) }()
-
 	_, err = store.GetNodeContext(nil, "missing")
 	require.ErrorIs(t, err, graph_store.ErrNilContext)
 }

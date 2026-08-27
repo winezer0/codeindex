@@ -1,15 +1,12 @@
 package query
-
 import (
 	"context"
 	"encoding/json"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestQueryRoutesReturnsVersionedBindingsAndGaps verifies the bounded route snapshot contract.
 func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 	t.Parallel()
@@ -50,7 +47,6 @@ func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 		t.Fatalf("route issues = %#v / %#v", result.Conflicts, result.Diagnostics)
 	}
 }
-
 // TestQueryRoutesRejectsUnboundedAndEscapingRequests verifies frozen path boundaries.
 func TestQueryRoutesRejectsUnboundedAndEscapingRequests(t *testing.T) {
 	t.Parallel()
@@ -78,7 +74,6 @@ func TestQueryRoutesRejectsUnboundedAndEscapingRequests(t *testing.T) {
 		t.Fatal("excessive route limit accepted")
 	}
 }
-
 func TestRouteMetadataProjectionHandlesDecodedSlices(t *testing.T) {
 	route := &basetypes.Node{ID: "route", Name: "/items", FilePath: "routes.go", Meta: map[string]any{
 		basetypes.MetaPathParams: []any{"id", 7, " id "}, basetypes.MetaRouteMiddlewares: []any{"Auth", false},

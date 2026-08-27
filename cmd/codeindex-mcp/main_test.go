@@ -1,11 +1,9 @@
 package main
-
 import (
 	"io"
 	"testing"
 	"time"
 )
-
 func TestParseArgsDefaults(t *testing.T) {
 	got, err := parseArgs(nil, io.Discard)
 	if err != nil {
@@ -27,7 +25,6 @@ func TestParseArgsDefaults(t *testing.T) {
 		t.Fatalf("shutdownTimeout = %s, want 5s", got.shutdownTimeout)
 	}
 }
-
 func TestParseArgsCustomValues(t *testing.T) {
 	got, err := parseArgs([]string{
 		"--db", "graph.sqlite",
@@ -49,7 +46,6 @@ func TestParseArgsCustomValues(t *testing.T) {
 		t.Fatalf("got = %+v, want custom limits", got)
 	}
 }
-
 func TestParseArgsValidation(t *testing.T) {
 	tests := []struct {
 		name string
@@ -61,7 +57,6 @@ func TestParseArgsValidation(t *testing.T) {
 		{name: "bad max body", args: []string{"--max-body-bytes", "0"}},
 		{name: "bad timeout", args: []string{"--shutdown-timeout", "0s"}},
 	}
-
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := parseArgs(tc.args, io.Discard); err == nil {

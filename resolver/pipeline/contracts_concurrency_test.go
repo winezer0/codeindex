@@ -1,14 +1,11 @@
 package pipeline
-
 import (
 	"context"
 	"sync"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestResolveContractsSerializesNestedMetadataMutation verifies that contract
 // resolution can safely run concurrently against the shared graph used by
 // MultiIndexer. The graph shard lock does not protect Node.Meta maps; the
@@ -39,7 +36,6 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		},
 	}
 	g.AddBatchContext(context.Background(), []*basetypes.Node{contract, handler}, []*basetypes.Edge{arg})
-
 	const workers = 8
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
@@ -53,7 +49,6 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-
 	meta := contract.Meta[basetypes.MetaContractMeta].(map[string]any)
 	if meta["response_type"] != "UserResponse" {
 		t.Fatalf("response_type = %#v, want UserResponse", meta["response_type"])

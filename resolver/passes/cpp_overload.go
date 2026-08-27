@@ -1,23 +1,18 @@
 package passes
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 )
-
 // cppArithmetic is the set of normalized arithmetic base types eligible for
 // standard arithmetic conversions (rank 2).
 var cppArithmetic = map[string]bool{
 	"int": true, "double": true, "char": true, "bool": true,
 	"long": true, "short": true, "float": true, "unsigned": true,
 }
-
 // cppIntegralPromotion maps a small integral type to its promoted form.
 var cppIntegralPromotion = map[string]string{
 	"char": "int", "bool": "int", "short": "int",
 }
-
 // cppShape is the decoded per-parameter indirection sidecar.
 type cppShape struct {
 	isPointer bool
@@ -25,7 +20,6 @@ type cppShape struct {
 	isRRef    bool
 	isConst   bool
 }
-
 func decodeCppShape(code string) cppShape {
 	s := cppShape{}
 	if strings.HasPrefix(code, "c") {
@@ -42,7 +36,6 @@ func decodeCppShape(code string) cppShape {
 	}
 	return s
 }
-
 func cppConversionRank(argType, paramType string, arg, param cppShape) int {
 	if argType == paramType {
 		if exactShapeCompatible(arg, param) {
@@ -73,11 +66,9 @@ func cppConversionRank(argType, paramType string, arg, param cppShape) int {
 	}
 	return 1 << 30
 }
-
 func exactShapeCompatible(a, p cppShape) bool {
 	return a.isPointer == p.isPointer
 }
-
 type cppCandSig struct {
 	node       *basetypes.Node
 	paramTypes []string
@@ -85,7 +76,6 @@ type cppCandSig struct {
 	reqParams  int
 	variadic   bool
 }
-
 func parseCppCandidate(n *basetypes.Node) (cppCandSig, bool) {
 	if n == nil || n.Meta == nil {
 		return cppCandSig{}, false
@@ -108,7 +98,6 @@ func parseCppCandidate(n *basetypes.Node) (cppCandSig, bool) {
 	}
 	return c, true
 }
-
 func cppMetaInt(m map[string]any, k string) int {
 	switch v := m[k].(type) {
 	case int:
@@ -120,7 +109,6 @@ func cppMetaInt(m map[string]any, k string) int {
 	}
 	return 0
 }
-
 // ResolveCppOverload picks the best-matching C++ overload from same-named
 // candidates by ISO C++ rules. Returns nil if no unique best match.
 func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basetypes.Node {
@@ -152,7 +140,6 @@ func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basety
 		normArgs[i] = NormalizeCppType(a)
 	}
 	argShapes := make([]cppShape, len(argHints))
-
 	type ranked struct {
 		node *basetypes.Node
 		vec  []int
@@ -202,7 +189,6 @@ func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basety
 	}
 	return nil
 }
-
 func cppParamAt(s cppCandSig, j int) (string, cppShape) {
 	if j < len(s.paramTypes) {
 		sh := cppShape{}
@@ -216,14 +202,12 @@ func cppParamAt(s cppCandSig, j int) (string, cppShape) {
 	}
 	return "", cppShape{}
 }
-
 func cppArityCompatible(s cppCandSig, argCount int) bool {
 	if s.variadic {
 		return argCount >= s.reqParams
 	}
 	return argCount >= s.reqParams && argCount <= len(s.paramTypes)
 }
-
 func cppDominates(a, b []int) bool {
 	better := false
 	for i := range a {
@@ -236,7 +220,6 @@ func cppDominates(a, b []int) bool {
 	}
 	return better
 }
-
 // NormalizeCppType normalizes a C++ type string for comparison.
 func NormalizeCppType(raw string) string {
 	s := stripCppTemplateArgs(raw)
@@ -264,7 +247,6 @@ func NormalizeCppType(raw string) string {
 	}
 	return s
 }
-
 func stripCppTemplateArgs(s string) string {
 	depth := 0
 	var b strings.Builder

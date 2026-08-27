@@ -1,16 +1,12 @@
 // Package model defines contract facts shared by separser and resolver.
 package contractmodel
-
 import (
 	"sync"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
-
 // ContractType represents a contract protocol or resource type.
 type ContractType string
-
 const (
 	ContractHTTP       ContractType = "http"
 	ContractGRPC       ContractType = "grpc"
@@ -23,15 +19,12 @@ const (
 	ContractDependency ContractType = "dependency"
 	ContractDI         ContractType = "di"
 )
-
 // Role represents the role of a contract in a call relationship.
 type Role string
-
 const (
 	RoleProvider Role = "provider"
 	RoleConsumer Role = "consumer"
 )
-
 // Contract describes a local or cross-file contract fact.
 type Contract struct {
 	ID          string         `json:"id"`
@@ -49,7 +42,6 @@ type Contract struct {
 	Meta        map[string]any `json:"meta,omitempty"`
 	Origin      string         `json:"origin,omitempty"`
 }
-
 // EffectiveWorkspace returns the workspace boundary used for contract matching.
 func (c Contract) EffectiveWorkspace() string {
 	if c.WorkspaceID != "" {
@@ -57,7 +49,6 @@ func (c Contract) EffectiveWorkspace() string {
 	}
 	return c.RepoPrefix
 }
-
 // EffectiveProject returns the project boundary used for contract matching.
 func (c Contract) EffectiveProject() string {
 	if c.ProjectID != "" {
@@ -65,7 +56,6 @@ func (c Contract) EffectiveProject() string {
 	}
 	return c.PkgName
 }
-
 // MakeContractID generates a canonical contract ID using ToNode.
 func MakeContractID(source ContractType, name, method, typeName, pkg string) string {
 	return basetypes.ToNode{
@@ -78,49 +68,41 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 		IsResolved: true,
 	}.ToNodeID()
 }
-
 // MakeHTTPContractID returns the HTTP contract ID, canonical path, and path parameter names.
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
 	canonicalPath, paramNames = graphrelations.NormalizeRoutePath(rawPath)
 	contractID = graphrelations.BuildContractID("http", method, canonicalPath)
 	return
 }
-
 // Registry holds the set of contracts needed by the current resolver round.
 type Registry struct {
 	mu   sync.RWMutex
 	byID map[string][]Contract
 }
-
 // NewRegistry creates an empty contract registry.
 func NewRegistry() *Registry {
 	return &Registry{byID: make(map[string][]Contract)}
 }
-
 // Add adds a single contract.
 func (r *Registry) Add(c Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.byID[c.ID] = append(r.byID[c.ID], c)
 }
-
 // All returns a copy of all contracts.
 func (r *Registry) All() []Contract {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-
 	var out []Contract
 	for _, list := range r.byID {
 		out = append(out, list...)
 	}
 	return cloneContracts(out)
 }
-
 // ByFile returns the list of contracts for the specified file.
 func (r *Registry) ByFile(filePath string) []Contract {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-
 	var out []Contract
 	for _, list := range r.byID {
 		for _, c := range list {
@@ -131,12 +113,10 @@ func (r *Registry) ByFile(filePath string) []Contract {
 	}
 	return out
 }
-
 // ReplaceByID replaces the contract list under the specified canonical ID.
 func (r *Registry) ReplaceByID(id string, list []Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
 	out := make([]Contract, 0, len(list))
 	for _, c := range list {
 		c.ID = id
@@ -144,12 +124,10 @@ func (r *Registry) ReplaceByID(id string, list []Contract) {
 	}
 	r.byID[id] = out
 }
-
 // ReplaceInstance updates one concrete contract while preserving peers with the same canonical ID.
 func (r *Registry) ReplaceInstance(originalID string, contract Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
 	peers := r.byID[originalID]
 	kept := peers[:0]
 	for _, peer := range peers {
@@ -164,7 +142,6 @@ func (r *Registry) ReplaceInstance(originalID string, contract Contract) {
 	}
 	r.byID[contract.ID] = append(r.byID[contract.ID], contract)
 }
-
 func cloneContracts(src []Contract) []Contract {
 	out := make([]Contract, len(src))
 	copy(out, src)

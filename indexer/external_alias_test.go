@@ -1,17 +1,13 @@
 package indexer_test
-
 import (
 	"context"
 	"strings"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // TestExternalImportAliasDoesNotBindLocalSymbol verifies that the real indexing flow preserves the structured source of external aliases.
 func TestExternalImportAliasDoesNotBindLocalSymbol(t *testing.T) {
 	tests := []struct {

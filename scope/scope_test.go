@@ -1,11 +1,9 @@
 package scope
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
 )
-
 func TestProjectID(t *testing.T) {
 	tests := []struct {
 		name string
@@ -25,7 +23,6 @@ func TestProjectID(t *testing.T) {
 		})
 	}
 }
-
 func TestScopeIDDeterministicAndDistinct(t *testing.T) {
 	first, err := BuildScopeID("workspace", "repo", ".")
 	if err != nil {
@@ -39,13 +36,11 @@ func TestScopeIDDeterministicAndDistinct(t *testing.T) {
 		t.Fatalf("scope IDs are not compact and distinct: %q, %q", first, second)
 	}
 }
-
 func TestRepositoryFilePathRejectsOutsideRoot(t *testing.T) {
 	if _, err := RepositoryFilePath(`C:\repo`, `C:\other\main.go`); err == nil {
 		t.Fatal("expected outside path to be rejected")
 	}
 }
-
 func TestNormalizeRepositoryPathRejectsAbsoluteAndParentPaths(t *testing.T) {
 	for _, value := range []string{`C:\repo\main.go`, `\\server\share\repo\main.go`, `/repo/main.go`, `../main.go`, `src/../main.go`, `.`} {
 		if _, err := NormalizeRepositoryPath(value); err == nil {
@@ -57,7 +52,6 @@ func TestNormalizeRepositoryPathRejectsAbsoluteAndParentPaths(t *testing.T) {
 		t.Fatalf("NormalizeRepositoryPath() = %q, %v", got, err)
 	}
 }
-
 func TestRepositoryFilePathResolvesSymlinkInsideRoot(t *testing.T) {
 	root := t.TempDir()
 	targetDir := filepath.Join(root, "src")
@@ -77,7 +71,6 @@ func TestRepositoryFilePathResolvesSymlinkInsideRoot(t *testing.T) {
 		t.Fatalf("RepositoryFilePath(symlink) = %q, %v", got, err)
 	}
 }
-
 func TestRepositoryFilePathPreservesCaseInRelativePath(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "Main.go")

@@ -1,17 +1,14 @@
 package graph_store
-
 import (
 	"context"
 	"sync"
 )
-
 // ResolutionGate serializes graph resolution and supports canceled waiters.
 // Its zero value is ready for use.
 type ResolutionGate struct {
 	once  sync.Once
 	token chan struct{}
 }
-
 // Acquire waits for ownership and returns an idempotent release function.
 func (g *ResolutionGate) Acquire(ctx context.Context) (func(), error) {
 	if ctx == nil {

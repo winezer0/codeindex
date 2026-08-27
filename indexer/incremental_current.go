@@ -1,22 +1,18 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"sort"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/scope"
 )
-
 // PrepareIncrementalContext loads the current repository precontext for an
 // indexer that was opened from an existing graph database.
 func (idx *Indexer) PrepareIncrementalContext(absRoot string) error {
 	return idx.PrepareIncrementalContextContext(context.Background(), absRoot)
 }
-
 // PrepareIncrementalContextContext loads pre-context while honoring cancellation.
 func (idx *Indexer) PrepareIncrementalContextContext(ctx context.Context, absRoot string) error {
 	if idx == nil || idx.graph == nil {
@@ -52,7 +48,6 @@ func (idx *Indexer) PrepareIncrementalContextContext(ctx context.Context, absRoo
 	idx.importNames = imports
 	return nil
 }
-
 // ReindexCurrentFilesContext updates only files whose persisted modification
 // time differs from the current repository snapshot, including deleted files.
 func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot string) (*IndexResult, error) {

@@ -1,18 +1,14 @@
 package testdata_indexer_test
-
 import (
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 	root := otherFixturePath("ts-backend")
 	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
-
 	byID := make(map[string]*basetypes.Node, len(nodes))
 	for _, node := range nodes {
 		if node != nil {
@@ -40,12 +36,10 @@ func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 	}
 	require.Len(t, dynamicEdges, 1)
 }
-
 func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 	root := otherFixturePath("ts-import-dispatch")
 	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
-
 	byID := make(map[string]*basetypes.Node, len(nodes))
 	for _, node := range nodes {
 		if node != nil {
@@ -70,12 +64,10 @@ func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 	}
 	require.Equal(t, 1, dynamicEdges)
 }
-
 func TestIndexer_DynamicDispatchTypeScriptShadowedImportHasNoCandidate(t *testing.T) {
 	root := otherFixturePath("ts-import-shadow")
 	edges, _, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
-
 	var dynamicEdges int
 	for _, edge := range edges {
 		fact := basetypes.DynamicCallFactFromEdge(edge)

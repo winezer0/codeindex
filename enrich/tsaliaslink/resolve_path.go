@@ -1,13 +1,10 @@
 package tsaliaslink
-
 import (
 	"os"
 	"path/filepath"
 	"strings"
-
 	"github.com/winezer0/codeindex/precontext/tsalias"
 )
-
 // resolveAliasPath resolves modulePath to a repo-relative path using alias context.
 func resolveAliasPath(m *tsalias.Map, modulePath string) string {
 	if m == nil || modulePath == "" {
@@ -23,7 +20,6 @@ func resolveAliasPath(m *tsalias.Map, modulePath string) string {
 	}
 	return ""
 }
-
 func resolveTarget(m *tsalias.Map, a *tsalias.Alias, star string) string {
 	targets := a.Targets
 	if len(targets) == 0 {
@@ -42,7 +38,6 @@ func resolveTarget(m *tsalias.Map, a *tsalias.Alias, star string) string {
 	}
 	return first
 }
-
 func matchAlias(a *tsalias.Alias, modulePath string) (string, bool) {
 	if a.HasWildcard {
 		if len(modulePath) < len(a.AliasPrefix)+len(a.AliasSuffix) {
@@ -61,7 +56,6 @@ func matchAlias(a *tsalias.Alias, modulePath string) (string, bool) {
 	}
 	return "", true
 }
-
 func joinTarget(m *tsalias.Map, matched string) string {
 	joined := matched
 	if m.BaseURL != "" {
@@ -72,9 +66,7 @@ func joinTarget(m *tsalias.Map, matched string) string {
 	}
 	return joined
 }
-
 var probeExts = []string{".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"}
-
 func targetExistsOnDisk(repoRoot, joined string) bool {
 	base := filepath.Join(repoRoot, filepath.FromSlash(joined))
 	if fileExists(base) {
@@ -90,12 +82,10 @@ func targetExistsOnDisk(repoRoot, joined string) bool {
 	}
 	return false
 }
-
 func fileExists(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && !info.IsDir()
 }
-
 func stripExt(p string) string {
 	switch ext := filepath.Ext(p); ext {
 	case ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs":

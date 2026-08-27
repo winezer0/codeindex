@@ -1,12 +1,10 @@
 package graph_memory
-
 import (
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
 // edges associated with those nodes. Returns the total number of nodes and edges removed.
 func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetypes.Node {
@@ -20,7 +18,6 @@ func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetype
 	}
 	return out
 }
-
 func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
@@ -34,7 +31,6 @@ func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edges
 	g.deleteImportBindingsForScopes(scopeIDs)
 	g.deleteSidecarsForNodes(scopeIDs, nodes)
 	g.deleteScopes(scopeIDs)
-
 	if len(nodes) == 0 {
 		return 0, 0
 	}
@@ -42,7 +38,6 @@ func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edges
 	for _, n := range nodes {
 		evictedIDs[n.ID] = n.RepoPrefix
 	}
-
 	for _, n := range nodes {
 		s := g.shardFor(n.ID)
 		s.repoNodeRemove(n)
@@ -57,11 +52,9 @@ func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edges
 		removeNodeFromBucket(s.byRepo, s.byRepoIdx, n.RepoPrefix, n.ID)
 	}
 	nodesRemoved = len(nodes)
-
 	edgesRemoved = g.evictEdgesLocked(evictedIDs)
 	return nodesRemoved, edgesRemoved
 }
-
 func (g *Graph) scopeIDsForRepo(repository scope.RepositoryScope) map[string]struct{} {
 	ids := make(map[string]struct{})
 	g.scopesMu.RLock()
@@ -73,7 +66,6 @@ func (g *Graph) scopeIDsForRepo(repository scope.RepositoryScope) map[string]str
 	g.scopesMu.RUnlock()
 	return ids
 }
-
 func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*basetypes.Node) {
 	ids := make(map[string]struct{}, len(nodes))
 	for _, node := range nodes {
@@ -88,7 +80,6 @@ func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*ba
 		}
 	}
 	g.constValuesMu.Unlock()
-
 	g.churnEnrichMu.Lock()
 	for key, row := range g.churnEnrich {
 		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
@@ -118,17 +109,14 @@ func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*ba
 	}
 	g.blameEnrichMu.Unlock()
 }
-
 func hasScope(scopeIDs map[string]struct{}, scopeID string) bool {
 	_, ok := scopeIDs[scopeID]
 	return scopeID != "" && ok
 }
-
 func nodeInSet(ids map[string]struct{}, nodeID string) bool {
 	_, ok := ids[nodeID]
 	return ok
 }
-
 func (g *Graph) deleteScopes(scopeIDs map[string]struct{}) {
 	userScopes := g.userConfiguredScopeIDs()
 	g.scopesMu.Lock()
@@ -143,7 +131,6 @@ func (g *Graph) deleteScopes(scopeIDs map[string]struct{}) {
 		}
 	}
 }
-
 func (g *Graph) userConfiguredScopeIDs() map[string]struct{} {
 	result := make(map[string]struct{})
 	g.importBindingsMu.RLock()
@@ -157,12 +144,10 @@ func (g *Graph) userConfiguredScopeIDs() map[string]struct{} {
 	}
 	return result
 }
-
 // RepoStats aggregates node and edge metrics by repo, returning per-repo statistics.
 func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()
-
 	// Aggregate byRepo across shards first.
 	repoNodes := make(map[string][]*basetypes.Node)
 	for _, s := range g.shards {
@@ -170,7 +155,6 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 			repoNodes[prefix] = append(repoNodes[prefix], nodes...)
 		}
 	}
-
 	stats := make(map[string]graph_store.GraphStats, len(repoNodes))
 	repoByKind := make(map[string]map[string]int)
 	repoByLang := make(map[string]map[string]int)
@@ -186,7 +170,6 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 		repoByKind[prefix] = byKind
 		repoByLang[prefix] = byLang
 	}
-
 	// Count edges per repo by the From node's repo. Need to look up the
 	// From node in whichever shard owns it.
 	repoEdgeCount := make(map[string]int)
@@ -200,7 +183,6 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 			}
 		}
 	}
-
 	for prefix := range repoNodes {
 		stats[prefix] = graph_store.GraphStats{
 			TotalNodes: repoNodeCount[prefix],
@@ -209,10 +191,8 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 			ByLanguage: repoByLang[prefix],
 		}
 	}
-
 	return stats
 }
-
 // RepoMemoryEstimate estimates the memory footprint of the specified repo.
 // Sums the live per-shard counters (maintained in real time by node/edge insertions,
 // deletions, and file/repo evictions). Time complexity is O(number of shards), replacing
@@ -223,7 +203,6 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
 	g.lockAllRead()
 	defer g.unlockAllRead()
-
 	var est estimate.RepoMemoryEstimate
 	for _, s := range g.shards {
 		est.NodeBytes += s.repoNodeBytes[repoPrefix]
@@ -233,7 +212,6 @@ func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	}
 	return est
 }
-
 // AllRepoMemoryEstimates batch-retrieves memory footprint estimates for all repos.
 // Scans all shards in a single pass with one read-lock round. When business logic needs
 // to query multiple repos in a loop (e.g., daemon status inspection), prefer this batch
@@ -241,7 +219,6 @@ func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate {
 	g.lockAllRead()
 	defer g.unlockAllRead()
-
 	out := make(map[string]estimate.RepoMemoryEstimate)
 	for _, s := range g.shards {
 		for prefix, bytes := range s.repoNodeBytes {

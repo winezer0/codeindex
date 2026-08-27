@@ -1,12 +1,9 @@
 package graph_sqlite
-
 import (
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 // Compile-time assertions that the SQLite Store satisfies the optional
 // git-churn enrichment sidecar capabilities (change A: enrichment moved
 // out of nodes.meta into a typed table so the node hot path stops
@@ -16,13 +13,10 @@ var (
 	_ graphsidecar.ChurnWriter = (*Store)(nil)
 	_ graphsidecar.ChurnReader = (*Store)(nil)
 )
-
 // churnChunk bounds rows per multi-row INSERT. churn_enrichment has 11
 // values per row; 80 rows use 880 parameters under SQLite's 999 default.
 const churnChunk = 80
-
 const churnCols = `node_id, scope_id, repo_prefix, commit_count, age_days, churn_rate, last_author, last_commit_at, head_sha, branch, computed_at`
-
 // BulkSetChurn persists every churn row for one repo prefix in a single
 // transaction, chunked under the host-parameter limit. Idempotent on
 // node_id (INSERT OR REPLACE). Empty input is a no-op.
@@ -39,13 +33,11 @@ func (s *Store) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
-
 	for start := 0; start < len(rows); start += churnChunk {
 		end := start + churnChunk
 		if end > len(rows) {
@@ -71,7 +63,6 @@ func (s *Store) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
 	}
 	return tx.Commit()
 }
-
 // DeleteChurn drops churn rows for the supplied node ids, chunked into
 // `node_id IN (?, …)` DELETEs. Empty input is a no-op.
 func (s *Store) DeleteChurn(scopeID string, nodeIDs []string) error {
@@ -99,16 +90,13 @@ func (s *Store) DeleteChurn(scopeID string, nodeIDs []string) error {
 	if len(uniq) == 0 {
 		return nil
 	}
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-
 	for start := 0; start < len(uniq); start += churnChunk {
 		end := start + churnChunk
 		if end > len(uniq) {
@@ -133,7 +121,6 @@ func (s *Store) DeleteChurn(scopeID string, nodeIDs []string) error {
 	}
 	return tx.Commit()
 }
-
 // ChurnRows returns every churn row for repoPrefix; an EMPTY repoPrefix
 // returns ALL rows across repos. This is an index-only read over the
 // (small) enriched set — the whole point of the sidecar, replacing the
@@ -152,7 +139,6 @@ func (s *Store) ChurnRows(scopeID string) []graphsidecar.Churn {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
-
 	var out []graphsidecar.Churn
 	for rows.Next() {
 		var e graphsidecar.Churn

@@ -1,15 +1,11 @@
 package astquery
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
-
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
-
 // TestReviewRulesCompile 对每个注册的 review detector 使用每种语言的桩源码驱动测试，
 // 以便在单元测试时捕获单独编译正常但在引擎下失败的 tree-sitter 模式。
 func TestReviewRulesCompile(t *testing.T) {
@@ -38,7 +34,6 @@ func TestReviewRulesCompile(t *testing.T) {
 		}
 	}
 }
-
 // TestReviewRulesFire 为每个 review rule 配对一个肯定测试固件（必须触发）和一个否定测试固件（必须静默），
 // 覆盖 Go 和 Python。
 func TestReviewRulesFire(t *testing.T) {
@@ -62,7 +57,6 @@ func TestReviewRulesFire(t *testing.T) {
 		{"go-loop-query-call", "go", "lib.go",
 			"package x\nfunc f(db *DB, ids []int) {\n\tfor _, id := range ids {\n\t\tdb.Query(id)\n\t}\n}\n",
 			"package x\nfunc f(db *DB, id int) {\n\tdb.Query(id)\n}\n"},
-
 		// --- Python -----------------------------------------------------
 		{"py-mutable-default-arg", "python", "lib.py",
 			"def f(x=[]):\n    return x\n",
@@ -77,7 +71,6 @@ func TestReviewRulesFire(t *testing.T) {
 			"for u in users:\n    db.query(u)\n",
 			"db.query(u)\n"},
 	}
-
 	for _, c := range cases {
 		c := c
 		t.Run(c.name, func(t *testing.T) {
@@ -86,14 +79,12 @@ func TestReviewRulesFire(t *testing.T) {
 				"review rule %q should fire on its positive fixture; got 0", c.name)
 			require.Equal(t, detector.CategoryReview, lookupCategory(c.name),
 				"review rule %q must carry CategoryReview", c.name)
-
 			good := runDetector(t, c.name, c.lang, c.file, c.good)
 			require.Equal(t, 0, good.Total,
 				"review rule %q should be silent on its negative fixture; got %d", c.name, good.Total)
 		})
 	}
 }
-
 // TestReviewRulesCoverBothLanguages 断言规则包为 Go 和 Python（规范要求的语言）各提供至少一个 review detector。
 func TestReviewRulesCoverBothLanguages(t *testing.T) {
 	langs := map[string]int{}
@@ -108,7 +99,6 @@ func TestReviewRulesCoverBothLanguages(t *testing.T) {
 	require.GreaterOrEqual(t, langs["go"], 1, "expected at least one Go review rule")
 	require.GreaterOrEqual(t, langs["python"], 1, "expected at least one Python review rule")
 }
-
 func lookupCategory(name string) string {
 	d := detector.LookupDetector(name)
 	if d == nil {

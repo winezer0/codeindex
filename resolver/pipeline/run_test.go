@@ -1,15 +1,11 @@
 package pipeline
-
 import (
 	"context"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func mustRun(t *testing.T, input Input) Result {
 	t.Helper()
 	got, err := Run(input)
@@ -18,7 +14,6 @@ func mustRun(t *testing.T, input Input) Result {
 	}
 	return got
 }
-
 func mustRunCrossRepoFinalize(t *testing.T, input Input) Result {
 	t.Helper()
 	got, err := RunCrossRepoFinalize(input)
@@ -27,13 +22,11 @@ func mustRunCrossRepoFinalize(t *testing.T, input Input) Result {
 	}
 	return got
 }
-
 func TestRunResolvesUnresolvedCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "doStuff", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
-
 	result := mustRun(t, Input{Context: context.Background(), Graph: g})
 	if result.Resolver == nil {
 		t.Fatal("resolver was not returned")
@@ -52,7 +45,6 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 		t.Fatalf("call edge lacks candidate evidence: %#v", edges[0].Meta)
 	}
 }
-
 func TestRunFiltersLanguageBuiltinAndReportsStats(t *testing.T) {
 	g := graph_memory.New()
 	ctx := context.Background()
@@ -76,7 +68,6 @@ func TestRunFiltersLanguageBuiltinAndReportsStats(t *testing.T) {
 		t.Fatalf("filtered edges = %#v", edges)
 	}
 }
-
 // TestRunRebindsSyntheticFactoryReceiver verifies late receiver binding after external-call synthesis.
 func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	g := graph_memory.New()
@@ -94,14 +85,12 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 			call,
 		},
 	)
-
 	mustRun(t, Input{Context: context.Background(), Graph: g})
 	resolved := graph_testutil.Node(t, context.Background(), g, graph_testutil.OutEdges(t, context.Background(), g, caller.ID)[0].To)
 	if resolved == nil || resolved.QualName != "database/sql.DB.QueryContext" {
 		t.Fatalf("receiver target = %#v, want database/sql.DB.QueryContext", resolved)
 	}
 }
-
 func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", PkgName: "repo_a", WorkspaceID: "ws"})
@@ -112,7 +101,6 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 		Kind: basetypes.EdgeCalls,
 	}
 	g.AddEdgeContext(context.Background(), edge)
-
 	result := mustRunCrossRepoFinalize(t, Input{Context: context.Background(), Graph: g})
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
@@ -127,12 +115,10 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 		t.Fatalf("cross-repo edge lacks candidate evidence: %#v", edge.Meta)
 	}
 }
-
 func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
-
 	result := mustRunCrossRepoFinalize(t, Input{Context: context.Background(), Graph: g})
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")

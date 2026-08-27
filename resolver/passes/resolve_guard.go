@@ -1,13 +1,10 @@
 package passes
-
 import (
 	"context"
 	"path/filepath"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package
 // call edges that are not reachable via imports. Returns the number of rolled-back edges.
 func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -56,7 +53,6 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 	}
 	return rolledBack, nil
 }
-
 func buildImportClosure(ctx context.Context, g graph_store.ContextReader) (map[string]map[string]struct{}, error) {
 	closure := make(map[string]map[string]struct{})
 	add := func(file, dir string) {
@@ -105,7 +101,6 @@ func buildImportClosure(ctx context.Context, g graph_store.ContextReader) (map[s
 	}
 	return closure, nil
 }
-
 func isImportClosureExternalTarget(target string) bool {
 	targetNode := basetypes.ParseToNode(target)
 	if targetNode.Name == "" && targetNode.PkgName == "" {
@@ -116,7 +111,6 @@ func isImportClosureExternalTarget(target string) bool {
 	}
 	return targetNode.Ecosys != ""
 }
-
 func isBareNameTarget(target string) bool {
 	targetNode := basetypes.ParseUnifiedNodeID(target)
 	if targetNode.IsResolved || targetNode.Name == "" {
@@ -127,7 +121,6 @@ func isBareNameTarget(target string) bool {
 	}
 	return true
 }
-
 func edgeCallerFile(ctx context.Context, g graph_store.ContextReader, e *basetypes.Edge) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 	if err != nil {
@@ -138,7 +131,6 @@ func edgeCallerFile(ctx context.Context, g graph_store.ContextReader, e *basetyp
 	}
 	return e.SourceFile, nil
 }
-
 func targetImportReachable(callerFile string, target *basetypes.Node, closure map[string]map[string]struct{}) bool {
 	if target.FilePath == "" {
 		return true

@@ -1,22 +1,18 @@
 package quality
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func mustBuildResolutionReport(t *testing.T, graph graph_store.Store) ResolutionReport {
 	t.Helper()
 	report, err := BuildResolutionReport(context.Background(), graph)
 	require.NoError(t, err)
 	return report
 }
-
 // TestBuildResolutionReport verifies resolution status, structured external, and confidence tier statistics.
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
@@ -25,7 +21,6 @@ func TestBuildResolutionReport(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaResolverReason: "speculative_dispatch"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal})
-
 	report := mustBuildResolutionReport(t, graph)
 	require.Equal(t, 4, report.TotalRelations)
 	require.Equal(t, 3, report.ResolvedRelations)
@@ -46,14 +41,12 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginLSPResolved])
 	require.Equal(t, 2, report.ByOrigin[basetypes.OriginTextMatched])
 }
-
 func TestResolutionReportRatesHandleEmptyReport(t *testing.T) {
 	var report ResolutionReport
 	require.Zero(t, report.SpeculativeRate())
 	require.Zero(t, report.MetadataViolationRate())
 	require.Zero(t, report.LowConfidenceResolvedRate())
 }
-
 func TestResolutionReportValidateQuality(t *testing.T) {
 	report := ResolutionReport{TotalRelations: 4, ResolvedRelations: 3, SpeculativeRelations: 1}
 	if err := report.ValidateQuality(QualityThresholds{Enabled: true, MinResolutionRate: 0.7, MaxSpeculativeRate: 0.3, MaxMetadataViolationRate: 0}); err != nil {
@@ -69,7 +62,6 @@ func TestResolutionReportValidateQuality(t *testing.T) {
 		t.Fatal("invalid threshold must fail validation")
 	}
 }
-
 // TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.
 func TestResolutionReportEmpty(t *testing.T) {
 	report := mustBuildResolutionReport(t, graph_memory.New())
@@ -79,7 +71,6 @@ func TestResolutionReportEmpty(t *testing.T) {
 	require.Empty(t, report.ByConfidenceBand)
 	require.Empty(t, report.ByResolverReason)
 }
-
 // TestResolutionReportMerge verifies that multi-repository reports merge stably by field and group.
 func TestResolutionReportMerge(t *testing.T) {
 	report := ResolutionReport{TotalRelations: 1, ResolvedRelations: 1, SpeculativeRelations: 1, MetadataViolations: 1, ByOrigin: map[string]int{"a": 1}}
@@ -93,7 +84,6 @@ func TestResolutionReportMerge(t *testing.T) {
 	require.Equal(t, map[string]int{confidenceBandLow: 2}, report.ByConfidenceBand)
 	require.Equal(t, map[string]int{"reason": 2}, report.ByResolverReason)
 }
-
 func TestResolutionReportFlagsUnexplainedLowConfidenceEdge(t *testing.T) {
 	report := ResolutionReport{ByOrigin: make(map[string]int), ByConfidenceBand: make(map[string]int), ByResolverReason: make(map[string]int)}
 	report.addEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})

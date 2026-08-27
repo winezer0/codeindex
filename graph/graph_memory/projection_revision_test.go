@@ -1,14 +1,11 @@
 package graph_memory
-
 import (
 	"context"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestProjectionRevisionTracksEvidenceChanges(t *testing.T) {
 	ctx := context.Background()
 	store := New()
@@ -16,26 +13,22 @@ func TestProjectionRevisionTracksEvidenceChanges(t *testing.T) {
 	require.NoError(t, store.AddEdgeContext(ctx, edge))
 	before, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
-
 	changed, err := store.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
 	require.NoError(t, err)
 	require.True(t, changed)
 	afterProvenance, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterProvenance, before)
-
 	edge.Meta = map[string]any{"reason": "updated"}
 	require.NoError(t, store.PersistEdgeAttributesContext(ctx, edge))
 	afterEvidence, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterEvidence, afterProvenance)
 }
-
 func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
 	ctx := context.Background()
 	store := New()
 	codeScope := testImportScope("revision", ".")
-
 	before, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	binding := graph_store.ImportBinding{
@@ -46,12 +39,10 @@ func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
 	afterReplace, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterReplace, before)
-
 	require.NoError(t, store.UpsertImportBindingsInScopeContext(ctx, []graph_store.ImportBinding{binding}))
 	afterUpsert, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterUpsert, afterReplace)
-
 	require.NoError(t, store.DeleteImportBindingsInScopeContext(ctx, codeScope, "main.go"))
 	afterDelete, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)

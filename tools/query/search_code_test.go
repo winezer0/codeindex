@@ -1,14 +1,11 @@
 package query
-
 import (
 	"context"
 	"errors"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
-
 func TestSearchCodeExpandsIdentifierTerms(t *testing.T) {
 	svc := newTestService(t)
 	hits, err := svc.SearchCode(context.Background(), toolscontract.SearchCodeRequest{Query: "run_command", Limit: 5})
@@ -22,7 +19,6 @@ func TestSearchCodeExpandsIdentifierTerms(t *testing.T) {
 		t.Fatalf("matched terms = %v, want identifier expansion", hits[0].MatchedTerms)
 	}
 }
-
 func TestSearchCodeAppliesFilters(t *testing.T) {
 	svc := newTestService(t)
 	hits, err := svc.SearchCode(context.Background(), toolscontract.SearchCodeRequest{Query: "Handle", Language: "python"})
@@ -33,7 +29,6 @@ func TestSearchCodeAppliesFilters(t *testing.T) {
 		t.Fatalf("hits = %+v, want no cross-language result", hits)
 	}
 }
-
 func TestRepositoryToolsRequireConfiguredRoot(t *testing.T) {
 	svc, err := NewService(graph_memory.New())
 	if err != nil {
@@ -58,7 +53,6 @@ func TestRepositoryToolsRequireConfiguredRoot(t *testing.T) {
 		t.Fatal("unknown graph query accepted")
 	}
 }
-
 func TestGraphQueryProjectsTaintPaths(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_taint_paths", Symbol: "input", Target: "cmd", Depth: 8})

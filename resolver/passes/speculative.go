@@ -1,18 +1,14 @@
 package passes
-
 import (
 	"context"
 	"reflect"
 	"sort"
 	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
-
 const maxDynamicCandidates = 40
-
 // ResolveSpeculativeDispatch annotates dynamic call edges with bounded
 // candidate evidence. Candidate branches remain query-time projections.
 func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -49,7 +45,6 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 			}
 			continue
 		}
-
 		if dynamicImportIsShadowed(edge) {
 			if markDynamicBoundary(edge, string(fact.Mechanism)) {
 				if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
@@ -59,7 +54,6 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 			}
 			continue
 		}
-
 		candidates, err := findByName(ctx, g, normalizeCandidateName(key))
 		if err != nil {
 			return changed, err
@@ -91,7 +85,6 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 	}
 	return changed, nil
 }
-
 func isDynamicCall(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -102,7 +95,6 @@ func isDynamicCall(edge *basetypes.Edge) bool {
 	value, _ := edge.Meta[basetypes.MetaDynShape].(string)
 	return value != ""
 }
-
 func findByName(ctx context.Context, g graph_store.ContextReader, name string) ([]*basetypes.Node, error) {
 	nodes, err := graph_store.ReadNodesByNameStrict(ctx, g, name)
 	if err != nil {
@@ -117,13 +109,11 @@ func findByName(ctx context.Context, g graph_store.ContextReader, name string) (
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
-
 type dynamicImportConstraint struct {
 	importPath   string
 	importedName string
 	direct       bool
 }
-
 func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node, relations map[string]map[string]struct{}, constraint dynamicImportConstraint) []*basetypes.Node {
 	if edge == nil {
 		return nil
@@ -164,7 +154,6 @@ func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candi
 	}
 	return out
 }
-
 func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Node, mechanism string) bool {
 	if edge == nil {
 		return false
@@ -187,7 +176,6 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	decision.Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
-
 func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {
 	if edge == nil {
 		return false
@@ -198,7 +186,6 @@ func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {
 	decision.Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
-
 func markDynamicTruncated(edge *basetypes.Edge, mechanism string, count int) bool {
 	if edge == nil {
 		return false
@@ -210,7 +197,6 @@ func markDynamicTruncated(edge *basetypes.Edge, mechanism string, count int) boo
 	).Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
-
 type dynamicEvidenceState struct {
 	Count       int
 	Source      string
@@ -221,7 +207,6 @@ type dynamicEvidenceState struct {
 	IDs         []string
 	Evidence    []basetypes.CandidateEvidence
 }
-
 func dynamicEvidenceStateOf(edge *basetypes.Edge) dynamicEvidenceState {
 	state := dynamicEvidenceState{}
 	if edge == nil {
@@ -244,7 +229,6 @@ func dynamicEvidenceStateOf(edge *basetypes.Edge) dynamicEvidenceState {
 	state.Evidence = append([]basetypes.CandidateEvidence(nil), candidateEvidenceFromMeta(edge.Meta[basetypes.MetaCandidateEvidence])...)
 	return state
 }
-
 func candidateIDsFromMeta(value any) []string {
 	switch values := value.(type) {
 	case []string:
@@ -261,7 +245,6 @@ func candidateIDsFromMeta(value any) []string {
 		return nil
 	}
 }
-
 func candidateEvidenceFromMeta(value any) []basetypes.CandidateEvidence {
 	switch values := value.(type) {
 	case []basetypes.CandidateEvidence:
@@ -288,7 +271,6 @@ func candidateEvidenceFromMeta(value any) []basetypes.CandidateEvidence {
 		return nil
 	}
 }
-
 func normalizeCandidateName(name string) string {
 	name = strings.TrimSpace(name)
 	if len(name) >= 2 && ((name[0] == '"' && name[len(name)-1] == '"') || (name[0] == '\'' && name[len(name)-1] == '\'')) {
@@ -296,11 +278,9 @@ func normalizeCandidateName(name string) string {
 	}
 	return name
 }
-
 func isCallableCandidate(node *basetypes.Node) bool {
 	return node != nil && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod)
 }
-
 func dynamicReceiverType(edge *basetypes.Edge) string {
 	if edge == nil || edge.Meta == nil {
 		return ""
@@ -308,7 +288,6 @@ func dynamicReceiverType(edge *basetypes.Edge) string {
 	value, _ := edge.Meta[basetypes.MetaReceiverType].(string)
 	return strings.TrimPrefix(strings.TrimSpace(value), "*")
 }
-
 func dynamicReceiverIsHard(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -316,7 +295,6 @@ func dynamicReceiverIsHard(edge *basetypes.Edge) bool {
 	source, _ := edge.Meta[basetypes.MetaReceiverEvidence].(string)
 	return source == basetypes.ReceiverEvidenceExplicit || source == basetypes.ReceiverEvidenceTyped
 }
-
 func receiverTypeMatches(candidate *basetypes.Node, receiverType string, relations map[string]map[string]struct{}) bool {
 	if candidate == nil || candidate.TypeName == "" || receiverType == "" {
 		return false
@@ -329,7 +307,6 @@ func receiverTypeMatches(candidate *basetypes.Node, receiverType string, relatio
 	_, ok := relations[key][actual]
 	return ok
 }
-
 func dynamicArityMatches(edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	if edge == nil || candidate == nil || edge.ArgCount == nil || candidate.ArgCount == nil {
 		return true

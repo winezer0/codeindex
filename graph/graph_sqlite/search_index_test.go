@@ -1,13 +1,10 @@
 package graph_sqlite
-
 import (
 	"context"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {
 	store, err := Open(":memory:")
 	if err != nil {
@@ -22,7 +19,6 @@ func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {
 		ID: "repo-b:auth", Kind: basetypes.KindFunction, Name: "Authenticate",
 		QualName: "other.Authenticate", FilePath: "auth.py", Language: "python", RepoPrefix: "repo-b",
 	})
-
 	hits, err := store.SearchSymbolsContext(t.Context(), graph_store.SymbolQuery{
 		Query: "auth", Limit: 10, RepoPrefix: "repo-a", Language: "go",
 	})
@@ -33,7 +29,6 @@ func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {
 		t.Fatalf("hits = %+v, want filtered auth node", hits)
 	}
 }
-
 func TestSearchSymbolsContextUpdatesAndDeletesDocuments(t *testing.T) {
 	store, err := Open(":memory:")
 	if err != nil {
@@ -52,7 +47,6 @@ func TestSearchSymbolsContextUpdatesAndDeletesDocuments(t *testing.T) {
 		t.Fatalf("deleted hits = %+v, err=%v, want empty", hits, err)
 	}
 }
-
 func TestSearchIndexCapabilityReflectsDatabaseState(t *testing.T) {
 	store, err := Open(":memory:")
 	if err != nil {

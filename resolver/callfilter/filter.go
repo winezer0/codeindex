@@ -1,13 +1,10 @@
 package callfilter
-
 import (
 	"strings"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
 // MatchCall matches a structured external or builtin call against embedded rules.
 func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 	if f == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
@@ -33,7 +30,6 @@ func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 	}
 	return f.MatchTarget(TargetTuple{Language: target.Language, Package: packageName, Symbol: targetSymbol(target)})
 }
-
 func isBuiltinTarget(target basetypes.ToNode) bool {
 	if target.Language == "" || target.FilePath != "" {
 		return false
@@ -50,7 +46,6 @@ func isBuiltinTarget(target basetypes.ToNode) bool {
 	}
 	return false
 }
-
 func isScopedImportCandidate(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	if edge == nil || target.IsResolved || target.FilePath == "" || edge.Meta == nil {
 		return false
@@ -62,7 +57,6 @@ func isScopedImportCandidate(edge *basetypes.Edge, target basetypes.ToNode) bool
 	}
 	return target.PkgName == "" || target.PkgName == importPath
 }
-
 // MatchBuiltin matches a builtin call using a normalized package hint or a unique rule package.
 func (f *Filter) MatchBuiltin(edge *basetypes.Edge, language, packageHint, symbol string) (Match, bool) {
 	if f == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
@@ -83,7 +77,6 @@ func (f *Filter) MatchBuiltin(edge *basetypes.Edge, language, packageHint, symbo
 	}
 	return f.MatchTarget(TargetTuple{Language: language, Package: packageName, Symbol: symbol})
 }
-
 // MatchTarget performs an exact normalized language/package/symbol lookup.
 func (f *Filter) MatchTarget(target TargetTuple) (Match, bool) {
 	if f == nil || target.Language == "" || target.Package == "" || target.Symbol == "" {
@@ -96,7 +89,6 @@ func (f *Filter) MatchTarget(target TargetTuple) (Match, bool) {
 	match, ok := packages[target.Package][target.Symbol]
 	return match, ok
 }
-
 func (f *Filter) uniquePackage(language, symbol string) string {
 	var packageName string
 	for candidatePackage, symbols := range f.index[language] {
@@ -110,11 +102,9 @@ func (f *Filter) uniquePackage(language, symbol string) string {
 	}
 	return packageName
 }
-
 func targetSymbol(target basetypes.ToNode) string {
 	return target.SymbolName()
 }
-
 func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {
 	if target.PkgName != "" {
 		return target.PkgName
@@ -125,7 +115,6 @@ func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {
 	receiver, _ := edge.Meta["receiver"].(string)
 	return strings.TrimSpace(receiver)
 }
-
 func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, packageName string) bool {
 	if basetypes.IsExternalEdge(edge) {
 		return true
@@ -145,7 +134,6 @@ func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, package
 	}
 	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, packageName)
 }
-
 func isParserStdLanguage(language string) bool {
 	switch language {
 	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageCSharp,
@@ -155,7 +143,6 @@ func isParserStdLanguage(language string) bool {
 		return false
 	}
 }
-
 func isParserOwnedStdTarget(target basetypes.ToNode) bool {
 	return target.IsResolved && target.PkgName == "std" &&
 		isParserStdLanguage(target.Language)

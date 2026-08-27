@@ -1,12 +1,9 @@
 package passes
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // scopeNode is a per-binding payload indexed by owner function.
 type scopeNode struct {
 	id        string
@@ -14,7 +11,6 @@ type scopeNode struct {
 	startLine int
 	kind      basetypes.NodeKind
 }
-
 // BindBareNameScopeRefs rebinds canonical unresolved local/parameter references
 // to matching KindLocal/KindParam nodes within the enclosing function scope.
 func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -54,7 +50,6 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 	if len(owned) == 0 {
 		return 0, nil
 	}
-
 	var batch []graph_store.EdgeReindex
 	for _, kind := range []basetypes.EdgeKind{
 		basetypes.EdgeReads, basetypes.EdgeReferences, basetypes.EdgeArgOf, basetypes.EdgeValueFlow,
@@ -78,7 +73,6 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 	}
 	return len(batch), nil
 }
-
 func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (basetypes.EdgeKey, bool, error) {
 	if e == nil {
 		return basetypes.EdgeKey{}, false, nil
@@ -112,11 +106,9 @@ func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]
 	}
 	return oldKey, true, nil
 }
-
 func isScopeReferenceTargetKind(kind basetypes.NodeKind) bool {
 	return kind == "" || kind == basetypes.KindLocal || kind == basetypes.KindParam
 }
-
 func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	var bestLocal struct {
 		id   string
@@ -153,7 +145,6 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	}
 	return paramID
 }
-
 func enclosingFunction(ctx context.Context, id string, g graph_store.ContextReader) (string, error) {
 	edges, err := graph_store.ReadOutEdgesStrict(ctx, g, id)
 	if err != nil {

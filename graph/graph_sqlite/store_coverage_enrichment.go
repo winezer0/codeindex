@@ -1,22 +1,16 @@
 package graph_sqlite
-
 import (
 	"database/sql"
 	"fmt"
-
 	"github.com/winezer0/codeindex/graphsidecar"
 )
-
 var (
 	_ graphsidecar.CoverageWriter = (*Store)(nil)
 	_ graphsidecar.CoverageReader = (*Store)(nil)
 )
-
 // coverageChunk bounds rows per multi-row INSERT (6 params/row).
 const coverageChunk = 150
-
 const coverageCols = `node_id, scope_id, repo_prefix, coverage_pct, num_stmt, hit`
-
 // BulkSetCoverage persists coverage rows for one repo prefix in a single
 // chunked transaction. Idempotent on node_id. Empty input is a no-op.
 func (s *Store) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) error {
@@ -32,13 +26,11 @@ func (s *Store) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) er
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-
 	for start := 0; start < len(rows); start += coverageChunk {
 		end := start + coverageChunk
 		if end > len(rows) {
@@ -63,7 +55,6 @@ func (s *Store) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) er
 	}
 	return tx.Commit()
 }
-
 // DeleteCoverage drops coverage rows for the supplied node ids, chunked.
 func (s *Store) DeleteCoverage(scopeID string, nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
@@ -90,16 +81,13 @@ func (s *Store) DeleteCoverage(scopeID string, nodeIDs []string) error {
 	if len(uniq) == 0 {
 		return nil
 	}
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck
-
 	for start := 0; start < len(uniq); start += coverageChunk {
 		end := start + coverageChunk
 		if end > len(uniq) {
@@ -124,7 +112,6 @@ func (s *Store) DeleteCoverage(scopeID string, nodeIDs []string) error {
 	}
 	return tx.Commit()
 }
-
 // CoverageRows returns coverage rows for repoPrefix; empty repoPrefix
 // returns ALL rows across repos. Index-only read over the enriched set.
 func (s *Store) CoverageRows(scopeID string) []graphsidecar.Coverage {
@@ -141,7 +128,6 @@ func (s *Store) CoverageRows(scopeID string) []graphsidecar.Coverage {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
-
 	var out []graphsidecar.Coverage
 	for rows.Next() {
 		var e graphsidecar.Coverage

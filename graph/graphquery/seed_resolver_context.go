@@ -1,14 +1,11 @@
 package graphquery
-
 import (
 	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
 const (
 	seedScoreExact    = 1.0
 	seedScoreReceiver = 0.95
@@ -16,7 +13,6 @@ const (
 	seedScoreType     = 0.70
 	seedScoreName     = 0.35
 )
-
 func (r *SeedResolver) resolveCallerCalls(ctx context.Context, candidates map[string]SeedCandidate, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, policy SeedResolvePolicy) error {
 	if caller == nil {
 		return nil
@@ -59,7 +55,6 @@ func (r *SeedResolver) resolveCallerCalls(ctx context.Context, candidates map[st
 	}
 	return nil
 }
-
 func seedRelationAllowed(kind basetypes.EdgeKind, relations []basetypes.EdgeKind) bool {
 	if len(relations) == 0 {
 		return kind == basetypes.EdgeCalls
@@ -71,7 +66,6 @@ func seedRelationAllowed(kind basetypes.EdgeKind, relations []basetypes.EdgeKind
 	}
 	return false
 }
-
 func (r *SeedResolver) addNameCandidates(ctx context.Context, candidates map[string]SeedCandidate, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, policy SeedResolvePolicy) error {
 	candidatesFound, err := r.findCandidateNodes(ctx, query, parts, caller, bindings, receiver, true)
 	if err != nil {
@@ -86,7 +80,6 @@ func (r *SeedResolver) addNameCandidates(ctx context.Context, candidates map[str
 	}
 	return nil
 }
-
 func (r *SeedResolver) findCandidateNodes(ctx context.Context, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, allowFuzzy bool) ([]SeedCandidate, error) {
 	result := make([]SeedCandidate, 0)
 	nodes, err := r.allNodes(ctx)
@@ -102,7 +95,6 @@ func (r *SeedResolver) findCandidateNodes(ctx context.Context, query SeedQuery, 
 	sortSeedCandidates(result)
 	return result, nil
 }
-
 func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, allowFuzzy bool) (float64, string, bool) {
 	if node == nil || (node.Kind != basetypes.KindFunction && node.Kind != basetypes.KindMethod) || node.Name != parts.method {
 		return 0, "", false
@@ -122,7 +114,6 @@ func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, calle
 	if query.TypeName != "" && node.TypeName != query.TypeName {
 		return 0, "", false
 	}
-
 	if parts.packagePath != "" {
 		return seedScoreExact, "package, type, and method match", true
 	}
@@ -162,14 +153,12 @@ func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, calle
 	}
 	return seedScoreName, "method name fallback", true
 }
-
 func (r *SeedResolver) contextNode(ctx context.Context, query SeedQuery) (*basetypes.Node, error) {
 	if query.ContextNodeID != "" {
 		return r.getNode(ctx, query.ContextNodeID)
 	}
 	return nil, nil
 }
-
 func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, caller *basetypes.Node) ([]graph_store.ImportBinding, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
@@ -194,7 +183,6 @@ func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, call
 	}
 	return r.contextBinding.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 }
-
 func (r *SeedResolver) inferReceiver(ctx context.Context, caller *basetypes.Node, query SeedQuery, receiver string) (receiverInfo, error) {
 	if caller == nil || receiver == "" {
 		return receiverInfo{}, nil
@@ -222,7 +210,6 @@ func (r *SeedResolver) inferReceiver(ctx context.Context, caller *basetypes.Node
 	}
 	return receiverInfo{}, nil
 }
-
 func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node) (receiverInfo, error) {
 	outEdges, err := r.getOutEdges(ctx, local.ID)
 	if err != nil {
@@ -259,15 +246,12 @@ func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node)
 	}
 	return receiverInfo{}, nil
 }
-
 func (r *SeedResolver) allNodes(ctx context.Context) ([]*basetypes.Node, error) {
 	return r.contextReader.AllNodesContext(ctx)
 }
-
 func (r *SeedResolver) getOutEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return r.contextReader.GetOutEdgesContext(ctx, nodeID)
 }
-
 func (r *SeedResolver) getInEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return r.contextReader.GetInEdgesContext(ctx, nodeID)
 }

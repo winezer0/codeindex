@@ -1,21 +1,17 @@
 package query
-
 import (
 	"context"
 	"fmt"
 	"strings"
-
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // SearchCode performs graph-aware hybrid code search.
 func (s *Service) SearchCode(ctx context.Context, req toolscontract.SearchCodeRequest) ([]toolscontract.CodeSearchHit, error) {
 	return s.searchCode(ctx, req, false)
 }
-
 func (s *Service) searchCode(ctx context.Context, req toolscontract.SearchCodeRequest, disableTextSearch bool) ([]toolscontract.CodeSearchHit, error) {
 	hits, err := s.codeSearcher.Search(ctx, searchcode.Request{
 		Query: req.Query, Limit: req.Limit, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID,
@@ -37,7 +33,6 @@ func (s *Service) searchCode(ctx context.Context, req toolscontract.SearchCodeRe
 	}
 	return result, nil
 }
-
 // GrepCode performs bounded raw text search within the configured repository root.
 func (s *Service) GrepCode(ctx context.Context, req toolscontract.GrepCodeRequest) (toolscontract.GrepCodeResult, error) {
 	if s.grepSearcher == nil {
@@ -56,7 +51,6 @@ func (s *Service) GrepCode(ctx context.Context, req toolscontract.GrepCodeReques
 	}
 	return out, nil
 }
-
 // ReadFile reads a bounded source file through the configured file service.
 func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileRequest) (toolscontract.ReadFileResult, error) {
 	if s.fileService == nil {
@@ -64,7 +58,6 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 	}
 	return s.fileService.ReadFile(ctx, req)
 }
-
 // CodeSnippet reads a source range with surrounding context.
 func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippetRequest) (toolscontract.CodeSnippetResult, error) {
 	if s.fileService == nil {
@@ -72,7 +65,6 @@ func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippet
 	}
 	return s.fileService.CodeSnippet(ctx, req)
 }
-
 // ListFiles lists bounded repository entries.
 func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequest) (toolscontract.ListFilesResult, error) {
 	if s.fileService == nil {
@@ -80,7 +72,6 @@ func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequ
 	}
 	return s.fileService.ListFiles(ctx, req)
 }
-
 // GlobFiles lists bounded repository entries matching a glob pattern.
 func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequest) (toolscontract.GlobFilesResult, error) {
 	if s.fileService == nil {
@@ -88,7 +79,6 @@ func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequ
 	}
 	return s.fileService.GlobFiles(ctx, req)
 }
-
 // GraphQuery executes one bounded symbol, call, or data-flow query.
 func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRequest) (toolscontract.GraphQueryResult, error) {
 	if err := ctx.Err(); err != nil {

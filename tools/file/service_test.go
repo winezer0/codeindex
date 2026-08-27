@@ -1,15 +1,12 @@
 package file
-
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
 	contract "github.com/winezer0/codeindex/tools/contract"
 )
-
 func TestServiceReadAndSnippet(t *testing.T) {
 	root := testRoot(t)
 	service, err := New(Config{RepoRoot: root})
@@ -25,7 +22,6 @@ func TestServiceReadAndSnippet(t *testing.T) {
 		t.Fatalf("snippet = %#v, error = %v", snippet, err)
 	}
 }
-
 func TestServiceRejectsPathAndInventoryEscapes(t *testing.T) {
 	root := testRoot(t)
 	service, err := New(Config{RepoRoot: root})
@@ -39,7 +35,6 @@ func TestServiceRejectsPathAndInventoryEscapes(t *testing.T) {
 		t.Fatalf("inventory error = %v", err)
 	}
 }
-
 func TestServiceListsBoundedFiles(t *testing.T) {
 	root := testRoot(t)
 	service, err := New(Config{RepoRoot: root, MaxListLimit: 1})
@@ -51,7 +46,6 @@ func TestServiceListsBoundedFiles(t *testing.T) {
 		t.Fatalf("glob = %#v, error = %v", result, err)
 	}
 }
-
 func testRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
