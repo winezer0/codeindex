@@ -4,10 +4,12 @@ package resolver
 
 import (
 	"context"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/passes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // WorkspaceMembership maps a repo prefix to its workspace ID.
@@ -20,6 +22,25 @@ type Resolver struct {
 	callFilter          *callfilter.Filter
 	callFilterErr       error
 	filterStats         callfilter.Stats
+	resolutionMetrics   ResolutionMetrics
+}
+
+// ResolutionMetrics summarizes the bounded cost and outcomes of the latest ResolveAll run.
+type ResolutionMetrics struct {
+	Edges                  int
+	Resolved               int
+	Ambiguous              int
+	Unresolved             int
+	Missing                int
+	External               int
+	CandidateEdges         int
+	CandidateCount         int
+	MaxCandidates          int
+	CandidateMetadataBytes int
+	ReceiverEvidenceEdges  int
+	ImportEvidenceEdges    int
+	WorkspaceEvidenceEdges int
+	Duration               time.Duration
 }
 
 func New(g graph_store.ContextGraphWriter) *Resolver {
@@ -65,6 +86,60 @@ func (r *Resolver) TakeCallFilterStats() callfilter.Stats {
 	stats := r.filterStats.Clone()
 	r.filterStats = callfilter.Stats{}
 	return stats
+}
+
+// TakeResolutionMetrics returns and clears metrics from the latest ResolveAll run.
+func (r *Resolver) TakeResolutionMetrics() ResolutionMetrics {
+	if r == nil {
+		return ResolutionMetrics{}
+	}
+	metrics := r.resolutionMetrics
+	r.resolutionMetrics = ResolutionMetrics{}
+	return metrics
+}
+
+func summarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
+	metrics := ResolutionMetrics{Duration: duration}
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		metrics.Edges++
+		switch edge.ResolutionState {
+		case basetypes.ResolutionResolved:
+			metrics.Resolved++
+		case basetypes.ResolutionAmbiguous:
+			metrics.Ambiguous++
+		case basetypes.ResolutionUnresolved:
+			metrics.Unresolved++
+		case basetypes.ResolutionMissing:
+			metrics.Missing++
+		case basetypes.ResolutionExternal:
+			metrics.External++
+		}
+		if edge.ResolutionEvidence&basetypes.EvidenceReceiverType != 0 {
+			metrics.ReceiverEvidenceEdges++
+		}
+		if edge.ResolutionEvidence&(basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding) != 0 {
+			metrics.ImportEvidenceEdges++
+		}
+		if edge.ResolutionEvidence&basetypes.EvidenceWorkspaceIndex != 0 {
+			metrics.WorkspaceEvidenceEdges++
+		}
+		ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		if len(ids) == 0 {
+			continue
+		}
+		metrics.CandidateEdges++
+		metrics.CandidateCount += len(ids)
+		if len(ids) > metrics.MaxCandidates {
+			metrics.MaxCandidates = len(ids)
+		}
+		for _, id := range ids {
+			metrics.CandidateMetadataBytes += len(id)
+		}
+	}
+	return metrics
 }
 
 // ResolveAll resolves UNRS semantic edges in the graph.

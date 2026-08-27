@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 
@@ -35,6 +36,25 @@ func TestResolveAllRejectsNilContext(t *testing.T) {
 	_, err := New(graph_memory.New()).ResolveAll(nil)
 	if !errors.Is(err, graph_store.ErrNilContext) {
 		t.Fatalf("ResolveAll(nil) error = %v, want ErrNilContext", err)
+	}
+}
+
+// TestResolutionMetricsSummarizeCandidateCost verifies outcome and bounded metadata accounting.
+func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
+	edges := []*basetypes.Edge{
+		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionResolved, ResolutionEvidence: basetypes.EvidenceExplicitImport},
+		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous, ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "long"}}},
+		{Kind: basetypes.EdgeDefines, ResolutionState: basetypes.ResolutionResolved},
+	}
+	metrics := summarizeResolutionMetrics(edges, time.Second)
+	if metrics.Edges != 2 || metrics.Resolved != 1 || metrics.Ambiguous != 1 {
+		t.Fatalf("unexpected outcome metrics: %#v", metrics)
+	}
+	if metrics.CandidateEdges != 1 || metrics.CandidateCount != 2 || metrics.MaxCandidates != 2 || metrics.CandidateMetadataBytes != 5 {
+		t.Fatalf("unexpected candidate metrics: %#v", metrics)
+	}
+	if metrics.ImportEvidenceEdges != 1 || metrics.ReceiverEvidenceEdges != 1 || metrics.WorkspaceEvidenceEdges != 1 || metrics.Duration != time.Second {
+		t.Fatalf("unexpected evidence metrics: %#v", metrics)
 	}
 }
 

@@ -34,6 +34,7 @@ type Result struct {
 	Resolved   int
 	Passes     []PassTiming
 	CallFilter callfilter.Stats
+	Resolution resolver.ResolutionMetrics
 }
 
 // PassTiming describes one Phase 3 resolver pass duration.
@@ -90,6 +91,9 @@ func Run(input Input) (Result, error) {
 		started := time.Now()
 		resolved, err := pass()
 		result.CallFilter.Merge(r.TakeCallFilterStats())
+		if metrics := r.TakeResolutionMetrics(); metrics.Edges > 0 {
+			result.Resolution = metrics
+		}
 		if err != nil {
 			return err
 		}

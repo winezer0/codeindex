@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
@@ -410,6 +411,7 @@ func dirMatchesImport(dir, importPath string) bool {
 }
 
 func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
+	started := time.Now()
 	if runCtx == nil {
 		return 0, graph_store.ErrNilContext
 	}
@@ -417,6 +419,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	defer func() {
+		r.resolutionMetrics = summarizeResolutionMetrics(ctx.edges, time.Since(started))
+	}()
 	edges := ctx.edges
 	activeEdges, duplicateInputKeys := deduplicateUnresolvedCallsites(edges)
 	if len(duplicateInputKeys) > 0 {

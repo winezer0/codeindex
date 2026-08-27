@@ -1494,3 +1494,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 根因由两层组成：构造参数属性指向了按参数位置重建的非 canonical 类型节点，导致文件提交失败；相对导入 `./service` 又被错误改写成 receiver 类型 `service`，使 typed receiver 约束失效并退化为同名候选。
 - Resolver 现在保留相对模块导入上的 receiver 类型，模块路径继续由 ImportBinding 单独约束；非相对导入的既有限定行为保持不变。
 - 真实基线提升为 TypeScript 2/2 confirmed，candidate、missing、wrong binding 和 forbidden hit 均为 0。
+
+## 2026-08-27：Resolver 运行时决策统一
+
+- 新增仅在运行时存在的 `resolution.Request`、`Candidate` 和 `Decision`，不新增独立 UNRS 表或候选边；普通解析、跨仓库、动态分派和 Go method-set 共用稳定去重、排序及候选元数据写入规则。
+- ImportBinding 持久化索引是首选查询来源，Import/ReExport 图边是唯一兼容回退；删除 resolver 内重复的图查询实现。
+- `ResolveAll` 暴露结果状态、候选规模、候选元数据字节数及 receiver/import/workspace 证据计数，pipeline 返回最后一次解析轮次的指标，供真实项目漏报、误报和内存成本评估使用。
