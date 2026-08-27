@@ -99,8 +99,12 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 		Kind: basetypes.EdgeCalls,
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"repo/service.Run"}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "crossrepo_call_workspace"},
 	}
-	metrics := SummarizeResolutionMetrics([]*basetypes.Edge{dynamic, truncated, crossRepo}, 0)
-	if metrics.DynamicEdges != 2 || metrics.DynamicCandidateEdges != 1 || metrics.DynamicTruncatedEdges != 1 || metrics.CandidateTruncatedEdges != 1 {
+	conflict := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{
+		basetypes.MetaCandidateStatus: basetypes.CandidateStatusConflict,
+	}}
+	metrics := SummarizeResolutionMetrics([]*basetypes.Edge{dynamic, truncated, crossRepo, conflict}, 0)
+	if metrics.DynamicEdges != 2 || metrics.DynamicCandidateEdges != 1 || metrics.DynamicTruncatedEdges != 1 ||
+		metrics.CandidateTruncatedEdges != 1 || metrics.CandidateConflictEdges != 1 {
 		t.Fatalf("dynamic metrics = %#v", metrics)
 	}
 	if metrics.CrossRepoCandidateEdges != 1 || metrics.CandidateEdges != 2 || metrics.CandidateCount != 3 {
