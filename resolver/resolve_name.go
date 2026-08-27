@@ -238,6 +238,5 @@ func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	edge.Origin = basetypes.OriginASTResolved
-	return true
+	return applyResolvedDecision(edge, candidate, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "resolved_target")
 }

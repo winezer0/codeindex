@@ -28,6 +28,11 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 	return resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, origin, reason).Apply(e)
 }
 
+// applyResolvedDecision writes exact-target classification and clears stale candidate projections.
+func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
+	return resolution.ResolvedDecision(target, evidence, origin, reason).Apply(edge)
+}
+
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
 func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	if e == nil {

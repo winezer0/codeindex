@@ -272,8 +272,7 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	edge.Origin = basetypes.OriginASTResolved
-	return true
+	return applyResolvedDecision(edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "import_alias")
 }
 
 // resolveUnmatchedImportedSymbol preserves the authoritative import alias to avoid falling back to a local same-name symbol.

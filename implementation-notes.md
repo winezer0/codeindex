@@ -1498,5 +1498,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-27：Resolver 运行时决策统一
 
 - 新增仅在运行时存在的 `resolution.Request`、`Candidate` 和 `Decision`，不新增独立 UNRS 表或候选边；普通解析、跨仓库、动态分派和 Go method-set 共用稳定去重、排序及候选元数据写入规则。
+- 普通名称、导入别名、显式/隐式 receiver 与类型关系的确定目标也通过 `ResolvedDecision` 写入结构化状态和证据，并统一清除旧候选投影。
 - ImportBinding 持久化索引是首选查询来源，Import/ReExport 图边是唯一兼容回退；删除 resolver 内重复的图查询实现。
 - `ResolveAll` 暴露结果状态、候选规模、候选元数据字节数及 receiver/import/workspace 证据计数，pipeline 返回最后一次解析轮次的指标，供真实项目漏报、误报和内存成本评估使用。

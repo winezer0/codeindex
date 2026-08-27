@@ -205,7 +205,7 @@ func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target 
 	if edge.To != target.ID {
 		return
 	}
-	edge.Origin = basetypes.OriginASTResolved
+	applyResolvedDecision(edge, target, basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "type_relation")
 }
 
 func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *basetypes.Edge) bool {

@@ -12,8 +12,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
 			queueResolverRetarget(ctx, e, candidate.ID)
-			e.Origin = basetypes.OriginASTResolved
-			return true, nil
+			return applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "interface_receiver"), nil
 		}
 	}
 	if receiverType != "" && mode != receiverConstraintHard {
@@ -41,8 +40,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Origin = origin
-		return true, nil
+		return applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType, origin, "typed_receiver"), nil
 	}
 	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok {
 		return r.resolveExternalMethod(ctx, e, spec)
@@ -286,8 +284,7 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Origin = origin
-		return true
+		return applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType, origin, "implicit_receiver")
 	}
 	return false
 }
