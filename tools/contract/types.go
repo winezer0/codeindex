@@ -594,6 +594,8 @@ type RiskHotspotsRequest struct {
 	NodeKind       string `json:"node_kind,omitempty"`
 	EntrypointOnly bool   `json:"entrypoint_only,omitempty"`
 	Limit          int    `json:"limit,omitempty"`
+	Page           int    `json:"page,omitempty"`
+	PageSize       int    `json:"page_size,omitempty"`
 }
 
 // HotspotFactorDetail explains one weighted contribution to a hotspot score.
@@ -623,6 +625,12 @@ type RiskHotspotsResult struct {
 	GeneratedAt      time.Time           `json:"generated_at"`
 	Filter           RiskHotspotsRequest `json:"filter"`
 	Limit            int                 `json:"limit"`
+	Total            int                 `json:"total"`
+	Page             int                 `json:"page"`
+	PageSize         int                 `json:"page_size"`
+	TotalPages       int                 `json:"total_pages"`
+	HasMore          bool                `json:"has_more"`
+	TotalExact       bool                `json:"total_exact"`
 	Truncated        bool                `json:"truncated"`
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }

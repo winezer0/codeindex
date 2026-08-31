@@ -1,12 +1,14 @@
 package query
+
 import (
 	"context"
 	"errors"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestAdvancedTools(t *testing.T) {
 	svc := newTestService(t)
 	tests := []struct {
@@ -63,6 +65,13 @@ func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 	}
 	if !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonLimit {
 		t.Fatalf("truncation = %v/%q, want limit truncation", result.Truncated, result.TruncationReason)
+	}
+	pageTwo, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: string(basetypes.KindFunction), Page: 2, PageSize: 1})
+	if err != nil {
+		t.Fatalf("RiskHotspots page 2: %v", err)
+	}
+	if pageTwo.Page != 2 || pageTwo.PageSize != 1 || pageTwo.TotalPages < 2 || len(pageTwo.Hotspots) != 1 || pageTwo.Hotspots[0].Node.ID == result.Hotspots[0].Node.ID {
+		t.Fatalf("page two = %+v, want a distinct second result", pageTwo)
 	}
 }
 func TestRiskHotspotsRejectsUnsupportedNodeKind(t *testing.T) {

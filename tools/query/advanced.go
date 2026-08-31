@@ -1,20 +1,23 @@
 package query
+
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	"github.com/winezer0/parser/basetypes"
 )
+
 var impactKinds = map[basetypes.EdgeKind]bool{
 	basetypes.EdgeCalls:      true,
 	basetypes.EdgeImports:    true,
 	basetypes.EdgeReferences: true,
 }
+
 // RiskHotspots 返回函数和方法的可解释静态审计优先级。
 //
 // 入参：
@@ -56,31 +59,60 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		}
 		return hotspots[i].Node.ID < hotspots[j].Node.ID
 	})
-	limit := clampLimit(req.Limit)
+	page, pageSize := normalizeHotspotPage(req)
+	total := len(hotspots)
+	totalPages := max(1, (total+pageSize-1)/pageSize)
+	start := 0
+	if page > totalPages {
+		start = total
+	} else if page > 1 {
+		start = (page - 1) * pageSize
+	}
+	end := min(start+pageSize, total)
+	hasMore := end < total
 	truncated := reachabilityTruncated
 	truncationReason := ""
 	if reachabilityTruncated {
 		truncationReason = toolscontract.TruncationReasonScanBudget
 	}
-	if len(hotspots) > limit {
-		hotspots = hotspots[:limit]
+	if hasMore {
 		truncated = true
 		if truncationReason == "" {
 			truncationReason = toolscontract.TruncationReasonLimit
 		}
 	}
 	effectiveFilter := req
-	effectiveFilter.Limit = limit
+	effectiveFilter.Limit = pageSize
+	effectiveFilter.Page = page
+	effectiveFilter.PageSize = pageSize
 	return toolscontract.RiskHotspotsResult{
-		Hotspots:         hotspots,
+		Hotspots:         hotspots[start:end],
 		Formula:          "score = 2*fan_in + fan_out + 5*entrypoint_reachable",
 		ScoreVersion:     "v1",
 		GeneratedAt:      time.Now().UTC(),
 		Filter:           effectiveFilter,
-		Limit:            limit,
+		Limit:            pageSize,
+		Total:            total,
+		Page:             page,
+		PageSize:         pageSize,
+		TotalPages:       totalPages,
+		HasMore:          hasMore,
+		TotalExact:       !reachabilityTruncated,
 		Truncated:        truncated,
 		TruncationReason: truncationReason,
 	}, nil
+}
+
+func normalizeHotspotPage(req toolscontract.RiskHotspotsRequest) (int, int) {
+	page := req.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := req.PageSize
+	if pageSize <= 0 {
+		pageSize = clampLimit(req.Limit)
+	}
+	return page, pageSize
 }
 func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, error) {
 	reachable := make(map[string]bool)
@@ -211,6 +243,7 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 	}
 	return count
 }
+
 // DependencyImpact 沿调用、导入和引用边反向查找受影响符号。
 //
 // 入参：
@@ -299,6 +332,7 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 	}
 	return result, nil
 }
+
 // scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
 func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen map[string]bool, filter toolscontract.ScopeFilter, depthBound *bool) error {
 	edges, err := readInEdges(ctx, s.store, id)
@@ -323,6 +357,7 @@ func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen ma
 	}
 	return nil
 }
+
 // ExplainNodeEdges 解释指定节点的相邻图边及其来源证据。
 //
 // 入参：
@@ -381,6 +416,7 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 	}
 	return result, nil
 }
+
 // edgeDescription returns a human-readable explanation for a given edge kind.
 func edgeDescription(kind basetypes.EdgeKind) string {
 	switch kind {
