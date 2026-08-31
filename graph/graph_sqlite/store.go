@@ -1508,6 +1508,32 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 		s.shadowErr = err
 		return err
 	}
+	var nodeCount, edgeCount int
+	if state.RepoPrefix == "" {
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&nodeCount); err != nil {
+			err = backendErr("shadow_metadata_count_nodes", err)
+			s.shadowErr = err
+			return err
+		}
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges`).Scan(&edgeCount); err != nil {
+			err = backendErr("shadow_metadata_count_edges", err)
+			s.shadowErr = err
+			return err
+		}
+	} else {
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&nodeCount); err != nil {
+			err = backendErr("shadow_metadata_count_repo_nodes", err)
+			s.shadowErr = err
+			return err
+		}
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges e JOIN nodes n ON n.id = e.from_id WHERE n.workspace_id = ? AND n.repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&edgeCount); err != nil {
+			err = backendErr("shadow_metadata_count_repo_edges", err)
+			s.shadowErr = err
+			return err
+		}
+	}
+	state.NodeCount = nodeCount
+	state.EdgeCount = edgeCount
 	if err := setRepoIndexStateTx(s.shadowTx, state); err != nil {
 		err = backendErr("shadow_metadata_set_state", err)
 		s.shadowErr = err

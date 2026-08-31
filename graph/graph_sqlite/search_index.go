@@ -17,7 +17,7 @@ var errSearchIndexUnavailable = errors.New("sqlite search index is unavailable")
 
 func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	if !fresh {
-		return nil
+		return repairSearchIndexIfNeeded(db)
 	}
 	statements := []string{
 		`CREATE VIRTUAL TABLE IF NOT EXISTS node_search_fts USING fts5(
@@ -45,6 +45,59 @@ func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	}
 	if err := rebuildSearchIndex(db); err != nil {
 		return err
+	}
+	return nil
+}
+
+// repairSearchIndexIfNeeded rebuilds the FTS projection when it diverges from nodes.
+func repairSearchIndexIfNeeded(db *sql.DB) error {
+	var nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups int
+	queries := []struct {
+		dest *int
+		sql  string
+	}{
+		{&nodeCount, `SELECT COUNT(*) FROM nodes`},
+		{&ftsCount, `SELECT COUNT(*) FROM node_search_fts`},
+		{&distinctCount, `SELECT COUNT(DISTINCT node_id) FROM node_search_fts`},
+		{&missingCount, `SELECT COUNT(*) FROM nodes n LEFT JOIN node_search_fts f ON f.node_id = n.id WHERE f.node_id IS NULL`},
+		{&orphanCount, `SELECT COUNT(*) FROM node_search_fts f LEFT JOIN nodes n ON n.id = f.node_id WHERE n.id IS NULL`},
+		{&duplicateGroups, `SELECT COUNT(*) FROM (SELECT node_id FROM node_search_fts GROUP BY node_id HAVING COUNT(*) > 1)`},
+	}
+	for _, query := range queries {
+		if err := db.QueryRow(query.sql).Scan(query.dest); err != nil {
+			return fmt.Errorf("check search index consistency: %w", err)
+		}
+	}
+	if ftsCount == nodeCount && distinctCount == nodeCount && missingCount == 0 && orphanCount == 0 && duplicateGroups == 0 {
+		return nil
+	}
+	if err := rebuildSearchIndex(db); err != nil {
+		return err
+	}
+	return verifySearchIndex(db)
+}
+
+// verifySearchIndex confirms that the FTS projection is a one-row-per-node index.
+func verifySearchIndex(db *sql.DB) error {
+	var nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups int
+	checks := []struct {
+		dest *int
+		sql  string
+	}{
+		{&nodeCount, `SELECT COUNT(*) FROM nodes`},
+		{&ftsCount, `SELECT COUNT(*) FROM node_search_fts`},
+		{&distinctCount, `SELECT COUNT(DISTINCT node_id) FROM node_search_fts`},
+		{&missingCount, `SELECT COUNT(*) FROM nodes n LEFT JOIN node_search_fts f ON f.node_id = n.id WHERE f.node_id IS NULL`},
+		{&orphanCount, `SELECT COUNT(*) FROM node_search_fts f LEFT JOIN nodes n ON n.id = f.node_id WHERE n.id IS NULL`},
+		{&duplicateGroups, `SELECT COUNT(*) FROM (SELECT node_id FROM node_search_fts GROUP BY node_id HAVING COUNT(*) > 1)`},
+	}
+	for _, check := range checks {
+		if err := db.QueryRow(check.sql).Scan(check.dest); err != nil {
+			return fmt.Errorf("verify search index consistency: %w", err)
+		}
+	}
+	if ftsCount != nodeCount || distinctCount != nodeCount || missingCount != 0 || orphanCount != 0 || duplicateGroups != 0 {
+		return fmt.Errorf("search index consistency failed: nodes=%d fts=%d distinct=%d missing=%d orphan=%d duplicate_groups=%d", nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups)
 	}
 	return nil
 }

@@ -139,6 +139,29 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 }
+
+// TestShadowMetadataUsesPersistedRepositoryCounts verifies metadata counts after SQLite deduplication.
+func TestShadowMetadataUsesPersistedRepositoryCounts(t *testing.T) {
+	s, err := Open(":memory:")
+	require.NoError(t, err)
+	defer s.Close()
+	codeScope := testEvictScope("repo")
+	from := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "from", FilePath: "main.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: ".", ScopeID: codeScope.ScopeID})
+	to := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "to", FilePath: "main.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: ".", ScopeID: codeScope.ScopeID})
+	ctx := context.Background()
+	require.NoError(t, s.BeginShadowLoadForRepoContext(ctx, scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}))
+	require.NoError(t, s.AddShadowBatchContext(ctx, []*basetypes.Node{from, to}, []*basetypes.Edge{{From: from.ID, To: to.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1}}))
+	require.NoError(t, s.AddShadowMetadataContext(ctx, nil, graph_store.RepoIndexState{
+		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: ".", NodeCount: 999, EdgeCount: 999,
+	}))
+	require.NoError(t, s.FinishShadowLoadContext(ctx))
+	state, found, err := s.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, 2, state.NodeCount)
+	require.Equal(t, 1, state.EdgeCount)
+}
+
 func testEvictScope(repoPrefix string) scope.CodeScope {
 	workspaceID := "workspace"
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, ".")

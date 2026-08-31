@@ -1,10 +1,12 @@
 package graph_sqlite
+
 import (
 	"context"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {
 	store, err := Open(":memory:")
 	if err != nil {
@@ -61,5 +63,32 @@ func TestSearchIndexCapabilityReflectsDatabaseState(t *testing.T) {
 	}
 	if available, err := store.SearchIndexAvailableContext(context.Background()); err != nil || available {
 		t.Fatal("search index should be unavailable after the FTS table is removed")
+	}
+}
+
+// TestRepairSearchIndexRemovesDuplicateDocuments verifies stale FTS rows are repaired.
+func TestRepairSearchIndexRemovesDuplicateDocuments(t *testing.T) {
+	store, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if err := store.AddNodeContext(context.Background(), &basetypes.Node{
+		ID: "node", Kind: basetypes.KindFunction, Name: "Authenticate", FilePath: "main.go",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`INSERT INTO node_search_fts SELECT node_id, repo_prefix, kind, language, name, qual_name, file_path, doc FROM node_search_fts WHERE node_id = 'node'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := repairSearchIndexIfNeeded(store.db); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM node_search_fts WHERE node_id = 'node'`).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("FTS rows for node = %d, want 1", count)
 	}
 }
