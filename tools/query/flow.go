@@ -1,10 +1,71 @@
 package query
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
+	"github.com/winezer0/parser/basetypes"
+	"sort"
 )
+
+// queryDataflowAnchorNodes projects unresolved edge endpoints without persisting nodes.
+func queryDataflowAnchorNodes(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
+	nodes, err := readAllNodes(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil {
+			byID[node.ID] = node
+		}
+	}
+	edges, err := readAllEdges(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	for _, edge := range edges {
+		if edge == nil || !isDataflowEdge(edge.Kind) {
+			continue
+		}
+		addQueryEndpoint(byID, edge.From, edge)
+		addQueryEndpoint(byID, edge.To, edge)
+	}
+	result := make([]*basetypes.Node, 0, len(byID))
+	for _, node := range byID {
+		result = append(result, node)
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
+	return result, nil
+}
+
+// isDataflowEdge reports whether an edge participates in flow traversal.
+func isDataflowEdge(kind basetypes.EdgeKind) bool {
+	return kind == basetypes.EdgeValueFlow || kind == basetypes.EdgeArgOf || kind == basetypes.EdgeReturnsTo
+}
+
+// addQueryEndpoint adds one query-only endpoint when no materialized node exists.
+func addQueryEndpoint(nodes map[string]*basetypes.Node, id string, edge *basetypes.Edge) {
+	if id == "" || nodes[id] != nil {
+		return
+	}
+	target := basetypes.ParseToNode(id)
+	if target.SymbolName() == "" {
+		return
+	}
+	filePath := target.FilePath
+	if filePath == "" {
+		filePath = edge.SourceFile
+	}
+	nodes[id] = &basetypes.Node{
+		ID: id, Kind: target.NodeKind, Name: target.SymbolName(), QualName: target.QualName,
+		FilePath: filePath, StartLine: target.StartLine, Language: target.Language,
+		RepoPrefix: target.RepoPrefix, WorkspaceID: target.WorkspaceID,
+		ProjectID: target.ProjectID, ScopeID: target.ScopeID,
+	}
+}
+
 // FlowBetween 查询两个节点之间的数据流路径。
 //
 // 入参：
@@ -38,6 +99,7 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}, nil
 }
+
 // FindDataflowPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
 //
 // 入参：

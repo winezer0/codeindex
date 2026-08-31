@@ -1,21 +1,25 @@
 package query
+
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
+
 const (
 	defaultRouteLimit = 500
 	maxRouteLimit     = 5000
 	routeGapNoHandler = "authoritative_handler_missing"
 )
+
 // QueryRoutes returns deterministic route bindings from one frozen graph revision.
 func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryRequest) (toolscontract.RouteQueryResult, error) {
 	if s == nil || s.store == nil {
@@ -111,6 +115,7 @@ func collectRoutes(
 			routeNodes = append(routeNodes, node)
 		}
 	}
+	routeNodes = canonicalRouteNodes(routeNodes, bindings)
 	sortNodes(routeNodes)
 	truncated := len(routeNodes) > limit
 	if truncated {
@@ -148,6 +153,78 @@ func collectRoutes(
 		result = append(result, info)
 	}
 	return result, gaps, conflicts, diagnostics, truncated
+}
+
+// canonicalRouteNodes removes duplicate legacy and contract route projections
+// while preserving distinct HTTP methods registered for the same path.
+func canonicalRouteNodes(nodes []*basetypes.Node, bindings map[string][]*basetypes.Edge) []*basetypes.Node {
+	groups := make(map[string][]*basetypes.Node)
+	for _, node := range nodes {
+		key := strings.Join([]string{strings.ToLower(node.Language), filepath.ToSlash(node.FilePath), routePath(node)}, "\x00")
+		groups[key] = append(groups[key], node)
+	}
+	result := make([]*basetypes.Node, 0, len(nodes))
+	for _, group := range groups {
+		result = append(result, canonicalRouteGroup(group, bindings)...)
+	}
+	return result
+}
+
+// canonicalRouteGroup retains one strongest projection per known method set.
+func canonicalRouteGroup(nodes []*basetypes.Node, bindings map[string][]*basetypes.Edge) []*basetypes.Node {
+	known := make(map[string]*basetypes.Node)
+	var unknown *basetypes.Node
+	for _, node := range nodes {
+		methods := strings.Join(routeMethods(node), ",")
+		if methods == "" {
+			unknown = strongerRouteNode(unknown, node, bindings)
+			continue
+		}
+		known[methods] = strongerRouteNode(known[methods], node, bindings)
+	}
+	if len(known) == 1 && unknown != nil {
+		for methods, node := range known {
+			known[methods] = strongerRouteNode(node, unknown, bindings)
+		}
+		unknown = nil
+	}
+	result := make([]*basetypes.Node, 0, len(known)+1)
+	for _, node := range known {
+		result = append(result, node)
+	}
+	if unknown != nil {
+		result = append(result, unknown)
+	}
+	return result
+}
+
+// strongerRouteNode selects the projection carrying the strongest authoritative binding.
+func strongerRouteNode(current, candidate *basetypes.Node, bindings map[string][]*basetypes.Edge) *basetypes.Node {
+	if current == nil || routeNodeScore(candidate, bindings) > routeNodeScore(current, bindings) {
+		return candidate
+	}
+	if routeNodeScore(candidate, bindings) == routeNodeScore(current, bindings) && candidate.ID < current.ID {
+		return candidate
+	}
+	return current
+}
+
+// routeNodeScore ranks persisted route facts without inventing new evidence.
+func routeNodeScore(node *basetypes.Node, bindings map[string][]*basetypes.Edge) int {
+	if node == nil {
+		return -1
+	}
+	score := len(bindings[node.ID]) * 100
+	if node.StartLine > 0 {
+		score += 10
+	}
+	if routeMetaString(node, basetypes.MetaContractID) != "" {
+		score += 5
+	}
+	if routeMetaString(node, basetypes.MetaHTTPMethod) != "" {
+		score++
+	}
+	return score
 }
 func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParameterInfo {
 	parameters := routeParameters(route)
@@ -213,13 +290,14 @@ func routeMethods(route *basetypes.Node) []string {
 }
 func routePath(route *basetypes.Node) string {
 	if path := strings.TrimSpace(routeMetaString(route, basetypes.MetaPath)); path != "" {
-		return path
+		return httpContractPath(path)
 	}
 	if route == nil {
 		return ""
 	}
-	return strings.TrimSpace(route.Name)
+	return httpContractPath(route.Name)
 }
+
 func routeParameters(route *basetypes.Node) []string {
 	if route == nil || route.Meta == nil {
 		return nil

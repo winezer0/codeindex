@@ -1,22 +1,32 @@
 package modulelink
+
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
+// ManifestSpecGroup binds dependency facts to the manifest that declared them.
+type ManifestSpecGroup struct {
+	FilePath string
+	Specs    []manifest.Spec
+}
+
 // MaterializeInput represents the input required for module context graph enrichment.
 type MaterializeInput struct {
-	Context        context.Context
-	Graph          graph_store.ContextGraphWriter
-	Specs          []manifest.Spec
-	Workspace      *workspace.WorkspaceManifest
-	Members        []workspace.WorkspaceMember
-	OwnModulePath  string
-	ManifestSource string
+	Context       context.Context
+	Graph         graph_store.ContextGraphWriter
+	ManifestSpecs []ManifestSpecGroup
+	Workspace     *workspace.WorkspaceManifest
+	Members       []workspace.WorkspaceMember
+	OwnModulePath string
 }
+
 // Materialize writes the Phase0 pre-module context into the graph.
 func Materialize(input MaterializeInput) error {
 	if input.Graph == nil {
@@ -26,7 +36,7 @@ func Materialize(input MaterializeInput) error {
 	if ctx == nil {
 		return errors.New("modulelink: nil context")
 	}
-	batchTargets, err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs)
+	batchTargets, specs, err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSpecs)
 	if err != nil {
 		return err
 	}
@@ -38,15 +48,33 @@ func Materialize(input MaterializeInput) error {
 		return err
 	}
 	importNodes = filterImportNodesByScopes(importNodes, batchTargets)
-	_, err = linkModuleImportsWithTargets(ctx, input.Graph, importNodes, input.Specs, input.OwnModulePath, batchTargets)
+	_, err = linkModuleImportsWithTargets(ctx, input.Graph, importNodes, specs, input.OwnModulePath, batchTargets)
 	return err
 }
-func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, filePath string, specs []manifest.Spec) (map[moduleTargetKey][]string, error) {
-	nodes, edges := BuildGraphArtifacts(filePath, specs)
-	if err := g.AddBatchContext(ctx, nodes, edges); err != nil {
-		return nil, err
+func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, groups []ManifestSpecGroup) (map[moduleTargetKey][]string, []manifest.Spec, error) {
+	var allNodes []*basetypes.Node
+	var allEdges []*basetypes.Edge
+	var specs []manifest.Spec
+	for _, group := range groups {
+		if len(group.Specs) == 0 {
+			continue
+		}
+		if strings.TrimSpace(group.FilePath) == "" {
+			return nil, nil, fmt.Errorf("modulelink: manifest path is empty")
+		}
+		nodes, edges := BuildGraphArtifacts(group.FilePath, group.Specs)
+		allNodes = append(allNodes, nodes...)
+		allEdges = append(allEdges, edges...)
+		specs = append(specs, group.Specs...)
 	}
-	return moduleTargetIndexFromNodes(nodes)
+	if len(allNodes) == 0 && len(allEdges) == 0 {
+		return map[moduleTargetKey][]string{}, specs, nil
+	}
+	if err := g.AddBatchContext(ctx, allNodes, allEdges); err != nil {
+		return nil, nil, err
+	}
+	targets, err := moduleTargetIndexFromNodes(allNodes)
+	return targets, specs, err
 }
 func filterImportNodesByScopes(nodes []*basetypes.Node, targets map[moduleTargetKey][]string) []*basetypes.Node {
 	if len(nodes) == 0 || len(targets) == 0 {
@@ -83,6 +111,7 @@ func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraph
 	}
 	return g.AddBatchContext(ctx, nil, edges)
 }
+
 // collectImportNodes returns all import nodes in the graph.
 func collectImportNodes(ctx context.Context, g graph_store.ContextGraphWriter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node

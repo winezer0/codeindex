@@ -1,11 +1,13 @@
 package modulelink
+
 import (
-	"sort"
-	"testing"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"testing"
 )
+
 func TestBuildGraphArtifacts(t *testing.T) {
 	specs := []manifest.Spec{
 		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0", Line: 5},
@@ -26,6 +28,16 @@ func TestBuildGraphArtifacts(t *testing.T) {
 	}
 	if !hasIndirectModule(nodes, "go.uber.org/zap") {
 		t.Fatal("expected zap module with indirect metadata")
+	}
+}
+
+func TestBuildGraphArtifactsRejectsEmptyManifestPath(t *testing.T) {
+	nodes, edges := BuildGraphArtifacts("", []manifest.Spec{{
+		Ecosystem: "go",
+		Path:      "github.com/foo/bar",
+	}})
+	if len(nodes) != 0 || len(edges) != 0 {
+		t.Fatalf("empty manifest path produced graph artifacts: nodes=%v edges=%v", nodes, edges)
 	}
 }
 func TestBuildWorkspaceArtifacts(t *testing.T) {

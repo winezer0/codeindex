@@ -1,12 +1,14 @@
 package query
+
 import (
 	"context"
 	"encoding/json"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestQueryRoutesReturnsVersionedBindingsAndGaps verifies the bounded route snapshot contract.
 func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 	t.Parallel()
@@ -47,6 +49,7 @@ func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 		t.Fatalf("route issues = %#v / %#v", result.Conflicts, result.Diagnostics)
 	}
 }
+
 // TestQueryRoutesRejectsUnboundedAndEscapingRequests verifies frozen path boundaries.
 func TestQueryRoutesRejectsUnboundedAndEscapingRequests(t *testing.T) {
 	t.Parallel()
@@ -88,5 +91,27 @@ func TestRouteMetadataProjectionHandlesDecodedSlices(t *testing.T) {
 	}
 	if routePath(nil) != "" || routeMetaStrings(nil, "missing") != nil {
 		t.Fatal("nil route metadata was not empty")
+	}
+}
+
+// TestQueryRoutesCoalescesLegacyRouteProjection verifies one registration is not reported twice.
+func TestQueryRoutesCoalescesLegacyRouteProjection(t *testing.T) {
+	graph := graph_memory.New()
+	legacy := &basetypes.Node{ID: "legacy", Kind: basetypes.KindEvent, Name: "/items", FilePath: "routes.go", Language: "go", Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute}}
+	route := &basetypes.Node{ID: "route", Kind: basetypes.KindEvent, Name: "http::GET::/items", FilePath: "routes.go", StartLine: 8, Language: "go", Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaHTTPMethod: "GET", basetypes.MetaPath: "/items", basetypes.MetaContractID: "http::GET::/items"}}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handle", FilePath: "handler.go", StartLine: 12, Language: "go"}
+	if err := graph.AddBatchContext(t.Context(), []*basetypes.Node{legacy, route, handler}, []*basetypes.Edge{{From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides, SourceFile: "routes.go", Line: 8, Origin: basetypes.OriginASTResolved}}); err != nil {
+		t.Fatal(err)
+	}
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.QueryRoutes(t.Context(), toolscontract.RouteQueryRequest{Paths: []string{"routes.go", "handler.go"}, Languages: []string{"go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Routes) != 1 || len(result.Routes[0].Handlers) != 1 || len(result.Gaps) != 0 || result.Capabilities[0].Status != "supported" {
+		t.Fatalf("routes=%#v gaps=%#v capabilities=%#v", result.Routes, result.Gaps, result.Capabilities)
 	}
 }

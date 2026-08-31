@@ -1,12 +1,26 @@
 package query
+
 import (
 	"context"
-	"sort"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"strings"
 )
+
+// httpContractPath extracts the transport path from a persisted HTTP contract identity.
+func httpContractPath(value string) string {
+	value = strings.TrimSpace(value)
+	parts := strings.SplitN(value, "::", 3)
+	if len(parts) == 3 && strings.EqualFold(strings.TrimSpace(parts[0]), "http") {
+		if path := strings.TrimSpace(parts[2]); path != "" {
+			return path
+		}
+	}
+	return value
+}
 func readNode(ctx context.Context, store graph_store.ContextReader, id string) (*basetypes.Node, error) {
 	node, err := store.GetNodeContext(ctx, id)
 	return node, wrapBackendError("get_node", err)

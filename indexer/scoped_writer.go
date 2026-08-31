@@ -1,4 +1,5 @@
 package indexer
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
+
 // scopedWriter is the CodeIndex write boundary for post-parser enrichment.
 // Parser results are repaired before Phase 1 writes them. Later resolver and
 // enrichment passes can synthesize nodes directly, so they use this wrapper
@@ -18,6 +20,7 @@ type scopedWriter struct {
 	sessions    graph_store.ContextReadSessionProvider
 	scopes      graph_store.ScopeRegistry
 }
+
 func (idx *Indexer) scopedGraph() graph_store.ContextGraphWriter {
 	if idx == nil {
 		return nil
@@ -35,6 +38,7 @@ func (idx *Indexer) scopedGraph() graph_store.ContextGraphWriter {
 	writer.scopes, _ = idx.graph.(graph_store.ScopeRegistry)
 	return writer
 }
+
 // ScopedGraph exposes the current repository-scoped write boundary to callers
 // that run enrichment outside the Indexer pipeline.
 func (idx *Indexer) ScopedGraph() (memstore.ContextStore, error) {
@@ -61,9 +65,6 @@ func (w *scopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.N
 		}
 	}
 	for _, edge := range edges {
-		if err := normalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
-			return err
-		}
 		if edge == nil {
 			continue
 		}
@@ -72,6 +73,9 @@ func (w *scopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.N
 		}
 		if id, ok := idMap[edge.To]; ok {
 			edge.To = id
+		}
+		if err := normalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
+			return err
 		}
 	}
 	return w.ContextGraphWriter.AddBatchContext(ctx, nodes, edges)
@@ -82,6 +86,7 @@ func (w *scopedWriter) AddEdgeContext(ctx context.Context, edge *basetypes.Edge)
 	}
 	return w.ContextGraphWriter.AddEdgeContext(ctx, edge)
 }
+
 // AcquireResolution preserves the optional coordination capability required
 // by resolver and enrichment pipelines when the underlying graph supports it.
 func (w *scopedWriter) AcquireResolution(ctx context.Context) (func(), error) {
@@ -90,6 +95,7 @@ func (w *scopedWriter) AcquireResolution(ctx context.Context) (func(), error) {
 	}
 	return w.coordinator.AcquireResolution(ctx)
 }
+
 // WithContextReadSession preserves transaction-scoped reads for enrichment.
 func (w *scopedWriter) WithContextReadSession(ctx context.Context, fn func(graph_store.ContextReader) error) error {
 	if w.sessions == nil {
@@ -159,6 +165,7 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 	applyScopeMeta(&edge.Meta, repoPrefix, workspaceID, projectID, scopeID)
 	return nil
 }
+
 var _ graph_store.ContextGraphWriter = (*scopedWriter)(nil)
 var _ graph_store.ContextResolutionCoordinator = (*scopedWriter)(nil)
 var _ graph_store.ContextReadSessionProvider = (*scopedWriter)(nil)

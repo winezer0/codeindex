@@ -1,17 +1,20 @@
 // Package modulelink converts pre-module context into graph artifacts.
 package modulelink
+
 import (
-	"path/filepath"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strings"
 )
+
 // BuildGraphArtifacts converts dependency manifests into module nodes and dependency edges.
 func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
-	if len(specs) == 0 {
+	filePath = filepath.ToSlash(filePath)
+	if len(specs) == 0 || invalidManifestPath(filePath) {
 		return nil, nil
 	}
-	filePath = filepath.ToSlash(filePath)
 	seen := make(map[string]struct{}, len(specs))
 	nodes := make([]*basetypes.Node, 0, len(specs)+1)
 	edges := make([]*basetypes.Edge, 0, len(specs))
@@ -26,6 +29,11 @@ func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.N
 		edges = append(edges, dependencyEdge(filePath, spec, id))
 	}
 	return nodes, edges
+}
+
+func invalidManifestPath(filePath string) bool {
+	trimmed := strings.TrimSpace(filePath)
+	return trimmed == "" || trimmed == "." || trimmed == "./"
 }
 func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node {
 	meta := map[string]any{
@@ -58,6 +66,7 @@ func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.E
 		Origin:     basetypes.OriginASTResolved,
 	}
 }
+
 // BuildWorkspaceArtifacts converts workspace context into workspace nodes and member edges.
 func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) (*basetypes.Node, []*basetypes.Edge) {
 	if m == nil || len(members) == 0 {

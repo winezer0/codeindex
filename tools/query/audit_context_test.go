@@ -1,9 +1,14 @@
 package query
+
 import (
 	"context"
 	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
+	"github.com/winezer0/parser/basetypes"
 )
+
 func TestAuditNavigationQueries(t *testing.T) {
 	svc := newTestService(t)
 	tests := []struct {
@@ -49,6 +54,27 @@ func TestAuditNavigationQueries(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, test.run)
+	}
+}
+
+func TestSourceSinkCandidatesIncludeUnresolvedDataflowEndpoints(t *testing.T) {
+	source := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", FilePath: "handler.go", StartLine: 3, Language: basetypes.LanguageGo}.ToNodeID()
+	sink := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", FilePath: "handler.go", StartLine: 5, Language: basetypes.LanguageGo}.ToNodeID()
+	local := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value", FilePath: "handler.go", StartLine: 3, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	graph := graph_memory.New()
+	if err := graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: local, Kind: basetypes.KindLocal, Name: "value", FilePath: "handler.go", Language: basetypes.LanguageGo}}, []*basetypes.Edge{
+		{From: source, To: local, Kind: basetypes.EdgeReturnsTo, SourceFile: "handler.go", Line: 3, Origin: basetypes.OriginASTInferred},
+		{From: local, To: sink, Kind: basetypes.EdgeArgOf, SourceFile: "handler.go", Line: 5, Origin: basetypes.OriginASTInferred},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"Query"}, SinkPatterns: []string{"Command"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
+	if err != nil || len(result.Candidates) != 1 || len(result.Candidates[0].Paths) != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
 func TestSearchResolutionAndPreparationState(t *testing.T) {

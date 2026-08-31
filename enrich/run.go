@@ -1,5 +1,6 @@
 // Package enrich orchestrates Phase2 deterministic graph enrichment.
 package enrich
+
 import (
 	"context"
 	"errors"
@@ -7,25 +8,26 @@ import (
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"log/slog"
 )
+
 // Input represents the context required for Phase2 enrich.
 type Input struct {
-	Context      context.Context
-	Graph        graph_store.ContextGraphWriter
-	Specs        []manifest.Spec
-	Workspace    *workspace.WorkspaceManifest
-	Members      []workspace.WorkspaceMember
-	PackageIndex *pkgindex.PackageIndex
-	TSAliasCache *tsalias.Cache
-	RepoPrefix   string
-	RootPath     string
-	Logger       *slog.Logger
+	Context       context.Context
+	Graph         graph_store.ContextGraphWriter
+	ManifestSpecs []moduleenrich.ManifestSpecGroup
+	Workspace     *workspace.WorkspaceManifest
+	Members       []workspace.WorkspaceMember
+	PackageIndex  *pkgindex.PackageIndex
+	TSAliasCache  *tsalias.Cache
+	RepoPrefix    string
+	RootPath      string
+	Logger        *slog.Logger
 }
+
 // Run performs deterministic graph enrichment without resolving UNRS semantic placeholders.
 func Run(input Input) (int, error) {
 	if input.Graph == nil {
@@ -42,7 +44,7 @@ func Run(input Input) (int, error) {
 	if err := moduleenrich.Materialize(moduleenrich.MaterializeInput{
 		Context:       ctx,
 		Graph:         input.Graph,
-		Specs:         input.Specs,
+		ManifestSpecs: input.ManifestSpecs,
 		Workspace:     input.Workspace,
 		Members:       input.Members,
 		OwnModulePath: ownModulePath(input.PackageIndex),
@@ -71,6 +73,7 @@ func Run(input Input) (int, error) {
 	total += count
 	return total, nil
 }
+
 // ResolveImports performs deterministic linking of import paths to graph nodes.
 func ResolveImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *pkgindex.PackageIndex) (int, error) {
 	if g == nil {

@@ -1509,6 +1509,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 最终 pipeline、动态分派和 crossrepo finalize 共用 `ResolutionMetrics`，报告候选来源、总量、单边上限及序列化 metadata 字节数；真实 fixture 报告直接复用同一统计函数。
 - 调用候选过滤现在拒绝同名字段、类型等非 callable 节点。后续 provider 只能将新候选与已有候选取交集，不能用不相交集合覆盖旧证据；因此 crossrepo 可以只处理不同仓库候选而不丢失原有的全局收敛效果。
 
+## 2026-08-30: Unresolved dataflow endpoint projection
+
+- Source-to-sink queries project unresolved call endpoints from persisted dataflow edges as query-only anchors; unresolved APIs are never persisted as graph nodes.
+- The path engine accepts non-materialized endpoints only when an actual graph edge references them. Pending `returns_to` facts annotate the persisted local result with its producer target, allowing source patterns such as `Query` to start from the traversable local value.
+- Parser contract revision 5 and Go extractor revision 3 force stale indexes to rebuild rather than silently miss producer metadata.
+
 ## 2026-08-27: Query state constants
 
 - `ResolutionStates` and `IsResolutionState` expose the complete resolved/candidate/unresolved query contract without requiring callers to repeat wire strings.
@@ -1521,6 +1527,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 路由结果截断时返回稳定诊断，不再只依赖布尔字段解释降级原因。
 - 路由查询现已从路由元数据投影路径参数锚点、中间件、歧义候选和诊断，并按稳定身份排序；`tools/contract` 与 `tools/query` 覆盖率分别达到 100.0% 和 80.5%。
 
+## 2026-08-30：重复路由投影归一化
+
+- `QueryRoutes` 在有界投影前按语言、注册文件和路径合并同一注册点的 legacy event 与 HTTP contract 节点，优先保留带权威 Handler `Provides` 边、真实行号和 contract 元数据的节点。
+- 同一路径的不同已知 HTTP 方法继续作为独立路由；仅在唯一已知方法存在时吸收无方法的重复投影，避免把 GET/POST 合并。
+- 该修复位于 CodeIndex 查询契约，不在 mgsast 重复实现路由提取，也不修改持久化图或引入迁移。
+- 真实 Go 索引回归进一步确认 HTTP contract 的规范路径可能仅编码在节点名 `http::METHOD::/path`，而非 `MetaPath`。查询层现统一解析二者后再分组，`go-sec-code` 从 46 条重复投影和 23 个 gap 收敛为 23 条全部绑定 handler 的路由。
+
 ## 2026-08-27：PHP 属性 receiver 精确解析
 
 - 带 `typed` 或 `explicit` receiver 证据的调用，如果 parser 已绑定目标的所属类型与 receiver 类型冲突，将重新进入 receiver 解析，不能因目标 ID 形式上已解析而跳过。
@@ -1530,3 +1543,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Indexer、Enrich、Resolver、CLI progress/output 及 pipeline 的日志边界统一为 `*slog.Logger`；CLI 使用 `slogs.NewLogger` 管理 Handler 和关闭生命周期。
 - 显式但类型未知的成员 receiver 禁止退化为裸方法名解析，保持 unresolved，避免 `$this->property->upload()` 错连当前类的 `upload()`。
 - `vulndemo/simple/php` 回归严格验证控制器到服务、服务到上传接口、OSS 上传器到 OSS 接口及继承方法调用，并禁止控制器和服务的同名自调用假边。
+- 2026-08-31: Phase2 module artifact materialization now preserves the manifest path alongside dependency specs and materializes each manifest separately. Empty or pseudo manifest paths are rejected before file anchor creation, preventing `NODE::[file]::[.]::[]::[0]::[0]` ghost nodes.

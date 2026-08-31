@@ -1,17 +1,19 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/codeindex/separser/entrypoints"
+	"github.com/winezer0/codeindex/separser/resultfilter"
+	"github.com/winezer0/codeindex/separser/synthesis"
+	"github.com/winezer0/parser/basetypes"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
-	"github.com/winezer0/codeindex/separser/entrypoints"
-	"github.com/winezer0/codeindex/separser/resultfilter"
-	"github.com/winezer0/codeindex/separser/synthesis"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths []string, res *IndexResult) {
 	if ctx == nil {
@@ -90,6 +92,7 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 	}
 	idx.phase1Stats.log(idx.logger)
 }
+
 // parseSingleFile parses a single file: transform, extract, coverage domain filtering, repo prefix tagging, graph write.
 func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string, res *IndexResult) {
 	if ctx == nil || ctx.Err() != nil {
@@ -227,6 +230,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	result.MaterializePersistedEndpoints()
 	basetypes.CanonicalizeKnownNodeEndpoints(result)
 	result.DetachPendingDataflowFacts()
+	annotatePendingDataflowProducers(result)
 	if err := idx.addPendingDataflowFacts(ctx, result.PendingDataflowFacts); err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
@@ -285,6 +289,7 @@ func releaseResultTree(result *basetypes.ExtractionResult) {
 	result.Tree.Release()
 	result.Tree = nil
 }
+
 // recordParseFailure records a production parsing precondition failure.
 func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language string, result *basetypes.ExtractionResult, err error) {
 	if res == nil || err == nil {
@@ -316,12 +321,14 @@ func failedFileQuality(relPath, language string, quality basetypes.FileQualitySu
 	quality.AddDiagnostic(basetypes.StageDiagnostic{Code: code, Message: message, FilePath: relPath})
 	return quality
 }
+
 // updateIndexResult serially merges indexing statistics from parallel file tasks.
 func (idx *Indexer) updateIndexResult(update func()) {
 	idx.resultMu.Lock()
 	defer idx.resultMu.Unlock()
 	update()
 }
+
 // extractFile performs in-process parsing of a single file.
 func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *basetypes.ParserContext) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
@@ -330,6 +337,7 @@ func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *bas
 	}
 	return ext.Extract(relPath, src, pc)
 }
+
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.
 func (idx *Indexer) detectEntrypoints(relPath, lang string, src []byte, result *basetypes.ExtractionResult) int {
 	if result == nil {

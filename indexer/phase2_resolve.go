@@ -1,18 +1,21 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
-	"sort"
-	"time"
-	"log/slog"
 	"github.com/winezer0/codeindex/enrich"
+	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
+	"log/slog"
+	"sort"
+	"time"
 )
+
 // Phase3Report summarizes resolver and contract work completed for one graph.
 type Phase3Report struct {
 	ResolverPassCount          int
@@ -23,9 +26,11 @@ type Phase3Report struct {
 	UnresolvedDataflowFacts    int
 	UnresolvedDataflowEvidence []PendingDataflowEvidence
 }
+
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
 }
+
 // Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.
 func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	if idx == nil || idx.graph == nil {
@@ -47,27 +52,38 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	}
 	defer release()
 	graph := idx.scopedGraph()
+	manifestSpecs := make([]moduleenrich.ManifestSpecGroup, 0)
+	if idx.prectx.ModuleIndex != nil {
+		for _, module := range idx.prectx.ModuleIndex.ModulesForProject(".") {
+			manifestSpecs = append(manifestSpecs, moduleenrich.ManifestSpecGroup{
+				FilePath: module.ManifestPath,
+				Specs:    module.Dependencies,
+			})
+		}
+	}
 	if _, err := enrich.Run(enrich.Input{
-		Context:      ctx,
-		Graph:        graph,
-		Specs:        idx.prectx.Manifests,
-		Workspace:    idx.prectx.Workspace,
-		Members:      idx.prectx.Members,
-		PackageIndex: idx.prectx.PackageIndex,
-		TSAliasCache: idx.prectx.TSAliasCache,
-		RepoPrefix:   idx.prectx.Repo.RepoPrefix,
-		RootPath:     idx.prectx.Repo.RootPath,
-		Logger:       idx.logger,
+		Context:       ctx,
+		Graph:         graph,
+		ManifestSpecs: manifestSpecs,
+		Workspace:     idx.prectx.Workspace,
+		Members:       idx.prectx.Members,
+		PackageIndex:  idx.prectx.PackageIndex,
+		TSAliasCache:  idx.prectx.TSAliasCache,
+		RepoPrefix:    idx.prectx.Repo.RepoPrefix,
+		RootPath:      idx.prectx.Repo.RootPath,
+		Logger:        idx.logger,
 	}); err != nil {
 		return fmt.Errorf("graph enrichment: %w", err)
 	}
 	return nil
 }
+
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
 func (idx *Indexer) Phase3ResolveGraph(ctx context.Context) error {
 	_, err := idx.Phase3ResolveGraphReport(ctx)
 	return err
 }
+
 // Phase3ResolveGraphReport performs resolver and contract passes and returns their summary.
 func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report, error) {
 	if idx == nil || idx.graph == nil {
@@ -132,7 +148,9 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		UnresolvedDataflowEvidence: unresolvedEvidence,
 	}, nil
 }
+
 const maxUnresolvedDataflowEvidence = 64
+
 // finalizePendingDataflow consumes facts whose source still has no canonical node.
 // Such facts cannot become valid graph edges because UNRS::From is forbidden at the
 // persistence boundary; a bounded sample is retained in the operation result instead.
@@ -169,6 +187,7 @@ func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.Pe
 	})
 	return count, evidence, err
 }
+
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
 func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) error {
 	if !idx.shouldRunSemanticEnrichment() {
@@ -193,6 +212,7 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	}
 	return nil
 }
+
 // countCrossRepoContracts counts matches crossing repository boundaries.
 func countCrossRepoContracts(result matching.MatchResult) int {
 	count := 0

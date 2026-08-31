@@ -1,11 +1,13 @@
 package dataflow
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestEngineFindPaths 验证多源多目标查询、去重、排序和有界状态。
 func TestEngineFindPaths(t *testing.T) {
 	tests := []struct {
@@ -51,6 +53,7 @@ func TestEngineFindPaths(t *testing.T) {
 		})
 	}
 }
+
 // TestEngineFindPathsPreservesDistinctEdgeEvidence 验证相同节点序列的不同边类型不会被去重。
 func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
@@ -61,6 +64,7 @@ func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeArgOf), basetypes.EdgeKind(result.Paths[0].Edges[0].Kind))
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeValueFlow), basetypes.EdgeKind(result.Paths[1].Edges[0].Kind))
 }
+
 // TestEngineFindPathsPreservesViaEvidence 验证路径保留底层边的解析机制证据。
 func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
@@ -72,6 +76,7 @@ func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 	require.Len(t, result.Paths, 1)
 	assert.Equal(t, []string{basetypes.ViaGRPCStub}, result.Paths[0].Edges[0].Vias)
 }
+
 // TestEngineFindPathsRejectsMissingNodes 验证查询不会为不存在的节点生成零跳路径。
 func TestEngineFindPathsRejectsMissingNodes(t *testing.T) {
 	result := mustFindPaths(t, newPathTestEngine(), Query{
@@ -80,6 +85,15 @@ func TestEngineFindPathsRejectsMissingNodes(t *testing.T) {
 	assert.Nil(t, result.Paths)
 	assert.Zero(t, result.ScannedNodes)
 	assert.Zero(t, result.ScannedEdges)
+}
+
+// TestEngineFindPathsAcceptsUnresolvedEdgeEndpoints verifies query-only boundaries remain traversable.
+func TestEngineFindPathsAcceptsUnresolvedEdgeEndpoints(t *testing.T) {
+	graph := newGraphWithNodes("local")
+	addEdge(graph, basetypes.EdgeReturnsTo, "unresolved-source", "local")
+	addEdge(graph, basetypes.EdgeArgOf, "local", "unresolved-sink")
+	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"unresolved-source"}, TargetIDs: []string{"unresolved-sink"}})
+	assert.Equal(t, [][]string{{"unresolved-source", "local", "unresolved-sink"}}, pathIDs(result.Paths))
 }
 func newPathTestEngine() *Engine {
 	graph := newGraphWithNodes("S1", "S2", "A", "B", "T1", "T2")

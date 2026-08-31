@@ -1,13 +1,16 @@
 package dataflow
+
 import (
 	"context"
-	"sort"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"strings"
 )
+
 const DefaultScanBudget = 5000
+
 // Query 配置规则无关的多源到多目标数据流路径查询。
 type Query struct {
 	SourceIDs  []string
@@ -17,6 +20,7 @@ type Query struct {
 	ScanBudget int
 	Confidence graphquery.ConfidenceFilter
 }
+
 // QueryResult 返回路径证据、扫描量和截断状态。
 type QueryResult struct {
 	Paths            []Path `json:"paths,omitempty"`
@@ -37,6 +41,7 @@ type pathSearch struct {
 	depthBound bool
 	err        error
 }
+
 // FindPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
 func (e *Engine) FindPathsContext(ctx context.Context, query Query) (QueryResult, error) {
 	if ctx == nil {
@@ -83,15 +88,29 @@ func (e *Engine) FindPathsContext(ctx context.Context, query Query) (QueryResult
 func (e *Engine) existingIDs(ctx context.Context, values []string) ([]string, error) {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
-		node, err := e.g.GetNodeContext(ctx, value)
+		exists, err := e.endpointExists(ctx, value)
 		if err != nil {
 			return nil, err
 		}
-		if node != nil {
+		if exists {
 			out = append(out, value)
 		}
 	}
 	return out, nil
+}
+
+// endpointExists accepts materialized nodes and queryable graph boundaries.
+func (e *Engine) endpointExists(ctx context.Context, id string) (bool, error) {
+	node, err := e.g.GetNodeContext(ctx, id)
+	if err != nil || node != nil {
+		return node != nil, err
+	}
+	out, err := e.g.GetOutEdgesContext(ctx, id)
+	if err != nil || len(out) > 0 {
+		return len(out) > 0, err
+	}
+	in, err := e.g.GetInEdgesContext(ctx, id)
+	return len(in) > 0, err
 }
 func normalizeQuery(query Query) Query {
 	query.SourceIDs = uniqueSorted(query.SourceIDs)
@@ -187,6 +206,7 @@ func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) 
 		}
 	}
 }
+
 // dataflowConfidenceAllows applies the same Origin/score/state policy as call
 // graph queries. Legacy edges without Origin are classified before filtering.
 func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter graphquery.ConfidenceFilter) bool {

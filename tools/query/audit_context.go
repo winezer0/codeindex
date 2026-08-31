@@ -1,12 +1,13 @@
 package query
+
 import (
 	"context"
-	"path"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"path"
 )
+
 // GetAuditContext returns bounded graph evidence around a symbol, entry point, or file.
 func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditContextRequest) (toolscontract.AuditContextResult, error) {
 	anchor, err := s.auditAnchor(ctx, req)
@@ -100,6 +101,7 @@ func (s *Service) auditAnchor(ctx context.Context, req toolscontract.AuditContex
 	sortNodes(nodes)
 	return nodeInfo(nodes[0]), nil
 }
+
 // FindReachableSinks finds caller-provided sink patterns reachable from an entry.
 func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.ReachableSinksRequest) (toolscontract.ReachableSinksResult, error) {
 	if req.Entry == "" || len(req.SinkPatterns) == 0 {
@@ -286,6 +288,7 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 	}
 	return info
 }
+
 // FindSourceToSinkCandidates finds static data-flow candidates from caller-specified patterns.
 func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontract.SourceSinkCandidatesRequest) (toolscontract.SourceSinkCandidatesResult, error) {
 	if len(req.SourcePatterns) == 0 || len(req.SinkPatterns) == 0 {
@@ -294,12 +297,12 @@ func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontr
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
 	candidateLimit := positiveOrDefault(req.CandidateLimit, budget.limit)
-	allNodes, err := readAllNodes(ctx, s.store)
+	allNodes, err := queryDataflowAnchorNodes(ctx, s.store)
 	if err != nil {
 		return toolscontract.SourceSinkCandidatesResult{}, err
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	sources := matchingNodes(allNodes, req.SourcePatterns, filter, candidateLimit, tracker)
+	sources := matchingSourceNodes(allNodes, req.SourcePatterns, filter, candidateLimit, tracker)
 	sinks := matchingNodes(allNodes, req.SinkPatterns, filter, candidateLimit, tracker)
 	result := toolscontract.SourceSinkCandidatesResult{ScannedNodes: tracker.stats.scannedNodes}
 	for _, source := range sources {
@@ -347,6 +350,7 @@ func matchingNodes(nodes []*basetypes.Node, patterns []string, filter toolscontr
 	sortNodes(out)
 	return out
 }
+
 func matchesAny(node *basetypes.Node, patterns []string) bool {
 	for _, pattern := range patterns {
 		if nodeMatches(node, pattern) {
@@ -356,20 +360,17 @@ func matchesAny(node *basetypes.Node, patterns []string) bool {
 	return false
 }
 func nodeMatches(node *basetypes.Node, pattern string) bool {
-	pattern = strings.TrimSpace(pattern)
-	if pattern == "" {
+	if node == nil {
 		return false
 	}
 	for _, value := range []string{node.ID, node.QualName, node.Name} {
-		if value == pattern {
-			return true
-		}
-		if ok, _ := path.Match(pattern, value); ok {
+		if patternMatchesValue(pattern, value) {
 			return true
 		}
 	}
 	return false
 }
+
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if value != "" {
