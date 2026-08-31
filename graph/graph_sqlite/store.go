@@ -228,7 +228,6 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
 		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
 		"constant_values", "import_bindings", "ref_facts",
-		"churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment",
 		"node_search_fts", "codeindex_meta",
 	} {
 		var name string
@@ -238,37 +237,29 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, contract := range map[string][]string{
-		"nodes":               {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
-		"edges":               {"from_id", "to_id", "kind", "file_path"},
-		"code_scopes":         {"scope_id", "workspace_id", "repo_prefix", "project_id"},
-		"codeindex_meta":      {"id", "schema_version", "identity_version", "search_index_version"},
-		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
-		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
-		"constant_values":     {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
-		"import_bindings":     {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
-		"ref_facts":           {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
-		"churn_enrichment":    {"node_id", "scope_id", "repo_prefix"},
-		"coverage_enrichment": {"node_id", "scope_id", "repo_prefix"},
-		"release_enrichment":  {"node_id", "scope_id", "repo_prefix"},
-		"blame_enrichment":    {"node_id", "scope_id", "repo_prefix"},
+		"nodes":            {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
+		"edges":            {"from_id", "to_id", "kind", "file_path"},
+		"code_scopes":      {"scope_id", "workspace_id", "repo_prefix", "project_id"},
+		"codeindex_meta":   {"id", "schema_version", "identity_version", "search_index_version"},
+		"file_mtimes":      {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
+		"repo_index_state": {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
+		"constant_values":  {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
+		"import_bindings":  {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
+		"ref_facts":        {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
 	} {
 		if err := requireTableColumns(db, table, contract); err != nil {
 			return err
 		}
 	}
 	for table, primaryKey := range map[string][]string{
-		"codeindex_meta":      {"id"},
-		"nodes":               {"id"},
-		"code_scopes":         {"scope_id"},
-		"file_mtimes":         {"scope_id", "file_path"},
-		"repo_index_state":    {"scope_id"},
-		"constant_values":     {"scope_id", "node_id"},
-		"import_bindings":     {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
-		"ref_facts":           {"scope_id", "from_id", "to_id", "kind", "line"},
-		"churn_enrichment":    {"scope_id", "node_id"},
-		"coverage_enrichment": {"scope_id", "node_id"},
-		"release_enrichment":  {"scope_id", "node_id"},
-		"blame_enrichment":    {"scope_id", "node_id"},
+		"codeindex_meta":   {"id"},
+		"nodes":            {"id"},
+		"code_scopes":      {"scope_id"},
+		"file_mtimes":      {"scope_id", "file_path"},
+		"repo_index_state": {"scope_id"},
+		"constant_values":  {"scope_id", "node_id"},
+		"import_bindings":  {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
+		"ref_facts":        {"scope_id", "from_id", "to_id", "kind", "line"},
 	} {
 		if err := requireTablePrimaryKey(db, table, primaryKey); err != nil {
 			return err
@@ -1122,7 +1113,7 @@ func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.Re
 	if err := deleteScopeRowsTxContext(ctx, tx, "import_bindings", scopeIDs, "resolution_source <> ?", basetypes.ImportBindingSourceUserConfig); err != nil {
 		return 0, 0, err
 	}
-	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
+	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "repo_index_state"} {
 		if err := deleteScopeRowsTxContext(ctx, tx, table, scopeIDs, ""); err != nil {
 			return 0, 0, err
 		}
@@ -1235,7 +1226,7 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 		}
 	}
 	for _, id := range ids {
-		for _, table := range []string{"constant_values", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment"} {
+		for _, table := range []string{"constant_values"} {
 			if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
 				return 0, edgesRemoved, err
 			}

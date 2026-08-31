@@ -1,4 +1,5 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // CloneContext creates an isolated graph snapshot suitable for staging an
 // incremental parse. Nodes, edges, metadata, bindings, scopes, and sidecars
 // are copied so resolver writes cannot mutate the published graph.
@@ -57,6 +59,7 @@ func (g *Graph) snapshotStructure(ctx context.Context) ([]*basetypes.Node, []*ba
 	}
 	return nodes, edges, contextErr(ctx)
 }
+
 // ReplaceFromContext atomically publishes an isolated graph snapshot into the
 // existing graph object. Keeping the object identity lets existing readers and
 // indexer owners observe the new projection without a pointer swap.
@@ -115,26 +118,6 @@ func (g *Graph) ReplaceFromContext(ctx context.Context, source *Graph) error {
 	return nil
 }
 func (g *Graph) copyAuxiliaryStateFrom(source *Graph) {
-	source.churnEnrichMu.Lock()
-	g.churnEnrichMu.Lock()
-	g.churnEnrich = cloneMap(source.churnEnrich)
-	g.churnEnrichMu.Unlock()
-	source.churnEnrichMu.Unlock()
-	source.coverageEnrichMu.Lock()
-	g.coverageEnrichMu.Lock()
-	g.coverageEnrich = cloneMap(source.coverageEnrich)
-	g.coverageEnrichMu.Unlock()
-	source.coverageEnrichMu.Unlock()
-	source.releaseEnrichMu.Lock()
-	g.releaseEnrichMu.Lock()
-	g.releaseEnrich = cloneMap(source.releaseEnrich)
-	g.releaseEnrichMu.Unlock()
-	source.releaseEnrichMu.Unlock()
-	source.blameEnrichMu.Lock()
-	g.blameEnrichMu.Lock()
-	g.blameEnrich = cloneMap(source.blameEnrich)
-	g.blameEnrichMu.Unlock()
-	source.blameEnrichMu.Unlock()
 	source.constValuesMu.Lock()
 	g.constValuesMu.Lock()
 	g.constValues = cloneMap(source.constValues)

@@ -1,5 +1,7 @@
 package graph_sqlite
+
 import "context"
+
 // removeNodesByIDContext removes nodes, touching edges, and node-keyed enrichment rows in one transaction.
 func (s *Store) removeNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
 	if err := contextErr(ctx); err != nil {
@@ -41,7 +43,7 @@ func (s *Store) removeNodesByIDContext(ctx context.Context, ids []string) (int, 
 			return 0, 0, err
 		}
 		edgesRemoved += int(removed)
-		for _, table := range []string{"constant_values", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment"} {
+		for _, table := range []string{"constant_values"} {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
 				_ = tx.Rollback()
 				return 0, 0, err

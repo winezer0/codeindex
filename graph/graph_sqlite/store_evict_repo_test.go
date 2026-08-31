@@ -35,19 +35,15 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 		INSERT INTO file_mtimes(scope_id, repo_prefix, file_path, mtime_ns) VALUES (?, 'repo', 'file.go', 1);
 		INSERT INTO constant_values(scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES (?, 'repo:fn', ?, 'repo', 'file.go', '1');
 		INSERT INTO ref_facts(scope_id, workspace_id, repo_prefix, from_id, to_id, kind, file_path) VALUES (?, ?, 'repo', 'repo:fn', 'external:fn', 'calls', 'file.go');
-		        INSERT INTO churn_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
-		        INSERT INTO coverage_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
-		        INSERT INTO release_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
-		        INSERT INTO blame_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, analysis_contract_snapshot) VALUES (?, ?, 'repo', '.', '{}');`,
-		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID)
+		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID)
 	require.NoError(t, err)
 	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}
 	nodes, edges, err := s.EvictRepoContext(context.Background(), repository)
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
 	require.Equal(t, 0, len(graph_testutil.NodesByRepoPrefix(t, context.Background(), s, "repo")))
-	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
+	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "repo_index_state"} {
 		var count int
 		require.NoError(t, s.db.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE scope_id = ?", codeScope.ScopeID).Scan(&count))
 		require.Zero(t, count, table)

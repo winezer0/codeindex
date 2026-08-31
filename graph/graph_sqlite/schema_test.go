@@ -50,6 +50,24 @@ func TestDatabaseMetadataIsSingleton(t *testing.T) {
 	}
 }
 
+// TestRemovedEnrichmentTablesAbsent verifies deprecated enrichment sidecars are not part of the schema.
+func TestRemovedEnrichmentTablesAbsent(t *testing.T) {
+	store, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	for _, table := range []string{"churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment"} {
+		var count int
+		if err := store.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&count); err != nil {
+			t.Fatalf("check removed table %q: %v", table, err)
+		}
+		if count != 0 {
+			t.Fatalf("removed table %q still exists", table)
+		}
+	}
+}
+
 // TestEdgeSchemaStoresOriginWithoutDerivedConfidence verifies edge persistence keeps facts only.
 func TestEdgeSchemaStoresOriginWithoutDerivedConfidence(t *testing.T) {
 	start := strings.Index(schemaSQL, "CREATE TABLE IF NOT EXISTS edges (")

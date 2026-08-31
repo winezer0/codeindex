@@ -1,14 +1,16 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"os"
+	"path/filepath"
 )
+
 func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact, stage *graph_memory.Graph, affected []string) ([]graph_store.RefFact, error) {
 	if len(facts) == 0 {
 		return nil, nil
@@ -82,26 +84,6 @@ func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, cu
 			preserved.ConstantValues = append(preserved.ConstantValues, row)
 		}
 	}
-	for _, row := range original.Churn {
-		if keepNode(row.NodeID) {
-			preserved.Churn = append(preserved.Churn, row)
-		}
-	}
-	for _, row := range original.Coverage {
-		if keepNode(row.NodeID) {
-			preserved.Coverage = append(preserved.Coverage, row)
-		}
-	}
-	for _, row := range original.Releases {
-		if keepNode(row.NodeID) {
-			preserved.Releases = append(preserved.Releases, row)
-		}
-	}
-	for _, row := range original.Blame {
-		if keepNode(row.NodeID) {
-			preserved.Blame = append(preserved.Blame, row)
-		}
-	}
 	preserved.RefFacts, err = filterIncrementalRefFacts(ctx, original.RefFacts, stage, changed)
 	if err != nil {
 		return graph_store.SidecarSnapshot{}, err
@@ -109,10 +91,6 @@ func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, cu
 	return graph_store.SidecarSnapshot{
 		ConstantValues: append(preserved.ConstantValues, current.ConstantValues...),
 		RefFacts:       append(preserved.RefFacts, current.RefFacts...),
-		Churn:          append(preserved.Churn, current.Churn...),
-		Coverage:       append(preserved.Coverage, current.Coverage...),
-		Releases:       append(preserved.Releases, current.Releases...),
-		Blame:          append(preserved.Blame, current.Blame...),
 	}, nil
 }
 func existingIncrementalFiles(root string, files []string) ([]string, error) {
@@ -147,26 +125,6 @@ func repositorySidecarSnapshot(ctx context.Context, stage *graph_memory.Graph, s
 	for _, row := range snapshot.RefFacts {
 		if _, ok := allowed[row.ScopeID]; ok {
 			result.RefFacts = append(result.RefFacts, row)
-		}
-	}
-	for _, row := range snapshot.Churn {
-		if _, ok := allowed[row.ScopeID]; ok {
-			result.Churn = append(result.Churn, row)
-		}
-	}
-	for _, row := range snapshot.Coverage {
-		if _, ok := allowed[row.ScopeID]; ok {
-			result.Coverage = append(result.Coverage, row)
-		}
-	}
-	for _, row := range snapshot.Releases {
-		if _, ok := allowed[row.ScopeID]; ok {
-			result.Releases = append(result.Releases, row)
-		}
-	}
-	for _, row := range snapshot.Blame {
-		if _, ok := allowed[row.ScopeID]; ok {
-			result.Blame = append(result.Blame, row)
 		}
 	}
 	return result, nil

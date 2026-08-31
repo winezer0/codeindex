@@ -1,11 +1,14 @@
 package graph_sqlite
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var _ graph_store.FileInvalidationWriter = (*Store)(nil)
+
 // InvalidateFilesContext atomically removes generated graph and freshness data
 // for several files while retaining user-configured import bindings.
 func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.CodeScope, files []string) (int, int, error) {
@@ -63,7 +66,7 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 			return 0, 0, backendErr("invalidate_files_count_edges", err)
 		}
 		edgesRemoved += int(removed)
-		for _, table := range []string{"constant_values", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment"} {
+		for _, table := range []string{"constant_values"} {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
 				return 0, 0, backendErr("invalidate_files_delete_sidecar", err)
 			}

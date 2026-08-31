@@ -1,10 +1,12 @@
 package graph_memory
+
 import (
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
 // edges associated with those nodes. Returns the total number of nodes and edges removed.
 func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetypes.Node {
@@ -80,34 +82,6 @@ func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*ba
 		}
 	}
 	g.constValuesMu.Unlock()
-	g.churnEnrichMu.Lock()
-	for key, row := range g.churnEnrich {
-		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
-			delete(g.churnEnrich, key)
-		}
-	}
-	g.churnEnrichMu.Unlock()
-	g.coverageEnrichMu.Lock()
-	for key, row := range g.coverageEnrich {
-		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
-			delete(g.coverageEnrich, key)
-		}
-	}
-	g.coverageEnrichMu.Unlock()
-	g.releaseEnrichMu.Lock()
-	for key, row := range g.releaseEnrich {
-		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
-			delete(g.releaseEnrich, key)
-		}
-	}
-	g.releaseEnrichMu.Unlock()
-	g.blameEnrichMu.Lock()
-	for key, row := range g.blameEnrich {
-		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
-			delete(g.blameEnrich, key)
-		}
-	}
-	g.blameEnrichMu.Unlock()
 }
 func hasScope(scopeIDs map[string]struct{}, scopeID string) bool {
 	_, ok := scopeIDs[scopeID]
@@ -144,6 +118,7 @@ func (g *Graph) userConfiguredScopeIDs() map[string]struct{} {
 	}
 	return result
 }
+
 // RepoStats aggregates node and edge metrics by repo, returning per-repo statistics.
 func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 	g.lockAllRead()
@@ -193,6 +168,7 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 	}
 	return stats
 }
+
 // RepoMemoryEstimate estimates the memory footprint of the specified repo.
 // Sums the live per-shard counters (maintained in real time by node/edge insertions,
 // deletions, and file/repo evictions). Time complexity is O(number of shards), replacing
@@ -212,6 +188,7 @@ func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	}
 	return est
 }
+
 // AllRepoMemoryEstimates batch-retrieves memory footprint estimates for all repos.
 // Scans all shards in a single pass with one read-lock round. When business logic needs
 // to query multiple repos in a loop (e.g., daemon status inspection), prefer this batch
