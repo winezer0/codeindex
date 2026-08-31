@@ -1,13 +1,15 @@
 package graph_sqlite_test
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"path/filepath"
+	"testing"
 )
+
 func openIndexStateStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
 	s, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "is.sqlite"))
@@ -25,17 +27,17 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	require.False(t, ok)
 	require.Equal(t, scopeID, got.ScopeID)
 	want := graph_store.RepoIndexState{
-		ScopeID:           scopeID,
-		WorkspaceID:       "workspace",
-		RepoPrefix:        "gortex",
-		ProjectID:         ".",
-		IndexedSHA:        "abc123",
-		Dirty:             true,
-		IndexedAt:         1700000000,
-		WorkspaceFP:       "deadbeef",
-		NodeCount:         42,
-		EdgeCount:         99,
-		ExtractorVersions: `{"go":2}`,
+		ScopeID:                  scopeID,
+		WorkspaceID:              "workspace",
+		RepoPrefix:               "gortex",
+		ProjectID:                ".",
+		IndexedSHA:               "abc123",
+		Dirty:                    true,
+		IndexedAt:                1700000000,
+		WorkspaceFP:              "deadbeef",
+		NodeCount:                42,
+		EdgeCount:                99,
+		AnalysisContractSnapshot: `{"go":2}`,
 	}
 	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), want))
 	got, ok, err = s.GetRepoIndexStateContext(context.Background(), scopeID)

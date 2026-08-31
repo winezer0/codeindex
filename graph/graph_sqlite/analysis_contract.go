@@ -1,9 +1,11 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
 	"github.com/winezer0/codeindex/analysiscontract"
 )
+
 // ValidateAnalysisContractContext rejects missing or stale persisted index
 // contracts. A readable graph must always identify the analysis contract that
 // produced it; fixture databases must persist an explicit current snapshot as
@@ -13,7 +15,7 @@ func (s *Store) ValidateAnalysisContractContext(ctx context.Context) error {
 		return err
 	}
 	rows, err := s.readQueryer(ctx).QueryContext(ctx, `
-		SELECT scope_id, extractor_versions
+		SELECT scope_id, analysis_contract_snapshot
 		FROM repo_index_state
 		ORDER BY scope_id`)
 	if err != nil {

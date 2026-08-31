@@ -1,11 +1,13 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
-	"time"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"time"
 )
+
 // buildIndexMetadata prepares the complete file-time ledger and repository
 // freshness state for a graph snapshot.
 func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
@@ -26,16 +28,17 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, 
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("build index scope: %w", err)
 	}
 	return mtimes, graph_store.RepoIndexState{
-		ScopeID:           scopeID,
-		WorkspaceID:       idx.prectx.Repo.WorkspaceID,
-		RepoPrefix:        idx.repoPrefix,
-		ProjectID:         ".",
-		IndexedAt:         time.Now().UTC().Unix(),
-		NodeCount:         stats.TotalNodes,
-		EdgeCount:         stats.TotalEdges,
-		ExtractorVersions: contextContractSnapshot(),
+		ScopeID:                  scopeID,
+		WorkspaceID:              idx.prectx.Repo.WorkspaceID,
+		RepoPrefix:               idx.repoPrefix,
+		ProjectID:                ".",
+		IndexedAt:                time.Now().UTC().Unix(),
+		NodeCount:                stats.TotalNodes,
+		EdgeCount:                stats.TotalEdges,
+		AnalysisContractSnapshot: contextContractSnapshot(),
 	}, nil
 }
+
 // persistIndexMetadata stores the completed index's stable graph counts and file-time ledger.
 func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []walkedFile) error {
 	mtimes, state, err := idx.buildIndexMetadata(ctx, files, idx.graph)

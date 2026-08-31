@@ -1,18 +1,20 @@
 package indexer
+
 import (
 	"context"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/tsmgr"
 )
+
 func TestContextContractStale(t *testing.T) {
 	if !ContextContractStale("") {
 		t.Fatal("empty metadata must require a rebuild")
@@ -29,7 +31,7 @@ func TestContextContractSnapshot(t *testing.T) {
 		t.Fatal("generated context contract must be current")
 	}
 }
-func TestContextContractSnapshotIncludesExtractorVersions(t *testing.T) {
+func TestContextContractSnapshotIncludesAnalysisContract(t *testing.T) {
 	if got := contextContractSnapshot(); !strings.Contains(got, `"extractors"`) {
 		t.Fatalf("snapshot missing extractor versions: %s", got)
 	}
@@ -50,11 +52,11 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	scopeID, err := scope.BuildScopeID("workspace", repoPrefix, ".")
 	require.NoError(t, err)
 	require.NoError(t, store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
-		ScopeID:           scopeID,
-		WorkspaceID:       "workspace",
-		RepoPrefix:        repoPrefix,
-		ProjectID:         ".",
-		ExtractorVersions: `{"__codeindex_context_contract":1}`,
+		ScopeID:                  scopeID,
+		WorkspaceID:              "workspace",
+		RepoPrefix:               repoPrefix,
+		ProjectID:                ".",
+		AnalysisContractSnapshot: `{"__codeindex_context_contract":1}`,
 	}))
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: repoPrefix, WorkspaceID: "workspace", ProjectID: ".", ScopeID: scopeID})
 	registry := tsmgr.NewRegistry()
@@ -69,5 +71,5 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	state, found, err := store.GetRepoIndexStateContext(context.Background(), scopeID)
 	require.NoError(t, err)
 	require.True(t, found)
-	require.False(t, ContextContractStale(state.ExtractorVersions))
+	require.False(t, ContextContractStale(state.AnalysisContractSnapshot))
 }

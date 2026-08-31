@@ -243,7 +243,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"code_scopes":         {"scope_id", "workspace_id", "repo_prefix", "project_id"},
 		"codeindex_meta":      {"id", "schema_version", "identity_version", "search_index_version"},
 		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
-		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
+		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
 		"constant_values":     {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
 		"import_bindings":     {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
 		"ref_facts":           {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},

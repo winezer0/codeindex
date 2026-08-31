@@ -1,13 +1,15 @@
 package graph_sqlite
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
@@ -37,7 +39,7 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 		        INSERT INTO coverage_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		        INSERT INTO release_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		        INSERT INTO blame_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
-		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, extractor_versions) VALUES (?, ?, 'repo', '.', '{}');`,
+		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, analysis_contract_snapshot) VALUES (?, ?, 'repo', '.', '{}');`,
 		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID)
 	require.NoError(t, err)
 	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}
@@ -122,7 +124,7 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	require.NoError(t, s.AddShadowMetadataContext(context.Background(), map[string]int64{"new.go": 7}, graph_store.RepoIndexState{
-		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: "repo", ProjectID: ".", ExtractorVersions: `{"__codeindex_context_contract":2}`,
+		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: "repo", ProjectID: ".", AnalysisContractSnapshot: `{"__codeindex_context_contract":2}`,
 	}))
 	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 	require.Nil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))

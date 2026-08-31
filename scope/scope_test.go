@@ -1,9 +1,11 @@
 package scope
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
 )
+
 func TestProjectID(t *testing.T) {
 	tests := []struct {
 		name string
@@ -34,6 +36,10 @@ func TestScopeIDDeterministicAndDistinct(t *testing.T) {
 	}
 	if first == second || len(first) != len("s_")+12 {
 		t.Fatalf("scope IDs are not compact and distinct: %q, %q", first, second)
+	}
+	legacyInputID := "s_" + digestBase32("v3", "workspace", "repo", ".", 12)
+	if first != legacyInputID {
+		t.Fatalf("scope ID changed after version constant consolidation: got %q, want %q", first, legacyInputID)
 	}
 }
 func TestRepositoryFilePathRejectsOutsideRoot(t *testing.T) {

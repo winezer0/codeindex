@@ -1,5 +1,6 @@
 // Package scope defines the canonical identity and location contracts used by codeindex.
 package scope
+
 import (
 	"crypto/sha256"
 	"encoding/base32"
@@ -7,17 +8,21 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
 	"golang.org/x/text/unicode/norm"
 )
+
 const (
-	identityVersion = "v3"
 	// IdentityVersion is the persisted scope identity contract version.
-	IdentityVersion = 3
-	base32Encoding  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+	IdentityVersion       = 3
+	identityVersionPrefix = "v"
+	base32Encoding        = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 )
+
 // CodeScope identifies one physical project in a workspace.
 type CodeScope struct {
 	IdentityVersion int
@@ -26,11 +31,13 @@ type CodeScope struct {
 	ProjectID       string
 	ScopeID         string
 }
+
 // RepositoryScope identifies one repository within a workspace by its canonical prefix.
 type RepositoryScope struct {
 	WorkspaceID string
 	RepoPrefix  string
 }
+
 // ValidateRepositoryScope verifies the stable repository identity tuple.
 func ValidateRepositoryScope(value RepositoryScope) error {
 	if strings.TrimSpace(value.WorkspaceID) == "" {
@@ -41,12 +48,14 @@ func ValidateRepositoryScope(value RepositoryScope) error {
 	}
 	return nil
 }
+
 // CodeLocation identifies a source location within a code scope.
 type CodeLocation struct {
 	Scope    CodeScope
 	PkgName  string
 	FilePath string
 }
+
 // ScopeFilter selects scopes using exact-match fields. Empty fields are unrestricted.
 type ScopeFilter struct {
 	WorkspaceID string
@@ -55,6 +64,7 @@ type ScopeFilter struct {
 	Package     string
 	Language    string
 }
+
 // BuildScopeID returns a compact deterministic identity for a project scope.
 func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	if strings.TrimSpace(workspaceID) == "" {
@@ -66,8 +76,9 @@ func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	if err := ValidateProjectID(projectID); err != nil {
 		return "", err
 	}
-	return "s_" + digestBase32(identityVersion, workspaceID, repoPrefix, projectID, 12), nil
+	return "s_" + digestBase32(identityVersionPrefix+strconv.Itoa(IdentityVersion), workspaceID, repoPrefix, projectID, 12), nil
 }
+
 // ValidateCodeScope verifies the persisted identity tuple and its deterministic ScopeID.
 func ValidateCodeScope(value CodeScope) error {
 	if value.IdentityVersion == 0 {
@@ -85,6 +96,7 @@ func ValidateCodeScope(value CodeScope) error {
 	}
 	return nil
 }
+
 // ProjectID returns the normalized repository-relative project root.
 func ProjectID(repoRoot, projectRoot string) (string, error) {
 	rel, err := relativePathWithin(repoRoot, projectRoot)
@@ -102,6 +114,7 @@ func ProjectID(repoRoot, projectRoot string) (string, error) {
 	}
 	return rel, nil
 }
+
 // RepositoryFilePath returns a canonical repository-relative source path.
 func RepositoryFilePath(repoRoot, filePath string) (string, error) {
 	if strings.TrimSpace(repoRoot) == "" || strings.TrimSpace(filePath) == "" {
@@ -116,6 +129,7 @@ func RepositoryFilePath(repoRoot, filePath string) (string, error) {
 	}
 	return rel, nil
 }
+
 // NormalizeRepositoryPath canonicalizes a path already expressed relative to a repository.
 func NormalizeRepositoryPath(filePath string) (string, error) {
 	if strings.TrimSpace(filePath) == "" {
@@ -133,6 +147,7 @@ func NormalizeRepositoryPath(filePath string) (string, error) {
 	}
 	return path, nil
 }
+
 // ValidateProjectID validates the stable project identity contract.
 func ValidateProjectID(projectID string) error {
 	if projectID == "." {
@@ -188,6 +203,7 @@ func normalizeUnicode(value string) string {
 	}
 	return b.String()
 }
+
 // canonicalInputPath resolves symlinks/junctions when the path exists and
 // otherwise returns an absolute cleaned path. Identity construction must use
 // the same physical root for aliases while still supporting pre-index paths.

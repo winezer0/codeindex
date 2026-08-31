@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
     workspace_fp       TEXT NOT NULL DEFAULT '',
     node_count         INTEGER NOT NULL DEFAULT 0,
     edge_count         INTEGER NOT NULL DEFAULT 0,
-    extractor_versions TEXT NOT NULL DEFAULT ''
+    analysis_contract_snapshot TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
 -- clone_shingles is the per-symbol MinHash shingle-set sidecar. Each

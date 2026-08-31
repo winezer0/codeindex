@@ -1,11 +1,8 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"runtime"
-	"sync"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -13,7 +10,12 @@ import (
 	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
 )
+
 func TestContextEdgeBatchUsesOneLogicalResultPerNode(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "batch.sqlite"))
 	require.NoError(t, err)
@@ -97,7 +99,7 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
 		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
-		ExtractorVersions: analysiscontract.ContractSnapshot(),
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
 	}))
 	route := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindContract, Name: "route", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
 	handler := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction, Name: "handler"})
@@ -128,6 +130,7 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 		require.False(t, basetypes.IsProjectionEdge(edge.Kind), "projection edge was persisted: %#v", edge)
 	}
 }
+
 // TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses verifies that
 // resolver retries cannot duplicate the authoritative Provides row.
 func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T) {

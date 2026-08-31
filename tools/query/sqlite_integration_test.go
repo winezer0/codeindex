@@ -1,10 +1,7 @@
 package query_test
+
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"slices"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
@@ -14,13 +11,19 @@ import (
 	"github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
 )
+
 type sqliteCapabilitySpy struct {
 	graph_store.ContextReader
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
 	nodeFanQueries int
 }
+
 func (s *sqliteCapabilitySpy) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	return s.store.GetNodeContext(ctx, id)
 }
@@ -216,8 +219,8 @@ func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 	if state.IndexedAt <= 0 || state.NodeCount <= 0 || state.EdgeCount <= 0 {
 		t.Fatalf("index state = %+v, want timestamp and graph counts", state)
 	}
-	if indexer.ContextContractStale(state.ExtractorVersions) {
-		t.Fatalf("index state context contract = %q, want current", state.ExtractorVersions)
+	if indexer.ContextContractStale(state.AnalysisContractSnapshot) {
+		t.Fatalf("index state context contract = %q, want current", state.AnalysisContractSnapshot)
 	}
 }
 func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {

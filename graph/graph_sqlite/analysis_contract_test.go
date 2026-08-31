@@ -1,12 +1,14 @@
 package graph_sqlite
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"path/filepath"
+	"testing"
 )
+
 func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	if err != nil {
@@ -19,7 +21,7 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	}
 	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
-		ExtractorVersions: `{"__codeindex_context_contract":1}`,
+		AnalysisContractSnapshot: `{"__codeindex_context_contract":1}`,
 	}); err != nil {
 		_ = store.Close()
 		t.Fatal(err)
@@ -37,7 +39,7 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	}
 	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
-		ExtractorVersions: analysiscontract.ContractSnapshot(),
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
 	}); err != nil {
 		_ = store.Close()
 		t.Fatal(err)
@@ -80,14 +82,14 @@ func TestReadOnlyRejectsStaleAnalysisContractInAnyScope(t *testing.T) {
 	}
 	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID: firstScope, WorkspaceID: "workspace", RepoPrefix: "repo-a", ProjectID: ".",
-		ExtractorVersions: analysiscontract.ContractSnapshot(),
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
 	}); err != nil {
 		_ = store.Close()
 		t.Fatal(err)
 	}
 	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID: secondScope, WorkspaceID: "workspace", RepoPrefix: "repo-b", ProjectID: ".",
-		ExtractorVersions: `{"__codeindex_context_contract":1}`,
+		AnalysisContractSnapshot: `{"__codeindex_context_contract":1}`,
 	}); err != nil {
 		_ = store.Close()
 		t.Fatal(err)

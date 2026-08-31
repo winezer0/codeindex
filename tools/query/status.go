@@ -1,14 +1,16 @@
 package query
+
 import (
 	"context"
 	"fmt"
-	"sort"
-	"time"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"time"
 )
+
 // CodeindexStatus 返回当前索引数据库产物的健康状态和能力清单。
 //
 // 入参：无。
@@ -232,17 +234,17 @@ func repoIndexes(
 }
 func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 	return toolscontract.RepoIndex{
-		ScopeID:           state.ScopeID,
-		WorkspaceID:       state.WorkspaceID,
-		RepoPrefix:        state.RepoPrefix,
-		ProjectID:         state.ProjectID,
-		IndexedSHA:        state.IndexedSHA,
-		Dirty:             state.Dirty,
-		IndexedAt:         state.IndexedAt,
-		WorkspaceFP:       state.WorkspaceFP,
-		NodeCount:         state.NodeCount,
-		EdgeCount:         state.EdgeCount,
-		ExtractorVersions: state.ExtractorVersions,
+		ScopeID:                  state.ScopeID,
+		WorkspaceID:              state.WorkspaceID,
+		RepoPrefix:               state.RepoPrefix,
+		ProjectID:                state.ProjectID,
+		IndexedSHA:               state.IndexedSHA,
+		Dirty:                    state.Dirty,
+		IndexedAt:                state.IndexedAt,
+		WorkspaceFP:              state.WorkspaceFP,
+		NodeCount:                state.NodeCount,
+		EdgeCount:                state.EdgeCount,
+		AnalysisContractSnapshot: state.AnalysisContractSnapshot,
 	}
 }
 func readScopes(ctx context.Context, store graph_store.ContextReader) ([]scope.CodeScope, error) {

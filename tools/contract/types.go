@@ -105,17 +105,17 @@ type GraphSummary struct {
 
 // RepoIndex contains persisted freshness metadata for one repository.
 type RepoIndex struct {
-	ScopeID           string `json:"scope_id,omitempty"`
-	WorkspaceID       string `json:"workspace_id,omitempty"`
-	RepoPrefix        string `json:"repo_prefix,omitempty"`
-	ProjectID         string `json:"project_id,omitempty"`
-	IndexedSHA        string `json:"indexed_sha,omitempty"`
-	Dirty             bool   `json:"dirty"`
-	IndexedAt         int64  `json:"indexed_at,omitempty"`
-	WorkspaceFP       string `json:"workspace_fp,omitempty"`
-	NodeCount         int    `json:"node_count,omitempty"`
-	EdgeCount         int    `json:"edge_count,omitempty"`
-	ExtractorVersions string `json:"extractor_versions,omitempty"`
+	ScopeID                  string `json:"scope_id,omitempty"`
+	WorkspaceID              string `json:"workspace_id,omitempty"`
+	RepoPrefix               string `json:"repo_prefix,omitempty"`
+	ProjectID                string `json:"project_id,omitempty"`
+	IndexedSHA               string `json:"indexed_sha,omitempty"`
+	Dirty                    bool   `json:"dirty"`
+	IndexedAt                int64  `json:"indexed_at,omitempty"`
+	WorkspaceFP              string `json:"workspace_fp,omitempty"`
+	NodeCount                int    `json:"node_count,omitempty"`
+	EdgeCount                int    `json:"edge_count,omitempty"`
+	AnalysisContractSnapshot string `json:"analysis_contract_snapshot,omitempty"`
 }
 
 // ScopeInfo is the readable scope mapping returned by status and discovery tools.

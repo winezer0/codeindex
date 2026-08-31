@@ -1,4 +1,5 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"log/slog"
 )
+
 // ContextContractStale reports whether persisted metadata requires a full rebuild.
 func ContextContractStale(stored string) bool {
 	return analysiscontract.ContractStale(stored)
@@ -13,6 +15,7 @@ func ContextContractStale(stored string) bool {
 func contextContractSnapshot() string {
 	return analysiscontract.ContractSnapshot()
 }
+
 // prepareContextContract records that stale repository data needs a full
 // replacement. The actual removal is deferred to the scoped shadow-load
 // transaction so a parse failure does not destroy the previous graph.
@@ -36,7 +39,7 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	}
 	stale := !found && nodeCount > 0
 	if found {
-		stale = ContextContractStale(state.ExtractorVersions)
+		stale = ContextContractStale(state.AnalysisContractSnapshot)
 	}
 	if !stale {
 		return false, nil

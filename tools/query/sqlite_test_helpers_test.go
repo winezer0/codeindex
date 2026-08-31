@@ -1,13 +1,15 @@
 package query
+
 import (
 	"context"
-	"testing"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func registerQuerySQLiteContract(t testing.TB, store *graph_sqlite.Store) {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID("workspace-query", "repo-query", ".")
@@ -16,7 +18,7 @@ func registerQuerySQLiteContract(t testing.TB, store *graph_sqlite.Store) {
 	}
 	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID: scopeID, WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".",
-		ExtractorVersions: analysiscontract.ContractSnapshot(),
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
 	}); err != nil {
 		t.Fatalf("register query test analysis contract: %v", err)
 	}
