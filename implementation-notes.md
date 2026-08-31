@@ -1089,7 +1089,7 @@
 # 2026-08-17 context contract and manifest completion
 
 - `precontext/moduleindex.Module` now exposes package aliases derived from manifest specs; Composer and Gradle dependencies are scanned per project alongside existing ecosystems.
-- Repository index metadata stores the reserved `__codeindex_context_contract` marker in `ExtractorVersions`; stale or missing markers trigger a full repository replacement through the scoped shadow transaction.
+- Repository index metadata stores the reserved `__codeindex_context_contract` marker in `AnalysisContractSnapshot`; stale or missing markers trigger a full repository replacement through the scoped shadow transaction.
 - Index results report whether a context-contract rebuild occurred and count parser scope repairs performed at the graph boundary.
 
 # 2026-08-17 atomic context rebuild and validation completion
@@ -1099,7 +1099,7 @@
 - Indexer scope normalization canonicalizes node, edge, and constant-fact paths with `/`; module-index and parser-context tests cover eight manifest/language combinations and preserve the actual TypeScript file language when the module manifest is JavaScript.
 - `applyIdentityScope` remains intentionally retained as the final compatibility and validation boundary. Removal requires a complete language scope matrix and production repair metrics, not only successful parser unit tests.
 - Shadow replacement now stages file mtimes and `RepoIndexState` together with graph rows and generated import bindings; the SQLite transaction is the single commit boundary for a full repository snapshot.
-- `ExtractorVersions` now records a reserved context contract plus explicit per-language extractor revisions. Bump the corresponding language revision whenever extractor output identity semantics change.
+- `AnalysisContractSnapshot` now records a reserved context contract plus explicit per-language extractor revisions. Bump the corresponding language revision whenever extractor output identity semantics change.
 - Ruby `Gemfile` and Elixir `mix.exs` are now scanned for module names and dependency specs. Unsupported backends must implement the scoped shadow contracts before they can replace a persisted repository safely.
 ## 2026-08-17 call-path evidence tracer
 
@@ -1492,7 +1492,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - SQLite database-wide version markers are now stored in one singleton `codeindex_meta` row with separate `schema_version`, `identity_version`, and `search_index_version` columns.
 - Removed the one-row `scope_identity_meta` and `search_index_meta` tables and the duplicated `code_scopes.identity_version` column. SQLite scope reads derive the in-memory identity version from the current global contract.
-- Per-scope `repo_index_state.extractor_versions` remains because it is an analysis-contract freshness snapshot, not a database-wide schema marker. Existing databases must be rebuilt; no migration or legacy metadata-table read path is provided.
+- Per-scope `repo_index_state.analysis_contract_snapshot` remains because it is an analysis-contract freshness snapshot, not a database-wide schema marker. Existing databases must be rebuilt; no migration or legacy metadata-table read path is provided.
+- Scope identity now has one integer authority (`scope.IdentityVersion`); the `vN` token used in ScopeID hashing is derived from it, preserving the existing `v3` hash input.
 
 ## 2026-08-27：Source 结构化迁移完成
 

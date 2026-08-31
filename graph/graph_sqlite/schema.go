@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS file_mtimes (
 -- short-circuiting, node/edge counts for the index-plausibility baseline,
 -- and the JSON per-language extractor versions that produced the graph.
 -- One row per scope_id; WITHOUT ROWID — the PK index IS the table,
--- like file_mtimes / clone_shingles.
+-- like file_mtimes and the other scoped fact tables.
 CREATE TABLE IF NOT EXISTS repo_index_state (
     scope_id           TEXT PRIMARY KEY,
     workspace_id       TEXT NOT NULL DEFAULT '',
@@ -148,15 +148,6 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
     analysis_contract_snapshot TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
--- clone_shingles is the per-symbol MinHash shingle-set sidecar. Each
--- function/method node's []uint64 shingle set is stored as a little-
--- endian BLOB (8 bytes/elem) keyed by node_id so the maintained clone-
--- detection count-min sketch can be rebuilt after a warm restart from
--- the snapshot instead of re-parsing every body. repo_prefix carries
--- the owning repo so per-repo reseeds (SELECT … WHERE repo_prefix = ?)
--- and per-repo wipes don't clobber other repos' shingle sets. node_id
--- scope_id + node_id is the PK (the scoped join key back to nodes.id); like file_mtimes this is a
--- WITHOUT ROWID sidecar so the PK index IS the table.
 -- constant_values is the per-KindConstant literal-value sidecar: one row
 -- per constant whose RHS is a string / numeric literal, keyed by scope_id + node_id
 -- (the scoped join key back to nodes.id). Lifting the value out of the JSON Meta
@@ -164,7 +155,7 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
 -- the resolver can dereference a const-identifier dispatch name to its
 -- value across files. file_path scopes per-file eviction on reindex;
 -- scope_id scopes per-project wipes. WITHOUT ROWID — the PK index IS the
--- table, like file_mtimes / clone_shingles.
+-- table, like file_mtimes.
 CREATE TABLE IF NOT EXISTS constant_values (
     scope_id      TEXT NOT NULL,
     node_id       TEXT NOT NULL,
