@@ -1,4 +1,5 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
@@ -6,19 +7,16 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 const searchIndexVersion = 3
+
 var errSearchIndexUnavailable = errors.New("sqlite search index is unavailable")
+
 func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	if !fresh {
-		var version int
-		if err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version); err != nil {
-			return fmt.Errorf("sqlite search index version is unavailable; rebuild required: %w", err)
-		}
-		if version != searchIndexVersion {
-			return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d; rebuild required", version, searchIndexVersion)
-		}
 		return nil
 	}
 	statements := []string{
@@ -27,7 +25,6 @@ func ensureSearchIndex(db *sql.DB, fresh bool) error {
 			language UNINDEXED, name, qual_name, file_path, doc,
 			tokenize='unicode61'
 		)`,
-		`CREATE TABLE IF NOT EXISTS search_index_meta (version INTEGER NOT NULL)`,
 		`CREATE TRIGGER IF NOT EXISTS nodes_search_ai AFTER INSERT ON nodes BEGIN
 			INSERT INTO node_search_fts(node_id, repo_prefix, kind, language, name, qual_name, file_path, doc)
 			VALUES (new.id, new.repo_prefix, new.kind, new.language, new.name, new.qual_name, new.file_path, COALESCE(new.doc, ''));
@@ -49,9 +46,6 @@ func ensureSearchIndex(db *sql.DB, fresh bool) error {
 	if err := rebuildSearchIndex(db); err != nil {
 		return err
 	}
-	if _, err := db.Exec(`DELETE FROM search_index_meta; INSERT INTO search_index_meta(version) VALUES (?)`, searchIndexVersion); err != nil {
-		return fmt.Errorf("store search index version: %w", err)
-	}
 	return nil
 }
 func rebuildSearchIndex(db *sql.DB) error {
@@ -65,6 +59,7 @@ func rebuildSearchIndex(db *sql.DB) error {
 	}
 	return nil
 }
+
 // SearchIndexAvailableContext reports whether the current database contains the FTS index.
 func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 	if s == nil || s.db == nil {
@@ -83,6 +78,7 @@ func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 	}
 	return name == "node_search_fts", contextErr(ctx)
 }
+
 // SearchSymbolsContext searches the SQLite FTS5 index and applies repository,
 // language, and node-kind filters before returning ranked node IDs.
 func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.SymbolQuery) ([]graph_store.SymbolHit, error) {
@@ -166,5 +162,6 @@ func bm25Score(rank float64) float64 {
 	}
 	return 1 / (1 + rank)
 }
+
 var _ graph_store.ContextSymbolSearcher = (*Store)(nil)
 var _ graph_store.ContextSearchIndexCapability = (*Store)(nil)

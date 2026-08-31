@@ -39,6 +39,13 @@ package graph_sqlite
 //     second hop)
 //     edges_by_to        -- GetInEdges
 const schemaSQL = `
+CREATE TABLE IF NOT EXISTS codeindex_meta (
+    id                   INTEGER PRIMARY KEY CHECK (id = 1),
+    schema_version       INTEGER NOT NULL,
+    identity_version     INTEGER NOT NULL,
+    search_index_version INTEGER NOT NULL
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS nodes (
     id            TEXT PRIMARY KEY,
     kind          TEXT NOT NULL,
@@ -78,7 +85,6 @@ CREATE TABLE IF NOT EXISTS code_scopes (
     workspace_id     TEXT NOT NULL DEFAULT '',
     repo_prefix      TEXT NOT NULL DEFAULT '',
     project_id       TEXT NOT NULL DEFAULT '.',
-    identity_version INTEGER NOT NULL DEFAULT 3,
     UNIQUE (workspace_id, repo_prefix, project_id)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS code_scopes_by_repository ON code_scopes(workspace_id, repo_prefix, project_id);

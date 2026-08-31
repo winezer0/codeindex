@@ -15,6 +15,7 @@
 // the counter does not need to survive process restarts (the in-memory version resets on each New),
 // so it is defined as valid only for the lifetime of the process.
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
@@ -25,12 +26,14 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	_ "modernc.org/sqlite"
 )
+
 // Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
 type Store struct {
 	db *sql.DB // native sqlite database handle
@@ -74,25 +77,28 @@ type Store struct {
 	stmtRepoEdgeCount      *sql.Stmt
 	stmtAllRepoCountsNodes *sql.Stmt
 	stmtAllRepoCountsEdges *sql.Stmt
-	stmtInsertEdge       *sql.Stmt
-	stmtOutEdges         *sql.Stmt
-	stmtInEdges          *sql.Stmt
-	stmtAllEdges         *sql.Stmt
-	stmtEdgeCount        *sql.Stmt
-	stmtRemoveEdge       *sql.Stmt
-	stmtUpdateEdgeOrigin *sql.Stmt
-	stmtUpdateEdgeAttrs  *sql.Stmt
-	stmtSelectEdgeOrigin *sql.Stmt
-	stmtDeleteEdgeByKey  *sql.Stmt
-	stmtSelectFileNodeIDs *sql.Stmt
-	stmtSelectRepoNodeIDs *sql.Stmt
-	stmtDeleteNodeByFile  *sql.Stmt
-	stmtDeleteNodeByRepo  *sql.Stmt
+	stmtInsertEdge         *sql.Stmt
+	stmtOutEdges           *sql.Stmt
+	stmtInEdges            *sql.Stmt
+	stmtAllEdges           *sql.Stmt
+	stmtEdgeCount          *sql.Stmt
+	stmtRemoveEdge         *sql.Stmt
+	stmtUpdateEdgeOrigin   *sql.Stmt
+	stmtUpdateEdgeAttrs    *sql.Stmt
+	stmtSelectEdgeOrigin   *sql.Stmt
+	stmtDeleteEdgeByKey    *sql.Stmt
+	stmtSelectFileNodeIDs  *sql.Stmt
+	stmtSelectRepoNodeIDs  *sql.Stmt
+	stmtDeleteNodeByFile   *sql.Stmt
+	stmtDeleteNodeByRepo   *sql.Stmt
 }
+
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
+
 // BackendName identifies the SQLite graph backend.
 func (s *Store) BackendName() string { return "sqlite" }
+
 // Open creates a new current-contract SQLite database or opens one with the exact current schema,
 // and precompiles all hot-path prepared statements.
 // WAL prewrite-log and synchronous=NORMAL are enabled by default, balancing write throughput
@@ -102,6 +108,7 @@ func (s *Store) BackendName() string { return "sqlite" }
 func Open(path string) (*Store, error) {
 	return open(path, false)
 }
+
 // OpenReadOnly opens an existing current-contract codeindex database without
 // applying schema writes or creating a second database/sql connection in the caller. The immutable
 // SQLite URI prevents accidental writes while keeping the same ContextReader methods.
@@ -169,7 +176,7 @@ func open(path string, readOnly bool) (*Store, error) {
 			_ = db.Close()
 			return nil, fmt.Errorf("sqlite schema: %w", err)
 		}
-		if err := ensureIdentityVersion(db, freshDatabase); err != nil {
+		if err := ensureDatabaseMetadata(db, freshDatabase); err != nil {
 			_ = db.Close()
 			return nil, err
 		}
@@ -222,7 +229,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
 		"constant_values", "import_bindings", "ref_facts",
 		"churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment",
-		"node_search_fts", "search_index_meta", "scope_identity_meta",
+		"node_search_fts", "codeindex_meta",
 	} {
 		var name string
 		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
@@ -233,7 +240,8 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for table, contract := range map[string][]string{
 		"nodes":               {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
 		"edges":               {"from_id", "to_id", "kind", "file_path"},
-		"code_scopes":         {"scope_id", "workspace_id", "repo_prefix", "project_id", "identity_version"},
+		"code_scopes":         {"scope_id", "workspace_id", "repo_prefix", "project_id"},
+		"codeindex_meta":      {"id", "schema_version", "identity_version", "search_index_version"},
 		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
 		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
 		"constant_values":     {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
@@ -249,6 +257,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, primaryKey := range map[string][]string{
+		"codeindex_meta":      {"id"},
 		"nodes":               {"id"},
 		"code_scopes":         {"scope_id"},
 		"file_mtimes":         {"scope_id", "file_path"},
@@ -265,21 +274,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 			return err
 		}
 	}
-	var version int
-	if err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version); err != nil {
-		return fmt.Errorf("sqlite schema: search index version is unavailable; rebuild required: %w", err)
-	}
-	if version != searchIndexVersion {
-		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d", version, searchIndexVersion)
-	}
-	var identityVersion int
-	if err := db.QueryRow(`SELECT identity_version FROM scope_identity_meta LIMIT 1`).Scan(&identityVersion); err != nil {
-		return fmt.Errorf("sqlite schema: scope identity version is unavailable; rebuild required: %w", err)
-	}
-	if identityVersion != scope.IdentityVersion {
-		return fmt.Errorf("sqlite schema: unsupported scope identity version %d, want %d; rebuild required", identityVersion, scope.IdentityVersion)
-	}
-	return nil
+	return ensureDatabaseMetadata(db, false)
 }
 func requireTableColumns(db *sql.DB, table string, required []string) error {
 	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
@@ -338,11 +333,13 @@ func requireTablePrimaryKey(db *sql.DB, table string, required []string) error {
 	}
 	return nil
 }
+
 // walCheckpointInterval is the period for runCheckpointLoop to periodically flush and
 // truncate the WAL log — 5 minutes. Under steady write load it bounds the log volume
 // without triggering checkpoints so often that performance suffers; the DSN journal_size_limit
 // caps how far the log can inflate between two checkpoints.
 const walCheckpointInterval = 5 * time.Minute
+
 // runCheckpointLoop runs a background loop that periodically executes a truncating WAL checkpoint
 // and exits on a stop signal. Best-effort: when a read/write holds the log and it cannot be fully
 // drained, only the truncatable portion is written and the next cycle retries.
@@ -359,6 +356,7 @@ func (s *Store) runCheckpointLoop(interval time.Duration) {
 		}
 	}
 }
+
 // CheckpointWAL manually executes PRAGMA wal_checkpoint(TRUNCATE), draining the entire
 // prewrite log into the main DB and truncating the -wal file to zero size.
 // SQLite's default passive checkpoint only reuses log space without reclaiming disk;
@@ -369,6 +367,7 @@ func (s *Store) CheckpointWAL() error {
 	_, err := s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 	return err
 }
+
 // stopCheckpointLoop sends the stop signal and blocks until the WAL background loop has
 // fully exited, guaranteeing no in-flight checkpoint transaction exists before Close.
 // Idempotent: repeated calls have no side effects.
@@ -380,6 +379,7 @@ func (s *Store) stopCheckpointLoop() {
 		}
 	})
 }
+
 // Close shuts down all prepared statements and the underlying sql.DB handle.
 // It stops the WAL background loop first, then runs one final truncating checkpoint so the
 // graceful shutdown reclaims WAL disk space and leaves no inflated log file behind.
@@ -408,6 +408,7 @@ func (s *Store) Close() error {
 	}
 	return s.db.Close()
 }
+
 // prepare precompiles all node, edge, stats, and delete SQL prepared statements
 // and stores them in the corresponding Store fields.
 func (s *Store) prepare() error {
@@ -497,6 +498,7 @@ func (s *Store) prepare() error {
 		`DELETE FROM nodes WHERE repo_prefix = ?`)
 	return err
 }
+
 // encodeMeta / decodeMeta live in meta_json.go (JSON codec + the
 // metaWire typed DTO).
 // -- row scanners ---------------------------------------------------------
@@ -551,6 +553,7 @@ func scanNode(scanner interface {
 	}
 	return &n, nil
 }
+
 // scanEdge scans a single row and deserializes it into a basetypes.Edge,
 // decoding the edge JSON meta blob and converting the cross_repo integer flag to a bool.
 func scanEdge(scanner interface {
@@ -594,6 +597,7 @@ func scanEdge(scanner interface {
 	}
 	return &e, nil
 }
+
 // -- writes ---------------------------------------------------------------
 // AddNode inserts or overwrites a single node, idempotent on ID — re-adding the same ID
 // overwrites, matching the in-memory store's behaviour. Cross-service proxy nodes represent
@@ -612,6 +616,7 @@ func (s *Store) addNodeContext(ctx context.Context, n *basetypes.Node) error {
 	}
 	return contextErr(ctx)
 }
+
 // insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
@@ -634,6 +639,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	)
 	return err
 }
+
 // AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
 // repeated calls do not create duplicate rows. Transient edges to proxy nodes are skipped;
 // duplicate Vias are resolved by the same deterministic policy used by the in-memory graph.
@@ -653,9 +659,11 @@ func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	}
 	return contextErr(ctx)
 }
+
 type edgeQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
+
 // insertEdgeLocked is the low-level edge-insert logic. It merges the incoming
 // Vias with the row already stored under the write transaction before encoding
 // the canonical sorted JSON array.
@@ -712,6 +720,7 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	}
 	return err
 }
+
 // AddBatch transactionally inserts nodes and edges in bulk, yielding 10–100× index-write
 // performance over per-row commits. A single transaction batches all inserts, filters out
 // proxy nodes / transient proxy edges, and commits once at the end.
@@ -760,6 +769,7 @@ func (s *Store) addBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	commit = true
 	return contextErr(ctx)
 }
+
 // SetEdgeProvenance updates the edge's provenance origin field and increments the change
 // counter when the origin actually changes. Looks up the stored origin first to avoid a
 // mistaken update based on an in-memory copy; runs the UPDATE under the write lock and
@@ -797,6 +807,7 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	s.edgeIdentityRevs.Add(1)
 	return true, contextErr(ctx)
 }
+
 // PersistEdgeAttributes persists all stored non-key edge attributes. It updates the full row
 // matched by the edge's complete logical key and ignores missing rows.
 func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
@@ -862,12 +873,14 @@ func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	}
 	return contextErr(ctx)
 }
+
 // reindexChunkSize bounds the number of edge re-binds per BEGIN/COMMIT.
 // Same shape as the bbolt sibling: large enough to amortise the
 // per-tx overhead (BEGIN+COMMIT plus WAL fsync) but small enough that
 // the WAL doesn't balloon and a crash mid-batch only loses ≤chunk
 // mutations.
 const reindexChunkSize = 5000
+
 // ReindexEdges rebuilds multiple edges in one transaction.
 func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if len(batch) == 0 {
@@ -938,6 +951,7 @@ func restoreEdgeIdentities(batch []graph_store.EdgeReindex) {
 		r.Edge.Line = old.Line
 	}
 }
+
 // SetEdgeProvenanceBatch updates provenance for multiple edges in bulk, executing in chunked
 // transactions, counting the total number of edges that actually changed and incrementing the
 // global change counter.
@@ -1001,6 +1015,7 @@ func minInt(a, b int) int {
 	}
 	return b
 }
+
 // RemoveEdge deletes all edges matching the given from, to, and kind; returns whether any
 // rows were deleted.
 func (s *Store) removeEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
@@ -1055,6 +1070,7 @@ func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 	}
 	return removed, contextErr(ctx)
 }
+
 // EvictFile evicts all data for a single file: deletes every node in the file and every edge
 // touching one of those nodes; returns the counts of removed nodes and edges.
 func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRemoved, edgesRemoved int, err error) {
@@ -1065,6 +1081,7 @@ func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRem
 	defer s.writeMu.Unlock()
 	return s.evictByScopeLocked(ctx, s.stmtSelectFileNodeIDs, s.stmtDeleteNodeByFile, filePath)
 }
+
 // EvictRepo evicts all data for a given repository: deletes every node and its edges under
 // the repo prefix; returns the removal counts.
 func (s *Store) evictRepoContext(ctx context.Context, repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error) {
@@ -1087,6 +1104,7 @@ func (s *Store) evictRepoContext(ctx context.Context, repository scope.Repositor
 	}
 	return nodesRemoved, edgesRemoved, contextErr(ctx)
 }
+
 // clearRepoDataTx removes all generated repository data while retaining
 // user-configured import bindings. It must run inside the caller's
 // transaction so graph replacement is all-or-nothing.
@@ -1175,6 +1193,7 @@ func deleteScopeRowsTxContext(ctx context.Context, tx *sql.Tx, table string, sco
 	_, err := tx.ExecContext(ctx, query, args...)
 	return err
 }
+
 // evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
 // batch-deletes touching edges, then deletes the nodes. Must hold the write lock.
 func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *sql.Stmt, scope string) (int, int, error) {
@@ -1235,6 +1254,7 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 	}
 	return int(n), edgesRemoved, contextErr(ctx)
 }
+
 // -- memory estimation (advisory) ----------------------------------------
 // perRowByteEstimate is a deliberately rough per-row byte cost --
 // the disk backend doesn't have an in-memory footprint to report, so
@@ -1245,6 +1265,7 @@ const (
 	perNodeByteEstimate = 256
 	perEdgeByteEstimate = 128
 )
+
 // RepoMemoryEstimate estimates the memory footprint of a single repository, using a
 // fixed byte estimate per node and per edge.
 func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
@@ -1262,6 +1283,7 @@ func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	est.EdgeBytes = uint64(e) * perEdgeByteEstimate
 	return est
 }
+
 // AllRepoMemoryEstimates returns memory-footprint estimates for all repositories in bulk.
 func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate {
 	out := map[string]estimate.RepoMemoryEstimate{}
@@ -1301,11 +1323,13 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 	_ = rows.Close()
 	return out
 }
+
 // lookupChunkSize bounds the number of parameters per SQL IN query.
 // Modern SQLite defaults SQLITE_MAX_VARIABLE_NUMBER to 32766; this constant is set well
 // below that threshold to keep execution plans stable and avoid parse anomalies from very
 // long parameter lists.
 const lookupChunkSize = 5000
+
 // BeginShadowLoad 准备 SQLite 接收 shadow graph；SQLite 无需额外预处理。
 func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
@@ -1328,6 +1352,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
 	return nil
 }
+
 // BeginShadowLoadForRepo starts an atomic repository replacement. Existing
 // generated rows remain visible to readers until FinishShadowLoad commits;
 // AbortShadowLoad restores them unchanged.
@@ -1361,6 +1386,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository sc
 	}
 	return nil
 }
+
 // FinishShadowLoad 完成 SQLite shadow graph 转存，返回提交错误。
 func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := contextErr(ctx); err != nil {
@@ -1414,6 +1440,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 	}
 	return nil
 }
+
 // AddShadowImportBindings stages generated import bindings in the active
 // scoped shadow transaction. User-configured rows are never overwritten.
 func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
@@ -1440,6 +1467,7 @@ func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []g
 	}
 	return nil
 }
+
 // AddShadowMetadata stages file mtimes and repository freshness state in the
 // active replacement transaction. Empty mtimes are authoritative for a full
 // repository snapshot and therefore clear the previous ledger.
@@ -1465,7 +1493,7 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 		s.shadowErr = err
 		return err
 	}
-	if _, err := s.shadowTx.Exec(`INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=excluded.repo_prefix`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
+	if _, err := s.shadowTx.Exec(`INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id) VALUES (?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=excluded.repo_prefix`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID); err != nil {
 		err = backendErr("shadow_metadata_register_scope", err)
 		s.shadowErr = err
 		return err
@@ -1487,6 +1515,7 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 	}
 	return nil
 }
+
 // AbortShadowLoad rolls back a failed shadow transfer.
 func (s *Store) AbortShadowLoadContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
@@ -1502,6 +1531,7 @@ func (s *Store) AbortShadowLoadContext(ctx context.Context) error {
 	s.shadowErr = nil
 	return nil
 }
+
 // FinishShadowLoad commits all shadow batches as one SQLite transaction.
 func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
@@ -1528,6 +1558,7 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 	s.shadowErr = nil
 	return backendErr("shadow_commit", err)
 }
+
 // closeShadowStatements releases transaction-bound prepared statements after a shadow load.
 func (s *Store) closeShadowStatements() {
 	if s.shadowInsertNode != nil {
@@ -1539,6 +1570,7 @@ func (s *Store) closeShadowStatements() {
 		s.shadowInsertEdge = nil
 	}
 }
+
 // -- ShadowLoadCapable implementation ------------------------------------
 // Compile-time static assertion: *Store implements graph_store.ShadowLoadCapable.
 // Shadow-load batches keep the indexer's bounded memory policy while committing node and edge

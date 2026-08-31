@@ -1486,6 +1486,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - Import binding facts now persist compact module classification and resolution state in both memory and SQLite backends. The new SQLite contract requires index rebuild; no legacy schema migration or dual-format read path is provided.
 
+## 2026-08-31 SQLite metadata consolidation
+
+- SQLite database-wide version markers are now stored in one singleton `codeindex_meta` row with separate `schema_version`, `identity_version`, and `search_index_version` columns.
+- Removed the one-row `scope_identity_meta` and `search_index_meta` tables and the duplicated `code_scopes.identity_version` column. SQLite scope reads derive the in-memory identity version from the current global contract.
+- Per-scope `repo_index_state.extractor_versions` remains because it is an analysis-contract freshness snapshot, not a database-wide schema marker. Existing databases must be rebuilt; no migration or legacy metadata-table read path is provided.
+
 ## 2026-08-27：Source 结构化迁移完成
 
 - Resolver、importlink、图构建、查询和 SQLite 存储已切换到正交分类字段，不再读取或反推 `Node.Source` / `Edge.Source`。

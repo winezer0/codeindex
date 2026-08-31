@@ -1,18 +1,23 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
 	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var (
 	_ graph_store.ScopedImportBindingWriter  = (*Store)(nil)
 	_ graph_store.ScopedImportBindingCleaner = (*Store)(nil)
 	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
+
 const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_ordinal, binding_kind, resolution_source, origin, module_class, resolution_state`
+
 func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -182,13 +187,15 @@ func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindi
 		if err := scope.ValidateCodeScope(codeScope); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET workspace_id=excluded.workspace_id, repo_prefix=excluded.repo_prefix, project_id=excluded.project_id, identity_version=excluded.identity_version`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id) VALUES (?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET workspace_id=excluded.workspace_id, repo_prefix=excluded.repo_prefix, project_id=excluded.project_id`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID); err != nil {
 			return err
 		}
 	}
 	return nil
 }
+
 const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col, binding_ordinal, local_name, import_path, imported_name`
+
 func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	if err := contextErr(ctx); err != nil {
 		return graph_store.ImportBinding{}, false, err
@@ -240,13 +247,16 @@ func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 	}
 	return bindings, backendErr("import_bindings_scope_list_rows", rows.Err())
 }
+
 // canonicalImportPath normalizes logical source paths before SQLite key operations.
 func canonicalImportPath(value string) (string, error) {
 	return scope.NormalizeRepositoryPath(value)
 }
+
 type sqlExecutor interface {
 	Exec(query string, args ...any) (sql.Result, error)
 }
+
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
