@@ -226,6 +226,19 @@ type EnclosingCallableRequest struct {
 	ID string `json:"id"`
 }
 
+// EnclosingCallableRangeRequest identifies a source range whose owning callable is required.
+type EnclosingCallableRangeRequest struct {
+	FilePath    string `json:"file_path"`
+	StartLine   int    `json:"start_line"`
+	EndLine     int    `json:"end_line,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+}
+
 // EnclosingCallableResult contains the complete callable source boundary.
 type EnclosingCallableResult struct {
 	Callable NodeInfo `json:"callable"`

@@ -30,6 +30,30 @@ func (s *Service) GetEnclosingCallable(ctx context.Context, req toolscontract.En
 	return toolscontract.EnclosingCallableResult{Callable: nodeInfo(callable)}, nil
 }
 
+// FindEnclosingCallableByRange resolves the narrowest callable containing a source range.
+func (s *Service) FindEnclosingCallableByRange(ctx context.Context, req toolscontract.EnclosingCallableRangeRequest) (toolscontract.EnclosingCallableResult, error) {
+	if req.FilePath == "" || req.StartLine <= 0 {
+		return toolscontract.EnclosingCallableResult{}, toolscontract.ErrEmptyQuery
+	}
+	endLine := req.EndLine
+	if endLine < req.StartLine {
+		endLine = req.StartLine
+	}
+	nodes, err := readFileNodes(ctx, s.store, req.FilePath)
+	if err != nil {
+		return toolscontract.EnclosingCallableResult{}, err
+	}
+	filter := toolscontract.ScopeFilter{
+		WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID,
+		ScopeID: req.ScopeID, Package: req.Package, Language: req.Language,
+	}
+	callable := narrowestContainingCallable(filterNodesByScope(nodes, filter), req.StartLine, endLine)
+	if callable == nil {
+		return toolscontract.EnclosingCallableResult{}, toolscontract.ErrNodeNotFound
+	}
+	return toolscontract.EnclosingCallableResult{Callable: nodeInfo(callable)}, nil
+}
+
 func narrowestContainingCallable(nodes []*basetypes.Node, start, end int) *basetypes.Node {
 	if end < start {
 		end = start
@@ -39,7 +63,8 @@ func narrowestContainingCallable(nodes []*basetypes.Node, start, end int) *baset
 		if node == nil || !basetypes.IsCallableNodeKind(node.Kind) || node.StartLine <= 0 || node.EndLine < end || node.StartLine > start {
 			continue
 		}
-		if result == nil || node.EndLine-node.StartLine < result.EndLine-result.StartLine {
+		if result == nil || node.EndLine-node.StartLine < result.EndLine-result.StartLine ||
+			(node.EndLine-node.StartLine == result.EndLine-result.StartLine && node.ID < result.ID) {
 			result = node
 		}
 	}
