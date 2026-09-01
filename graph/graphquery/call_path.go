@@ -320,8 +320,9 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	}
 	if len(policy.AllowedLayers) > 0 {
 		allowed := false
+		descriptor, _ := basetypes.DescribeRelation(edge.Kind)
 		for _, layer := range policy.AllowedLayers {
-			if basetypes.EdgeKindLayer(edge.Kind) == layer {
+			if descriptor.Layer == layer {
 				allowed = true
 				break
 			}

@@ -115,7 +115,8 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	}
 	allowedLayers, layersConfigured := allowedLayers(opts)
 	if layersConfigured {
-		if _, ok := allowedLayers[basetypes.EdgeKindLayer(edge.Kind)]; !ok {
+		descriptor, _ := basetypes.DescribeRelation(edge.Kind)
+		if _, ok := allowedLayers[descriptor.Layer]; !ok {
 			return Decision{Reason: ReasonRelationLayer}
 		}
 	}
@@ -129,12 +130,32 @@ func ExpandedKinds(opts FilterOptions) []basetypes.EdgeKind {
 		if len(opts.AllowedLayers) == 0 {
 			return nil
 		}
-		return basetypes.EdgeKindsForLayers(opts.AllowedLayers)
+		return filterKindsByLayers(basetypes.EdgeKindsForLayers(opts.AllowedLayers), opts.AllowedLayers)
 	}
 	result := make([]basetypes.EdgeKind, 0, len(allowed))
 	for _, kind := range basetypes.KnownEdgeKinds() {
 		if _, ok := allowed[kind]; ok {
 			result = append(result, kind)
+		}
+	}
+	return filterKindsByLayers(result, opts.AllowedLayers)
+}
+
+func filterKindsByLayers(kinds []basetypes.EdgeKind, layers []basetypes.RelationLayer) []basetypes.EdgeKind {
+	if len(layers) == 0 {
+		return kinds
+	}
+	allowed := make(map[basetypes.RelationLayer]struct{}, len(layers))
+	for _, layer := range layers {
+		allowed[layer] = struct{}{}
+	}
+	result := make([]basetypes.EdgeKind, 0, len(kinds))
+	for _, kind := range kinds {
+		descriptor, ok := basetypes.DescribeRelation(kind)
+		if ok {
+			if _, selected := allowed[descriptor.Layer]; selected {
+				result = append(result, kind)
+			}
 		}
 	}
 	return result

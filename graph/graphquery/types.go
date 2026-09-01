@@ -132,11 +132,9 @@ type QueryGap struct {
 	LowerBound int
 }
 
-// RelationContext describes the atomic relation selected during traversal.
+// RelationContext carries the relation descriptor and query-time evidence.
 type RelationContext struct {
-	AtomicKind basetypes.EdgeKind
-	Family     basetypes.RelationFamily
-	Layer      basetypes.RelationLayer
+	Relation   basetypes.RelationDescriptor
 	Origin     string
 	Confidence float64
 	// SemanticSource identifies the provider that supplied semantic evidence.

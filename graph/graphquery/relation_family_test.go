@@ -24,8 +24,10 @@ func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
 	})
 	require.Len(t, result.Paths, 2)
 	require.Equal(t, basetypes.EdgeCalls, result.Paths[0].Edges[0].Kind)
-	require.Equal(t, basetypes.EdgeKindFamily(result.Paths[1].Edges[0].Kind), result.Paths[1].RelationContexts[0].Family)
-	require.Equal(t, basetypes.RelationLayerFact, result.Paths[0].RelationContexts[0].Layer)
+	descriptor, ok := basetypes.DescribeRelation(result.Paths[1].Edges[0].Kind)
+	require.True(t, ok)
+	require.Equal(t, descriptor.Family, result.Paths[1].RelationContexts[0].Relation.Family)
+	require.Equal(t, basetypes.RelationLayerFact, result.Paths[0].RelationContexts[0].Relation.Layer)
 	require.Contains(t, result.Diagnostics, QueryDiagnostic{Code: DiagnosticUnknownFamily, Family: basetypes.RelationFamily("typo"), Message: `relation family "typo" is not supported`, Count: 1})
 }
 func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
@@ -46,7 +48,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	require.Equal(t, []string{basetypes.ViaSQLCallsite}, result.Paths[0].RelationContexts[0].Vias)
 	require.Equal(t, "java-lsp", result.Paths[0].RelationContexts[0].SemanticSource)
 	require.Equal(t, "semantic_confirmed", result.Paths[0].RelationContexts[0].ResolverReason)
-	require.Equal(t, basetypes.RelationLayerFact, result.Paths[0].RelationContexts[0].Layer)
+	require.Equal(t, basetypes.RelationLayerFact, result.Paths[0].RelationContexts[0].Relation.Layer)
 }
 func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	graph := graph_memory.New()

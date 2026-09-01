@@ -1,11 +1,13 @@
 package graphquery
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "implementation", "handler", "value", "sink"} {
@@ -83,8 +85,8 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeProvides, path.RelationContexts[0].ProjectionSource)
 	require.Empty(t, path.RelationContexts[0].Vias)
-	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[0].Family)
-	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[1].Family)
+	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[0].Relation.Family)
+	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[1].Relation.Family)
 }
 func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	graph := newQueryGraph()
@@ -153,7 +155,7 @@ func assertMixedPath(t *testing.T, result QueryResult, nodes []string, families 
 func relationFamilies(path Path) []basetypes.RelationFamily {
 	result := make([]basetypes.RelationFamily, 0, len(path.RelationContexts))
 	for _, context := range path.RelationContexts {
-		result = append(result, context.Family)
+		result = append(result, context.Relation.Family)
 	}
 	return result
 }

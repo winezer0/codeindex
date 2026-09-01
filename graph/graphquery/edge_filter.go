@@ -34,10 +34,9 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 	if edge == nil {
 		return RelationContext{}
 	}
+	descriptor, _ := basetypes.DescribeRelation(edge.Kind)
 	context := RelationContext{
-		AtomicKind:        edge.Kind,
-		Family:            basetypes.EdgeKindFamily(edge.Kind),
-		Layer:             basetypes.EdgeKindLayer(edge.Kind),
+		Relation:          descriptor,
 		Origin:            edge.Origin,
 		Confidence:        basetypes.OriginScore(edge.Origin),
 		SemanticSource:    metadataString(edge, basetypes.MetaSemanticSource),

@@ -1555,3 +1555,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 显式但类型未知的成员 receiver 禁止退化为裸方法名解析，保持 unresolved，避免 `$this->property->upload()` 错连当前类的 `upload()`。
 - `vulndemo/simple/php` 回归严格验证控制器到服务、服务到上传接口、OSS 上传器到 OSS 接口及继承方法调用，并禁止控制器和服务的同名自调用假边。
 - 2026-08-31: Phase2 module artifact materialization now preserves the manifest path alongside dependency specs and materializes each manifest separately. Empty or pseudo manifest paths are rejected before file anchor creation, preventing `NODE::[file]::[.]::[]::[0]::[0]` ghost nodes.
+
+## 2026-09-01: 统一关系描述目录
+
+- GraphQuery 的关系上下文仅保留一个 `RelationDescriptor`，分类统一由 parser 的 `DescribeRelation` 提供。
+- family 与 layer 过滤均读取同一关系目录；调用路径不再依赖独立的 EdgeKind family/layer 映射函数。
+- 本次为开发阶段 breaking change，不保留旧分类字段或兼容别名。
