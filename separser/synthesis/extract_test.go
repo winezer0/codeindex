@@ -1,12 +1,14 @@
 package synthesis
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"testing"
 )
+
 func TestExtractFile_FromParserRouteEvent(t *testing.T) {
 	symbol := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler", FilePath: "app.go", StartLine: 1, EndLine: 10}
 	event := &basetypes.Node{
@@ -35,6 +37,46 @@ package main`),
 	require.Equal(t, basetypes.LanguageGo, got[0].Language)
 	require.Equal(t, "handler", got[0].SymbolID)
 	require.Equal(t, "http::GET::/users", got[0].ID)
+}
+
+func TestFromParserEvents_TopicRolesComeFromFactEdges(t *testing.T) {
+	event := &basetypes.Node{
+		ID: "orders-event", Kind: basetypes.KindEvent, Name: "orders.created", FilePath: "events.go",
+		Meta: map[string]any{
+			basetypes.MetaEventKind: basetypes.EventKindPubSub,
+			basetypes.MetaTopic:     "orders.created",
+			basetypes.MetaTransport: "kafka",
+		},
+	}
+	contracts := fromParserEvents(Input{
+		FilePath: "events.go",
+		Nodes:    []*basetypes.Node{event},
+		Edges: []*basetypes.Edge{
+			{From: "publisher", To: event.ID, Kind: basetypes.EdgeEmits, Line: 10, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaMethod: "Publish", basetypes.MetaTransport: "kafka"}},
+			{From: "subscriber", To: event.ID, Kind: basetypes.EdgeListensOn, Line: 20, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaMethod: "Subscribe", basetypes.MetaTransport: "kafka"}},
+		},
+	})
+	require.Len(t, contracts, 2)
+	byRole := make(map[contractmodel.Role]contractmodel.Contract, len(contracts))
+	for _, contract := range contracts {
+		byRole[contract.Role] = contract
+		require.Equal(t, "topic::kafka::orders.created", contract.ID)
+	}
+	require.Equal(t, "publisher", byRole[contractmodel.RoleProvider].SymbolID)
+	require.Equal(t, 10, byRole[contractmodel.RoleProvider].Line)
+	require.Equal(t, "subscriber", byRole[contractmodel.RoleConsumer].SymbolID)
+	require.Equal(t, 20, byRole[contractmodel.RoleConsumer].Line)
+
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{
+		{ID: "publisher", Kind: basetypes.KindFunction},
+		{ID: "subscriber", Kind: basetypes.KindFunction},
+	}}
+	Append(result, contracts)
+	require.Len(t, result.Edges, 2)
+	require.Equal(t, basetypes.EdgeProvides, result.Edges[0].Kind)
+	require.Equal(t, basetypes.EdgeConsumes, result.Edges[1].Kind)
 }
 func TestExtractFile_RouteEventUsesHandlerMetadata(t *testing.T) {
 	registration := &basetypes.Node{ID: "register", Kind: basetypes.KindFunction, Name: "Register", FilePath: "app.go", StartLine: 1, EndLine: 10}
@@ -341,9 +383,11 @@ func TestExtractFile_ResolvesHTTPConsumerURLConstant(t *testing.T) {
 	require.Len(t, got, 1)
 	require.Equal(t, "/users", got[0].Meta[basetypes.MetaPath])
 }
+
 type staticExtractor struct {
 	contracts []contractmodel.Contract
 }
+
 func (e staticExtractor) Extract(_ context.Context, _ string, _ []byte, _ memstore.ContextStore) []contractmodel.Contract {
 	return e.contracts
 }

@@ -1,5 +1,7 @@
 package graph_store
+
 import (
+	"github.com/winezer0/parser/basetypes"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,14 +11,15 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // Static spec consistency test cases, dedicated to controlling the redundancy and
 // abandonment of node and edge enumeration constants in the code graph.
 // The audit computes the current parser/codeindex schema relationship at test time.
 //
 //	parity_audit_test.go:77: schema-parity audit found 6 orphan kind(s) — wire emitter or remove from schema:
 //	       (historical orphan-kind example removed after schema cleanup)
+//
 // Graph schema definition vs. extractor consistency audit.
 //
 // The graph package defines approximately 30 node types (NodeKind) and 55 associated
@@ -88,6 +91,7 @@ func TestSchemaParityAudit(t *testing.T) {
 			len(orphans), strings.Join(orphans, "\n"))
 	}
 }
+
 // isQueryOnlyKind excludes derived relations from the persisted-schema orphan audit.
 // They are valid public query relations, but must never be treated as persisted facts.
 func isQueryOnlyKind(d kindDecl) bool {
@@ -107,6 +111,7 @@ func scanKindUsageModules(repoRoot, parserRoot string, declared []kindDecl) (map
 	}
 	return usage, nil
 }
+
 // reservedKinds is an explicit whitelist for constants that are defined but whose
 // business generation logic has intentionally not yet been implemented. Every entry
 // must be accompanied by a comment explaining the reason; no constant should remain here
@@ -149,14 +154,6 @@ var reservedKinds = map[string]bool{
 	// The cross-service contract-matching query path is reserved; emit will follow once
 	// the contract-matching flow is complete.
 	"EdgeMatches": true,
-	// EdgeProducesTopic: links a message-sending function to the destination
-	// message-topic node. Messaging-middleware producer-side semantic edge; emit will
-	// follow PubSubProcessor improvements.
-	"EdgeProducesTopic": true,
-	// EdgeConsumesTopic: links a consumer function/method to the topic node it
-	// subscribes to. Messaging-middleware consumer-side semantic edge; emit will follow
-	// PubSubProcessor improvements.
-	"EdgeConsumesTopic": true,
 	// EdgeModelsTable: links an ORM model type/class to its persisted data-table node.
 	// ORM parser implementation progress varies across languages; no unified emit
 	// currently exists.
@@ -290,6 +287,7 @@ var reservedKinds = map[string]bool{
 	// (e.g., YAML config files, LDAP) for emit; not yet developed.
 	"KindTeam": true,
 }
+
 // kindDecl is a single NodeKind / EdgeKind constant declaration we
 // extracted from internal/graph. The Path / Line locate it for the
 // failure message so the next sweep knows where to look.
@@ -299,6 +297,7 @@ type kindDecl struct {
 	Path string
 	Line int
 }
+
 // extractKindDeclarations parses every .go file under the given
 // directory and returns each `const Name SomeKind = ...` whose RHS
 // type is NodeKind or EdgeKind. Anything else is ignored — the audit
@@ -355,6 +354,7 @@ func extractKindDeclarations(dir string) ([]kindDecl, error) {
 	}
 	return out, nil
 }
+
 // simpleTypeName pulls the identifier name out of a simple type
 // expression. Returns false for any expression that isn't a bare
 // identifier — qualified names, function types, etc. — because the
@@ -366,6 +366,7 @@ func simpleTypeName(expr ast.Expr) (string, bool) {
 	}
 	return id.Name, true
 }
+
 // findRepoRoot walks up from the test's working directory looking
 // for go.mod. Lets the audit run from any package depth — the test
 // stays at internal/graph but the scan needs the repo root.
@@ -385,6 +386,7 @@ func findRepoRoot() (string, error) {
 		dir = parent
 	}
 }
+
 // findParserRoot resolves the parser module beside the codeindex module. The
 // normal checkout uses ../parser; worktree layouts may use a suffixed sibling
 // such as parser-repoprefix.
@@ -429,6 +431,7 @@ func formatOrphan(d kindDecl) string {
 	}
 	return "  " + d.Kind + "." + d.Name + " (declared at " + rel + ":" + itoa(d.Line) + ")"
 }
+
 // stripGoComments removes line and block comments from Go source so
 // the usage scan only counts identifiers that actually appear in
 // executable code. Without this a constant mentioned in a docstring

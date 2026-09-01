@@ -1,11 +1,13 @@
 package graphquery
+
 import (
 	"context"
-	"testing"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	graph := graph_memory.New()
 	route := &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: "http"}}
@@ -50,6 +52,7 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 		}
 	}
 }
+
 // TestRouteProjectionDeduplicatesRepeatedProvides verifies dynamic edges are not duplicated.
 func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 	edges := []*basetypes.Edge{
@@ -61,6 +64,7 @@ func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 		t.Fatalf("projected edges = %#v", projected)
 	}
 }
+
 // TestDerivedProjectorDeduplicatesLogicalEdges keeps one edge per projection identity.
 func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
 	ctx := context.Background()
@@ -109,6 +113,7 @@ func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
 		}
 	}
 }
+
 // TestRouteProjectionDoesNotPersistReverseEdges verifies query projection leaves graph facts unchanged.
 func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
 	ctx := context.Background()
@@ -290,6 +295,38 @@ func TestEventAndContractProfilesNormalizeReverseFacts(t *testing.T) {
 		})
 		if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != test.kind {
 			t.Fatalf("profile %s result = %+v, error = %v", test.profile, result, err)
+		}
+	}
+}
+
+func TestEventProfileProjectsTopicContractsWithoutHTTPLeakage(t *testing.T) {
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "publisher", Kind: basetypes.KindFunction},
+		{ID: "provider-contract", Kind: basetypes.KindContract},
+		{ID: "consumer-contract", Kind: basetypes.KindContract},
+		{ID: "subscriber", Kind: basetypes.KindFunction},
+		{ID: "http-contract", Kind: basetypes.KindContract},
+	} {
+		graph.AddNodeContext(context.Background(), node)
+	}
+	topicMeta := map[string]any{basetypes.MetaType: basetypes.ContractTopic}
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "publisher", To: "provider-contract", Kind: basetypes.EdgeProvides, Meta: topicMeta})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "consumer-contract", To: "provider-contract", Kind: basetypes.EdgeMatches, Meta: topicMeta})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "subscriber", To: "consumer-contract", Kind: basetypes.EdgeConsumes, Meta: topicMeta})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "publisher", To: "http-contract", Kind: basetypes.EdgeProvides, Meta: map[string]any{basetypes.MetaType: basetypes.ContractHTTP}})
+
+	engine := mustQueryEngine(t, graph)
+	result, err := engine.QueryContext(context.Background(), QueryRequest{
+		Starts: []string{"publisher"}, Targets: []string{"subscriber"},
+		Policy: Policy{Profile: basetypes.FlowEvent, MaxDepth: 3},
+	})
+	if err != nil || len(result.Paths) != 1 {
+		t.Fatalf("topic event projection = %+v, error = %v", result, err)
+	}
+	for _, edge := range result.Paths[0].Edges {
+		if edge.To == "http-contract" || edge.From == "http-contract" {
+			t.Fatalf("HTTP contract leaked into event projection: %+v", edge)
 		}
 	}
 }

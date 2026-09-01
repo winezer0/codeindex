@@ -1,12 +1,21 @@
 package synthesis
+
 import (
-	"strings"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
+	"strings"
 )
+
 func fromParserEvents(input Input) []contractmodel.Contract {
 	providerByEvent := make(map[string][]string)
 	registrationByEvent := make(map[string]string)
+	nodesByID := make(map[string]*basetypes.Node, len(input.Nodes))
+	for _, node := range input.Nodes {
+		if node != nil {
+			nodesByID[node.ID] = node
+		}
+	}
 	for _, e := range input.Edges {
 		if e == nil {
 			continue
@@ -25,7 +34,7 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 		if n == nil {
 			continue
 		}
-		if n.Kind == basetypes.KindEvent {
+		if n.Kind == basetypes.KindEvent && !isPubSubEvent(n) {
 			symbolID := routeSymbolID(n, providerByEvent[n.ID], registrationByEvent[n.ID], input.Nodes)
 			if c := contractFromEvent(n, symbolID, input.FilePath); c != nil {
 				if isRouteEvent(n) && len(providerByEvent[n.ID]) > 1 {
@@ -41,8 +50,21 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 			}
 		}
 	}
+	for _, edge := range input.Edges {
+		if edge == nil || (edge.Kind != basetypes.EdgeEmits && edge.Kind != basetypes.EdgeListensOn) {
+			continue
+		}
+		event := nodesByID[edge.To]
+		if !isPubSubEvent(event) {
+			continue
+		}
+		if contract := topicContractFromEdge(event, edge, input.FilePath); contract != nil {
+			out = append(out, *contract)
+		}
+	}
 	return out
 }
+
 // routeSymbolID selects a confirmed route handler without falling back to the registration function.
 func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID string, nodes []*basetypes.Node) string {
 	if event == nil || !isRouteEvent(event) {
@@ -68,6 +90,7 @@ func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID s
 	}
 	return ""
 }
+
 // appendUniqueString appends a non-empty candidate without changing discovery order.
 func appendUniqueString(values []string, value string) []string {
 	if value == "" {
@@ -80,6 +103,7 @@ func appendUniqueString(values []string, value string) []string {
 	}
 	return append(values, value)
 }
+
 // isRouteEvent reports whether a node contains an HTTP route event.
 func isRouteEvent(node *basetypes.Node) bool {
 	if node == nil || node.Kind != basetypes.KindEvent || node.Meta == nil {
@@ -88,6 +112,15 @@ func isRouteEvent(node *basetypes.Node) bool {
 	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
 	return kind == basetypes.EventKindRoute
 }
+
+func isPubSubEvent(node *basetypes.Node) bool {
+	if node == nil || node.Kind != basetypes.KindEvent || node.Meta == nil {
+		return false
+	}
+	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
+	return kind == basetypes.EventKindPubSub
+}
+
 // routeHandlerCandidates reads handler names attached by a parser route extractor.
 func routeHandlerCandidates(node *basetypes.Node) []string {
 	if node == nil || node.Meta == nil {
@@ -96,6 +129,7 @@ func routeHandlerCandidates(node *basetypes.Node) []string {
 	values, _ := node.Meta[basetypes.MetaRouteHandlers].([]string)
 	return values
 }
+
 // findRouteHandlerNode resolves a local route handler candidate by name or qualified name.
 func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.Node {
 	candidate = strings.TrimSpace(candidate)
@@ -126,6 +160,7 @@ func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.
 	}
 	return nil
 }
+
 // routeHandlerQualifiedName returns the best local qualified handler name.
 func routeHandlerQualifiedName(node *basetypes.Node) string {
 	if node == nil || node.Name == "" {
@@ -139,6 +174,7 @@ func routeHandlerQualifiedName(node *basetypes.Node) string {
 	}
 	return node.Name
 }
+
 // isCallableRouteNode reports whether a node can serve as a route handler.
 func isCallableRouteNode(node *basetypes.Node) bool {
 	if node == nil {
@@ -156,8 +192,6 @@ func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *contractmo
 	switch eventKind {
 	case "route":
 		return httpContract(n, symbolID, filePath)
-	case "pubsub":
-		return topicContract(n, symbolID, filePath)
 	case "websocket":
 		return wsContract(n, symbolID, filePath)
 	case "di":
@@ -203,6 +237,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),
 	}
 }
+
 // copyRouterEventMeta preserves single-file router facts needed by graph-wide context resolution.
 func copyRouterEventMeta(target, source map[string]any) {
 	for _, key := range []string{
@@ -215,23 +250,52 @@ func copyRouterEventMeta(target, source map[string]any) {
 		}
 	}
 }
-func topicContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
+func topicContractFromEdge(n *basetypes.Node, edge *basetypes.Edge, filePath string) *contractmodel.Contract {
+	if n == nil || edge == nil || edge.From == "" {
+		return nil
+	}
 	topic, _ := n.Meta[basetypes.MetaTopic].(string)
 	if topic == "" {
 		return nil
 	}
-	role, _ := n.Meta[basetypes.MetaRole].(string)
-	method, _ := n.Meta[basetypes.MetaMethod].(string)
-	transport, _ := n.Meta[basetypes.MetaTransport].(string)
-	contractRole := contractmodel.RoleProvider
-	if role == "subscribe" {
-		contractRole = contractmodel.RoleConsumer
+	role := basetypes.PubSubRoleUnknown
+	switch edge.Kind {
+	case basetypes.EdgeEmits:
+		role = basetypes.PubSubRolePublish
+	case basetypes.EdgeListensOn:
+		role = basetypes.PubSubRoleSubscribe
 	}
+	method, _ := edge.Meta[basetypes.MetaMethod].(string)
+	if method == "" {
+		method, _ = n.Meta[basetypes.MetaMethod].(string)
+	}
+	transport, _ := edge.Meta[basetypes.MetaTransport].(string)
+	if transport == "" {
+		transport, _ = n.Meta[basetypes.MetaTransport].(string)
+	}
+	namespace, _ := n.Meta[basetypes.MetaTopicNamespace].(string)
+	var contractRole contractmodel.Role
+	switch role {
+	case basetypes.PubSubRolePublish:
+		contractRole = contractmodel.RoleProvider
+	case basetypes.PubSubRoleSubscribe:
+		contractRole = contractmodel.RoleConsumer
+	default:
+		return nil
+	}
+	contractID := graphrelations.BuildTopicContractID(transport, namespace, topic)
 	return &contractmodel.Contract{
-		ID:   contractmodel.MakeContractID(contractmodel.ContractTopic, topic, method, "", transport),
-		Type: contractmodel.ContractTopic, Role: contractRole, SymbolID: symbolID,
-		FilePath: filePath, Line: n.StartLine, Origin: parserContractOrigin(n),
-		Meta: map[string]any{basetypes.MetaTopic: topic, basetypes.MetaTransport: transport},
+		ID:   contractID,
+		Type: contractmodel.ContractTopic, Role: contractRole, SymbolID: edge.From,
+		FilePath: filePath, Line: edge.Line, Origin: edge.Origin,
+		Meta: map[string]any{
+			basetypes.MetaTopic:          graphrelations.NormalizeTopicName(topic),
+			basetypes.MetaTransport:      graphrelations.NormalizeTopicTransport(transport),
+			basetypes.MetaTopicNamespace: strings.TrimSpace(namespace),
+			basetypes.MetaMethod:         method,
+			basetypes.MetaRole:           role,
+			basetypes.MetaContractID:     contractID,
+		},
 	}
 }
 func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
