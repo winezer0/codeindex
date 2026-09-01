@@ -11,7 +11,7 @@ func ContractNodeID(c Contract) string {
 	return (basetypes.ToNode{
 		NodeKind:   basetypes.KindContract,
 		Name:       c.ID,
-		QualName:   c.SymbolID,
+		QualName:   c.ID,
 		TypeName:   string(c.Role),
 		FilePath:   filepath.ToSlash(c.FilePath),
 		StartLine:  c.Line,

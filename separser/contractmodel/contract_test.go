@@ -35,6 +35,17 @@ func TestRegistryIndexesContracts(t *testing.T) {
 	require.Equal(t, c.ID, all[0].ID)
 	require.Len(t, reg.ByFile("app.go"), 1)
 }
+func TestContractNodeIDUsesContractQualName(t *testing.T) {
+	contract := Contract{
+		ID: "http::GET::/users", Type: ContractHTTP, Role: RoleProvider,
+		SymbolID: "NODE::[function]::[handler]::[main.go]::[3]::[0]",
+		FilePath: "main.go", Line: 3, Language: basetypes.LanguageGo,
+	}
+	parsed := basetypes.ParseToNode(ContractNodeID(contract))
+	require.Equal(t, contract.ID, parsed.Name)
+	require.Equal(t, contract.ID, parsed.QualName)
+	require.NotEqual(t, contract.SymbolID, parsed.QualName)
+}
 func TestRegistryReplaceByID(t *testing.T) {
 	reg := NewRegistry()
 	reg.Add(Contract{ID: "a", Type: ContractHTTP, Role: RoleProvider, FilePath: "old.go"})

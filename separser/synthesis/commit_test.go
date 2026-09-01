@@ -17,6 +17,8 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	contract := findContractNode(result.Nodes)
 	require.NotNil(t, contract)
 	require.Equal(t, basetypes.LanguageGo, contract.Language)
+	require.Equal(t, "http::GET::/users", contract.QualName)
+	require.Equal(t, "handler", contract.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, "http::GET::/users", contract.Meta[basetypes.MetaContractID])
 	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
 }
@@ -166,7 +168,7 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 	require.Equal(t, findContractNode(result.Nodes).ID, result.Edges[0].To)
 	require.Equal(t, basetypes.OriginTextMatched, result.Edges[0].Origin)
 }
-func TestAppendCanonicalizesContractSymbolQualNameToNodeID(t *testing.T) {
+func TestAppendSeparatesContractQualNameFromSymbolID(t *testing.T) {
 	owner := &basetypes.Node{Kind: basetypes.KindConstant, Name: "query", QualName: "api.query", FilePath: "client.go"}
 	owner.InitID()
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{owner}}
@@ -176,6 +178,10 @@ func TestAppendCanonicalizesContractSymbolQualNameToNodeID(t *testing.T) {
 	}})
 	require.Len(t, result.Edges, 1)
 	require.Equal(t, owner.ID, result.Edges[0].From)
+	contract := findContractNode(result.Nodes)
+	require.NotNil(t, contract)
+	require.Equal(t, "graphql::user", contract.QualName)
+	require.Equal(t, "api.query", contract.Meta[basetypes.MetaSymbolID])
 }
 func TestAppendRetainsEvidenceWhenContractSourceIsAmbiguous(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{

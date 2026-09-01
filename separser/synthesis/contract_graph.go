@@ -27,7 +27,9 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		ID:          nodeID,
 		Kind:        basetypes.KindContract,
 		Name:        c.ID,
-		QualName:    c.SymbolID,
+		// QualName identifies the contract itself. The related handler or
+		// consumer symbol is carried separately in MetaSymbolID.
+		QualName:    c.ID,
 		FilePath:    c.FilePath,
 		StartLine:   c.Line,
 		TypeName:    string(c.Role),
