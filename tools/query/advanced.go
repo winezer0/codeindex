@@ -40,7 +40,8 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
-	reachable, reachabilityTruncated, err := entrypointReachability(ctx, s.store, scopeNodes, filter, 5000)
+	const reachabilityBudget = 5000
+	reachable, reachabilityTruncated, scannedEdges, err := entrypointReachability(ctx, s.store, scopeNodes, filter, reachabilityBudget)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -86,20 +87,22 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	effectiveFilter.Page = page
 	effectiveFilter.PageSize = pageSize
 	return toolscontract.RiskHotspotsResult{
-		Hotspots:         hotspots[start:end],
-		Formula:          "score = 2*fan_in + fan_out + 5*entrypoint_reachable",
-		ScoreVersion:     "v1",
-		GeneratedAt:      time.Now().UTC(),
-		Filter:           effectiveFilter,
-		Limit:            pageSize,
-		Total:            total,
-		Page:             page,
-		PageSize:         pageSize,
-		TotalPages:       totalPages,
-		HasMore:          hasMore,
-		TotalExact:       !reachabilityTruncated,
-		Truncated:        truncated,
-		TruncationReason: truncationReason,
+		Hotspots:           hotspots[start:end],
+		Formula:            "score = 2*fan_in + fan_out + 5*entrypoint_reachable",
+		ScoreVersion:       "v1",
+		GeneratedAt:        time.Now().UTC(),
+		Filter:             effectiveFilter,
+		Limit:              pageSize,
+		Total:              total,
+		Page:               page,
+		PageSize:           pageSize,
+		TotalPages:         totalPages,
+		HasMore:            hasMore,
+		TotalExact:         !reachabilityTruncated,
+		ScannedEdges:       scannedEdges,
+		ReachabilityBudget: reachabilityBudget,
+		Truncated:          truncated,
+		TruncationReason:   truncationReason,
 	}, nil
 }
 
@@ -114,34 +117,44 @@ func normalizeHotspotPage(req toolscontract.RiskHotspotsRequest) (int, int) {
 	}
 	return page, pageSize
 }
-func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, error) {
+func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, int, error) {
 	reachable := make(map[string]bool)
 	queue := make([]string, 0)
+	scannedEdges := 0
 	for _, node := range nodes {
 		inEdges, err := readInEdges(ctx, store, node.ID)
 		if err != nil {
-			return nil, false, err
+			return nil, false, scannedEdges, err
 		}
 		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(inEdges)) > 0 {
 			reachable[node.ID] = true
 			queue = append(queue, node.ID)
 		}
 	}
-	for len(queue) > 0 && budget > 0 {
+	if budget < 0 {
+		budget = 0
+	}
+	truncated := false
+	for len(queue) > 0 {
 		id := queue[0]
 		queue = queue[1:]
 		edges, err := readOutEdges(ctx, store, id)
 		if err != nil {
-			return nil, false, err
+			return nil, false, scannedEdges, err
 		}
 		for _, edge := range edges {
+			if budget == 0 {
+				truncated = true
+				break
+			}
 			budget--
-			if budget < 0 || edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
+			scannedEdges++
+			if edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
 				continue
 			}
 			next, err := readNode(ctx, store, edge.To)
 			if err != nil {
-				return nil, false, err
+				return nil, false, scannedEdges, err
 			}
 			if !nodeMatchesScopeFilter(next, filter) {
 				continue
@@ -149,8 +162,11 @@ func entrypointReachability(ctx context.Context, store graph_store.ContextReader
 			reachable[edge.To] = true
 			queue = append(queue, edge.To)
 		}
+		if truncated {
+			break
+		}
 	}
-	return reachable, len(queue) > 0 && budget <= 0, nil
+	return reachable, truncated || len(queue) > 0 && budget == 0, scannedEdges, nil
 }
 func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsRequest) []*basetypes.Node {
 	filtered := nodes

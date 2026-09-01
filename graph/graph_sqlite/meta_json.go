@@ -1,4 +1,5 @@
 package graph_sqlite
+
 import (
 	"bytes"
 	"database/sql"
@@ -6,6 +7,7 @@ import (
 	"fmt"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Node / edge Meta is a map[string]any persisted in the `meta` column.
 // It is stored as JSON so the representation is deterministic, inspectable,
 // and free of a backend-specific binary type registry.
@@ -60,6 +62,7 @@ type metaWire struct {
 	// per-language tail, overwhelmingly strings and bools).
 	Extra map[string]any `json:"-"`
 }
+
 // metaWireKnownKeys are the JSON keys consumed by metaWire's typed fields;
 // everything else is captured into Extra.
 var metaWireKnownKeys = []string{
@@ -70,6 +73,7 @@ var metaWireKnownKeys = []string{
 	basetypes.MetaCandidateCount, basetypes.MetaSimilarity, basetypes.MetaScore, basetypes.MetaCount, basetypes.MetaCloneTokens,
 	basetypes.MetaChurn, basetypes.MetaCoverage, basetypes.MetaLastAuthored, basetypes.MetaContractMeta,
 }
+
 // metaFloatKeys are keys whose numeric value must stay float64 even when it
 // happens to be integral (e.g. confidence 1.0 marshals as "1"); without
 // this they would normalise to int and break a .(float64) reader.
@@ -77,21 +81,26 @@ var metaFloatKeys = map[string]bool{
 	basetypes.MetaCoveragePct: true, basetypes.MetaScore: true,
 	basetypes.MetaSimilarity: true, basetypes.MetaChurnRate: true, basetypes.MetaRate: true,
 }
+
 // metaInt64Keys are keys whose numeric value must be int64 (unix
 // timestamps), matching readers that assert .(int64).
 var metaInt64Keys = map[string]bool{
 	basetypes.MetaTimestamp: true, basetypes.MetaTS: true,
 }
+
 // metaStringSliceKeys are keys whose array value must be []string (JSON
 // arrays decode to []any); readers assert .([]string).
 var metaStringSliceKeys = map[string]bool{
 	basetypes.MetaPathParamNames: true, basetypes.MetaQueryParams: true, basetypes.MetaStatusCodes: true,
-	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true,
+	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true,
+	basetypes.MetaCandidateIDs: true,
 }
+
 // metaMapSliceKeys are keys whose array value must be []map[string]any.
 var metaMapSliceKeys = map[string]bool{
 	basetypes.MetaResponseEnvelope: true,
 }
+
 // UnmarshalJSON decodes the typed fields and captures every other key into
 // Extra (with UseNumber so the tail keeps int/float fidelity).
 func (w *metaWire) UnmarshalJSON(b []byte) error {
@@ -116,6 +125,7 @@ func (w *metaWire) UnmarshalJSON(b []byte) error {
 	}
 	return nil
 }
+
 // toMap rebuilds the in-memory map[string]any with exact Go types.
 func (w *metaWire) toMap() map[string]any {
 	m := make(map[string]any, len(metaWireKnownKeys)+len(w.Extra))
@@ -175,6 +185,7 @@ func putFloat(m map[string]any, k string, v *float64) {
 		m[k] = *v
 	}
 }
+
 // putNestedMap normalises a nested enrichment map (decoded by the standard
 // json path, so its numbers are float64) into exact Go types.
 func putNestedMap(m map[string]any, k string, nested map[string]any) {
@@ -187,6 +198,7 @@ func putNestedMap(m map[string]any, k string, nested map[string]any) {
 	}
 	m[k] = out
 }
+
 // normalizeMetaValue coerces a json-decoded value to the exact Go type the
 // readers expect, recursing through nested maps and slices. It accepts both
 // json.Number (the Extra path uses UseNumber) and float64 (the typed-field
@@ -213,6 +225,7 @@ func numberToFloat(n json.Number) float64 {
 	f, _ := n.Float64()
 	return f
 }
+
 // normalizeNumber picks the Go numeric type for key. num is the float view;
 // jn (may be nil) is the original json.Number for exact integer recovery.
 func normalizeNumber(key string, num float64, jn *json.Number) any {
@@ -266,6 +279,7 @@ func normalizeSlice(key string, s []any) any {
 	}
 	return out
 }
+
 // encodeMeta serialises Meta to JSON. nil / empty Meta stores as NULL.
 func encodeMeta(m map[string]any) ([]byte, error) {
 	if len(m) == 0 {
@@ -273,6 +287,7 @@ func encodeMeta(m map[string]any) ([]byte, error) {
 	}
 	return json.Marshal(m)
 }
+
 // decodeMeta reads a JSON object through metaWire for exact Go types.
 func decodeMeta(b []byte) (map[string]any, error) {
 	if len(b) == 0 {
@@ -287,6 +302,7 @@ func decodeMeta(b []byte) (map[string]any, error) {
 	}
 	return w.toMap(), nil
 }
+
 // isJSONObject reports whether b looks like a JSON object (the only shape
 // encodeMeta ever produces). Leading whitespace is tolerated.
 func isJSONObject(b []byte) bool {
@@ -302,6 +318,7 @@ func isJSONObject(b []byte) bool {
 	}
 	return false
 }
+
 // -- promoted node columns ------------------------------------------------
 //
 // signature / visibility / doc are universal, hot-read node keys. They are
@@ -323,6 +340,7 @@ var promotedMetaColumns = []struct {
 	{basetypes.MetaDoc, "doc TEXT"},
 	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
 }
+
 // extractPromotedMeta splits the promoted keys out of m into typed column
 // values and returns the remaining map destined for the JSON blob. m is
 // not mutated; a copy is made only when a promoted key is present and has
@@ -365,6 +383,7 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, rest m
 	}
 	return
 }
+
 // restorePromotedMeta writes the non-NULL promoted columns back into the
 // node's Meta. A NULL column is left alone when no promoted value was stored.
 func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString) {

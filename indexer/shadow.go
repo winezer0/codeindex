@@ -245,6 +245,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			if id, ok := nodeIDMap[e.To]; ok {
 				e.To = id
 			}
+			rewriteCandidateMetadataIDs(e, nodeIDMap)
 			if err := normalizeScopedEdge(e, repoPrefix, idx.prectx.Repo.WorkspaceID); err != nil {
 				return fmt.Errorf("indexer: normalize shadow edge: %w", err)
 			}

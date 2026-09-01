@@ -1,12 +1,14 @@
 package indexer
+
 import (
 	"fmt"
-	"path/filepath"
-	"strings"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strings"
 )
+
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
 func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, error) {
 	if result == nil {
@@ -177,6 +179,7 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 				}
 			}
 		}
+		rewriteCandidateMetadataIDs(edge, idMap)
 		repo := idx.prectx.Repo
 		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID, scopeID)
 		idx.rewriteScopedEdgeTarget(edge, idMap, projectID, scopeID)
@@ -224,6 +227,7 @@ func (idx *Indexer) rewriteScopedConstValues(values []*basetypes.ConstValue, idM
 		}
 	}
 }
+
 // scopedFilePath returns a normalized repository-relative path for comparisons.
 func scopedFilePath(filePath string) string {
 	if normalized, err := scope.NormalizeRepositoryPath(filePath); err == nil {

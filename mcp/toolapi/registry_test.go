@@ -1,17 +1,19 @@
 package toolapi
+
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
-	"slices"
-	"sort"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
+	"reflect"
+	"slices"
+	"sort"
+	"testing"
 )
+
 func TestRegistryListReturnsStableTools(t *testing.T) {
 	reg := newTestRegistry(t)
 	got := reg.List()
@@ -80,7 +82,7 @@ func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"entrypoint_only", "file", "language", "limit", "node_kind", "package", "project_id", "repo_prefix", "scope_id", "workspace_id"}
+	want := []string{"entrypoint_only", "file", "language", "limit", "node_kind", "package", "page", "page_size", "project_id", "repo_prefix", "scope_id", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)

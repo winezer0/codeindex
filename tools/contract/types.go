@@ -632,20 +632,22 @@ type RiskHotspot struct {
 
 // RiskHotspotsResult contains ranked, explainable static-analysis priorities.
 type RiskHotspotsResult struct {
-	Hotspots         []RiskHotspot       `json:"hotspots,omitempty"`
-	Formula          string              `json:"formula"`
-	ScoreVersion     string              `json:"score_version"`
-	GeneratedAt      time.Time           `json:"generated_at"`
-	Filter           RiskHotspotsRequest `json:"filter"`
-	Limit            int                 `json:"limit"`
-	Total            int                 `json:"total"`
-	Page             int                 `json:"page"`
-	PageSize         int                 `json:"page_size"`
-	TotalPages       int                 `json:"total_pages"`
-	HasMore          bool                `json:"has_more"`
-	TotalExact       bool                `json:"total_exact"`
-	Truncated        bool                `json:"truncated"`
-	TruncationReason string              `json:"truncation_reason,omitempty"`
+	Hotspots           []RiskHotspot       `json:"hotspots,omitempty"`
+	Formula            string              `json:"formula"`
+	ScoreVersion       string              `json:"score_version"`
+	GeneratedAt        time.Time           `json:"generated_at"`
+	Filter             RiskHotspotsRequest `json:"filter"`
+	Limit              int                 `json:"limit"`
+	Total              int                 `json:"total"`
+	Page               int                 `json:"page"`
+	PageSize           int                 `json:"page_size"`
+	TotalPages         int                 `json:"total_pages"`
+	HasMore            bool                `json:"has_more"`
+	TotalExact         bool                `json:"total_exact"`
+	ScannedEdges       int                 `json:"scanned_edges"`
+	ReachabilityBudget int                 `json:"reachability_budget"`
+	Truncated          bool                `json:"truncated"`
+	TruncationReason   string              `json:"truncation_reason,omitempty"`
 }
 
 // DependencyImpactRequest configures bounded reverse dependency traversal.

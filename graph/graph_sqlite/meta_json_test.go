@@ -1,9 +1,11 @@
 package graph_sqlite
+
 import (
+	"github.com/winezer0/parser/basetypes"
 	"reflect"
 	"testing"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // roundTrip encodes Meta to JSON and decodes it back, the persist->reload
 // path every reader sees after a daemon restart / store hydration.
 func roundTrip(t *testing.T, in map[string]any) map[string]any {
@@ -21,6 +23,7 @@ func roundTrip(t *testing.T, in map[string]any) map[string]any {
 	}
 	return out
 }
+
 // TestMetaRoundTripExactTypes is a fidelity canary: every key read through a raw type
 // assertion in the audit must survive the JSON round-trip with its exact Go type, otherwise
 // the corresponding reader silently corrupts.
@@ -94,12 +97,16 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 }
 func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	edge := map[string]any{
-		"candidate_count": 2,
-		"similarity":      0.875,
-		"score":           1.0, // integral float — must stay float64
-		"count":           5,
-		"clone_tokens":    128,
-		"synthesized_by":  "grpc", // Extra tail
+		"candidate_count":               2,
+		basetypes.MetaCandidateIDs:      []string{"candidate-a", "candidate-b"},
+		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate-a", MatchType: "method_name_arity"}},
+		basetypes.MetaCandidateStatus:   basetypes.CandidateStatusActive,
+		basetypes.MetaArgTypes:          []string{"string", ""},
+		"similarity":                    0.875,
+		"score":                         1.0, // integral float — must stay float64
+		"count":                         5,
+		"clone_tokens":                  128,
+		"synthesized_by":                "grpc", // Extra tail
 	}
 	got := roundTrip(t, edge)
 	assertType[int](t, got, "candidate_count", 2)
@@ -108,6 +115,16 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[int](t, got, "count", 5)
 	assertType[int](t, got, "clone_tokens", 128)
 	assertType[string](t, got, "synthesized_by", "grpc")
+	assertType[string](t, got, basetypes.MetaCandidateStatus, basetypes.CandidateStatusActive)
+	for _, key := range []string{basetypes.MetaCandidateIDs, basetypes.MetaArgTypes} {
+		if _, ok := got[key].([]string); !ok {
+			t.Errorf("%s: want []string, got %T", key, got[key])
+		}
+	}
+	evidence, ok := got[basetypes.MetaCandidateEvidence].([]any)
+	if !ok || len(evidence) != 1 {
+		t.Fatalf("candidate evidence = %#v (%T), want one JSON-shaped item", got[basetypes.MetaCandidateEvidence], got[basetypes.MetaCandidateEvidence])
+	}
 }
 func TestDecodeRejectsNonJSONMeta(t *testing.T) {
 	if _, err := decodeMeta([]byte{0x03, 0x10, 0x00}); err == nil {

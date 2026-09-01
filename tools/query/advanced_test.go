@@ -54,6 +54,9 @@ func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 	if result.ScoreVersion != "v1" || result.Limit != 1 || result.GeneratedAt.IsZero() {
 		t.Fatalf("metadata = %+v", result)
 	}
+	if result.ReachabilityBudget != 5000 || result.ScannedEdges < 0 {
+		t.Fatalf("reachability metrics = %d/%d", result.ScannedEdges, result.ReachabilityBudget)
+	}
 	if len(result.Hotspots) != 1 {
 		t.Fatalf("hotspots = %d, want one limited result", len(result.Hotspots))
 	}
@@ -108,6 +111,30 @@ func TestRiskHotspotsReachabilityUsesUnfilteredScope(t *testing.T) {
 		t.Fatalf("hotspots = %+v, want reachable method", result.Hotspots)
 	}
 }
+
+func TestEntrypointReachabilityReportsExhaustedBudget(t *testing.T) {
+	g := graph_memory.New()
+	nodes := []*basetypes.Node{
+		node("main.go::main", basetypes.KindFunction, "main", "main.go", 1),
+		node("a.go::A", basetypes.KindFunction, "A", "a.go", 1),
+		node("b.go::B", basetypes.KindFunction, "B", "b.go", 1),
+	}
+	edges := []*basetypes.Edge{
+		edge("main.go::main", "a.go::A", basetypes.EdgeCalls, 1),
+		edge("a.go::A", "b.go::B", basetypes.EdgeCalls, 1),
+	}
+	if err := g.AddBatchContext(context.Background(), nodes, edges); err != nil {
+		t.Fatalf("AddBatchContext: %v", err)
+	}
+	reachable, truncated, scannedEdges, err := entrypointReachability(context.Background(), g, nodes, toolscontract.ScopeFilter{}, 1)
+	if err != nil {
+		t.Fatalf("entrypointReachability: %v", err)
+	}
+	if !truncated || scannedEdges != 1 || !reachable["a.go::A"] || reachable["b.go::B"] {
+		t.Fatalf("reachable = %v, scanned_edges = %d, truncated = %v; want only first hop and truncation", reachable, scannedEdges, truncated)
+	}
+}
+
 func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 	svc := newTestService(t)
 	t.Run("reports scanned nodes on full traversal", func(t *testing.T) {
