@@ -1,11 +1,14 @@
 // Package graphquery provides reusable graph traversal and query-time relation projection.
 package graphquery
+
 import (
 	"context"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Direction controls the traversal orientation of a graph query.
 type Direction string
+
 const (
 	// DirectionForward follows edges from source nodes to reachable nodes.
 	DirectionForward Direction = "forward"
@@ -14,8 +17,10 @@ const (
 	// DirectionBidirectional searches from sources and sinks until the frontiers meet.
 	DirectionBidirectional Direction = "bidirectional"
 )
+
 // ReturnMode controls how paths sharing the same endpoints are returned.
 type ReturnMode string
+
 const (
 	// ReturnBestPairs keeps one deterministic best path for every source/target pair.
 	ReturnBestPairs ReturnMode = "best_pairs"
@@ -24,8 +29,10 @@ const (
 	// ReturnTopPaths returns multiple paths for each endpoint pair up to MaxPaths.
 	ReturnTopPaths ReturnMode = "top_paths"
 )
+
 // ResolutionState describes the query-time target shape of a relation.
 type ResolutionState string
+
 const (
 	// StateResolved identifies an edge with one resolved target.
 	StateResolved ResolutionState = "resolved"
@@ -34,10 +41,12 @@ const (
 	// StateUnresolved identifies an edge whose target remains unresolved.
 	StateUnresolved ResolutionState = "unresolved"
 )
+
 // ResolutionStates returns every supported query target state.
 func ResolutionStates() []ResolutionState {
 	return []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
 }
+
 // IsResolutionState reports whether state belongs to the public query contract.
 func IsResolutionState(state ResolutionState) bool {
 	for _, known := range ResolutionStates() {
@@ -47,16 +56,19 @@ func IsResolutionState(state ResolutionState) bool {
 	}
 	return false
 }
+
 // ConfidenceFilter selects target shapes and evidence origins.
 type ConfidenceFilter struct {
 	Origins []string
 	States  []ResolutionState
 }
+
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedFamilies          []basetypes.RelationFamily
+	AllowedLayers            []basetypes.RelationLayer
 	IncludeRoutes            bool
 	IncludeDispatch          bool
 	IncludeDynamicCandidates bool
@@ -73,6 +85,7 @@ type Policy struct {
 	// SeedRelations controls strict relation-site matching. Empty means calls.
 	SeedRelations []basetypes.EdgeKind
 }
+
 // QueryRequest describes a directional graph query.
 type QueryRequest struct {
 	Starts    []string
@@ -80,6 +93,7 @@ type QueryRequest struct {
 	Direction Direction
 	Policy    Policy
 }
+
 // Path is an ordered source-to-target graph path.
 type Path struct {
 	Nodes []string
@@ -91,6 +105,7 @@ type Path struct {
 	// Confidence is the effective path confidence when seed candidates are involved.
 	Confidence float64
 }
+
 // QueryResult contains paths and traversal diagnostics.
 type QueryResult struct {
 	Paths       []Path
@@ -104,6 +119,7 @@ type QueryResult struct {
 	// Callers requiring explicit propagation should use QueryContext.
 	Error error
 }
+
 // QueryGap records incomplete reachability evidence without claiming that a
 // target is unreachable. Adapters can preserve this information across
 // process or package boundaries.
@@ -115,10 +131,12 @@ type QueryGap struct {
 	Truncated  bool
 	LowerBound int
 }
+
 // RelationContext describes the atomic relation selected during traversal.
 type RelationContext struct {
 	AtomicKind basetypes.EdgeKind
 	Family     basetypes.RelationFamily
+	Layer      basetypes.RelationLayer
 	Origin     string
 	Confidence float64
 	// SemanticSource identifies the provider that supplied semantic evidence.
@@ -139,13 +157,16 @@ type RelationContext struct {
 	IsSpeculative    bool
 	ProjectionSource basetypes.EdgeKind
 }
+
 // QueryDiagnostic explains a rejected selector or a bounded traversal.
 type QueryDiagnostic struct {
 	Code    string
 	Message string
 	Family  basetypes.RelationFamily
+	Layer   basetypes.RelationLayer
 	Count   int
 }
+
 // QueryStats reports bounded traversal work and query-time projections.
 type QueryStats struct {
 	VisitedStates     int
@@ -158,6 +179,7 @@ type QueryStats struct {
 	CandidateBranches int
 	TruncationReasons []string
 }
+
 // SeedQuery describes a source or sink symbol with optional caller context.
 type SeedQuery struct {
 	Text          string
@@ -183,6 +205,7 @@ type SeedQuery struct {
 	TypeName    string
 	Receiver    string
 }
+
 // SeedResolvePolicy controls fuzzy seed matching and candidate limits.
 type SeedResolvePolicy struct {
 	AllowFuzzy    bool
@@ -190,6 +213,7 @@ type SeedResolvePolicy struct {
 	MaxCandidates int
 	Relations     []basetypes.EdgeKind
 }
+
 // SeedCandidate is a ranked symbol candidate produced by SeedResolver.
 type SeedCandidate struct {
 	Node      *basetypes.Node
@@ -198,6 +222,7 @@ type SeedCandidate struct {
 	Ambiguous bool
 	Evidence  []string
 }
+
 // SeedQueryResult combines resolved source/sink candidates with graph paths.
 type SeedQueryResult struct {
 	QueryResult
@@ -205,6 +230,7 @@ type SeedQueryResult struct {
 	Targets []SeedCandidate
 	Nodes   map[string]*basetypes.Node
 }
+
 // ContextProjector adds non-persisted relations to a GraphView and preserves
 // backend and cancellation errors.
 type ContextProjector interface {

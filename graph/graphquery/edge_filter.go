@@ -1,17 +1,21 @@
 package graphquery
+
 import (
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 const (
 	diagnosticStates    = "state_budget"
 	diagnosticFanout    = "fanout_budget"
 	diagnosticCancelled = "cancelled"
 )
+
 func filterOptions(policy Policy) FilterOptions {
 	return FilterOptions{
 		AllowedKinds:    policy.AllowedKinds,
 		AllowedFamilies: policy.AllowedFamilies,
+		AllowedLayers:   policy.AllowedLayers,
 		Confidence:      policy.Confidence,
 	}
 }
@@ -21,7 +25,7 @@ func policyDiagnostics(policy Policy) []QueryDiagnostic {
 	for _, diagnostic := range diagnostics {
 		result = append(result, QueryDiagnostic{
 			Code: diagnostic.Code, Message: diagnostic.Message,
-			Family: diagnostic.Family, Count: diagnostic.Count,
+			Family: diagnostic.Family, Layer: diagnostic.Layer, Count: diagnostic.Count,
 		})
 	}
 	return result
@@ -33,6 +37,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 	context := RelationContext{
 		AtomicKind:        edge.Kind,
 		Family:            basetypes.EdgeKindFamily(edge.Kind),
+		Layer:             basetypes.EdgeKindLayer(edge.Kind),
 		Origin:            edge.Origin,
 		Confidence:        basetypes.OriginScore(edge.Origin),
 		SemanticSource:    metadataString(edge, basetypes.MetaSemanticSource),
@@ -53,6 +58,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 	}
 	return context
 }
+
 // metadataString returns a string metadata value without exposing malformed metadata.
 func metadataString(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {

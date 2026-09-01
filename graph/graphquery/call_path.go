@@ -1,16 +1,19 @@
 package graphquery
+
 import (
 	"context"
-	"sort"
-	"strconv"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"strconv"
 )
+
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
 // and the shared bounds for one call-path query.
 type CallPathPolicy struct {
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
+	AllowedLayers            []basetypes.RelationLayer
 	IncludeRoutes            bool
 	IncludeDispatch          bool
 	IncludeDynamicCandidates bool
@@ -22,6 +25,7 @@ type CallPathPolicy struct {
 	MaxStates                int
 	MaxCandidateBranches     int
 }
+
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
 type CallPath struct {
 	Nodes            []string
@@ -30,6 +34,7 @@ type CallPath struct {
 	Confidence       float64
 	State            ResolutionState
 }
+
 // CallPathGap records incomplete reachability evidence without claiming that
 // the target is unreachable or that a finding is safe.
 type CallPathGap struct {
@@ -50,6 +55,7 @@ type CallPathGap struct {
 	Truncated         bool
 	LowerBound        *int
 }
+
 // EdgeRef identifies a persisted edge without treating its target as a node.
 // It is especially important for unresolved boundaries, whose target is not
 // allowed to enter the confirmed node sequence.
@@ -62,6 +68,7 @@ type EdgeRef struct {
 	ArgCount string
 	Alias    string
 }
+
 // PotentialPath preserves a confirmed prefix and an unresolved call boundary.
 // The boundary is evidence, not a confirmed path hop.
 type PotentialPath struct {
@@ -74,6 +81,7 @@ type PotentialPath struct {
 	ResolverReason    string
 	CandidateEvidence []basetypes.CandidateEvidence
 }
+
 // CallPathResult is the backend-neutral result of a bounded call-path query.
 type CallPathResult struct {
 	Paths          []CallPath
@@ -83,14 +91,17 @@ type CallPathResult struct {
 	Truncated      bool
 	LowerBound     *int
 }
+
 // CallPathTracer performs bounded bidirectional traversal over one GraphView.
 type CallPathTracer struct {
 	view *GraphView
 }
+
 // newCallPathTracer creates a tracer over an explicitly configured graph view.
 func newCallPathTracer(view *GraphView) *CallPathTracer {
 	return &CallPathTracer{view: view}
 }
+
 // NewDefaultCallPathTracer builds the canonical query engine and reuses its
 // standard projections so callers cannot accidentally omit required projectors.
 func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQueryReader) (*CallPathTracer, error) {
@@ -100,6 +111,7 @@ func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQue
 	}
 	return engine.CallPathTracer(), nil
 }
+
 // Trace performs a bounded bidirectional search and retains all shortest paths
 // that fit the result bound.
 func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (CallPathResult, error) {
@@ -306,6 +318,18 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if !ConfidenceAllows(edge, policy.Confidence) && !candidateCarrierAllowed(edge, policy) {
 		return false
 	}
+	if len(policy.AllowedLayers) > 0 {
+		allowed := false
+		for _, layer := range policy.AllowedLayers {
+			if basetypes.EdgeKindLayer(edge.Kind) == layer {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return false
+		}
+	}
 	if len(policy.AllowedKinds) > 0 {
 		for _, kind := range policy.AllowedKinds {
 			if edge.Kind == kind {
@@ -413,16 +437,19 @@ func candidateEvidence(edge *basetypes.Edge) []basetypes.CandidateEvidence {
 		return nil
 	}
 }
+
 // CandidateEvidenceFromEdge reads structured resolver candidates from an edge
 // in both in-memory and JSON-decoded metadata representations.
 func CandidateEvidenceFromEdge(edge *basetypes.Edge) []basetypes.CandidateEvidence {
 	return candidateEvidence(edge)
 }
+
 // CandidateNodeIDsFromEdge returns stable candidate node IDs from structured
 // evidence or its persisted ID projection, falling back to the edge endpoint.
 func CandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
 	return candidateNodeIDs(edge, false)
 }
+
 // ExplicitCandidateNodeIDsFromEdge returns only candidate IDs persisted as
 // resolver evidence. It deliberately does not fall back to an unresolved edge
 // endpoint, because that endpoint is a boundary rather than a candidate.

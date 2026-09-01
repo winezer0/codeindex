@@ -1,10 +1,12 @@
 package graphquery
+
 import (
 	"context"
-	"sort"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
 )
+
 func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, depth, oppositeDepth int, reverseDirection bool, sourceID, targetID string, distances map[string]int, parents map[string][]*basetypes.Edge, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) ([]string, int, int, error) {
 	next := make([]string, 0)
 	pending := make([]callPathCandidate, 0)
@@ -151,11 +153,13 @@ func isDynamicCallEdge(edge *basetypes.Edge) bool {
 	}
 	return basetypes.DynamicCallFactFromEdge(edge).IsDynamic() || edge.Meta[basetypes.MetaDynShape] != nil
 }
+
 type callPathCandidate struct {
 	edge       *basetypes.Edge
 	nextID     string
 	breakpoint string
 }
+
 func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if len(ids) == 1 {
 		node, err := t.view.ContextReader().GetNodeContext(ctx, ids[0])
@@ -169,7 +173,7 @@ func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[stri
 func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
 	viewPolicy := Policy{
 		Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch,
-		IncludeDynamicCandidates: policy.IncludeDynamicCandidates, Confidence: policy.Confidence,
+		IncludeDynamicCandidates: policy.IncludeDynamicCandidates, AllowedLayers: policy.AllowedLayers, Confidence: policy.Confidence,
 		MaxCandidateBranches: policy.MaxCandidateBranches,
 	}
 	if reverse {

@@ -1,11 +1,13 @@
 package graphquery
+
 import (
 	"context"
-	"reflect"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	"reflect"
+	"testing"
 )
+
 func TestCallPathTracerFindsMultipleShortestPaths(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
@@ -39,6 +41,29 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	result, err = newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "source", CallPathPolicy{})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Nodes) != 1 {
 		t.Fatalf("self path = %+v, err=%v", result, err)
+	}
+}
+
+func TestCallPathTracerFiltersByRelationLayer(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{
+		callPathNode("source"), callPathNode("contract"), callPathNode("call"),
+	}, []*basetypes.Edge{
+		{From: "source", To: "contract", Kind: basetypes.EdgeProvides},
+		{From: "source", To: "call", Kind: basetypes.EdgeCalls},
+	})
+	policy := CallPathPolicy{
+		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeProvides, basetypes.EdgeCalls},
+		AllowedLayers: []basetypes.RelationLayer{basetypes.RelationLayerContract},
+		MaxDepth:      2, MaxPaths: 1, ScanBudget: 10,
+	}
+	result := mustTraceCallPath(t, graph, "source", "contract", policy)
+	if len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeProvides {
+		t.Fatalf("contract-layer path = %+v, want provides path", result.Paths)
+	}
+	result = mustTraceCallPath(t, graph, "source", "call", policy)
+	if len(result.Paths) != 0 {
+		t.Fatalf("fact-layer path = %+v, want no path", result.Paths)
 	}
 }
 func TestCallPathTracerPreservesUnresolvedCandidateAsPotentialPath(t *testing.T) {

@@ -1,11 +1,13 @@
 package graphquery
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestFilterEdgesDefaultIncludesEveryOrigin(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -50,6 +52,32 @@ func TestFilterEdgesSupportsKindAndFamilyUnion(t *testing.T) {
 	}
 	got := FilterEdges(edges, FilterOptions{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess}})
 	assert.Equal(t, edges[:2], got)
+}
+
+func TestFilterEdgesSupportsIndependentRelationLayers(t *testing.T) {
+	edges := []*basetypes.Edge{
+		{From: "a", To: "contract", Kind: basetypes.EdgeProvides},
+		{From: "a", To: "event", Kind: basetypes.EdgeEmits},
+		{From: "a", To: "call", Kind: basetypes.EdgeCalls},
+	}
+	assert.Equal(t, []*basetypes.Edge{edges[0]}, FilterEdges(edges, FilterOptions{
+		AllowedLayers: []basetypes.RelationLayer{basetypes.RelationLayerContract},
+	}))
+	assert.Equal(t, edges[1:], FilterEdges(edges, FilterOptions{
+		AllowedLayers: []basetypes.RelationLayer{basetypes.RelationLayerFact},
+	}))
+	assert.Equal(t, []*basetypes.Edge{edges[0]}, FilterEdges(edges, FilterOptions{
+		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeProvides, basetypes.EdgeEmits},
+		AllowedLayers: []basetypes.RelationLayer{basetypes.RelationLayerContract},
+	}))
+}
+
+func TestValidateOptionsReportsUnknownRelationLayer(t *testing.T) {
+	diagnostics := ValidateOptions(FilterOptions{AllowedLayers: []basetypes.RelationLayer{"future"}})
+	assert.Equal(t, []Diagnostic{
+		{Code: DiagnosticUnknownLayer, Layer: basetypes.RelationLayer("future"), Message: `relation layer "future" is not supported`, Count: 1},
+		{Code: DiagnosticEmptyLayer, Message: "relation layer selection expanded to no edge kinds", Count: 1},
+	}, diagnostics)
 }
 func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T) {
 	opts := FilterOptions{AllowedFamilies: []basetypes.RelationFamily{"typo"}}
