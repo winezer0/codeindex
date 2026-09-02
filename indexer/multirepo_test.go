@@ -1,16 +1,18 @@
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"testing"
 )
+
 // TestMultiRepo_SameWorkspace verifies cross-repo reference resolution within the same workspace.
 func TestMultiRepo_SameWorkspace(t *testing.T) {
 	if testing.Short() {
@@ -68,6 +70,7 @@ func CallBackend() {}
 	frontendNodes := FindNodesByName(g, "CallBackend")
 	assert.GreaterOrEqual(t, len(frontendNodes), 1, "frontend should have CallBackend node")
 }
+
 // TestMultiRepo_GlobalResolverBindsCrossRepoImport verifies that the shared resolver runs after all repositories are parsed.
 func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	if testing.Short() {
@@ -122,6 +125,7 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	}
 	assert.True(t, bound, "frontend call should resolve to backend Process")
 }
+
 // TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	if testing.Short() {
@@ -160,7 +164,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	}
 	require.Equal(t, 1, result.CrossRepoContracts)
 	provider := requireContractTruthNode(t, g, backendContext.Repo.RepoPrefix, "provider", "http::GET::/api/health")
-	consumer := requireContractTruthNode(t, g, frontendContext.Repo.RepoPrefix, "consumer", "http::GET::/api/health")
+	consumer := requireContractTruthNode(t, g, frontendContext.Repo.RepoPrefix, "consumer", "external::GET::backend::/api/health")
 	decoy := requireContractTruthNode(t, g, backendContext.Repo.RepoPrefix, "provider", "http::POST::/api/health")
 	match := FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches)
 	require.NotNil(t, match)
@@ -168,6 +172,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	require.Equal(t, []string{"contracts"}, match.Vias)
 	require.Nil(t, FindExactEdge(g, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
+
 // TestMultiRepo_HTTPClientMatchesGinAcrossRepos verifies that a standard HTTP client matches a Gin route.
 func TestMultiRepo_HTTPClientMatchesGinAcrossRepos(t *testing.T) {
 	if testing.Short() {
@@ -207,7 +212,7 @@ func fetchResource() {
 	require.NoError(t, err)
 	require.Equal(t, 1, result.CrossRepoContracts)
 	provider := requireContractTruthNode(t, g, providerContext.Repo.RepoPrefix, "provider", "http::GET::/api/xxx")
-	consumer := requireContractTruthNode(t, g, consumerContext.Repo.RepoPrefix, "consumer", "http::GET::/api/xxx")
+	consumer := requireContractTruthNode(t, g, consumerContext.Repo.RepoPrefix, "consumer", "external::GET::provider::/api/xxx")
 	matches := FindEdgesByKind(g, basetypes.EdgeMatches)
 	require.Len(t, matches, 1)
 	require.Equal(t, consumer.ID, matches[0].From)
@@ -298,6 +303,7 @@ func getResource(*gin.Context) {}`,
 	require.NoError(t, err)
 	return g
 }
+
 // TestMultiRepo_DifferentWorkspaceIsolation verifies cross-workspace isolation.
 func TestMultiRepo_DifferentWorkspaceIsolation(t *testing.T) {
 	if testing.Short() {
@@ -343,9 +349,10 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	assert.GreaterOrEqual(t, len(funcA), 1)
 	assert.GreaterOrEqual(t, len(funcB), 1)
 	requireContractTruthNode(t, g, repoAContext.Repo.RepoPrefix, "provider", "http::GET::/api/shared")
-	requireContractTruthNode(t, g, repoBContext.Repo.RepoPrefix, "consumer", "http::GET::/api/shared")
+	requireContractTruthNode(t, g, repoBContext.Repo.RepoPrefix, "consumer", "external::GET::repo-a::/api/shared")
 	require.Empty(t, FindEdgesByKind(g, basetypes.EdgeMatches), "different workspaces must not create contract matches")
 }
+
 // requireContractTruthNode locates a unique contract node by repository, role, and canonical contract ID.
 func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, contractID string) *basetypes.Node {
 	t.Helper()
@@ -361,6 +368,7 @@ func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, c
 	require.Len(t, matches, 1, "contract truth node must be unique: repo=%s role=%s id=%s", repo, role, contractID)
 	return matches[0]
 }
+
 // TestMultiRepo_ConcurrentIndexing verifies correct indexing of multiple repositories.
 func TestMultiRepo_ConcurrentIndexing(t *testing.T) {
 	if testing.Short() {
