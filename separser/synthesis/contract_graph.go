@@ -8,6 +8,7 @@ import (
 // contractNode converts a Contract to a canonical KindContract node.
 func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *basetypes.Node {
 	nodeID := contractmodel.ContractNodeID(c)
+	qualName := contractmodel.ContractQualName(c)
 	meta := map[string]any{
 		basetypes.MetaType:                  string(c.Type),
 		basetypes.MetaRole:                  string(c.Role),
@@ -29,9 +30,9 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		ID:   nodeID,
 		Kind: basetypes.KindContract,
 		Name: c.ID,
-		// QualName identifies the contract itself. The related handler or
-		// consumer symbol is carried separately in MetaSymbolID.
-		QualName:    c.ID,
+		// QualName identifies the readable contract. The logical ContractID,
+		// related symbol, and concrete instance ID are persisted separately.
+		QualName:    qualName,
 		FilePath:    c.FilePath,
 		StartLine:   c.Line,
 		TypeName:    string(c.Role),

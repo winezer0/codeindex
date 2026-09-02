@@ -59,13 +59,19 @@ func TestRegistryIndexesContracts(t *testing.T) {
 func TestContractNodeIDUsesContractQualName(t *testing.T) {
 	contract := Contract{
 		ID: "http::GET::/users", Type: ContractHTTP, Role: RoleProvider,
+		QualName: "GET /users",
 		SymbolID: "NODE::[function]::[handler]::[main.go]::[3]::[0]",
 		FilePath: "main.go", Line: 3, Language: basetypes.LanguageGo,
 	}
 	parsed := basetypes.ParseToNode(ContractNodeID(contract))
 	require.Equal(t, contract.ID, parsed.Name)
-	require.Equal(t, contract.ID, parsed.QualName)
+	require.Equal(t, contract.QualName, parsed.QualName)
 	require.NotEqual(t, contract.SymbolID, parsed.QualName)
+}
+
+func TestContractQualNameFallsBackToContractID(t *testing.T) {
+	contract := Contract{ID: "env::DataSourceName", Type: ContractEnv, Role: RoleConsumer}
+	require.Equal(t, contract.ID, ContractQualName(contract))
 }
 
 func TestContractNodeIDSeparatesInstancesFromContractID(t *testing.T) {

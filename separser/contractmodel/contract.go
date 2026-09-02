@@ -37,6 +37,7 @@ const (
 type Contract struct {
 	ID          string         `json:"id"`
 	NodeID      string         `json:"node_id,omitempty"`
+	QualName    string         `json:"qual_name,omitempty"`
 	Type        ContractType   `json:"type"`
 	Role        Role           `json:"role"`
 	SymbolID    string         `json:"symbol_id"`
