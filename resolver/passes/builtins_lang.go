@@ -1,12 +1,14 @@
 package passes
+
 import (
 	"context"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"strings"
 )
+
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
 func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -17,6 +19,7 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 	count, _, err := ResolveLanguageBuiltinsWithFilter(ctx, g, filter)
 	return count, err
 }
+
 // ResolveLanguageBuiltinsWithFilter resolves builtins and removes configured low-value calls.
 func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
 	var stats callfilter.Stats
@@ -175,7 +178,6 @@ func materializeLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGr
 		return nil, err
 	}
 	node.InitID()
-	node.Meta = map[string]any{basetypes.MetaBuiltin: true}
 	return node, nil
 }
 func callerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

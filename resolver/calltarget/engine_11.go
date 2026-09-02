@@ -1,5 +1,6 @@
 // Migrated declarations: arity_rules.go, builtin_symbols.go, candidate_meta.go, id_helpers.go, lookup_indexes.go, method_set.go, receiver_matching.go, resolve.go, resolve_factory_receiver.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolver.go, stdlib_receiver.go, synthetic_unresolved.go, type_relations.go, upgrade_weak_origins.go.
 package calltarget
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,6 +10,7 @@ import (
 	"sort"
 	"strings"
 )
+
 // callArity reads the argument range at the call site from the edge or unresolved target.
 func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	if e == nil {
@@ -23,6 +25,7 @@ func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	}
 	return *target.ArgCount, true
 }
+
 // localImportModulePath returns the package path of a local import module.
 func localImportModulePath(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge) (string, error) {
 	if edge == nil || basetypes.IsExternalEdge(edge) {
@@ -37,6 +40,7 @@ func localImportModulePath(ctx context.Context, g graph_store.ContextReader, edg
 	}
 	return canonicalGraphPath(target.PkgName), nil
 }
+
 // receiverTargetConflicts reports whether a persisted method target violates hard receiver evidence.
 func receiverTargetConflicts(edge *basetypes.Edge, targetNode *basetypes.Node) bool {
 	if receiverConstraintModeOf(edge) != receiverConstraintHard {
@@ -65,6 +69,7 @@ func receiverNodeScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, node *
 	callerPkg := pkgName(caller)
 	return callerPkg == "" || node.PkgName == "" || node.PkgName == callerPkg
 }
+
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
 func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*basetypes.Edge, error) {
 	if g == nil {
@@ -79,6 +84,7 @@ func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*base
 	})
 	return edges, nil
 }
+
 // resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
 func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *basetypes.Edge, targetName string) (bool, error) {
 	if resolvedCallTargetMatches(call, targetName) {
@@ -107,6 +113,7 @@ func composedTypeName(ctx *ResolverContext, typeID string, typedAs *basetypes.Ed
 	}
 	return ""
 }
+
 // resolveImplicitReceiverCall resolves implicit this method calls through the owning type of the call source method.
 func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
 	receiverType := r.implicitReceiverType(ctx, e)
@@ -159,7 +166,6 @@ func materializeBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGrap
 		return nil, err
 	}
 	node.InitID()
-	node.Meta = map[string]any{basetypes.MetaBuiltin: true}
 	return node, nil
 }
 func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {
@@ -227,6 +233,7 @@ func (r *Resolver) buildResolverContextInSession(ctx context.Context) (*Resolver
 	})
 	return result, err
 }
+
 // importedSymbolFromRequest restores the internal import candidate from the runtime request.
 func importedSymbolFromRequest(request resolution.Request) (importedSymbol, bool) {
 	if request.Import == nil || request.Import.ImportedName == "" {
@@ -240,6 +247,7 @@ func importedSymbolFromRequest(request resolution.Request) (importedSymbol, bool
 		moduleClass: request.Import.ModuleClass, resolutionState: request.Import.ResolutionState,
 	}, true
 }
+
 // receiverLocalInCall limits factory inference to locals owned by the call's function and scope.
 func receiverLocalInCall(local *basetypes.Node, call *basetypes.Edge) bool {
 	if local == nil || call == nil {
@@ -253,6 +261,7 @@ func receiverLocalInCall(local *basetypes.Node, call *basetypes.Edge) bool {
 	}
 	return local.StartLine <= call.Line || call.Line <= 0
 }
+
 // typeNodeCandidates filters type candidates that can serve as constructor sources.
 func typeNodeCandidates(nodes []*basetypes.Node) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
@@ -266,6 +275,7 @@ func typeNodeCandidates(nodes []*basetypes.Node) []*basetypes.Node {
 	}
 	return out
 }
+
 // filterCandidatesByTargetKind preserves the parser's function-versus-method distinction for imported calls.
 func filterCandidatesByTargetKind(candidates []*basetypes.Node, targetKind basetypes.NodeKind) []*basetypes.Node {
 	if targetKind != basetypes.KindFunction && targetKind != basetypes.KindMethod {
@@ -292,6 +302,7 @@ func simpleTypeName(name string) string {
 	}
 	return strings.TrimSpace(name)
 }
+
 // SynthesizeExternalCalls creates placeholder nodes for external calls.
 func (r *Resolver) SynthesizeExternalCalls(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -305,6 +316,7 @@ func (r *Resolver) SynthesizeExternalCalls(ctx context.Context) (int, error) {
 	r.filterStats.Merge(stats)
 	return count, err
 }
+
 // exactImportPath extracts the exact package path carried by parser/import binding metadata.
 func exactImportPath(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -344,6 +356,7 @@ func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
 	}
 	return simpleTypeName(target.Name)
 }
+
 // FilterCallCandidatesByArity removes callable candidates incompatible with the call arity.
 // It is shared with resolver paths that do not build a full ResolverContext.
 func FilterCallCandidatesByArity(e *basetypes.Edge, candidates []*basetypes.Node) []*basetypes.Node {

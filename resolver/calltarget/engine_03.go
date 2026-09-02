@@ -190,7 +190,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	node.ModuleClass = basetypes.ModuleStandardLibrary
 	node.ResolutionState = basetypes.ResolutionExternal
 	node.DeclarationOrigin = basetypes.DeclarationSynthetic
-	node.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaBuiltin: true})
+	node.Meta = syntheticNodeMeta(nil)
 	node.InitID()
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err

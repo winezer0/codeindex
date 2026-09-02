@@ -1,4 +1,5 @@
 package passes
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
+
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
 func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	filter, err := callfilter.LoadEmbedded()
@@ -15,6 +17,7 @@ func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int
 	count, _, err := ResolveBuiltinsWithFilter(ctx, g, filter)
 	return count, err
 }
+
 // ResolveBuiltinsWithFilter resolves Go builtins and removes configured low-value calls.
 func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
 	var stats callfilter.Stats
@@ -62,7 +65,6 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 			if err != nil {
 				return count, stats, err
 			}
-			node.Meta = map[string]any{basetypes.MetaBuiltin: true}
 			registry, _ := g.(graph_store.ScopeRegistry)
 			if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 				return count, stats, err

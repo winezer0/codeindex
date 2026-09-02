@@ -1,12 +1,14 @@
 package calltarget
+
 import (
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
-		"builtin":   {ID: "builtin", Kind: basetypes.KindMethod, Meta: map[string]any{basetypes.MetaBuiltin: true}},
+		"builtin":   {ID: "builtin", Kind: basetypes.KindMethod, PkgName: basetypes.XBuiltinPkgName},
 		"synthetic": {ID: "synthetic", Kind: basetypes.KindMethod, Meta: map[string]any{basetypes.MetaSynthetic: true}},
 	}}
 	for _, target := range []string{"builtin", "synthetic"} {

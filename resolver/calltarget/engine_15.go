@@ -83,11 +83,7 @@ func syntheticResolverReason(kind basetypes.EdgeKind) string {
 	return basetypes.ResolverReasonUnresolvedTarget
 }
 func isBuiltinNode(node *basetypes.Node) bool {
-	if node == nil || node.Meta == nil {
-		return false
-	}
-	builtin, _ := node.Meta[basetypes.MetaBuiltin].(bool)
-	return builtin
+	return node != nil && node.PkgName == basetypes.XBuiltinPkgName
 }
 func isSyntheticNode(node *basetypes.Node) bool {
 	if node == nil || node.Meta == nil {

@@ -1,12 +1,14 @@
 package calltarget
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/parser/basetypes"
 )
+
 func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "resolver.sqlite"))
@@ -49,7 +51,7 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	node := &basetypes.Node{
 		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo,
-		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Meta: map[string]any{basetypes.MetaBuiltin: true},
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, PkgName: basetypes.XBuiltinPkgName,
 	}
 	if err := store.AddNodeContext(ctx, node); err != nil {
 		t.Fatal(err)
@@ -58,7 +60,7 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || got.Kind != basetypes.KindMethod || got.Meta[basetypes.MetaBuiltin] != true {
+	if got == nil || got.Kind != basetypes.KindMethod || got.PkgName != basetypes.XBuiltinPkgName || got.Meta != nil {
 		t.Fatalf("persisted builtin node = %#v", got)
 	}
 }
