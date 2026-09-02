@@ -26,31 +26,31 @@ rules:
 
   - id: java-system-console-output
     language: java
-    package: std
+    package: _x_stdlib_
     symbols: [print, printf, println]
     reason: console_output
 
   - id: kotlin-system-console-output
     language: kotlin
-    package: std
+    package: _x_stdlib_
     symbols: [print, println]
     reason: console_output
 
   - id: c-stdio-console-output
     language: c
-    package: std
+    package: _x_stdlib_
     symbols: [printf, puts, putchar]
     reason: console_output
 
   - id: cpp-stdio-console-output
     language: cpp
-    package: std
+    package: _x_stdlib_
     symbols: [printf, puts, putchar]
     reason: console_output
 
   - id: csharp-console-output
     language: csharp
-    package: std
+    package: _x_stdlib_
     symbols: [Write, WriteLine]
     reason: console_output
 
@@ -62,6 +62,6 @@ rules:
 
   - id: rust-console-output
     language: rust
-    package: std
+    package: _x_stdlib_
     symbols: [print, println, eprint, eprintln]
     reason: console_output

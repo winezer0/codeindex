@@ -1,8 +1,10 @@
 package callfilter
+
 import (
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -47,12 +49,12 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		},
 		{
 			name:    "java system",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", PkgName: "std", Language: basetypes.LanguageJava, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageJava, IsResolved: true},
 			matched: true, ruleID: "java-system-console-output",
 		},
 		{
 			name:    "kotlin io",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: "std", Language: basetypes.LanguageKotlin, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageKotlin, IsResolved: true},
 			matched: true, ruleID: "kotlin-system-console-output",
 		},
 		{
@@ -151,11 +153,11 @@ func TestCommandExecutionTargetsAreNotLowValueRules(t *testing.T) {
 		name   string
 		target basetypes.ToNode
 	}{
-		{name: "c system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "std", Language: basetypes.LanguageC, IsResolved: true}},
-		{name: "cpp system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "std", Language: basetypes.LanguageCpp, IsResolved: true}},
-		{name: "csharp process start", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Start", Method: "Start", TypeName: "Process", PkgName: "std", Language: basetypes.LanguageCSharp, IsResolved: true}},
+		{name: "c system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageC, IsResolved: true}},
+		{name: "cpp system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageCpp, IsResolved: true}},
+		{name: "csharp process start", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Start", Method: "Start", TypeName: "Process", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageCSharp, IsResolved: true}},
 		{name: "php system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "builtins", Language: basetypes.LanguagePHP, IsResolved: true}},
-		{name: "rust command spawn", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "spawn", Method: "spawn", TypeName: "Command", PkgName: "std", Language: basetypes.LanguageRust, IsResolved: true}},
+		{name: "rust command spawn", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "spawn", Method: "spawn", TypeName: "Command", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageRust, IsResolved: true}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -219,12 +221,12 @@ func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 		},
 		{
 			name:   "java parser std target",
-			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", TypeName: "System", PkgName: "std", Language: basetypes.LanguageJava, IsResolved: true},
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", TypeName: "System", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageJava, IsResolved: true},
 			rule:   "java-system-console-output",
 		},
 		{
 			name:   "kotlin parser std target",
-			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: "std", Language: basetypes.LanguageKotlin, IsResolved: true},
+			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: basetypes.SyntheticStdlibPkgName, Language: basetypes.LanguageKotlin, IsResolved: true},
 			rule:   "kotlin-system-console-output",
 		},
 	}
@@ -290,13 +292,13 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 		{name: "python", language: basetypes.LanguagePython, pkg: "builtins", symbol: "print", wrongPkg: "app", wrongSym: "repr", ruleID: "python-builtins-console-output"},
 		{name: "javascript", language: basetypes.LanguageJavaScript, pkg: "console", symbol: "log", wrongPkg: "logger", wrongSym: "trace", ruleID: "javascript-console-output"},
 		{name: "typescript", language: basetypes.LanguageTypeScript, pkg: "console", symbol: "info", wrongPkg: "logger", wrongSym: "trace", meta: map[string]any{"receiver": "console"}, ruleID: "typescript-console-output"},
-		{name: "java", language: basetypes.LanguageJava, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "java-system-console-output"},
-		{name: "kotlin", language: basetypes.LanguageKotlin, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "kotlin-system-console-output"},
-		{name: "c", language: basetypes.LanguageC, pkg: "std", symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "c-stdio-console-output"},
-		{name: "cpp", language: basetypes.LanguageCpp, pkg: "std", symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "cpp-stdio-console-output"},
-		{name: "csharp", language: basetypes.LanguageCSharp, pkg: "std", symbol: "WriteLine", wrongPkg: "app", wrongSym: "ReadLine", ruleID: "csharp-console-output"},
+		{name: "java", language: basetypes.LanguageJava, pkg: basetypes.SyntheticStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "java-system-console-output"},
+		{name: "kotlin", language: basetypes.LanguageKotlin, pkg: basetypes.SyntheticStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "kotlin-system-console-output"},
+		{name: "c", language: basetypes.LanguageC, pkg: basetypes.SyntheticStdlibPkgName, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "c-stdio-console-output"},
+		{name: "cpp", language: basetypes.LanguageCpp, pkg: basetypes.SyntheticStdlibPkgName, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "cpp-stdio-console-output"},
+		{name: "csharp", language: basetypes.LanguageCSharp, pkg: basetypes.SyntheticStdlibPkgName, symbol: "WriteLine", wrongPkg: "app", wrongSym: "ReadLine", ruleID: "csharp-console-output"},
 		{name: "php", language: basetypes.LanguagePHP, pkg: "builtins", symbol: "var_dump", wrongPkg: "app", wrongSym: "printf", ruleID: "php-builtins-console-output"},
-		{name: "rust", language: basetypes.LanguageRust, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "dbg", ruleID: "rust-console-output"},
+		{name: "rust", language: basetypes.LanguageRust, pkg: basetypes.SyntheticStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "dbg", ruleID: "rust-console-output"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
