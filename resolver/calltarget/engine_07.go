@@ -211,6 +211,9 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	if ctx == nil || edge == nil {
 		return false
 	}
+	if basetypes.IsCandidateNode(ctx.nodeByID[newTo]) {
+		return false
+	}
 	reindex, changed := graph_store.RetargetEdge(edge, newTo)
 	if !changed {
 		return false

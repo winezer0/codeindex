@@ -380,5 +380,5 @@ func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 
 // isCallableCandidate reports whether a node can be selected as a call target.
 func isCallableCandidate(node *basetypes.Node) bool {
-	return node != nil && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod)
+	return node != nil && !basetypes.IsCandidateNode(node) && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod)
 }

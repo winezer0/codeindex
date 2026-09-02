@@ -1,5 +1,6 @@
 // Migrated declarations: api_catalog.go, candidate_meta.go, dynamic_dispatch.go, graph_path.go, id_helpers.go, method_set.go, receiver_builtin.go, receiver_matching.go, receiver_scope.go, resolve.go, resolve_alias.go, resolve_external.go, resolve_factory_receiver.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolve_reexports.go, resolver.go, synthetic_unresolved.go, type_relations.go, upgrade_weak_origins.go.
 package calltarget
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -10,6 +11,7 @@ import (
 	"path"
 	"strings"
 )
+
 func reexportMatchesName(edge *basetypes.Edge, exported string) bool {
 	if edge == nil {
 		return false
@@ -24,6 +26,7 @@ func (r *Resolver) ensureCallFilter() (*callfilter.Filter, error) {
 	r.callFilter, r.callFilterErr = callfilter.LoadEmbedded()
 	return r.callFilter, r.callFilterErr
 }
+
 // InferImplements detects interface implementations from method sets.
 func (r *Resolver) InferImplements(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -31,6 +34,7 @@ func (r *Resolver) InferImplements(ctx context.Context) (int, error) {
 	}
 	return passes.InferImplements(ctx, r.graph)
 }
+
 // ResolveDynamicDispatch annotates dynamic call edges with candidate evidence.
 func (r *Resolver) ResolveDynamicDispatch(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -38,6 +42,7 @@ func (r *Resolver) ResolveDynamicDispatch(ctx context.Context) (int, error) {
 	}
 	return passes.ResolveSpeculativeDispatch(ctx, r.graph)
 }
+
 // NormalizeExternalCallProvenance upgrades structured external call metadata.
 func (r *Resolver) NormalizeExternalCallProvenance(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -45,6 +50,7 @@ func (r *Resolver) NormalizeExternalCallProvenance(ctx context.Context) (int, er
 	}
 	return passes.NormalizeExternalCallProvenance(ctx, r.graph)
 }
+
 // BindBareNames resolves bare identifier references to their definitions.
 func (r *Resolver) BindBareNames(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -52,6 +58,7 @@ func (r *Resolver) BindBareNames(ctx context.Context) (int, error) {
 	}
 	return passes.BindBareNameScopeRefs(ctx, r.graph)
 }
+
 // RebindReceivers re-resolves method calls after receiver types are inferred.
 func (r *Resolver) RebindReceivers(ctx context.Context) (int, error) {
 	if ctx == nil {
@@ -59,6 +66,7 @@ func (r *Resolver) RebindReceivers(ctx context.Context) (int, error) {
 	}
 	return passes.ResolveMethodCallRebind(ctx, r.graph)
 }
+
 // syntheticOrigin classifies unresolved synthetic edges by evidence shape rather than provider identity.
 func syntheticOrigin(kind basetypes.EdgeKind) string {
 	if kind == basetypes.EdgeReads {
@@ -66,6 +74,7 @@ func syntheticOrigin(kind basetypes.EdgeKind) string {
 	}
 	return basetypes.OriginASTInferredFallback
 }
+
 // syntheticResolverReason explains whether an unresolved synthetic edge is dynamic or structurally incomplete.
 func syntheticResolverReason(kind basetypes.EdgeKind) string {
 	if kind == basetypes.EdgeReads {
@@ -153,6 +162,7 @@ func repoModulePath(repoPrefix string) string {
 	}
 	return strings.TrimSuffix(strings.TrimSpace(repoPrefix), "/")
 }
+
 // repositoryCandidate returns candidates in the same repository.
 func repositoryCandidate(candidates []*basetypes.Node, callerRepo string) *basetypes.Node {
 	return firstCandidate(candidates, func(node *basetypes.Node) bool {
@@ -183,38 +193,46 @@ func typeRelationKindMatches(nodeKind basetypes.NodeKind, edgeKind basetypes.Edg
 	}
 	return edgeKind == basetypes.EdgeImplements && nodeKind == basetypes.KindInterface
 }
+
 // DynamicDispatchResolver resolves parser-emitted dynamic call facts into
 // bounded candidate evidence without materializing speculative call edges.
 type DynamicDispatchResolver interface {
 	ResolveDynamicDispatch(context.Context) (int, error)
 }
+
 func dirMatchesImport(dir, importPath string) bool {
 	dir = canonicalGraphPath(dir)
 	importPath = canonicalGraphPath(importPath)
 	return dir == importPath || strings.HasSuffix(dir, "/"+importPath)
 }
+
 // RunResult contains one resolver invocation outcome without shared mutable metrics.
 type RunResult struct {
 	Resolved int               `json:"resolved"`
 	Metrics  ResolutionMetrics `json:"metrics"`
 }
+
 // ResolveSpeculativeDispatch preserves the existing resolver entry point while
 // delegating to the candidate-evidence implementation.
 func (r *Resolver) ResolveSpeculativeDispatch(ctx context.Context) (int, error) {
 	return r.ResolveDynamicDispatch(ctx)
 }
+
 // annotateCandidateMeta records candidate set metadata for low-confidence candidate resolution.
 func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	annotateCandidateEvidence(e, candidates, "name_or_path", source, "", "")
 }
+
 // canonicalGraphPath normalizes logical graph paths independently of the host OS.
 func canonicalGraphPath(value string) string {
 	return strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
 }
+
 // canonicalGraphDir returns the slash-normalized directory of a logical graph path.
 func canonicalGraphDir(value string) string {
 	return path.Dir(canonicalGraphPath(value))
 }
+
 type methodSetRelation struct {
 	targetID string
 	pointer  bool
@@ -223,14 +241,17 @@ type builtinMethodSpec struct {
 	pkgName string
 	name    string
 }
+
 const (
 	receiverConstraintInactive receiverConstraintMode = iota
 	receiverConstraintHard
 )
+
 // receiverRelationLanguageAllows requires language evidence before using relations.
 func receiverRelationLanguageAllows(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	return receiverLanguage(ctx, edge, candidate) != ""
 }
+
 type importBindingFileKey struct {
 	scopeID  string
 	filePath string
@@ -239,18 +260,22 @@ type depModuleEntry struct {
 	modulePath string
 	node       *basetypes.Node
 }
+
 // isCallableNode checks whether the node can serve as a call relationship target.
 func isCallableNode(candidate *basetypes.Node) bool {
-	return candidate.Kind == basetypes.KindFunction || candidate.Kind == basetypes.KindMethod
+	return candidate != nil && !basetypes.IsCandidateNode(candidate) && (candidate.Kind == basetypes.KindFunction || candidate.Kind == basetypes.KindMethod)
 }
+
 type factoryReceiverCandidate struct {
 	factory resolverFactorySpec
 	method  resolverMethodSpec
 }
+
 // isUnresolvedEndpoint checks whether an arbitrary endpoint ID is in unresolved form.
 func isUnresolvedEndpoint(id string) bool {
 	return repoutils.IsUnresolvedTarget(id)
 }
+
 // SetWorkspaceMembership installs the workspace lookup callback for cross-repo resolution.
 func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
 	r.workspaceMembership = fn
@@ -274,12 +299,15 @@ func receiverNameMatches(local *basetypes.Node, receiver string) bool {
 func receiverConstraintIsStrong(e *basetypes.Edge) bool {
 	return receiverConstraintModeOf(e) == receiverConstraintHard
 }
+
 type reexportCandidate struct {
 	node *basetypes.Node
 }
+
 // WorkspaceMembership maps a repo prefix to its workspace ID.
 // Used by cross-repo resolution to determine workspace boundaries.
 type WorkspaceMembership func(repoPrefix string) string
+
 func New(g graph_store.ContextGraphWriter) *Resolver {
 	return &Resolver{graph: g}
 }

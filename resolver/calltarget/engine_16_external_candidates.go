@@ -101,7 +101,7 @@ func (r *Resolver) materializeExternalMethodCandidate(ctx *ResolverContext, edge
 		PkgName:  spec.packagePath, TypeName: spec.receiverType, Language: spec.language,
 		ModuleClass: spec.moduleClass, ResolutionState: basetypes.ResolutionExternal,
 		DeclarationOrigin: basetypes.DeclarationSynthetic,
-		Meta:              syntheticNodeMeta(map[string]any{"external_call": true, "candidate": true}),
+		Meta:              syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true, basetypes.MetaCandidate: true}),
 	}
 	if len(spec.paramTypes) > 0 {
 		node.Meta[basetypes.MetaSignature] = spec.name + "(" + strings.Join(spec.paramTypes, ", ") + ")"

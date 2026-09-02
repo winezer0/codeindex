@@ -12,7 +12,7 @@ func TestCleanupOrphanSyntheticNodesRemovesOnlyUntargetedNodes(t *testing.T) {
 	g := graph_memory.New()
 	keep := &basetypes.Node{ID: "keep", Kind: basetypes.KindFunction, Name: "Keep", Meta: map[string]any{basetypes.MetaSynthetic: true}}
 	drop := &basetypes.Node{ID: "drop", Kind: basetypes.KindFunction, Name: "Drop", Meta: map[string]any{basetypes.MetaSynthetic: true}}
-	candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindMethod, Name: "Write", Meta: map[string]any{basetypes.MetaSynthetic: true, "candidate": true}}
+	candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindMethod, Name: "Write", Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaCandidate: true}}
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"}
 	require.NoError(t, g.AddBatchContext(context.Background(), []*basetypes.Node{caller, keep, drop, candidate}, []*basetypes.Edge{{From: "caller", To: "keep", Kind: basetypes.EdgeCalls}}))
 	removed, err := New(g).cleanupOrphanSyntheticNodes(context.Background())

@@ -292,7 +292,7 @@ func orphanSyntheticNode(node *basetypes.Node) bool {
 	if node == nil || node.Meta == nil {
 		return false
 	}
-	if candidate, _ := node.Meta["candidate"].(bool); candidate {
+	if basetypes.IsCandidateNode(node) {
 		return false
 	}
 	synthetic, _ := node.Meta[basetypes.MetaSynthetic].(bool)

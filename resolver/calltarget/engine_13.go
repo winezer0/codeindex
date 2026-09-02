@@ -83,6 +83,9 @@ func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidenc
 	if edge == nil || target == nil {
 		return false
 	}
+	if basetypes.IsCandidateNode(target) {
+		return false
+	}
 	if edge.Kind != basetypes.EdgeCalls {
 		return applyResolvedRelationDecision(edge, target, evidence, origin, reason)
 	}
