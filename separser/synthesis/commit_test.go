@@ -1,10 +1,11 @@
 package synthesis
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
@@ -180,16 +181,16 @@ func TestAppendPromotesHTTPMetadataToContractNode(t *testing.T) {
 		ID: "external::GET::www.baidu.com::/", Type: contractmodel.ContractHTTP,
 		Role: contractmodel.RoleConsumer, SymbolID: "client", FilePath: "client.go",
 		Meta: map[string]any{
-			basetypes.MetaHTTPHost: "www.baidu.com",
-			basetypes.MetaPath:     "/",
-			basetypes.MetaExternal: true,
+			basetypes.MetaHTTPHost:     "www.baidu.com",
+			basetypes.MetaPath:         "/",
+			basetypes.MetaHTTPExternal: true,
 		},
 	}})
 	node := findContractNode(result.Nodes)
 	require.NotNil(t, node)
 	require.Equal(t, "www.baidu.com", node.Meta[basetypes.MetaHTTPHost])
 	require.Equal(t, "/", node.Meta[basetypes.MetaPath])
-	require.Equal(t, true, node.Meta[basetypes.MetaExternal])
+	require.Equal(t, true, node.Meta[basetypes.MetaHTTPExternal])
 }
 
 func TestAppendSeparatesContractQualNameFromSymbolID(t *testing.T) {

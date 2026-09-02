@@ -2,10 +2,11 @@ package codescan
 
 import (
 	"context"
+	"testing"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"testing"
 )
 
 // TestHTTPExtractor_GoStdlibMux verifies Go 1.22+ stdlib mux route detection.
@@ -73,7 +74,7 @@ func fetch() { client := &http.Client{}; _, _ = client.Get("http://provider/api/
 	if len(contracts) != 1 || contracts[0].ID != "external::GET::provider::/api/xxx" || contracts[0].Role != contractmodel.RoleConsumer {
 		t.Fatalf("contracts = %#v, want one Client.Get consumer", contracts)
 	}
-	if contracts[0].Meta[basetypes.MetaHTTPHost] != "provider" || contracts[0].Meta[basetypes.MetaExternal] != true {
+	if contracts[0].Meta[basetypes.MetaHTTPHost] != "provider" || contracts[0].Meta[basetypes.MetaHTTPExternal] != true {
 		t.Fatalf("HTTP target metadata = %#v, want host/provider and external=true", contracts[0].Meta)
 	}
 }

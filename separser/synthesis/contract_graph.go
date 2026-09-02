@@ -23,7 +23,7 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 	if binding.Reason != "" {
 		meta[basetypes.MetaContractBindingReason] = binding.Reason
 	}
-	for _, key := range []string{basetypes.MetaHTTPHost, basetypes.MetaPath, basetypes.MetaExternal} {
+	for _, key := range []string{basetypes.MetaHTTPHost, basetypes.MetaPath, basetypes.MetaHTTPExternal} {
 		if value, ok := c.Meta[key]; ok {
 			meta[key] = value
 		}

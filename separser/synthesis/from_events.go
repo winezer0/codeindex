@@ -1,10 +1,11 @@
 package synthesis
 
 import (
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
-	"strings"
 )
 
 func fromParserEvents(input Input) []contractmodel.Contract {
@@ -232,7 +233,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 		meta[basetypes.MetaRouteHandlers] = handlers
 	}
 	copyRouterEventMeta(meta, n.Meta)
-	for _, key := range []string{basetypes.MetaHTTPHost, basetypes.MetaExternal} {
+	for _, key := range []string{basetypes.MetaHTTPHost, basetypes.MetaHTTPExternal} {
 		if value, ok := n.Meta[key]; ok {
 			meta[key] = value
 		}

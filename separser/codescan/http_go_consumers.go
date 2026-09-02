@@ -1,11 +1,12 @@
 package codescan
 
 import (
+	"regexp"
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"regexp"
-	"strings"
 )
 
 var (
@@ -152,7 +153,7 @@ func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node
 		meta[basetypes.MetaHTTPHost] = host
 	}
 	if external {
-		meta[basetypes.MetaExternal] = true
+		meta[basetypes.MetaHTTPExternal] = true
 	}
 	if len(params) > 0 {
 		meta[basetypes.MetaPathParams] = params

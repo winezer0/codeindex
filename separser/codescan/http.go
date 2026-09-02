@@ -3,13 +3,14 @@ package codescan
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/separser/contractmodel"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/winezer0/codeindex/separser/contractmodel"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // HTTPExtractor detects cross-language HTTP route provider and consumer patterns.
@@ -107,7 +108,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				meta[basetypes.MetaHTTPHost] = host
 			}
 			if external {
-				meta[basetypes.MetaExternal] = true
+				meta[basetypes.MetaHTTPExternal] = true
 			}
 			if pat.candidate {
 				meta[basetypes.MetaRouterResolutionState] = basetypes.RouterResolutionCandidate
@@ -391,7 +392,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 				meta[basetypes.MetaHTTPHost] = host
 			}
 			if external {
-				meta[basetypes.MetaExternal] = true
+				meta[basetypes.MetaHTTPExternal] = true
 			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
