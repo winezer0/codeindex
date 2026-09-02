@@ -76,7 +76,7 @@ type cliOptions struct {
 	RepoPrefix       string `short:"p" long:"repo-prefix" description:"Repository prefix"`
 	Workspace        string `short:"w" long:"workspace" description:"Workspace ID"`
 	Workers          int    `short:"j" long:"workers" default:"0" description:"Indexing and crash-isolated parsing workers; 0 uses logical CPU count"`
-	EnableTSTypes    bool   `short:"t" long:"enable-tstypes" description:"Enable TypeScript type semantic analysis"`
+	EnableTSTypes    bool   `short:"t" long:"enable-tstypes" description:"Enable Tree-sitter language type providers"`
 	EnableSCIP       bool   `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
 	EnableLSP        bool   `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
 	EnableCrash      bool   `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
@@ -181,7 +181,7 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	}
 	defer idx.Close()
 	// Execute indexing.
-		logger.InfoContext(ctx, "index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
+	logger.InfoContext(ctx, "index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	if repoCtx.Repo.WorkspaceID != "" {
 		logger.DebugContext(ctx, "index workspace selected", slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	}

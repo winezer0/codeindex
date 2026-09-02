@@ -1,10 +1,12 @@
 package indexer
+
 import (
-	"runtime"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
+	"runtime"
 )
+
 // TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
 type TransformRule struct {
 	// Name is the human-readable name of the rule, used only for logging.
@@ -19,6 +21,7 @@ type TransformRule struct {
 	// TimeoutSeconds limits command runtime; 0 means use the default timeout (30 seconds).
 	TimeoutSeconds int
 }
+
 // IndexConfig is the configuration struct for the new indexer package (slim version).
 // Compared to the reference version, it trims clones, npm alias, workspace membership, and other config items.
 type IndexConfig struct {
@@ -60,8 +63,10 @@ type IndexConfig struct {
 	CrashIsolation bool
 	// EnableLSP controls whether to enable LSP language server-assisted parsing.
 	EnableLSP bool
-	// EnableTSTypes controls whether to enable TypeScript type semantic analysis.
+	// EnableTSTypes controls whether to enable tree-sitter-based language type analysis.
 	EnableTSTypes bool
+	// EnableGoAnalysis controls whether to enable the compiler-level Go type analysis provider.
+	EnableGoAnalysis bool
 	// DisableSemanticEnrichment controls whether to disable the overall Phase 2 semantic enrichment flow.
 	// This field is a backward-compatible negative master switch; when on, semanticMgr.EnrichAll is not called and no completion log is emitted.
 	DisableSemanticEnrichment bool
@@ -72,6 +77,7 @@ type IndexConfig struct {
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
 }
+
 // ExclusionSpec converts the legacy indexer exclusion fields into one policy specification.
 func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
 	spec := excludes.DefaultPolicySpec()
@@ -79,6 +85,7 @@ func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
 	spec.ExcludeTests = cfg.ExcludeTests
 	return spec
 }
+
 // workerCount returns the configured count or the logical CPU count for non-positive values.
 func workerCount(maxWorkers int) int {
 	if maxWorkers > 0 {
@@ -86,6 +93,7 @@ func workerCount(maxWorkers int) int {
 	}
 	return runtime.NumCPU()
 }
+
 // DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
@@ -97,10 +105,12 @@ func DefaultConfig() IndexConfig {
 		EnablePubSub:              true,
 		CrashIsolation:            true,
 		EnableLSP:                 true,
+		EnableGoAnalysis:          true,
 		DisableSemanticEnrichment: false,
 		EnableSCIP:                true,
 	}
 }
+
 // ApplyFullValueFlowCandidates returns a configuration with candidate-scoped full value flow enabled.
 func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexConfig {
 	cfg.FullValueFlowCandidates = append([]string(nil), candidates...)
@@ -115,6 +125,7 @@ func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexCon
 	}
 	return cfg
 }
+
 // cloneParserOptions copies parser stage maps and value-flow options.
 func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions {
 	cloned := pipeline.ExtractOptions{
@@ -134,6 +145,7 @@ func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions
 	}
 	return cloned
 }
+
 // normalizeParserCandidates removes empty and duplicate parser IDs.
 func normalizeParserCandidates(candidates []string) []string {
 	seen := make(map[string]struct{}, len(candidates))
@@ -150,6 +162,7 @@ func normalizeParserCandidates(candidates []string) []string {
 	}
 	return result
 }
+
 // localCandidateIDs converts post-index node IDs into parser owner IDs.
 func localCandidateIDs(candidates []string) []string {
 	result := make([]string, 0, len(candidates))

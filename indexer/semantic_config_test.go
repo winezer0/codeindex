@@ -1,35 +1,43 @@
 package indexer
+
 import (
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/tsmgr"
+	"testing"
 )
+
 // TestSemanticConfigFor ?? IndexConfig ??? Provider ??????
 func TestSemanticConfigFor(t *testing.T) {
 	cases := []struct {
-		name       string
-		enableLSP  bool
-		enableSCIP bool
-		wantLSP    bool
-		wantSCIP   bool
+		name             string
+		enableLSP        bool
+		enableSCIP       bool
+		enableGoAnalysis bool
+		wantLSP          bool
+		wantSCIP         bool
+		wantGoAnalysis   bool
 	}{
-		{name: "all providers enabled", enableLSP: true, enableSCIP: true, wantLSP: true, wantSCIP: true},
-		{name: "lsp disabled", enableLSP: false, enableSCIP: true, wantLSP: false, wantSCIP: true},
-		{name: "scip disabled", enableLSP: true, enableSCIP: false, wantLSP: true, wantSCIP: false},
-		{name: "lsp and scip disabled", enableLSP: false, enableSCIP: false, wantLSP: false, wantSCIP: false},
+		{name: "all providers enabled", enableLSP: true, enableSCIP: true, enableGoAnalysis: true, wantLSP: true, wantSCIP: true, wantGoAnalysis: true},
+		{name: "lsp disabled", enableLSP: false, enableSCIP: true, enableGoAnalysis: true, wantLSP: false, wantSCIP: true, wantGoAnalysis: true},
+		{name: "scip disabled", enableLSP: true, enableSCIP: false, enableGoAnalysis: true, wantLSP: true, wantSCIP: false, wantGoAnalysis: true},
+		{name: "go analysis disabled", enableLSP: true, enableSCIP: true, enableGoAnalysis: false, wantLSP: true, wantSCIP: true, wantGoAnalysis: false},
+		{name: "lsp and scip disabled", enableLSP: false, enableSCIP: false, enableGoAnalysis: true, wantLSP: false, wantSCIP: false, wantGoAnalysis: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := DefaultConfig()
 			cfg.EnableLSP = tc.enableLSP
 			cfg.EnableSCIP = tc.enableSCIP
+			cfg.EnableGoAnalysis = tc.enableGoAnalysis
 			semanticCfg := semanticConfigFor(cfg)
 			require.Equal(t, tc.wantLSP, len(semanticCfg.LSP) > 0)
 			require.Equal(t, tc.wantSCIP, len(semanticCfg.SCIP) > 0)
+			require.Equal(t, tc.wantGoAnalysis, len(semanticCfg.GoAnalysis) > 0)
 		})
 	}
 }
+
 // TestNew_SkipsSemanticManagerWhenDisabled ??????????????????
 func TestNew_SkipsSemanticManagerWhenDisabled(t *testing.T) {
 	cfg := DefaultConfig()
