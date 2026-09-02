@@ -369,9 +369,12 @@ func joinRPCCanonical(result *MatchResult) {
 
 // ContractFromNode rebuilds a Contract from a KindContract node in the graph.
 func ContractFromNode(n *basetypes.Node) contractmodel.Contract {
-	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, QualName: n.QualName, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
+	}
+	if v, ok := n.Meta[basetypes.MetaContractID].(string); ok && v != "" {
+		c.ID = v
 	}
 	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
 		c.Type = contractmodel.ContractType(v)

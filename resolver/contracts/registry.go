@@ -1,11 +1,13 @@
 // Package contracts builds the temporary context required for contract resolution.
 package contracts
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
 // The return value is only used for the current resolution round and is not a long-term state source.
 func BuildRegistry(ctx context.Context, g graph_store.ContextReader, repoPrefix string) (*contractmodel.Registry, error) {
@@ -32,6 +34,7 @@ func BuildRegistry(ctx context.Context, g graph_store.ContextReader, repoPrefix 
 	}
 	return reg, nil
 }
+
 // ContractNodes returns contract candidate nodes within the specified repository scope.
 func ContractNodes(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	if g == nil {
@@ -63,7 +66,7 @@ func ContractNodes(ctx context.Context, g graph_store.ContextReader, repoPrefix 
 	return out, nil
 }
 func contractFromNode(n *basetypes.Node) contractmodel.Contract {
-	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, QualName: n.QualName, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}

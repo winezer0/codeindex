@@ -1,10 +1,12 @@
 package synthesis
+
 import (
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	Append(result, []contractmodel.Contract{{
@@ -22,6 +24,7 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	require.Equal(t, "http::GET::/users", contract.Meta[basetypes.MetaContractID])
 	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
 }
+
 // TestAppendIsIdempotentForRepeatedProviderFacts keeps synthesized nodes and edges unique.
 func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
@@ -36,6 +39,7 @@ func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
 	require.Len(t, result.Edges, 1)
 	require.NotNil(t, findEdge(result.Edges, "handler", findContractNode(result.Nodes).ID, basetypes.EdgeProvides))
 }
+
 // TestAppendKeepsProviderAndConsumerContractInstancesSeparate verifies that one canonical contract ID can have distinct graph nodes.
 func TestAppendKeepsProviderAndConsumerContractInstancesSeparate(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{
@@ -67,6 +71,7 @@ func TestAppendKeepsProviderAndConsumerContractInstancesSeparate(t *testing.T) {
 	require.NotNil(t, findEdge(result.Edges, "handler", provider.ID, basetypes.EdgeProvides))
 	require.NotNil(t, findEdge(result.Edges, "client", consumer.ID, basetypes.EdgeConsumes))
 }
+
 // TestAppendPreservesParserRouteProvides keeps parser-owned route facts authoritative.
 func TestAppendPreservesParserRouteProvides(t *testing.T) {
 	result := &basetypes.ExtractionResult{
@@ -168,6 +173,25 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 	require.Equal(t, findContractNode(result.Nodes).ID, result.Edges[0].To)
 	require.Equal(t, basetypes.OriginTextMatched, result.Edges[0].Origin)
 }
+
+func TestAppendPromotesHTTPMetadataToContractNode(t *testing.T) {
+	result := &basetypes.ExtractionResult{}
+	Append(result, []contractmodel.Contract{{
+		ID: "external::GET::www.baidu.com::/", Type: contractmodel.ContractHTTP,
+		Role: contractmodel.RoleConsumer, SymbolID: "client", FilePath: "client.go",
+		Meta: map[string]any{
+			basetypes.MetaHTTPHost: "www.baidu.com",
+			basetypes.MetaPath:     "/",
+			basetypes.MetaExternal: true,
+		},
+	}})
+	node := findContractNode(result.Nodes)
+	require.NotNil(t, node)
+	require.Equal(t, "www.baidu.com", node.Meta[basetypes.MetaHTTPHost])
+	require.Equal(t, "/", node.Meta[basetypes.MetaPath])
+	require.Equal(t, true, node.Meta[basetypes.MetaExternal])
+}
+
 func TestAppendSeparatesContractQualNameFromSymbolID(t *testing.T) {
 	owner := &basetypes.Node{Kind: basetypes.KindConstant, Name: "query", QualName: "api.query", FilePath: "client.go"}
 	owner.InitID()

@@ -51,8 +51,10 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		"churn":                  map[string]any{"commit_count": 12, "age_days": 365, "churn_rate": 2.0, "last_author": "a@b.c"},
 		"coverage":               map[string]any{"num_stmt": 40, "hit": 33},
 		"last_authored":          map[string]any{"timestamp": int64(1700000000), "email": "x@y.z"},
-		"some_plugin_flag":       "go_linkname", // Extra tail (string)
-		"is_generated":           false,         // Extra tail (bool)
+		"some_plugin_flag":       "go_linkname",   // Extra tail (string)
+		"is_generated":           false,           // Extra tail (bool)
+		basetypes.MetaHTTPHost:   "www.baidu.com", // Extra tail (HTTP host)
+		basetypes.MetaExternal:   true,            // Extra tail (external HTTP target)
 	}
 	got := roundTrip(t, node)
 	assertType[int](t, got, "complexity", 7)
@@ -65,6 +67,8 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPublic)
 	assertType[string](t, got, "some_plugin_flag", "go_linkname")
 	assertType[bool](t, got, "is_generated", false)
+	assertType[string](t, got, basetypes.MetaHTTPHost, "www.baidu.com")
+	assertType[bool](t, got, basetypes.MetaExternal, true)
 	// Shape must rebuild as *contracts.Shape, not map[string]any.
 	gotShape, ok := got["shape"].(*Shape)
 	if !ok {
