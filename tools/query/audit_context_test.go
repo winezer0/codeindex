@@ -111,3 +111,32 @@ func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 		t.Fatalf("substring pattern returned candidates = %+v", candidates)
 	}
 }
+
+func TestGetAuditContextExpandsDynamicCandidatesByDefault(t *testing.T) {
+	ctx := context.Background()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	graph := graph_memory.New()
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
+		{ID: "candidate", Kind: basetypes.KindFunction, Name: "Run"},
+	}, []*basetypes.Edge{{
+		From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
+		Meta: map[string]any{
+			basetypes.MetaDynamicMechanism: string(basetypes.DynamicMechanismReflection),
+			basetypes.MetaCandidateIDs:     []string{"candidate"},
+		},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.GetAuditContext(ctx, toolscontract.AuditContextRequest{Symbol: "root", MaxDepth: 1, Limit: 5, ScanBudget: 90})
+	if err != nil {
+		t.Fatalf("GetAuditContext: %v", err)
+	}
+	if result.Callees == nil || len(result.Callees.Nodes) != 1 || result.Callees.Nodes[0].ID != "candidate" {
+		t.Fatalf("callees = %+v, want the dynamic candidate", result.Callees)
+	}
+}

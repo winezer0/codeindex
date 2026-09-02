@@ -26,7 +26,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		symbolContext.DataFlows = nil
 	}
 	result.SymbolContext = &symbolContext
-	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludeDynamicCandidates: true})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -37,7 +37,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludeDynamicCandidates: true})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
