@@ -101,7 +101,7 @@ func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"edge_kinds", "include_dispatch", "include_evidence_edges", "include_routes", "language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
+	want := []string{"edge_kinds", "include_evidence_edges", "language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)

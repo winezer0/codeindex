@@ -1,13 +1,15 @@
 package query
+
 import (
 	"context"
 	"errors"
-	"sort"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
 )
+
 type callStep struct {
 	id    string
 	depth int
@@ -25,6 +27,7 @@ type callSearch struct {
 	boundaries               []toolscontract.PotentialSinkInfo
 	err                      error
 }
+
 // FindCallers 查询目标符号的调用者。
 //
 // 入参：
@@ -36,6 +39,7 @@ type callSearch struct {
 func (s *Service) FindCallers(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, true)
 }
+
 // FindCallees 查询目标符号调用的下游符号。
 //
 // 入参：
@@ -253,6 +257,7 @@ func callEdgeKey(edge *basetypes.Edge) string {
 	}
 	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
 }
+
 // TraceCallPath 查询两个符号之间的有界调用路径。
 //
 // 入参：
@@ -278,7 +283,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		return toolscontract.CallPathResult{}, err
 	}
 	policy := graphquery.CallPathPolicy{
-		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
+		AllowedKinds: req.EdgeKinds, IncludeRoutes: true, IncludeDispatch: true,
 		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
@@ -347,12 +352,6 @@ func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.Co
 		result.States = append(result.States, graphquery.ResolutionState(state))
 	}
 	return result
-}
-func callPathIncludeDispatch(value *bool) bool {
-	if value == nil {
-		return true
-	}
-	return *value
 }
 func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 	result := toolscontract.Gap{

@@ -1,12 +1,14 @@
 package contract
+
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/winezer0/parser/basetypes"
 	"strings"
 	"testing"
-	"github.com/winezer0/parser/basetypes"
 )
+
 func TestQueryContractStableValues(t *testing.T) {
 	tests := []struct {
 		name string
@@ -145,21 +147,13 @@ func TestCallPathGapJSONPreservesEvidenceAndUnknownLowerBound(t *testing.T) {
 		t.Fatalf("JSON = %s, want null lower_bound", text)
 	}
 }
-func TestCallPathDispatchOptionIsTriState(t *testing.T) {
-	var omitted CallPathRequest
-	encoded, err := json.Marshal(omitted)
+func TestCallPathRequestOmitsDispatchOption(t *testing.T) {
+	encoded, err := json.Marshal(CallPathRequest{})
 	if err != nil {
-		t.Fatalf("Marshal omitted request: %v", err)
+		t.Fatalf("Marshal request: %v", err)
 	}
 	if strings.Contains(string(encoded), "include_dispatch") {
-		t.Fatalf("omitted request JSON = %s, want no include_dispatch field", encoded)
-	}
-	var decoded CallPathRequest
-	if err := json.Unmarshal([]byte(`{"include_dispatch":false}`), &decoded); err != nil {
-		t.Fatalf("Unmarshal explicit false: %v", err)
-	}
-	if decoded.IncludeDispatch == nil || *decoded.IncludeDispatch {
-		t.Fatalf("decoded IncludeDispatch = %v, want explicit false", decoded.IncludeDispatch)
+		t.Fatalf("request JSON = %s, want no include_dispatch field", encoded)
 	}
 }
 func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {

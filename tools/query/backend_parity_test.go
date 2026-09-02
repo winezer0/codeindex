@@ -1,19 +1,22 @@
 package query
+
 import (
 	"context"
-	"path/filepath"
-	"reflect"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"reflect"
+	"testing"
 )
+
 type parityServices struct {
 	memory *Service
 	sqlite *Service
 }
+
 func TestMemorySQLiteQueryParity(t *testing.T) {
 	services := newParityServices(t)
 	tests := []struct {
@@ -37,7 +40,7 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		}},
 		{name: "call path gap evidence", query: func(service *Service) (any, error) {
 			return service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{
-				Source: parityID("main.go::Handle"), Target: parityID("std::os/exec::Command"), IncludeDispatch: boolPointer(false), IncludeEvidenceEdges: true,
+				Source: parityID("main.go::Handle"), Target: parityID("std::os/exec::Command"), IncludeEvidenceEdges: true,
 				MaxDepth: 3, Limit: 3, ScanBudget: 20,
 			})
 		}},

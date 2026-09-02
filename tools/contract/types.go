@@ -311,8 +311,6 @@ type CallPathRequest struct {
 	Package                  string               `json:"package,omitempty"`
 	Language                 string               `json:"language,omitempty"`
 	EdgeKinds                []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
-	IncludeRoutes            bool                 `json:"include_routes,omitempty"`
-	IncludeDispatch          *bool                `json:"include_dispatch,omitempty"`
 	IncludeDynamicCandidates bool                 `json:"include_dynamic_candidates,omitempty"`
 	Confidence               ConfidenceFilter     `json:"confidence,omitempty"`
 	IncludeEvidenceEdges     bool                 `json:"include_evidence_edges,omitempty"`

@@ -29,7 +29,7 @@
 
 - Added the `DynamicDispatchResolver` interface and wired `resolve_dynamic_dispatch` after cross-repository resolution. The compatibility entry point `ResolveSpeculativeDispatch` remains, while its implementation annotates the original unresolved call edge only.
 - Dynamic candidates are bounded, de-duplicated, and filtered by callable kind, language, package, scope, receiver evidence, and arity. Candidate IDs/evidence are persisted as metadata; no speculative `EdgeDispatchesTo` or retargeted `EdgeCalls` is written.
-- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from interface/implementation `include_dispatch` and creates only transient potential branches.
+- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from the internal interface/implementation dispatch projection and creates only transient potential branches.
 
 ## 2026-08-25 Node canonicalization and unresolved-target boundary
 
@@ -1145,8 +1145,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-17 call-path acceptance closure
 
 - Scan-budget gaps now carry the current bidirectional frontier lower bound.
-- `include_dispatch` is tri-state at the MCP boundary: omitted enables dispatch
-  projection by default, while explicit `false` disables it.
+- Dispatch projection is always enabled for call-path queries and is no longer
+  configurable at the MCP boundary.
 - Added the complete call-path Gap matrix, route projection coverage, default
   dispatch tests, memory/SQLite result parity, and unidirectional/bidirectional
   plus backend benchmarks.

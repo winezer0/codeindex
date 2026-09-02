@@ -345,8 +345,6 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 			"source":                 stringSchema("Source symbol query."),
 			"target":                 stringSchema("Target symbol query."),
 			"edge_kinds":             stringArraySchema("Allowed path edge kinds."),
-			"include_routes":         booleanSchema("Include query-time route projection edges."),
-			"include_dispatch":       booleanSchema("Include query-time dispatch projection edges; enabled by default when omitted."),
 			"min_tier":               stringSchema("Minimum accepted confidence tier."),
 			"include_evidence_edges": booleanSchema("Include filtered relation edges in gaps."),
 			"max_depth":              integerSchema("Maximum call graph traversal depth."),

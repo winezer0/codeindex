@@ -1,25 +1,28 @@
 package httpapi
+
 import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"path/filepath"
-	"testing"
-	"time"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
 )
+
 type testEnvelope struct {
 	OK     bool            `json:"ok"`
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  *ErrorDetail    `json:"error,omitempty"`
 }
+
 func TestHandlerHealthAndTools(t *testing.T) {
 	handler := newTestHandler(t)
 	health := requestJSON(t, handler, http.MethodGet, "/health", nil)
@@ -68,7 +71,7 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 }
 func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 	handler := newTestHandler(t)
-	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}`))
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_evidence_edges":true}`))
 	var result toolscontract.CallPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)
@@ -82,7 +85,7 @@ func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 }
 func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	handler := newCallPathHandler(t)
-	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target","include_dispatch":false}`))
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target"}`))
 	var result toolscontract.CallPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)

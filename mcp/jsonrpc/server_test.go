@@ -1,27 +1,30 @@
 package jsonrpc
+
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
 )
+
 type testResponse struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
 	Error   *rpcError       `json:"error,omitempty"`
 }
+
 func TestHandleInitializeToolsListAndPing(t *testing.T) {
 	server := newTestServer(t)
 	tests := []struct {
@@ -60,7 +63,7 @@ func TestHandleToolsCallReturnsContentText(t *testing.T) {
 }
 func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 	server := newTestServer(t)
-	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}}}`
+	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"main.go","target":"missing","include_evidence_edges":true}}}`
 	resp := callAndDecode(t, server, raw)
 	if resp.Error != nil {
 		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
@@ -82,7 +85,7 @@ func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 }
 func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	server := newCallPathServer(t)
-	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"source","target":"target","include_dispatch":false}}}`
+	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"source","target":"target"}}}`
 	resp := callAndDecode(t, server, raw)
 	if resp.Error != nil {
 		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
@@ -269,6 +272,7 @@ func TestServeStdioHandlesBatchRequest(t *testing.T) {
 		t.Fatalf("batch responses = %d, want 2", len(responses))
 	}
 }
+
 // parseFrames extracts JSON bodies from Content-Length framed output.
 func parseFrames(t *testing.T, data []byte) [][]byte {
 	t.Helper()

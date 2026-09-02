@@ -1,16 +1,18 @@
 package query
+
 import (
 	"context"
-	"path/filepath"
-	"strconv"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strconv"
+	"testing"
 )
+
 func BenchmarkTraceCallPathBackends(b *testing.B) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		b.Run(backend, func(b *testing.B) {
@@ -20,7 +22,7 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 				b.Fatalf("NewService: %v", err)
 			}
 			req := toolscontract.CallPathRequest{
-				Source: benchmarkScopedNodeID("node-0"), Target: benchmarkScopedNodeID("node-1023"), IncludeDispatch: benchmarkBoolPointer(false),
+				Source: benchmarkScopedNodeID("node-0"), Target: benchmarkScopedNodeID("node-1023"),
 				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
 			}
 			var result toolscontract.CallPathResult
@@ -49,7 +51,7 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 					b.Fatalf("NewService: %v", err)
 				}
 				req := toolscontract.CallPathRequest{
-					Source: nodes[0].ID, Target: nodes[1].ID, IncludeDispatch: benchmarkBoolPointer(false),
+					Source: nodes[0].ID, Target: nodes[1].ID,
 					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
 				}
 				var result toolscontract.CallPathResult
@@ -87,7 +89,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: nodes[0].ID, Target: nodes[1].ID, IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: nodes[0].ID, Target: nodes[1].ID, MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}
@@ -167,7 +169,4 @@ func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edg
 		}
 	}
 	return nodes, edges, 2
-}
-func benchmarkBoolPointer(value bool) *bool {
-	return &value
 }

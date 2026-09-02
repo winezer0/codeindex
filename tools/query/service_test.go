@@ -1,12 +1,14 @@
 package query
+
 import (
 	"context"
 	"errors"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 	svc := newTestService(t)
 	got, err := svc.CodeindexStatus(context.Background())
@@ -354,7 +356,7 @@ func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
 		t.Fatalf("result = %+v, want source-not-found gap", result)
 	}
 }
-func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
+func TestTraceCallPathIncludesDispatchByDefault(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "caller", Kind: basetypes.KindFunction},
@@ -375,11 +377,6 @@ func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 	result, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 2})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 {
 		t.Fatalf("default dispatch result = %+v, err=%v", result, err)
-	}
-	disabled := false
-	result, err = svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", IncludeDispatch: &disabled, MaxDepth: 3, Limit: 2})
-	if err != nil || len(result.Paths) != 0 {
-		t.Fatalf("disabled dispatch result = %+v, err=%v", result, err)
 	}
 }
 func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
@@ -461,11 +458,13 @@ func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 		t.Fatalf("TraceCallPath after Implements = %+v, err=%v", after, err)
 	}
 }
+
 type dispatchCountingGraph struct {
 	*graph_memory.Graph
 	nodeSnapshots int
 	edgeSnapshots int
 }
+
 func (g *dispatchCountingGraph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	g.nodeSnapshots++
 	return g.Graph.AllNodesContext(ctx)

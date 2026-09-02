@@ -49,12 +49,11 @@ unreachability or safety. Each gap may include the boundary nodes, edge kind,
 provenance (`origin`, `confidence`, `state`, `via`), dispatch reason, candidate node IDs,
 related evidence edges, and a `truncated` marker.
 
-Call-path requests may restrict `edge_kinds`, enable `include_routes`, explicitly
-enable or disable `include_dispatch`, select `confidence.states` and
-`confidence.origins`, and request `include_evidence_edges`. Unknown state or Origin
-selectors produce diagnostics instead of being silently ignored. When
-`include_dispatch` is omitted, dispatch projection
-is enabled by default; send `false` to disable it.
+Call-path requests may restrict `edge_kinds`, select `confidence.states` and
+`confidence.origins`, and request `include_evidence_edges`.
+Unknown state or Origin selectors produce diagnostics instead of being silently
+ignored. Call paths always include the query-time dispatch projection; it is not
+an external request option.
 Only allowed call or projected dispatch edges become path hops; references and
 matches remain explanatory evidence.
 

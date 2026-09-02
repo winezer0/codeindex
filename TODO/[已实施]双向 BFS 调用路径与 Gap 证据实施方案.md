@@ -58,7 +58,7 @@
 | 字段 | 作用 | 默认值建议 |
 |---|---|---|
 | `edge_kinds` | 指定允许进入路径的边类型 | `EdgeCalls` 加查询时允许的分发投影 |
-| `include_dispatch` | 是否启用接口/实现及路由投影 | `true`，保持调用链查询的完整性 |
+| 派发投影 | 调用路径自动包含接口/实现派发关系 | 始终启用，不作为请求参数 |
 | `min_tier` | 过滤低可信边，但将被过滤边记录为 Gap 证据 | 不过滤 |
 | `include_evidence_edges` | 是否在 Gap 中附带相关 `EdgeReferences`/`EdgeMatches` | `true`，仅作为解释证据 |
 
