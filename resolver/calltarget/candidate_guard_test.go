@@ -1,8 +1,11 @@
 package calltarget
 
 import (
+	"context"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -31,5 +34,37 @@ func TestCandidateNodeCannotBecomeResolvedCallTarget(t *testing.T) {
 	}
 	if edge.To != "unresolved.Write" || edge.ResolutionState == basetypes.ResolutionResolved {
 		t.Fatalf("candidate changed call edge into a resolved target: %#v", edge)
+	}
+}
+
+func TestResolveAllRejectsPersistedCandidateCallTarget(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	candidateID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write",
+		TypeName: "PipeWriter", Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	candidate := &basetypes.Node{
+		ID: candidateID, Kind: basetypes.KindMethod, Name: "Write", TypeName: "PipeWriter",
+		Language: basetypes.LanguageGo,
+		Meta:     map[string]any{basetypes.MetaCandidate: true},
+	}
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", Language: basetypes.LanguageGo}
+	edge := &basetypes.Edge{
+		From: caller.ID, To: candidate.ID, Kind: basetypes.EdgeCalls,
+		ResolutionState: basetypes.ResolutionResolved, Origin: basetypes.OriginASTResolved,
+	}
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, candidate}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(graph).ResolveAllResult(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, graph, caller.ID)[0]
+	if basetypes.IsResolvedTarget(got.To) || got.ResolutionState != basetypes.ResolutionUnresolved {
+		t.Fatalf("candidate target remained authoritative: %#v", got)
+	}
+	if got.Meta[basetypes.MetaCandidateIDs] == nil {
+		t.Fatalf("candidate evidence missing: %#v", got.Meta)
 	}
 }
