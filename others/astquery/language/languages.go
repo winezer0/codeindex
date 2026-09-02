@@ -65,6 +65,3 @@ func DefaultResolver(name string) *sitter.Language {
 	}
 	return nil
 }
-// DefaultLanguageResolver is kept as a descriptive alias for callers migrating from astquery.
-// DefaultLanguageResolver is the compatibility name for DefaultResolver。
-var DefaultLanguageResolver Resolver = DefaultResolver

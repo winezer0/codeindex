@@ -56,7 +56,7 @@ type Options struct {
 	// Resolver maps language names to tree-sitter bindings.
 	// Required for both raw-pattern and detector runs (a detector's
 	// per-language patterns still need the binding to compile).
-	// Pass DefaultLanguageResolver for the bundled set.
+	// Pass language.DefaultResolver for the bundled set.
 	Resolver LanguageResolver
 	// Limit caps the total returned matches. 0 means use Default.
 	Limit int
