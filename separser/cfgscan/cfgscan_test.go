@@ -1,16 +1,19 @@
 package cfgscan
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"testing"
 )
+
 type testExtractor interface {
 	Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
+
 func TestCfgScanExtractors(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -46,7 +49,7 @@ func TestCfgScanExtractors(t *testing.T) {
 require (
 	github.com/gin-gonic/gin v1.10.0
 )`,
-			wantID:   "NODE::[contract]::[gin]::[]::[0]::[0]::[QualName:dependency]::[PkgName:github.com/gin-gonic/gin]",
+			wantID:   "dependency::github.com/gin-gonic/gin::gin",
 			wantType: contractmodel.ContractDependency,
 			wantRole: contractmodel.RoleConsumer,
 			wantMeta: map[string]any{basetypes.MetaModule: "github.com/gin-gonic/gin", basetypes.MetaVersion: "v1.10.0"},
