@@ -1,15 +1,18 @@
 package graphquery
+
 import (
 	"context"
-	"sort"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
 )
+
 type pathState struct {
 	node  string
 	path  Path
 	seen  map[string]struct{}
 	depth int
 }
+
 // enumerateForward returns multiple source-to-target or source-to-leaf paths.
 func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -30,6 +33,7 @@ func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []st
 	}
 	return result
 }
+
 // enumerateReverse returns multiple source-to-sink paths while starting from sinks.
 func (e *QueryEngine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -50,6 +54,7 @@ func (e *QueryEngine) enumerateReverse(ctx context.Context, sinks, sources []str
 	}
 	return result
 }
+
 // enumerateBetween returns multiple paths for every requested source/sink pair.
 func (e *QueryEngine) enumerateBetween(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
@@ -94,14 +99,14 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 		observeEdges(&result, edges)
 		if state.depth >= policy.MaxDepth {
 			result.Truncated = true
-			e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse)
+			e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy)
 			continue
 		}
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
 			result.Truncated = true
 		}
-		if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse) {
+		if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy) {
 			continue
 		}
 		for _, edge := range edges {
@@ -130,12 +135,15 @@ func (e *QueryEngine) traversalEdges(ctx context.Context, nodeID string, reverse
 	}
 	return e.view.OutgoingContext(ctx, nodeID, policy)
 }
-func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool) bool {
+func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool, policy Policy) bool {
 	if len(targets) > 0 {
 		if state.depth == 0 {
 			return false
 		}
 		if _, ok := targets[state.node]; !ok {
+			return false
+		}
+		if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
 			return false
 		}
 		path := state.path
@@ -149,12 +157,23 @@ func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState,
 	if state.depth == 0 || !leaf {
 		return false
 	}
+	if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
+		return false
+	}
 	path := state.path
 	if reverse {
 		path = reversePath(path)
 	}
 	result.Paths = append(result.Paths, path)
 	result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
+	return false
+}
+func pathHasDataFlow(path Path) bool {
+	for _, edge := range path.Edges {
+		if edge != nil && basetypes.IsDataFlowKind(edge.Kind) {
+			return true
+		}
+	}
 	return false
 }
 func mergePathResults(result, part QueryResult, policy Policy) QueryResult {

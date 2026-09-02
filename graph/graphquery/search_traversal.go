@@ -1,20 +1,29 @@
 package graphquery
+
 import (
 	"context"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type traversalState struct {
 	node  string
 	path  Path
 	depth int
 }
+
 func normalizePolicy(policy Policy) Policy {
 	if len(policy.AllowedKinds) == 0 && len(policy.AllowedFamilies) == 0 && policy.Profile != "" {
 		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
 	}
-	if policy.Profile == basetypes.FlowCall {
+	if policy.Profile == basetypes.FlowCall || policy.Profile == basetypes.FlowTaint {
 		policy.IncludeRoutes = true
 		policy.IncludeDispatch = true
+	}
+	if policy.Profile == basetypes.FlowTaint {
+		// Taint paths may use call, dispatch, and route edges as execution
+		// context, but must contain a real data-flow hop before they are
+		// reported as taint evidence.
+		policy.ReturnMode = ReturnTopPaths
 	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 32
@@ -280,6 +289,7 @@ func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 	}
 	return betterPath(candidate, current)
 }
+
 type traversalMap struct {
 	paths     map[string]Path
 	visited   int
@@ -287,6 +297,7 @@ type traversalMap struct {
 	stats     QueryStats
 	err       error
 }
+
 func (e *QueryEngine) forwardMap(ctx context.Context, starts []string, policy Policy) traversalMap {
 	return e.buildMap(ctx, starts, policy, false)
 }
