@@ -1,12 +1,16 @@
 // Package model defines contract facts shared by separser and resolver.
 package contractmodel
+
 import (
+	"strings"
 	"sync"
-	"github.com/winezer0/parser/basetypes"
+
 	"github.com/winezer0/parser/graphrelations"
 )
+
 // ContractType represents a contract protocol or resource type.
 type ContractType string
+
 const (
 	ContractHTTP       ContractType = "http"
 	ContractGRPC       ContractType = "grpc"
@@ -19,12 +23,15 @@ const (
 	ContractDependency ContractType = "dependency"
 	ContractDI         ContractType = "di"
 )
+
 // Role represents the role of a contract in a call relationship.
 type Role string
+
 const (
 	RoleProvider Role = "provider"
 	RoleConsumer Role = "consumer"
 )
+
 // Contract describes a local or cross-file contract fact.
 type Contract struct {
 	ID          string         `json:"id"`
@@ -42,6 +49,7 @@ type Contract struct {
 	Meta        map[string]any `json:"meta,omitempty"`
 	Origin      string         `json:"origin,omitempty"`
 }
+
 // EffectiveWorkspace returns the workspace boundary used for contract matching.
 func (c Contract) EffectiveWorkspace() string {
 	if c.WorkspaceID != "" {
@@ -49,6 +57,7 @@ func (c Contract) EffectiveWorkspace() string {
 	}
 	return c.RepoPrefix
 }
+
 // EffectiveProject returns the project boundary used for contract matching.
 func (c Contract) EffectiveProject() string {
 	if c.ProjectID != "" {
@@ -56,39 +65,60 @@ func (c Contract) EffectiveProject() string {
 	}
 	return c.PkgName
 }
-// MakeContractID generates a canonical contract ID using ToNode.
+
+// MakeContractID generates a canonical contract identity independent of graph node IDs.
 func MakeContractID(source ContractType, name, method, typeName, pkg string) string {
-	return basetypes.ToNode{
-		NodeKind:   basetypes.KindContract,
-		Name:       name,
-		QualName:   string(source),
-		Method:     method,
-		TypeName:   typeName,
-		PkgName:    pkg,
-		IsResolved: true,
-	}.ToNodeID()
+	if source == ContractHTTP {
+		if index := strings.IndexByte(name, ' '); index >= 0 {
+			name = name[index+1:]
+		}
+		return graphrelations.BuildContractID(string(source), method, name)
+	}
+	parts := []string{string(source)}
+	switch source {
+	case ContractDependency:
+		parts = append(parts, pkg, name)
+	case ContractGRPC, ContractThrift:
+		parts = append(parts, typeName, method)
+	case ContractGraphQL:
+		parts = append(parts, typeName, name)
+	default:
+		parts = append(parts, name)
+	}
+	filtered := parts[:0]
+	for _, part := range parts {
+		if strings.TrimSpace(part) != "" {
+			filtered = append(filtered, strings.TrimSpace(part))
+		}
+	}
+	return strings.Join(filtered, "::")
 }
+
 // MakeHTTPContractID returns the HTTP contract ID, canonical path, and path parameter names.
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
 	canonicalPath, paramNames = graphrelations.NormalizeRoutePath(rawPath)
 	contractID = graphrelations.BuildContractID("http", method, canonicalPath)
 	return
 }
+
 // Registry holds the set of contracts needed by the current resolver round.
 type Registry struct {
 	mu   sync.RWMutex
 	byID map[string][]Contract
 }
+
 // NewRegistry creates an empty contract registry.
 func NewRegistry() *Registry {
 	return &Registry{byID: make(map[string][]Contract)}
 }
+
 // Add adds a single contract.
 func (r *Registry) Add(c Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.byID[c.ID] = append(r.byID[c.ID], c)
 }
+
 // All returns a copy of all contracts.
 func (r *Registry) All() []Contract {
 	r.mu.RLock()
@@ -99,6 +129,7 @@ func (r *Registry) All() []Contract {
 	}
 	return cloneContracts(out)
 }
+
 // ByFile returns the list of contracts for the specified file.
 func (r *Registry) ByFile(filePath string) []Contract {
 	r.mu.RLock()
@@ -113,6 +144,7 @@ func (r *Registry) ByFile(filePath string) []Contract {
 	}
 	return out
 }
+
 // ReplaceByID replaces the contract list under the specified canonical ID.
 func (r *Registry) ReplaceByID(id string, list []Contract) {
 	r.mu.Lock()
@@ -124,6 +156,7 @@ func (r *Registry) ReplaceByID(id string, list []Contract) {
 	}
 	r.byID[id] = out
 }
+
 // ReplaceInstance updates one concrete contract while preserving peers with the same canonical ID.
 func (r *Registry) ReplaceInstance(originalID string, contract Contract) {
 	r.mu.Lock()

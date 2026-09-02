@@ -1,22 +1,34 @@
 package contractmodel
+
 import (
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestMakeHTTPContractID_NormalizesPath(t *testing.T) {
 	id, path, params := MakeHTTPContractID("GET", "/users/:id")
 	require.Equal(t, "http::GET::/users/{p1}", id)
 	require.Equal(t, "/users/{p1}", path)
 	require.Equal(t, []string{"id"}, params)
 }
+
 // TestMakeContractIDSeparatesProtocols verifies that identical service methods do not collide across protocols.
 func TestMakeContractIDSeparatesProtocols(t *testing.T) {
 	grpcID := MakeContractID(ContractGRPC, "GetUser", "GetUser", "UserService", "")
 	thriftID := MakeContractID(ContractThrift, "GetUser", "GetUser", "UserService", "")
 	require.NotEqual(t, grpcID, thriftID)
-	require.Equal(t, "grpc", basetypes.ParseUnifiedNodeID(grpcID).QualName)
-	require.Equal(t, "thrift", basetypes.ParseUnifiedNodeID(thriftID).QualName)
+	require.Equal(t, "grpc::UserService::GetUser", grpcID)
+	require.Equal(t, "thrift::UserService::GetUser", thriftID)
+	require.NotContains(t, grpcID, "NODE::")
+	require.NotContains(t, thriftID, "NODE::")
+}
+
+func TestMakeContractIDKeepsEnvironmentIdentityReadable(t *testing.T) {
+	id := MakeContractID(ContractEnv, "DataSourceName", "", "", "env")
+	require.Equal(t, "env::DataSourceName", id)
+	require.NotContains(t, id, "NODE::")
 }
 func TestRegistryIndexesContracts(t *testing.T) {
 	reg := NewRegistry()
@@ -45,6 +57,21 @@ func TestContractNodeIDUsesContractQualName(t *testing.T) {
 	require.Equal(t, contract.ID, parsed.Name)
 	require.Equal(t, contract.ID, parsed.QualName)
 	require.NotEqual(t, contract.SymbolID, parsed.QualName)
+}
+
+func TestContractNodeIDSeparatesInstancesFromContractID(t *testing.T) {
+	provider := Contract{ID: "env::DataSourceName", Type: ContractEnv, Role: RoleProvider, FilePath: "conf.go", Line: 10}
+	consumer := provider
+	consumer.Role = RoleConsumer
+	consumer.Line = 20
+
+	providerNode := basetypes.ParseToNode(ContractNodeID(provider))
+	consumerNode := basetypes.ParseToNode(ContractNodeID(consumer))
+	require.NotEqual(t, ContractNodeID(provider), ContractNodeID(consumer))
+	require.Equal(t, provider.ID, providerNode.Name)
+	require.Equal(t, provider.ID, providerNode.QualName)
+	require.Equal(t, string(RoleProvider), providerNode.TypeName)
+	require.Equal(t, string(RoleConsumer), consumerNode.TypeName)
 }
 func TestRegistryReplaceByID(t *testing.T) {
 	reg := NewRegistry()

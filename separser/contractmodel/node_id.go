@@ -1,9 +1,14 @@
 package contractmodel
+
 import (
 	"path/filepath"
+
 	"github.com/winezer0/parser/basetypes"
 )
-// ContractNodeID returns the actual graph node ID corresponding to the Contract.
+
+// ContractNodeID returns the graph instance ID for a Contract.
+// The contract's canonical identity remains in Contract.ID and in the node's
+// Name/QualName; location and role distinguish concrete provider/consumer instances.
 func ContractNodeID(c Contract) string {
 	if c.NodeID != "" {
 		return c.NodeID
