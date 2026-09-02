@@ -84,6 +84,23 @@ func TestRiskHotspotsRejectsUnsupportedNodeKind(t *testing.T) {
 		t.Fatalf("error = %v, want invalid hotspot node kind", err)
 	}
 }
+
+func TestRiskHotspotsSupportsMultipleNodeKinds(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: "function,method"})
+	if err != nil {
+		t.Fatalf("RiskHotspots: %v", err)
+	}
+	if len(result.Hotspots) < 2 {
+		t.Fatalf("hotspots = %d, want function and method results", len(result.Hotspots))
+	}
+	for _, hotspot := range result.Hotspots {
+		if hotspot.Node.Kind != basetypes.KindFunction && hotspot.Node.Kind != basetypes.KindMethod {
+			t.Fatalf("hotspot node kind = %q, want function or method", hotspot.Node.Kind)
+		}
+	}
+}
+
 func TestRiskHotspotsReachabilityUsesUnfilteredScope(t *testing.T) {
 	g := graph_memory.New()
 	nodes := []*basetypes.Node{

@@ -27,8 +27,11 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 //   - toolscontract.RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
 //   - error：当前实现不产生运行时错误。
 func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
-	if req.NodeKind != "" && req.NodeKind != string(basetypes.KindFunction) && req.NodeKind != string(basetypes.KindMethod) {
-		return toolscontract.RiskHotspotsResult{}, fmt.Errorf("%w: %q", toolscontract.ErrInvalidHotspotNodeKind, req.NodeKind)
+	for _, kind := range strings.Split(req.NodeKind, ",") {
+		kind = strings.TrimSpace(kind)
+		if kind != "" && kind != string(basetypes.KindFunction) && kind != string(basetypes.KindMethod) {
+			return toolscontract.RiskHotspotsResult{}, fmt.Errorf("%w: %q", toolscontract.ErrInvalidHotspotNodeKind, req.NodeKind)
+		}
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	scopeNodes, err := readScopedNodes(ctx, s.store, deadCodeNodeKinds, filter)
@@ -172,9 +175,17 @@ func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsR
 	filtered := nodes
 	if req.NodeKind != "" {
 		filtered = make([]*basetypes.Node, 0, len(nodes))
-		wantKind := basetypes.NodeKind(req.NodeKind)
+		wantedKinds := make(map[basetypes.NodeKind]struct{})
+		for _, kind := range strings.Split(req.NodeKind, ",") {
+			if kind = strings.TrimSpace(kind); kind != "" {
+				wantedKinds[basetypes.NodeKind(kind)] = struct{}{}
+			}
+		}
 		for _, node := range nodes {
-			if node != nil && node.Kind == wantKind {
+			if node != nil {
+				if _, ok := wantedKinds[node.Kind]; !ok {
+					continue
+				}
 				filtered = append(filtered, node)
 			}
 		}
