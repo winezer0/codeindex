@@ -134,7 +134,7 @@ func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, package
 	}
 	// These parsers use the synthetic stdlib package for language-owned calls,
 	// while their resolved nodes do not carry a standard-library source.
-	if packageName == basetypes.SyntheticStdlibPkgName && isParserStdLanguage(target.Language) {
+	if packageName == basetypes.XStdlibPkgName && isParserStdLanguage(target.Language) {
 		return true
 	}
 	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, packageName)
@@ -149,6 +149,6 @@ func isParserStdLanguage(language string) bool {
 	}
 }
 func isParserOwnedStdTarget(target basetypes.ToNode) bool {
-	return target.IsResolved && (target.PkgName == basetypes.BuiltinPkgName || target.PkgName == basetypes.SyntheticStdlibPkgName) &&
+	return target.IsResolved && (target.PkgName == basetypes.XBuiltinPkgName || target.PkgName == basetypes.XStdlibPkgName) &&
 		isParserStdLanguage(target.Language)
 }
