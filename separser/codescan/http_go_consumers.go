@@ -1,16 +1,19 @@
 package codescan
+
 import (
-	"regexp"
-	"strings"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
+	"regexp"
+	"strings"
 )
+
 var (
 	goHTTPClientCallRe = regexp.MustCompile(`\b([A-Za-z_]\w*)\.(Get|Post|Head)\s*\(\s*"([^"]+)"\s*(?:,|\))`)
 	goHTTPRequestRe    = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*(?:,\s*[A-Za-z_]\w*)?\s*:?=\s*([A-Za-z_]\w*)\.NewRequest(?:WithContext)?\s*\(([^\n]*)\)`)
 	goHTTPDoRe         = regexp.MustCompile(`\b([A-Za-z_]\w*)\.Do\s*\(\s*([A-Za-z_]\w*)\s*\)`)
 )
+
 // detectGoHTTPConsumers extracts statically identifiable net/http client calls.
 func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []*basetypes.Node) []contractmodel.Contract {
 	text := string(src)
@@ -137,13 +140,19 @@ func goRequestIsConsumed(source, requestName string, requestOffset int) bool {
 	return false
 }
 func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node, offset int, method, path string) contractmodel.Contract {
-	contractID, canonicalPath, params := contractmodel.MakeHTTPContractID(method, path)
+	contractID, canonicalPath, host, external, params := contractmodel.MakeHTTPConsumerContractID(method, path)
 	line := contractmodel.LineAtOffset(lines, offset)
 	meta := map[string]any{
 		basetypes.MetaMethod:    method,
 		basetypes.MetaPath:      canonicalPath,
 		basetypes.MetaFramework: basetypes.FrameworkNetHTTP,
 		basetypes.MetaLanguage:  basetypes.LanguageGo,
+	}
+	if host != "" {
+		meta[basetypes.MetaHTTPHost] = host
+	}
+	if external {
+		meta[basetypes.MetaExternal] = true
 	}
 	if len(params) > 0 {
 		meta[basetypes.MetaPathParams] = params

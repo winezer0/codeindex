@@ -1,10 +1,12 @@
 package synthesis
+
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/endpointresolve"
 	"github.com/winezer0/codeindex/separser/routeguard"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // finalizeContracts performs path resolution and false-positive filtering on single-file contracts.
 func finalizeContracts(input Input, contracts []contractmodel.Contract) []contractmodel.Contract {
 	resolver := endpointresolve.NewNodeResolver(input.FilePath, input.Nodes)
@@ -23,6 +25,9 @@ func resolveHTTPPaths(contracts []contractmodel.Contract, resolver endpointresol
 			continue
 		}
 		contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(methodOf(contracts[i]), resolved)
+		if host, _ := contracts[i].Meta[basetypes.MetaHTTPHost].(string); host != "" {
+			contractID = contractmodel.BuildHTTPConsumerContractID(methodOf(contracts[i]), canonicalPath, host)
+		}
 		contracts[i].ID = contractID
 		contracts[i].Meta[basetypes.MetaPath] = canonicalPath
 		contracts[i].Meta[basetypes.MetaContractID] = contractID

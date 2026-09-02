@@ -14,6 +14,15 @@ func TestMakeHTTPContractID_NormalizesPath(t *testing.T) {
 	require.Equal(t, []string{"id"}, params)
 }
 
+func TestMakeHTTPConsumerContractIDPreservesExternalHost(t *testing.T) {
+	id, path, host, external, params := MakeHTTPConsumerContractID("get", "https://WWW.Baidu.com:443/users/:id?from=search")
+	require.Equal(t, "external::GET::www.baidu.com:443::/users/{p1}", id)
+	require.Equal(t, "/users/{p1}", path)
+	require.Equal(t, "www.baidu.com:443", host)
+	require.True(t, external)
+	require.Equal(t, []string{"id"}, params)
+}
+
 // TestMakeContractIDSeparatesProtocols verifies that identical service methods do not collide across protocols.
 func TestMakeContractIDSeparatesProtocols(t *testing.T) {
 	grpcID := MakeContractID(ContractGRPC, "GetUser", "GetUser", "UserService", "")

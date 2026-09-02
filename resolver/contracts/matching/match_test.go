@@ -72,6 +72,30 @@ func TestMatch_DifferentPath(t *testing.T) {
 	}
 }
 
+func TestMatch_DifferentExternalHTTPHosts(t *testing.T) {
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
+	reg.Add(contractmodel.Contract{ID: "external::GET::api-a.example::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
+		SymbolID: "cli-a", FilePath: "a.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users", basetypes.MetaHTTPHost: "api-a.example"}})
+	reg.Add(contractmodel.Contract{ID: "external::GET::api-b.example::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
+		SymbolID: "cli-b", FilePath: "b.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users", basetypes.MetaHTTPHost: "api-b.example"}})
+	result := Match(reg)
+	if len(result.Matched) != 2 {
+		t.Fatalf("expected both external consumers to match the path provider, got %d", len(result.Matched))
+	}
+
+	reg = contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "external::GET::api-a.example::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		SymbolID: "srv-a", FilePath: "a.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users", basetypes.MetaHTTPHost: "api-a.example"}})
+	reg.Add(contractmodel.Contract{ID: "external::GET::api-b.example::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
+		SymbolID: "cli-b", FilePath: "b.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users", basetypes.MetaHTTPHost: "api-b.example"}})
+	result = Match(reg)
+	if len(result.Matched) != 0 {
+		t.Fatalf("different external hosts unexpectedly matched: %#v", result.Matched)
+	}
+}
+
 // TestMatch_MultiplePairs verifies same-group provider/consumer pairing (matched by metadata).
 func TestMatch_MultiplePairs(t *testing.T) {
 	reg := contractmodel.NewRegistry()

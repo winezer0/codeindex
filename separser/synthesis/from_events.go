@@ -232,6 +232,11 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 		meta[basetypes.MetaRouteHandlers] = handlers
 	}
 	copyRouterEventMeta(meta, n.Meta)
+	for _, key := range []string{basetypes.MetaHTTPHost, basetypes.MetaExternal} {
+		if value, ok := n.Meta[key]; ok {
+			meta[key] = value
+		}
+	}
 	return &contractmodel.Contract{
 		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),

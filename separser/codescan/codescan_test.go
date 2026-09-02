@@ -1,11 +1,13 @@
 package codescan
+
 import (
 	"context"
-	"testing"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"testing"
 )
+
 // TestHTTPExtractor_GoStdlibMux verifies Go 1.22+ stdlib mux route detection.
 func TestHTTPExtractor_GoStdlibMux(t *testing.T) {
 	src := `package main
@@ -28,6 +30,7 @@ func main() {
 		t.Fatalf("expected http::POST::/api/posts, got %s", contracts[1].ID)
 	}
 }
+
 // TestHTTPExtractor_GinRoute verifies Gin framework route detection.
 func TestHTTPExtractor_GinRoute(t *testing.T) {
 	src := `package main
@@ -67,8 +70,11 @@ func fetch() { client := &http.Client{}; _, _ = client.Get("http://provider/api/
 	store := memstore.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, FilePath: "client.go", Language: basetypes.LanguageGo})
 	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
-	if len(contracts) != 1 || contracts[0].ID != "http::GET::/api/xxx" || contracts[0].Role != contractmodel.RoleConsumer {
+	if len(contracts) != 1 || contracts[0].ID != "external::GET::provider::/api/xxx" || contracts[0].Role != contractmodel.RoleConsumer {
 		t.Fatalf("contracts = %#v, want one Client.Get consumer", contracts)
+	}
+	if contracts[0].Meta[basetypes.MetaHTTPHost] != "provider" || contracts[0].Meta[basetypes.MetaExternal] != true {
+		t.Fatalf("HTTP target metadata = %#v, want host/provider and external=true", contracts[0].Meta)
 	}
 }
 func TestHTTPExtractor_GoNewRequestDo(t *testing.T) {
@@ -82,7 +88,7 @@ func fetch() {
 	store := memstore.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, FilePath: "client.go", Language: basetypes.LanguageGo})
 	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
-	if len(contracts) != 1 || contracts[0].ID != "http::GET::/api/xxx" {
+	if len(contracts) != 1 || contracts[0].ID != "external::GET::provider::/api/xxx" {
 		t.Fatalf("contracts = %#v, want one NewRequest consumer", contracts)
 	}
 }
@@ -201,6 +207,7 @@ func setup(r *gin.Engine) { r.GET("/wrong", handler) }`,
 		})
 	}
 }
+
 // TestHTTPExtractor_NoMatch verifies that non-route code produces no contracts.
 func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main
@@ -213,6 +220,7 @@ func hello() string { return "world" }`
 		t.Fatalf("expected 0 contracts for non-HTTP code, got %d", len(contracts))
 	}
 }
+
 // TestHTTPExtractor_ClientAlias verifies HTTP client alias detection for consumer contracts.
 func TestHTTPExtractor_ClientAlias(t *testing.T) {
 	src := `package main
@@ -229,6 +237,7 @@ func call() {
 		t.Fatal("expected consumer contracts from client aliases")
 	}
 }
+
 // TestHTTPExtractor_ConsumerBindsToSlashPathSymbol verifies Windows path normalization.
 func TestHTTPExtractor_ConsumerBindsToSlashPathSymbol(t *testing.T) {
 	store := memstore.New()
@@ -247,6 +256,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 		t.Fatalf("consumer symbol = %q, want client.FetchUsers", contracts[0].SymbolID)
 	}
 }
+
 // TestHTTPExtractor_PathParamNormalization verifies path parameter normalization.
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	src := `package routes
@@ -270,6 +280,7 @@ func register(r *gin.Engine) { r.GET("/users/:id", getUser) }`
 		t.Fatal("expected at least one HTTP contract")
 	}
 }
+
 // TestGRPCExtractor_ProtoFile verifies .proto file service definition extraction.
 func TestGRPCExtractor_ProtoFile(t *testing.T) {
 	src := `syntax = "proto3";
@@ -288,6 +299,7 @@ service UserService {
 		t.Fatalf("expected ContractGRPC, got %s", contracts[0].Type)
 	}
 }
+
 // TestGRPCExtractor_NoMatch verifies that non-gRPC code produces no contracts.
 func TestGRPCExtractor_NoMatch(t *testing.T) {
 	src := `package main
@@ -319,6 +331,7 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 		t.Fatalf("expected method GetUser, got %#v", got.Meta[basetypes.MetaMethod])
 	}
 }
+
 // TestGraphQLExtractor_Schema verifies GraphQL schema definition extraction.
 func TestGraphQLExtractor_Schema(t *testing.T) {
 	src := `type Query {
@@ -335,6 +348,7 @@ type Mutation {
 		t.Fatalf("expected at least 3 GraphQL contracts, got %d", len(contracts))
 	}
 }
+
 // TestGraphQLExtractor_QueryOperation verifies GraphQL query operation extraction as consumer.
 func TestGraphQLExtractor_QueryOperation(t *testing.T) {
 	src := `package main
@@ -359,6 +373,7 @@ func fetchUser() {}
 		t.Fatal("expected at least one consumer contract from GraphQL query")
 	}
 }
+
 // TestGraphQLExtractor_NoMatch verifies that non-GraphQL code produces no contracts.
 func TestGraphQLExtractor_NoMatch(t *testing.T) {
 	src := `package main
@@ -390,6 +405,7 @@ func call(ctx context.Context) {
 		t.Fatalf("expected method GetUser, got %#v", got.Meta[basetypes.MetaMethod])
 	}
 }
+
 // TestThriftExtractor_IgnoresGRPCGeneratedClient verifies that generic Client names do not cause cross-protocol false positives.
 func TestThriftExtractor_IgnoresGRPCGeneratedClient(t *testing.T) {
 	src := `package client

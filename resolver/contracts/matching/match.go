@@ -126,13 +126,18 @@ func contractsMatch(a, b contractmodel.Contract) bool {
 	if a.Type != b.Type {
 		return false
 	}
-	// HTTP: matched by method + path.
+	// HTTP: matched by method + path, and by host when both sides provide one.
 	if a.Type == contractmodel.ContractHTTP {
 		aPath := a.Meta[basetypes.MetaPath]
 		bPath := b.Meta[basetypes.MetaPath]
 		aMethod := a.Meta[basetypes.MetaMethod]
 		bMethod := b.Meta[basetypes.MetaMethod]
-		return aPath == bPath && aMethod == bMethod
+		if aPath != bPath || aMethod != bMethod {
+			return false
+		}
+		aHost, _ := a.Meta[basetypes.MetaHTTPHost].(string)
+		bHost, _ := b.Meta[basetypes.MetaHTTPHost].(string)
+		return aHost == "" || bHost == "" || strings.EqualFold(aHost, bHost)
 	}
 	if a.Type == contractmodel.ContractTopic {
 		return topicMatch(a, b)

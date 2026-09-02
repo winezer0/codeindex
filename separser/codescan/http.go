@@ -1,20 +1,23 @@
 // Package codescan provides HTTP REST protocol contract extraction.
 package codescan
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/separser/contractmodel"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-	"github.com/winezer0/codeindex/separser/contractmodel"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
+
 // HTTPExtractor detects cross-language HTTP route provider and consumer patterns.
 type HTTPExtractor struct {
 	// ClientAliases are project-defined wrapper HTTP client function names.
 	ClientAliases []string
 }
+
 // SupportedLanguages returns the list of supported languages.
 func (h *HTTPExtractor) SupportedLanguages() []string {
 	return []string{
@@ -23,6 +26,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 		basetypes.LanguageRust, basetypes.LanguageCSharp, basetypes.LanguageRuby, basetypes.LanguagePHP, basetypes.LanguageElixir,
 	}
 }
+
 // Extract scans HTTP route patterns in source code and returns contracts.
 func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang := detectLanguage(filePath)
@@ -83,6 +87,11 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				}
 			}
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
+			host := ""
+			external := false
+			if pat.role == contractmodel.RoleConsumer {
+				contractID, canonicalPath, host, external, paramNames = contractmodel.MakeHTTPConsumerContractID(method, path)
+			}
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 			hasHandler := pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0
 			if hasHandler || pat.frameworkFor != nil {
@@ -93,6 +102,12 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				basetypes.MetaPath:      canonicalPath,
 				basetypes.MetaFramework: framework,
 				basetypes.MetaLanguage:  lang,
+			}
+			if host != "" {
+				meta[basetypes.MetaHTTPHost] = host
+			}
+			if external {
+				meta[basetypes.MetaExternal] = true
 			}
 			if pat.candidate {
 				meta[basetypes.MetaRouterResolutionState] = basetypes.RouterResolutionCandidate
@@ -127,6 +142,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 	}
 	return out
 }
+
 // --- Internal types ---
 type httpPattern struct {
 	re           *regexp.Regexp
@@ -141,6 +157,7 @@ type httpPattern struct {
 	candidate    bool
 	languages    []string
 }
+
 func patternMatchesLang(pat httpPattern, lang string) bool {
 	if len(pat.languages) == 0 {
 		return true
@@ -152,6 +169,7 @@ func patternMatchesLang(pat httpPattern, lang string) bool {
 	}
 	return false
 }
+
 var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
@@ -280,6 +298,7 @@ var httpPatterns = []httpPattern{
 		languages: []string{basetypes.LanguageRust},
 	},
 }
+
 // --- Helper functions ---
 func detectLanguage(filePath string) string {
 	switch filepath.Ext(filePath) {
@@ -312,6 +331,7 @@ func detectLanguage(filePath string) string {
 	}
 	return ""
 }
+
 var prefilterMarkers = map[string][][]byte{
 	"go":         {[]byte("http."), []byte(".Get("), []byte(".Post("), []byte(".GET("), []byte(".POST("), []byte("HandleFunc"), []byte("Handle("), []byte("Group("), []byte("NewRequest"), []byte("Client.")},
 	"typescript": {[]byte("fetch("), []byte("axios"), []byte("@Get("), []byte("app."), []byte("router.")},
@@ -326,6 +346,7 @@ var prefilterMarkers = map[string][][]byte{
 	"php":        {[]byte("$_GET"), []byte("$_POST"), []byte("curl_")},
 	"elixir":     {[]byte("HTTPoison"), []byte("Tesla.")},
 }
+
 func hasAny(src []byte, markers [][]byte) bool {
 	text := string(src)
 	for _, m := range markers {
@@ -362,10 +383,16 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 		re := regexp.MustCompile(regexp.QuoteMeta(alias) + `\(\s*['"]` + "`" + `([^'"]+)['"]` + "`" + `\)`)
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
 			path := text[m[2]:m[3]]
-			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID("CALL", path)
+			contractID, canonicalPath, host, external, paramNames := contractmodel.MakeHTTPConsumerContractID("CALL", path)
 			lineNum := contractmodel.LineAtOffset(lines, m[0])
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 			meta := map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaAlias: alias}
+			if host != "" {
+				meta[basetypes.MetaHTTPHost] = host
+			}
+			if external {
+				meta[basetypes.MetaExternal] = true
+			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
@@ -383,5 +410,6 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 	}
 	return out
 }
+
 // Ensure sort is used
 var _ = sort.Slice

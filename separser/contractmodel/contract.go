@@ -2,6 +2,7 @@
 package contractmodel
 
 import (
+	"net/url"
 	"strings"
 	"sync"
 
@@ -99,6 +100,42 @@ func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPat
 	canonicalPath, paramNames = graphrelations.NormalizeRoutePath(rawPath)
 	contractID = graphrelations.BuildContractID("http", method, canonicalPath)
 	return
+}
+
+// MakeHTTPConsumerContractID preserves the host of a statically known absolute URL.
+// Provider route IDs remain path-based; the host is carried in metadata and only
+// external consumers include it in their identity to avoid collapsing different targets.
+func MakeHTTPConsumerContractID(method, rawURL string) (contractID, canonicalPath, host string, external bool, paramNames []string) {
+	rawPath := rawURL
+	if parsed, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && isHTTPURL(parsed) {
+		external = true
+		host = strings.ToLower(parsed.Host)
+		rawPath = parsed.Path
+		if rawPath == "" {
+			rawPath = "/"
+		}
+	}
+	contractID, canonicalPath, paramNames = MakeHTTPContractID(method, rawPath)
+	if external {
+		contractID = BuildHTTPConsumerContractID(method, canonicalPath, host)
+	}
+	return
+}
+
+// BuildHTTPConsumerContractID builds the identity for a consumer URL after its path is normalized.
+func BuildHTTPConsumerContractID(method, canonicalPath, host string) string {
+	if strings.TrimSpace(host) == "" {
+		return graphrelations.BuildContractID("http", method, canonicalPath)
+	}
+	return graphrelations.BuildContractID("external", strings.ToUpper(method), strings.ToLower(strings.TrimSpace(host))+"::"+canonicalPath)
+}
+
+func isHTTPURL(parsed *url.URL) bool {
+	if parsed == nil || parsed.Host == "" {
+		return false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	return scheme == "http" || scheme == "https"
 }
 
 // Registry holds the set of contracts needed by the current resolver round.
