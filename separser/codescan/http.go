@@ -55,6 +55,9 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})
 	var out []contractmodel.Contract
+	if lang == basetypes.LanguageGo {
+		out = append(out, detectGoGorillaMuxRoutes(ctx, filePath, src, fileNodes, store)...)
+	}
 	for _, pat := range httpPatterns {
 		if !patternMatchesLang(pat, lang) {
 			continue
