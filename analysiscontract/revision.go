@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/winezer0/codeindex/resolver/callfilter"
-	"github.com/winezer0/parser/langmeta/externalapi"
-	"github.com/winezer0/parser/langmeta/stdlib"
 	"io"
 	"reflect"
 	"strings"
+
+	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/parser/langmeta/externalapi"
+	"github.com/winezer0/parser/langmeta/stdlib"
+	"github.com/winezer0/parser/langmeta/thirdparty"
 )
 
 const (
@@ -23,6 +25,8 @@ const (
 	ResolverRuleRevision = 5
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
+	// ThirdPartyPackageRevision changes when common-package classification rules change.
+	ThirdPartyPackageRevision = thirdparty.PackageRulesVersion
 )
 
 var extractorRevisions = map[string]int{
@@ -52,9 +56,11 @@ type Revision struct {
 	ResolverRuleRevision          int            `json:"resolver_rule_revision"`
 	StdlibCatalogRevision         int            `json:"stdlib_catalog_revision"`
 	ExternalAPICatalogRevision    int            `json:"external_api_catalog_revision"`
+	ThirdPartyPackageRevision     int            `json:"thirdparty_package_revision"`
 	ResolverRuleFingerprint       string         `json:"resolver_rule_fingerprint"`
 	StdlibCatalogFingerprint      string         `json:"stdlib_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
+	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 }
 
 // ContractMetadata is the persisted, graph-independent part of Revision.
@@ -65,9 +71,11 @@ type ContractMetadata struct {
 	ResolverRuleRevision          int            `json:"resolver_rules"`
 	StdlibCatalogRevision         int            `json:"standard_library"`
 	ExternalAPICatalogRevision    int            `json:"external_api_catalog"`
+	ThirdPartyPackageRevision     int            `json:"thirdparty_package"`
 	ResolverRuleFingerprint       string         `json:"resolver_rule_fingerprint"`
 	StdlibCatalogFingerprint      string         `json:"stdlib_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
+	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 }
 
 // Current returns the analysis identity used by the current process.
@@ -75,6 +83,7 @@ func Current(projection uint64) Revision {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
 	externalAPIFingerprint := externalapi.CatalogFingerprint()
+	thirdPartyPackageFingerprint := thirdparty.PackageRulesFingerprint()
 	return Revision{
 		ProjectionRevision:            projection,
 		ParserContractRevision:        ParserContractRevision,
@@ -83,9 +92,11 @@ func Current(projection uint64) Revision {
 		ResolverRuleRevision:          ResolverRuleRevision,
 		StdlibCatalogRevision:         stdlib.CatalogVersion,
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
+		ThirdPartyPackageRevision:     ThirdPartyPackageRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
 		ExternalAPICatalogFingerprint: externalAPIFingerprint,
+		ThirdPartyPackageFingerprint:  thirdPartyPackageFingerprint,
 	}
 }
 
@@ -132,6 +143,7 @@ func currentMetadata() ContractMetadata {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
 	externalAPIFingerprint := externalapi.CatalogFingerprint()
+	thirdPartyPackageFingerprint := thirdparty.PackageRulesFingerprint()
 	return ContractMetadata{
 		ParserContractRevision:        ParserContractRevision,
 		ExtractorRevisions:            cloneExtractorRevisions(),
@@ -139,9 +151,11 @@ func currentMetadata() ContractMetadata {
 		ResolverRuleRevision:          ResolverRuleRevision,
 		StdlibCatalogRevision:         stdlib.CatalogVersion,
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
+		ThirdPartyPackageRevision:     ThirdPartyPackageRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
 		ExternalAPICatalogFingerprint: externalAPIFingerprint,
+		ThirdPartyPackageFingerprint:  thirdPartyPackageFingerprint,
 	}
 }
 func cloneExtractorRevisions() map[string]int {
