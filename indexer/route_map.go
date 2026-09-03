@@ -90,7 +90,15 @@ func routeMapShouldRun(mode string, snapshot *routeMapSnapshot) bool {
 			return false
 		}
 		for _, node := range snapshot.nodes {
-			if node == nil || node.Language != basetypes.LanguageGo || node.Meta == nil || node.Meta[basetypes.MetaEventKind] != basetypes.EventKindRoute {
+			if node == nil || node.Language != basetypes.LanguageGo || node.Meta == nil {
+				continue
+			}
+			eventKind, _ := node.Meta[basetypes.MetaEventKind].(string)
+			if eventKind != basetypes.EventKindRoute && eventKind != basetypes.EventKindRouterFact {
+				continue
+			}
+			operation, _ := node.Meta[basetypes.MetaRouterOperation].(string)
+			if operation != basetypes.RouterOperationRoute {
 				continue
 			}
 			state, _ := node.Meta[basetypes.MetaRouterResolutionState].(string)

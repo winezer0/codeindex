@@ -55,9 +55,30 @@ func TestMergeRouteMapMetaPreservesParserFacts(t *testing.T) {
 }
 
 func TestRouteMapShouldRunModes(t *testing.T) {
+	tests := []struct {
+		name      string
+		eventKind string
+		operation string
+		state     string
+		wantAuto  bool
+	}{
+		{name: "route event candidate", eventKind: basetypes.EventKindRoute, operation: basetypes.RouterOperationRoute, state: basetypes.RouterResolutionCandidate, wantAuto: true},
+		{name: "router fact dynamic route", eventKind: basetypes.EventKindRouterFact, operation: basetypes.RouterOperationRoute, state: basetypes.RouterResolutionDynamic, wantAuto: true},
+		{name: "router fact group candidate", eventKind: basetypes.EventKindRouterFact, operation: basetypes.RouterOperationGroup, state: basetypes.RouterResolutionCandidate},
+		{name: "route event without route operation", eventKind: basetypes.EventKindRoute, state: basetypes.RouterResolutionCandidate},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			snapshot := newRouteMapSnapshot([]*basetypes.Node{{Language: basetypes.LanguageGo, Kind: basetypes.KindEvent,
+				Meta: map[string]any{basetypes.MetaEventKind: test.eventKind, basetypes.MetaRouterOperation: test.operation, basetypes.MetaRouterResolutionState: test.state}}})
+			if got := routeMapShouldRun("auto", snapshot); got != test.wantAuto {
+				t.Fatalf("auto decision = %v, want %v", got, test.wantAuto)
+			}
+		})
+	}
 	snapshot := newRouteMapSnapshot([]*basetypes.Node{{Language: basetypes.LanguageGo, Kind: basetypes.KindEvent,
-		Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaRouterResolutionState: basetypes.RouterResolutionCandidate}}})
-	if routeMapShouldRun("off", snapshot) || !routeMapShouldRun("force", snapshot) || !routeMapShouldRun("auto", snapshot) {
+		Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaRouterOperation: basetypes.RouterOperationRoute, basetypes.MetaRouterResolutionState: basetypes.RouterResolutionCandidate}}})
+	if routeMapShouldRun("off", snapshot) || !routeMapShouldRun("force", snapshot) {
 		t.Fatal("unexpected routemap mode decision")
 	}
 }
