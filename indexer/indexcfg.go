@@ -67,6 +67,8 @@ type IndexConfig struct {
 	EnableTSTypes bool
 	// EnableGoAnalysis controls whether to enable the compiler-level Go type analysis provider.
 	EnableGoAnalysis bool
+	// RouteMapMode selects project-level Go route extraction: off, auto, or force.
+	RouteMapMode string
 	// DisableSemanticEnrichment controls whether to disable the overall Phase 2 semantic enrichment flow.
 	// This field is a backward-compatible negative master switch; when on, semanticMgr.EnrichAll is not called and no completion log is emitted.
 	DisableSemanticEnrichment bool
@@ -106,6 +108,7 @@ func DefaultConfig() IndexConfig {
 		CrashIsolation:            true,
 		EnableLSP:                 true,
 		EnableGoAnalysis:          true,
+		RouteMapMode:              "auto",
 		DisableSemanticEnrichment: false,
 		EnableSCIP:                true,
 	}

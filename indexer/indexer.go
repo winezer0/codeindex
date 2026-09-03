@@ -285,6 +285,11 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	if err := idx.detachPreexistingDataflowEdges(ctx); err != nil {
 		return nil, fmt.Errorf("prepare preexisting dataflow: %w", err)
 	}
+	phaseStart = time.Now()
+	if err := idx.enrichRouteMap(ctx, absRoot, relPaths); err != nil {
+		return nil, fmt.Errorf("routemap enrichment: %w", err)
+	}
+	idx.logPhase("index.phase1_route_map", phaseStart)
 	if resolve {
 		phaseStart = time.Now()
 		// Phase 2: enrich — deterministic import/module/alias graph enhancement

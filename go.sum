@@ -5,6 +5,8 @@ github.com/dustin/go-humanize v1.0.1 h1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkp
 github.com/dustin/go-humanize v1.0.1/go.mod h1:Mu1zIs6XwVuF/gI1OepvI0qD18qycQx+mFykh5fBlto=
 github.com/elixir-lang/tree-sitter-elixir v0.3.6-0.20260702090814-c4f9f5a15dda h1:cMpKbSm+RbIuBbpUFj8zv0PQCEQyXXGbN5+RhfWfEpY=
 github.com/elixir-lang/tree-sitter-elixir v0.3.6-0.20260702090814-c4f9f5a15dda/go.mod h1:f1gQkXPibP6sr9dCiHOJjVGb87MNfihlsFTvOIOBUqQ=
+github.com/emm5317/routemap v1.2.0 h1:3DrnQ2mA5cZzogcW/Z8iwn5E3i2O79ir9qyX/WX0Vuc=
+github.com/emm5317/routemap v1.2.0/go.mod h1:YMx1+EqSaqXLKWlQM3gL8aTZRzQZq0hY3wPDJpnl/QQ=
 github.com/fwcd/tree-sitter-kotlin v0.0.0-20260411204054-55622a49bd59 h1:Ak0dQNcXtk4vsJydXZs1NtzR8795lFIbMWDKKPgP9qU=
 github.com/fwcd/tree-sitter-kotlin v0.0.0-20260411204054-55622a49bd59/go.mod h1:VDp2dbLmXdPwjWnz7xVmjLKP6U2ZJyaQrGNxbEflMPc=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
