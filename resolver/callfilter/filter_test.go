@@ -58,6 +58,16 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 			matched: true, ruleID: "kotlin-system-console-output",
 		},
 		{
+			name:    "legacy parser-owned c stdlib marker",
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "printf", PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageC, IsResolved: true},
+			matched: true, ruleID: "c-stdio-console-output",
+		},
+		{
+			name:    "language intrinsic is not stdlib alias",
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageGo, IsResolved: true},
+			matched: false,
+		},
+		{
 			name:    "local same name",
 			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Printf", PkgName: "fmt", Language: basetypes.LanguageGo, FilePath: "main.go", IsResolved: true},
 			matched: false,
@@ -195,13 +205,45 @@ func TestMatchBuiltinRequiresLocalPackageEvidence(t *testing.T) {
 			PkgName: "app", FilePath: "main.py", IsResolved: false,
 		}.ToNodeID(),
 	}
-	if _, matched := filter.MatchBuiltin(local, basetypes.LanguagePython, "app", "print"); matched {
+	if _, matched := filter.MatchCall(local, CallHint{Language: basetypes.LanguagePython, Package: "app", Symbol: "print"}); matched {
 		t.Fatal("local file-backed builtin candidate was filtered")
 	}
-	if _, matched := filter.MatchBuiltin(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", IsResolved: false}.ToNodeID()}, basetypes.LanguagePython, "app", "print"); matched {
+	if _, matched := filter.MatchCall(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", IsResolved: false}.ToNodeID()}, CallHint{Language: basetypes.LanguagePython, Package: "app", Symbol: "print"}); matched {
 		t.Fatal("mismatched non-empty package hint was inferred as builtins")
 	}
 }
+
+func TestMatchCallUsesControlledParserStdlibAlias(t *testing.T) {
+	filter, err := LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyStdlib := &basetypes.Edge{
+		Kind: basetypes.EdgeCalls,
+		To: basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: "printf",
+			PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageC,
+			IsResolved: true,
+		}.ToNodeID(),
+	}
+	match, matched := filter.MatchCall(legacyStdlib, CallHint{Language: basetypes.LanguageC, Package: basetypes.XBuiltinPkgName, Symbol: "printf"})
+	if !matched || match.RuleID != "c-stdio-console-output" {
+		t.Fatalf("legacy parser stdlib target match = %#v, %v", match, matched)
+	}
+
+	intrinsic := &basetypes.Edge{
+		Kind: basetypes.EdgeCalls,
+		To: basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: "len",
+			PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageGo,
+			IsResolved: true,
+		}.ToNodeID(),
+	}
+	if _, matched := filter.MatchCall(intrinsic, CallHint{Language: basetypes.LanguageGo, Package: basetypes.XBuiltinPkgName, Symbol: "len"}); matched {
+		t.Fatal("language intrinsic was treated as parser stdlib")
+	}
+}
+
 func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {

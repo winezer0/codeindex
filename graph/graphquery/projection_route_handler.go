@@ -1,20 +1,24 @@
 package graphquery
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-// RouteProjector derives route-to-handler dispatch edges from Provides edges.
-type RouteProjector struct {
+
+// RouteHandlerProjector derives route-to-handler edges from Provides edges.
+type RouteHandlerProjector struct {
 	reader graph_store.ContextGraphReader
 }
-// newContextRouteProjector creates a route projector over the strict reader.
-func newContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
-	return &RouteProjector{reader: reader}
+
+// newContextRouteHandlerProjector creates a route-handler projector over the strict reader.
+func newContextRouteHandlerProjector(reader graph_store.ContextQueryReader) *RouteHandlerProjector {
+	return &RouteHandlerProjector{reader: reader}
 }
-// OutgoingContext derives route-to-provider edges with context propagation.
-func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if p == nil || p.reader == nil || !policy.IncludeRoutes {
+
+// OutgoingContext derives route-to-handler edges with context propagation.
+func (p *RouteHandlerProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if p == nil || p.reader == nil || !policy.IncludeRouteHandlers {
 		return nil, nil
 	}
 	var node *basetypes.Node
@@ -32,9 +36,10 @@ func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, pol
 	}
 	return projectRouteEdges(edges, nodeID), nil
 }
-// IncomingContext derives provider-to-route edges with context propagation.
-func (p *RouteProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if p == nil || p.reader == nil || !policy.IncludeRoutes {
+
+// IncomingContext derives handler-to-route edges with context propagation.
+func (p *RouteHandlerProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if p == nil || p.reader == nil || !policy.IncludeRouteHandlers {
 		return nil, nil
 	}
 	edges, err := p.reader.GetOutEdgesContext(ctx, nodeID)
@@ -69,6 +74,7 @@ func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Ed
 	}
 	return out
 }
+
 // addProjectedRouteEdge suppresses duplicate dynamic reverse edges by logical identity.
 func addProjectedRouteEdge(seen map[string]struct{}, edge *basetypes.Edge) bool {
 	if edge == nil {
@@ -81,6 +87,7 @@ func addProjectedRouteEdge(seen map[string]struct{}, edge *basetypes.Edge) bool 
 	seen[key] = struct{}{}
 	return true
 }
+
 // IsRouteNode reports whether a node is a dispatchable route endpoint.
 func IsRouteNode(node *basetypes.Node) bool {
 	if node == nil {
@@ -112,7 +119,7 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 	return &basetypes.Edge{
 		From:               routeID,
 		To:                 handlerID,
-		Kind:               basetypes.EdgeRouteDispatches,
+		Kind:               basetypes.EdgeRouteToHandler,
 		TargetModuleClass:  source.TargetModuleClass,
 		ResolutionState:    source.ResolutionState,
 		TargetRelation:     source.TargetRelation,
@@ -124,15 +131,18 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		Meta:               map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
 	}
 }
+
 // DerivedProjector exposes reducible capability, access, coverage, and
 // cross-repository relations without writing duplicate edges to the graph.
 type DerivedProjector struct {
 	reader graph_store.ContextQueryReader
 }
+
 // newContextDerivedProjector creates a projector over authoritative facts.
 func newContextDerivedProjector(reader graph_store.ContextQueryReader) *DerivedProjector {
 	return &DerivedProjector{reader: reader}
 }
+
 // OutgoingContext returns derived edges starting at nodeID.
 func (p *DerivedProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || p.reader == nil {
@@ -148,6 +158,7 @@ func (p *DerivedProjector) OutgoingContext(ctx context.Context, nodeID string, p
 	}
 	return p.project(ctx, outgoing, incoming), nil
 }
+
 // IncomingContext returns derived edges ending at nodeID.
 func (p *DerivedProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || p.reader == nil {
@@ -195,6 +206,7 @@ func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.Edg
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
 	return &clone
 }
+
 // appendDerivedEdge appends one logical projection edge and suppresses duplicates.
 func appendDerivedEdge(result []*basetypes.Edge, seen map[string]struct{}, edge *basetypes.Edge) []*basetypes.Edge {
 	if edge == nil {

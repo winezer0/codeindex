@@ -75,14 +75,14 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 		Starts: []string{"route"}, Direction: DirectionForward,
 		Policy: Policy{
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
-			IncludeRoutes:   true,
+			IncludeRouteHandlers:   true,
 			MaxDepth:        4,
 		},
 	})
 	require.Len(t, result.Paths, 1)
 	path := result.Paths[0]
 	require.Equal(t, []string{"route", "handler", "sink"}, path.Nodes)
-	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, edgeKinds(path))
+	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeProvides, path.RelationContexts[0].ProjectionSource)
 	require.Empty(t, path.RelationContexts[0].Vias)
 	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[0].Relation.Family)
@@ -101,18 +101,18 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
-	result := mustQueryContext(t, newContextQueryEngine(graph, mustDispatchProjector(t, graph)), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph, mustMethodDispatchProjector(t, graph)), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
-			IncludeDispatch: true,
+			IncludeMethodDispatch: true,
 			MaxDepth:        4,
 		},
 	})
 	require.Len(t, result.Paths, 1)
 	path := result.Paths[0]
 	require.Equal(t, []string{"source", "ifaceRun", "implRun", "sink"}, path.Nodes)
-	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo, basetypes.EdgeCalls}, edgeKinds(path))
+	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeImplements, path.RelationContexts[1].ProjectionSource)
 }
 func TestMixedAccessAndDataFlowFamilies(t *testing.T) {

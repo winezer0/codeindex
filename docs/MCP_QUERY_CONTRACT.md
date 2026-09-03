@@ -52,7 +52,7 @@ related evidence edges, and a `truncated` marker.
 Call-path requests may restrict `edge_kinds`, select `confidence.states` and
 `confidence.origins`, and request `include_evidence_edges`.
 Unknown state or Origin selectors produce diagnostics instead of being silently
-ignored. Call paths always include the query-time dispatch projection; it is not
+ignored. Call paths always include the query-time method dispatch projection; it is not
 an external request option.
 Only allowed call or projected dispatch edges become path hops; references and
 matches remain explanatory evidence.

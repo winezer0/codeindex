@@ -1,5 +1,6 @@
 // Migrated declarations: callsite_index.go, import_bindings.go, lookup_indexes.go, method_set.go, resolve_alias.go, resolve_receiver.go, resolve_reexports.go, synthetic_unresolved.go.
 package calltarget
+
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"strings"
 )
+
 // addImportAlias records the mapping from file-level import aliases to original symbol names.
 func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if edge == nil || edge.SourceFile == "" {
@@ -108,6 +110,7 @@ func exactReExportTargetFile(ctx *ResolverContext, edge *basetypes.Edge) *basety
 	}
 	return nil
 }
+
 // applyImportBinding replaces a local import identifier with its persisted module path.
 func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.ToNode) error {
 	if r == nil || edge == nil || target == nil {
@@ -197,6 +200,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	return false, nil
 }
+
 // promotedMethodDepth returns the shortest valid Go embedding path.
 func (ctx *ResolverContext) promotedMethodDepth(edge *basetypes.Edge, receiverType string, candidate *basetypes.Node) (int, bool) {
 	owner := methodOwnerTypeNode(ctx, candidate)
@@ -240,6 +244,7 @@ func (ctx *ResolverContext) promotedMethodDepth(edge *basetypes.Edge, receiverTy
 	}
 	return 0, false
 }
+
 // resolveImportedSymbol resolves an alias symbol by the import edge's exact target file or structured import path.
 func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
 	targetFile := ctx.nodeByID[imported.targetFileID]
@@ -282,6 +287,7 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	annotateCandidateEvidence(edge, candidates, "import_path_or_basename", "resolve_import_alias_weak_path", imported.importPath, imported.name)
 	return false
 }
+
 // importedSymbolFromImportEdges recovers exact alias metadata when a backend has not persisted its binding side table.
 func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, alias string) (importedSymbol, bool) {
 	if ctx == nil || edge == nil || alias == "" {
@@ -357,6 +363,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	annotateSyntheticCandidates(ctx, e, targetName, nodeKind)
 	return true
 }
+
 type resolvedCallsiteKey struct {
 	from     string
 	to       string

@@ -2,9 +2,9 @@
 
 ## 当前实施状态
 
-- 派生边 `EdgeAccessesField`、`EdgeCoveredBy`、`EdgeRouteDispatches`、`EdgeDispatchesTo` 仅允许查询期生成，memory 与 SQLite 的写入入口统一拒绝持久化。
+- 派生边 `EdgeAccessesField`、`EdgeCoveredBy`、`EdgeRouteToHandler`、`EdgeMethodDispatchTo` 仅允许查询期生成，memory 与 SQLite 的写入入口统一拒绝持久化。
 - `EdgeProvides` 由 parser 事实与 codeindex 未解析绑定共同补全，并按 `From + To + Kind` 去重；resolver 只补充缺失绑定。
-- 已清理路由注册产生的伪 `EdgeCalls`，保留 `EdgeEmits`、`EdgeProvides` 和查询期 `EdgeRouteDispatches`。
+- 已清理路由注册产生的伪 `EdgeCalls`，保留 `EdgeEmits`、`EdgeProvides` 和查询期 `EdgeRouteToHandler`。
 - 既有数据库中的历史派生边不在本次范围内迁移或删除。
 
 本文档记录现有图边缩减方案完成后的遗留问题、修复顺序和验收标准。总体原则是：权威事实唯一保存，派生关系仅在查询期生成。
@@ -13,7 +13,7 @@
 
 ### 问题
 
-`graph/graphquery/projection_route.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的 `kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CoveredBy` 也存在重复输出风险。
+`graph/graphquery/projection_route_handler.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的 `kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CoveredBy` 也存在重复输出风险。
 
 ### 修复
 
@@ -34,7 +34,7 @@
 
 ```text
 Handler ──Provides──> RouteContract
-RouteContract ──RouteDispatches──> Handler   # 查询期投影
+RouteContract ──RouteToHandler──> Handler   # 查询期投影
 ```
 
 ### 当前问题
@@ -46,15 +46,15 @@ Laravel、ThinkPHP 等 Parser 仍可能生成：
 注册函数或文件 ──Emits──> Route
 ```
 
-该 `Calls` 不是业务实际调用，容易污染调用图；若改成 `Route ──Calls──> Handler`，又会与 `RouteDispatches` 产生语义重复。
+该 `Calls` 不是业务实际调用，容易污染调用图；若改成 `Route ──Calls──> Handler`，又会与 `RouteToHandler` 产生语义重复。
 
 ### 修复决策
 
 1. `EdgeProvides` 作为路由绑定的唯一持久化事实；
-2. `EdgeRouteDispatches` 只由查询投影生成；
+2. `EdgeRouteToHandler` 只由查询投影生成；
 3. 路由注册位置仅保留 `EdgeEmits`，或新增明确的 `EdgeRouteRegisters` 证据边；
 4. 不将路由注册证据写入普通 `EdgeCalls`；
-5. 若确实需要 `Route ──Calls──> Handler`，必须关闭同一查询场景下的 `RouteDispatches` 投影。
+5. 若确实需要 `Route ──Calls──> Handler`，必须关闭同一查询场景下的 `RouteToHandler` 投影。
 
 ### 验收
 

@@ -44,8 +44,8 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	query, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{runWithInterface.ID}, Targets: []string{shellRun.ID}, Direction: graphquery.DirectionBidirectional,
 		Policy: graphquery.Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo},
-			IncludeDispatch: true,
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			IncludeMethodDispatch: true,
 		},
 	})
 	require.NoError(t, err)
@@ -56,8 +56,8 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	chain, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{runWithInterface.ID}, Targets: []string{command.ID}, Direction: graphquery.DirectionBidirectional,
 		Policy: graphquery.Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo},
-			IncludeDispatch: true,
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			IncludeMethodDispatch: true,
 		},
 	})
 	require.NoError(t, err)

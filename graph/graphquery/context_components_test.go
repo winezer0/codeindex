@@ -39,7 +39,7 @@ func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 	if _, err := NewContextChainQueryService(ctx, graph, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("chain construction error = %v, want context.Canceled", err)
 	}
-	if _, err := newContextDispatchProjector(ctx, graph); !errors.Is(err, context.Canceled) {
+	if _, err := newContextMethodDispatchProjector(ctx, graph); !errors.Is(err, context.Canceled) {
 		t.Fatalf("dispatch construction error = %v, want context.Canceled", err)
 	}
 }

@@ -152,8 +152,8 @@ func TestCallPathRequestOmitsDispatchOption(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal request: %v", err)
 	}
-	if strings.Contains(string(encoded), "include_dispatch") {
-		t.Fatalf("request JSON = %s, want no include_dispatch field", encoded)
+	if strings.Contains(string(encoded), "include_method_dispatch") {
+		t.Fatalf("request JSON = %s, want no include_method_dispatch field", encoded)
 	}
 }
 func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {

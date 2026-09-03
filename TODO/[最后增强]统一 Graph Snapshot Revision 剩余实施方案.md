@@ -69,7 +69,7 @@ type ContextProjectionSnapshotReader interface {
 
 完成调用方迁移后：
 
-1. `DispatchProjector` 不再分别调用 `ProjectionRevisionContext` 和 `ProjectionInputsContext`。
+1. `MethodDispatchProjector` 不再分别调用 `ProjectionRevisionContext` 和 `ProjectionInputsContext`。
 2. `CurrentAnalysisRevision` 在需要完整投影输入的路径中改为使用 `GraphSnapshot.Revision`。
 3. 删除仅为旧投影流程保留的分离接口和 strict helper；如果仍有非投影用途，必须明确保留理由并限制调用范围。
 
@@ -110,21 +110,21 @@ type ContextProjectionSnapshotReader interface {
 新增：
 
 ```go
-func NewContextDispatchProjectorFromSnapshot(
+func NewContextMethodDispatchProjectorFromSnapshot(
     snapshot graph_store.GraphSnapshot,
-) *DispatchProjector
+) *MethodDispatchProjector
 ```
 
 改造：
 
-1. `newContextDispatchProjector` 先取得一个 `GraphSnapshot`，再从该快照构建 dispatch index。
+1. `newContextMethodDispatchProjector` 先取得一个 `GraphSnapshot`，再从该快照构建 dispatch index。
 2. projector 保存该快照的 `Revision`。
 3. 构建失败时不得覆盖已有可用 projector。
 4. 删除构建过程中再次读取节点、边或 revision 的路径。
 
 涉及文件：
 
-- `codeindex/graph/graphquery/projection_dispatch.go`
+- `codeindex/graph/graphquery/projection_method_dispatch.go`
 - `codeindex/graph/graphquery/search.go`
 - `codeindex/graph/graphquery/projection_policy.go`（如涉及）
 

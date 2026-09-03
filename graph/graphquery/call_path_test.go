@@ -161,17 +161,17 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
-	dispatch, err := newContextDispatchProjector(context.Background(), graph)
+	dispatch, err := newContextMethodDispatchProjector(context.Background(), graph)
 	if err != nil {
-		t.Fatalf("newContextDispatchProjector: %v", err)
+		t.Fatalf("newContextMethodDispatchProjector: %v", err)
 	}
 	result, err := newCallPathTracer(newContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
-		IncludeDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
+		IncludeMethodDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
-	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeDispatchesTo {
+	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeMethodDispatchTo {
 		t.Fatalf("result = %+v, want call plus projected dispatch path", result)
 	}
 	if len(result.Paths[0].RelationContexts) != 2 || result.Paths[0].RelationContexts[0].SemanticSource != "java-lsp" || result.Paths[0].RelationContexts[0].ResolverReason != "semantic_confirmed" {
@@ -415,10 +415,10 @@ func TestCallPathTracerProjectsRoutes(t *testing.T) {
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
 		callPathEdge("handler", "sink"),
 	})
-	result := mustTraceCallPathWithView(t, newContextGraphView(graph, newContextRouteProjector(graph)), "route", "sink", CallPathPolicy{
-		IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, MaxDepth: 3,
+	result := mustTraceCallPathWithView(t, newContextGraphView(graph, newContextRouteHandlerProjector(graph)), "route", "sink", CallPathPolicy{
+		IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}, MaxDepth: 3,
 	})
-	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteDispatches {
+	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteToHandler {
 		t.Fatalf("result = %+v, want route projection path", result)
 	}
 }

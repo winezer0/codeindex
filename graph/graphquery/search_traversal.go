@@ -16,8 +16,8 @@ func normalizePolicy(policy Policy) Policy {
 		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
 	}
 	if policy.Profile == basetypes.FlowCall || policy.Profile == basetypes.FlowTaint {
-		policy.IncludeRoutes = true
-		policy.IncludeDispatch = true
+		policy.IncludeRouteHandlers = true
+		policy.IncludeMethodDispatch = true
 	}
 	if policy.Profile == basetypes.FlowTaint {
 		// Taint paths may use call, dispatch, and route edges as execution

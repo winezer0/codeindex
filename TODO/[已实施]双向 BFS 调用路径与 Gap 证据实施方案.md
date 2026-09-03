@@ -18,7 +18,7 @@
 ### 2.1 已有能力
 
 - `graph/graph_store.ContextQueryReader` 同时提供 `GetInEdgesContext`、`GetOutEdgesContext`，memory 和 SQLite 都实现了同一只读接口。
-- `graph/graphquery` 已存在 `QueryBetween` 和双向搜索雏形，也有 `RouteProjector`、`DispatchProjector`。
+- `graph/graphquery` 已存在 `QueryBetween` 和双向搜索雏形，也有 `RouteHandlerProjector`、`MethodDispatchProjector`。
 - `tools/contract.EdgeInfo` 已返回 `kind`、`origin`、`tier`、`via`，可以复用为 Gap 的边证据载体。
 - `TraceCallPath` 已统计 `scanned_nodes`、`scanned_edges`，并支持 `limit`、`max_depth`、`scan_budget`。
 
@@ -124,7 +124,7 @@ Gap {
 
 1. 原始边由 `GetOutEdges`/`GetInEdges` 提供。
 2. 调用路径默认允许 `EdgeCalls`。
-3. `RouteProjector` 产生的路由分发边和 `DispatchProjector` 产生的实现/覆盖投影只有在策略开启且类型允许时进入路径。
+3. `RouteHandlerProjector` 产生的路由分发边和 `MethodDispatchProjector` 产生的实现/覆盖投影只有在策略开启且类型允许时进入路径。
 4. `EdgeReferences`、`EdgeMatches` 作为 Gap 的关联证据或候选发现输入，不默认作为 hop。
 5. 过滤前先记录原始邻接边；过滤原因、`Origin`、`Tier`、`Via` 必须能够回填到 Gap。
 

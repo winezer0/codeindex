@@ -116,7 +116,7 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 	engine, err := graphquery.NewContextQueryEngine(ctx, store)
 	require.NoError(t, err)
 	for _, request := range []graphquery.QueryRequest{
-		{Starts: []string{route.ID}, Targets: []string{handler.ID}, Policy: graphquery.Policy{MaxDepth: 1, IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}}},
+		{Starts: []string{route.ID}, Targets: []string{handler.ID}, Policy: graphquery.Policy{MaxDepth: 1, IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}}},
 		{Starts: []string{fn.ID}, Targets: []string{field.ID}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
 		{Starts: []string{fn.ID}, Targets: []string{testNode.ID}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
 	} {

@@ -8,30 +8,53 @@ import (
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
-// MatchCall matches a structured external or builtin call against embedded rules.
-func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
+// MatchCall matches a call against embedded rules using an optional parser hint.
+func (f *Filter) MatchCall(edge *basetypes.Edge, hints ...CallHint) (Match, bool) {
 	if f == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return Match{}, false
+	}
+	var hint CallHint
+	if len(hints) > 0 {
+		hint = hints[0]
 	}
 	target, ok := ParseTarget(edge)
 	if !ok {
 		target = basetypes.ParseUnifiedNodeID(edge.To)
 		ok = isParserOwnedStdTarget(target) || isScopedImportCandidate(edge, target)
 	}
-	if !ok || target.Language == "" {
+	if !ok {
 		return Match{}, false
 	}
+	language := strings.TrimSpace(target.Language)
+	if language == "" {
+		language = strings.TrimSpace(hint.Language)
+	}
+	symbol := strings.TrimSpace(targetSymbol(target))
+	if symbol == "" {
+		symbol = strings.TrimSpace(hint.Symbol)
+		if symbol != "" {
+			target.Name = symbol
+		}
+	}
+	target.Language = language
 	packageName := targetPackage(edge, target)
-	if packageName == "" && isBuiltinTarget(target) {
-		packageName = f.uniquePackage(target.Language, targetSymbol(target))
-	}
 	if packageName == "" {
+		packageName = strings.TrimSpace(hint.Package)
+	}
+	isBuiltin := isBuiltinTarget(target)
+	if packageName == "" && isBuiltin {
+		packageName = f.uniquePackage(language, symbol)
+	}
+	if language == "" || symbol == "" || packageName == "" {
 		return Match{}, false
 	}
-	if !isFilterableExternal(edge, target, packageName) && !isBuiltinTarget(target) {
+	if match, matched := f.matchParserOwnedStdlibAlias(target, packageName, language, symbol); matched {
+		return match, true
+	}
+	if !isFilterableExternal(edge, target, packageName) && !isBuiltin {
 		return Match{}, false
 	}
-	return f.MatchTarget(TargetTuple{Language: target.Language, Package: packageName, Symbol: targetSymbol(target)})
+	return f.MatchTarget(TargetTuple{Language: language, Package: packageName, Symbol: symbol})
 }
 func isBuiltinTarget(target basetypes.ToNode) bool {
 	if target.Language == "" || target.FilePath != "" {
@@ -61,25 +84,31 @@ func isScopedImportCandidate(edge *basetypes.Edge, target basetypes.ToNode) bool
 	return target.PkgName == "" || target.PkgName == importPath
 }
 
-// MatchBuiltin matches a builtin call using a normalized package hint or a unique rule package.
-func (f *Filter) MatchBuiltin(edge *basetypes.Edge, language, packageHint, symbol string) (Match, bool) {
-	if f == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
+func (f *Filter) matchParserOwnedStdlibAlias(target basetypes.ToNode, packageName, language, symbol string) (Match, bool) {
+	if packageName != basetypes.XBuiltinPkgName || target.FilePath != "" {
 		return Match{}, false
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
-	if target.FilePath != "" && (target.IsResolved || target.PkgName != "" || !builtin.IsBuiltin(language, symbol)) {
+	if !isParserOwnedStdlibSymbol(language, symbol) {
 		return Match{}, false
 	}
-	language = strings.TrimSpace(language)
-	symbol = strings.TrimSpace(symbol)
-	packageName := strings.TrimSpace(packageHint)
-	if packageName == "" {
-		packageName = f.uniquePackage(language, symbol)
+	return f.MatchTarget(TargetTuple{
+		Language: language,
+		Package:  basetypes.XStdlibPkgName,
+		Symbol:   symbol,
+	})
+}
+
+func isParserOwnedStdlibSymbol(language, symbol string) bool {
+	if builtin.IsLanguageIntrinsic(language, symbol) {
+		return false
 	}
-	if packageName == "" {
-		return Match{}, false
+	if stdlib.IsParserOwnedFunction(language, symbol) {
+		return true
 	}
-	return f.MatchTarget(TargetTuple{Language: language, Package: packageName, Symbol: symbol})
+	if index := strings.LastIndex(symbol, "."); index >= 0 {
+		return stdlib.IsParserOwnedFunction(language, symbol[index+1:])
+	}
+	return false
 }
 
 // MatchTarget performs an exact normalized language/package/symbol lookup.
@@ -149,6 +178,6 @@ func isParserStdLanguage(language string) bool {
 	}
 }
 func isParserOwnedStdTarget(target basetypes.ToNode) bool {
-	return target.IsResolved && (target.PkgName == basetypes.XBuiltinPkgName || target.PkgName == basetypes.XStdlibPkgName) &&
+	return target.IsResolved && target.PkgName == basetypes.XStdlibPkgName &&
 		isParserStdLanguage(target.Language)
 }

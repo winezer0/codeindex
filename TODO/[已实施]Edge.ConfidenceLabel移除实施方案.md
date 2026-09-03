@@ -117,7 +117,7 @@ ConfidenceLabelFor(kind, confidence)
 生产者只保留数值字段：
 
 - semantic enrich、SCIP、Go analysis；
-- route/dispatch projection；
+- route/method dispatch projection；
 - resolver speculative edge；
 - parser graphrelations；
 - mgsast codeindex reader。

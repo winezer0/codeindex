@@ -259,7 +259,7 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 	edge := makeEdge(
 		route.ID,
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.ToNodeID(),
-		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeRouteToHandler,
 	)
 	err := store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
 	if !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {

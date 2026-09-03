@@ -19,13 +19,13 @@ func TestQueryForwardTraversesRouteProjection(t *testing.T) {
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"route"}, Direction: DirectionForward,
 		Policy: Policy{
-			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
-			IncludeRoutes: true,
+			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			IncludeRouteHandlers: true,
 		},
 	})
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"route", "handler", "sink"}, result.Paths[0].Nodes)
-	require.Equal(t, basetypes.EdgeRouteDispatches, result.Paths[0].Edges[0].Kind)
+	require.Equal(t, basetypes.EdgeRouteToHandler, result.Paths[0].Edges[0].Kind)
 }
 func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	graph := newQueryGraph()
@@ -38,8 +38,8 @@ func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"sink"}, Direction: DirectionReverse,
 		Policy: Policy{
-			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
-			IncludeRoutes: true,
+			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			IncludeRouteHandlers: true,
 		},
 	})
 	require.NotEmpty(t, result.Paths)
@@ -172,14 +172,14 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
-	engine := newContextQueryEngine(graph, mustDispatchProjector(t, graph))
+	engine := newContextQueryEngine(graph, mustMethodDispatchProjector(t, graph))
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
-		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, IncludeDispatch: true},
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo}, IncludeMethodDispatch: true},
 	})
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"source", "ifaceRun", "implRun", "sink"}, result.Paths[0].Nodes)
-	require.Equal(t, basetypes.EdgeDispatchesTo, result.Paths[0].Edges[1].Kind)
+	require.Equal(t, basetypes.EdgeMethodDispatchTo, result.Paths[0].Edges[1].Kind)
 }
 func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *testing.T) {
 	graph := newQueryGraph()
@@ -189,8 +189,8 @@ func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *test
 	addQueryNode(graph, &basetypes.Node{ID: "implRun", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ShellRunner", ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))})
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
-	projector := mustDispatchProjector(t, graph)
-	edges, err := projector.OutgoingContext(context.Background(), "ifaceRun", Policy{IncludeDispatch: true})
+	projector := mustMethodDispatchProjector(t, graph)
+	edges, err := projector.OutgoingContext(context.Background(), "ifaceRun", Policy{IncludeMethodDispatch: true})
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRun", edges[0].To)
@@ -200,13 +200,13 @@ func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /users", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
 	addQueryNode(graph, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
-	view := newContextGraphView(graph, newContextRouteProjector(graph))
+	view := newContextGraphView(graph, newContextRouteHandlerProjector(graph))
 	edges, err := view.OutgoingContext(context.Background(), "route", Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
+		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}, IncludeRouteHandlers: true,
 	})
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
-	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
+	require.Equal(t, basetypes.EdgeRouteToHandler, edges[0].Kind)
 }
 func TestGraphViewExpandsPotentialCandidatesInBothDirections(t *testing.T) {
 	graph := newQueryGraph()
@@ -241,12 +241,12 @@ func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
 	_, err = view.IncomingContext(ctx, "source", Policy{})
 	require.ErrorIs(t, err, context.Canceled)
 }
-func TestDispatchProjectorScopesSameNamedTypes(t *testing.T) {
+func TestMethodDispatchProjectorScopesSameNamedTypes(t *testing.T) {
 	graph := newQueryGraph()
 	addScopedDispatchFixture(graph, "pkgA", "ifaceA", "implA", "ifaceRunA", "implRunA")
 	addScopedDispatchFixture(graph, "pkgB", "ifaceB", "implB", "ifaceRunB", "implRunB")
-	projector := mustDispatchProjector(t, graph)
-	edges, err := projector.OutgoingContext(context.Background(), "ifaceRunA", Policy{IncludeDispatch: true})
+	projector := mustMethodDispatchProjector(t, graph)
+	edges, err := projector.OutgoingContext(context.Background(), "ifaceRunA", Policy{IncludeMethodDispatch: true})
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRunA", edges[0].To)

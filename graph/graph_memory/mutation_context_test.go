@@ -21,7 +21,7 @@ func TestMutationWriterHonorsCancellation(t *testing.T) {
 }
 func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	g := New()
-	err := g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
+	err := g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeMethodDispatchTo})
 	if !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
 		t.Fatalf("error = %v", err)
 	}
@@ -30,8 +30,8 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 	ctx := context.Background()
 	projectionKinds := []basetypes.EdgeKind{
-		basetypes.EdgeDispatchesTo,
-		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeMethodDispatchTo,
+		basetypes.EdgeRouteToHandler,
 		basetypes.EdgeAccessesField,
 		basetypes.EdgeCoveredBy,
 	}

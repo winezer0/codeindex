@@ -5,7 +5,7 @@
 - 按 source、sink 或 source/sink 对搜索调用关系；
 - 通过 `QueryRelations` 对调用边执行正向或反向有界遍历；
 - 按策略过滤边、限制搜索规模和选择返回路径；
-- 在需要时投影路由分发和接口/继承方法分派关系；
+- 在需要时投影路由处理器和接口/继承方法分派关系；
 - 将 `db.QueryContext` 等源码表达式解析为候选函数；
 - 将查询得到的节点 ID 扩展为函数元信息和源码片段；
 - 以 Text、Markdown 或 JSON 形式输出漏洞链。
@@ -46,8 +46,8 @@ VulnerabilityChain -> Text / Markdown / JSON
 
 | 投影器 | 开关 | 关系来源 | 查询时生成的关系 |
 | --- | --- | --- | --- |
-| `RouteProjector` | `IncludeRoutes` | `handler -Provides-> route` | `route -RouteDispatches-> handler` |
-| `DispatchProjector` | `IncludeDispatch` | `Implements`、`Extends`、`MemberOf` 及已有 `Overrides` | 接口/父类方法到具体实现方法的 `Overrides` |
+| `RouteHandlerProjector` | `IncludeRouteHandlers` | `handler -Provides-> route` | `route -RouteToHandler-> handler` |
+| `MethodDispatchProjector` | `IncludeMethodDispatch` | `Implements`、`Extends`、`MemberOf` | 抽象/父类方法到动态分派目标的 `MethodDispatchTo` |
 
 这些关系只存在于当前查询视图中，不会写回数据库。因此可以在不改变原始图的情况下支持路由反向查找和接口多实现查找。
 
@@ -117,8 +117,8 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 		return graphquery.QueryResult{Gaps: []graphquery.QueryGap{{Code: "context_reader_unavailable"}}}
 	}
 	policy := graphquery.Policy{
-		IncludeRoutes:  true,
-		IncludeDispatch: true,
+		IncludeRouteHandlers:  true,
+		IncludeMethodDispatch: true,
 		MaxDepth:       16,
 		ReturnMode:     graphquery.ReturnBestPairs,
 	}
@@ -133,9 +133,9 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 ```
 
 生产查询必须使用 `NewContextQueryEngine`。它要求底层实现
-`graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
+`graph_store.ContextQueryReader`，并在构造 route-handler/method-dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
 
-`ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
+`ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，MethodDispatchProjector 使用节点与快照端口。
 
 调用方不能省略标准投影器或注入自定义投影器。包内测试需要隔离投影行为时使用私有构造器。
 
@@ -147,7 +147,7 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 | --- | --- |
 | 默认 context-aware 查询 | `NewContextQueryEngine` |
 | 图视图 | `NewContextGraphView` |
-| 路由投影 | `NewContextRouteProjector` |
+| 路由投影 | `NewContextRouteHandlerProjector` |
 | 调用路径 | `NewCallPathTracer(NewContextGraphView(...))` |
 | 路径水合 | `NewPathHydrator` |
 | Seed 解析 | `NewSeedResolver` |
@@ -448,7 +448,7 @@ RenderText / RenderMarkdown / RenderJSON
 2. 只有表达式时提供 `ContextNodeID`、`FilePath` 和 `Line`，再启用模糊 Seed；
 3. 生产环境设置 `MaxDepth`、`MaxPaths`、`MaxFanout` 和 `MaxStates`；
 4. 处理结果前检查 `Truncated` 和 Seed 候选的 `Ambiguous`；
-5. 需要多实现或路由入口时分别启用 `IncludeDispatch`、`IncludeRoutes`；
+5. 需要多实现或路由入口时分别启用 `IncludeMethodDispatch`、`IncludeRouteHandlers`；
 6. 对外返回建议使用 `RawContext` 或 Seed 结果的 `Nodes`，避免后续 reader 状态变化导致节点信息缺失。
 
 ## 七、边界和限制
@@ -458,7 +458,7 @@ RenderText / RenderMarkdown / RenderJSON
 - `ReturnBestPairs` 和 `ReturnShortestPair` 会合并同一 source/sink 对的多条线路；需要保留分支时使用 `ReturnTopPaths`。
 - 模糊 Seed 可能产生多个候选或误匹配，应结合 import、调用上下文、包名、类型名和最低分数约束。
 - 源码展示依赖节点的文件路径和行号；没有位置信息时只能返回节点元信息。
-- 路由分发和接口分派是查询时关系，不代表数据库中存在对应的持久化 `EdgeRouteDispatches` 边。
+- 路由处理器和接口方法分派是查询时关系，不代表数据库中存在对应的持久化 `EdgeRouteToHandler` 边。
 
 ## 八、状态与证据来源过滤
 

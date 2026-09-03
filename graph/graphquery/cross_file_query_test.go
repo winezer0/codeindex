@@ -101,8 +101,8 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 		Starts:  []string{crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")},
 		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
 		Policy: Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo},
-			IncludeDispatch: true,
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			IncludeMethodDispatch: true,
 			MaxDepth:        5,
 		},
 	})
@@ -113,7 +113,7 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 		crossFileMethodID("shell-run", "ShellRunner", "internal/services/shell_runner.go"),
 		crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go"),
 	}, result.Paths[0].Nodes)
-	require.Equal(t, basetypes.EdgeDispatchesTo, result.Paths[0].Edges[1].Kind)
+	require.Equal(t, basetypes.EdgeMethodDispatchTo, result.Paths[0].Edges[1].Kind)
 	require.Empty(t, result.Paths[0].Edges[1].Vias)
 	require.Equal(t, "internal/handlers/handler.go", result.Paths[0].Edges[0].SourceFile)
 	require.Equal(t, "internal/services/shell_runner.go", result.Paths[0].Edges[2].SourceFile)

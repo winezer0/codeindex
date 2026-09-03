@@ -1,10 +1,13 @@
 package callfilter
+
 import "github.com/winezer0/parser/basetypes"
+
 // Match describes the rule that matched a low-value call.
 type Match struct {
 	RuleID string
 	Reason string
 }
+
 // Stats aggregates low-value call filtering results.
 type Stats struct {
 	FilteredCallsTotal        int
@@ -12,6 +15,7 @@ type Stats struct {
 	CleanupSkipped            int
 	FilteredCallsByRule       map[string]int
 }
+
 // Merge adds another filtering result to the receiver.
 func (s *Stats) Merge(other Stats) {
 	if s == nil {
@@ -30,6 +34,7 @@ func (s *Stats) Merge(other Stats) {
 		s.FilteredCallsByRule[ruleID] += count
 	}
 }
+
 // Clone returns an independent copy of the filtering statistics.
 func (s Stats) Clone() Stats {
 	copy := s
@@ -41,20 +46,31 @@ func (s Stats) Clone() Stats {
 	}
 	return copy
 }
+
 // Filter contains an immutable exact-match index of embedded call rules.
 type Filter struct {
 	index map[string]map[string]map[string]Match
 }
+
 // TargetTuple identifies the normalized target fields used for matching.
 type TargetTuple struct {
 	Language string
 	Package  string
 	Symbol   string
 }
+
+// CallHint supplies target fields when an unresolved edge lacks parser context.
+type CallHint struct {
+	Language string
+	Package  string
+	Symbol   string
+}
+
 // NewFilter constructs a filter from a validated exact-match index.
 func NewFilter(index map[string]map[string]map[string]Match) *Filter {
 	return &Filter{index: index}
 }
+
 // ParseTarget returns the structured target carried by an edge.
 func ParseTarget(edge *basetypes.Edge) (basetypes.ToNode, bool) {
 	if edge == nil {

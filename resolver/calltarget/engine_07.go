@@ -4,6 +4,7 @@ package calltarget
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
@@ -263,7 +264,7 @@ func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, 
 		candidates = append(candidates, strings.TrimSpace(typeName)+"."+strings.TrimSpace(symbol))
 	}
 	for _, candidate := range candidates {
-		if match, ok := filter.MatchBuiltin(edge, language, packageName, candidate); ok {
+		if match, ok := filter.MatchCall(edge, callfilter.CallHint{Language: language, Package: packageName, Symbol: candidate}); ok {
 			if ctx != nil {
 				key := basetypes.EdgeKeyOf(edge)
 				if _, exists := ctx.filteredKeys[key]; !exists {

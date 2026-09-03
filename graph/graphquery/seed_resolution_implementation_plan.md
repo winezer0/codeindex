@@ -16,7 +16,7 @@ SeedResolver
 SeedCandidate[]
     |
     v
-GraphView + query-time route/dispatch projections
+GraphView + query-time route/method dispatch projections
     |
     v
 QueryEngine

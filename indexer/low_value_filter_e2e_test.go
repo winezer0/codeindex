@@ -1,11 +1,13 @@
 package indexer
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 type lowValueFilterFixture struct {
 	name         string
 	path         string
@@ -16,6 +18,7 @@ type lowValueFilterFixture struct {
 	symbol       string
 	businessName string
 }
+
 // TestLowValueCallFilterRealLanguageFixtures verifies parser-to-resolver behavior for every embedded rule.
 func TestLowValueCallFilterRealLanguageFixtures(t *testing.T) {
 	if testing.Short() {
@@ -57,33 +60,33 @@ function main(): void { console.info("noise"); tsBusiness(); }
     static void javaBusiness() {}
     public static void main(String[] args) { System.out.println("noise"); javaBusiness(); }
 }
-		`, language: basetypes.LanguageJava, packageName: "std", symbol: "println", businessName: "javaBusiness",
+		`, language: basetypes.LanguageJava, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "javaBusiness",
 		},
 		{
 			name: "kotlin io", path: "Main.kt",
 			source: `fun kotlinBusiness() {}
 fun main() { println("noise"); kotlinBusiness() }
-		`, language: basetypes.LanguageKotlin, packageName: "std", symbol: "println", businessName: "kotlinBusiness",
+		`, language: basetypes.LanguageKotlin, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "kotlinBusiness",
 		},
 		{
 			name: "c stdio", path: "main.c",
 			source: `#include <stdio.h>
 void cBusiness() {}
 int main() { printf("noise"); cBusiness(); return 0; }
-`, language: basetypes.LanguageC, packageName: "std", symbol: "printf", businessName: "cBusiness",
+`, language: basetypes.LanguageC, packageName: basetypes.XStdlibPkgName, symbol: "printf", businessName: "cBusiness",
 		},
 		{
 			name: "cpp stdio", path: "main.cpp",
 			source: `#include <cstdio>
 void cppBusiness() {}
 int main() { printf("noise"); cppBusiness(); return 0; }
-`, language: basetypes.LanguageCpp, packageName: "std", symbol: "printf", businessName: "cppBusiness",
+`, language: basetypes.LanguageCpp, packageName: basetypes.XStdlibPkgName, symbol: "printf", businessName: "cppBusiness",
 		},
 		{
 			name: "csharp console", path: "Program.cs",
 			source: `using System;
 class Program { static void csBusiness() {} static void Main() { Console.WriteLine("noise"); csBusiness(); } }
-`, language: basetypes.LanguageCSharp, packageName: "std", symbol: "WriteLine", businessName: "csBusiness",
+`, language: basetypes.LanguageCSharp, packageName: basetypes.XStdlibPkgName, symbol: "WriteLine", businessName: "csBusiness",
 		},
 		{
 			name: "php output", path: "main.php",
@@ -96,7 +99,7 @@ function main() { var_dump("noise"); phpBusiness(); }
 			name: "rust println", path: "main.rs",
 			source: `fn rs_business() {}
 fn main() { println!("noise"); rs_business(); }
-`, language: basetypes.LanguageRust, packageName: "std", symbol: "println", businessName: "rs_business",
+`, language: basetypes.LanguageRust, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "rs_business",
 		},
 	}
 	for _, fixture := range fixtures {

@@ -14,8 +14,8 @@ type CallPathPolicy struct {
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedLayers            []basetypes.RelationLayer
-	IncludeRoutes            bool
-	IncludeDispatch          bool
+	IncludeRouteHandlers            bool
+	IncludeMethodDispatch          bool
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
 	IncludeEvidenceEdges     bool
@@ -222,8 +222,8 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
 	}
 	if policy.Profile == basetypes.FlowCall {
-		policy.IncludeRoutes = true
-		policy.IncludeDispatch = true
+		policy.IncludeRouteHandlers = true
+		policy.IncludeMethodDispatch = true
 	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 8
@@ -342,8 +342,8 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if edge.Kind == basetypes.EdgeCalls {
 		return true
 	}
-	return (policy.IncludeRoutes && edge.Kind == basetypes.EdgeRouteDispatches) ||
-		(policy.IncludeDispatch && edge.Kind == basetypes.EdgeDispatchesTo)
+	return (policy.IncludeRouteHandlers && edge.Kind == basetypes.EdgeRouteToHandler) ||
+		(policy.IncludeMethodDispatch && edge.Kind == basetypes.EdgeMethodDispatchTo)
 }
 func candidateCarrierAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if !callCandidateExpansionEnabled(policy) || !basetypes.IsUnresolvedTarget(edge.To) || len(CandidateNodeIDsFromEdge(edge)) == 0 {
@@ -356,8 +356,8 @@ func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, 
 	if !ConfidenceAllows(edge, policy.Confidence) {
 		code = "low_confidence_filtered"
 	}
-	if code == "filtered_edge" && isDispatchEvidence(edge.Kind) {
-		code, reason = "dynamic_dispatch_boundary", dispatchReason(edge.Kind)
+	if code == "filtered_edge" && isDynamicDispatchEvidence(edge.Kind) {
+		code, reason = "dynamic_dispatch_boundary", dynamicDispatchReason(edge.Kind)
 	}
 	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), Confidence: callPathEdgeConfidence(edge)}
 }
@@ -368,12 +368,12 @@ func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, r
 	}
 	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), CandidateEvidence: candidateEvidence(edge), BoundaryEdge: edge, Confidence: confidence}
 }
-func isDispatchEvidence(kind basetypes.EdgeKind) bool {
-	return kind == basetypes.EdgeReferences || kind == basetypes.EdgeMatches || kind == basetypes.EdgeDispatchesTo || kind == basetypes.EdgeImplements
+func isDynamicDispatchEvidence(kind basetypes.EdgeKind) bool {
+	return kind == basetypes.EdgeReferences || kind == basetypes.EdgeMatches || kind == basetypes.EdgeMethodDispatchTo || kind == basetypes.EdgeImplements
 }
-func dispatchReason(kind basetypes.EdgeKind) string {
+func dynamicDispatchReason(kind basetypes.EdgeKind) string {
 	switch kind {
-	case basetypes.EdgeDispatchesTo, basetypes.EdgeImplements:
+	case basetypes.EdgeMethodDispatchTo, basetypes.EdgeImplements:
 		return "filtered_dispatch_edge"
 	case basetypes.EdgeMatches:
 		return "contract_candidate"

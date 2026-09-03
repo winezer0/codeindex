@@ -240,7 +240,7 @@
 | 方法调用解析 | N | 将 unresolved::*.Method 解析为方法节点 |
 | 函数调用解析 | N | 将 unresolved::FuncName 解析为函数节点 |
 | 接口实现推断 | N | 新增 EdgeImplements 边 |
-| 方法分发投影 | N | 查询期 `EdgeDispatchesTo` 关系 |
+| 方法分发投影 | N | 查询期 `EdgeMethodDispatchTo` 关系 |
 | 跨包守卫还原 | N | 还原弱跨包调用 |
 | Go 方法接收者重绑定 | N | 修复跨文件方法接收者 |
 | 内建函数归属 | N | 将 Go 内建绑定到 builtin::go::* |
@@ -418,7 +418,7 @@
 │    └─ rewriteReturnsTo()— 返回值归属重写               │
 │                                                        │
 │  InferImplements():    — 接口实现推断 (新增边)          │
-│  DispatchIndex:        — 查询期方法分发投影             │
+│  MethodDispatchIndex:        — 查询期方法分发投影             │
 │  resolveTypeScriptAliases(): — TS 别名解析 (当前空壳)   │
 └──────────────────────┬───────────────────────────────┘
                        │

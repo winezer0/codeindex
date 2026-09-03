@@ -1,4 +1,4 @@
-﻿- 2026-08-24: Origin calibration now reports `score_gap=precision-OriginScore` and `absolute_calibration_error=abs(score_gap)`; the signed `calibration_error` field remains a derived alias for report compatibility. Real-project labels require repository, commit, source location, and exact targets, and `cmd/origin-calibration --observed` evaluates normalized edges from an index run without changing OriginScore.
+- 2026-08-24: Origin calibration now reports `score_gap=precision-OriginScore` and `absolute_calibration_error=abs(score_gap)`; the signed `calibration_error` field remains a derived alias for report compatibility. Real-project labels require repository, commit, source location, and exact targets, and `cmd/origin-calibration --observed` evaluates normalized edges from an index run without changing OriginScore.
 - 2026-09-01: Unified topic contracts with the generic contract graph. Parser pub/sub facts are converted per `EdgeEmits`/`EdgeListensOn` occurrence into provider/consumer `KindContract` instances, linked through `EdgeProvides`, `EdgeConsumes`, and resolver-owned `EdgeMatches`. Topic-specific contract edges and `KindTopic` were removed. `FlowEvent` projects generic contract edges only when `MetaType=topic`, reverses `EdgeMatches` for publisher-to-subscriber traversal, and excludes HTTP contracts. Topic matching ignores API method names, supports normalized transport aliases and simple broker wildcards, and restricts unknown transports to the same non-empty project. Parser and resolver analysis revisions were incremented, so existing indexes require rebuild.
 - 2026-09-01: Added query-only `RelationLayer` and `AllowedLayers` to separate fact edges from contract-binding edges while retaining `RelationFamily` for domain grouping. Relation contexts now expose both `Family` and `Layer`; persisted edge kinds and existing family selectors remain compatible.
 - 2026-08-31: Removed unused churn, coverage, release, and blame enrichment sidecars and their public storage contracts. Database schema version 2 no longer creates or requires these tables; existing databases must be rebuilt to apply the removal.
@@ -28,8 +28,8 @@
 ## 2026-08-26 Dynamic dispatch candidate evidence
 
 - Added the `DynamicDispatchResolver` interface and wired `resolve_dynamic_dispatch` after cross-repository resolution. The compatibility entry point `ResolveSpeculativeDispatch` remains, while its implementation annotates the original unresolved call edge only.
-- Dynamic candidates are bounded, de-duplicated, and filtered by callable kind, language, package, scope, receiver evidence, and arity. Candidate IDs/evidence are persisted as metadata; no speculative `EdgeDispatchesTo` or retargeted `EdgeCalls` is written.
-- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from the internal interface/implementation dispatch projection and creates only transient potential branches.
+- Dynamic candidates are bounded, de-duplicated, and filtered by callable kind, language, package, scope, receiver evidence, and arity. Candidate IDs/evidence are persisted as metadata; no speculative `EdgeMethodDispatchTo` or retargeted `EdgeCalls` is written.
+- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from the internal interface/implementation method dispatch projection and creates only transient potential branches.
 
 ## 2026-08-25 Node canonicalization and unresolved-target boundary
 
@@ -837,12 +837,12 @@
 ## 2026-08-11 separser route handler binding plan
 
 - Added `separser/route_binding_implementation_plan.md` for the route binding redesign.
-- The plan keeps regex extraction AST-independent, stores handler candidates separately, resolves local and global symbols in later stages, and derives `RouteDispatches` only from confirmed `Provides` relations.
+- The plan keeps regex extraction AST-independent, stores handler candidates separately, resolves local and global symbols in later stages, and derives `RouteToHandler` only from confirmed `Provides` relations.
 - Unresolved handlers retain route contracts but must not fall back to the router registration function, preventing incorrect route-to-registration edges.
 - The plan includes multi-handler handling, confidence levels, same-handler scan paths, unit tests, and real SQLite validation before broad framework rollout.
-- Revised the plan to use canonical `UNRS` as the temporary `RouteDispatches` target. The existing resolver can rewrite unresolved `Edge.To` endpoints, but does not resolve `Edge.From`; therefore unresolved `Provides` edges must not use an UNRS source. After successful resolution, the real handler `Provides` edge is materialized and route dispatch relations are deduplicated or re-derived.
+- Revised the plan to use canonical `UNRS` as the temporary `RouteToHandler` target. The existing resolver can rewrite unresolved `Edge.To` endpoints, but does not resolve `Edge.From`; therefore unresolved `Provides` edges must not use an UNRS source. After successful resolution, the real handler `Provides` edge is materialized and route-handler relations are deduplicated or re-derived.
 - Clarified that parser-supported frameworks such as Gin remain parser-first. `separser` HTTP regex extraction is a fallback and enrichment source; both inputs are merged by Contract ID before handler binding.
-- Implemented the first route binding stages: Gin route events now carry generic handler candidates, separser no longer falls back to the registration function when a Gin handler is unresolved, parser and regex provider facts merge by route location, and unresolved providers emit canonical `RouteDispatches` targets built with `ToNode`.
+- Implemented the first route binding stages: Gin route events now carry generic handler candidates, separser no longer falls back to the registration function when a Gin handler is unresolved, parser and regex provider facts merge by route location, and unresolved providers emit canonical `RouteToHandler` targets built with `ToNode`.
 - The resolver now rewrites unresolved route-dispatch targets through the existing `Edge.To` resolution path and the contract resolver materializes the corresponding real handler `Provides` edge after resolution. This avoids attempting to resolve an unresolved `Edge.From`.
 
 ## 2026-08-11 Cross-language route binding rollout
@@ -855,7 +855,7 @@
 ## 2026-08-11 Route binding correctness fixes
 
 - Parser event symbols now prioritize explicit `EdgeProvides`; route events without a handler candidate no longer fall back to `EdgeEmits` registration functions.
-- Multiple route handler candidates remain unresolved until resolver time, allowing one contract to materialize multiple `RouteDispatches`/`Provides` relations instead of silently selecting the first candidate.
+- Multiple route handler candidates remain unresolved until resolver time, allowing one contract to materialize multiple `RouteToHandler`/`Provides` relations instead of silently selecting the first candidate.
 - Route contract merging now unions handler metadata and merges same-file provider observations across line offsets. Conflicting provider symbols are cleared when handler candidates are available so resolver rebinding remains authoritative.
 - Qualified handler matching now requires an exact qualified/type match or a unique short-name match. Unresolved route targets preserve the inferred contract language.
 - Added tests for provider precedence, Ktor handlerless routes, multi-handler dispatch, qualified-name ambiguity, Laravel resource handlers, and the complete UNRS-to-resolved-provider flow.
@@ -863,22 +863,22 @@
 ## 2026-08-12 Graph edge reduction design
 
 - Added `graph_edge_reduction_plan.md` to classify canonical fact edges, resolver-derived edges, and query-time projection edges.
-- The design treats `EdgeExtends` and `EdgeImplements` as authoritative type relations; method dispatch uses a query-time `DispatchIndex`.
-- Route dispatch, capability, field-access, reverse-test, and cross-repository projection edges are candidates for query-time indexes, but their consumers must be migrated before their writers or constants are removed.
+- The design treats `EdgeExtends` and `EdgeImplements` as authoritative type relations; method dispatch uses a query-time `MethodDispatchIndex`.
+- Route-handler, capability, field-access, reverse-test, and cross-repository projection edges are candidates for query-time indexes, but their consumers must be migrated before their writers or constants are removed.
 - `EdgeValueFlow`, `EdgeArgOf`, and `EdgeReturnsTo` remain canonical because they carry source-to-sink propagation evidence and cannot be reconstructed safely from `EdgeCalls` alone.
 
 ## 2026-08-12: codeindex graphquery query engine
 
 - Reused the existing context graph read ports instead of extending the storage interface.
 - Added `graph/graphquery` as a read-only query layer with `GraphView` and `QueryEngine`.
-- Route dispatch is projected at query time from `EdgeProvides` into `EdgeRouteDispatches`; no derived edge is persisted.
+- Route-handler is projected at query time from `EdgeProvides` into `EdgeRouteToHandler`; no derived edge is persisted.
 - Interface and inheritance dispatch is projected at query time from `EdgeImplements`, `EdgeExtends`, and `EdgeMemberOf` relations.
 - Added bounded forward, reverse, and bidirectional traversal. Reverse paths are normalized back to source-to-sink order.
 - Added route, reverse-sink, bidirectional, and interface-dispatch tests using `graph_memory`.
-- Derived relation projections remain opt-in through `Policy.IncludeRoutes` and `Policy.IncludeDispatch` to avoid changing existing raw graph traversal semantics.
+- Derived relation projections remain opt-in through `Policy.IncludeRouteHandlers` and `Policy.IncludeMethodDispatch` to avoid changing existing raw graph traversal semantics.
 - For the same source/sink pair, bidirectional queries retain one deterministic best path: shortest edge count first, lowest-edge confidence second, and node ID order as the final tie-breaker. Distinct endpoints remain independently reportable.
 - Added an integration test proving `semantic/goanalysis` can enrich the existing cross-file fixture without gopls or SCIP, and `graphquery` can traverse `RunWithInterface -> Runner.Run -> ShellRunner.Run -> os/exec.Command`.
-- Dispatch projection now falls back from type-node IDs to type names and method `TypeName`, because parser and semantic enrichment can produce equivalent type nodes with different source-position IDs.
+- Method dispatch projection now falls back from type-node IDs to type names and method `TypeName`, because parser and semantic enrichment can produce equivalent type nodes with different source-position IDs.
 - Query traversal now keeps one deterministic best path per source/target pair, while multiple endpoint pairs remain independently searchable. Persisted and projected edges with the same logical endpoints and kind are deduplicated.
 - Dispatch name fallback is scoped by language, repository, workspace, project, and package metadata before the final same-name fallback, reducing cross-package false positives.
 - Added `Policy.ReturnMode`: `best_pairs` preserves one best path per endpoint pair, `shortest_pair` preserves one shortest path per endpoint pair, and `top_paths` enumerates multiple simple paths for forward, reverse, and source/sink queries. `MaxPaths`, `MaxDepth`, `MaxFanout`, and `MaxStates` bound the expanded search.
@@ -1065,7 +1065,7 @@
   verified at both the raw path and hydrated chain API boundaries.
 - Added a SQLite interface-dispatch test covering a caller file, interface
   method file, concrete implementation file, and sink file. The projected
-  dispatch projection is classified exclusively by `EdgeDispatchesTo`; it remains query-time only and no longer duplicates that state in Via.
+  method dispatch projection is classified exclusively by `EdgeMethodDispatchTo`; it remains query-time only and no longer duplicates that state in Via.
 - Added indexer end-to-end tests over the existing Go and Java cross-file
   fixtures. They index source files first, then use graphquery to assert real
   multi-file paths and edge source-file provenance. Java has two valid equal
@@ -1125,14 +1125,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `ContextQueryReader` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
 - 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine`、同步 Reader 及无错误投影包装器已删除。
 - `NewDefaultContextQueryEngineWithContext` 将投影构造纳入请求生命周期；`QueryRelations` 和 mgsast codeindexquery 已切换到该入口，避免大图投影构造脱离超时控制。
-- `ContextQueryReader` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 context reader 租约管理，未引入可能导致索引陈旧的全局缓存。
+- `ContextQueryReader` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；MethodDispatchProjector 的复用仍由 composition root 按 context reader 租约管理，未引入可能导致索引陈旧的全局缓存。
 
 ## 2026-08-17 call-path contract completion
 
 - Replaced the legacy call-path tracer constructor with an explicit `GraphView`
   tracer and a default route/dispatch composition root. `TraceCallPath` now
   uses the same query-time projection boundary as graphquery.
-- Call-path policy now supports allowed edge kinds, route/dispatch projection,
+- Call-path policy now supports allowed edge kinds, route/method dispatch projection,
   minimum resolution tier, and optional evidence edges. References and matches
   remain Gap evidence rather than traversal hops.
 - Gap results preserve breakpoint/target IDs, dispatch reasons, candidate IDs,
@@ -1145,7 +1145,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-17 call-path acceptance closure
 
 - Scan-budget gaps now carry the current bidirectional frontier lower bound.
-- Dispatch projection is always enabled for call-path queries and is no longer
+- Method dispatch projection is always enabled for call-path queries and is no longer
   configurable at the MCP boundary.
 - Added the complete call-path Gap matrix, route projection coverage, default
   dispatch tests, memory/SQLite result parity, and unidirectional/bidirectional
@@ -1368,7 +1368,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - Added `analysiscontract.Revision` as the single cache identity for graph analysis. It combines graph `ProjectionRevision` with parser contract, extractor, import semantics, resolver rule, standard-library catalog, and external API catalog revisions.
 - Moved the persisted index contract snapshot and stale check to the same version source. This removes duplicated indexer-only version constants while preserving the current snapshot field names and rejecting stale contracts rather than migrating them.
-- `tools/query.Service` and `graphquery.DispatchProjector` now compare the complete revision before reusing a query/projection engine. `DispatchProjector.Revision()` remains only a projection diagnostic accessor; it is not the cache decision.
+- `tools/query.Service` and `graphquery.MethodDispatchProjector` now compare the complete revision before reusing a query/projection engine. `MethodDispatchProjector.Revision()` remains only a projection diagnostic accessor; it is not the cache decision.
 - mgsast's CodeIndex adapter creates a query session per context read session and does not retain a cross-session projection cache. No redundant mgsast cache layer was added; the adapter inherits codeindex's unified revision boundary.
 - Added unit coverage for revision input sensitivity and contract snapshot round trips. The focused codeindex test run passed except for the pre-existing JavaScript/TypeScript SCIP fixture failures in indexer tests.
 
@@ -1561,3 +1561,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - GraphQuery 的关系上下文仅保留一个 `RelationDescriptor`，分类统一由 parser 的 `DescribeRelation` 提供。
 - family 与 layer 过滤均读取同一关系目录；调用路径不再依赖独立的 EdgeKind family/layer 映射函数。
 - 本次为开发阶段 breaking change，不保留旧分类字段或兼容别名。
+
+## 2026-09-03: Parser-owned standard-library matching
+
+- Call filtering now consumes the parser's canonical `_x_stdlib_` namespace for parser-owned standard-library calls; `_x_builtin_` is no longer treated as a standard-library alias.
+- Multi-language indexer fixtures assert the exact namespace marker instead of accepting multiple internal markers.
+- A narrowly scoped fallback handles parser-owned standard-library callables that still arrive as `_x_builtin_`; it consults the shared `langmeta` classification and never aliases language-intrinsic functions.
+- `Filter.MatchCall` is now the single filtering entry point; unresolved builtin-resolution paths provide a `CallHint` instead of using a second filtering API.

@@ -57,11 +57,11 @@ func FlowDirOf(profile FlowProfile, kind EdgeKind) FlowDir
 查询时派生关系使用统一的 `EdgeKind` 常量：
 
 ```text
-EdgeDispatchesTo
-EdgeRouteDispatches
+EdgeMethodDispatchTo
+EdgeRouteToHandler
 ```
 
-其中 `EdgeDispatchesTo` 和 `EdgeRouteDispatches` 是查询投影关系，不写回 SQLite。
+其中 `EdgeMethodDispatchTo` 和 `EdgeRouteToHandler` 是查询投影关系，不写回 SQLite。
 
 同时提供：
 
@@ -82,8 +82,8 @@ calls
 instantiates
 spawns
 framework_entry
-route_dispatches
-dispatches_to
+route_to_handler
+method_dispatch_to
 ```
 
 进程执行审计直接使用基础 `calls` 边；跨仓库调用使用基础边的 `CrossRepo` 字段过滤，不保存独立能力边或 `cross_repo_*` 边。
@@ -143,7 +143,7 @@ consumes_topic
 
 ## 5. 查询投影
 
-### 5.1 DispatchIndex
+### 5.1 MethodDispatchIndex
 
 由以下基础边和节点信息生成派发索引：
 
@@ -160,7 +160,7 @@ Confidence
 查询时生成：
 
 ```text
-interface method -> dispatches_to -> concrete method
+interface method -> method_dispatch_to -> concrete method
 ```
 
 不生成伪造的 `calls` 边。
@@ -176,7 +176,7 @@ handler -> provides -> route
 查询投影：
 
 ```text
-route -> route_dispatches -> handler
+route -> route_to_handler -> handler
 ```
 
 仅对已确认的 HTTP、gRPC、GraphQL、WebSocket、Thrift 等可分发合约投影。
@@ -206,8 +206,8 @@ calls
 instantiates
 spawns
 framework_entry
-dispatches_to
-route_dispatches
+method_dispatch_to
+route_to_handler
 ```
 
 进程执行能力由 `calls + CapabilityIndex` 返回；跨仓库调用由 `calls.CrossRepo` 过滤，不使用独立边类型。
@@ -278,7 +278,7 @@ Data Flow 通过独立选项查询。
 
 ```json
 {
-  "kind": "dispatches_to",
+  "kind": "method_dispatch_to",
   "from": "interfaceMethod",
   "to": "implMethod",
   "via": "dispatch-index"
@@ -314,9 +314,9 @@ Data Flow 通过独立选项查询。
 
 - `calls` 正向查询；
 - `instantiates` 正向查询；
-- `implements` 生成 `dispatches_to`；
+- `implements` 生成 `method_dispatch_to`；
 - `extends` 和方法签名派发；
-- `provides` 生成 `route_dispatches`；
+- `provides` 生成 `route_to_handler`；
 - route -> handler -> calls -> sink 混合路径；
 - interface -> implementation -> sink 混合路径；
 - 原始边缺失时不生成错误投影；
@@ -339,7 +339,7 @@ Data Flow 通过独立选项查询。
 
 1. 在 `parser/basetypes` 增加 `FlowDir`、`FlowProfile`、查询投影边常量和投影边判定。
 2. 扩展 `graphquery` Profile、显式边优先级和投影预算。
-3. 在 codeindex 建立带 Snapshot Revision 的 DispatchIndex 和 RouteIndex 查询投影。
+3. 在 codeindex 建立带 Snapshot Revision 的 MethodDispatchIndex 和 RouteIndex 查询投影。
 4. 影子对比旧派生边查询与新投影查询。
 5. 通过现有 graphprov 适配层接入 mgsast。
 6. 更新 WebUI 三个调用流页面。
@@ -351,14 +351,14 @@ Data Flow 通过独立选项查询。
 已完成以下迁移：
 
 - `FlowDir`、`FlowProfile` 和查询投影边常量统一位于 `parser/basetypes`；
-- parser 和 contract synthesis 不再生成 `RouteDispatches`，只保留 `handler -> Provides -> route`；
-- resolver 和 LSP enrichment 不再生成 `Overrides`，由 `DispatchIndex` 查询期生成 `DispatchesTo`；
+- parser 和 contract synthesis 不再生成 `RouteToHandler`，只保留 `handler -> Provides -> route`；
+- resolver 和 LSP enrichment 不再生成 `Overrides`，由 `MethodDispatchIndex` 查询期生成 `MethodDispatchTo`；
 - `AccessesField`、`ExecutesProcess`、`CoveredBy`、`CrossRepo*` 由权威边查询期投影；
 - codeindex 内存与 SQLite 写入口拒绝投影边，旧数据库中的投影边仍兼容读取并与新投影按语义去重；
-- DispatchIndex 绑定 projection revision，会话内只构建一次，并记录构建输入数量；
+- MethodDispatchIndex 绑定 projection revision，会话内只构建一次，并记录构建输入数量；
 - CallFlow、DataFlow、EventFlow、ContractFlow 已实现方向归一化；
 - Chain、Neighborhood、Relation 和 WebUI 调用流统一使用 Profile，调用流页面不再静默降级；
 - 规则扫描、入口点解析和候选发现已迁移到权威边或标准查询接口。
 
 旧派生边常量暂时保留，仅用于旧 SQLite 读取、JSON 兼容和显式关系展示，不允许新写入。
-> RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.

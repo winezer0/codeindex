@@ -58,7 +58,7 @@ EdgeReturnsTo
 | 边 | 当前来源 | 处理方案 | 优先级 |
 |---|---|---|---|
 | `EdgeAccessesField` | `EdgeReads` + `EdgeWrites` | 查询时合并读写关系 | P0 |
-| `EdgeRouteDispatches` | 路由型 `EdgeProvides` 的反向投影 | 默认不落盘，查询时生成 route → handler 结果 | P1 |
+| `EdgeRouteToHandler` | 路由型 `EdgeProvides` 的反向投影 | 默认不落盘，查询时生成 route → handler 结果 | P1 |
 | `EdgeCoveredBy` | `EdgeTests` 的反向关系 | 使用反向索引查询 | P1 |
 | `EdgeTests` | 测试识别 + `EdgeCalls` 的启发式关系 | 可选缓存；非安全调用图基础边 | P1 |
 | 未落地的离线分析关系 | 无生产生成器，已从当前边协议移除 | 未来由独立分析模块重新设计 | P2 |
@@ -84,7 +84,7 @@ InterfaceType.Run
 推导出临时结果：
 
 ```text
-ShellRunner.Run ──DispatchesTo──> Runner.Run
+ShellRunner.Run ──MethodDispatchTo──> Runner.Run
 ```
 
 不要生成伪造的 `EdgeCalls`。真实源码没有调用时，仍然不能把接口分发候选标记为普通调用。
@@ -100,7 +100,7 @@ handler ──Provides──> http::GET::/users
 查询输出可以投影为：
 
 ```text
-http::GET::/users ──RouteDispatches──> handler
+http::GET::/users ──RouteToHandler──> handler
 ```
 
 路由投影必须满足：
@@ -131,7 +131,7 @@ handler ──Calls──> os/exec.Command
 ### 4.1 类型分发索引
 
 ```text
-DispatchIndex[interface/type method key] -> concrete method candidates
+MethodDispatchIndex[interface/type method key] -> concrete method candidates
 ```
 
 索引输入：
@@ -156,7 +156,7 @@ RouteIndex[route contract] -> provider handlers
 HandlerIndex[handler] -> provided routes
 ```
 
-它取代持久化的双向 `Provides`/`RouteDispatches` 复制关系。
+它取代持久化的双向 `Provides`/`RouteToHandler` 复制关系。
 
 ### 4.3 通用反向索引
 
@@ -183,7 +183,7 @@ SQLite 存储层应支持按：
 
 ```text
 ResolveDispatchCandidates
-ProjectRouteDispatches
+ProjectRouteToHandler
 QueryFieldAccesses
 QueryProcessCapabilities
 QueryTestCoverage
@@ -197,7 +197,7 @@ QueryTestCoverage
 
 1. `EdgeAccessesField`；
 2. 专用跨仓边；
-4. `EdgeRouteDispatches`。
+4. `EdgeRouteToHandler`。
 
 每一步都必须先保证对应查询仍能得到相同语义结果，再删除生成逻辑。
 
@@ -241,7 +241,7 @@ QueryTestCoverage
 route → handler → calls → value_flow/arg_of/returns_to → sink
 ```
 
-不能仅因为 `route_dispatches` 投影边不存在，就判定链路不可达；进程执行语义直接使用 `EdgeCalls`。
+不能仅因为 `route_to_handler` 投影边不存在，就判定链路不可达；进程执行语义直接使用 `EdgeCalls`。
 
 ## 8. 最终目标
 
@@ -258,7 +258,7 @@ child ──Extends──> parent
 派生关系由查询引擎根据场景生成：
 
 ```text
-route ──RouteDispatches──> handler
+route ──RouteToHandler──> handler
 interface method ──Dispatches──> concrete method
 function ──AccessesField──> field
 function ──Calls──> process API
@@ -268,7 +268,7 @@ function ──Calls──> process API
 
 ## 9. 当前实施状态
 
-P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteDispatches` 和 `CoveredBy` 均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
+P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteToHandler` 和 `CoveredBy` 均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
 
 `EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的 `CrossRepo` 字段，不再维护专用跨仓边。契约桥接节点及其关系已移除。未落地的离线分析关系没有生产生成器，已从当前边协议移除；未来如需支持，应由独立分析模块重新定义生成和持久化边界。
-> RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.

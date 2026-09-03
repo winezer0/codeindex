@@ -4,7 +4,7 @@
 
 ## 一、背景
 
-当前图模型已经通过 `basetypes.IsProjectionEdge(edge.Kind)` 统一识别查询期投影边，并在持久化边界拒绝 `EdgeDispatchesTo`、`EdgeRouteDispatches` 等投影 Kind。
+当前图模型已经通过 `basetypes.IsProjectionEdge(edge.Kind)` 统一识别查询期投影边，并在持久化边界拒绝 `EdgeMethodDispatchTo`、`EdgeRouteToHandler` 等投影 Kind。
 
 但现有实现仍使用 `ViaQueryDispatch` 重复标记投影身份，并在 SQLite Via 冲突策略中识别 `query-dispatch` 和 `reverse_entrypoint:*`。mgsast 还把反向入口遍历写入 `GraphEdge.Via`，并让 Via 参与路径指纹。这使 Via 同时承担生成机制、投影分类、遍历方向和路径身份等多种职责。
 
@@ -29,7 +29,7 @@
 ### 3.1 投影统一按 Kind 分类
 
 1. 删除 `ViaQueryDispatch`。
-2. `DispatchProjector` 只生成 `EdgeDispatchesTo` 和 `MetaDerivedFrom`，不再写 Via。
+2. `MethodDispatchProjector` 只生成 `EdgeMethodDispatchTo` 和 `MetaDerivedFrom`，不再写 Via。
 3. 查询统计、投影去重和持久化校验统一调用 `IsProjectionEdge`。
 4. 测试不再通过普通 `EdgeCalls + ViaQueryDispatch` 模拟投影边。
 

@@ -172,7 +172,7 @@ func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[stri
 }
 func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
 	viewPolicy := Policy{
-		Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch,
+		Profile: policy.Profile, IncludeRouteHandlers: policy.IncludeRouteHandlers, IncludeMethodDispatch: policy.IncludeMethodDispatch,
 		IncludeDynamicCandidates: policy.IncludeDynamicCandidates, AllowedLayers: policy.AllowedLayers, Confidence: policy.Confidence,
 		MaxCandidateBranches: policy.MaxCandidateBranches,
 	}

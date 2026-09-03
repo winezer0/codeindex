@@ -21,16 +21,16 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	without := mustQueryEngine(t, graph)
 	result, err := without.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 3, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}},
+		Policy: Policy{MaxDepth: 3, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}},
 	})
 	if err != nil || len(result.Paths) != 0 {
 		t.Fatalf("route-disabled result = %+v, error = %v", result, err)
 	}
 	result, err = without.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 3, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, IncludeRoutes: true},
+		Policy: Policy{MaxDepth: 3, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}, IncludeRouteHandlers: true},
 	})
-	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteDispatches {
+	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteToHandler {
 		t.Fatalf("route-enabled result = %+v, error = %v", result, err)
 	}
 }
@@ -47,7 +47,7 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 			Starts: []string{"route"}, Targets: []string{"handler"},
 			Policy: Policy{Profile: basetypes.FlowCall, MaxDepth: 1},
 		})
-		if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteDispatches {
+		if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteToHandler {
 			t.Fatalf("route kind %s result = %+v, error = %v", route.Kind, result, err)
 		}
 	}
@@ -60,7 +60,7 @@ func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTInferred},
 	}
 	projected := projectRouteEdges(edges, "route")
-	if len(projected) != 1 || projected[0].Kind != basetypes.EdgeRouteDispatches {
+	if len(projected) != 1 || projected[0].Kind != basetypes.EdgeRouteToHandler {
 		t.Fatalf("projected edges = %#v", projected)
 	}
 }
@@ -132,8 +132,8 @@ func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, edge := range allEdges {
-		if edge.Kind == basetypes.EdgeRouteDispatches {
-			t.Fatalf("query persisted route dispatch edge: %#v", edge)
+		if edge.Kind == basetypes.EdgeRouteToHandler {
+			t.Fatalf("query persisted route-handler edge: %#v", edge)
 		}
 	}
 }
@@ -152,9 +152,9 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	engine := mustQueryEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"iface-method"}, Targets: []string{"impl-method"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 2, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeDispatchesTo}, IncludeDispatch: true},
+		Policy: Policy{MaxDepth: 2, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeMethodDispatchTo}, IncludeMethodDispatch: true},
 	})
-	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeDispatchesTo {
+	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeMethodDispatchTo {
 		t.Fatalf("dispatch result = %+v, error = %v", result, err)
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
@@ -191,7 +191,7 @@ func TestCallFlowProfileEnablesDispatchProjection(t *testing.T) {
 		Starts: []string{"iface-method"}, Targets: []string{"impl-method"},
 		Policy: Policy{Profile: basetypes.FlowCall, MaxDepth: 1},
 	})
-	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeDispatchesTo {
+	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeMethodDispatchTo {
 		t.Fatalf("call-flow result = %+v, error = %v", result, err)
 	}
 }
@@ -330,14 +330,14 @@ func TestEventProfileProjectsTopicContractsWithoutHTTPLeakage(t *testing.T) {
 		}
 	}
 }
-func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
+func TestMethodDispatchIndexBindsProjectionRevision(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "method", Kind: basetypes.KindMethod})
 	want, err := graph.ProjectionRevisionContext(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	projector, err := newContextDispatchProjector(context.Background(), graph)
+	projector, err := newContextMethodDispatchProjector(context.Background(), graph)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,8 +349,8 @@ func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 	}
 }
 func TestDispatchProjectionLeavesFanoutToTraversal(t *testing.T) {
-	projector := &DispatchProjector{forward: map[string][]string{"iface": {"impl-a", "impl-b"}}}
-	edges, err := projector.OutgoingContext(context.Background(), "iface", Policy{IncludeDispatch: true, MaxFanout: 1})
+	projector := &MethodDispatchProjector{forward: map[string][]string{"iface": {"impl-a", "impl-b"}}}
+	edges, err := projector.OutgoingContext(context.Background(), "iface", Policy{IncludeMethodDispatch: true, MaxFanout: 1})
 	if err != nil || len(edges) != 2 {
 		t.Fatalf("edges = %+v, error = %v", edges, err)
 	}

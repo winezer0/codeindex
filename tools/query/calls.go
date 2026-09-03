@@ -283,7 +283,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		return toolscontract.CallPathResult{}, err
 	}
 	policy := graphquery.CallPathPolicy{
-		AllowedKinds: req.EdgeKinds, IncludeRoutes: true, IncludeDispatch: true,
+		AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
 		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,

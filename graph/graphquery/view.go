@@ -289,7 +289,7 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 	return result, nil
 }
 func projectionsEnabled(policy Policy) bool {
-	if policy.IncludeRoutes || policy.IncludeDispatch || policy.Profile != "" {
+	if policy.IncludeRouteHandlers || policy.IncludeMethodDispatch || policy.Profile != "" {
 		return true
 	}
 	for _, kind := range policy.AllowedKinds {

@@ -8,17 +8,17 @@
 
 ```text
 handler ──Provides────> http::GET::/users/{p1}
-http::GET::/users/{p1} ──RouteDispatches──> handler
+http::GET::/users/{p1} ──RouteToHandler──> handler
 ```
 
-正则提取器只提取路由事实和 handler 候选，不直接生成 `RouteDispatches`。`RouteDispatches` 继续由 `Provides` 统一派生。
+正则提取器只提取路由事实和 handler 候选，不直接生成 `RouteToHandler`。`RouteToHandler` 继续由 `Provides` 统一派生。
 
 ## 2. 当前问题
 
 `codescan/http.go` 当前优先使用当前文件中能够匹配的函数节点；匹配失败时，路由 Contract 可能使用注册函数作为 `SymbolID`。这会生成错误关系：
 
 ```text
-route ──RouteDispatches──> InitRouter
+route ──RouteToHandler──> InitRouter
 ```
 
 对于跨文件函数、包限定函数、方法 handler、变量 handler 和闭包，当前文件级提取无法可靠完成绑定。
@@ -28,9 +28,9 @@ route ──RouteDispatches──> InitRouter
 1. 正则提取保持无 AST 依赖。
 2. `separser` 只负责当前文件事实提取，不承担完整跨文件解析。
 3. 当前文件节点优先，随后使用全局符号索引补充绑定。
-4. 无法确认真实 handler 时，保留路由 Contract，但不伪造 `Provides` 或 `RouteDispatches`。
+4. 无法确认真实 handler 时，保留路由 Contract，但不伪造 `Provides` 或 `RouteToHandler`。
 5. 注册函数只保留 `Emits`、`Reads` 等注册证据，不能作为路由 Provider。
-6. 统一使用 `basetypes.EdgeProvides` 和 `basetypes.EdgeRouteDispatches`。
+6. 统一使用 `basetypes.EdgeProvides` 和 `basetypes.EdgeRouteToHandler`。
 
 ## 4. 数据模型
 
@@ -97,13 +97,13 @@ type RouteBinding struct {
 
 - `synthesis/contract_graph.go` 只根据 Provider 的 `SymbolID` 生成 `Provides`；
 - `synthesis/commit.go` 调用 `graphrelations.EnsureRouteProvides`；
-- 不在 `codescan` 中直接创建 `RouteDispatches`。
+- 不在 `codescan` 中直接创建 `RouteToHandler`。
 
 对于未解析的 Contract，不生成以下错误关系：
 
 ```text
 InitRouter ──Provides────> route
-route ──RouteDispatches──> InitRouter
+route ──RouteToHandler──> InitRouter
 ```
 
 ### 阶段四：多 handler 和特殊形式
@@ -123,10 +123,10 @@ middleware 可以保留普通调用关系，但默认只将 endpoint handler 作
 
 修改 `mgsast` 路径扫描逻辑：
 
-1. 路由 source 通过 `RouteDispatches` 定位真实 handler；
+1. 路由 source 通过 `RouteToHandler` 定位真实 handler；
 2. handler 与 sink 位于同一节点时允许零跳数内部路径；
 3. 路由前缀仍然作为路径前缀保留；
-4. 正常情况下规则只需 `route_dispatches + calls`；
+4. 正常情况下规则只需 `route_to_handler + calls`；
 5. `reads` 仅作为兼容性或注册证据，不作为路由绑定依据。
 
 ## 6. 置信度建议
@@ -158,7 +158,7 @@ middleware 可以保留普通调用关系，但默认只将 endpoint handler 作
 6. middleware 和 endpoint；
 7. 无法解析 handler；
 8. 不把注册函数生成 Provider；
-9. `Provides` 派生唯一 `RouteDispatches`；
+9. `Provides` 派生唯一 `RouteToHandler`；
 10. 路径和方法标准化。
 
 ### 集成测试
@@ -167,7 +167,7 @@ middleware 可以保留普通调用关系，但默认只将 endpoint handler 作
 
 ```text
 http::GET::/unsafe/dig
-  -[route_dispatches]-> DigHost
+  -[route_to_handler]-> DigHost
   -[calls]-> exec.Command
 ```
 
@@ -189,16 +189,16 @@ http::GET::/unsafe/dig
 ## 9. 完成标准
 
 - 正则 extractor 不依赖 AST；
-- 已解析路由的 `RouteDispatches` 始终指向真实 handler；
+- 已解析路由的 `RouteToHandler` 始终指向真实 handler；
 - 未解析路由不会错误指向注册函数；
-- `RouteDispatches` 全部由 `Provides` 派生；
+- `RouteToHandler` 全部由 `Provides` 派生；
 - Go 路由漏洞链通过真实 SQLite 图验证；
 - 规则不再依赖 `reads` 才能完成正常路由到 handler 的定位；
 - 各已支持框架均有对应测试和明确的未解析行为。
 
 ## 10. UNRS 占位关系生命周期（修订）
 
-本节修订并优先于前文关于“未解析时不生成边”和“所有 `RouteDispatches` 必须由 `Provides` 派生”的表述。
+本节修订并优先于前文关于“未解析时不生成边”和“所有 `RouteToHandler` 必须由 `Provides` 派生”的表述。
 
 ### 10.1 separser 合成阶段
 
@@ -216,18 +216,18 @@ basetypes.ToNode{
 
 ```text
 http::GET::/unsafe/dig
-  -[RouteDispatches]-> UNRS::function::DigHost
+  -[RouteToHandler]-> UNRS::function::DigHost
 ```
 
 实际持久化的 ID 使用 `ToNodeID()` 生成的完整 canonical ID；上面的短 ID 仅用于文档展示。
 
 ### 10.2 resolver 阶段
 
-当前 resolver 已经遍历所有非 import 的 UNRS `Edge.To`，因此可以解析 `RouteDispatches` 的目标端点：
+当前 resolver 已经遍历所有非 import 的 UNRS `Edge.To`，因此可以解析 `RouteToHandler` 的目标端点：
 
 ```text
-route ──RouteDispatches──> UNRS::DigHost
-route ──RouteDispatches──> NODE::...::DigHost
+route ──RouteToHandler──> UNRS::DigHost
+route ──RouteToHandler──> NODE::...::DigHost
 ```
 
 resolver 不解析 `Edge.From`。因此禁止使用以下形式作为未解析 Provider：
@@ -238,21 +238,21 @@ UNRS::DigHost ──Provides──> route
 
 ### 10.3 解析成功后的关系补齐
 
-`RouteDispatches -> UNRS` 被解析为真实 handler 后，必须补生成：
+`RouteToHandler -> UNRS` 被解析为真实 handler 后，必须补生成：
 
 ```text
 DigHost ──Provides──> route
-route ──RouteDispatches──> DigHost
+route ──RouteToHandler──> DigHost
 ```
 
-补边过程需要去重，不能产生重复的 `Provides` 或 `RouteDispatches`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行 `EnsureRouteProvides`，并删除对应的临时占位边。
+补边过程需要去重，不能产生重复的 `Provides` 或 `RouteToHandler`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行 `EnsureRouteProvides`，并删除对应的临时占位边。
 
 ### 10.4 未解析结果
 
 如果 resolver 最终仍无法找到 handler，保留：
 
 ```text
-route ──RouteDispatches──> UNRS::...::DigHost
+route ──RouteToHandler──> UNRS::...::DigHost
 ```
 
 同时保留原始 handler 候选和注册位置信息，供后续 resolver、LSP 或增量索引继续处理；不得回退绑定到 `InitRouter`。
@@ -262,7 +262,7 @@ route ──RouteDispatches──> UNRS::...::DigHost
 测试必须覆盖以下生命周期：
 
 1. regex 产生 canonical UNRS 路由目标；
-2. resolver 将 `RouteDispatches.To` 从 UNRS 改写为真实节点；
+2. resolver 将 `RouteToHandler.To` 从 UNRS 改写为真实节点；
 3. 解析成功后补齐真实 handler 的 `Provides`；
 4. resolver 失败时保留 UNRS 边；
 5. `Provides` 的 `From` 端点始终不能是 UNRS；
@@ -310,9 +310,9 @@ parser 和正则产生的路由事实都进入 synthesis 的统一 handler bindi
   -> EnsureRouteProvides
 
 未确认 handler
-  -> route --RouteDispatches--> canonical UNRS handler
+  -> route --RouteToHandler--> canonical UNRS handler
   -> resolver 后续解析 Edge.To
 ```
 
 因此 Gin 的 AST 解析和 HTTP 正则不是两套并行的路由关系实现，而是“主解析 + 补充提取 + 统一合成”。
-> RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex. References below describing persisted dispatch edges are historical design context.
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex. References below describing persisted dispatch edges are historical design context.

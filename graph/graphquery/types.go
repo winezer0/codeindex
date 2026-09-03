@@ -69,8 +69,8 @@ type Policy struct {
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedFamilies          []basetypes.RelationFamily
 	AllowedLayers            []basetypes.RelationLayer
-	IncludeRoutes            bool
-	IncludeDispatch          bool
+	IncludeRouteHandlers            bool
+	IncludeMethodDispatch          bool
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
 	MaxDepth                 int

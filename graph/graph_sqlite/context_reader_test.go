@@ -48,15 +48,15 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	err = store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
+	err = store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeMethodDispatchTo})
 	require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
 }
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects SQLite mutation boundaries.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 	ctx := context.Background()
 	projectionKinds := []basetypes.EdgeKind{
-		basetypes.EdgeDispatchesTo,
-		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeMethodDispatchTo,
+		basetypes.EdgeRouteToHandler,
 		basetypes.EdgeAccessesField,
 		basetypes.EdgeCoveredBy,
 	}

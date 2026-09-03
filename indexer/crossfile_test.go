@@ -1,14 +1,16 @@
 package indexer_test
+
 import (
 	"context"
-	"strings"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
+	"testing"
 )
+
 // TestIndexCrossFileGoFixture verifies common cross-file Go call-chain shapes.
 func TestIndexCrossFileGoFixture(t *testing.T) {
 	if testing.Short() {

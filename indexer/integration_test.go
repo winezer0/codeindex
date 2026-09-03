@@ -179,7 +179,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	})
 	require.NoError(t, err)
 	require.Len(t, flow.Paths, 1)
-	require.Equal(t, basetypes.EdgeRouteDispatches, flow.Paths[0].Edges[0].Kind)
+	require.Equal(t, basetypes.EdgeRouteToHandler, flow.Paths[0].Edges[0].Kind)
 }
 // FindContractEdge finds a local provide or consume edge pointing to the specified contract.
 func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID string) *basetypes.Edge {

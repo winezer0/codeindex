@@ -14,8 +14,8 @@ func NewContextQueryEngine(ctx context.Context, reader graph_store.ContextQueryR
 	if err != nil {
 		return nil, err
 	}
-	route := newContextRouteProjector(contextReader)
-	dispatch, err := newContextDispatchProjector(ctx, contextReader)
+	route := newContextRouteHandlerProjector(contextReader)
+	dispatch, err := newContextMethodDispatchProjector(ctx, contextReader)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func newContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...
 	inputs := 0
 	revision := analysiscontract.Current(0)
 	for _, projector := range projectors {
-		if dispatch, ok := projector.(*DispatchProjector); ok {
+		if dispatch, ok := projector.(*MethodDispatchProjector); ok {
 			inputs += dispatch.InputCount()
 			revision = dispatch.AnalysisRevision()
 		}

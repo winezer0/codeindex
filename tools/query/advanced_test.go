@@ -238,7 +238,7 @@ func TestEdgeDescriptionCoversAllCoreKinds(t *testing.T) {
 		basetypes.EdgeReadsEnv, basetypes.EdgeAccessesField,
 		basetypes.EdgeTogglesFlag, basetypes.EdgeEmits, basetypes.EdgeListensOn,
 		basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule, basetypes.EdgePackageWorkspaceMember,
-		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeRouteToHandler,
 		basetypes.EdgeModelsTable, basetypes.EdgeRendersChild, basetypes.EdgeAliases,
 		basetypes.EdgeComposes, basetypes.EdgeConfigures, basetypes.EdgeMounts,
 		basetypes.EdgeExposes, basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,

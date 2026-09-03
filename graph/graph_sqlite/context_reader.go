@@ -74,7 +74,7 @@ func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 	return s.queryEdgesByNodeIDsContext(ctx, ids, "to_id", func(edge *basetypes.Edge) string { return edge.To })
 }
 // ProjectionInputsContext reads all nodes and edges in one SQLite read
-// transaction. Dispatch projection must not combine two independently timed
+// transaction. Method dispatch projection must not combine two independently timed
 // statements: a concurrent writer could otherwise produce a mixed graph.
 func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
