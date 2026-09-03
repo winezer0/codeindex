@@ -254,7 +254,7 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, target.Name)
 }
-func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, language, packageName, symbol, typeName string) bool {
+func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, language string, layer basetypes.SystemLayer, packageName, symbol, typeName string) bool {
 	filter, err := r.ensureCallFilter()
 	if err != nil || filter == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
@@ -264,7 +264,7 @@ func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, 
 		candidates = append(candidates, strings.TrimSpace(typeName)+"."+strings.TrimSpace(symbol))
 	}
 	for _, candidate := range candidates {
-		if match, ok := filter.MatchCall(edge, callfilter.CallHint{Language: language, Package: packageName, Symbol: candidate}); ok {
+		if match, ok := filter.MatchCall(edge, callfilter.CallHint{Language: language, Layer: layer, Package: packageName, Symbol: candidate}); ok {
 			if ctx != nil {
 				key := basetypes.EdgeKeyOf(edge)
 				if _, exists := ctx.filteredKeys[key]; !exists {

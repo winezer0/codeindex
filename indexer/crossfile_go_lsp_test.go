@@ -1,18 +1,21 @@
 //go:build lsp_integration
+
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/indexer"
+	"testing"
 )
+
 // TestIndexCrossFileGoFixtureWithGopls checks whether gopls enriches the Go interface chain.
 func TestIndexCrossFileGoFixtureWithGopls(t *testing.T) {
 	if testing.Short() {
@@ -39,11 +42,13 @@ func TestIndexCrossFileGoFixtureWithGopls(t *testing.T) {
 	require.NotEmpty(t, results)
 	assertGoplsInterfaceEdges(t, store)
 }
+
 // newASTOnlyIndexer creates a parser graph without the indexer's semantic providers.
 func newASTOnlyIndexer(t *testing.T) (*indexer.Indexer, *graph_memory.Graph) {
 	t.Helper()
 	return NewIndexerForTest(t, DefaultConfig())
 }
+
 // assertGoplsInterfaceEdges verifies implementation edges and the concrete dispatch evidence.
 func assertGoplsInterfaceEdges(t *testing.T, store *memstore.MemoryStore) {
 	t.Helper()
@@ -62,6 +67,7 @@ func assertGoplsInterfaceEdges(t *testing.T, store *memstore.MemoryStore) {
 	logConcreteMethodEvidence(t, store, "services.RunWithInterface", implementationMethod.ID)
 	t.Log("gopls reported interface implementation, but not a concrete dispatch call")
 }
+
 // logConcreteMethodEvidence reports non-call edges that still identify the concrete method.
 func logConcreteMethodEvidence(t *testing.T, store *memstore.MemoryStore, fromQualName, targetID string) {
 	t.Helper()
@@ -76,6 +82,7 @@ func logConcreteMethodEvidence(t *testing.T, store *memstore.MemoryStore, fromQu
 		}
 	}
 }
+
 // hasEdge checks an exact edge in a semantic memory store.
 func hasEdge(store *memstore.MemoryStore, from, to string, kind basetypes.EdgeKind) bool {
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), store) {
@@ -85,6 +92,7 @@ func hasEdge(store *memstore.MemoryStore, from, to string, kind basetypes.EdgeKi
 	}
 	return false
 }
+
 // hasCallPathInStore checks calls edges between qualified graph nodes.
 func hasCallPathInStore(store *memstore.MemoryStore, fromQualName, toQualName string) bool {
 	from := graph_testutil.NodeByQualName(t, context.Background(), store, fromQualName)

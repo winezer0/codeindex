@@ -542,6 +542,9 @@ func scanNode(scanner interface {
 	if n.Version == "" {
 		n.Version = basetypes.ParseToNode(n.ID).Version
 	}
+	if n.SystemLayer == basetypes.SystemLayerNone {
+		n.SystemLayer = basetypes.ParseToNode(n.ID).SystemLayer
+	}
 	return &n, nil
 }
 

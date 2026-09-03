@@ -1,12 +1,14 @@
 package indexer_test
+
 import (
 	"context"
+	"github.com/stretchr/testify/assert"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // TestEdgeCases_EmptyGoMain verifies an empty file with only package main.
 func TestEdgeCases_EmptyGoMain(t *testing.T) {
 	fixture := NewRepoFixture().
@@ -17,6 +19,7 @@ func TestEdgeCases_EmptyGoMain(t *testing.T) {
 	fileNodes := FindNodesByKind(g, basetypes.KindFile)
 	assert.GreaterOrEqual(t, len(fileNodes), 1)
 }
+
 // TestEdgeCases_NoGoMod verifies a Go project without go.mod.
 func TestEdgeCases_NoGoMod(t *testing.T) {
 	fixture := NewRepoFixture().
@@ -28,6 +31,7 @@ func main() {}
 	assert.Equal(t, 1, res.FileCount)
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 }
+
 // TestEdgeCases_SameNameFunctions verifies same-named functions across files.
 func TestEdgeCases_SameNameFunctions(t *testing.T) {
 	fixture := NewRepoFixture().
@@ -45,6 +49,7 @@ func Process() {}
 	processNodes := FindNodesByName(g, "Process")
 	assert.GreaterOrEqual(t, len(processNodes), 2, "should have Process in both packages")
 }
+
 // TestEdgeCases_NestedPackages verifies deeply nested packages.
 func TestEdgeCases_NestedPackages(t *testing.T) {
 	fixture := NewRepoFixture().
@@ -61,6 +66,7 @@ func DeepFunc() {}
 	assert.Equal(t, "a/b/c/d", dirs)
 	AssertNodeExists(t, g, "DeepFunc", basetypes.KindFunction)
 }
+
 // TestEdgeCases_ExcludedFiles verifies that exclusion rules take effect.
 func TestEdgeCases_ExcludedFiles(t *testing.T) {
 	cfg := DefaultConfig()
@@ -81,6 +87,7 @@ func TestEdgeCases_ExcludedFiles(t *testing.T) {
 		}
 	}
 }
+
 // TestEdgeCases_ExcludeTests verifies that test files are removed before parsing.
 func TestEdgeCases_ExcludeTests(t *testing.T) {
 	fixture := NewRepoFixture().
@@ -131,6 +138,7 @@ func TestKeep() {
 		assert.NotZero(t, testEdges, "included test fixture should produce graph edges")
 	})
 }
+
 // TestEdgeCases_LargeFileCount verifies indexing stability with many files.
 func TestEdgeCases_LargeFileCount(t *testing.T) {
 	cfg := DefaultConfig()
@@ -150,6 +158,7 @@ func TestEdgeCases_LargeFileCount(t *testing.T) {
 	// All edges should be resolved
 	AssertAllEdgesResolved(t, g)
 }
+
 // TestEdgeCases_SpecialCharsInPath verifies paths with special characters.
 func TestEdgeCases_SpecialCharsInPath(t *testing.T) {
 	fixture := NewRepoFixture().

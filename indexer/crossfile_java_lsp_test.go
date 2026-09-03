@@ -1,15 +1,18 @@
 //go:build lsp_integration
+
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"testing"
 )
+
 // TestIndexCrossFileJavaCommandFixtureWithLSP attempts Java semantic enrichment through jdtls.
 func TestIndexCrossFileJavaCommandFixtureWithLSP(t *testing.T) {
 	if testing.Short() {

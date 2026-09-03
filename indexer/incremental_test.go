@@ -1,14 +1,16 @@
 package indexer_test
+
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 func TestInvalidateFilesContextRemovesGraphAndImportState(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))

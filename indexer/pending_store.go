@@ -1,23 +1,27 @@
 package indexer
+
 import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/parser/basetypes"
 	"io"
 	"os"
 	"sync"
-	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
-	"github.com/winezer0/parser/basetypes"
 )
+
 const (
 	defaultPendingMemoryLimit = 8 << 20
 	defaultPendingBatchSize   = 512
 	maxPendingRecordSize      = 16 << 20
 	maxPendingSpillBytes      = 256 << 20
 )
+
 var errPendingStoreClosed = errors.New("pending dataflow store is closed")
+
 type pendingDataflowStore struct {
 	mu          sync.Mutex
 	memoryLimit int
@@ -30,10 +34,13 @@ type pendingDataflowStore struct {
 	count       int
 	closed      bool
 }
+
 var _ resolverpipeline.PendingDataflowStore = (*pendingDataflowStore)(nil)
+
 func newPendingDataflowStore() *pendingDataflowStore {
 	return newPendingDataflowStoreWithLimit(defaultPendingMemoryLimit)
 }
+
 // newPendingDataflowStoreWithLimit creates a store with a bounded memory budget.
 func newPendingDataflowStoreWithLimit(limit int) *pendingDataflowStore {
 	return newPendingDataflowStoreWithLimits(limit, maxPendingSpillBytes)
@@ -47,6 +54,7 @@ func newPendingDataflowStoreWithLimits(limit int, spillLimit int64) *pendingData
 	}
 	return &pendingDataflowStore{memoryLimit: limit, spillLimit: spillLimit}
 }
+
 // Append adds facts and spills buffered data to a temporary file after the memory budget is exceeded.
 func (s *pendingDataflowStore) Append(ctx context.Context, facts []basetypes.DataflowFact) error {
 	if s == nil || len(facts) == 0 {
@@ -90,6 +98,7 @@ func (s *pendingDataflowStore) Append(ctx context.Context, facts []basetypes.Dat
 	}
 	return nil
 }
+
 // Process retries all current facts in bounded batches and retains only unresolved facts.
 func (s *pendingDataflowStore) Process(ctx context.Context, batchSize int, process resolverpipeline.PendingDataflowProcessor) (int, error) {
 	if s == nil || process == nil {
@@ -152,6 +161,7 @@ func (s *pendingDataflowStore) Process(ctx context.Context, batchSize int, proce
 	s.adopt(next)
 	return resolved, nil
 }
+
 // HasPending reports whether facts remain queued for resolver processing.
 func (s *pendingDataflowStore) HasPending() bool {
 	if s == nil {
@@ -161,6 +171,7 @@ func (s *pendingDataflowStore) HasPending() bool {
 	defer s.mu.Unlock()
 	return s.count > 0
 }
+
 // Reset releases all pending facts and removes the temporary spill file.
 func (s *pendingDataflowStore) Reset() error {
 	if s == nil {
@@ -173,6 +184,7 @@ func (s *pendingDataflowStore) Reset() error {
 	s.count = 0
 	return s.closeFileLocked()
 }
+
 // Close releases the store and prevents further appends.
 func (s *pendingDataflowStore) Close() error {
 	if s == nil {
@@ -186,6 +198,7 @@ func (s *pendingDataflowStore) Close() error {
 	s.count = 0
 	return s.closeFileLocked()
 }
+
 // spillLocked moves in-memory facts into a framed temporary file.
 func (s *pendingDataflowStore) spillLocked() error {
 	file, err := os.CreateTemp("", "codeindex-pending-*.bin")
@@ -216,12 +229,14 @@ func (s *pendingDataflowStore) spillLocked() error {
 	s.memoryBytes = 0
 	return nil
 }
+
 // detachLocked removes the current source so it can be processed independently.
 func (s *pendingDataflowStore) detachLocked() ([]basetypes.DataflowFact, *os.File, string, int) {
 	memory, file, path, count := s.memory, s.file, s.filePath, s.count
 	s.memory, s.file, s.filePath, s.fileBytes, s.memoryBytes, s.count = nil, nil, "", 0, 0, 0
 	return memory, file, path, count
 }
+
 // restore puts an unprocessed source back into the store after a failed retry.
 func (s *pendingDataflowStore) restore(memory []basetypes.DataflowFact, file *os.File, path string, count int) {
 	s.mu.Lock()
@@ -236,6 +251,7 @@ func (s *pendingDataflowStore) restore(memory []basetypes.DataflowFact, file *os
 		_, _ = file.Seek(0, io.SeekEnd)
 	}
 }
+
 // adopt replaces the store contents with the successful retry result.
 func (s *pendingDataflowStore) adopt(next *pendingDataflowStore) {
 	s.mu.Lock()
@@ -245,6 +261,7 @@ func (s *pendingDataflowStore) adopt(next *pendingDataflowStore) {
 	s.memory, s.memoryBytes, s.file, s.filePath, s.fileBytes, s.count = next.memory, next.memoryBytes, next.file, next.filePath, next.fileBytes, next.count
 	next.memory, next.file, next.filePath, next.fileBytes, next.memoryBytes, next.count = nil, nil, "", 0, 0, 0
 }
+
 // closeFileLocked closes and removes the active spill file.
 func (s *pendingDataflowStore) closeFileLocked() error {
 	var closeErr error
@@ -259,6 +276,7 @@ func (s *pendingDataflowStore) closeFileLocked() error {
 	s.file, s.filePath, s.fileBytes = nil, "", 0
 	return closeErr
 }
+
 // processPendingMemory processes an in-memory source in bounded batches.
 func processPendingMemory(ctx context.Context, source []basetypes.DataflowFact, batchSize int, process func([]basetypes.DataflowFact) error) error {
 	for offset := 0; offset < len(source); offset += batchSize {
@@ -276,6 +294,7 @@ func processPendingMemory(ctx context.Context, source []basetypes.DataflowFact, 
 	}
 	return nil
 }
+
 // processPendingFile streams a framed spill file in bounded batches.
 func processPendingFile(ctx context.Context, path string, batchSize int, process func([]basetypes.DataflowFact) error) error {
 	file, err := os.Open(path)
@@ -308,6 +327,7 @@ func processPendingFile(ctx context.Context, path string, batchSize int, process
 	}
 	return nil
 }
+
 // writePendingRecord writes one length-prefixed fact record.
 func writePendingRecord(file *os.File, encoded []byte) error {
 	var header [4]byte
@@ -317,6 +337,7 @@ func writePendingRecord(file *os.File, encoded []byte) error {
 	}
 	return writePendingBytes(file, encoded)
 }
+
 // writePendingBytes completes short writes from the operating system.
 func writePendingBytes(file *os.File, data []byte) error {
 	for len(data) > 0 {
@@ -331,6 +352,7 @@ func writePendingBytes(file *os.File, data []byte) error {
 	}
 	return nil
 }
+
 // readPendingRecord reads one length-prefixed fact record.
 func readPendingRecord(file *os.File) (basetypes.DataflowFact, error) {
 	var header [4]byte
@@ -351,6 +373,7 @@ func readPendingRecord(file *os.File) (basetypes.DataflowFact, error) {
 	}
 	return fact, nil
 }
+
 // cloneDataflowFacts prevents processors from mutating store-owned facts.
 func cloneDataflowFacts(facts []basetypes.DataflowFact) []basetypes.DataflowFact {
 	clones := make([]basetypes.DataflowFact, len(facts))
@@ -359,6 +382,7 @@ func cloneDataflowFacts(facts []basetypes.DataflowFact) []basetypes.DataflowFact
 	}
 	return clones
 }
+
 // contextError normalizes nil and canceled contexts for store operations.
 func contextError(ctx context.Context) error {
 	if ctx == nil {

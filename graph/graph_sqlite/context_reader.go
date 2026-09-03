@@ -1,17 +1,20 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 var _ graph_store.ContextQueryReader = (*Store)(nil)
 var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextReadSessionProvider = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
+
 // GetNodeContext reads one node with a context-aware SQLite query.
 func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -26,6 +29,7 @@ func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node,
 	}
 	return node, nil
 }
+
 // GetNodesByIDsContext reads a node batch with context-aware SQLite queries.
 func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -53,10 +57,12 @@ func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 	}
 	return out, nil
 }
+
 // GetOutEdgesContext reads outgoing edges with a context-aware SQLite query.
 func (s *Store) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return s.queryEdgesContext(ctx, s.stmtOutEdges, nodeID)
 }
+
 // GetInEdgesContext reads incoming edges with a context-aware SQLite query.
 func (s *Store) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return s.queryEdgesContext(ctx, s.stmtInEdges, nodeID)
@@ -73,6 +79,7 @@ func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 	}
 	return s.queryEdgesByNodeIDsContext(ctx, ids, "to_id", func(edge *basetypes.Edge) string { return edge.To })
 }
+
 // ProjectionInputsContext reads all nodes and edges in one SQLite read
 // transaction. Method dispatch projection must not combine two independently timed
 // statements: a concurrent writer could otherwise produce a mixed graph.
@@ -115,6 +122,7 @@ func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node,
 	committed = true
 	return nodes, edges, nil
 }
+
 // AllNodesContext scans all nodes with a context-aware SQLite query.
 func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -141,6 +149,7 @@ func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 	}
 	return out, contextErr(ctx)
 }
+
 // AllEdgesContext scans all edges with a context-aware SQLite query.
 func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -167,10 +176,12 @@ func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	}
 	return out, contextErr(ctx)
 }
+
 // StatsContext returns exact aggregate statistics for the whole database.
 func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
 	return s.StatsQueryContext(ctx, graph_store.NodeQuery{})
 }
+
 // RepoStatsContext returns per-repository statistics using context-aware
 // SQLite statements. Unlike RepoStats, backend errors are returned.
 func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
@@ -339,6 +350,7 @@ func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	}
 	return int(s.edgeIdentityRevs.Load()), nil
 }
+
 // ProjectionRevisionContext returns the process-lifetime graph projection revision.
 func (s *Store) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {

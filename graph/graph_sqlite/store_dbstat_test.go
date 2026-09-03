@@ -1,12 +1,14 @@
 package graph_sqlite_test
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
 )
+
 func TestDBStats(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "g.sqlite")
 	s, err := graph_sqlite.Open(path)

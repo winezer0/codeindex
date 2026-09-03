@@ -83,7 +83,7 @@ func syntheticResolverReason(kind basetypes.EdgeKind) string {
 	return basetypes.ResolverReasonUnresolvedTarget
 }
 func isBuiltinNode(node *basetypes.Node) bool {
-	return node != nil && node.PkgName == basetypes.XBuiltinPkgName
+	return node != nil && node.SystemLayer == basetypes.SystemLayerBuiltin
 }
 func isSyntheticNode(node *basetypes.Node) bool {
 	if node == nil || node.Meta == nil {
@@ -111,8 +111,11 @@ func methodSetVisitKey(typeID string, pointer bool) string {
 	return typeID + "\x00value"
 }
 func builtinReceiverPkgName(receiverType string, language string) string {
-	if receiverType == "Runtime" && (language == basetypes.LanguageJava || language == basetypes.LanguageKotlin) {
-		return "java.lang.Runtime"
+	if language == basetypes.LanguageJava || language == basetypes.LanguageKotlin {
+		switch receiverType {
+		case "Runtime", "ProcessBuilder", "Process", "Class":
+			return "java.lang"
+		}
 	}
 	return ""
 }
@@ -236,6 +239,14 @@ type methodSetRelation struct {
 type builtinMethodSpec struct {
 	pkgName string
 	name    string
+	layer   basetypes.SystemLayer
+}
+
+func (s builtinMethodSpec) packageName() string {
+	if s.layer == basetypes.SystemLayerStdlib {
+		return s.pkgName
+	}
+	return ""
 }
 
 const (

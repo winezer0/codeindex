@@ -1,14 +1,16 @@
 package indexer_test
+
 import (
 	"context"
-	"strings"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
+	"testing"
 )
+
 // TestIndexCrossFileJavaCommandFixture indexes common Java command execution examples.
 func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 	if testing.Short() {
@@ -35,8 +37,8 @@ func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 	assert.True(t, hasCallPath(graph, controller.QualName, runtimeLocalMethod.QualName))
 	assert.True(t, hasCallPath(graph, controller.QualName, processMethod.QualName))
 	assert.True(t, hasCallPath(graph, controller.QualName, interfaceMethod.QualName))
-	runtimeExec := findBuiltin(graph, "java.lang.Runtime", "Runtime.exec")
-	processStart := findBuiltin(graph, "ProcessBuilder", "ProcessBuilder.start")
+	runtimeExec := findBuiltin(graph, "java.lang", "Runtime.exec")
+	processStart := findBuiltin(graph, "java.lang", "ProcessBuilder.start")
 	require.NotNil(t, runtimeExec)
 	require.NotNil(t, processStart)
 	assert.True(t, hasCallPathToNode(graph, controller.ID, runtimeExec.ID))
@@ -55,6 +57,7 @@ func findBuiltin(graph graph_store.Store, packageName, name string) *basetypes.N
 	}
 	return nil
 }
+
 // isCallableNodeKind accepts legacy and concrete callable node kinds in persisted graphs.
 func isCallableNodeKind(kind basetypes.NodeKind) bool {
 	return kind == basetypes.KindFunction || kind == basetypes.KindMethod

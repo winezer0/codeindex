@@ -1,14 +1,16 @@
 package graph_sqlite
+
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
 )
+
 func TestContextReadSessionKeepsOneSQLiteSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "session.sqlite"))
 	require.NoError(t, err)

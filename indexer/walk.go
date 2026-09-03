@@ -1,10 +1,12 @@
 package indexer
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"os"
 	"path/filepath"
-	"github.com/winezer0/codeindex/pkg/excludes"
 )
+
 // walkedFile records a single file collected during the walkRepo phase.
 type walkedFile struct {
 	path      string // absolute path
@@ -12,18 +14,21 @@ type walkedFile struct {
 	size      int64  // file size in bytes
 	mtimeNano int64  // file modification time (Unix nanoseconds)
 }
+
 // skippedFile records a file skipped due to exceeding MaxFileSize.
 type skippedFile struct {
 	relPath string
 	lang    string
 	size    int64
 }
+
 // walkResult is the return value of walkRepo.
 type walkResult struct {
 	files        []walkedFile
 	skippedLarge []skippedFile
 	skippedBytes int64
 }
+
 // walkRepo recursively traverses the absRoot directory, collecting all indexable files and filtering large files and exclusion rules per configuration.
 // This function is single-threaded and called only once at the start of IndexCtx.
 func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {

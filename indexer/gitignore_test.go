@@ -1,5 +1,7 @@
 package indexer_test
+
 import "testing"
+
 // TestIndexerGitignoreFiltering verifies that repository .gitignore rules filter files and directories.
 func TestIndexerGitignoreFiltering(t *testing.T) {
 	fixture := NewRepoFixture().

@@ -1,8 +1,10 @@
 package indexer_test
+
 import (
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestJavaCrossFileTruth verifies the exact targets of Java same-name imports and receiver types.
 func TestJavaCrossFileTruth(t *testing.T) {
 	if testing.Short() {
@@ -65,6 +67,7 @@ class Beta { void run() {} }
 	}
 	runTruthCases(t, cases, map[string]int{basetypes.LanguageJava: 2})
 }
+
 // TestTypeScriptCrossFileTruth verifies three categories of high-risk cross-file targets in TypeScript.
 func TestTypeScriptCrossFileTruth(t *testing.T) {
 	if testing.Short() {

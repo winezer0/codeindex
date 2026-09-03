@@ -1,14 +1,16 @@
 package indexer
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	modulelink "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestNormalizeScopedNodeCanonicalizesMethodNodeName verifies persisted nodes use Name as the method identity.
 func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 	node := &basetypes.Node{
@@ -32,6 +34,7 @@ func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 		t.Fatalf("normalized scope = %q, want %q", parsed.ScopeID, scopeID)
 	}
 }
+
 // TestNormalizeScopedEdgeScopesExternalTarget verifies semantic edges use the active graph scope.
 func TestNormalizeScopedEdgeScopesExternalTarget(t *testing.T) {
 	edge := &basetypes.Edge{
@@ -56,6 +59,7 @@ func TestNormalizeScopedEdgeScopesExternalTarget(t *testing.T) {
 		t.Fatalf("normalized edge target lost method identity: %#v", target)
 	}
 }
+
 // TestScopedWriterPersistsWorkspaceRootAsCanonicalNode verifies virtual roots are normalized at the write boundary.
 func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	ctx := context.Background()

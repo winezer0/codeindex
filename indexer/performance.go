@@ -1,12 +1,15 @@
 package indexer
+
 import (
+	"github.com/winezer0/parser/basetypes"
+	"log/slog"
 	"sort"
 	"sync"
 	"time"
-	"github.com/winezer0/parser/basetypes"
-	"log/slog"
 )
+
 const slowFileLimit = 20
+
 type fileTiming struct {
 	path        string
 	total       time.Duration
@@ -30,6 +33,7 @@ type phase1Profile struct {
 	stages      map[basetypes.StageID]time.Duration
 	files       []fileTiming
 }
+
 func (p *phase1Profile) reset() {
 	p.mu.Lock()
 	defer p.mu.Unlock()

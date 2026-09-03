@@ -1,11 +1,14 @@
 package indexer
+
 import (
 	"fmt"
-	"strings"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 var beforeAddBatchScopeCheck = validateScopedBeforeAddBatch
+
 // validateScopedBeforeAddBatch validates that parser results carry indexing context before writing to the graph.
 func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basetypes.ParserContext) error {
 	if result == nil || pc == nil || pc.Workspace == nil {
@@ -24,12 +27,14 @@ func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basety
 	}
 	return nil
 }
+
 type parserScopeExpectation struct {
 	repoPrefix  string
 	workspaceID string
 	projectID   string
 	scopeID     string
 }
+
 func expectedParserScope(wc *basetypes.WorkspaceContext) parserScopeExpectation {
 	projectID := wc.ProjectID
 	if projectID == "" {

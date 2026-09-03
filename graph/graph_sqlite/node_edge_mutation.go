@@ -1,4 +1,5 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
@@ -7,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // EnsureResolvedTargetAndRetargetEdgeContext atomically inserts a missing
 // resolved target and rewrites the edge identity in one SQLite transaction.
 func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, node *basetypes.Node, edge *basetypes.Edge) (bool, error) {

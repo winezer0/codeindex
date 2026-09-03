@@ -1,8 +1,10 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
 )
+
 // ValidateScopeIntegrityContext verifies that every persisted scope reference
 // has a canonical row in code_scopes before an index is reused.
 func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {

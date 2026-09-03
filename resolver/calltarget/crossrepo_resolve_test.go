@@ -1,11 +1,13 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestCrossRepoResolution_SameWorkspace verifies same-workspace candidates remain non-authoritative.
 func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()
@@ -51,6 +53,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 		t.Fatal("same-workspace candidate evidence missing")
 	}
 }
+
 // TestCrossRepoResolution_DifferentWorkspace verifies that cross-workspace references are not resolved.
 func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 	g := graph_memory.New()
@@ -91,6 +94,7 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 		t.Error("cross-workspace resolution should NOT resolve to repo_a")
 	}
 }
+
 // TestCrossRepoResolution_SameRepoPriority verifies that same-repository evidence is not authoritative alone.
 func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 	g := graph_memory.New()
@@ -139,6 +143,7 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 		t.Fatal("same-repo candidate evidence missing")
 	}
 }
+
 // TestCrossRepoResolution_NoWorkspaceCallback verifies that global matching remains non-authoritative.
 func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	g := graph_memory.New()
@@ -177,6 +182,7 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 		t.Errorf("global fallback score should be <= 0.6, got %v", basetypes.OriginScore(resolved.Origin))
 	}
 }
+
 // findEdgeInGraph searches for an edge matching from+to+kind in the graph.
 func findEdgeInGraph(g *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {

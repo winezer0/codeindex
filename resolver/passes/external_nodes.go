@@ -1,4 +1,5 @@
 package passes
+
 import (
 	"context"
 	"fmt"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
 // It returns the reindex description when the edge target is normalized.
 func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, moduleClass basetypes.ModuleClass) (bool, error) {
@@ -48,6 +50,7 @@ func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraph
 	})
 	return node, nil
 }
+
 // normalizeExternalPersistenceTarget keeps synthetic external nodes representable by basetypes.Node.
 // Node has no separate Method or unresolved-location fields, so those parser-only dimensions must not
 // make the persisted node disagree with its canonical ID.
@@ -79,6 +82,7 @@ func inheritExternalScope(toNode *basetypes.ToNode, fallback *basetypes.Node) {
 	}
 	toNode.ScopeID = fallback.ScopeID
 }
+
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
 func normalizeExternalEdgeProvenance(e *basetypes.Edge) bool {
 	oldOrigin := e.Origin
@@ -153,6 +157,7 @@ func isExternalTarget(to string, moduleClass basetypes.ModuleClass) bool {
 	_, ok := externalTargetClass(&basetypes.Edge{To: to, TargetModuleClass: moduleClass})
 	return ok
 }
+
 // externalTargetClass returns the definitive module class of an external call target.
 func externalTargetClass(e *basetypes.Edge) (basetypes.ModuleClass, bool) {
 	if e == nil {
@@ -190,6 +195,7 @@ func isCallableStdlibTarget(target basetypes.ToNode) bool {
 	}
 	return true
 }
+
 // isResolvedImportTarget checks whether the ToNode is a structured import target without a local file.
 func isResolvedImportTarget(toNode basetypes.ToNode) bool {
 	if !toNode.IsResolved || toNode.PkgName == "" || toNode.FilePath != "" {

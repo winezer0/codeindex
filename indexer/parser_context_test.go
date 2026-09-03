@@ -1,14 +1,16 @@
 package indexer
+
 import (
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsemitter"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 	tests := []struct {
 		name    string

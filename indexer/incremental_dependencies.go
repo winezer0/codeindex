@@ -1,16 +1,18 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
-	"path"
-	"path/filepath"
-	"sort"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
 )
+
 // ExpandIncrementalDependentsContext returns source files that have exact
 // parser import dependencies on the supplied files, including transitive
 // dependents. It intentionally does not use basename or similarity matching.
@@ -112,6 +114,7 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 	sort.Strings(result)
 	return result, nil
 }
+
 // incrementalCandidateDependents maps a changed target file to source files
 // whose unresolved edges retain that target as structured candidate evidence.
 // Candidate evidence is a real dependency: deleting or changing the target
@@ -207,9 +210,11 @@ func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReade
 	}
 	return result, nil
 }
+
 type incrementalPackageKey struct {
 	scopeID, projectID, language, packageName string
 }
+
 func incrementalPackageDependents(ctx context.Context, reader graph_store.ContextReader, paths []string, query graph_store.NodeQuery) (map[string][]string, error) {
 	nodes, err := incrementalPackageNodes(ctx, reader, query)
 	if err != nil {

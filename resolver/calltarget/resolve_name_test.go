@@ -1,9 +1,11 @@
 package calltarget
+
 import (
-	"testing"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestResolveByNameRejectsExplicitUnknownReceiver prevents bare-name member call resolution.
 func TestResolveByNameRejectsExplicitUnknownReceiver(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, Name: "upload", TypeName: "UploadController"}

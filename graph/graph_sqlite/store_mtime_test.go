@@ -1,12 +1,14 @@
 package graph_sqlite_test
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"path/filepath"
 	"reflect"
 	"testing"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 func openMtimeTestStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "mtime.sqlite"))

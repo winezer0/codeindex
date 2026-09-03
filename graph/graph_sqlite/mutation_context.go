@@ -1,4 +1,5 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
@@ -7,6 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
+
 func mutationContext(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext
@@ -248,6 +250,7 @@ func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	}
 	return removed, err
 }
+
 // RemoveEdgesByKeyContext removes exact edge identities in one SQLite transaction.
 func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := mutationContext(ctx); err != nil {

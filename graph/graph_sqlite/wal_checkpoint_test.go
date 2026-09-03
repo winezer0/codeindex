@@ -1,14 +1,16 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // TestCheckpointWALBoundsFileAndPreservesData writes enough rows to push pages into the
 // -wal file, then forces a TRUNCATE checkpoint, asserting the WAL is drained (far below the
 // journal_size_limit cap) and no data is lost.
@@ -47,6 +49,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 		t.Fatalf("checkpoint lost data: NodeCount = %d, want %d", got, n)
 	}
 }
+
 // TestCloseStopsCheckpointLoop verifies that Close signals the loop and waits for it to
 // exit, and that calling Close twice does not panic on the stop channel.
 func TestCloseStopsCheckpointLoop(t *testing.T) {
@@ -68,6 +71,7 @@ func TestCloseStopsCheckpointLoop(t *testing.T) {
 	// rather than a close-of-closed-channel panic.
 	s.stopCheckpointLoop()
 }
+
 // TestInMemoryStoreSkipsCheckpointLoop confirms that an ":memory:" store (which has no WAL)
 // never spawns the checkpoint goroutine.
 func TestInMemoryStoreSkipsCheckpointLoop(t *testing.T) {

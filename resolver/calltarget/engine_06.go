@@ -1,5 +1,6 @@
 // Migrated declarations: constructor_calls.go, import_bindings.go, lookup_indexes.go, method_set.go, receiver_matching.go, resolve.go, resolve_alias.go, resolve_factory_receiver.go, resolve_receiver.go, resolve_reexports.go, upgrade_weak_origins.go.
 package calltarget
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -7,6 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"strings"
 )
+
 func compositionTargetFailureReason(ctx *ResolverContext, edge *basetypes.Edge) string {
 	if ctx == nil || edge == nil {
 		return basetypes.ResolverReasonCompositionTargetUnresolved
@@ -61,6 +63,7 @@ func interfaceReceiverCandidate(ctx *ResolverContext, edge *basetypes.Edge, meth
 	}
 	return nil
 }
+
 // upgradeWeakOrigin promotes a concrete edge when a later resolver pass has
 // stronger structural evidence than the original text/name match. It never
 // changes the target of a synthetic edge; synthetic targets remain inferred
@@ -114,6 +117,7 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 	}
 	return true
 }
+
 // attachPersistedImportTarget enriches a structured binding with the concrete
 // import edge target when the graph already resolved the module/file endpoint.
 // The persisted side table deliberately stores no unstable target node ID.
@@ -140,6 +144,7 @@ func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
 		ctx.importAliasesByFile[key][alias] = binding
 	}
 }
+
 // receiverCandidateRank applies exact receiver matching and concrete-language
 // method-set relations. Interface constraints never reach this function
 // because the parser records them as none evidence.
@@ -166,6 +171,7 @@ func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, rece
 	}
 	return 0, "", false
 }
+
 // shouldResolveReceiverCall includes synthetic calls that were materialized before receiver resolution.
 func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if edge == nil {
@@ -218,6 +224,7 @@ func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.
 	}
 	return sameScopeTarget(ctx, binding.To, call.From)
 }
+
 // receiverCandidateDecision ranks receiver candidates and rejects ties.
 func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
 	var best *basetypes.Node
@@ -243,6 +250,7 @@ func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Nod
 	}
 	return best, bestOrigin
 }
+
 type ResolverContext struct {
 	context              context.Context
 	edges                []*basetypes.Edge
@@ -268,6 +276,7 @@ type ResolverContext struct {
 	pendingReindexes     []graph_store.EdgeReindex
 	retargetedEdges      map[*basetypes.Edge]struct{}
 }
+
 func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
 	if ctx == nil || edge == nil || name == "" {
 		return false
@@ -293,6 +302,7 @@ func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes
 	}
 	return resolveAliasCandidate(ctx, edge, matched)
 }
+
 // uniqueImportPathCandidate accepts only exact module-file or module-directory matches.
 func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
 	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")

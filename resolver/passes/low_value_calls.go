@@ -1,18 +1,21 @@
 package passes
+
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strings"
 )
+
 // FilteredCall identifies a call edge selected for removal before target materialization.
 type FilteredCall struct {
 	Key   basetypes.EdgeKey
 	Match callfilter.Match
 }
+
 // RemoveFilteredCalls removes filtered calls and their directly associated data-flow edges.
 func RemoveFilteredCalls(ctx context.Context, g graph_store.ContextGraphWriter, calls []FilteredCall) (callfilter.Stats, error) {
 	stats := callfilter.Stats{FilteredCallsByRule: make(map[string]int)}

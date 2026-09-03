@@ -1,11 +1,13 @@
 package indexer
+
 import (
 	"fmt"
-	"strings"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/parserctx"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 // validateParserPrecontext verifies the identity required by production parsing.
 // The root project fallback ensures every indexed file has a project scope.
 func validateParserPrecontext(ctx *precontext.Context) error {
@@ -23,6 +25,7 @@ func validateParserPrecontext(ctx *precontext.Context) error {
 	}
 	return nil
 }
+
 // buildParserContext constructs a read-only context for the single-file parser.
 // The project scope is always populated; the root project uses ".".
 func (idx *Indexer) buildParserContext(relPath, lang string) (*basetypes.ParserContext, error) {

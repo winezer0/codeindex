@@ -1,11 +1,13 @@
 package indexer_test
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestIndexCtx_GoStdlibResponseWriterWrite verifies structured stdlib receiver resolution end to end.
 func TestIndexCtx_GoStdlibResponseWriterWrite(t *testing.T) {
 	if testing.Short() {

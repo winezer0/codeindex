@@ -1,9 +1,11 @@
 package indexer
+
 import (
+	"github.com/stretchr/testify/assert"
 	"runtime"
 	"testing"
-	"github.com/stretchr/testify/assert"
 )
+
 func TestWorkerCount(t *testing.T) {
 	cases := []struct {
 		name       string

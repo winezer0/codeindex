@@ -1,12 +1,14 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"sort"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"path/filepath"
+	"sort"
 )
+
 // InvalidationResult reports the graph rows removed by a file-level
 // invalidation. The caller may parse the same paths afterwards and publish a
 // fresh index state only after that parse and resolver pass completes.
@@ -15,6 +17,7 @@ type InvalidationResult struct {
 	NodesRemoved int
 	EdgesRemoved int
 }
+
 // InvalidateFilesContext removes all generated graph data owned by files and
 // invalidates the associated import, freshness, and query-cache state.
 //
@@ -71,10 +74,12 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 	}
 	return result, nil
 }
+
 type invalidationScopeGroup struct {
 	scope scope.CodeScope
 	files []string
 }
+
 func invalidationScopesForPaths(idx *Indexer, paths []string) ([]invalidationScopeGroup, error) {
 	groups := make(map[string]*invalidationScopeGroup)
 	for _, file := range paths {

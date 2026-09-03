@@ -1,8 +1,10 @@
 package indexer
+
 import (
-	"testing"
 	"github.com/stretchr/testify/assert"
+	"testing"
 )
+
 // TestContractSourceLanguage verifies that contract-only extension recognition does not spread to ordinary files.
 func TestContractSourceLanguage(t *testing.T) {
 	tests := []struct {

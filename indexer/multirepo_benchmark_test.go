@@ -1,13 +1,15 @@
 package indexer_test
+
 import (
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 // BenchmarkMultiIndexer measures the shared-graph parse and global resolver path for two Go repositories.
 func BenchmarkMultiIndexer(b *testing.B) {
 	root := b.TempDir()

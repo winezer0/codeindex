@@ -1,12 +1,14 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestResolveMethodCall_UsesPromotedMethodSetWithoutInheritance(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()

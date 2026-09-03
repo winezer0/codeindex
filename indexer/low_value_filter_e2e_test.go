@@ -60,33 +60,33 @@ function main(): void { console.info("noise"); tsBusiness(); }
     static void javaBusiness() {}
     public static void main(String[] args) { System.out.println("noise"); javaBusiness(); }
 }
-		`, language: basetypes.LanguageJava, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "javaBusiness",
+		`, language: basetypes.LanguageJava, packageName: "", symbol: "println", businessName: "javaBusiness",
 		},
 		{
 			name: "kotlin io", path: "Main.kt",
 			source: `fun kotlinBusiness() {}
 fun main() { println("noise"); kotlinBusiness() }
-		`, language: basetypes.LanguageKotlin, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "kotlinBusiness",
+		`, language: basetypes.LanguageKotlin, packageName: "", symbol: "println", businessName: "kotlinBusiness",
 		},
 		{
 			name: "c stdio", path: "main.c",
 			source: `#include <stdio.h>
 void cBusiness() {}
 int main() { printf("noise"); cBusiness(); return 0; }
-`, language: basetypes.LanguageC, packageName: basetypes.XStdlibPkgName, symbol: "printf", businessName: "cBusiness",
+`, language: basetypes.LanguageC, packageName: "", symbol: "printf", businessName: "cBusiness",
 		},
 		{
 			name: "cpp stdio", path: "main.cpp",
 			source: `#include <cstdio>
 void cppBusiness() {}
 int main() { printf("noise"); cppBusiness(); return 0; }
-`, language: basetypes.LanguageCpp, packageName: basetypes.XStdlibPkgName, symbol: "printf", businessName: "cppBusiness",
+`, language: basetypes.LanguageCpp, packageName: "", symbol: "printf", businessName: "cppBusiness",
 		},
 		{
 			name: "csharp console", path: "Program.cs",
 			source: `using System;
 class Program { static void csBusiness() {} static void Main() { Console.WriteLine("noise"); csBusiness(); } }
-`, language: basetypes.LanguageCSharp, packageName: basetypes.XStdlibPkgName, symbol: "WriteLine", businessName: "csBusiness",
+`, language: basetypes.LanguageCSharp, packageName: "", symbol: "WriteLine", businessName: "csBusiness",
 		},
 		{
 			name: "php output", path: "main.php",
@@ -99,7 +99,7 @@ function main() { var_dump("noise"); phpBusiness(); }
 			name: "rust println", path: "main.rs",
 			source: `fn rs_business() {}
 fn main() { println!("noise"); rs_business(); }
-`, language: basetypes.LanguageRust, packageName: basetypes.XStdlibPkgName, symbol: "println", businessName: "rs_business",
+`, language: basetypes.LanguageRust, packageName: "", symbol: "println", businessName: "rs_business",
 		},
 	}
 	for _, fixture := range fixtures {

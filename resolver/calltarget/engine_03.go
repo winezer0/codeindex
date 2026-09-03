@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"strings"
 )
 
@@ -26,23 +27,35 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			return false, err
 		}
 	}
-	builtinKind, ok := builtin.Lookup(language, targetName)
-	if language == "" || !ok {
+	builtinKind, isBuiltin := builtin.Lookup(language, targetName)
+	layer := basetypes.SystemLayerBuiltin
+	packageName := ""
+	if !isBuiltin {
+		standard, found := stdlib.LookupFunctionByName(language, targetName)
+		if !found {
+			return false, nil
+		}
+		builtinKind = standard.Kind
+		layer = basetypes.SystemLayerStdlib
+		packageName = standard.PackagePath
+	}
+	if language == "" {
 		return false, nil
 	}
 	toNode := basetypes.ToNode{
-		NodeKind:   builtinTargetNodeKind(e.Kind, builtinKind, tn),
-		Name:       targetName,
-		QualName:   tn.QualName,
-		PkgName:    tn.PkgName,
-		TypeName:   tn.TypeName,
-		Method:     tn.Method,
-		Language:   language,
-		ScopeID:    tn.ScopeID,
-		ArgCount:   tn.ArgCount,
-		IsResolved: true,
+		NodeKind:    builtinTargetNodeKind(e.Kind, builtinKind, tn),
+		Name:        targetName,
+		QualName:    tn.QualName,
+		PkgName:     packageName,
+		SystemLayer: layer,
+		TypeName:    tn.TypeName,
+		Method:      tn.Method,
+		Language:    language,
+		ScopeID:     tn.ScopeID,
+		ArgCount:    tn.ArgCount,
+		IsResolved:  true,
 	}
-	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, tn.PkgName, targetName, tn.TypeName) {
+	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, layer, packageName, targetName, tn.TypeName) {
 		return true, nil
 	}
 	fallback := ctx.nodeByID[e.From]
@@ -152,7 +165,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	}
 	toNode := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: methodName, QualName: qualName,
-		PkgName: spec.pkgName, TypeName: receiverType, Language: language, IsResolved: true,
+		PkgName: spec.packageName(), SystemLayer: spec.layer, TypeName: receiverType, Language: language, IsResolved: true,
 	}
 	fallback := ctx.nodeByID[e.From]
 	if fallback == nil {
@@ -175,7 +188,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		language = fallback.Language
 		toNode.Language = language
 	}
-	if r.matchBuiltinCall(ctx, e, language, spec.pkgName, methodName, receiverType) {
+	if r.matchBuiltinCall(ctx, e, language, spec.layer, spec.packageName(), methodName, receiverType) {
 		return true, nil
 	}
 	e.Origin = basetypes.OriginASTResolved

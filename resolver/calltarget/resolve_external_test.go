@@ -1,9 +1,11 @@
 package calltarget
+
 import (
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestShouldPreserveResolvedExternalCall verifies that structured external targets are not overwritten by local same-name fallback.
 func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 	tests := []struct {
@@ -33,6 +35,7 @@ func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 		})
 	}
 }
+
 // TestStructuredExternalCallRemainsUnresolved verifies that an unindexed import
 // remains a boundary instead of becoming a synthetic resolved node.
 func TestStructuredExternalCallRemainsUnresolved(t *testing.T) {

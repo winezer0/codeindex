@@ -1,8 +1,10 @@
 package calltarget
+
 import (
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestReceiverEvidenceSourcePrefersCanonicalValue(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
 		basetypes.MetaReceiverEvidence:   basetypes.ReceiverEvidenceNone,

@@ -1,10 +1,12 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
+
 // Compile-time assertions that the SQLite Store satisfies the optional
 // constant-value persistence capability. A KindConstant node's literal
 // value lives in this queryable sidecar (not the encoded Meta blob)
@@ -14,9 +16,11 @@ var (
 	_ graph_store.ContextConstantValueWriter = (*Store)(nil)
 	_ graph_store.ContextConstantValueReader = (*Store)(nil)
 )
+
 // constValueChunk bounds rows per multi-row INSERT (7 params/row; 80 rows
 // = 560 host params, well under SQLite's 999 default).
 const constValueChunk = 80
+
 // BulkSetConstantValuesContext persists constant values for one scope in a
 // single transaction, chunked under the host-parameter limit. Idempotent
 // on the (scope_id, node_id) primary key. Empty input is a no-op.
@@ -75,6 +79,7 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	}
 	return backendErr("constant_values_commit", tx.Commit())
 }
+
 // DeleteConstantValuesByFilesContext drops all constant values sourced in the
 // supplied files for one scope, chunked into `file_path IN (…)`
 // DELETEs. Empty input is a no-op.
@@ -130,6 +135,7 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 	}
 	return backendErr("constant_values_delete_commit", tx.Commit())
 }
+
 // ConstantValuesByNodeIDsContext returns the persisted values for the supplied
 // node ids (omitting ids with no recorded value). Always non-nil.
 func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, scopeID string, nodeIDs []string) (map[string]string, error) {

@@ -1,11 +1,13 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestResolveMethodCall_GoStdlibReceiverCatalog materializes an exact imported Go receiver method.
 func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	store := newTestStore()
@@ -89,6 +91,7 @@ func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
 		t.Fatalf("call edge must retain actual arity, got %#v", resolved.ArgCount)
 	}
 }
+
 // TestResolveMethodCall_FromFactoryReturnBindsSQLDB verifies receiver inference from an unresolved method target.
 func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	store := newTestStore()
@@ -217,6 +220,7 @@ func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 		t.Fatalf("import path = %v, want database/sql", resolved.Meta[basetypes.MetaImportPath])
 	}
 }
+
 // TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary rejects a missing receiver name when two factory values are in scope.
 func TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary(t *testing.T) {
 	store := newTestStore()

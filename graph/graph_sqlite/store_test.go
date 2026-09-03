@@ -1,14 +1,16 @@
 package graph_sqlite_test
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/storetest"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
 )
+
 func TestSQLiteStoreConformance(t *testing.T) {
 	storetest.RunConformance(t, func(t *testing.T) storetest.ConformanceStore {
 		dir := t.TempDir()
@@ -20,6 +22,7 @@ func TestSQLiteStoreConformance(t *testing.T) {
 		return s
 	})
 }
+
 // TestNodeResolutionClassificationRoundTrip verifies that structured classification persists independently of Meta.
 func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -63,6 +66,7 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 		t.Fatalf("persisted node validation: %v", err)
 	}
 }
+
 // TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary verifies invalid source locations are not persisted.
 func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	dir := t.TempDir()
@@ -93,6 +97,7 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 		}
 	}
 }
+
 // TestShadowBatchWriterCommitsMultipleBatchesTogether verifies one transaction spans batches.
 func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 	dir := t.TempDir()

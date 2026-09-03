@@ -1,12 +1,14 @@
 package graph_sqlite_test
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestInvalidateFilesIsAtomicAcrossGraphAndFreshnessRows(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(":memory:")

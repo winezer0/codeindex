@@ -1,14 +1,16 @@
 package indexer
+
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/tsmgr"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 func TestIndexCtxSQLiteRegistersProjectScopes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping SQLite indexer integration fixture in short mode")

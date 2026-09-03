@@ -1,8 +1,10 @@
 package calltarget
+
 import (
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestFilterCallCandidatesUsesArityRanges(t *testing.T) {
 	finite := mustResolverArity(t, "1..8")
 	unbounded := mustResolverArity(t, "2..*")
@@ -23,6 +25,7 @@ func TestFilterCallCandidatesUsesArityRanges(t *testing.T) {
 		t.Fatalf("matched candidates = %#v, want unbounded only", got)
 	}
 }
+
 // TestFilterCallCandidatesRejectsNonCallableNameMatches verifies call providers never admit fields or types.
 func TestFilterCallCandidatesRejectsNonCallableNameMatches(t *testing.T) {
 	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls}

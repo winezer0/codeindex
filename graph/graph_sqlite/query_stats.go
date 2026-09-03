@@ -1,9 +1,11 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 // StatsQueryContext returns exact aggregate statistics for the selected node scope.
 func (s *Store) StatsQueryContext(ctx context.Context, query graph_store.NodeQuery) (graph_store.GraphStats, error) {
 	stats := graph_store.GraphStats{ByKind: map[string]int{}, ByLanguage: map[string]int{}}
@@ -30,6 +32,7 @@ func (s *Store) StatsQueryContext(ctx context.Context, query graph_store.NodeQue
 	}
 	return stats, contextErr(ctx)
 }
+
 // scanGroupedStats scans one grouped node column into the supplied counts map.
 func scanGroupedStats(ctx context.Context, queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)

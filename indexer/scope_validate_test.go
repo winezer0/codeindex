@@ -1,15 +1,17 @@
 package indexer
+
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\n\ngo 1.21\n"), 0o644))

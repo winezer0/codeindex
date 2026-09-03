@@ -1,13 +1,15 @@
 package indexer_test
+
 import (
 	"context"
-	"slices"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
+	"slices"
+	"testing"
 )
+
 // TestGraphQueryFindsIndexedCrossFileGoChain verifies that external targets are
 // materialized without affecting the indexed cross-file chain query.
 func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
@@ -45,6 +47,7 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.Equal(t, []string{start.ID, middle.ID}, result.Paths[0].Nodes)
 	require.Len(t, result.Paths[0].Edges, 1)
 }
+
 // TestGraphQueryFindsIndexedCrossFileJavaChain verifies the same query contract for Java.
 func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	if testing.Short() {
@@ -56,7 +59,7 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	require.NoError(t, err)
 	start := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.controller.CommandController.handle")
 	middle := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.CommandService.executeRuntime")
-	target := findBuiltin(graph, "java.lang.Runtime", "Runtime.exec")
+	target := findBuiltin(graph, "java.lang", "Runtime.exec")
 	require.NotNil(t, start)
 	require.NotNil(t, middle)
 	require.NotNil(t, target)
@@ -81,6 +84,7 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	require.NotNil(t, path)
 	require.Equal(t, []string{start.FilePath, middle.FilePath}, queryEdgeFiles(path.Edges))
 }
+
 // queryEdgeFiles returns the source file of each persisted path edge.
 func queryEdgeFiles(edges []*basetypes.Edge) []string {
 	files := make([]string, 0, len(edges))
@@ -91,6 +95,7 @@ func queryEdgeFiles(edges []*basetypes.Edge) []string {
 	}
 	return files
 }
+
 // findQueryPath returns the path with the requested ordered node IDs.
 func findQueryPath(paths []graphquery.Path, nodes []string) *graphquery.Path {
 	for index := range paths {

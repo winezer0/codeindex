@@ -1,10 +1,12 @@
 package graph_sqlite
+
 import (
 	"context"
+	"github.com/winezer0/parser/basetypes"
 	"strconv"
 	"testing"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // BenchmarkShadowBatchSizes compares prepared-statement shadow batches in one SQLite transaction.
 func BenchmarkShadowBatchSizes(b *testing.B) {
 	for _, size := range []int{10_000, 50_000, 100_000} {
@@ -39,6 +41,7 @@ func BenchmarkShadowBatchSizes(b *testing.B) {
 		})
 	}
 }
+
 // shadowBenchmarkRows creates deterministic node and edge rows for the batch benchmark.
 func shadowBenchmarkRows(size int) ([]*basetypes.Node, []*basetypes.Edge) {
 	nodes := make([]*basetypes.Node, size)

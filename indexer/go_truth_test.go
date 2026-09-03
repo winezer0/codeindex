@@ -1,15 +1,17 @@
 package indexer_test
+
 import (
 	"context"
 	"fmt"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 )
+
 type truthNode struct {
 	fileSuffix string
 	name       string
@@ -33,6 +35,7 @@ type truthCase struct {
 	goModule string
 	expected truthRelation
 }
+
 // TestGoCrossFileTruth verifies the exact targets of high-risk cross-file relationships in Go.
 func TestGoCrossFileTruth(t *testing.T) {
 	if testing.Short() {
@@ -127,6 +130,7 @@ func Execute() {}
 	}
 	runTruthCases(t, cases, map[string]int{basetypes.LanguageGo: 3})
 }
+
 // runTruthCases executes truth cases and uses 100% pass rate as a quality gate.
 func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 	t.Helper()
@@ -157,6 +161,7 @@ func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 	t.Logf("truth quality gate: passed=%d total=%d rate=%.2f%%", passed, len(cases), rate*100)
 	require.Equal(t, len(cases), passed, "truth quality gate requires 100%% pass rate")
 }
+
 // requireTruthRelation verifies that a relationship points exactly to the unique truth target and not to forbidden candidates.
 func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthRelation) {
 	t.Helper()
@@ -192,6 +197,7 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 		requireNoTruthTarget(t, graph, from.ID, wrong.ID, expected.kind, expected.line)
 	}
 }
+
 // truthImportSummaries generates import binding diagnostic information for the calling file.
 func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
 	var out []string
@@ -203,6 +209,7 @@ func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
 	}
 	return out
 }
+
 // truthEdgeSummaries generates compact edge information when a truth assertion fails.
 func truthEdgeSummaries(edges []*basetypes.Edge) []string {
 	out := make([]string, 0, len(edges))
@@ -213,6 +220,7 @@ func truthEdgeSummaries(edges []*basetypes.Edge) []string {
 	}
 	return out
 }
+
 // requireTruthNode locates a unique node by stable semantic attributes.
 func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode) *basetypes.Node {
 	t.Helper()
@@ -233,6 +241,7 @@ func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode)
 	require.Len(t, matches, 1, "truth node must be unique: %+v", expected)
 	return matches[0]
 }
+
 // requireNoTruthTarget verifies that no edge at the specified call site points to a wrong candidate.
 func requireNoTruthTarget(t *testing.T, graph graph_store.Store, fromID, wrongID string, kind basetypes.EdgeKind, line int) {
 	t.Helper()

@@ -1,9 +1,11 @@
 package passes
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func dynamicConstantValue(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge, name string) string {
 	if name == "" {
 		return ""

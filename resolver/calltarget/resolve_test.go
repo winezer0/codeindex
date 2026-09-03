@@ -1,17 +1,19 @@
 package calltarget
+
 import (
 	"context"
 	"errors"
-	"sync"
-	"testing"
-	"time"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"sync"
+	"testing"
+	"time"
 )
+
 func mustResolveAll(t *testing.T, r *Resolver) int {
 	t.Helper()
 	result, err := r.ResolveAllResult(context.Background())
@@ -34,6 +36,7 @@ func TestResolveAllRejectsNilContext(t *testing.T) {
 		t.Fatalf("ResolveAll(nil) error = %v, want ErrNilContext", err)
 	}
 }
+
 // TestResolveAllResultSerializesSharedResolverRuns verifies invocation-local metrics on one Resolver instance.
 func TestResolveAllResultSerializesSharedResolverRuns(t *testing.T) {
 	r := New(graph_memory.New())
@@ -57,6 +60,7 @@ func TestResolveAllResultSerializesSharedResolverRuns(t *testing.T) {
 		}
 	}
 }
+
 // TestResolutionMetricsSummarizeCandidateCost verifies outcome and bounded metadata accounting.
 func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 	edges := []*basetypes.Edge{
@@ -75,6 +79,7 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 		t.Fatalf("unexpected evidence metrics: %#v", metrics)
 	}
 }
+
 // TestResolutionMetricsClassifyLatePassCandidates verifies dynamic and cross-repository reporting.
 func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 	dynamic := &basetypes.Edge{
@@ -102,6 +107,7 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 		t.Fatalf("cross-repository metrics = %#v", metrics)
 	}
 }
+
 // TestNewResolutionRequestCarriesProviderConstraints verifies the runtime hand-off is complete.
 func TestNewResolutionRequestCarriesProviderConstraints(t *testing.T) {
 	caller := &basetypes.Node{
@@ -189,6 +195,7 @@ func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *b
 		ID: id, Kind: kind, Name: name, FilePath: filePath, PkgName: pkg,
 	}
 }
+
 // canonicalScopedNode initializes the persisted identity after scope fields are populated.
 func canonicalScopedNode(node *basetypes.Node) *basetypes.Node {
 	if node != nil {
@@ -266,6 +273,7 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
 // TestResolveByName_ExactResolutionClearsParserMeta verifies that exact resolution clears stale parser markers.
 func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	store := newTestStore()
@@ -295,6 +303,7 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		t.Fatalf("candidate edge lost resolver reason: %v", resolved.Meta)
 	}
 }
+
 // TestClearResolvedParserMeta_PreservesWeakReason verifies that low-confidence resolution reasons are not cleared.
 func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	edge := &basetypes.Edge{
@@ -308,6 +317,7 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 		t.Fatalf("weak resolver reason was removed: %v", edge.Meta)
 	}
 }
+
 // TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge verifies that final convergence overwrites edges resolved by other phases.
 func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	store := newTestStore()
@@ -335,6 +345,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		t.Fatalf("already resolved edge retained resolver reason: %v", resolved.Meta)
 	}
 }
+
 // TestResolveByName_AmbiguousFallbackRecordsCandidates verifies that ambiguous fallback records candidate metadata.
 func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	store := newTestStore()

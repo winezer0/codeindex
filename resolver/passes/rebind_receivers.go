@@ -1,11 +1,13 @@
 package passes
+
 import (
 	"context"
-	"path/filepath"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"strings"
 )
+
 // ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a
 // placeholder <methodfile>::TypeName ID, rebinding them to the canonical type node.
 // Returns the number of rebound edges.

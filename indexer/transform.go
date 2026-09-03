@@ -1,19 +1,22 @@
 package indexer
+
 import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/winezer0/codeindex/internal/logging"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
-	"log/slog"
-	"github.com/winezer0/codeindex/internal/logging"
 )
+
 // defaultTransformTimeout limits the default timeout for transform subprocesses.
 const defaultTransformTimeout = 30 * time.Second
+
 // contentTransform rewrites the raw bytes of a file before parsing (offsets may change).
 type contentTransform interface {
 	name() string
@@ -22,6 +25,7 @@ type contentTransform interface {
 	// asLanguage returns the language this transform reclassifies matched files as, "" means no reclassification.
 	asLanguage() string
 }
+
 // preParseTransform rewrites file bytes before parsing without changing any byte offsets—
 // its output is exactly the same length as its input, so each symbol's line/column position
 // remains relative to the original file.
@@ -34,6 +38,7 @@ type preParseTransform interface {
 	// the pipeline discards (and logs) length-changing results to ensure the offset-preservation guarantee is not silently broken.
 	rewrite(path string, src []byte) []byte
 }
+
 // transformPipeline applies a set of content transforms to a file's bytes in order before the parser sees it.
 // Offset-preserving prePass runs first, followed by offset-changing transforms.
 type transformPipeline struct {
@@ -41,6 +46,7 @@ type transformPipeline struct {
 	transforms []contentTransform
 	logger     *slog.Logger
 }
+
 // newTransformPipeline builds the pipeline:
 // always-on BOM stripper, followed by each user-declared external command transform (in config order).
 func newTransformPipeline(rules []TransformRule, logger *slog.Logger) *transformPipeline {
@@ -61,10 +67,12 @@ func newTransformPipeline(rules []TransformRule, logger *slog.Logger) *transform
 	}
 	return p
 }
+
 // addPrePass registers an offset-preserving pre-parse transform.
 func (p *transformPipeline) addPrePass(t preParseTransform) {
 	p.prePass = append(p.prePass, t)
 }
+
 // run applies each matching transform to src in order.
 // Failed transforms are logged and skipped—preserving the previous stage's bytes so a failed handler does not discard the file.
 func (p *transformPipeline) run(ctx context.Context, path string, src []byte) []byte {
@@ -104,6 +112,7 @@ func (p *transformPipeline) run(ctx context.Context, path string, src []byte) []
 	}
 	return out
 }
+
 // languageFor returns the language a transform reclassifies path as, or "" if no transform matches.
 // Allows files with extensions not natively indexed (e.g. .pdf) to still reach the extractor.
 func (p *transformPipeline) languageFor(path string) string {
@@ -117,8 +126,10 @@ func (p *transformPipeline) languageFor(path string) string {
 	}
 	return ""
 }
+
 // sniffPrefixBytes limits the prefix size read for shebang detection on files whose extension is not recognized by the registry.
 const sniffPrefixBytes = 512
+
 // readSniffPrefix reads up to sniffPrefixBytes bytes from path for content sniffing.
 // Returns nil on any error—callers treat a nil prefix as "no content available" and fall back to name-based detection.
 func readSniffPrefix(path string) []byte {
@@ -134,6 +145,7 @@ func readSniffPrefix(path string) []byte {
 	}
 	return buf[:n]
 }
+
 // effectiveLanguage detects the language of a file:
 // first using native extension mapping (when src is present, uses content sniffing to disambiguate ambiguous extensions like .h, .m);
 // then `#!` shebang fallback for scripts with unknown extensions (reads a bounded prefix when caller has no content);
@@ -160,17 +172,20 @@ func (idx *Indexer) effectiveLanguage(path string, src []byte) (string, bool) {
 	}
 	return "", false
 }
+
 // --- Built-in transform: BOM stripping -------------------------------------------------
 // bomStripTransform removes leading UTF-8 / UTF-16 byte order marks.
 // A BOM at offset 0 is not whitespace to tree-sitter grammar and corrupts the first token
 // (e.g. the `package` clause of a Go file), so stripping it is always correct—this transform is on for every file.
 type bomStripTransform struct{}
+
 func (bomStripTransform) name() string        { return "bom-strip" }
 func (bomStripTransform) matches(string) bool { return true }
 func (bomStripTransform) asLanguage() string  { return "" }
 func (bomStripTransform) apply(_ context.Context, _ string, src []byte) ([]byte, error) {
 	return stripBOM(src), nil
 }
+
 // stripBOM discards leading UTF-8, UTF-16LE, or UTF-16BE byte order marks.
 func stripBOM(src []byte) []byte {
 	switch {
@@ -184,6 +199,7 @@ func stripBOM(src []byte) []byte {
 		return src
 	}
 }
+
 // --- User-pluggable: external command --------------------------------------------------
 // commandTransform pipes file content through an external program: content goes in via stdin, transformed content comes out via stdout.
 type commandTransform struct {
@@ -193,6 +209,7 @@ type commandTransform struct {
 	asLang  string
 	timeout time.Duration
 }
+
 func newCommandTransform(r TransformRule) *commandTransform {
 	timeout := defaultTransformTimeout
 	if r.TimeoutSeconds > 0 {
@@ -240,17 +257,20 @@ func (c *commandTransform) apply(ctx context.Context, _ string, src []byte) ([]b
 	}
 	return out.Bytes(), nil
 }
+
 // --- Built-in pre-parse: C# conditional compilation directive blanking ------------------------------------
 // csharpPreprocRe matches C# conditional compilation directive lines—`#if` / `#elif` / `#else` / `#endif`,
 // from the first non-whitespace token on the line (C# requires this, so anchored at line start) to end of line.
 // Structural directives `#region` / `#pragma` / `#nullable` / `#define` parse correctly and are intentionally left untouched.
 var csharpPreprocRe = regexp.MustCompile(`(?m)^[ \t]*#[ \t]*(?:if|elif|else|endif)\b[^\n]*`)
+
 // csharpPreprocBlankTransform blanks out C# conditional compilation directive lines before parsing.
 // The tree-sitter C# grammar does not parse certain preprocessor forms correctly; blanking directive lines (while preserving guarded code on both #if/#else branches,
 // which is the correct default for a code graph that indexes all symbols regardless of build flags) works around this.
 // Replacement is character-by-character with spaces, preserving tabs and newlines, so file length and each symbol's line/column stay exact:
 // this is an offset-preserving pre-parse transform.
 type csharpPreprocBlankTransform struct{}
+
 func (csharpPreprocBlankTransform) name() string { return "csharp-preproc-blank" }
 func (csharpPreprocBlankTransform) matches(path string) bool {
 	return strings.EqualFold(filepath.Ext(path), ".cs")
@@ -258,6 +278,7 @@ func (csharpPreprocBlankTransform) matches(path string) bool {
 func (csharpPreprocBlankTransform) rewrite(_ string, src []byte) []byte {
 	return blankCSharpPreprocDirectives(src)
 }
+
 // blankCSharpPreprocDirectives replaces each conditional compilation directive line's characters with spaces (preserving tabs and newlines),
 // keeping byte length identical. Returns src directly when it contains no `#`.
 func blankCSharpPreprocDirectives(src []byte) []byte {

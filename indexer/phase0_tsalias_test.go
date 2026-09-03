@@ -1,17 +1,19 @@
 package indexer
+
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 // TestPhase0PreLoadsTsAlias verifies that Phase 0 preloads the tsalias collection into the cache.
 func TestPhase0PreLoadsTsAlias(t *testing.T) {
 	dir := t.TempDir()
@@ -40,6 +42,7 @@ func TestPhase0PreLoadsTsAlias(t *testing.T) {
 	coll2 := idx.prectx.TSAliasCache.LoadCollection(idx.prectx.Repo.RepoPrefix, dir)
 	assert.Same(t, coll, coll2, "Phase 2 should use cached collection from Phase 0")
 }
+
 // TestResolveTsAlias_EdgeRewrite verifies that alias resolution correctly rewrites edge targets.
 func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	dir := t.TempDir()

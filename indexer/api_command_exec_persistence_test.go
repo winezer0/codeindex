@@ -1,8 +1,7 @@
 package indexer
+
 import (
 	"context"
-	"strings"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -10,7 +9,10 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
+	"strings"
+	"testing"
 )
+
 type apiCommandExecFixture struct {
 	name        string
 	path        string
@@ -29,6 +31,7 @@ type frameworkRouteCommandFixture struct {
 	routeFramework string
 	targetNames    []string
 }
+
 // TestAPIHandlerCommandExecCallPersistsAcrossGraphBackends verifies the full
 // parser -> resolver -> graph-store path for command execution calls. The
 // Provides edge models the API route-to-handler fact consumed by graph queries.
@@ -129,7 +132,7 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 				pathResult, err := engine.QueryContext(ctx, graphquery.QueryRequest{
 					Starts: []string{routeID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
 					Policy: graphquery.Policy{
-						AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+						AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 						IncludeRouteHandlers: true, MaxDepth: 3,
 					},
 				})
@@ -245,6 +248,7 @@ def handler():
 		},
 	}
 }
+
 // TestFrameworkRouteHandlerCommandExecGo verifies the smallest route fixture for Go.
 func TestFrameworkRouteHandlerCommandExecGo(t *testing.T) {
 	if testing.Short() {
@@ -252,6 +256,7 @@ func TestFrameworkRouteHandlerCommandExecGo(t *testing.T) {
 	}
 	runFrameworkRouteCommandFixtureByName(t, "go-gin")
 }
+
 // TestFrameworkRouteHandlerCommandExecJava verifies the smallest route fixture for Java.
 func TestFrameworkRouteHandlerCommandExecJava(t *testing.T) {
 	if testing.Short() {
@@ -259,6 +264,7 @@ func TestFrameworkRouteHandlerCommandExecJava(t *testing.T) {
 	}
 	runFrameworkRouteCommandFixtureByName(t, "java-spring")
 }
+
 // TestFrameworkRouteHandlerCommandExecKotlin verifies the smallest route fixture for Kotlin.
 func TestFrameworkRouteHandlerCommandExecKotlin(t *testing.T) {
 	if testing.Short() {
@@ -266,6 +272,7 @@ func TestFrameworkRouteHandlerCommandExecKotlin(t *testing.T) {
 	}
 	runFrameworkRouteCommandFixtureByName(t, "kotlin-ktor")
 }
+
 // TestFrameworkRouteHandlerCommandExecJavaScript verifies the smallest route fixture for JavaScript.
 func TestFrameworkRouteHandlerCommandExecJavaScript(t *testing.T) {
 	if testing.Short() {
@@ -273,6 +280,7 @@ func TestFrameworkRouteHandlerCommandExecJavaScript(t *testing.T) {
 	}
 	runFrameworkRouteCommandFixtureByName(t, "javascript-hono")
 }
+
 // TestFrameworkRouteHandlerCommandExecTypeScript verifies the smallest route fixture for TypeScript.
 func TestFrameworkRouteHandlerCommandExecTypeScript(t *testing.T) {
 	if testing.Short() {
@@ -280,6 +288,7 @@ func TestFrameworkRouteHandlerCommandExecTypeScript(t *testing.T) {
 	}
 	runFrameworkRouteCommandFixtureByName(t, "typescript-express")
 }
+
 // TestFrameworkRouteHandlerCommandExecPython verifies the smallest route fixture for Python.
 func TestFrameworkRouteHandlerCommandExecPython(t *testing.T) {
 	if testing.Short() {
@@ -297,6 +306,7 @@ func runFrameworkRouteCommandFixtureByName(t *testing.T, name string) {
 	}
 	t.Fatalf("route command fixture %q is missing", name)
 }
+
 // TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends verifies persistence using one representative fixture.
 func TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends(t *testing.T) {
 	if testing.Short() {
@@ -351,7 +361,7 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 	flow, err := engine.QueryContext(ctx, graphquery.QueryRequest{
 		Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
 		Policy: graphquery.Policy{
-			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 			IncludeRouteHandlers: true, MaxDepth: 3,
 		},
 	})
@@ -359,6 +369,7 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 	require.Len(t, flow.Paths, 1)
 	require.Equal(t, []string{route.ID, handler.ID, target.ID}, flow.Paths[0].Nodes)
 }
+
 // findProvidedRouteByMeta finds a route event provided by a concrete handler.
 func findProvidedRouteByMeta(t *testing.T, store graph_store.ContextReader, handlerID, path, framework string) *basetypes.Node {
 	t.Helper()

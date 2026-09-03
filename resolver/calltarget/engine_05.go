@@ -1,5 +1,6 @@
 // Migrated declarations: builtin_symbols.go, callsite_index.go, lookup_indexes.go, method_set.go, orphan_cleanup.go, receiver_matching.go, resolve.go, resolve_factory_receiver.go, resolve_from.go, resolve_name.go.
 package calltarget
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -8,6 +9,7 @@ import (
 	"sort"
 	"strings"
 )
+
 func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge, []basetypes.EdgeKey) {
 	seen := make(map[unresolvedCallsiteKey]*basetypes.Edge)
 	duplicates := make([]basetypes.EdgeKey, 0)
@@ -44,6 +46,7 @@ func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge,
 	}
 	return active, duplicates
 }
+
 // cleanupOrphanSyntheticNodes removes synthetic nodes that no persisted edge targets.
 // Retargeting an edge can leave the old synthetic target unreachable; retaining it
 // pollutes name indexes and lets later resolver passes treat stale evidence as live.
@@ -80,6 +83,7 @@ func (r *Resolver) cleanupOrphanSyntheticNodes(ctx context.Context) (int, error)
 	nodesRemoved, _, err := r.graph.RemoveNodesByIDContext(ctx, orphans)
 	return nodesRemoved, err
 }
+
 // newResolutionRequest adapts one persisted main edge to the runtime resolver contract.
 func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution.Request {
 	request := resolution.Request{Edge: edge}
@@ -116,6 +120,7 @@ func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution
 	}
 	return request
 }
+
 // uniqueFactoryBindings keeps only the latest unambiguous binding for one receiver.
 func uniqueFactoryBindings(ctx *ResolverContext, call *basetypes.Edge, bindings map[*basetypes.Edge]struct{}) map[*basetypes.Edge]struct{} {
 	if ctx == nil || call == nil || len(bindings) == 0 {
@@ -151,6 +156,7 @@ func uniqueFactoryBindings(ctx *ResolverContext, call *basetypes.Edge, bindings 
 	}
 	return map[*basetypes.Edge]struct{}{latest[0]: {}}
 }
+
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
 func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Request, target string) bool {
 	edge := request.Edge
@@ -186,6 +192,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 	}
 	return annotateCandidateEvidence(edge, candidates, "name", "resolve_by_name_fallback", "", target)
 }
+
 // receiverCandidateScopeMatches checks exact package or scope evidence.
 func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, receiverType string) bool {
 	if ctx == nil || edge == nil || candidate == nil {
@@ -254,6 +261,7 @@ func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *baset
 		return "", nil
 	}
 }
+
 // buildMethodSetIndex records Go embedding with concrete type-node identities.
 func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
@@ -286,6 +294,7 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 	}
 	return nil
 }
+
 // addPersistedImportBindings records structured bindings materialized by the indexer.
 func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.ImportBinding) {
 	for _, binding := range bindings {
@@ -316,6 +325,7 @@ func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.Im
 		}
 	}
 }
+
 // sortResolverContext makes candidate selection independent of graph storage iteration order.
 func sortResolverContext(ctx *ResolverContext) {
 	if ctx == nil {

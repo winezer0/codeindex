@@ -1,12 +1,14 @@
 package graph_sqlite
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestEnsureResolvedTargetAndRetargetEdgeIsAtomic(t *testing.T) {
 	ctx := context.Background()
 	store, err := Open(":memory:")

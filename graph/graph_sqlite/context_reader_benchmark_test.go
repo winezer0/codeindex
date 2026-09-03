@@ -1,10 +1,12 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func BenchmarkContextQueryReaderAllNodes(b *testing.B) {
 	store, err := Open(":memory:")
 	if err != nil {

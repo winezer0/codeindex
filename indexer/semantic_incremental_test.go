@@ -1,20 +1,22 @@
 package indexer_test
+
 import (
 	"context"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semtypes"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/semantic/semtypes"
 )
+
 // =============================================================================
 // Helper functions
 // =============================================================================
@@ -29,6 +31,7 @@ func writeFile(t *testing.T, dir, name, content string) {
 		t.Fatalf("write %s: %v", name, err)
 	}
 }
+
 // newRealIndexer creates an Indexer with full semantic enrichment capabilities enabled (LSP + in-process type resolution)
 func newRealIndexer(t *testing.T) *indexer.Indexer {
 	t.Helper()
@@ -45,6 +48,7 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 	require.NoError(t, err, "failed to create indexer")
 	return idx
 }
+
 // =============================================================================
 // TestIndexFile_RunsIncrementalSemanticEnrichment
 // =============================================================================
@@ -161,6 +165,7 @@ main();
 		t.Logf("edge kinds: %v", edgeKinds)
 	})
 }
+
 // =============================================================================
 // TestIndexFile_IncrementalEnrichment_Go verifies semantic enrichment for Go language
 // =============================================================================
@@ -224,6 +229,7 @@ func main() {
 		}
 	})
 }
+
 // =============================================================================
 // TestIndexFile_IncrementalEnrichment_PHP
 // =============================================================================
@@ -293,6 +299,7 @@ main();
 		// implements / extends relations should be produced during the syntax parsing phase
 	})
 }
+
 // =============================================================================
 // Helpers
 // =============================================================================

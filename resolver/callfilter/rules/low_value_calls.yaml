@@ -2,66 +2,77 @@ version: 1
 rules:
   - id: go-fmt-console-output
     language: go
+    layer: stdlib
     package: fmt
     symbols: [Print, Printf, Println]
     reason: console_output
 
   - id: python-builtins-console-output
     language: python
-    package: builtins
+    layer: builtin
+    package: ""
     symbols: [print]
     reason: console_output
 
   - id: javascript-console-output
     language: javascript
+    layer: stdlib
     package: console
     symbols: [debug, info, log]
     reason: console_output
 
   - id: typescript-console-output
     language: typescript
+    layer: stdlib
     package: console
     symbols: [debug, info, log]
     reason: console_output
 
   - id: java-system-console-output
     language: java
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [print, printf, println]
     reason: console_output
 
   - id: kotlin-system-console-output
     language: kotlin
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [print, println]
     reason: console_output
 
   - id: c-stdio-console-output
     language: c
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [printf, puts, putchar]
     reason: console_output
 
   - id: cpp-stdio-console-output
     language: cpp
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [printf, puts, putchar]
     reason: console_output
 
   - id: csharp-console-output
     language: csharp
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [Write, WriteLine]
     reason: console_output
 
   - id: php-builtins-console-output
     language: php
-    package: builtins
+    layer: builtin
+    package: ""
     symbols: [var_dump, print_r]
     reason: console_output
 
   - id: rust-console-output
     language: rust
-    package: _x_stdlib_
+    layer: stdlib
+    package: ""
     symbols: [print, println, eprint, eprintln]
     reason: console_output

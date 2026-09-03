@@ -1,12 +1,14 @@
 package indexer
+
 import (
 	"context"
-	"strings"
-	"testing"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
+	"testing"
 )
+
 func TestPendingDataflowStoreProcessesBatchesAndRetainsSurvivors(t *testing.T) {
 	store := newPendingDataflowStoreWithLimit(64)
 	defer store.Close()

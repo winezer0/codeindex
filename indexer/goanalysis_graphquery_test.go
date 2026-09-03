@@ -1,15 +1,18 @@
 //go:build goanalysis_integration
+
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/goanalysis"
+	"testing"
 )
+
 // TestGoAnalysisGraphQueryInterfaceDispatch verifies that go/types enrichment
 // supplies implicit implementation edges consumed by graphquery.
 func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
@@ -44,7 +47,7 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	query, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{runWithInterface.ID}, Targets: []string{shellRun.ID}, Direction: graphquery.DirectionBidirectional,
 		Policy: graphquery.Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
 		},
 	})
@@ -56,7 +59,7 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	chain, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{runWithInterface.ID}, Targets: []string{command.ID}, Direction: graphquery.DirectionBidirectional,
 		Policy: graphquery.Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
 		},
 	})

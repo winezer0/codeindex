@@ -1,11 +1,14 @@
 package graph_sqlite
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var _ graph_store.ContextDeadCodeCandidator = (*Store)(nil)
 var _ graph_store.ContextAnalysisReader = (*Store)(nil)
+
 func dedupeAnalysisEdgeKinds(in []basetypes.EdgeKind) []basetypes.EdgeKind {
 	seen := make(map[basetypes.EdgeKind]struct{}, len(in))
 	out := make([]basetypes.EdgeKind, 0, len(in))
@@ -21,6 +24,7 @@ func dedupeAnalysisEdgeKinds(in []basetypes.EdgeKind) []basetypes.EdgeKind {
 	}
 	return out
 }
+
 // DeadCodeCandidates 返回没有有效入边的结构化死代码候选节点。
 func (s *Store) DeadCodeCandidatesContext(
 	ctx context.Context,

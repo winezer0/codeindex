@@ -1,10 +1,12 @@
 package indexer
+
 import (
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/tsmgr"
+	"testing"
 )
+
 // TestMultiIndexer_WorkspaceForRepo verifies reverse lookup.
 func TestMultiIndexer_WorkspaceForRepo(t *testing.T) {
 	g := graph_memory.New()

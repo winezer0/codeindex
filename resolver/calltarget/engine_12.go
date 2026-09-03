@@ -1,13 +1,16 @@
 // Migrated declarations: callsite_index.go, import_bindings.go, lookup_indexes.go, method_set.go, receiver_builtin.go, receiver_matching.go, receiver_scope.go, resolve_alias.go, resolve_argof.go, resolve_factory_receiver.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolver.go, synthetic_unresolved.go, type_relations.go.
 package calltarget
+
 import (
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"path"
 	"sort"
 	"strings"
 )
+
 // buildCallsiteIndex groups call edges by their source location for dataflow resolution.
 func buildCallsiteIndex(edges []*basetypes.Edge) map[callsiteKey][]*basetypes.Edge {
 	index := make(map[callsiteKey][]*basetypes.Edge)
@@ -20,6 +23,7 @@ func buildCallsiteIndex(edges []*basetypes.Edge) map[callsiteKey][]*basetypes.Ed
 	}
 	return index
 }
+
 type importedSymbol struct {
 	localName           string
 	name                string
@@ -32,6 +36,7 @@ type importedSymbol struct {
 	moduleClass         basetypes.ModuleClass
 	resolutionState     basetypes.ResolutionState
 }
+
 func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for dir, nodes := range ctx.dirIndex {
@@ -56,6 +61,7 @@ func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {
 		return receiverConstraintInactive
 	}
 }
+
 // languageFromFilePath infers a supported language from a source suffix.
 func languageFromFilePath(filePath string) string {
 	switch strings.ToLower(path.Ext(filePath)) {
@@ -68,6 +74,7 @@ func languageFromFilePath(filePath string) string {
 	}
 	return ""
 }
+
 // resolveAliasCandidate writes the unique alias candidate into the call edge.
 func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	if ctx == nil || edge == nil || candidate == nil {
@@ -80,6 +87,7 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	applyResolvedDecision(edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "import_alias")
 	return edge.To == candidate.ID && edge.ResolutionState == basetypes.ResolutionResolved
 }
+
 // resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.
 func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 	if call == nil || repoutils.IsUnresolvedTarget(call.To) {
@@ -104,6 +112,7 @@ func sameScopeTarget(ctx *ResolverContext, targetID, callerID string) bool {
 	parsed := basetypes.ParseUnifiedNodeID(targetID)
 	return caller == nil || parsed.ScopeID == "" || caller.ScopeID == "" || parsed.ScopeID == caller.ScopeID
 }
+
 // resolveUnresolvedFromEdge selects the From endpoint resolution strategy by edge type.
 func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	name := unresolvedFromName(e.From)
@@ -116,6 +125,7 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 	}
 	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
 }
+
 // resolveArgOfFromMemberBase resolves the member call argument source to the base object variable in the same file.
 func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes.Edge, exprName string) bool {
 	baseName := memberExpressionBase(exprName)
@@ -140,6 +150,7 @@ func sameImportScope(caller, candidate *basetypes.Node) bool {
 	}
 	return caller.RepoPrefix == "" || candidate.RepoPrefix == "" || caller.RepoPrefix == candidate.RepoPrefix
 }
+
 // rewriteResolvedTarget writes the structured resolution result.
 func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	if ctx == nil || edge == nil || candidate == nil {
@@ -164,6 +175,7 @@ func inheritSyntheticContext(ctx *ResolverContext, e *basetypes.Edge, tn *basety
 		inheritSyntheticNodeContext(tn, language, file)
 	}
 }
+
 // addScopedTypeParent records a relation using canonical type node IDs.
 func (ctx *ResolverContext) addScopedTypeParent(child, parent *basetypes.Node) {
 	if ctx == nil || child == nil || parent == nil || child.ID == "" || parent.ID == "" || child.ID == parent.ID {
@@ -236,13 +248,19 @@ func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (b
 	language := edgeLanguage(e)
 	symbol := receiverType + "." + methodName
 	if !builtin.IsBuiltin(language, symbol) {
+		if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
+			if _, ok := stdlib.LookupReceiverMethod(language, pkgName, receiverType, methodName); ok {
+				return builtinMethodSpec{pkgName: pkgName, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+			}
+		}
+		if method, ok := stdlib.LookupReceiverMethodByReceiver(language, receiverType, methodName); ok {
+			return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+		}
 		return builtinMethodSpec{}, false
 	}
-	if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
-		return builtinMethodSpec{pkgName: pkgName, name: symbol}, true
-	}
-	return builtinMethodSpec{pkgName: receiverType, name: symbol}, true
+	return builtinMethodSpec{name: symbol, layer: basetypes.SystemLayerBuiltin}, true
 }
+
 // receiverTargetNeedsResolution excludes valid inherited or promoted method targets from conflict repair.
 func receiverTargetNeedsResolution(ctx *ResolverContext, edge *basetypes.Edge, targetNode *basetypes.Node) bool {
 	if !receiverTargetConflicts(edge, targetNode) {
@@ -265,6 +283,7 @@ func hasExactImportEvidence(edge *basetypes.Edge) bool {
 	path, _ := edge.Meta[basetypes.MetaImportPath].(string)
 	return strings.TrimSpace(path) != ""
 }
+
 // isTypeReferenceEdge identifies edges whose imported target must be a type,
 // rather than a callable symbol. Dynamic-language constructors commonly arrive
 // through require/import aliases and need the same exact-file binding rules.
@@ -276,6 +295,7 @@ func isTypeReferenceEdge(kind basetypes.EdgeKind) bool {
 		return false
 	}
 }
+
 // uniqueCandidateInDirectory resolves package-qualified symbols when the
 // import edge points to one representative file in a multi-file package.
 func uniqueCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
@@ -287,6 +307,7 @@ func uniqueCandidateInDirectory(candidates []*basetypes.Node, targetFile *basety
 		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
 	})
 }
+
 // callableCandidates returns callable candidates satisfying the constraint.
 func callableCandidates(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
 	matched := make([]*basetypes.Node, 0, len(candidates))
@@ -298,6 +319,7 @@ func callableCandidates(candidates []*basetypes.Node, matches func(*basetypes.No
 	}
 	return matched
 }
+
 // receiverCallArgCount preserves the parser's arity whether it is stored on the edge or target ID.
 func receiverCallArgCount(edge *basetypes.Edge) *basetypes.ArityRange {
 	if edge == nil {
@@ -320,6 +342,7 @@ func candidateMatchesImportPath(candidatePath, repoPrefix, importPath string) bo
 	relative := strings.TrimPrefix(importPath, modulePath+"/")
 	return dirMatchesImport(path.Dir(candidatePath), relative) || moduleFileMatchesImport(candidatePath, relative)
 }
+
 // hasReceiverHint checks whether the call edge carries explicit receiver information.
 func hasReceiverHint(e *basetypes.Edge) bool {
 	if edgeReceiverType(e) != "" {
@@ -331,6 +354,7 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
 	return strings.TrimSpace(receiver) != ""
 }
+
 // resolvedEdgeTargetName extracts the method or function name from the resolved edge target.
 func resolvedEdgeTargetName(ctx *ResolverContext, e *basetypes.Edge) string {
 	if ctx == nil || e == nil {
@@ -342,5 +366,6 @@ func resolvedEdgeTargetName(ctx *ResolverContext, e *basetypes.Edge) string {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	return toNodeSymbolName(tn)
 }
+
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }

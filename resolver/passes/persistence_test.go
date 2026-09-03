@@ -1,12 +1,14 @@
 package passes
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/parser/basetypes"
 )
+
 func openPersistenceStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "passes.sqlite"))

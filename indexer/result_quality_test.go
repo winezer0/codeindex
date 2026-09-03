@@ -1,9 +1,11 @@
 package indexer
+
 import (
 	"fmt"
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestQualitySummaryAggregatesFileStageAndDiagnostics(t *testing.T) {
 	file := basetypes.NewFileQualitySummary("main.php", basetypes.LanguagePHP)
 	file.AddStage(basetypes.StageReport{

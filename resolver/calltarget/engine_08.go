@@ -1,5 +1,6 @@
 // Migrated declarations: api_catalog.go, arity_rules.go, candidate_meta.go, import_bindings.go, method_set.go, resolve_alias.go, resolve_argof.go, resolve_external.go, resolve_factory_receiver.go, resolve_from.go, resolve_receiver.go, type_relations.go.
 package calltarget
+
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -9,6 +10,7 @@ import (
 	"sort"
 	"strings"
 )
+
 func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, bool) {
 	if language == "" || packagePath == "" || name == "" {
 		return resolverFactorySpec{}, false
@@ -31,6 +33,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 	}
 	return resolverFactorySpec{}, false
 }
+
 // filterCallCandidates filters callable candidates by intersecting call and declaration arity ranges.
 func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node, lang string) []*basetypes.Node {
 	callArity, ok := callArity(e)
@@ -53,6 +56,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	}
 	return out
 }
+
 // annotateRelationCandidateEvidence preserves non-call relation candidates outside call-target adjudication.
 func annotateRelationCandidateEvidence(edge *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
 	before := cloneCandidateMetadata(edge)
@@ -75,6 +79,7 @@ func annotateRelationCandidateEvidence(edge *basetypes.Edge, candidates []*baset
 	edge.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 	return !reflect.DeepEqual(before, cloneCandidateMetadata(edge))
 }
+
 // importBindingAliases returns only parser-proven local aliases for a target or qualified receiver.
 func importBindingAliases(edge *basetypes.Edge, target *basetypes.ToNode) []string {
 	if edge == nil || target == nil {
@@ -97,6 +102,7 @@ func importBindingAliases(edge *basetypes.Edge, target *basetypes.ToNode) []stri
 	}
 	return aliases
 }
+
 // resolveUnmatchedImportedSymbol preserves the authoritative import alias to avoid falling back to a local same-name symbol.
 func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
 	target.Name = imported.name
@@ -119,6 +125,7 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 	}
 	return r.resolveSyntheticUnresolved(ctx, edge, target, imported.name)
 }
+
 // returnsToCallee resolves a return binding source through its same-site call edge when needed.
 func (r *Resolver) returnsToCallee(ctx *ResolverContext, binding *basetypes.Edge) *basetypes.Node {
 	if binding == nil || ctx == nil {
@@ -184,6 +191,7 @@ func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName strin
 		return sameMethodSetNamespace(namespace, candidate)
 	})
 }
+
 // resolveArgOfByCallsite aligns argument ownership edges to the resolved calls target at the same callsite.
 func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
 	if r == nil || ctx == nil || e == nil || targetName == "" {
@@ -205,6 +213,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	}
 	return false
 }
+
 // shouldPreserveResolvedExternalCall checks whether a structured external call should be preserved.
 func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
@@ -247,6 +256,7 @@ func knownStdlibTarget(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalTargetName(target))
 	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
 }
+
 // valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.
 func valueFlowTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, typeName string) *basetypes.Node {
 	candidates := typeNodeCandidates(ctx.nodesByName[typeName])
@@ -289,6 +299,7 @@ func receiverEvidenceSource(e *basetypes.Edge) string {
 	}
 	return basetypes.ReceiverEvidenceNone
 }
+
 // inferReceiverVariableType infers explicit receiver type through local variable definitions in the same function.
 func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge, methodName string) string {
 	receiver := edgeReceiverName(e)
@@ -331,6 +342,7 @@ func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes
 	}
 	return ""
 }
+
 // localConstructorType infers the type name from the constructor call on the same line as the local variable declaration.
 func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Edge, local *basetypes.Node) string {
 	if local == nil || call == nil {

@@ -1,10 +1,12 @@
 package graph_sqlite
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestRemoveNodesByIDContextRemovesNodeAndTouchingEdges(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)

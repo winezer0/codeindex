@@ -1,12 +1,14 @@
 package passes
+
 import (
 	"context"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 	"sort"
 	"strconv"
 	"strings"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
 func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -62,10 +64,12 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 	}
 	return count, nil
 }
+
 type edgeNameKey struct {
 	from string
 	to   string
 }
+
 func edgeNames(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge) (edgeNameKey, error) {
 	if edge == nil {
 		return edgeNameKey{}, nil
@@ -102,6 +106,7 @@ func trailingPackageName(pkg string) string {
 	}
 	return pkg
 }
+
 type relationshipIndex struct {
 	edges          []*basetypes.Edge
 	types          []*basetypes.Node
@@ -112,6 +117,7 @@ type relationshipIndex struct {
 	methodsByOwner map[string]map[string]*basetypes.Node
 	parents        map[string][]string
 }
+
 // newRelationshipIndex snapshots graph facts required by type relationship passes.
 func newRelationshipIndex(ctx context.Context, g graph_store.ContextReader) (relationshipIndex, error) {
 	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
@@ -190,6 +196,7 @@ func indexedMethodOwner(method *basetypes.Node, byName map[string][]*basetypes.N
 	}
 	return ""
 }
+
 // relationshipEdgeKey returns a stable ordering key for relation snapshots.
 func relationshipEdgeKey(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -217,6 +224,7 @@ func (index relationshipIndex) addMethodSet(typeID string, methods map[string]bo
 		index.addMethodSet(parent, methods, seen)
 	}
 }
+
 // findMethodOwner returns the ID of the type node that owns the method n.
 func findMethodOwner(n *basetypes.Node, all []*basetypes.Node) string {
 	for _, c := range all {
@@ -240,6 +248,7 @@ func extractMethodSetWithInheritance(ctx context.Context, n *basetypes.Node, all
 	}
 	return methods, nil
 }
+
 // collectInheritedMethods recursively collects methods from parent types via EdgeExtends.
 func collectInheritedMethods(ctx context.Context, n *basetypes.Node, all []*basetypes.Node, g graph_store.ContextReader, methods map[string]bool) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
@@ -317,6 +326,7 @@ func implementsAll(impl, iface map[string]bool) bool {
 	}
 	return true
 }
+
 // findNodeID searches for a type node by name, preferring nodes in the same
 // package path (matching by ID suffix or FilePath).
 func findNodeID(ctx context.Context, g graph_store.ContextReader, name string) (string, error) {

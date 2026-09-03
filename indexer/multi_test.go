@@ -1,15 +1,17 @@
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	"time"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
+	"testing"
+	"time"
 )
+
 // TestMultiIndexer_IndexAllDoesNotDeadlockOnMultipleRepoErrors verifies that
 // every repository error can be collected when repositories share a workspace.
 func TestMultiIndexer_IndexAllDoesNotDeadlockOnMultipleRepoErrors(t *testing.T) {
@@ -32,6 +34,7 @@ func newMultiIndexer(t *testing.T) *indexer.MultiIndexer {
 	reg.RegisterAll()
 	return indexer.NewMultiIndexer(g, reg, nil)
 }
+
 // TestMultiIndexer_RegisterWorkspace verifies workspace registration and querying.
 func TestMultiIndexer_RegisterWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
@@ -46,6 +49,7 @@ func TestMultiIndexer_RegisterWorkspace(t *testing.T) {
 	// Verify empty workspace
 	assert.Nil(t, mi.WorkspaceRepos("nonexistent"))
 }
+
 // TestMultiIndexer_SameWorkspace verifies same-workspace determination.
 func TestMultiIndexer_SameWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
@@ -59,6 +63,7 @@ func TestMultiIndexer_SameWorkspace(t *testing.T) {
 	// Not registered
 	assert.False(t, mi.SameWorkspace("unknown", "frontend"))
 }
+
 // TestMultiIndexer_CanCrossWorkspace verifies cross-workspace dependency declaration.
 func TestMultiIndexer_CanCrossWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
@@ -76,6 +81,7 @@ func TestMultiIndexer_CanCrossWorkspace(t *testing.T) {
 	// Reverse direction also not allowed when undeclared
 	assert.False(t, mi.CanCrossWorkspace("lib", "myapp"))
 }
+
 // TestMultiIndexer_workspaceForRepo verifies repo → workspace reverse lookup.
 func TestMultiIndexer_workspaceForRepo(t *testing.T) {
 	mi := newMultiIndexer(t)
@@ -86,6 +92,7 @@ func TestMultiIndexer_workspaceForRepo(t *testing.T) {
 	repos := mi.WorkspaceRepos("myapp")
 	assert.Contains(t, repos, "frontend")
 }
+
 // TestMultiIndexer_IndexSingle verifies single-repository indexing.
 func TestMultiIndexer_IndexSingle(t *testing.T) {
 	if testing.Short() {
@@ -112,6 +119,7 @@ func main() { println("hello") }
 	assert.Equal(t, 1, res.FileCount)
 	assert.Greater(t, res.NodeCount, 0)
 }
+
 // TestMultiIndexer_IndexSingleRequiresPrecontext verifies that the production multi-repo entry point no longer implicitly executes Phase0.
 func TestMultiIndexer_IndexSingleRequiresPrecontext(t *testing.T) {
 	mi := newMultiIndexer(t)

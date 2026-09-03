@@ -1,12 +1,14 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestResolveExternalImportAliasRemainsBoundary verifies that external aliases do not bind to local same-name functions.
 func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store := graph_memory.New()
@@ -49,6 +51,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.Equal(t, "external-sdk", target.PkgName)
 	require.Equal(t, "execute", target.Name)
 }
+
 // TestResolveLocalImportAliasByPath verifies that local module aliases precisely locate same-name symbols via import path.
 func TestResolveLocalImportAliasByPath(t *testing.T) {
 	store := graph_memory.New()
@@ -208,6 +211,7 @@ func TestResolveLocalImportAliasThroughAmbiguousReExportSources(t *testing.T) {
 	require.NotEqual(t, aRun.ID, call.To)
 	require.NotEqual(t, bRun.ID, call.To)
 }
+
 // TestUniqueImportPathCandidate verifies exact directory matching and ambiguity rejection rules.
 func TestUniqueImportPathCandidate(t *testing.T) {
 	exact := &basetypes.Node{ID: "exact", Kind: basetypes.KindFunction, FilePath: "src/alpha/Worker.kt"}

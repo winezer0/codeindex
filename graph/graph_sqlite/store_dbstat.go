@@ -1,5 +1,7 @@
 package graph_sqlite
+
 import "os"
+
 // DBStats returns the on-disk size of the SQLite database file and its
 // write-ahead log, in bytes. A missing file (or a store opened without a
 // path) reports 0 for that component. Surfaced in daemon_health so a

@@ -1,4 +1,5 @@
 package graph_sqlite
+
 // Shape captures the full structure exposed by a contract request/response type, mounted on
 // the type-graph node's Meta[basetypes.MetaShape] field. Downstream tools (frontend schema
 // panel, contracts validation command, change-impact analysis) can diff fields directly from
@@ -16,6 +17,7 @@ type Shape struct {
 	// structure information may be incomplete.
 	Notes []string `json:"notes,omitempty"`
 }
+
 // ShapeField is the full description of a single field within a struct/message.
 type ShapeField struct {
 	// Name is the original field name as declared in source, not the wire serialisation name;

@@ -1,14 +1,16 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestResolveSyntheticUnresolvedMarksLowConfidence verifies dynamic fallback metadata.
 func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	tests := []struct {
@@ -44,6 +46,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 		})
 	}
 }
+
 // TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
 func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	store := graph_memory.New()
@@ -65,6 +68,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	assert.Equal(t, basetypes.KindField, target.NodeKind)
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
 }
+
 // TestResolveSyntheticUnresolvedInheritsScopeWhenPkgNameMissing verifies scope propagation for hollow callers.
 func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
 	store := graph_memory.New()
@@ -88,6 +92,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	assert.Equal(t, "repo-a", target.PkgName)
 	assert.Equal(t, scopeID, target.ScopeID)
 }
+
 // TestResolveSyntheticUnresolvedInheritsSourceFilePkgName verifies file context is used when caller node is absent.
 func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	store := graph_memory.New()
@@ -106,6 +111,7 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
 	assert.Equal(t, "file/pkg", target.PkgName)
 }
+
 // TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode verifies synthetic fallback does not bind arbitrary same-name nodes.
 func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	store := graph_memory.New()
@@ -131,6 +137,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	target := basetypes.ParseUnifiedNodeID(resolved.To)
 	assert.Equal(t, "cmd", target.PkgName)
 }
+
 // TestResolveSyntheticTypeRelationInheritsPkgName verifies unresolved type relations get typed synthetic placeholders.
 func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 	tests := []struct {

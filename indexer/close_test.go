@@ -1,12 +1,14 @@
 package indexer_test
+
 import (
 	"context"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/indexer"
 	"io/fs"
 	"path/filepath"
 	"testing"
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/indexer"
 )
+
 func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
 		DisableSemanticEnrichment: true,

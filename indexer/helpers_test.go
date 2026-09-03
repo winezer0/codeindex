@@ -1,12 +1,14 @@
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func FindNodesByKind(g graph_store.Store, kind basetypes.NodeKind) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, n := range graph_testutil.AllNodesNoT(context.Background(), g) {

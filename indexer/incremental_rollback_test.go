@@ -1,19 +1,22 @@
 package indexer
+
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"os"
+	"path/filepath"
+	"testing"
 )
+
 type failingSidecarStore struct {
 	*graph_sqlite.Store
 	fail bool
 }
+
 func (s *failingSidecarStore) AddShadowSidecarsContext(ctx context.Context, snapshot graph_store.SidecarSnapshot) error {
 	if s.fail {
 		return errors.New("injected sidecar publication failure")

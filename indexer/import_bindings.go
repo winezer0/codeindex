@@ -1,4 +1,5 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
@@ -6,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // persistParserImportBindings materializes syntax-level import facts for every language.
 func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, lang string, pc *basetypes.ParserContext, result *basetypes.ExtractionResult) error {
 	scopedWriter, ok := idx.graph.(graph_store.ScopedImportBindingWriter)

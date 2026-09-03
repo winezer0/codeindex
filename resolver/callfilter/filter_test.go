@@ -29,7 +29,7 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		},
 		{
 			name:    "python builtin",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", PkgName: "builtins", Language: basetypes.LanguagePython, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", SystemLayer: basetypes.SystemLayerBuiltin, Language: basetypes.LanguagePython, IsResolved: true},
 			matched: true, ruleID: "python-builtins-console-output",
 		},
 		{
@@ -49,22 +49,22 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		},
 		{
 			name:    "java system",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageJava, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageJava, IsResolved: true},
 			matched: true, ruleID: "java-system-console-output",
 		},
 		{
 			name:    "kotlin io",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageKotlin, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageKotlin, IsResolved: true},
 			matched: true, ruleID: "kotlin-system-console-output",
 		},
 		{
-			name:    "legacy parser-owned c stdlib marker",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "printf", PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageC, IsResolved: true},
+			name:    "parser-owned c stdlib layer",
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "printf", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageC, IsResolved: true},
 			matched: true, ruleID: "c-stdio-console-output",
 		},
 		{
-			name:    "language intrinsic is not stdlib alias",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageGo, IsResolved: true},
+			name:    "language builtin has no stdlib rule",
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", SystemLayer: basetypes.SystemLayerBuiltin, Language: basetypes.LanguageGo, IsResolved: true},
 			matched: false,
 		},
 		{
@@ -163,11 +163,11 @@ func TestCommandExecutionTargetsAreNotLowValueRules(t *testing.T) {
 		name   string
 		target basetypes.ToNode
 	}{
-		{name: "c system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageC, IsResolved: true}},
-		{name: "cpp system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageCpp, IsResolved: true}},
-		{name: "csharp process start", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Start", Method: "Start", TypeName: "Process", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageCSharp, IsResolved: true}},
+		{name: "c system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageC, IsResolved: true}},
+		{name: "cpp system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageCpp, IsResolved: true}},
+		{name: "csharp process start", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Start", Method: "Start", TypeName: "Process", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageCSharp, IsResolved: true}},
 		{name: "php system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "builtins", Language: basetypes.LanguagePHP, IsResolved: true}},
-		{name: "rust command spawn", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "spawn", Method: "spawn", TypeName: "Command", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageRust, IsResolved: true}},
+		{name: "rust command spawn", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "spawn", Method: "spawn", TypeName: "Command", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageRust, IsResolved: true}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -213,34 +213,34 @@ func TestMatchBuiltinRequiresLocalPackageEvidence(t *testing.T) {
 	}
 }
 
-func TestMatchCallUsesControlledParserStdlibAlias(t *testing.T) {
+func TestMatchCallUsesExplicitSystemLayer(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
 		t.Fatal(err)
 	}
-	legacyStdlib := &basetypes.Edge{
+	stdlibTarget := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls,
 		To: basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: "printf",
-			PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageC,
+			SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageC,
 			IsResolved: true,
 		}.ToNodeID(),
 	}
-	match, matched := filter.MatchCall(legacyStdlib, CallHint{Language: basetypes.LanguageC, Package: basetypes.XBuiltinPkgName, Symbol: "printf"})
+	match, matched := filter.MatchCall(stdlibTarget)
 	if !matched || match.RuleID != "c-stdio-console-output" {
-		t.Fatalf("legacy parser stdlib target match = %#v, %v", match, matched)
+		t.Fatalf("parser stdlib target match = %#v, %v", match, matched)
 	}
 
 	intrinsic := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls,
 		To: basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: "len",
-			PkgName: basetypes.XBuiltinPkgName, Language: basetypes.LanguageGo,
+			SystemLayer: basetypes.SystemLayerBuiltin, Language: basetypes.LanguageGo,
 			IsResolved: true,
 		}.ToNodeID(),
 	}
-	if _, matched := filter.MatchCall(intrinsic, CallHint{Language: basetypes.LanguageGo, Package: basetypes.XBuiltinPkgName, Symbol: "len"}); matched {
-		t.Fatal("language intrinsic was treated as parser stdlib")
+	if _, matched := filter.MatchCall(intrinsic); matched {
+		t.Fatal("language builtin was treated as low-value console output")
 	}
 }
 
@@ -263,12 +263,12 @@ func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 		},
 		{
 			name:   "java parser std target",
-			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", TypeName: "System", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageJava, IsResolved: true},
+			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", TypeName: "System", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageJava, IsResolved: true},
 			rule:   "java-system-console-output",
 		},
 		{
 			name:   "kotlin parser std target",
-			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: basetypes.XStdlibPkgName, Language: basetypes.LanguageKotlin, IsResolved: true},
+			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", SystemLayer: basetypes.SystemLayerStdlib, Language: basetypes.LanguageKotlin, IsResolved: true},
 			rule:   "kotlin-system-console-output",
 		},
 	}
@@ -323,6 +323,7 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 	tests := []struct {
 		name     string
 		language string
+		layer    basetypes.SystemLayer
 		pkg      string
 		symbol   string
 		wrongPkg string
@@ -330,17 +331,17 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 		meta     map[string]any
 		ruleID   string
 	}{
-		{name: "go", language: basetypes.LanguageGo, pkg: "fmt", symbol: "Printf", wrongPkg: "os", wrongSym: "Sprintf", ruleID: "go-fmt-console-output"},
-		{name: "python", language: basetypes.LanguagePython, pkg: "builtins", symbol: "print", wrongPkg: "app", wrongSym: "repr", ruleID: "python-builtins-console-output"},
-		{name: "javascript", language: basetypes.LanguageJavaScript, pkg: "console", symbol: "log", wrongPkg: "logger", wrongSym: "trace", ruleID: "javascript-console-output"},
-		{name: "typescript", language: basetypes.LanguageTypeScript, pkg: "console", symbol: "info", wrongPkg: "logger", wrongSym: "trace", meta: map[string]any{"receiver": "console"}, ruleID: "typescript-console-output"},
-		{name: "java", language: basetypes.LanguageJava, pkg: basetypes.XStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "java-system-console-output"},
-		{name: "kotlin", language: basetypes.LanguageKotlin, pkg: basetypes.XStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "kotlin-system-console-output"},
-		{name: "c", language: basetypes.LanguageC, pkg: basetypes.XStdlibPkgName, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "c-stdio-console-output"},
-		{name: "cpp", language: basetypes.LanguageCpp, pkg: basetypes.XStdlibPkgName, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "cpp-stdio-console-output"},
-		{name: "csharp", language: basetypes.LanguageCSharp, pkg: basetypes.XStdlibPkgName, symbol: "WriteLine", wrongPkg: "app", wrongSym: "ReadLine", ruleID: "csharp-console-output"},
-		{name: "php", language: basetypes.LanguagePHP, pkg: "builtins", symbol: "var_dump", wrongPkg: "app", wrongSym: "printf", ruleID: "php-builtins-console-output"},
-		{name: "rust", language: basetypes.LanguageRust, pkg: basetypes.XStdlibPkgName, symbol: "println", wrongPkg: "app", wrongSym: "dbg", ruleID: "rust-console-output"},
+		{name: "go", language: basetypes.LanguageGo, layer: basetypes.SystemLayerStdlib, pkg: "fmt", symbol: "Printf", wrongPkg: "os", wrongSym: "Sprintf", ruleID: "go-fmt-console-output"},
+		{name: "python", language: basetypes.LanguagePython, layer: basetypes.SystemLayerBuiltin, symbol: "print", wrongPkg: "app", wrongSym: "repr", ruleID: "python-builtins-console-output"},
+		{name: "javascript", language: basetypes.LanguageJavaScript, layer: basetypes.SystemLayerStdlib, pkg: "console", symbol: "log", wrongPkg: "logger", wrongSym: "trace", ruleID: "javascript-console-output"},
+		{name: "typescript", language: basetypes.LanguageTypeScript, layer: basetypes.SystemLayerStdlib, pkg: "console", symbol: "info", wrongPkg: "logger", wrongSym: "trace", meta: map[string]any{"receiver": "console"}, ruleID: "typescript-console-output"},
+		{name: "java", language: basetypes.LanguageJava, layer: basetypes.SystemLayerStdlib, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "java-system-console-output"},
+		{name: "kotlin", language: basetypes.LanguageKotlin, layer: basetypes.SystemLayerStdlib, symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "kotlin-system-console-output"},
+		{name: "c", language: basetypes.LanguageC, layer: basetypes.SystemLayerStdlib, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "c-stdio-console-output"},
+		{name: "cpp", language: basetypes.LanguageCpp, layer: basetypes.SystemLayerStdlib, symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "cpp-stdio-console-output"},
+		{name: "csharp", language: basetypes.LanguageCSharp, layer: basetypes.SystemLayerStdlib, symbol: "WriteLine", wrongPkg: "app", wrongSym: "ReadLine", ruleID: "csharp-console-output"},
+		{name: "php", language: basetypes.LanguagePHP, layer: basetypes.SystemLayerBuiltin, symbol: "var_dump", wrongPkg: "app", wrongSym: "printf", ruleID: "php-builtins-console-output"},
+		{name: "rust", language: basetypes.LanguageRust, layer: basetypes.SystemLayerStdlib, symbol: "println", wrongPkg: "app", wrongSym: "dbg", ruleID: "rust-console-output"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -348,7 +349,7 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 			if test.language == basetypes.LanguagePHP {
 				nodeKind = basetypes.KindFunction
 			}
-			positive := basetypes.ToNode{NodeKind: nodeKind, Name: test.symbol, Method: test.symbol, PkgName: test.pkg, Language: test.language, IsResolved: true}
+			positive := basetypes.ToNode{NodeKind: nodeKind, Name: test.symbol, Method: test.symbol, PkgName: test.pkg, SystemLayer: test.layer, Language: test.language, IsResolved: true}
 			if test.language == basetypes.LanguageTypeScript {
 				positive.PkgName = ""
 				positive.TypeName = "*"

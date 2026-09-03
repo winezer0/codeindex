@@ -1,13 +1,15 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestBuildReachabilityIndexExpandsLocalModule verifies that local namespace modules make their directories visible to importers.
 func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	store := graph_memory.New()
@@ -22,6 +24,7 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
 }
+
 // TestBuildReachabilityIndexExpandsLocalMissModule 验证本地未命中模块仍提供目录可达性，入参为测试上下文，返回值为空�?
 func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	store := graph_memory.New()
@@ -39,6 +42,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
 }
+
 // TestBuildReachabilityIndexNormalizesImportedDirectory verifies that imported directory keys use forward slashes uniformly across platforms.
 func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	store := graph_memory.New()
@@ -52,6 +56,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
 	assert.True(t, reachable)
 }
+
 // TestBuildResolverContextOrdersCandidates verifies resolver selection does not depend on insertion order.
 func TestBuildResolverContextOrdersCandidates(t *testing.T) {
 	store := graph_memory.New()
@@ -88,6 +93,7 @@ func slicesEqual(left, right []string) bool {
 	}
 	return true
 }
+
 // TestBuildReachabilityIndexRecordsImportedSymbolAlias verifies that imported symbol aliases can restore original names.
 func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store := graph_memory.New()
@@ -113,6 +119,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	_, ok = ctx.importedSymbol("main.ts", "other")
 	assert.False(t, ok)
 }
+
 // TestImportBindingLookupUsesScopeAndFile verifies that identical file paths in different scopes do not share aliases.
 func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 	store := graph_memory.New()
@@ -144,6 +151,7 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/b", got.importPath)
 }
+
 // TestPersistedImportBindingsPreferUserConfiguration verifies first-write selection follows storage priority.
 func TestPersistedImportBindingsPreferUserConfiguration(t *testing.T) {
 	ctx := &ResolverContext{importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
@@ -164,6 +172,7 @@ func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID st
 	}
 	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
 }
+
 // TestResolverCanonicalizesMixedSeparators verifies that import and type indexes use one logical path key.
 func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	store := graph_memory.New()

@@ -1,12 +1,15 @@
 package indexer
+
 import (
-	"testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 type trackingTree struct {
 	releases int
 }
+
 func (t *trackingTree) Source() []byte        { return nil }
 func (t *trackingTree) Lang() string          { return "go" }
 func (t *trackingTree) HasParseErrors() bool  { return false }

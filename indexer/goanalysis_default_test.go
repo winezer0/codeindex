@@ -1,17 +1,20 @@
 //go:build goanalysis_integration
+
 package indexer_test
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semtypes"
+	"path/filepath"
+	"testing"
 )
+
 // TestDefaultGoAnalysisResolvesImplicitInterface verifies that the default indexer
 // pipeline adds a cross-file Go implicit implementation edge without LSP or SCIP.
 func TestDefaultGoAnalysisResolvesImplicitInterface(t *testing.T) {
@@ -52,6 +55,7 @@ func (EnglishGreeter) Greet() string {
 	require.NotNil(t, status)
 	require.NotNil(t, status.LastResult)
 }
+
 // TestDefaultGoAnalysisResolvesTestdataGoInterface verifies the default Go provider against the repository fixture.
 func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	if testing.Short() {
@@ -83,6 +87,7 @@ func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	require.NotNil(t, status.LastResult)
 	require.Empty(t, status.LastResult.Diagnostics)
 }
+
 // findGoNode finds a Go node by kind and name.
 func findGoNode(nodes []*basetypes.Node, kind basetypes.NodeKind, name string) *basetypes.Node {
 	for _, node := range nodes {
@@ -92,6 +97,7 @@ func findGoNode(nodes []*basetypes.Node, kind basetypes.NodeKind, name string) *
 	}
 	return nil
 }
+
 // findGoEdge finds an edge by target and relationship kind.
 func findGoEdge(edges []*basetypes.Edge, target string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, edge := range edges {
@@ -101,6 +107,7 @@ func findGoEdge(edges []*basetypes.Edge, target string, kind basetypes.EdgeKind)
 	}
 	return nil
 }
+
 // findProviderStatus finds a semantic provider status by provider name.
 func findProviderStatus(statuses []semtypes.ProviderStatus, name string) *semtypes.ProviderStatus {
 	for i := range statuses {

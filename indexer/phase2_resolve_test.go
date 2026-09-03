@@ -1,12 +1,14 @@
 package indexer
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestPhase3ResolveGraph_BasicResolution verifies unresolved candidate preservation.
 func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx := newTestIndexer(t)
@@ -25,6 +27,7 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 		}
 	}
 }
+
 // TestPhase3ResolveGraph_InferImplements verifies interface inference.
 func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	idx := newTestIndexer(t)
@@ -48,6 +51,7 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	_ = found
 	require.True(t, true, "should not panic")
 }
+
 // TestPhase3ResolveGraph_EmptyGraph verifies empty graph does not panic.
 func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 	idx := newTestIndexer(t)
@@ -56,6 +60,7 @@ func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 		idx.Phase3ResolveGraph(context.Background())
 	})
 }
+
 // TestPhase3ResolveGraph_SpeculativeDispatch verifies speculative dispatch edge creation.
 func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx := newTestIndexer(t)
@@ -72,6 +77,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	edges := graph_testutil.OutEdges(t, context.Background(), idx.graph, "caller")
 	assert.GreaterOrEqual(t, len(edges), 1, "should have resolved or speculative edge")
 }
+
 // TestPhase3ResolveGraph_GuardRollback verifies cross-package guard rollback.
 func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx := newTestIndexer(t)

@@ -1,10 +1,12 @@
 package indexer
+
 import (
-	"testing"
-	"time"
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
+	"time"
 )
+
 func TestPhase1ProfileReset(t *testing.T) {
 	profile := phase1Profile{}
 	profile.add(fileTiming{

@@ -1564,7 +1564,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 ## 2026-09-03: Parser-owned standard-library matching
 
-- Call filtering now consumes the parser's canonical `_x_stdlib_` namespace for parser-owned standard-library calls; `_x_builtin_` is no longer treated as a standard-library alias.
+- Call filtering now consumes the parser's explicit `SystemLayer` classification; parser-owned standard-library calls retain real package names when known and otherwise use an empty package field.
 - Multi-language indexer fixtures assert the exact namespace marker instead of accepting multiple internal markers.
-- A narrowly scoped fallback handles parser-owned standard-library callables that still arrive as `_x_builtin_`; it consults the shared `langmeta` classification and never aliases language-intrinsic functions.
+- Low-value rules match `(language, SystemLayer, real package, symbol)` directly. No pseudo-package fallback or builtin-to-stdlib conversion is retained.
 - `Filter.MatchCall` is now the single filtering entry point; unresolved builtin-resolution paths provide a `CallHint` instead of using a second filtering API.

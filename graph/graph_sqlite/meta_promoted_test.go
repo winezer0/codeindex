@@ -1,13 +1,15 @@
 package graph_sqlite
+
 import (
 	"context"
 	"database/sql"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/parser/basetypes"
 )
+
 // TestPromotedColumns_RoundTrip verifies that promoted keys land in their own columns,
 // are stripped from the JSON blob, and are restored into Meta with exact types — while
 // non-promoted keys remain in the blob.
@@ -53,6 +55,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		t.Errorf("blob missing non-promoted key complexity: %s", blobStr)
 	}
 }
+
 // TestPromotedColumns_ExternalFalse protects the NULL-vs-false distinction: a stored false
 // must round-trip as false and must not disappear.
 func TestEdgeViaColumn_RoundTrip(t *testing.T) {

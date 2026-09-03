@@ -1,15 +1,17 @@
 package passes
+
 import (
 	"context"
-	"testing"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func makeTestNode(id string, kind basetypes.NodeKind, name, filePath string) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, FilePath: filePath, Language: "go",
@@ -296,8 +298,8 @@ func TestResolveBuiltinsWithFilterRemovesConfiguredBuiltin(t *testing.T) {
 	if err := g.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
-	filter := callfilter.NewFilter(map[string]map[string]map[string]callfilter.Match{
-		basetypes.LanguageGo: {"builtins": {"make": {RuleID: "go-test-builtin", Reason: "test"}}},
+	filter := callfilter.NewFilter(map[string]map[basetypes.SystemLayer]map[string]map[string]callfilter.Match{
+		basetypes.LanguageGo: {basetypes.SystemLayerBuiltin: {"": {"make": {RuleID: "go-test-builtin", Reason: "test"}}}},
 	})
 	count, stats, err := ResolveBuiltinsWithFilter(ctx, g, filter)
 	if err != nil {
@@ -398,6 +400,7 @@ func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
 		t.Fatalf("unexpected C++ external node: %#v", node)
 	}
 }
+
 // TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred verifies that
 // an external import target without a local provider is not treated as text-only.
 func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing.T) {
@@ -422,6 +425,7 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
 	}
 }
+
 // TestNormalizeExternalCallProvenance upgrades an already materialized stdlib call.
 func TestNormalizeExternalCallProvenance(t *testing.T) {
 	g := newPassStore()
@@ -655,6 +659,7 @@ func TestInferImplements_EmptyGraph(t *testing.T) {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
 	}
 }
+
 // TestInferImplements_DuplicateInterfaceNames verifies same-name interfaces use stable IDs.
 func TestInferImplements_DuplicateInterfaceNames(t *testing.T) {
 	build := func(reverse bool) *graph_memory.Graph {

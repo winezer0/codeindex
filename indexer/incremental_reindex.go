@@ -1,4 +1,5 @@
 package indexer
+
 import (
 	"context"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ReindexFilesContext stages the changed files and their exact dependents in
 // an isolated graph, runs enrichment and resolution there, and publishes the
 // completed repository snapshot atomically. A parse or resolver failure leaves

@@ -1,15 +1,17 @@
 package indexer_test
+
 import (
 	"context"
-	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestIndexCtx_BasicGoProject verifies the complete indexing pipeline for a basic Go project.
 func TestIndexCtx_BasicGoProject(t *testing.T) {
 	if testing.Short() {
@@ -73,6 +75,7 @@ var _ = yaml.Node{}
 	edges := graph_testutil.AllEdges(t, context.Background(), g)
 	require.NoError(t, graph_store.ValidateFinalGraphSnapshot(nodes, edges))
 }
+
 // TestIndexCtx_CrossFileReference verifies cross-file reference resolution.
 func TestIndexCtx_CrossFileReference(t *testing.T) {
 	if testing.Short() {
@@ -107,6 +110,7 @@ func helper() {}
 	assert.NotNil(t, call.Meta[basetypes.MetaCandidateEvidence])
 	assert.False(t, basetypes.IsExternalEdge(call))
 }
+
 // TestIndexCtx_PackageIndex verifies package name index construction and import resolution.
 func TestIndexCtx_PackageIndex(t *testing.T) {
 	if testing.Short() {
@@ -133,6 +137,7 @@ func Middleware() {}
 	importEdges := FindEdgesByKind(g, basetypes.EdgeImports)
 	assert.GreaterOrEqual(t, len(importEdges), 1, "should have import edges")
 }
+
 // TestIndexCtx_ContractMatching verifies the contract pipeline runs without panic.
 func TestIndexCtx_ContractMatching(t *testing.T) {
 	if testing.Short() {
@@ -181,6 +186,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	require.Len(t, flow.Paths, 1)
 	require.Equal(t, basetypes.EdgeRouteToHandler, flow.Paths[0].Edges[0].Kind)
 }
+
 // FindContractEdge finds a local provide or consume edge pointing to the specified contract.
 func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID string) *basetypes.Edge {
 	for _, edge := range graph_testutil.AllEdgesNoT(context.Background(), g) {
@@ -190,6 +196,7 @@ func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID s
 	}
 	return nil
 }
+
 // FindExactEdge finds an edge with exact match on both endpoints and kind.
 func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, edge := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {
@@ -199,6 +206,7 @@ func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind
 	}
 	return nil
 }
+
 // TestIndexCtx_EmptyRepo verifies that an empty repository does not panic.
 func TestIndexCtx_EmptyRepo(t *testing.T) {
 	if testing.Short() {
@@ -211,6 +219,7 @@ func TestIndexCtx_EmptyRepo(t *testing.T) {
 	assert.Equal(t, 0, res.EdgeCount)
 	assert.Equal(t, 0, len(graph_testutil.AllNodes(t, context.Background(), g)))
 }
+
 // TestIndexCtx_SingleFile verifies indexing of a single-file project.
 func TestIndexCtx_SingleFile(t *testing.T) {
 	if testing.Short() {
@@ -224,6 +233,7 @@ func main() { println("hello") }
 	assert.Equal(t, 1, res.FileCount)
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 }
+
 // TestIndexCtx_MissingImport verifies that a missing import does not block indexing.
 func TestIndexCtx_MissingImport(t *testing.T) {
 	if testing.Short() {
@@ -243,6 +253,7 @@ func main() {
 	// Still indexes successfully
 	assert.Equal(t, 1, res.FileCount)
 }
+
 // TestIndexCtx_TransformPipeline verifies the source code transform pipeline.
 func TestIndexCtx_TransformPipeline(t *testing.T) {
 	if testing.Short() {

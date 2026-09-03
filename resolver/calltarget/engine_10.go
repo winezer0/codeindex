@@ -1,5 +1,6 @@
 // Migrated declarations: callsite_index.go, candidate_meta.go, constructor_calls.go, lookup_indexes.go, method_set.go, receiver_scope.go, resolve_alias.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolve_reexports.go, resolver.go, synthetic_unresolved.go, type_relations.go.
 package calltarget
+
 import (
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 )
+
 // candidateIDs extracts deduplicated and sorted candidate node IDs.
 func candidateIDs(candidates []*basetypes.Node) []string {
 	seen := make(map[string]struct{})
@@ -44,6 +46,7 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	}
 	return ctx.importedSymbolFromImportEdges(edge, name)
 }
+
 // sameFileCandidate returns the unique candidate in the same source file.
 func sameFileCandidate(sourceFile string, candidates []*basetypes.Node) *basetypes.Node {
 	if sourceFile == "" {
@@ -61,6 +64,7 @@ func sameFileCandidate(sourceFile string, candidates []*basetypes.Node) *basetyp
 	}
 	return found
 }
+
 // unresolvedFromName extracts the symbol name from the From endpoint placeholder.
 func unresolvedFromName(from string) string {
 	tn, ok := repoutils.ParseUnresolvedTarget(from)
@@ -78,6 +82,7 @@ func unresolvedFromName(from string) string {
 	}
 	return ""
 }
+
 // rewriteEdgeFrom safely rewrites the From endpoint of an edge by deleting and re-adding.
 func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *basetypes.Edge, newFrom, origin string) bool {
 	if e == nil || newFrom == "" || e.From == newFrom {
@@ -95,6 +100,7 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	}
 	return g.AddEdgeContext(ctx, &clone) == nil
 }
+
 // importedPathCandidate returns the unique candidate whose physical module path matches the import path.
 func importedPathCandidate(candidates []*basetypes.Node, caller *basetypes.Node, importPath string) *basetypes.Node {
 	matched := make([]*basetypes.Node, 0, len(candidates))
@@ -112,6 +118,7 @@ func importedPathCandidate(candidates []*basetypes.Node, caller *basetypes.Node,
 	}
 	return nil
 }
+
 // receiverMemberLocal checks whether the member_of inbound edge points to the specified receiver local variable.
 func receiverMemberLocal(ctx *ResolverContext, edge *basetypes.Edge, receiver string, call *basetypes.Edge) *basetypes.Node {
 	if edge == nil || (edge.Kind != basetypes.EdgeMemberOf && edge.Kind != basetypes.EdgeParamOf) || edge.From == "" {
@@ -163,6 +170,7 @@ func relationCandidateInReachableDir(ctx *ResolverContext, e *basetypes.Edge, ca
 	}
 	return nil
 }
+
 // importedSymbol returns the original symbol and target file corresponding to a file-level import alias.
 func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbol, bool) {
 	path := canonicalGraphPath(filePath)
@@ -195,6 +203,7 @@ func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Nod
 	}
 	return nil
 }
+
 // receiverLanguage determines the strongest available language evidence.
 func receiverLanguage(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) string {
 	language := edgeLanguage(edge)
@@ -272,6 +281,7 @@ func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candi
 	}
 	return nil
 }
+
 // filterCandidatesByEdgeTargetKind preserves the parser's callable kind when
 // an import alias is resolved before the structured target path is considered.
 func filterCandidatesByEdgeTargetKind(edge *basetypes.Edge, candidates []*basetypes.Node) []*basetypes.Node {
@@ -287,6 +297,7 @@ func filterCandidatesByEdgeTargetKind(edge *basetypes.Edge, candidates []*basety
 	}
 	return filterCandidatesByTargetKind(candidates, target.NodeKind)
 }
+
 // memberOwnerType finds the owning type name of a method via member_of edges.
 func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string {
 	if r == nil || r.graph == nil || ctx == nil || methodID == "" {
@@ -302,6 +313,7 @@ func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string
 	}
 	return ""
 }
+
 // resolveUnmatchedReceiverCall records receiver evidence without materializing an unconfirmed target.
 func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)

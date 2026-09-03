@@ -52,12 +52,12 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 			symbol = tn.Method
 		}
 		if tn.TypeName != "" && symbol != "" {
-			if match, matched := filter.MatchCall(e, callfilter.CallHint{Language: tn.Language, Package: tn.PkgName, Symbol: tn.TypeName + "." + symbol}); matched {
+			if match, matched := filter.MatchCall(e, callfilter.CallHint{Language: tn.Language, Layer: tn.SystemLayer, Package: tn.PkgName, Symbol: tn.TypeName + "." + symbol}); matched {
 				filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
 				continue
 			}
 		}
-		if match, matched := filter.MatchCall(e, callfilter.CallHint{Language: tn.Language, Package: tn.PkgName, Symbol: symbol}); matched {
+		if match, matched := filter.MatchCall(e, callfilter.CallHint{Language: tn.Language, Layer: tn.SystemLayer, Package: tn.PkgName, Symbol: symbol}); matched {
 			filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
 			continue
 		}

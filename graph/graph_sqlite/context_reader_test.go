@@ -1,16 +1,18 @@
 package graph_sqlite
+
 import (
 	"context"
 	"errors"
-	"path/filepath"
-	"testing"
-	"time"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
+	"time"
 )
+
 func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 	dir := t.TempDir()
 	sqliteStore, err := Open(filepath.Join(dir, "context.sqlite"))
@@ -51,6 +53,7 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	err = store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeMethodDispatchTo})
 	require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
 }
+
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects SQLite mutation boundaries.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
 	ctx := context.Background()

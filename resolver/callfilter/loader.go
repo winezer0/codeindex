@@ -1,22 +1,25 @@
 package callfilter
+
 import (
 	"bytes"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"fmt"
+	"github.com/winezer0/parser/basetypes"
+	"gopkg.in/yaml.v3"
 	"io"
 	"strings"
 	"sync"
-	"github.com/winezer0/parser/basetypes"
-	"gopkg.in/yaml.v3"
 )
+
 //go:embed rules/*.yaml
 var ruleFiles embed.FS
 var embeddedFingerprint struct {
 	once  sync.Once
 	value string
 }
+
 // EmbeddedFingerprint identifies the exact embedded resolver rule content.
 func EmbeddedFingerprint() string {
 	embeddedFingerprint.once.Do(func() {
@@ -30,6 +33,7 @@ func EmbeddedFingerprint() string {
 	})
 	return embeddedFingerprint.value
 }
+
 type ruleDocument struct {
 	Version int    `yaml:"version"`
 	Rules   []rule `yaml:"rules"`
@@ -37,15 +41,18 @@ type ruleDocument struct {
 type rule struct {
 	ID       string   `yaml:"id"`
 	Language string   `yaml:"language"`
+	Layer    string   `yaml:"layer"`
 	Package  string   `yaml:"package"`
 	Symbols  []string `yaml:"symbols"`
 	Reason   string   `yaml:"reason"`
 }
+
 var embeddedRules struct {
 	once   sync.Once
 	filter *Filter
 	err    error
 }
+
 // LoadEmbedded loads and validates the compiled-in filtering rules once.
 func LoadEmbedded() (*Filter, error) {
 	embeddedRules.once.Do(func() {
@@ -75,26 +82,30 @@ func parseRules(data []byte) (*Filter, error) {
 	if document.Version != 1 {
 		return nil, fmt.Errorf("unsupported call filter rule version %d", document.Version)
 	}
-	index := make(map[string]map[string]map[string]Match)
+	index := make(map[string]map[basetypes.SystemLayer]map[string]map[string]Match)
 	seenIDs := make(map[string]struct{}, len(document.Rules))
 	for _, item := range document.Rules {
 		if err := validateRule(item, seenIDs); err != nil {
 			return nil, err
 		}
 		language := strings.TrimSpace(item.Language)
+		layer := basetypes.SystemLayer(strings.TrimSpace(item.Layer))
 		packageName := strings.TrimSpace(item.Package)
 		if index[language] == nil {
-			index[language] = make(map[string]map[string]Match)
+			index[language] = make(map[basetypes.SystemLayer]map[string]map[string]Match)
 		}
-		if index[language][packageName] == nil {
-			index[language][packageName] = make(map[string]Match)
+		if index[language][layer] == nil {
+			index[language][layer] = make(map[string]map[string]Match)
+		}
+		if index[language][layer][packageName] == nil {
+			index[language][layer][packageName] = make(map[string]Match)
 		}
 		for _, symbol := range item.Symbols {
 			symbol = strings.TrimSpace(symbol)
-			if _, exists := index[language][packageName][symbol]; exists {
+			if _, exists := index[language][layer][packageName][symbol]; exists {
 				return nil, fmt.Errorf("duplicate call filter target %s/%s/%s", language, packageName, symbol)
 			}
-			index[language][packageName][symbol] = Match{RuleID: item.ID, Reason: item.Reason}
+			index[language][layer][packageName][symbol] = Match{RuleID: item.ID, Reason: item.Reason}
 		}
 	}
 	return NewFilter(index), nil
@@ -102,10 +113,14 @@ func parseRules(data []byte) (*Filter, error) {
 func validateRule(item rule, seenIDs map[string]struct{}) error {
 	item.ID = strings.TrimSpace(item.ID)
 	item.Language = strings.TrimSpace(item.Language)
+	item.Layer = strings.TrimSpace(item.Layer)
 	item.Package = strings.TrimSpace(item.Package)
 	item.Reason = strings.TrimSpace(item.Reason)
-	if item.ID == "" || item.Language == "" || item.Package == "" || item.Reason == "" || len(item.Symbols) == 0 {
+	if item.ID == "" || item.Language == "" || item.Layer == "" || item.Reason == "" || len(item.Symbols) == 0 {
 		return fmt.Errorf("call filter rule has an empty required field: %q", item.ID)
+	}
+	if item.Layer != string(basetypes.SystemLayerBuiltin) && item.Layer != string(basetypes.SystemLayerStdlib) && item.Layer != string(basetypes.SystemLayerCommon) {
+		return fmt.Errorf("call filter rule %q uses unsupported system layer %q", item.ID, item.Layer)
 	}
 	if !supportedLanguage(item.Language) {
 		return fmt.Errorf("call filter rule %q uses unsupported language %q", item.ID, item.Language)

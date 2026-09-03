@@ -1,18 +1,22 @@
 package passes
+
 import (
-	"strings"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 // cppArithmetic is the set of normalized arithmetic base types eligible for
 // standard arithmetic conversions (rank 2).
 var cppArithmetic = map[string]bool{
 	"int": true, "double": true, "char": true, "bool": true,
 	"long": true, "short": true, "float": true, "unsigned": true,
 }
+
 // cppIntegralPromotion maps a small integral type to its promoted form.
 var cppIntegralPromotion = map[string]string{
 	"char": "int", "bool": "int", "short": "int",
 }
+
 // cppShape is the decoded per-parameter indirection sidecar.
 type cppShape struct {
 	isPointer bool
@@ -20,6 +24,7 @@ type cppShape struct {
 	isRRef    bool
 	isConst   bool
 }
+
 func decodeCppShape(code string) cppShape {
 	s := cppShape{}
 	if strings.HasPrefix(code, "c") {
@@ -69,6 +74,7 @@ func cppConversionRank(argType, paramType string, arg, param cppShape) int {
 func exactShapeCompatible(a, p cppShape) bool {
 	return a.isPointer == p.isPointer
 }
+
 type cppCandSig struct {
 	node       *basetypes.Node
 	paramTypes []string
@@ -76,6 +82,7 @@ type cppCandSig struct {
 	reqParams  int
 	variadic   bool
 }
+
 func parseCppCandidate(n *basetypes.Node) (cppCandSig, bool) {
 	if n == nil || n.Meta == nil {
 		return cppCandSig{}, false
@@ -109,6 +116,7 @@ func cppMetaInt(m map[string]any, k string) int {
 	}
 	return 0
 }
+
 // ResolveCppOverload picks the best-matching C++ overload from same-named
 // candidates by ISO C++ rules. Returns nil if no unique best match.
 func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basetypes.Node {
@@ -220,6 +228,7 @@ func cppDominates(a, b []int) bool {
 	}
 	return better
 }
+
 // NormalizeCppType normalizes a C++ type string for comparison.
 func NormalizeCppType(raw string) string {
 	s := stripCppTemplateArgs(raw)

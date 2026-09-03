@@ -1,14 +1,17 @@
 package passes
+
 import (
 	"context"
-	"reflect"
-	"sort"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"reflect"
+	"sort"
+	"strings"
 )
+
 const maxDynamicCandidates = 40
+
 // ResolveSpeculativeDispatch annotates dynamic call edges with bounded
 // candidate evidence. Candidate branches remain query-time projections.
 func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
@@ -109,11 +112,13 @@ func findByName(ctx context.Context, g graph_store.ContextReader, name string) (
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
+
 type dynamicImportConstraint struct {
 	importPath   string
 	importedName string
 	direct       bool
 }
+
 func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node, relations map[string]map[string]struct{}, constraint dynamicImportConstraint) []*basetypes.Node {
 	if edge == nil {
 		return nil
@@ -197,6 +202,7 @@ func markDynamicTruncated(edge *basetypes.Edge, mechanism string, count int) boo
 	).Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
+
 type dynamicEvidenceState struct {
 	Count       int
 	Source      string
@@ -207,6 +213,7 @@ type dynamicEvidenceState struct {
 	IDs         []string
 	Evidence    []basetypes.CandidateEvidence
 }
+
 func dynamicEvidenceStateOf(edge *basetypes.Edge) dynamicEvidenceState {
 	state := dynamicEvidenceState{}
 	if edge == nil {

@@ -49,12 +49,13 @@ func (s Stats) Clone() Stats {
 
 // Filter contains an immutable exact-match index of embedded call rules.
 type Filter struct {
-	index map[string]map[string]map[string]Match
+	index map[string]map[basetypes.SystemLayer]map[string]map[string]Match
 }
 
 // TargetTuple identifies the normalized target fields used for matching.
 type TargetTuple struct {
 	Language string
+	Layer    basetypes.SystemLayer
 	Package  string
 	Symbol   string
 }
@@ -62,12 +63,13 @@ type TargetTuple struct {
 // CallHint supplies target fields when an unresolved edge lacks parser context.
 type CallHint struct {
 	Language string
+	Layer    basetypes.SystemLayer
 	Package  string
 	Symbol   string
 }
 
 // NewFilter constructs a filter from a validated exact-match index.
-func NewFilter(index map[string]map[string]map[string]Match) *Filter {
+func NewFilter(index map[string]map[basetypes.SystemLayer]map[string]map[string]Match) *Filter {
 	return &Filter{index: index}
 }
 

@@ -1,15 +1,17 @@
 package graph_sqlite_test
+
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
 )
+
 func defaultRefScopeID() string {
 	id, err := scope.BuildScopeID("workspace-default", "default", ".")
 	if err != nil {

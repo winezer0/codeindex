@@ -1,11 +1,13 @@
 package indexer_test
+
 import (
-	"testing"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestIndexedLanguageCallFlowMatrix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping indexed multi-language flow fixture in short mode")

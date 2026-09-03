@@ -1,9 +1,11 @@
 package passes
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // scopeNode is a per-binding payload indexed by owner function.
 type scopeNode struct {
 	id        string
@@ -11,6 +13,7 @@ type scopeNode struct {
 	startLine int
 	kind      basetypes.NodeKind
 }
+
 // BindBareNameScopeRefs rebinds canonical unresolved local/parameter references
 // to matching KindLocal/KindParam nodes within the enclosing function scope.
 func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {

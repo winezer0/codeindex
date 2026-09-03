@@ -8,7 +8,7 @@ import (
 
 func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
-		"builtin":   {ID: "builtin", Kind: basetypes.KindMethod, PkgName: basetypes.XBuiltinPkgName},
+		"builtin":   {ID: "builtin", Kind: basetypes.KindMethod, SystemLayer: basetypes.SystemLayerBuiltin},
 		"synthetic": {ID: "synthetic", Kind: basetypes.KindMethod, Meta: map[string]any{basetypes.MetaSynthetic: true}},
 	}}
 	for _, target := range []string{"builtin", "synthetic"} {

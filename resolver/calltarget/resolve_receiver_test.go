@@ -1,10 +1,12 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testing.T) {
 	store := newTestStore()
 	localExec := &basetypes.Node{
@@ -196,6 +198,7 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 	}
 	t.Fatal("expected Runtime.exec builtin edge")
 }
+
 // TestResolveMethodCall_WithReceiverTypeMatchesParentMethod verifies receiver-typed calls can resolve to inherited parent methods.
 func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	store := newTestStore()
@@ -218,6 +221,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 		t.Fatal("child receiver should resolve inherited parent method")
 	}
 }
+
 // TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod verifies that bare method calls can resolve by the owning type's inheritance chain.
 func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testing.T) {
 	store := newTestStore()
@@ -246,6 +250,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
+
 // TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget verifies that import-type extends targets can participate in inheritance resolution.
 func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing.T) {
 	store := newTestStore()
@@ -273,6 +278,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 		t.Fatal("import extends target should resolve inherited method")
 	}
 }
+
 // TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner verifies that when TypeName is missing, the owning type can be found via member_of.
 func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	store := newTestStore()
@@ -295,6 +301,7 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 		t.Fatal("member_of owner should provide implicit receiver type")
 	}
 }
+
 // TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge verifies that a bound weak call edge can be proven and promoted by an implicit receiver.
 func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T) {
 	store := newTestStore()
@@ -323,6 +330,7 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
+
 // TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod verifies that a variable receiver can have its type inferred from a constructor call.
 func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
@@ -357,6 +365,7 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 		t.Fatal("receiver variable should resolve to inherited parent method")
 	}
 }
+
 // TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod verifies that instantiates can infer receiver type.
 func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
@@ -387,6 +396,7 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 		t.Fatal("instantiated receiver variable should resolve inherited method")
 	}
 }
+
 // TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence verifies that incomplete identity does not confirm a weak call edge.
 func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) {
 	store := newTestStore()
@@ -420,6 +430,7 @@ func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) 
 		t.Fatal("weak receiver edge should keep its original target boundary")
 	}
 }
+
 // TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent verifies that an unrelated receiver does not match a local parent method.
 func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
 	store := newTestStore()
@@ -441,6 +452,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	}
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
+
 // TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch verifies that an unknown receiver remains unresolved.
 func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *testing.T) {
 	store := newTestStore()

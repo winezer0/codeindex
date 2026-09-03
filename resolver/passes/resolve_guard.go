@@ -1,10 +1,12 @@
 package passes
+
 import (
 	"context"
-	"path/filepath"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
 )
+
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package
 // call edges that are not reachable via imports. Returns the number of rolled-back edges.
 func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {

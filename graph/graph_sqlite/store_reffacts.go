@@ -1,11 +1,13 @@
 package graph_sqlite
+
 import (
 	"context"
 	"fmt"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"strings"
 )
+
 // Compile-time assertions that the SQLite Store satisfies the optional
 // reference-facts persistence capability. Persisting resolved-reference facts
 // in the same backend the graph lives in makes a reference's resolution an
@@ -14,11 +16,14 @@ var (
 	_ graph_store.RefFactsWriter = (*Store)(nil)
 	_ graph_store.RefFactsReader = (*Store)(nil)
 )
+
 // refFactChunk bounds rows per multi-row INSERT. 13 params/row; 70 rows = 910
 // host params, under SQLite's 999 default.
 const refFactChunk = 70
+
 // candidate-list separator (unit separator — never appears in identifiers).
 const refFactCandSep = "\x1f"
+
 func encodeCandidates(c []string) string { return strings.Join(c, refFactCandSep) }
 func decodeCandidates(s string) []string {
 	if s == "" {
@@ -26,6 +31,7 @@ func decodeCandidates(s string) []string {
 	}
 	return strings.Split(s, refFactCandSep)
 }
+
 // BulkSetRefFacts persists resolved-reference facts for one scope in a
 // single transaction, chunked under the host-parameter limit. Idempotent on
 // (scope_id, from_id, to_id, kind, line). Empty input is a no-op.
@@ -83,6 +89,7 @@ func (s *Store) BulkSetRefFactsContext(ctx context.Context, scopeID string, fact
 	}
 	return backendErr("ref_facts_commit", tx.Commit())
 }
+
 // DeleteRefFactsByFiles drops all facts sourced in the supplied files for one
 // scope, chunked into `file_path IN (…)` DELETEs. Empty input is a no-op.
 func (s *Store) DeleteRefFactsByFilesContext(ctx context.Context, scopeID string, files []string) error {
@@ -136,6 +143,7 @@ func (s *Store) DeleteRefFactsByFilesContext(ctx context.Context, scopeID string
 	}
 	return backendErr("ref_facts_delete_commit", tx.Commit())
 }
+
 // LoadRefFactsByFiles returns the persisted facts for one scope, scoped
 // to the given files (all files when files is empty). Always non-nil.
 func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, scopeID string, files []string) ([]graph_store.RefFact, error) {
@@ -207,6 +215,7 @@ func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, scopeID string, 
 	}
 	return out, nil
 }
+
 // LoadRefFactsByTargets returns the persisted facts that resolve TO any of
 // the given node IDs for one scope, grouped by source file path — the
 // reverse lookup incremental re-resolution uses to find the files that

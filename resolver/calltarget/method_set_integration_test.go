@@ -1,12 +1,14 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
+	"testing"
 )
+
 func TestGoParserSQLiteResolverPromotesEmbeddedMethod(t *testing.T) {
 	ctx := context.Background()
 	source := []byte(`package demo

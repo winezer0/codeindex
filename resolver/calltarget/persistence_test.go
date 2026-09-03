@@ -37,7 +37,7 @@ func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 		t.Fatalf("persisted edge retained resolver reason: %v", got.Meta)
 	}
 }
-func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
+func TestBuiltinNodePersistsConcreteKindAndLayer(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "builtin.sqlite"))
 	if err != nil {
@@ -46,12 +46,12 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	nodeID := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query",
-		TypeName: "Request", Language: basetypes.LanguageGo, IsResolved: true,
+		TypeName: "Request", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true,
 	}.ToNodeID()
 	node := &basetypes.Node{
 		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo,
-		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, PkgName: basetypes.XBuiltinPkgName,
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, SystemLayer: basetypes.SystemLayerBuiltin,
 	}
 	if err := store.AddNodeContext(ctx, node); err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || got.Kind != basetypes.KindMethod || got.PkgName != basetypes.XBuiltinPkgName || got.Meta != nil {
+	if got == nil || got.Kind != basetypes.KindMethod || got.SystemLayer != basetypes.SystemLayerBuiltin || got.Meta != nil {
 		t.Fatalf("persisted builtin node = %#v", got)
 	}
 }

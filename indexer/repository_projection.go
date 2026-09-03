@@ -1,10 +1,12 @@
 package indexer
+
 import (
 	"context"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
+
 func repositoryProjection(ctx context.Context, source *graph_memory.Graph, workspaceID, repoPrefix string) (*graph_memory.Graph, error) {
 	projection := graph_memory.New()
 	nodes, err := source.AllNodesContext(ctx)

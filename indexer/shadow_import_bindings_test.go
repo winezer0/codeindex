@@ -1,8 +1,7 @@
 package indexer
+
 import (
 	"context"
-	"path/filepath"
-	"testing"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -10,7 +9,10 @@ import (
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"path/filepath"
+	"testing"
 )
+
 func TestDrainShadowPersistsImportBindings(t *testing.T) {
 	disk, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)

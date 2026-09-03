@@ -1,9 +1,11 @@
 package calltarget
+
 import (
 	"context"
-	"testing"
 	"github.com/winezer0/parser/basetypes"
+	"testing"
 )
+
 // TestResolveArgOfByCallsiteFollowsResolvedCall verifies that argument ownership follows the calls target at the same callsite.
 func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 	store := newTestStore()
@@ -44,6 +46,7 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 		t.Fatal("arg_of must not text-match to local InterfaceImpl.run")
 	}
 }
+
 // TestResolveArgOfByCallsitePromotesSameTarget verifies that same-target argument ownership edges synchronize the call edge's origin and confidence.
 func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	store := newTestStore()
@@ -83,6 +86,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
 	}
 }
+
 // TestResolveReturnsToByCallsitePromotesSameSource verifies that returns-to edges synchronize the call edge's origin and confidence at the same callsite.
 func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	store := newTestStore()
