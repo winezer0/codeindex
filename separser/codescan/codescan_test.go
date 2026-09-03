@@ -64,6 +64,69 @@ func setup(r *gin.Engine) {
 		t.Fatalf("contracts = %#v, want one grouped Gin contract", contracts)
 	}
 }
+
+// TestHTTPExtractor_GorillaMuxRoutes verifies Gorilla mux prefixes and method chains.
+func TestHTTPExtractor_GorillaMuxRoutes(t *testing.T) {
+	src := `package main
+import "github.com/gorilla/mux"
+func list() {}
+func create() {}
+func setup() {
+ r := mux.NewRouter()
+ api := r.PathPrefix("/api").Subrouter()
+ api.HandleFunc("/users", list).Methods("GET")
+ api.HandleFunc("/users", create).Methods("POST", "PUT")
+}`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	want := map[string]bool{"http::GET::/api/users": false, "http::POST::/api/users": false, "http::PUT::/api/users": false}
+	for _, contract := range contracts {
+		if _, ok := want[contract.ID]; ok {
+			want[contract.ID] = true
+			if contract.Meta[basetypes.MetaFramework] != basetypes.FrameworkGorillaMux {
+				t.Fatalf("framework = %#v, want Gorilla mux", contract.Meta[basetypes.MetaFramework])
+			}
+		}
+	}
+	for id, found := range want {
+		if !found {
+			t.Fatalf("missing Gorilla mux contract %s; got %#v", id, contracts)
+		}
+	}
+}
+
+// TestHTTPExtractor_GorillaMuxWithoutMethodsUsesAny verifies the default method.
+func TestHTTPExtractor_GorillaMuxWithoutMethodsUsesAny(t *testing.T) {
+	src := `package main
+import "github.com/gorilla/mux"
+func handler() {}
+func setup() { r := mux.NewRouter(); r.HandleFunc("/health", handler) }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 1 || contracts[0].ID != "http::ANY::/health" {
+		t.Fatalf("contracts = %#v, want ANY Gorilla mux contract", contracts)
+	}
+}
+
+// TestHTTPExtractor_GorillaMuxSkipsParserRoute verifies parser/fallback deduplication.
+func TestHTTPExtractor_GorillaMuxSkipsParserRoute(t *testing.T) {
+	src := `package main
+import "github.com/gorilla/mux"
+func handler() {}
+func setup() { r := mux.NewRouter(); r.HandleFunc("/health", handler).Methods("GET") }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{
+		ID: "route", Kind: basetypes.KindEvent, FilePath: "routes.go", StartLine: 4,
+		Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaFramework: basetypes.FrameworkGorillaMux},
+	})
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 0 {
+		t.Fatalf("contracts = %#v, want parser route to suppress fallback", contracts)
+	}
+}
 func TestHTTPExtractor_GoHTTPClientGet(t *testing.T) {
 	src := `package client
 import "net/http"
@@ -330,6 +393,37 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 	}
 	if got.Meta[basetypes.MetaMethod] != "GetUser" {
 		t.Fatalf("expected method GetUser, got %#v", got.Meta[basetypes.MetaMethod])
+	}
+}
+
+func TestGRPCExtractor_NestCodeFirstProviders(t *testing.T) {
+	src := []byte(`import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
+class HeroesController {
+  @GrpcMethod('HeroesService', 'FindOne')
+  findOne(data: unknown) { return data; }
+
+  @GrpcStreamMethod('HeroesService', 'Watch')
+  watch(data: unknown) { return data; }
+}`)
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "heroes.ts", Kind: basetypes.KindFile, FilePath: "heroes.ts", Language: basetypes.LanguageTypeScript})
+	contracts := (&GRPCExtractor{}).Extract(context.Background(), "heroes.ts", src, store)
+	if len(contracts) != 2 {
+		t.Fatalf("expected 2 NestJS gRPC providers, got %#v", contracts)
+	}
+	want := map[string]bool{"grpc::HeroesService::FindOne": false, "grpc::HeroesService::Watch": false}
+	for _, contract := range contracts {
+		if _, ok := want[contract.ID]; ok {
+			want[contract.ID] = true
+			if contract.Meta[basetypes.MetaFramework] != basetypes.FrameworkNestJS || contract.Meta[basetypes.MetaTransport] != "grpc" {
+				t.Fatalf("NestJS gRPC metadata = %#v", contract.Meta)
+			}
+		}
+	}
+	for id, found := range want {
+		if !found {
+			t.Fatalf("missing NestJS gRPC provider %s", id)
+		}
 	}
 }
 

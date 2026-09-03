@@ -99,6 +99,16 @@ paths:
 			wantMeta:   map[string]any{basetypes.MetaFramework: basetypes.FrameworkNextJSApp, basetypes.MetaFilePattern: "route"},
 			wantParams: []string{"id"},
 		},
+		{
+			name:      "Next pages API method inference",
+			extractor: &FileBasedExtractor{},
+			filePath:  "src/pages/api/users.ts",
+			source:    "export default function handler(req, res) { if (req.method === 'GET') return res.json([]) }",
+			wantID:    "http::GET::/api/users",
+			wantType:  contractmodel.ContractHTTP,
+			wantRole:  contractmodel.RoleProvider,
+			wantMeta:  map[string]any{basetypes.MetaFramework: basetypes.FrameworkNextJSPages, basetypes.MetaFilePattern: "api"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

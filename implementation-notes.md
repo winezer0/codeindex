@@ -1,3 +1,4 @@
+- 2026-09-03: Added optional routemap v1.2.0 integration at indexer Phase 1.5. The adapter reuses Phase0's Go module index, maps project-level route facts into existing route events/contracts/handler edges, and supports full plus incremental staging. `RouteMapMode` defaults to `auto`; `force` enables enrichment for complete Go module scans, while `off` disables it. routemap failures are logged and do not block the primary index.
 - 2026-08-24: Origin calibration now reports `score_gap=precision-OriginScore` and `absolute_calibration_error=abs(score_gap)`; the signed `calibration_error` field remains a derived alias for report compatibility. Real-project labels require repository, commit, source location, and exact targets, and `cmd/origin-calibration --observed` evaluates normalized edges from an index run without changing OriginScore.
 - 2026-09-01: Unified topic contracts with the generic contract graph. Parser pub/sub facts are converted per `EdgeEmits`/`EdgeListensOn` occurrence into provider/consumer `KindContract` instances, linked through `EdgeProvides`, `EdgeConsumes`, and resolver-owned `EdgeMatches`. Topic-specific contract edges and `KindTopic` were removed. `FlowEvent` projects generic contract edges only when `MetaType=topic`, reverses `EdgeMatches` for publisher-to-subscriber traversal, and excludes HTTP contracts. Topic matching ignores API method names, supports normalized transport aliases and simple broker wildcards, and restricts unknown transports to the same non-empty project. Parser and resolver analysis revisions were incremented, so existing indexes require rebuild.
 - 2026-09-01: Added query-only `RelationLayer` and `AllowedLayers` to separate fact edges from contract-binding edges while retaining `RelationFamily` for domain grouping. Relation contexts now expose both `Family` and `Layer`; persisted edge kinds and existing family selectors remain compatible.
@@ -1470,6 +1471,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
 - Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
 - 2026-08-26: Added a SQLite schema regression test confirming the persisted `edges` table keeps `origin` facts and has no derived confidence column. Dynamic scoring remains query-time `OriginScore`.
+## 2026-09-03 route extraction implementation batch
+
+- `codeindex/indexer` now invokes routemap in Phase 1.5 after parser/separser facts and before graph enrichment. It reuses Phase 0's discovered Go module roots and frozen path set rather than rescanning module manifests.
+- `RouteMapMode` supports `off`, conservative `auto`, and `force`. Routemap facts are mapped into existing route/HTTP contract nodes and edges, preserving parser-confirmed metadata and recording confidence, middleware, group path, and conditional evidence.
+- `separser` now covers Gorilla mux fallback, Next.js `src/pages`/`src/app` paths and Pages API method inference, and NestJS code-first gRPC providers. Parser/fallback route facts are deduplicated by source evidence.
+
 ## 2026-08-26 bounded route query contract
 
 - Added `QueryRoutes` to the in-process query boundary. Requests require a non-empty repository-relative frozen path set and a bounded result limit.

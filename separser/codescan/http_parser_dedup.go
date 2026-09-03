@@ -1,12 +1,19 @@
 package codescan
+
 import (
 	"context"
-	"path/filepath"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"path/filepath"
 )
+
 // hasParserGinRoute reports whether the parser already emitted a Gin route event at a source line.
 func hasParserGinRoute(ctx context.Context, store memstore.ContextStore, filePath string, line int, handler string) bool {
+	return hasParserRouteAtLine(ctx, store, filePath, line, basetypes.FrameworkGin, handler)
+}
+
+// hasParserRouteAtLine reports whether a parser route event already covers a source registration.
+func hasParserRouteAtLine(ctx context.Context, store memstore.ContextStore, filePath string, line int, framework, handler string) bool {
 	if store == nil {
 		return false
 	}
@@ -22,7 +29,7 @@ func hasParserGinRoute(ctx context.Context, store memstore.ContextStore, filePat
 		if filepath.ToSlash(node.FilePath) != filePath {
 			continue
 		}
-		if node.Meta[basetypes.MetaEventKind] != basetypes.EventKindRoute || node.Meta[basetypes.MetaFramework] != basetypes.FrameworkGin {
+		if node.Meta[basetypes.MetaEventKind] != basetypes.EventKindRoute || node.Meta[basetypes.MetaFramework] != framework {
 			continue
 		}
 		if line > 0 && node.StartLine == line {

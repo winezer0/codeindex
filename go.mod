@@ -3,6 +3,7 @@ module github.com/winezer0/codeindex
 go 1.26.4
 
 require (
+	github.com/emm5317/routemap v1.2.0
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/stretchr/testify v1.11.1

@@ -61,6 +61,9 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if len(result.FailedFiles) > 0 || result.QuarantinedFiles > 0 {
 		return nil, fmt.Errorf("incremental parse failed for %d file(s)", len(result.FailedFiles)+result.QuarantinedFiles)
 	}
+	if err := stageIdx.enrichRouteMap(ctx, absRoot, parsePaths); err != nil {
+		return nil, fmt.Errorf("incremental routemap enrichment: %w", err)
+	}
 	if err := stageIdx.Phase2EnrichGraph(ctx); err != nil {
 		return nil, fmt.Errorf("incremental enrichment: %w", err)
 	}
