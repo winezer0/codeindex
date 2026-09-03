@@ -1,14 +1,17 @@
 package query
+
 import (
 	"context"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var deadCodeNodeKinds = []basetypes.NodeKind{
 	basetypes.KindFunction,
 	basetypes.KindMethod,
@@ -17,6 +20,7 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 	basetypes.KindFunction: {basetypes.EdgeCalls},
 	basetypes.KindMethod:   {basetypes.EdgeCalls},
 }
+
 // FindEntrypoints 查找框架运行时或 Go main 函数触发的代码入口。
 //
 // 入参：
@@ -27,52 +31,25 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 //   - error：当前实现不产生运行时错误，保留以统一调用约定。
 func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEntrypointsRequest) (toolscontract.FindEntrypointsResult, error) {
 	limit := clampLimit(req.Limit)
-	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
-	findings := make([]toolscontract.EntrypointFinding, 0, limit)
-	scanned := 0
-	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	nodes, err := readScopedNodes(ctx, s.store, deadCodeNodeKinds, filter)
+	findings, scanned, scanTruncated, err := s.resolveCodeEntrypoints(ctx, req)
 	if err != nil {
 		return toolscontract.FindEntrypointsResult{}, err
 	}
-	for _, node := range nodes {
-		if scanned >= budget {
-			return toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
-		}
-		scanned++
-		if !entrypointAllowed(node, filter, req.IncludeTests) {
-			continue
-		}
-		kinds := entrypointKinds(node)
-		if len(kinds) == 0 {
-			continue
-		}
-		edges, err := readInEdges(ctx, s.store, node.ID)
-		if err != nil {
-			return toolscontract.FindEntrypointsResult{}, err
-		}
-		edges, err = filterEdgesByScope(ctx, s.store, edges, filter)
-		if err != nil {
-			return toolscontract.FindEntrypointsResult{}, err
-		}
-		findings = append(findings, toolscontract.EntrypointFinding{
-			Node:     nodeInfo(node),
-			Kinds:    kinds,
-			Evidence: entrypointEvidence(edges),
-		})
-	}
-	sort.SliceStable(findings, func(i, j int) bool { return findings[i].Node.ID < findings[j].Node.ID })
 	truncated := len(findings) > limit
 	if truncated {
 		findings = findings[:limit]
 	}
-	result := toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned}
+	result := toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: scanTruncated}
+	if scanTruncated {
+		result.TruncationReason = truncationScanBudget
+	}
 	if truncated {
 		result.Truncated = true
 		result.TruncationReason = truncationLimit
 	}
 	return result, nil
 }
+
 // DeadCodeCandidates 查找没有有效调用入边的函数和方法候选。
 //
 // 入参：
@@ -182,6 +159,7 @@ func hasIncomingCall(edges []*basetypes.Edge) bool {
 	}
 	return false
 }
+
 // isTestNode detects test code by file naming conventions across multiple languages.
 func isTestNode(node *basetypes.Node) bool {
 	if node == nil {

@@ -1,13 +1,16 @@
 package query
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestFindEntrypoints(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -33,7 +36,7 @@ func TestFindEntrypoints(t *testing.T) {
 				t.Fatalf("FindEntrypoints: %v", err)
 			}
 			assertStringSlice(t, entrypointIDs(result.Findings), tc.wantIDs)
-			if tc.wantEvidence && len(result.Findings[0].Evidence) != 1 {
+			if tc.wantEvidence && (len(result.Findings[0].Evidence) != 1 || result.Findings[0].Evidence[0].Type != "provides") {
 				t.Fatalf("framework entry evidence = %+v, want one edge", result.Findings[0].Evidence)
 			}
 		})
@@ -120,6 +123,15 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	if result.Truncated {
 		t.Fatalf("Truncated = true, want false with default limit")
 	}
+	t.Run("reports scan budget truncation", func(t *testing.T) {
+		result, err := svc.FindEntrypoints(context.Background(), toolscontract.FindEntrypointsRequest{ScanBudget: 1})
+		if err != nil {
+			t.Fatalf("FindEntrypoints: %v", err)
+		}
+		if result.ScannedNodes != 1 || !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonScanBudget {
+			t.Fatalf("budget result = %+v, want one scanned node and scan-budget truncation", result)
+		}
+	})
 	// Force truncation with limit=0 clamped to 1 candidate while 2 exist (include tests)
 	result2, err := svc.DeadCodeCandidates(context.Background(), toolscontract.DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
 	if err != nil {
@@ -210,11 +222,15 @@ func newAnalysisStore() *graph_memory.Graph {
 	live := node("main.go::Live", basetypes.KindFunction, "Live", "main.go", 15)
 	unused := node("main.go::Unused", basetypes.KindFunction, "Unused", "main.go", 20)
 	testUnused := node("unused_test.go::TestUnused", basetypes.KindFunction, "TestUnused", "unused_test.go", 3)
+	legacyOnly := node("legacy.go::Legacy", basetypes.KindFunction, "Legacy", "legacy.go", 3)
+	legacyOnly.Meta = map[string]any{entrypoints.MetaEntryKinds: []string{"http:handler"}}
 	runtime := node("runtime::http", basetypes.KindEvent, "http", "runtime.go", 1)
 	store.AddBatchContext(context.Background(),
-		[]*basetypes.Node{handle, mainFunc, live, unused, testUnused, runtime},
+		[]*basetypes.Node{handle, mainFunc, live, unused, testUnused, legacyOnly, runtime},
 		[]*basetypes.Edge{
 			frameworkEntry(runtime.ID, handle.ID),
+			frameworkEntry(runtime.ID, legacyOnly.ID),
+			edge(handle.ID, runtime.ID, basetypes.EdgeProvides, 1),
 			edge(handle.ID, live.ID, basetypes.EdgeCalls, 5),
 		},
 	)
@@ -225,9 +241,11 @@ func frameworkEntry(from, to string) *basetypes.Edge {
 	entry.Vias = []string{basetypes.ViaFrameworkEntry}
 	return entry
 }
+
 type readerOnly struct {
 	graph_store.ContextReader
 }
+
 func entrypointIDs(findings []toolscontract.EntrypointFinding) []string {
 	ids := make([]string, 0, len(findings))
 	for _, finding := range findings {

@@ -552,11 +552,19 @@ type FindEntrypointsRequest struct {
 	ScanBudget   int    `json:"scan_budget,omitempty"`
 }
 
-// EntrypointFinding describes one framework or runtime entry point.
+// EntrypointEvidence explains the persisted parser fact used to derive an entry point.
+type EntrypointEvidence struct {
+	Type       string `json:"type"`
+	Detail     string `json:"detail,omitempty"`
+	SourceNode string `json:"source_node,omitempty"`
+	EdgeKind   string `json:"edge_kind,omitempty"`
+}
+
+// EntrypointFinding describes one derived code entry point.
 type EntrypointFinding struct {
-	Node     NodeInfo   `json:"node"`
-	Kinds    []string   `json:"kinds"`
-	Evidence []EdgeInfo `json:"evidence,omitempty"`
+	Node     NodeInfo             `json:"node"`
+	Kinds    []string             `json:"kinds"`
+	Evidence []EntrypointEvidence `json:"evidence,omitempty"`
 }
 
 // FindEntrypointsResult contains discovered entry points.
