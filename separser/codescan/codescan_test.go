@@ -396,6 +396,37 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 	}
 }
 
+func TestGRPCExtractor_NestCodeFirstProviders(t *testing.T) {
+	src := []byte(`import { GrpcMethod, GrpcStreamMethod } from '@nestjs/microservices';
+class HeroesController {
+  @GrpcMethod('HeroesService', 'FindOne')
+  findOne(data: unknown) { return data; }
+
+  @GrpcStreamMethod('HeroesService', 'Watch')
+  watch(data: unknown) { return data; }
+}`)
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "heroes.ts", Kind: basetypes.KindFile, FilePath: "heroes.ts", Language: basetypes.LanguageTypeScript})
+	contracts := (&GRPCExtractor{}).Extract(context.Background(), "heroes.ts", src, store)
+	if len(contracts) != 2 {
+		t.Fatalf("expected 2 NestJS gRPC providers, got %#v", contracts)
+	}
+	want := map[string]bool{"grpc::HeroesService::FindOne": false, "grpc::HeroesService::Watch": false}
+	for _, contract := range contracts {
+		if _, ok := want[contract.ID]; ok {
+			want[contract.ID] = true
+			if contract.Meta[basetypes.MetaFramework] != basetypes.FrameworkNestJS || contract.Meta[basetypes.MetaTransport] != "grpc" {
+				t.Fatalf("NestJS gRPC metadata = %#v", contract.Meta)
+			}
+		}
+	}
+	for id, found := range want {
+		if !found {
+			t.Fatalf("missing NestJS gRPC provider %s", id)
+		}
+	}
+}
+
 // TestGraphQLExtractor_Schema verifies GraphQL schema definition extraction.
 func TestGraphQLExtractor_Schema(t *testing.T) {
 	src := `type Query {

@@ -1,21 +1,25 @@
 // Package codescan provides source code supplementary contract scanners.
 package codescan
+
 import (
 	"context"
-	"regexp"
-	"sort"
-	"strings"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
+	"regexp"
+	"sort"
+	"strings"
 )
+
 // GRPCExtractor extracts gRPC service contracts.
 type GRPCExtractor struct{}
+
 // SupportedLanguages returns the list of supported languages.
 func (e *GRPCExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "protobuf"}
 }
+
 // Extract scans gRPC patterns in source code and returns contracts.
 func (e *GRPCExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
@@ -27,13 +31,64 @@ func (e *GRPCExtractor) Extract(ctx context.Context, filePath string, src []byte
 		out = append(out, extractProtoProviders(filePath, string(src))...)
 	}
 	out = append(out, e.extractServerRegistrations(ctx, lang, filePath, src, store)...)
+	out = append(out, extractNestGRPCProviders(ctx, lang, filePath, src, store)...)
 	out = append(out, e.extractConsumers(ctx, lang, filePath, src, store)...)
 	return out
 }
+
+var nestGRPCMethodRe = regexp.MustCompile(`(?ms)@Grpc(?:Stream)?Method\s*\(\s*["']([^"']+)["'](?:\s*,\s*["']([^"']+)["'])?[^)]*\)\s*(?:public\s+|private\s+|protected\s+|static\s+|async\s+)*([A-Za-z_$]\w*)\s*\(`)
+
+// extractNestGRPCProviders extracts NestJS code-first gRPC method decorators.
+func extractNestGRPCProviders(ctx context.Context, lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+	if lang != "typescript" && lang != "javascript" {
+		return nil
+	}
+	text := string(src)
+	if !strings.Contains(text, "@nestjs/microservices") {
+		return nil
+	}
+	lines := strings.Split(text, "\n")
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	fileNodes, err := sortedFileNodes(ctx, store, filePath)
+	if err != nil {
+		return nil
+	}
+	var out []contractmodel.Contract
+	for _, match := range nestGRPCMethodRe.FindAllStringSubmatchIndex(text, -1) {
+		service := text[match[2]:match[3]]
+		method := ""
+		if match[4] >= 0 {
+			method = text[match[4]:match[5]]
+		}
+		handler := text[match[6]:match[7]]
+		if method == "" {
+			method = handler
+		}
+		line := contractmodel.LineAtOffset(lines, match[0])
+		contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, method, method, service, "")
+		meta := map[string]any{
+			basetypes.MetaService:       service,
+			basetypes.MetaMethod:        method,
+			basetypes.MetaTransport:     "grpc",
+			basetypes.MetaFramework:     basetypes.FrameworkNestJS,
+			basetypes.MetaRouteHandlers: []string{handler},
+		}
+		out = append(out, contractmodel.Contract{
+			ID: contractID, Type: contractmodel.ContractGRPC, Role: contractmodel.RoleProvider,
+			SymbolID: contractmodel.FindEnclosingSymbol(fileNodes, line), FilePath: filePath,
+			Line: line, Meta: meta, Origin: basetypes.OriginTextMatched,
+		})
+	}
+	return out
+}
+
 type protoServiceSpec struct {
 	name string
 	body string
 }
+
 func extractProtoProviders(filePath, text string) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	for _, service := range parseProtoServices(text) {
