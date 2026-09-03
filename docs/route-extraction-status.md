@@ -354,6 +354,14 @@ force   对符合条件的 Go module 启用
 - handler 绑定成功率；
 - 索引耗时和失败率。
 
+## 2026-09-03 已完成实施项
+
+本轮代码已完成并提交：
+
+- parser：Gorilla mux、FastAPI WebSocket/API methods、Flask methods、Actix resource、Django REST、Django Channels、Azure Functions HTTP Trigger、NestJS WebSocket Gateway。
+- separser：Gorilla mux fallback、Next.js `src/pages`/`src/app` 与 Pages API 单方法推断、NestJS code-first gRPC provider。
+- codeindex：routemap Phase 1.5 接入，复用 Phase 0 module/path 扫描，支持 `off/auto/force`，并保留 parser 已确认事实。
+
 ## 14. 最终交付物
 
 - 非 routemap 框架路由实现及测试；

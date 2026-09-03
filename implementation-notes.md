@@ -1471,6 +1471,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
 - Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
 - 2026-08-26: Added a SQLite schema regression test confirming the persisted `edges` table keeps `origin` facts and has no derived confidence column. Dynamic scoring remains query-time `OriginScore`.
+## 2026-09-03 route extraction implementation batch
+
+- `codeindex/indexer` now invokes routemap in Phase 1.5 after parser/separser facts and before graph enrichment. It reuses Phase 0's discovered Go module roots and frozen path set rather than rescanning module manifests.
+- `RouteMapMode` supports `off`, conservative `auto`, and `force`. Routemap facts are mapped into existing route/HTTP contract nodes and edges, preserving parser-confirmed metadata and recording confidence, middleware, group path, and conditional evidence.
+- `separser` now covers Gorilla mux fallback, Next.js `src/pages`/`src/app` paths and Pages API method inference, and NestJS code-first gRPC providers. Parser/fallback route facts are deduplicated by source evidence.
+
 ## 2026-08-26 bounded route query contract
 
 - Added `QueryRoutes` to the in-process query boundary. Requests require a non-empty repository-relative frozen path set and a bounded result limit.
