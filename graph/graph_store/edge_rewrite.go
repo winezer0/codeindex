@@ -57,7 +57,7 @@ func EnsureResolvedTargetAndRetargetEdge(ctx context.Context, store ContextGraph
 	if writer, ok := store.(ResolvedTargetWriter); ok {
 		return writer.EnsureResolvedTargetAndRetargetEdgeContext(ctx, node, edge)
 	}
-	node.InitID()
+	node.InitNodeID()
 	existing, err := ReadNodeStrict(ctx, store, node.ID)
 	if err != nil {
 		return false, err

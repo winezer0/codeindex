@@ -16,7 +16,7 @@ func TestEnsureResolvedTargetAndRetargetEdgeIsAtomic(t *testing.T) {
 	require.NoError(t, err)
 	defer store.Close()
 	source := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 1}
-	source.InitID()
+	source.InitNodeID()
 	require.NoError(t, store.AddNodeContext(ctx, source))
 	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing"}).ToNodeID()
 	edge := &basetypes.Edge{From: source.ID, To: unresolved, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2}

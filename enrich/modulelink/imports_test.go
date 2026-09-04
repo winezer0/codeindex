@@ -46,13 +46,13 @@ func TestLinkModuleImportsUsesPersistedCanonicalTarget(t *testing.T) {
 	assert.NoError(t, err)
 	module := nodes[1]
 	module.WorkspaceID, module.RepoPrefix, module.ProjectID, module.ScopeID = "workspace", "repo", ".", scopeID
-	module.CanonicalizeID()
+	module.InitNodeID()
 	importNode := &basetypes.Node{
 		Kind: basetypes.KindImport, Name: "gin", FilePath: "main.go", Language: "go",
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 		Meta: map[string]any{basetypes.MetaPath: spec.Path},
 	}
-	importNode.CanonicalizeID()
+	importNode.InitNodeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{module, importNode}, nil))
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
@@ -71,16 +71,16 @@ func TestLinkModuleImportsPreservesAmbiguousCanonicalTargets(t *testing.T) {
 	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
 	first := nodes[1]
 	first.WorkspaceID, first.RepoPrefix, first.ProjectID, first.ScopeID = "workspace", "repo", ".", scopeID
-	first.CanonicalizeID()
+	first.InitNodeID()
 	second := *first
 	second.FilePath = "other.mod"
-	second.CanonicalizeID()
+	second.InitNodeID()
 	importNode := &basetypes.Node{
 		Kind: basetypes.KindImport, Name: "gin", FilePath: "main.go", Language: "go",
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 		Meta: map[string]any{basetypes.MetaPath: spec.Path},
 	}
-	importNode.CanonicalizeID()
+	importNode.InitNodeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{first, &second, importNode}, nil))
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
@@ -103,7 +103,7 @@ func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 		Meta: map[string]any{basetypes.MetaPath: spec.Path},
 	}
-	importNode.CanonicalizeID()
+	importNode.InitNodeID()
 	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{importNode}, nil))
 	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
 	assert.NoError(t, err)
@@ -127,7 +127,7 @@ func TestLinkModuleImportsIgnoresUnscopedModuleCandidate(t *testing.T) {
 	scopedNodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
 	scoped := scopedNodes[1]
 	scoped.WorkspaceID, scoped.RepoPrefix, scoped.ProjectID, scoped.ScopeID = "workspace", "repo", ".", scopeID
-	scoped.CanonicalizeID()
+	scoped.InitNodeID()
 	unscopedNodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{spec})
 	unscoped := unscopedNodes[1]
 	targets, err := moduleTargetIndexFromNodes([]*basetypes.Node{scoped, unscoped})

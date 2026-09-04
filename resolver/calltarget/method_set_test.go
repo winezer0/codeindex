@@ -147,10 +147,10 @@ func TestResolveMethodCall_IsolatesMethodSetsByScopeAndPackage(t *testing.T) {
 	}
 	for _, node := range []*basetypes.Node{wrapper2, embedded2, run2} {
 		node.WorkspaceID, node.RepoPrefix, node.ProjectID, node.ScopeID = "workspace", "repo2", ".", scope2
-		node.InitID()
+		node.InitNodeID()
 	}
 	for _, node := range []*basetypes.Node{caller, wrapper1, embedded1, run1} {
-		node.InitID()
+		node.InitNodeID()
 	}
 	call.From = caller.ID
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper1, embedded1, run1, wrapper2, embedded2, run2}, []*basetypes.Edge{compose(wrapper1.ID, embedded1.ID, 3), compose(wrapper2.ID, embedded2.ID, 4), call}))

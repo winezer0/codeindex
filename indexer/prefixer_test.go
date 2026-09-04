@@ -23,7 +23,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 		StartCol:  1,
 		Language:  basetypes.LanguageGo,
 	}
-	oldID := node.InitID()
+	oldID := node.InitNodeID()
 	unresolvedID := basetypes.ToNode{
 		NodeKind:   basetypes.KindFunction,
 		Name:       "Missing",
@@ -53,7 +53,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 }
 func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1}
-	oldID := node.InitID()
+	oldID := node.InitNodeID()
 	externalID := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "lodash", PkgName: "lodash", IsResolved: true}.ToNodeID()
 	result := &basetypes.ExtractionResult{
 		Nodes: []*basetypes.Node{node},

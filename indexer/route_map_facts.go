@@ -107,7 +107,7 @@ func mergeRouteMapEvent(existing *basetypes.Node, method, path, filePath string,
 	node := &basetypes.Node{Kind: basetypes.KindEvent, Name: path, FilePath: filePath, StartLine: line,
 		Language: basetypes.LanguageGo, Ecosys: meta[basetypes.MetaFramework].(string), RepoPrefix: repoPrefix,
 		WorkspaceID: workspaceID, ProjectID: projectID, ScopeID: scopeID, Meta: meta}
-	node.InitID()
+	node.InitNodeID()
 	return node
 }
 
@@ -128,7 +128,7 @@ func mergeRouteMapContract(existing *basetypes.Node, contractID, filePath string
 	node := &basetypes.Node{Kind: basetypes.KindContract, Name: contractID, QualName: contractID, TypeName: "provider",
 		FilePath: filePath, StartLine: line, Language: basetypes.LanguageGo, RepoPrefix: repoPrefix,
 		WorkspaceID: workspaceID, ProjectID: projectID, ScopeID: scopeID, Meta: contractMeta}
-	node.InitID()
+	node.InitNodeID()
 	node.Meta[basetypes.MetaContractNodeID] = node.ID
 	return node
 }

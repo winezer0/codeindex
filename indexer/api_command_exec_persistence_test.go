@@ -117,7 +117,7 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 					RepoPrefix: handler.RepoPrefix, ScopeID: handler.ScopeID,
 					Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP},
 				}
-				route.InitID()
+				route.InitNodeID()
 				routeID = route.ID
 				require.NoError(t, store.AddNodeContext(ctx, route))
 				require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: handler.ID, To: routeID, Kind: basetypes.EdgeProvides, SourceFile: fixture.path, Line: 1}))

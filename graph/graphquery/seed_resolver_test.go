@@ -133,7 +133,7 @@ func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "sql", "DB", basetypes.ModuleStandardLibrary)
 	method.QualName = "sql.DB.QueryContext"
-	method.InitID()
+	method.InitNodeID()
 	graph.AddNodeContext(context.Background(), method)
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql", ImportedName: "sql",
@@ -237,7 +237,7 @@ func seedMethod(id, qualName, pkgName, typeName string, moduleClass basetypes.Mo
 	return canonicalSeedNode(node)
 }
 func canonicalSeedNode(node *basetypes.Node) *basetypes.Node {
-	node.InitID()
+	node.InitNodeID()
 	return node
 }
 func seedHandlerID() string {

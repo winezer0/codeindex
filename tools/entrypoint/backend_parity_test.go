@@ -82,7 +82,7 @@ func applySQLiteScope(t testing.TB, nodes []*basetypes.Node, edges []*basetypes.
 		node.RepoPrefix = "repo-query"
 		node.ProjectID = "."
 		node.ScopeID = scopeID
-		node.InitID()
+		node.InitNodeID()
 		if oldID != "" && oldID != node.ID {
 			idMap[oldID] = node.ID
 		}

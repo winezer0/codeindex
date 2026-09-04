@@ -166,7 +166,7 @@ func materializeBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGrap
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 		return nil, err
 	}
-	node.InitID()
+	node.InitNodeID()
 	return node, nil
 }
 func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {

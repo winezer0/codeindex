@@ -139,7 +139,7 @@ func benchmarkScopedNodeID(id string) string {
 		panic(err)
 	}
 	node.ScopeID = scopeID
-	return node.InitID()
+	return node.InitNodeID()
 }
 func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edge, int) {
 	nodes := []*basetypes.Node{

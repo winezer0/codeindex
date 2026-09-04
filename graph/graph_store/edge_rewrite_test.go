@@ -96,7 +96,7 @@ func TestEnsureResolvedTargetFallbackRollsBackNodeOnRewriteFailure(t *testing.T)
 	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7}
 	require.NoError(t, store.AddEdgeContext(context.Background(), edge))
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "target", FilePath: "target.go"}
-	node.InitID()
+	node.InitNodeID()
 	changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(context.Background(), store, node, edge)
 	require.Error(t, err)
 	require.False(t, changed)

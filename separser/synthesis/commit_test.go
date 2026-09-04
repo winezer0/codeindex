@@ -197,7 +197,7 @@ func TestAppendPromotesHTTPMetadataToContractNode(t *testing.T) {
 
 func TestAppendSeparatesContractQualNameFromSymbolID(t *testing.T) {
 	owner := &basetypes.Node{Kind: basetypes.KindConstant, Name: "query", QualName: "api.query", FilePath: "client.go"}
-	owner.InitID()
+	owner.InitNodeID()
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{owner}}
 	Append(result, []contractmodel.Contract{{
 		ID: "graphql::user", Type: contractmodel.ContractGraphQL, Role: contractmodel.RoleConsumer,

@@ -130,7 +130,7 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 		oldID := node.ID
 		node.FilePath = scopedFilePath(node.FilePath)
 		idx.applyNodeScope(node, projectID, scopeID)
-		node.InitID()
+		node.InitNodeID()
 		if node.Meta != nil {
 			if _, ok := node.Meta[basetypes.MetaContractNodeID].(string); ok {
 				node.Meta[basetypes.MetaContractNodeID] = node.ID

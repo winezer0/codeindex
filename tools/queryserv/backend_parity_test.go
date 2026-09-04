@@ -111,7 +111,7 @@ func parityID(id string) string {
 			panic(err)
 		}
 		node.ScopeID = scopeID
-		return node.InitID()
+		return node.InitNodeID()
 	}
 	return id
 }

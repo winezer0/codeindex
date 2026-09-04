@@ -136,7 +136,7 @@ func normalizeScopedNode(node *basetypes.Node, repoPrefix, workspaceID string) e
 	if err != nil {
 		return err
 	}
-	node.InitID()
+	node.InitNodeID()
 	removeNodeScopeMeta(&node.Meta)
 	return nil
 }

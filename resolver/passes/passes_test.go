@@ -455,7 +455,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	caller.WorkspaceID = "workspace-a"
 	caller.ProjectID = "."
 	caller.ScopeID = scopeID
-	caller.InitID()
+	caller.InitNodeID()
 	if err := g.AddNodeContext(context.Background(), caller); err != nil {
 		t.Fatal(err)
 	}

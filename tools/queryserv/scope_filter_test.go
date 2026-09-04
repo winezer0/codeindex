@@ -108,6 +108,6 @@ func queryTestNode(codeScope scope.CodeScope, id string, kind basetypes.NodeKind
 		RepoPrefix: codeScope.RepoPrefix, WorkspaceID: codeScope.WorkspaceID,
 		ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 	}
-	node.InitID()
+	node.InitNodeID()
 	return node
 }

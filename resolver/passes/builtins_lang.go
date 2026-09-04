@@ -178,7 +178,7 @@ func materializeLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGr
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 		return nil, err
 	}
-	node.InitID()
+	node.InitNodeID()
 	return node, nil
 }
 func callerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

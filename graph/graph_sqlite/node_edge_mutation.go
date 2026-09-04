@@ -19,7 +19,7 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 	if node == nil || edge == nil {
 		return false, nil
 	}
-	node.InitID()
+	node.InitNodeID()
 	if err := s.validateNodesForWrite([]*basetypes.Node{node}); err != nil {
 		return false, err
 	}

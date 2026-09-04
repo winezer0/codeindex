@@ -291,7 +291,7 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	persisted.ResolutionState = node.ResolutionState
 	persisted.DeclarationOrigin = node.DeclarationOrigin
 	persisted.Meta = node.Meta
-	persisted.InitID()
+	persisted.InitNodeID()
 	edge.TargetModuleClass = spec.moduleClass
 	edge.ResolutionState = basetypes.ResolutionExternal
 	edge.Origin = spec.origin

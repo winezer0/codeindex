@@ -122,7 +122,7 @@ func (r *Resolver) materializeExternalMethodCandidate(ctx *ResolverContext, edge
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
 		return nil, err
 	}
-	persisted.InitID()
+	persisted.InitNodeID()
 	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
 		return nil, err
 	}

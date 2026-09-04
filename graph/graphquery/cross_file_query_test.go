@@ -173,7 +173,7 @@ func crossFileNode(id string, kind basetypes.NodeKind, qualName, filePath string
 		FilePath: filePath, StartLine: 1, EndLine: 20, Language: basetypes.LanguageGo,
 		WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".", ScopeID: scopeID,
 	}
-	node.InitID()
+	node.InitNodeID()
 	return node
 }
 
@@ -185,7 +185,7 @@ func crossFileMethod(id, typeName, filePath string) *basetypes.Node {
 		QualName: "services." + typeName + ".Run", FilePath: filePath, StartLine: 5, EndLine: 15,
 		Language: basetypes.LanguageGo, WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".", ScopeID: scopeID,
 	}
-	node.InitID()
+	node.InitNodeID()
 	return node
 }
 func crossFileNodeID(id string, kind basetypes.NodeKind, qualName, filePath string) string {

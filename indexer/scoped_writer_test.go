@@ -83,7 +83,7 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	expected.WorkspaceID = "workspace"
 	expected.ProjectID = "."
 	expected.ScopeID = scopeID
-	expected.InitID()
+	expected.InitNodeID()
 	persisted, err := graph.GetNodeContext(ctx, expected.ID)
 	require.NoError(t, err)
 	require.NotNil(t, persisted)

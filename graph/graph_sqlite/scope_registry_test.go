@@ -13,7 +13,7 @@ import (
 
 func canonicalSQLiteTestNode(node *basetypes.Node) *basetypes.Node {
 	if node != nil {
-		node.InitID()
+		node.InitNodeID()
 	}
 	return node
 }

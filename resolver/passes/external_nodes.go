@@ -41,7 +41,7 @@ func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraph
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 		return nil, fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
 	}
-	node.InitID()
+	node.InitNodeID()
 	node.ModuleClass = moduleClass
 	node.ResolutionState = basetypes.ResolutionExternal
 	node.DeclarationOrigin = basetypes.DeclarationSynthetic

@@ -32,7 +32,7 @@ func TestIsResolvedCallEdgeRejectsConflictingReceiver(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			target := &basetypes.Node{Kind: basetypes.KindMethod, Name: "upload", TypeName: tt.targetType}
-			target.InitID()
+			target.InitNodeID()
 			edge := &basetypes.Edge{
 				From: "caller", To: target.ID, Kind: basetypes.EdgeCalls,
 				Meta: receiverTypeMeta(tt.receiverType),

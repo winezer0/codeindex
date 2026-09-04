@@ -245,6 +245,6 @@ func dynamicDispatchTestScope(t *testing.T) scope.CodeScope {
 }
 func dynamicDispatchTestNode(codeScope scope.CodeScope, kind basetypes.NodeKind, name, filePath, typeName string) *basetypes.Node {
 	node := &basetypes.Node{Kind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageTypeScript, TypeName: typeName, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
-	node.InitID()
+	node.InitNodeID()
 	return node
 }
