@@ -22,7 +22,7 @@ func TestListForFile(t *testing.T) {
 	fileNode := &basetypes.Node{Kind: basetypes.KindFile, Name: "main.go", FilePath: `src\main.go`, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID}
 	fileNode.InitNodeID()
 	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{fileNode}, nil))
-	binding := graph_store.ImportBinding{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.go", ImportPath: "fmt", LocalName: "fmt", ImportedName: "fmt"}
+	binding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.go", ImportPath: "fmt", LocalName: "fmt", ImportedName: "fmt"}
 	second := binding
 	second.ImportPath, second.LocalName, second.ImportedName = "bytes", "bytes", "bytes"
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.go", []graph_store.ImportBinding{binding, second}))

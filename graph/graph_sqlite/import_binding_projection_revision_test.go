@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
@@ -15,7 +16,7 @@ func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	codeScope := registerSQLiteTestScope(t, store, "revision")
-	binding := graph_store.ImportBinding{
+	binding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed,
 		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: codeScope.RepoPrefix,
 		ProjectID: codeScope.ProjectID, FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "Run",
 	}

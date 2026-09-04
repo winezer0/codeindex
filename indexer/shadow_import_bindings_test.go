@@ -39,7 +39,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		ImportedName:     "lib",
 		StartLine:        3,
 		StartCol:         2,
-		BindingKind:      basetypes.ImportBindingKindGoDefault,
+		BindingKind:      basetypes.ImportBindingKindPackage,
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}
 	require.NoError(t, shadow.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{binding}))

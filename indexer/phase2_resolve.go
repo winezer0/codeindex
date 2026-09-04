@@ -268,7 +268,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if importedName == "" {
 			importedName = binding.LocalName
 		}
-		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: importedName, DeclaredPackageName: importedName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: "", DeclaredPackageName: importedName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
 	}
 	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }

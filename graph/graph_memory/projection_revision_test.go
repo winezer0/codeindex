@@ -34,7 +34,7 @@ func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
 	codeScope := testImportScope("revision", ".")
 	before, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
-	binding := graph_store.ImportBinding{
+	binding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed,
 		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: codeScope.RepoPrefix,
 		ProjectID: codeScope.ProjectID, FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "Run",
 	}

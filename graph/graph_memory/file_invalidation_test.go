@@ -18,8 +18,8 @@ func TestInvalidateFilesPreservesUserBindingsAndBumpsRevisionOnce(t *testing.T) 
 		t.Fatal(err)
 	}
 	bindings := []graph_store.ImportBinding{
-		{FilePath: "a.go", ImportPath: "generated/pkg", LocalName: "generated", ImportedName: "Run", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic},
-		{FilePath: "a.go", ImportPath: "configured/pkg", LocalName: "configured", ImportedName: "Run", ResolutionSource: basetypes.ImportBindingSourceUserConfig},
+		{BindingKind: basetypes.ImportBindingKindNamed, FilePath: "a.go", ImportPath: "generated/pkg", LocalName: "generated", ImportedName: "Run", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic},
+		{BindingKind: basetypes.ImportBindingKindNamed, FilePath: "a.go", ImportPath: "configured/pkg", LocalName: "configured", ImportedName: "Run", ResolutionSource: basetypes.ImportBindingSourceUserConfig},
 	}
 	if err := g.ReplaceImportBindingsInScopeContext(ctx, codeScope, "a.go", bindings); err != nil {
 		t.Fatal(err)

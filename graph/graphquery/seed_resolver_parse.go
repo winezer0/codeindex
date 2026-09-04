@@ -2,7 +2,6 @@ package graphquery
 
 import (
 	"context"
-	"path"
 	"sort"
 	"strings"
 
@@ -163,11 +162,7 @@ func importBindingMatchesNode(binding graph_store.ImportBinding, node *basetypes
 	if node.PkgName == binding.ImportPath || strings.HasPrefix(node.QualName, binding.ImportPath+".") {
 		return true, true
 	}
-	packageName := binding.DeclaredPackageName
-	if packageName == "" {
-		packageName = path.Base(binding.ImportPath)
-	}
-	return node.PkgName == packageName, false
+	return binding.DeclaredPackageName != "" && node.PkgName == binding.DeclaredPackageName, false
 }
 func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basetypes.Node) bool {
 	if node == nil {

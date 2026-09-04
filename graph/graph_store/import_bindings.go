@@ -50,6 +50,9 @@ func ValidateImportBinding(binding ImportBinding) error {
 			return fmt.Errorf("import binding: %s is required", field.name)
 		}
 	}
+	if !basetypes.IsImportBindingKind(binding.BindingKind) {
+		return fmt.Errorf("import binding: unsupported binding kind %q", binding.BindingKind)
+	}
 	return nil
 }
 

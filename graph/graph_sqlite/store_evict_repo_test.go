@@ -24,11 +24,11 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	externalFn := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
 	require.NoError(t, s.AddNodeContext(context.Background(), externalFn))
 	require.NoError(t, s.AddEdgeContext(context.Background(), &basetypes.Edge{From: repoFn.ID, To: externalFn.ID, Kind: basetypes.EdgeCalls, SourceFile: "file.go"}))
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
 		RepoPrefix: "repo", FilePath: "generated.go", LocalName: "generated", ImportedName: "generated", ImportPath: "example/generated",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "user.go", []graph_store.ImportBinding{{
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "user.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
 		RepoPrefix: "repo", FilePath: "user.go", LocalName: "user", ImportedName: "user", ImportPath: "example/user",
 		ResolutionSource: basetypes.ImportBindingSourceUserConfig,
 	}}))
@@ -116,7 +116,7 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	newNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{newNode}, nil))
-	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{
+	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
 		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportedName: "lib", ImportPath: "example/lib",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))

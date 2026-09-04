@@ -12,7 +12,7 @@ func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {
 	}}
 	facts := []basetypes.ImportBindingFact{{
 		ImportPath: "bs4", LocalName: "BeautifulSoup", ImportedName: "BeautifulSoup",
-		StartLine: 2, BindingKind: basetypes.ImportBindingKindParser,
+		StartLine: 2, BindingKind: basetypes.ImportBindingKindNamed,
 	}}
 	bindings := importBindingFacts("main.py", basetypes.LanguagePython, pc, facts)
 	if len(bindings) != 1 {

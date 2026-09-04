@@ -2554,3 +2554,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite edge identity and projections include `source_col`; same-line calls at different columns remain distinct.
 - Parser import bindings persist `DeclaredPackageName` independently, without falling back to `ImportedName`; package imports may have an empty imported symbol.
 - Ordinary call filtering reads target symbols from canonical `ToNode` fields, while import/re-export metadata remains scoped to import relations.
+# Import binding contract enforcement (2026-09-05)
+
+- Graph stores reject missing or unknown binding kinds instead of accepting the removed generic parser kind.
+- Go package enrichment stores the declared package name only in `DeclaredPackageName`; package bindings keep `ImportedName` empty.
+- Seed resolution no longer treats an import-path basename as a declared package name. Exact paths or explicitly supplied declared names are required.

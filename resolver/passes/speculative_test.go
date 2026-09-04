@@ -178,7 +178,7 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindParser, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamespace, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
@@ -216,7 +216,7 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindParser, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamed, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
