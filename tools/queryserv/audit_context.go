@@ -137,10 +137,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		for _, sink := range sinks {
 			targetIDs = append(targetIDs, sink.ID)
 		}
-		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{
-			IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence),
-			MaxDepth: budget.maxDepth, MaxPaths: 1, ScanBudget: tracker.remaining,
-		})
+		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{Budget: graphquery.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
 		if err != nil {
 			return toolscontract.ReachableSinksResult{}, err
 		}

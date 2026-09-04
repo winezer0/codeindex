@@ -29,7 +29,7 @@ func TestContextQueryEngineCanBeSharedConcurrently(t *testing.T) {
 			for i := 0; i < iterations; i++ {
 				result, queryErr := engine.QueryContext(context.Background(), QueryRequest{
 					Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-					Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 2, MaxPaths: 1},
+					Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 				})
 				if queryErr != nil {
 					t.Errorf("QueryContext() error = %v", queryErr)

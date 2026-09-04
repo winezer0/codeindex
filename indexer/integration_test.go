@@ -181,7 +181,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	require.NoError(t, err)
 	flow, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{provider.ID}, Targets: []string{provide.From},
-		Policy: graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 1},
+		Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1}, Profile: basetypes.FlowCall},
 	})
 	require.NoError(t, err)
 	require.Len(t, flow.Paths, 1)

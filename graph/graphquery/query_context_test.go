@@ -18,7 +18,7 @@ func TestQueryContextPropagatesReaderCancellation(t *testing.T) {
 	cancel()
 	_, err := newContextQueryEngine(graph).QueryContext(ctx, QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"target"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 2, MaxPaths: 1},
+		Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 1}},
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("QueryContext error = %v, want context.Canceled", err)

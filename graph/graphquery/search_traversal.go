@@ -26,20 +26,20 @@ func normalizePolicy(policy Policy) Policy {
 		// reported as taint evidence.
 		policy.ReturnMode = ReturnTopPaths
 	}
-	if policy.MaxDepth <= 0 {
-		policy.MaxDepth = 32
+	if policy.Budget.MaxDepth <= 0 {
+		policy.Budget.MaxDepth = 32
 	}
-	if policy.MaxPaths <= 0 {
-		policy.MaxPaths = 100
+	if policy.Budget.MaxPaths <= 0 {
+		policy.Budget.MaxPaths = 100
 	}
-	if policy.MaxFanout <= 0 {
-		policy.MaxFanout = 100
+	if policy.Budget.MaxFanout <= 0 {
+		policy.Budget.MaxFanout = 100
 	}
-	if policy.MaxStates <= 0 {
-		policy.MaxStates = 10000
+	if policy.Budget.MaxStates <= 0 {
+		policy.Budget.MaxStates = 10000
 	}
-	if policy.MaxCandidateBranches <= 0 {
-		policy.MaxCandidateBranches = 8
+	if policy.Budget.MaxCandidates <= 0 {
+		policy.Budget.MaxCandidates = 8
 	}
 	if policy.ReturnMode == "" {
 		policy.ReturnMode = ReturnBestPairs
@@ -50,6 +50,7 @@ func normalizePolicy(policy Policy) Policy {
 	if len(policy.SeedRelations) == 0 {
 		policy.SeedRelations = []basetypes.EdgeKind{basetypes.EdgeCalls}
 	}
+	policy.Budget = Budget{MaxDepth: policy.Budget.MaxDepth, MaxPaths: policy.Budget.MaxPaths, MaxFanout: policy.Budget.MaxFanout, MaxStates: policy.Budget.MaxStates, MaxCandidates: policy.Budget.MaxCandidates}
 	return policy
 }
 func (e *QueryEngine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
@@ -58,14 +59,14 @@ func (e *QueryEngine) forward(ctx context.Context, starts, targets []string, pol
 	}
 	result := QueryResult{}
 	for _, start := range uniqueStrings(starts) {
-		if len(result.Paths) >= policy.MaxPaths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}
 		partPolicy := policy
-		partPolicy.MaxPaths = policy.MaxPaths - len(result.Paths)
-		partPolicy.MaxStates = policy.MaxStates - result.Visited
-		if partPolicy.MaxStates <= 0 {
+		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+		if partPolicy.Budget.MaxStates <= 0 {
 			result.Truncated = true
 			break
 		}
@@ -79,7 +80,7 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 	queue := initialStates([]string{start})
 	visited := make(map[string]struct{}, len(queue))
 	result := QueryResult{}
-	for len(queue) > 0 && len(result.Paths) < policy.MaxPaths && result.Visited < policy.MaxStates {
+	for len(queue) > 0 && len(result.Paths) < policy.Budget.MaxPaths && result.Visited < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
 			break
@@ -91,7 +92,7 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 		}
 		visited[state.node] = struct{}{}
 		result.Visited++
-		if state.depth >= policy.MaxDepth {
+		if state.depth >= policy.Budget.MaxDepth {
 			result.Truncated = true
 			if shouldRecord(state, targetSet, []string{start}) {
 				result.Paths = append(result.Paths, state.path)
@@ -105,8 +106,8 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 			return result
 		}
 		observeEdges(&result, edges)
-		if len(edges) > policy.MaxFanout {
-			edges = edges[:policy.MaxFanout]
+		if len(edges) > policy.Budget.MaxFanout {
+			edges = edges[:policy.Budget.MaxFanout]
 			result.Truncated = true
 		}
 		if len(targetSet) > 0 && shouldRecord(state, targetSet, []string{start}) {
@@ -137,14 +138,14 @@ func (e *QueryEngine) reverse(ctx context.Context, sinks, sources []string, poli
 	}
 	result := QueryResult{}
 	for _, sink := range uniqueStrings(sinks) {
-		if len(result.Paths) >= policy.MaxPaths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}
 		partPolicy := policy
-		partPolicy.MaxPaths = policy.MaxPaths - len(result.Paths)
-		partPolicy.MaxStates = policy.MaxStates - result.Visited
-		if partPolicy.MaxStates <= 0 {
+		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+		if partPolicy.Budget.MaxStates <= 0 {
 			result.Truncated = true
 			break
 		}
@@ -158,7 +159,7 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 	queue := initialStates([]string{sink})
 	visited := make(map[string]struct{}, len(queue))
 	result := QueryResult{}
-	for len(queue) > 0 && len(result.Paths) < policy.MaxPaths && result.Visited < policy.MaxStates {
+	for len(queue) > 0 && len(result.Paths) < policy.Budget.MaxPaths && result.Visited < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
 			break
@@ -170,7 +171,7 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 		}
 		visited[state.node] = struct{}{}
 		result.Visited++
-		if state.depth >= policy.MaxDepth {
+		if state.depth >= policy.Budget.MaxDepth {
 			result.Truncated = true
 			if shouldRecord(state, targetSet, []string{sink}) {
 				path := reversePath(state.path)
@@ -185,8 +186,8 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 			return result
 		}
 		observeEdges(&result, edges)
-		if len(edges) > policy.MaxFanout {
-			edges = edges[:policy.MaxFanout]
+		if len(edges) > policy.Budget.MaxFanout {
+			edges = edges[:policy.Budget.MaxFanout]
 			result.Truncated = true
 		}
 		if len(targetSet) > 0 && shouldRecord(state, targetSet, []string{sink}) {
@@ -222,7 +223,7 @@ func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []strin
 	seen := make(map[string]struct{})
 	for _, start := range uniqueStrings(starts) {
 		for _, target := range uniqueStrings(targets) {
-			if len(result.Paths) >= policy.MaxPaths {
+			if len(result.Paths) >= policy.Budget.MaxPaths {
 				result.Truncated = true
 				return result
 			}
@@ -250,7 +251,7 @@ func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []strin
 func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target string, policy Policy) QueryResult {
 	left := e.forwardMap(ctx, []string{start}, policy)
 	right := e.reverseMap(ctx, []string{target}, policy)
-	result := QueryResult{Visited: left.visited + right.visited, Truncated: left.truncated || right.truncated}
+	result := QueryResult{Visited: left.visited + right.visited, Truncation: Truncation{Truncated: left.truncated || right.truncated}}
 	if left.err != nil {
 		result.Error = left.err
 		return result
@@ -267,7 +268,7 @@ func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target strin
 			continue
 		}
 		path := combinePaths(leftPath, rightPath)
-		if len(path.Edges) > policy.MaxDepth {
+		if len(path.Edges) > policy.Budget.MaxDepth {
 			result.Truncated = true
 			continue
 		}
@@ -308,7 +309,7 @@ func (e *QueryEngine) reverseMap(ctx context.Context, targets []string, policy P
 func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Policy, reverse bool) traversalMap {
 	result := traversalMap{paths: make(map[string]Path)}
 	queue := initialStates(roots)
-	for len(queue) > 0 && result.visited < policy.MaxStates {
+	for len(queue) > 0 && result.visited < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.truncated = true
 			break
@@ -320,7 +321,7 @@ func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Polic
 		}
 		result.paths[state.node] = state.path
 		result.visited++
-		if state.depth >= policy.MaxDepth {
+		if state.depth >= policy.Budget.MaxDepth {
 			result.truncated = true
 			continue
 		}
@@ -336,8 +337,8 @@ func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Polic
 			return result
 		}
 		observeStats(&result.stats, edges)
-		if len(edges) > policy.MaxFanout {
-			edges = edges[:policy.MaxFanout]
+		if len(edges) > policy.Budget.MaxFanout {
+			edges = edges[:policy.Budget.MaxFanout]
 			result.truncated = true
 		}
 		for _, edge := range edges {

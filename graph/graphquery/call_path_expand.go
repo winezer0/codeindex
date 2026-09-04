@@ -27,8 +27,8 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 				addGap(filteredGap(edge, id, targetID, reverseDirection, policy))
 				continue
 			}
-			if depth >= policy.MaxDepth {
-				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
+			if depth >= policy.Budget.MaxDepth {
+				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(policy.Budget.MaxDepth + 1)})
 				result.Truncated = true
 				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_depth")
 				continue
@@ -86,7 +86,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 				}
 				continue
 			}
-			if result.Stats.VisitedStates >= policy.MaxStates {
+			if result.Stats.VisitedStates >= policy.Budget.MaxStates {
 				result.Truncated = true
 				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_states")
 				addGap(CallPathGap{Code: "max_states", From: candidate.edge.From, To: candidate.edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: candidate.edge.Kind, Origin: candidate.edge.Origin, Vias: append([]string(nil), candidate.edge.Vias...), EvidenceEdges: evidenceEdges(candidate.edge, policy), Confidence: callPathEdgeConfidence(candidate.edge), Truncated: true, LowerBound: intPointer(depth + 1)})
@@ -121,9 +121,9 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 	if len(ids) == 0 {
 		return nil, false, nil
 	}
-	truncated := len(ids) > policy.MaxCandidateBranches
-	if len(ids) > policy.MaxCandidateBranches {
-		ids = ids[:policy.MaxCandidateBranches]
+	truncated := len(ids) > policy.Budget.MaxCandidates
+	if len(ids) > policy.Budget.MaxCandidates {
+		ids = ids[:policy.Budget.MaxCandidates]
 	}
 	nodes, err := t.nodesByIDs(ctx, ids)
 	if err != nil {
@@ -175,7 +175,7 @@ func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse b
 	viewPolicy := Policy{
 		Profile: policy.Profile, IncludeRouteHandlers: policy.IncludeRouteHandlers, IncludeMethodDispatch: policy.IncludeMethodDispatch,
 		IncludeDynamicCandidates: policy.IncludeDynamicCandidates, AllowedLayers: policy.AllowedLayers, Confidence: policy.Confidence,
-		MaxCandidateBranches: policy.MaxCandidateBranches,
+		Budget: Budget{MaxCandidates: policy.Budget.MaxCandidates},
 	}
 	if reverse {
 		return t.view.IncomingEvidenceContextBatch(ctx, ids, viewPolicy)

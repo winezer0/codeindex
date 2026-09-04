@@ -6,8 +6,10 @@ import (
 )
 
 const (
-	defaultMaxDepth = 10
-	defaultMaxNodes = 1000
+	defaultMaxDepth  = 10
+	defaultMaxNodes  = 1000
+	defaultMaxEdges  = 10000
+	defaultMaxFanout = 1000
 )
 
 // TraversalDirection controls the traversal orientation of a graph query.
@@ -37,16 +39,14 @@ type Request struct {
 	StartID        string
 	Direction      TraversalDirection
 	EdgeKinds      []basetypes.EdgeKind
-	MaxDepth       int
-	MaxNodes       int
+	Budget         graphquery.Budget
 	Confidence     graphquery.ConfidenceFilter
 	ProjectionMode ProjectionMode
 }
 
 // Result contains the visited nodes and traversed edges.
 type Result struct {
-	Nodes     []*basetypes.Node
-	Edges     []*basetypes.Edge
-	Truncated bool
-	Depth     int
+	Nodes      []*basetypes.Node
+	Edges      []*basetypes.Edge
+	Truncation graphquery.Truncation
 }

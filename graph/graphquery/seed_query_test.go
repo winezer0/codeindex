@@ -58,9 +58,7 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := engine.QueryBetweenSeeds(context.Background(),
-				[]SeedQuery{{NodeID: "source"}}, []SeedQuery{{NodeID: "sink"}}, Policy{
-					AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: test.mode, MaxPaths: 10,
-				})
+				[]SeedQuery{{NodeID: "source"}}, []SeedQuery{{NodeID: "sink"}}, Policy{Budget: Budget{MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: test.mode})
 			require.NoError(t, err)
 			require.Len(t, result.Paths, test.pathCount)
 			require.Equal(t, test.want, result.Paths[0].Nodes)
@@ -101,9 +99,7 @@ func TestSeedQueryHonorsCancelledContext(t *testing.T) {
 func TestSeedQueryHonorsTraversalDepthBudget(t *testing.T) {
 	graph := newSeedPathGraph()
 	engine := newContextQueryEngine(graph)
-	result, err := engine.QueryBetweenSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, []SeedQuery{{NodeID: "sinkA"}}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 1,
-	})
+	result, err := engine.QueryBetweenSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, []SeedQuery{{NodeID: "sinkA"}}, Policy{Budget: Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}})
 	require.NoError(t, err)
 	require.Empty(t, result.Paths)
 	require.True(t, result.Truncated)

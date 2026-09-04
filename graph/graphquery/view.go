@@ -61,7 +61,7 @@ func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryRe
 	if reader == nil || !candidateExpansionEnabled(policy) {
 		return edges, nil
 	}
-	maxCandidates := policy.MaxCandidateBranches
+	maxCandidates := policy.Budget.MaxCandidates
 	if maxCandidates <= 0 {
 		maxCandidates = 8
 	}
@@ -153,7 +153,7 @@ func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.Contex
 	if err != nil {
 		return nil, err
 	}
-	maxCandidates := policy.MaxCandidateBranches
+	maxCandidates := policy.Budget.MaxCandidates
 	if maxCandidates <= 0 {
 		maxCandidates = 8
 	}

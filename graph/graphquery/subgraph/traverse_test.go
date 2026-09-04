@@ -32,11 +32,11 @@ func TestTraverseContextDirections(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
-				StartID: test.start, Direction: test.direction, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 3,
+				StartID: test.start, Direction: test.direction, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: graphquery.Budget{MaxDepth: 3},
 			})
 			require.NoError(t, err)
 			require.Equal(t, test.wantNodes, sortedNodeIDs(result.Nodes))
-			require.False(t, result.Truncated)
+			require.False(t, result.Truncation.Truncated)
 		})
 	}
 }
@@ -48,13 +48,104 @@ func TestTraverseContextAppliesBoundsAndFilters(t *testing.T) {
 	edges := append(testEdges(), &basetypes.Edge{From: "a", To: "d", Kind: basetypes.EdgeReads, Origin: basetypes.OriginSpeculative})
 	require.NoError(t, reader.AddBatchContext(context.Background(), nodes, edges))
 	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
-		StartID: "a", EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 3, MaxNodes: 2,
+		StartID: "a", EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: graphquery.Budget{MaxDepth: 3, MaxNodes: 2},
 		Confidence: graphConfidence(basetypes.OriginASTResolved),
 	})
 	require.NoError(t, err)
 	require.Equal(t, []string{"a", "b"}, sortedNodeIDs(result.Nodes))
-	require.True(t, result.Truncated)
-	require.Equal(t, []string{"a->b:calls", "b->c:calls"}, edgeKeys(result.Edges))
+	require.True(t, result.Truncation.Truncated)
+	require.Equal(t, graphquery.Truncation{Truncated: true, Reasons: []string{graphquery.TruncationMaxNodes}, ScannedNodes: 2, ScannedEdges: 2, Depth: 2}, result.Truncation)
+	require.Equal(t, []string{"a->b:calls"}, edgeKeys(result.Edges))
+}
+
+// TestTraverseContextAppliesEdgeBounds verifies edge and per-node fanout limits.
+func TestTraverseContextAppliesEdgeBounds(t *testing.T) {
+	reader := graph_memory.New()
+	nodes := []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	edges := []*basetypes.Edge{
+		{From: "a", To: "b", Kind: basetypes.EdgeCalls},
+		{From: "a", To: "c", Kind: basetypes.EdgeCalls},
+	}
+	require.NoError(t, reader.AddBatchContext(context.Background(), nodes, edges))
+	tests := []struct {
+		name   string
+		budget graphquery.Budget
+		reason string
+		depth  int
+	}{
+		{name: "max edges", budget: graphquery.Budget{MaxEdges: 1}, reason: graphquery.TruncationMaxEdges, depth: 1},
+		{name: "max fanout", budget: graphquery.Budget{MaxFanout: 1}, reason: graphquery.TruncationMaxFanout, depth: 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{StartID: "a", Budget: test.budget})
+			require.NoError(t, err)
+			require.Equal(t, []string{"a", "b"}, sortedNodeIDs(result.Nodes))
+			require.Equal(t, []string{"a->b:calls"}, edgeKeys(result.Edges))
+			require.Equal(t, graphquery.Truncation{Truncated: true, Reasons: []string{test.reason}, ScannedNodes: 2, ScannedEdges: 2, Depth: test.depth}, result.Truncation)
+		})
+	}
+}
+
+// TestTraverseContextDepthBoundary verifies exact and truncated depth limits.
+func TestTraverseContextDepthBoundary(t *testing.T) {
+	tests := []struct {
+		name       string
+		nodes      []*basetypes.Node
+		edges      []*basetypes.Edge
+		truncation graphquery.Truncation
+	}{
+		{
+			name:       "leaf at boundary",
+			nodes:      []*basetypes.Node{{ID: "a"}, {ID: "b"}},
+			edges:      []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}},
+			truncation: graphquery.Truncation{ScannedNodes: 2, ScannedEdges: 1, Depth: 1},
+		},
+		{
+			name:       "next hop beyond boundary",
+			nodes:      []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}},
+			edges:      []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}, {From: "b", To: "c", Kind: basetypes.EdgeCalls}},
+			truncation: graphquery.Truncation{Truncated: true, Reasons: []string{graphquery.TruncationMaxDepth}, ScannedNodes: 2, ScannedEdges: 2, Depth: 1},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			reader := graph_memory.New()
+			require.NoError(t, reader.AddBatchContext(context.Background(), test.nodes, test.edges))
+			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{StartID: "a", Budget: graphquery.Budget{MaxDepth: 1}})
+			require.NoError(t, err)
+			require.Equal(t, test.truncation, result.Truncation)
+		})
+	}
+}
+
+// TestTraverseContextSharesEdgeBudgetWithDepthProbe verifies one global scan sentinel.
+func TestTraverseContextSharesEdgeBudgetWithDepthProbe(t *testing.T) {
+	reader := graph_memory.New()
+	require.NoError(t, reader.AddBatchContext(context.Background(), testNodes(), testEdges()))
+	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+		StartID: "a", Budget: graphquery.Budget{MaxDepth: 1, MaxEdges: 1},
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{"a", "b"}, sortedNodeIDs(result.Nodes))
+	require.Equal(t, []string{"a->b:calls"}, edgeKeys(result.Edges))
+	require.Equal(t, graphquery.Truncation{
+		Truncated: true, Reasons: []string{graphquery.TruncationMaxEdges, graphquery.TruncationMaxDepth},
+		ScannedNodes: 2, ScannedEdges: 2, Depth: 1,
+	}, result.Truncation)
+}
+
+// TestTraverseContextExactEdgeBudgetDoesNotTruncate verifies exact completion needs no sentinel.
+func TestTraverseContextExactEdgeBudgetDoesNotTruncate(t *testing.T) {
+	reader := graph_memory.New()
+	nodes := []*basetypes.Node{{ID: "a"}, {ID: "b"}}
+	edges := []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}
+	require.NoError(t, reader.AddBatchContext(context.Background(), nodes, edges))
+	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+		StartID: "a", Budget: graphquery.Budget{MaxDepth: 2, MaxEdges: 1},
+	})
+	require.NoError(t, err)
+	require.Equal(t, graphquery.Truncation{ScannedNodes: 2, ScannedEdges: 1, Depth: 2}, result.Truncation)
 }
 
 // TestTraverseContextProjectionMode verifies explicit query-only projection selection.
@@ -69,7 +160,7 @@ func TestTraverseContextProjectionMode(t *testing.T) {
 		From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTResolved,
 	}}))
 	request := subgraph.Request{
-		StartID: route.ID, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}, MaxDepth: 1,
+		StartID: route.ID, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}, Budget: graphquery.Budget{MaxDepth: 1},
 	}
 	persisted, err := subgraph.TraverseContext(context.Background(), reader, request)
 	require.NoError(t, err)
@@ -91,10 +182,16 @@ func TestTraverseContextReaderParity(t *testing.T) {
 	nodes, edges := testNodes(), testEdges()
 	require.NoError(t, memory.AddBatchContext(ctx, nodes, edges))
 	require.NoError(t, sqlite.AddBatchContext(ctx, nodes, edges))
-	request := subgraph.Request{StartID: "a", Direction: subgraph.DirectionForward, MaxDepth: 3}
+	request := subgraph.Request{StartID: "a", Direction: subgraph.DirectionForward, Budget: graphquery.Budget{MaxDepth: 3}}
 	memoryResult, err := subgraph.TraverseContext(ctx, memory, request)
 	require.NoError(t, err)
 	sqliteResult, err := subgraph.TraverseContext(ctx, sqlite, request)
+	require.NoError(t, err)
+	require.Equal(t, resultSnapshot(memoryResult), resultSnapshot(sqliteResult))
+	request.Budget = graphquery.Budget{MaxDepth: 1, MaxEdges: 1}
+	memoryResult, err = subgraph.TraverseContext(ctx, memory, request)
+	require.NoError(t, err)
+	sqliteResult, err = subgraph.TraverseContext(ctx, sqlite, request)
 	require.NoError(t, err)
 	require.Equal(t, resultSnapshot(memoryResult), resultSnapshot(sqliteResult))
 }
@@ -139,15 +236,14 @@ func graphConfidence(origin string) graphquery.ConfidenceFilter {
 }
 
 type snapshot struct {
-	nodes     []string
-	edges     []string
-	depth     int
-	truncated bool
+	nodes      []string
+	edges      []string
+	truncation graphquery.Truncation
 }
 
 // resultSnapshot normalizes a traversal result for backend comparison.
 func resultSnapshot(result subgraph.Result) snapshot {
-	return snapshot{nodes: sortedNodeIDs(result.Nodes), edges: edgeKeys(result.Edges), depth: result.Depth, truncated: result.Truncated}
+	return snapshot{nodes: sortedNodeIDs(result.Nodes), edges: edgeKeys(result.Edges), truncation: result.Truncation}
 }
 
 // sortedNodeIDs returns deterministic node identities.

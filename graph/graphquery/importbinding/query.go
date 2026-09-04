@@ -13,11 +13,10 @@ import (
 )
 
 // ListForFile returns deduplicated import bindings for every scope represented by filePath.
-func ListForFile(ctx context.Context, reader graph_store.ContextQueryReader, filePath string) ([]graph_store.ImportBinding, error) {
-	bindingReader, ok := reader.(graph_store.ScopedImportBindingReader)
-	if !ok {
-		return nil, graph_store.ErrContextReaderUnavailable
-	}
+func ListForFile(ctx context.Context, reader interface {
+	graph_store.ContextStructuredQueryReader
+	graph_store.ScopedImportBindingReader
+}, filePath string) ([]graph_store.ImportBinding, error) {
 	canonical := canonicalPath(filePath)
 	if canonical == "" {
 		return nil, nil
@@ -37,7 +36,7 @@ func ListForFile(ctx context.Context, reader graph_store.ContextQueryReader, fil
 		if current.scope == "" {
 			continue
 		}
-		items, err := bindingReader.ListImportBindingsInScopeContext(ctx, scope.CodeScope{
+		items, err := reader.ListImportBindingsInScopeContext(ctx, scope.CodeScope{
 			WorkspaceID: current.workspace, RepoPrefix: current.repo, ProjectID: current.project, ScopeID: current.scope,
 		}, canonical)
 		if err != nil {

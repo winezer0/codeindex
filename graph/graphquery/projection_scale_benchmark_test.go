@@ -38,7 +38,7 @@ func BenchmarkDispatchProjectionScale(b *testing.B) {
 				}
 				request := graphquery.QueryRequest{
 					Starts: []string{"interface.Run"}, Direction: graphquery.DirectionForward,
-					Policy: graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 1, MaxPaths: 1, MaxFanout: 64, MaxStates: 128},
+					Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1, MaxPaths: 1, MaxFanout: 64, MaxStates: 128}, Profile: basetypes.FlowCall},
 				}
 				b.Run("cached_query", func(b *testing.B) {
 					b.ReportAllocs()

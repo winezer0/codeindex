@@ -83,7 +83,7 @@ func (p *MethodDispatchProjector) OutgoingContext(ctx context.Context, nodeID st
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.edgesFor(nodeID, p.forward, policy.MaxFanout), nil
+	return p.edgesFor(nodeID, p.forward, policy.Budget.MaxFanout), nil
 }
 
 // IncomingContext returns target-to-abstract-method edges in original edge direction.
@@ -94,7 +94,7 @@ func (p *MethodDispatchProjector) IncomingContext(ctx context.Context, nodeID st
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.reverseEdgesFor(nodeID, policy.MaxFanout), nil
+	return p.reverseEdgesFor(nodeID, policy.Budget.MaxFanout), nil
 }
 func (p *MethodDispatchProjector) edgesFor(nodeID string, index map[string][]string, maxFanout int) []*basetypes.Edge {
 	from := nodeID

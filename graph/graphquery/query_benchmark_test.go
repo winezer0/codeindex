@@ -18,18 +18,12 @@ func BenchmarkQueryRelationSelectors(b *testing.B) {
 		policy Policy
 	}{
 		{
-			name: "exact_kind",
-			policy: Policy{
-				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-				MaxDepth:     10, MaxPaths: 100, MaxFanout: 8, MaxStates: 10000,
-			},
+			name:   "exact_kind",
+			policy: Policy{Budget: Budget{MaxDepth: 10, MaxPaths: 100, MaxFanout: 8, MaxStates: 10000}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 		},
 		{
-			name: "relation_family",
-			policy: Policy{
-				AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
-				MaxDepth:        10, MaxPaths: 100, MaxFanout: 8, MaxStates: 10000,
-			},
+			name:   "relation_family",
+			policy: Policy{Budget: Budget{MaxDepth: 10, MaxPaths: 100, MaxFanout: 8, MaxStates: 10000}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution}},
 		},
 	}
 	for _, benchmark := range benchmarks {

@@ -16,19 +16,18 @@ const (
 // RelationQueryRequest describes a bounded call-relation traversal.
 // Reverse queries preserve the original source-to-target edge direction.
 type RelationQueryRequest struct {
-	NodeID   string
-	Profile  basetypes.FlowProfile
-	MaxDepth int
-	MaxEdges int
-	Reverse  bool
+	NodeID  string
+	Profile basetypes.FlowProfile
+	Budget  Budget
+	Reverse bool
 }
 
 // RelationQueryResult contains the unique call edges reached by a relation
-// traversal. Truncated is true when the edge budget or depth bound stopped the
+// traversal. Truncation reports when a budget stopped the
 // traversal before the complete reachable relation set was visited.
 type RelationQueryResult struct {
-	Edges     []*basetypes.Edge
-	Truncated bool
+	Edges      []*basetypes.Edge
+	Truncation Truncation
 }
 
 // QueryRelations executes a bounded call-relation traversal over the query
@@ -41,14 +40,14 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 	if e == nil || e.view == nil || request.NodeID == "" {
 		return RelationQueryResult{}, nil
 	}
-	maxDepth := request.MaxDepth
+	maxDepth := request.Budget.MaxDepth
 	if maxDepth <= 0 {
 		maxDepth = defaultRelationDepth
 	}
 	if maxDepth > maxRelationDepth {
 		maxDepth = maxRelationDepth
 	}
-	maxEdges := request.MaxEdges
+	maxEdges := request.Budget.MaxEdges
 	if maxEdges <= 0 {
 		maxEdges = defaultRelationEdges
 	}
@@ -86,7 +85,7 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 					seenEdges[key] = struct{}{}
 					result.Edges = append(result.Edges, edge)
 					if len(result.Edges) >= maxEdges {
-						result.Truncated = true
+						result.Truncation.Truncated = true
 						break
 					}
 				}
@@ -101,17 +100,30 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 					}
 				}
 			}
-			if result.Truncated {
+			if result.Truncation.Truncated {
 				break
 			}
 		}
-		if result.Truncated {
+		if result.Truncation.Truncated {
 			break
 		}
 		frontier = next
 	}
 	if len(frontier) > 0 && len(result.Edges) < maxEdges {
-		result.Truncated = true
+		result.Truncation.Truncated = true
+	}
+	reason := ""
+	if result.Truncation.Truncated {
+		if len(result.Edges) >= maxEdges {
+			reason = TruncationMaxEdges
+		} else {
+			reason = TruncationMaxDepth
+		}
+	}
+	result.Truncation.ScannedNodes = len(visited)
+	result.Truncation.ScannedEdges = len(result.Edges)
+	if reason != "" {
+		result.Truncation.Reasons = []string{reason}
 	}
 	sort.SliceStable(result.Edges, func(i, j int) bool {
 		left, right := result.Edges[i], result.Edges[j]

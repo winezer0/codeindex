@@ -29,6 +29,7 @@ import (
 type ConformanceStore interface {
 	graph_store.Store
 	graph_store.ContextNodeQueryReader
+	graph_store.ContextEdgeQueryReader
 	RepoMemoryEstimate(string) estimate.RepoMemoryEstimate
 	AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate
 }
@@ -276,6 +277,7 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("FindNodesByNameContaining", func(t *testing.T) { testFindNodesByNameContaining(t, factory) })
 	t.Run("GetFileNodes", func(t *testing.T) { testGetFileNodes(t, factory) })
 	t.Run("QueryNodesByRepoPrefix", func(t *testing.T) { testQueryNodesByRepoPrefix(t, factory) })
+	t.Run("StructuredQueryParity", func(t *testing.T) { testStructuredQueryParity(t, factory) })
 	t.Run("QueryEdgesByRepoPrefix", func(t *testing.T) { testQueryEdgesByRepoPrefix(t, factory) })
 	t.Run("GetNodeByQualName", func(t *testing.T) { testGetNodeByQualName(t, factory) })
 	t.Run("Stats", func(t *testing.T) { testStats(t, factory) })
@@ -652,6 +654,46 @@ func testQueryNodesByRepoPrefix(t *testing.T, factory Factory) {
 	want := []string{"r1/a.go::Foo", "r1/b.go::Bar"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("QueryNodesByRepoPrefix(r1) = %v, want %v", got, want)
+	}
+}
+
+// testStructuredQueryParity verifies pushed-down file and edge filters, ordering, and pagination.
+func testStructuredQueryParity(t *testing.T, factory Factory) {
+	t.Helper()
+	s := newConformanceStore(t, factory)
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", `src\main.go`, basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "src/main.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c", "C", "other.go", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "c", basetypes.EdgeReads))
+	nodes, err := s.QueryNodesContext(conformanceContext, graph_store.NodeQuery{FilePaths: []string{"src/main.go"}})
+	if err != nil {
+		t.Fatalf("QueryNodesContext(file): %v", err)
+	}
+	if got, want := fmt.Sprint(sortNodeIDs(nodes)), "[a b]"; got != want {
+		t.Fatalf("QueryNodesContext(file) = %s, want %s", got, want)
+	}
+	nodes, err = s.QueryNodesContext(conformanceContext, graph_store.NodeQuery{FilePaths: []string{"SRC/main.go"}})
+	if err != nil || len(nodes) != 0 {
+		t.Fatalf("QueryNodesContext(file case) = %v, %v; want empty", sortNodeIDs(nodes), err)
+	}
+	edges, err := s.QueryEdgesContext(conformanceContext, graph_store.EdgeQuery{Kinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Limit: 1})
+	if err != nil {
+		t.Fatalf("QueryEdgesContext(kind): %v", err)
+	}
+	if got, want := fmt.Sprint(sortEdgeKeys(edges)), fmt.Sprint(sortEdgeKeys([]*basetypes.Edge{mkEdge("a", "b", basetypes.EdgeCalls)})); got != want {
+		t.Fatalf("QueryEdgesContext(kind) = %s, want %s", got, want)
+	}
+	edges, err = s.QueryEdgesContext(conformanceContext, graph_store.EdgeQuery{Offset: 1, Limit: 1})
+	if err != nil {
+		t.Fatalf("QueryEdgesContext(page): %v", err)
+	}
+	if len(edges) != 1 || edges[0].Kind != basetypes.EdgeReads {
+		t.Fatalf("QueryEdgesContext(page) = %v, want reads edge", sortEdgeKeys(edges))
+	}
+	edges, err = s.QueryEdgesContext(conformanceContext, graph_store.EdgeQuery{FromIDs: []string{"a"}, ToIDs: []string{"c"}, Limit: 1})
+	if err != nil || len(edges) != 1 || edges[0].Kind != basetypes.EdgeReads {
+		t.Fatalf("QueryEdgesContext(endpoints) = %v, %v; want a->c reads", sortEdgeKeys(edges), err)
 	}
 }
 

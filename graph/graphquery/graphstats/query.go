@@ -17,6 +17,7 @@ const queryLimit = 100000
 type Filter struct {
 	WorkspaceID, RepoPrefix, ProjectID, ScopeID string
 	Packages                                    []string
+	Budget                                      graphquery.Budget
 }
 
 // Result contains supplemental graph quality and health metrics.
@@ -26,21 +27,30 @@ type Result struct {
 	PackageCount, SourceNodeCount, SinkNodeCount, IsolatedNodeCount    int
 	CrossPackageEdgeCount, ResolvedEdgeCount, CandidateEdgeCount       int
 	UnresolvedEdgeCount, VirtualTargetCount, EdgeQualityTotal          int
-	Truncated                                                          bool
+	Truncation                                                         graphquery.Truncation
 }
 
 // Query computes supplemental statistics directly from native graph values.
-func Query(ctx context.Context, reader graph_store.ContextQueryReader, filter Filter) (Result, error) {
-	nodes, err := queryNodes(ctx, reader, filter)
+func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader, filter Filter) (Result, error) {
+	budget := filter.Budget.WithDefaults(graphquery.Budget{MaxNodes: queryLimit, MaxEdges: queryLimit})
+	nodes, err := queryNodes(ctx, reader, filter, budget.MaxNodes+1)
 	if err != nil {
 		return Result{}, err
 	}
 	edges, err := batchquery.QueryEdges(ctx, reader, batchquery.EdgeRequest{
 		WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID,
-		ScopeID: filter.ScopeID, Packages: filter.Packages, Limit: queryLimit,
+		ScopeID: filter.ScopeID, Packages: filter.Packages, Limit: budget.MaxEdges + 1,
 	})
 	if err != nil {
 		return Result{}, err
+	}
+	nodeScanned, edgeScanned := len(nodes), len(edges)
+	nodeOverflow, edgeOverflow := nodeScanned > budget.MaxNodes, edgeScanned > budget.MaxEdges
+	if nodeOverflow {
+		nodes = nodes[:budget.MaxNodes]
+	}
+	if edgeOverflow {
+		edges = edges[:budget.MaxEdges]
 	}
 	result := Result{
 		EdgeKinds:            countEdges(edges, func(edge *basetypes.Edge) string { return display(string(edge.Kind)) }),
@@ -52,19 +62,21 @@ func Query(ctx context.Context, reader graph_store.ContextQueryReader, filter Fi
 	result.TopPackages, result.PackageCount = topNodes(nodes, func(node *basetypes.Node) string { return node.PkgName })
 	result.TopFiles, _ = topNodes(nodes, func(node *basetypes.Node) string { return node.FilePath })
 	result.SourceNodeCount, result.SinkNodeCount, result.IsolatedNodeCount, result.CrossPackageEdgeCount = health(nodes, edges)
-	result.Truncated = len(nodes) >= queryLimit || len(edges) >= queryLimit
+	result.Truncation = graphquery.Truncation{Truncated: nodeOverflow || edgeOverflow, ScannedNodes: nodeScanned, ScannedEdges: edgeScanned}
+	if nodeOverflow {
+		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxNodes)
+	}
+	if edgeOverflow {
+		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxEdges)
+	}
 	return result, ctx.Err()
 }
 
 // queryNodes executes the native structured node query.
-func queryNodes(ctx context.Context, reader graph_store.ContextQueryReader, filter Filter) ([]*basetypes.Node, error) {
-	queryReader, ok := reader.(graph_store.ContextNodeQueryReader)
-	if !ok {
-		return nil, graph_store.ErrContextReaderUnavailable
-	}
-	return queryReader.QueryNodesContext(ctx, graph_store.NodeQuery{
+func queryNodes(ctx context.Context, reader graph_store.ContextStructuredQueryReader, filter Filter, limit int) ([]*basetypes.Node, error) {
+	return reader.QueryNodesContext(ctx, graph_store.NodeQuery{
 		Packages: filter.Packages, RepoPrefixes: optional(filter.RepoPrefix), WorkspaceIDs: optional(filter.WorkspaceID),
-		ProjectIDs: optional(filter.ProjectID), ScopeIDs: optional(filter.ScopeID), Limit: queryLimit,
+		ProjectIDs: optional(filter.ProjectID), ScopeIDs: optional(filter.ScopeID), Limit: limit,
 	})
 }
 

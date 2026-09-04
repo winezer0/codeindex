@@ -132,9 +132,8 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 				require.NoError(t, err)
 				pathResult, err := engine.QueryContext(ctx, graphquery.QueryRequest{
 					Starts: []string{routeID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
-					Policy: graphquery.Policy{
-						AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
-						IncludeRouteHandlers: true, MaxDepth: 3,
+					Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+						IncludeRouteHandlers: true,
 					},
 				})
 				require.NoError(t, err)
@@ -361,9 +360,8 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 	require.NoError(t, err)
 	flow, err := engine.QueryContext(ctx, graphquery.QueryRequest{
 		Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
-		Policy: graphquery.Policy{
-			AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
-			IncludeRouteHandlers: true, MaxDepth: 3,
+		Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			IncludeRouteHandlers: true,
 		},
 	})
 	require.NoError(t, err)

@@ -30,10 +30,9 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 			result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
 				Starts:  []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
 				Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
-				Policy: Policy{
-					AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-					MaxDepth:     4,
-					ReturnMode:   ReturnShortestPair,
+				Policy: Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+
+					ReturnMode: ReturnShortestPair,
 				},
 			})
 			require.False(t, result.Truncated)
@@ -57,7 +56,7 @@ func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 		context.Background(),
 		[]SeedQuery{{QualName: "handlers.Handle", FilePath: "internal/handlers/handler.go"}},
 		[]SeedQuery{{QualName: "os/exec.Command", FilePath: "stdlib/os/exec.go"}},
-		Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 4},
+		Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	)
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)
@@ -82,7 +81,7 @@ func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 			Starts:    []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
 			Targets:   []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")},
 			Direction: DirectionBidirectional,
-			Policy:    Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 4},
+			Policy:    Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 		},
 		HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false},
 	)
@@ -101,10 +100,8 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
 		Starts:  []string{crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")},
 		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
-		Policy: Policy{
-			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+		Policy: Policy{Budget: Budget{MaxDepth: 5}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
-			MaxDepth:              5,
 		},
 	})
 	require.Len(t, result.Paths, 1)

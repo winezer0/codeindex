@@ -283,12 +283,9 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	if err != nil {
 		return toolscontract.CallPathResult{}, err
 	}
-	policy := graphquery.CallPathPolicy{
-		AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
+	policy := graphquery.CallPathPolicy{Budget: graphquery.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
 		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
-		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
-		MaxCandidateBranches: req.MaxCandidateBranches,
 	}
 	tracer, err := s.newCallPathTracer(ctx)
 	if err != nil {

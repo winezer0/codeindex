@@ -34,6 +34,14 @@ type projectedEdgeSource struct {
 	policy graphquery.Policy
 }
 
+type traversal struct {
+	reader  graph_store.ContextNodeReader
+	source  edgeSource
+	request Request
+	visited map[string]bool
+	result  Result
+}
+
 // Outgoing returns the canonical outgoing query view.
 func (s projectedEdgeSource) Outgoing(ctx context.Context, id string) ([]*basetypes.Edge, error) {
 	return s.engine.OutgoingEdgesContext(ctx, id, s.policy)
@@ -75,14 +83,12 @@ func TraverseContext(ctx context.Context, reader graph_store.ContextQueryReader,
 
 // normalizeRequest applies stable traversal defaults.
 func normalizeRequest(request Request) Request {
+	request.Budget = request.Budget.WithDefaults(graphquery.Budget{
+		MaxDepth: defaultMaxDepth, MaxNodes: defaultMaxNodes,
+		MaxEdges: defaultMaxEdges, MaxFanout: defaultMaxFanout,
+	})
 	if request.Direction == "" {
 		request.Direction = DirectionForward
-	}
-	if request.MaxDepth <= 0 {
-		request.MaxDepth = defaultMaxDepth
-	}
-	if request.MaxNodes <= 0 {
-		request.MaxNodes = defaultMaxNodes
 	}
 	if request.ProjectionMode == "" {
 		request.ProjectionMode = ProjectionNone
@@ -116,6 +122,7 @@ func newEdgeSource(ctx context.Context, reader graph_store.ContextQueryReader, r
 		return nil, err
 	}
 	return projectedEdgeSource{engine: engine, policy: graphquery.Policy{
+		Budget:                graphquery.Budget{MaxFanout: request.Budget.MaxFanout + 1},
 		AllowedKinds:          request.EdgeKinds,
 		Confidence:            request.Confidence,
 		IncludeRouteHandlers:  true,
@@ -125,57 +132,148 @@ func newEdgeSource(ctx context.Context, reader graph_store.ContextQueryReader, r
 
 // traverse performs bounded breadth-first traversal.
 func traverse(ctx context.Context, reader graph_store.ContextNodeReader, source edgeSource, start *basetypes.Node, request Request) (Result, error) {
-	result := Result{Nodes: []*basetypes.Node{start}}
-	visited := map[string]bool{start.ID: true}
+	state := traversal{
+		reader: reader, source: source, request: request,
+		visited: map[string]bool{start.ID: true}, result: Result{Nodes: []*basetypes.Node{start}},
+	}
 	frontier := []string{start.ID}
-	for depth := 0; depth < request.MaxDepth && len(frontier) > 0; depth++ {
+	for depth := 0; depth < request.Budget.MaxDepth && len(frontier) > 0; depth++ {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
-		next, truncated, err := expandFrontier(ctx, reader, source, frontier, visited, &result, request)
+		next, truncated, err := state.expandFrontier(ctx, frontier)
 		if err != nil {
 			return Result{}, err
 		}
-		result.Depth = depth + 1
+		state.result.Truncation.Depth = depth + 1
 		if truncated {
-			result.Truncated = true
-			return result, nil
+			state.result.Truncation.Truncated = true
+			return finalizeResult(state.result), nil
 		}
 		frontier = next
 	}
-	result.Truncated = len(frontier) > 0
-	return result, nil
+	if len(frontier) > 0 {
+		hasNext, err := state.hasNextHop(ctx, frontier)
+		if err != nil {
+			return Result{}, err
+		}
+		if hasNext {
+			state.result.Truncation.Truncated = true
+			appendTruncationReason(&state.result.Truncation, graphquery.TruncationMaxDepth)
+		}
+	}
+	return finalizeResult(state.result), nil
+}
+
+// finalizeResult attaches common bounded-query diagnostics.
+func finalizeResult(result Result) Result {
+	result.Truncation.ScannedNodes = len(result.Nodes)
+	return result
 }
 
 // expandFrontier visits one breadth-first traversal layer.
-func expandFrontier(ctx context.Context, reader graph_store.ContextNodeReader, source edgeSource, frontier []string, visited map[string]bool, result *Result, request Request) ([]string, bool, error) {
+func (t *traversal) expandFrontier(ctx context.Context, frontier []string) ([]string, bool, error) {
 	next := make([]string, 0)
 	for _, nodeID := range frontier {
-		edges, err := adjacentEdges(ctx, source, nodeID, request.Direction)
+		edges, err := adjacentEdges(ctx, t.source, nodeID, t.request.Direction)
 		if err != nil {
 			return nil, false, err
 		}
-		for _, edge := range edges {
-			result.Edges = append(result.Edges, edge)
-			nextID := adjacentNodeID(edge, nodeID, request.Direction)
-			if visited[nextID] {
-				continue
-			}
-			if len(result.Nodes) >= request.MaxNodes {
+		for index, edge := range edges {
+			fanoutExceeded := index >= t.request.Budget.MaxFanout
+			if !t.consumeEdgeScan() {
+				if fanoutExceeded {
+					appendTruncationReason(&t.result.Truncation, graphquery.TruncationMaxFanout)
+				}
 				return next, true, nil
 			}
-			visited[nextID] = true
-			next = append(next, nextID)
-			node, err := reader.GetNodeContext(ctx, nextID)
+			if fanoutExceeded {
+				t.result.Truncation.Truncated = true
+				appendTruncationReason(&t.result.Truncation, graphquery.TruncationMaxFanout)
+				break
+			}
+			nextID := adjacentNodeID(edge, nodeID, t.request.Direction)
+			if t.visited[nextID] {
+				t.result.Edges = append(t.result.Edges, edge)
+				continue
+			}
+			node, err := t.reader.GetNodeContext(ctx, nextID)
 			if err != nil {
 				return nil, false, err
 			}
-			if node != nil {
-				result.Nodes = append(result.Nodes, node)
+			if node == nil {
+				continue
 			}
+			if len(t.result.Nodes) >= t.request.Budget.MaxNodes {
+				appendTruncationReason(&t.result.Truncation, graphquery.TruncationMaxNodes)
+				return next, true, nil
+			}
+			t.visited[nextID] = true
+			next = append(next, nextID)
+			t.result.Nodes = append(t.result.Nodes, node)
+			t.result.Edges = append(t.result.Edges, edge)
 		}
 	}
 	return next, false, nil
+}
+
+// hasNextHop reports whether the depth boundary hides an unvisited node.
+func (t *traversal) hasNextHop(ctx context.Context, frontier []string) (bool, error) {
+	for _, nodeID := range frontier {
+		edges, err := adjacentEdges(ctx, t.source, nodeID, t.request.Direction)
+		if err != nil {
+			return false, err
+		}
+		for index, edge := range edges {
+			allowed := t.consumeEdgeScan()
+			if index >= t.request.Budget.MaxFanout {
+				appendTruncationReason(&t.result.Truncation, graphquery.TruncationMaxFanout)
+				return false, nil
+			}
+			nextID := adjacentNodeID(edge, nodeID, t.request.Direction)
+			if t.visited[nextID] {
+				if !allowed {
+					return false, nil
+				}
+				continue
+			}
+			node, err := t.reader.GetNodeContext(ctx, nextID)
+			if err != nil {
+				return false, err
+			}
+			if node != nil {
+				return true, nil
+			}
+			if !allowed {
+				return false, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// consumeEdgeScan admits one edge inspection plus a single overflow sentinel.
+func (t *traversal) consumeEdgeScan() bool {
+	if t.result.Truncation.ScannedEdges > t.request.Budget.MaxEdges {
+		return false
+	}
+	t.result.Truncation.ScannedEdges++
+	if t.result.Truncation.ScannedEdges <= t.request.Budget.MaxEdges {
+		return true
+	}
+	t.result.Truncation.Truncated = true
+	appendTruncationReason(&t.result.Truncation, graphquery.TruncationMaxEdges)
+	return false
+}
+
+// appendTruncationReason records a stable reason at most once.
+func appendTruncationReason(truncation *graphquery.Truncation, reason string) {
+	for _, existing := range truncation.Reasons {
+		if existing == reason {
+			return
+		}
+	}
+	truncation.Reasons = append(truncation.Reasons, reason)
 }
 
 // adjacentEdges selects adjacency reads for the requested direction.

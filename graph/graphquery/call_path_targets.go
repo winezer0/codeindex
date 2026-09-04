@@ -69,11 +69,11 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 		state := queue[0]
 		queue = queue[1:]
 		if _, target := targetSet[state.node]; target {
-			if len(result.Paths[state.node]) < policy.MaxPaths {
+			if len(result.Paths[state.node]) < policy.Budget.MaxPaths {
 				result.Paths[state.node] = append(result.Paths[state.node], state.path)
 			}
 		}
-		if state.depth >= policy.MaxDepth {
+		if state.depth >= policy.Budget.MaxDepth {
 			result.Truncated = true
 			result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_depth")
 			addGap(CallPathGap{Code: "max_depth", From: state.node, BreakpointNodeID: state.node, Truncated: true, LowerBound: intPointer(state.depth + 1)})
@@ -156,7 +156,7 @@ func (t *CallPathTracer) enqueueMultiTargetState(ctx context.Context, queue *[]m
 	if _, exists := seen[key]; exists {
 		return true
 	}
-	if result.Stats.VisitedStates >= policy.MaxStates {
+	if result.Stats.VisitedStates >= policy.Budget.MaxStates {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_states")
 		addGap(CallPathGap{Code: "max_states", From: edge.From, To: edge.To, BreakpointNodeID: state.node, Kind: edge.Kind, Origin: edge.Origin, Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(state.depth + 1)})
@@ -195,7 +195,7 @@ func consumeMultiTargetEdge(edge *basetypes.Edge, policy CallPathPolicy, result 
 	if edge == nil {
 		return true
 	}
-	if result.Stats.TraversedEdges >= policy.ScanBudget {
+	if result.Stats.TraversedEdges >= policy.Budget.MaxEdges {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "scan_budget")
 		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(lowerBound)})

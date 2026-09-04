@@ -17,7 +17,7 @@ func TestCallPathTracerFindsMultipleShortestPaths(t *testing.T) {
 		callPathEdge("source", "left"), callPathEdge("left", "target"),
 		callPathEdge("source", "right"), callPathEdge("right", "target"),
 	})
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxEdges: 100}})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), callPathNode("source"))
 	graph.AddEdgeContext(context.Background(), callPathEdge("source", "external"))
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "missing", CallPathPolicy{Budget: Budget{MaxDepth: 2, MaxPaths: 2, MaxEdges: 10}})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -53,10 +53,8 @@ func TestCallPathTracerFiltersByRelationLayer(t *testing.T) {
 		{From: "source", To: "contract", Kind: basetypes.EdgeProvides},
 		{From: "source", To: "call", Kind: basetypes.EdgeCalls},
 	})
-	policy := CallPathPolicy{
-		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeProvides, basetypes.EdgeCalls},
+	policy := CallPathPolicy{Budget: Budget{MaxDepth: 2, MaxPaths: 1, MaxEdges: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeProvides, basetypes.EdgeCalls},
 		AllowedLayers: []basetypes.RelationLayer{basetypes.RelationLayerContract},
-		MaxDepth:      2, MaxPaths: 1, ScanBudget: 10,
 	}
 	result := mustTraceCallPath(t, graph, "source", "contract", policy)
 	if len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeProvides {
@@ -87,7 +85,7 @@ func TestCallPathTracerPreservesUnresolvedCandidateAsPotentialPath(t *testing.T)
 			}},
 		},
 	}})
-	result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{Budget: Budget{MaxDepth: 2, MaxPaths: 2, MaxEdges: 10}})
 	if len(result.Paths) != 0 {
 		t.Fatalf("result = %+v, unresolved target must not become a confirmed path", result)
 	}
@@ -166,9 +164,7 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newContextMethodDispatchProjector: %v", err)
 	}
-	result, err := newCallPathTracer(newContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
-		IncludeMethodDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
-	})
+	result, err := newCallPathTracer(newContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{Budget: Budget{MaxDepth: 3, MaxPaths: 4, MaxEdges: 20}, IncludeMethodDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo}})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -184,9 +180,7 @@ func TestCallPathTracerReportsTierAndCandidateEvidence(t *testing.T) {
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
 		{From: "source", To: "target", Kind: basetypes.EdgeReferences, Origin: basetypes.OriginTextMatched},
 	})
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
-		Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginLSPResolved}}, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
-	})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{Budget: Budget{MaxDepth: 2, MaxPaths: 2, MaxEdges: 10}, Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginLSPResolved}}, IncludeEvidenceEdges: true})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -210,9 +204,9 @@ func TestQueryContextPropagatesCandidateBranchWithoutPersistedRetarget(t *testin
 	}
 	result, err := engine.QueryContext(ctx, QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
-		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths,
+		Policy: Policy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxStates: 20}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths,
 			IncludeDynamicCandidates: true,
-			Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, MaxStates: 20},
+			Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}},
 	})
 	if err != nil {
 		t.Fatalf("QueryContext: %v", err)
@@ -244,9 +238,8 @@ func TestCallPathTracerPropagatesCandidateBranch(t *testing.T) {
 			{From: "candidate", To: "middle", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 			{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
-		IncludeDynamicCandidates: true,
-		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxEdges: 20, MaxCandidates: 1}, IncludeDynamicCandidates: true,
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
@@ -274,10 +267,8 @@ func TestCallPathTracerTraceToTargetsSharesTraversalAndKeepsBoundaries(t *testin
 			{From: "candidate", To: "sink-c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
 	tracer := newCallPathTracer(newContextGraphView(graph))
-	result, err := tracer.TraceToTargets(ctx, "source", []string{"sink-a", "sink-b", "sink-c"}, CallPathPolicy{
-		IncludeDynamicCandidates: true,
-		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate, StateUnresolved}},
-		MaxDepth:                 4, MaxPaths: 1, ScanBudget: 20, MaxCandidateBranches: 1,
+	result, err := tracer.TraceToTargets(ctx, "source", []string{"sink-a", "sink-b", "sink-c"}, CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 1, MaxEdges: 20, MaxCandidates: 1}, IncludeDynamicCandidates: true,
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate, StateUnresolved}},
 	})
 	if err != nil {
 		t.Fatalf("TraceToTargets: %v", err)
@@ -309,9 +300,8 @@ func TestCallPathTracerCandidateBranchLimitPreservesBoundary(t *testing.T) {
 				}}},
 			{From: "candidate-b", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
-		IncludeDynamicCandidates: true,
-		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxEdges: 20, MaxCandidates: 1}, IncludeDynamicCandidates: true,
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
@@ -379,7 +369,7 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 		graph.AddBatchContext(context.Background(), []*basetypes.Node{callPathNode("source"), callPathNode("middle"), callPathNode("target")}, []*basetypes.Edge{
 			callPathEdge("source", "middle"), callPathEdge("middle", "target"),
 		})
-		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxDepth: 1})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{Budget: Budget{MaxDepth: 1}})
 		gap := findCallPathGap(result, "max_depth")
 		if gap == nil || !gap.Truncated || gap.LowerBound == nil || *gap.LowerBound != 2 {
 			t.Fatalf("result = %+v, want max-depth lower bound 2", result)
@@ -390,7 +380,7 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 		graph.AddBatchContext(context.Background(), []*basetypes.Node{callPathNode("source"), callPathNode("middle"), callPathNode("target")}, []*basetypes.Edge{
 			callPathEdge("source", "middle"), callPathEdge("middle", "target"),
 		})
-		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{ScanBudget: 1})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{Budget: Budget{MaxEdges: 1}})
 		gap := findCallPathGap(result, "scan_budget")
 		if gap == nil || !gap.Truncated || gap.LowerBound == nil || *gap.LowerBound != 1 {
 			t.Fatalf("result = %+v, want scan-budget lower bound 1", result)
@@ -402,7 +392,7 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 			callPathEdge("source", "left"), callPathEdge("left", "target"),
 			callPathEdge("source", "right"), callPathEdge("right", "target"),
 		})
-		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxPaths: 1})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{Budget: Budget{MaxPaths: 1}})
 		gap := findCallPathGap(result, "result_limit")
 		if len(result.Paths) != 1 || gap == nil || gap.LowerBound == nil || *gap.LowerBound != 2 {
 			t.Fatalf("result = %+v, want one shortest path and result-limit gap", result)
@@ -416,9 +406,7 @@ func TestCallPathTracerProjectsRoutes(t *testing.T) {
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
 		callPathEdge("handler", "sink"),
 	})
-	result := mustTraceCallPathWithView(t, newContextGraphView(graph, newContextRouteHandlerProjector(graph)), "route", "sink", CallPathPolicy{
-		IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}, MaxDepth: 3,
-	})
+	result := mustTraceCallPathWithView(t, newContextGraphView(graph, newContextRouteHandlerProjector(graph)), "route", "sink", CallPathPolicy{Budget: Budget{MaxDepth: 3}, IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}})
 	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteToHandler {
 		t.Fatalf("result = %+v, want route projection path", result)
 	}

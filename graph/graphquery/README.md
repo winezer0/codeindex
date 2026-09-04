@@ -122,7 +122,7 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 	policy := graphquery.Policy{
 		IncludeRouteHandlers:  true,
 		IncludeMethodDispatch: true,
-		MaxDepth:       16,
+		Budget: graphquery.Budget{MaxDepth: 16},
 		ReturnMode:     graphquery.ReturnBestPairs,
 	}
 
@@ -240,9 +240,8 @@ policy := graphquery.Policy{
 	AllowFuzzySeeds:   true,
 	MinSeedConfidence: 0.70,
 	MaxSeedCandidates: 10,
-	MaxDepth:          16,
+	Budget:            graphquery.Budget{MaxDepth: 16, MaxPaths: 50},
 	ReturnMode:        graphquery.ReturnTopPaths,
-	MaxPaths:          50,
 }
 
 sources := []graphquery.SeedQuery{{
@@ -475,3 +474,8 @@ RenderText / RenderMarkdown / RenderJSON
 - `ConfidenceFilter.Origins` 只选择 parser 定义的证据来源；空列表表示不过滤。
 - `OriginScore` 由 Origin 派生，只用于路径排序和结果展示，不能作为查询过滤参数。
 - 未知 State 或 Origin 会产生 `unknown_resolution_state` 或 `unknown_origin` 诊断，不会被静默忽略。
+# 查询预算与存储下推
+
+图查询统一使用 `Budget` 表达节点、边、深度、路径、状态、扇出和候选限制，并通过 `Truncation` 返回稳定原因及实际扫描量。查询策略不再保留独立的旧预算字段。
+
+结构化节点、文件和持久化边过滤优先通过 `ContextNodeQueryReader` 与 `ContextEdgeQueryReader` 下推到后端；Memory 提供参考语义，SQLite 使用索引查询，二者由 `storetest` 契约测试保证排序、过滤和分页一致。

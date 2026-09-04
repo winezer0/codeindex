@@ -12,6 +12,7 @@ import (
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
 // and the shared bounds for one call-path query.
 type CallPathPolicy struct {
+	Budget                   Budget
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedLayers            []basetypes.RelationLayer
@@ -20,11 +21,6 @@ type CallPathPolicy struct {
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
 	IncludeEvidenceEdges     bool
-	MaxDepth                 int
-	MaxPaths                 int
-	ScanBudget               int
-	MaxStates                int
-	MaxCandidateBranches     int
 }
 
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
@@ -89,8 +85,8 @@ type CallPathResult struct {
 	PotentialPaths []PotentialPath
 	Gaps           []CallPathGap
 	Stats          QueryStats
-	Truncated      bool
-	LowerBound     *int
+	Truncation
+	LowerBound *int
 }
 
 // CallPathTracer performs bounded bidirectional traversal over one GraphView.
@@ -115,8 +111,8 @@ func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQue
 
 // Trace performs a bounded bidirectional search and retains all shortest paths
 // that fit the result bound.
-func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (CallPathResult, error) {
-	result := CallPathResult{}
+func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (result CallPathResult, err error) {
+	defer func() { finalizeCallPathTruncation(&result) }()
 	if t == nil || t.view == nil {
 		return result, nil
 	}
@@ -182,18 +178,33 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 		return result, nil
 	}
 	result.LowerBound = intPointer(best)
-	result.Paths = enumerateShortestPaths(sourceID, targetID, best, forward, reverse, forwardParents, reverseNext, policy.MaxPaths)
+	result.Paths = enumerateShortestPaths(sourceID, targetID, best, forward, reverse, forwardParents, reverseNext, policy.Budget.MaxPaths)
 	for i := range result.Paths {
 		result.Paths[i].Confidence = callPathConfidence(result.Paths[i].Edges)
 		result.Paths[i].State = callPathState(result.Paths[i].Edges)
 	}
-	if len(result.Paths) >= policy.MaxPaths {
+	if len(result.Paths) >= policy.Budget.MaxPaths {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "result_limit")
 		addGap(CallPathGap{Code: "result_limit", From: sourceID, To: targetID, BreakpointNodeID: sourceID, Truncated: true, LowerBound: intPointer(best)})
 	}
 	result.PotentialPaths = potentialPathsFromGaps(sourceID, result.Gaps, forwardParents, forward)
 	return result, nil
+}
+
+// finalizeCallPathTruncation attaches complete bounded-query diagnostics.
+func finalizeCallPathTruncation(result *CallPathResult) {
+	if result == nil {
+		return
+	}
+	result.Truncation.Reasons = append([]string(nil), result.Stats.TruncationReasons...)
+	result.Truncation.ScannedNodes = result.Stats.VisitedStates
+	result.Truncation.ScannedEdges = result.Stats.TraversedEdges
+	for _, path := range result.Paths {
+		if len(path.Edges) > result.Truncation.Depth {
+			result.Truncation.Depth = len(path.Edges)
+		}
+	}
 }
 func callPathState(edges []*basetypes.Edge) ResolutionState {
 	state := StateResolved
@@ -226,20 +237,20 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 		policy.IncludeRouteHandlers = true
 		policy.IncludeMethodDispatch = true
 	}
-	if policy.MaxDepth <= 0 {
-		policy.MaxDepth = 8
+	if policy.Budget.MaxDepth <= 0 {
+		policy.Budget.MaxDepth = 8
 	}
-	if policy.MaxPaths <= 0 {
-		policy.MaxPaths = 8
+	if policy.Budget.MaxPaths <= 0 {
+		policy.Budget.MaxPaths = 8
 	}
-	if policy.ScanBudget <= 0 {
-		policy.ScanBudget = 10000
+	if policy.Budget.MaxEdges <= 0 {
+		policy.Budget.MaxEdges = 10000
 	}
-	if policy.MaxStates <= 0 {
-		policy.MaxStates = 10000
+	if policy.Budget.MaxStates <= 0 {
+		policy.Budget.MaxStates = 10000
 	}
-	if policy.MaxCandidateBranches <= 0 {
-		policy.MaxCandidateBranches = 8
+	if policy.Budget.MaxCandidates <= 0 {
+		policy.Budget.MaxCandidates = 8
 	}
 	return policy
 }
@@ -275,7 +286,7 @@ func (t *CallPathTracer) bidirectional(ctx context.Context, sourceID, targetID s
 		for id, left := range forward {
 			if right, ok := reverse[id]; ok {
 				candidate := left + right
-				if candidate <= policy.MaxDepth && (best < 0 || candidate < best) {
+				if candidate <= policy.Budget.MaxDepth && (best < 0 || candidate < best) {
 					best = candidate
 				}
 			}
@@ -303,7 +314,7 @@ func (t *CallPathTracer) consumeEdge(edge *basetypes.Edge, policy CallPathPolicy
 	if edge == nil {
 		return true
 	}
-	if result.Stats.TraversedEdges >= policy.ScanBudget {
+	if result.Stats.TraversedEdges >= policy.Budget.MaxEdges {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "scan_budget")
 		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(lowerBound)})

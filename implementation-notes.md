@@ -2530,3 +2530,21 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 在 `graph/graphquery/batchquery` 中统一批量节点和持久化边过滤。
 - 上述能力仅依赖 `graph_store.ContextQueryReader`，保持 Memory 与 SQLite 后端一致且全程只读。
 - 后续将文件节点、导入绑定、项目摘要和补充图统计分别归入 `batchquery`、`importbinding`、`projectquery` 与 `graphstats`；路径规范化、作用域推导、聚合和排序规则不再由 mgsast 持有。
+# 2026-09-04 查询下推与统一预算
+
+- `graph_store` 新增结构化持久化边查询能力，并为节点查询增加文件路径过滤；Memory 保留参考实现，SQLite 将 kind、scope、package、text 和分页下推到 SQL。
+- `batchquery` 要求后端提供对应结构化查询能力；缺失能力时明确返回错误，禁止静默退化为全图快照扫描。
+- `graphquery.Budget` 与 `graphquery.Truncation` 成为路径、关系、子图、数据流、完整值流候选和统计查询的统一边界；截断结果明确记录原因与扫描量，不表示不可达。
+- `subgraph.Request` 不再保留独立的 `MaxDepth`、`MaxNodes` 兼容字段；遍历直接消费 `Budget`，并实施全局边数和单节点扇出限制。
+- 子图深度边界通过未访问下一跳探测区分精确完成与真实截断；节点预算不返回端点缺失的边，边扫描量包含触发预算的哨兵边。
+- BFS 展开与深度边界探测共享同一个全局边扫描计数器；最多检查 `MaxEdges+1` 条边，并在哨兵同时证明存在下一跳时稳定返回 `max_edges`、`max_depth` 组合原因。
+# Structured query and truncation contract consolidation (2026-09-04)
+
+- `ContextStructuredQueryReader` is the compile-time contract for query packages that require node and persisted-edge pushdown; memory, SQLite, and SQLite read sessions implement it.
+- Full-value-flow edge budgets are request-wide rather than repeated per endpoint, relation, or direction.
+- Graph statistics fetch one extra row to distinguish an exact budget match from real truncation.
+- SQLite file-path predicates use exact `IN` variants so `nodes_by_file` remains usable.
+- File paths are slash-normalized but case-sensitive in both memory and SQLite backends.
+- Structured edge queries support exact source and target IDs; full-value-flow uses these filters with a remaining-budget overflow sentinel so database reads are bounded.
+- Graph-stat scan counters include the single overflow sentinel when present, while computed metrics use the trimmed budget window.
+- New query results expose one structured `Truncation` value; duplicate result booleans are removed where migrated.

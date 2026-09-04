@@ -8,6 +8,7 @@ import (
 )
 
 var _ graph_store.ContextQueryReader = (*Graph)(nil)
+var _ graph_store.ContextStructuredQueryReader = (*Graph)(nil)
 var _ graph_store.ContextReader = (*Graph)(nil)
 
 // GetNodeContext reads a node while honoring context cancellation.

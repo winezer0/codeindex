@@ -17,7 +17,7 @@ func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		var err error
-		result, err = tracer.Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
+		result, err = tracer.Trace(context.Background(), "node-0", "node-255", CallPathPolicy{Budget: Budget{MaxDepth: 256, MaxPaths: 1, MaxEdges: 1000}})
 		if err != nil || len(result.Paths) != 1 {
 			b.Fatalf("Trace() = %+v, %v", result, err)
 		}
@@ -62,7 +62,7 @@ func BenchmarkCallPathShapes(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				result, _ = tracer.Trace(context.Background(), scenario.source, scenario.target, CallPathPolicy{MaxDepth: scenario.depth, MaxPaths: 1, ScanBudget: 10000})
+				result, _ = tracer.Trace(context.Background(), scenario.source, scenario.target, CallPathPolicy{Budget: Budget{MaxDepth: scenario.depth, MaxPaths: 1, MaxEdges: 10000}})
 			}
 			b.ReportMetric(float64(result.Stats.VisitedStates), "scanned_nodes/op")
 			b.ReportMetric(float64(result.Stats.TraversedEdges), "scanned_edges/op")
@@ -83,10 +83,7 @@ func BenchmarkCallPathShapes(b *testing.B) {
 func BenchmarkCandidateCallPath(b *testing.B) {
 	graph, unresolved := benchmarkCandidateCallPathGraph()
 	tracer := newCallPathTracer(newContextGraphView(graph))
-	policy := CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
-		MaxDepth:   4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
-	}
+	policy := CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxEdges: 100, MaxStates: 100, MaxCandidates: 8}, Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}}
 	var result CallPathResult
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -119,7 +116,7 @@ func TestCallPathScanBaselines(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := newCallPathTracer(newContextGraphView(test.build())).Trace(context.Background(), test.source, test.target, CallPathPolicy{MaxDepth: test.maxDepth, MaxPaths: 1, ScanBudget: 10000})
+			result, err := newCallPathTracer(newContextGraphView(test.build())).Trace(context.Background(), test.source, test.target, CallPathPolicy{Budget: Budget{MaxDepth: test.maxDepth, MaxPaths: 1, MaxEdges: 10000}})
 			if err != nil {
 				t.Fatalf("Trace: %v", err)
 			}
@@ -131,10 +128,8 @@ func TestCallPathScanBaselines(t *testing.T) {
 }
 func TestCandidateCallPathBaseline(t *testing.T) {
 	graph, _ := benchmarkCandidateCallPathGraph()
-	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "sink", CallPathPolicy{
-		IncludeDynamicCandidates: true,
-		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
-		MaxDepth:                 4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "sink", CallPathPolicy{Budget: Budget{MaxDepth: 4, MaxPaths: 4, MaxEdges: 100, MaxStates: 100, MaxCandidates: 8}, IncludeDynamicCandidates: true,
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)

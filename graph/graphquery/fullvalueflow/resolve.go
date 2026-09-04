@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -19,12 +20,6 @@ var relations = []struct {
 	{kind: basetypes.EdgeCalls, weight: 2},
 }
 
-// Budget bounds candidate resolution work and output.
-type Budget struct {
-	MaxCandidates     int
-	MaxTraversalEdges int
-}
-
 // Candidate describes one callable selected from graph evidence.
 type Candidate struct {
 	Node      *basetypes.Node
@@ -34,14 +29,23 @@ type Candidate struct {
 	Ambiguous bool
 }
 
+// Result contains candidates and bounded-query diagnostics.
+type Result struct {
+	Candidates []Candidate
+	Truncation graphquery.Truncation
+}
+
 type scoredCandidate struct {
 	candidate Candidate
 	endpoints map[string]struct{}
 }
 
 type candidateCollector struct {
-	reader graph_store.ContextQueryReader
-	scored map[string]*scoredCandidate
+	reader       graph_store.ContextStructuredQueryReader
+	scored       map[string]*scoredCandidate
+	scannedEdges int
+	maxEdges     int
+	truncated    bool
 }
 
 type candidateInput struct {
@@ -53,58 +57,99 @@ type candidateInput struct {
 }
 
 // Resolve selects deterministic callable candidates related to endpoints.
-func Resolve(ctx context.Context, reader graph_store.ContextQueryReader, endpointIDs []string, budget Budget) ([]Candidate, error) {
+func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReader, endpointIDs []string, budget graphquery.Budget) (Result, error) {
 	if ctx == nil {
-		return nil, graph_store.ErrNilContext
+		return Result{}, graph_store.ErrNilContext
 	}
 	if reader == nil {
-		return nil, graph_store.ErrContextReaderUnavailable
+		return Result{}, graph_store.ErrContextReaderUnavailable
 	}
 	budget = normalizeBudget(budget)
 	endpoints, err := reader.GetNodesByIDsContext(ctx, endpointIDs)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
-	collector := candidateCollector{reader: reader, scored: make(map[string]*scoredCandidate)}
+	collector := candidateCollector{reader: reader, scored: make(map[string]*scoredCandidate), maxEdges: budget.MaxEdges}
 	for _, endpointID := range endpointIDs {
+		if collector.truncated {
+			break
+		}
 		endpoint := endpoints[endpointID]
 		if endpoint == nil {
 			continue
 		}
-		if err := collector.collectEndpoint(ctx, endpointID, endpoint, budget.MaxTraversalEdges); err != nil {
-			return nil, err
+		if err := collector.collectEndpoint(ctx, endpointID, endpoint); err != nil {
+			return Result{}, err
 		}
 	}
-	return finalize(collector.scored, budget.MaxCandidates), ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	candidatesTruncated := len(collector.scored) > budget.MaxCandidates
+	result := Result{Candidates: finalize(collector.scored, budget.MaxCandidates), Truncation: graphquery.Truncation{Truncated: collector.truncated || candidatesTruncated, ScannedEdges: collector.scannedEdges}}
+	if collector.truncated {
+		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxEdges)
+	}
+	if candidatesTruncated {
+		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxCandidates)
+	}
+	return result, nil
 }
 
 // collectEndpoint gathers bounded incoming and outgoing candidates.
-func (c candidateCollector) collectEndpoint(ctx context.Context, endpointID string, endpoint *basetypes.Node, limit int) error {
-	outgoing, err := c.reader.GetOutEdgesContext(ctx, endpointID)
-	if err != nil {
-		return err
-	}
-	incoming, err := c.reader.GetInEdgesContext(ctx, endpointID)
-	if err != nil {
-		return err
-	}
+func (c *candidateCollector) collectEndpoint(ctx context.Context, endpointID string, endpoint *basetypes.Node) error {
 	for _, relation := range relations {
-		for _, edge := range boundedEdges(outgoing, relation.kind, limit) {
-			if err := c.addEdge(ctx, candidateInput{edge.To, endpointID, endpoint, edge, relation.kind, relation.weight}); err != nil {
-				return err
-			}
+		outgoing, err := c.queryEdges(ctx, graph_store.EdgeQuery{FromIDs: []string{endpointID}, Kinds: []basetypes.EdgeKind{relation.kind}})
+		if err != nil {
+			return err
 		}
-		for _, edge := range boundedEdges(incoming, relation.kind, limit) {
-			if err := c.addEdge(ctx, candidateInput{edge.From, endpointID, endpoint, edge, relation.kind, relation.weight}); err != nil {
-				return err
-			}
+		if err := c.collectEdges(ctx, outgoing, endpointID, endpoint, relation, false); err != nil || c.truncated {
+			return err
+		}
+		incoming, err := c.queryEdges(ctx, graph_store.EdgeQuery{ToIDs: []string{endpointID}, Kinds: []basetypes.EdgeKind{relation.kind}})
+		if err != nil {
+			return err
+		}
+		if err := c.collectEdges(ctx, incoming, endpointID, endpoint, relation, true); err != nil || c.truncated {
+			return err
+		}
+	}
+	return nil
+}
+
+// queryEdges requests only the remaining budget plus one overflow sentinel.
+func (c *candidateCollector) queryEdges(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {
+	query.Limit = c.maxEdges - c.scannedEdges + 1
+	return c.reader.QueryEdgesContext(ctx, query)
+}
+
+// collectEdges consumes eligible edges while enforcing the request-wide edge budget.
+func (c *candidateCollector) collectEdges(ctx context.Context, edges []*basetypes.Edge, endpointID string, endpoint *basetypes.Node, relation struct {
+	kind   basetypes.EdgeKind
+	weight float64
+}, incoming bool) error {
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != relation.kind {
+			continue
+		}
+		if c.scannedEdges >= c.maxEdges {
+			c.truncated = true
+			return nil
+		}
+		nodeID := edge.To
+		if incoming {
+			nodeID = edge.From
+		}
+		if err := c.addEdge(ctx, candidateInput{nodeID, endpointID, endpoint, edge, relation.kind, relation.weight}); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
 // addEdge merges one eligible edge into the candidate index.
-func (c candidateCollector) addEdge(ctx context.Context, input candidateInput) error {
+func (c *candidateCollector) addEdge(ctx context.Context, input candidateInput) error {
+	c.scannedEdges++
 	node, err := c.reader.GetNodeContext(ctx, input.nodeID)
 	if err != nil {
 		return err
@@ -130,20 +175,6 @@ func (c candidateCollector) addEdge(ctx context.Context, input candidateInput) e
 		item.candidate.Evidence = append(item.candidate.Evidence, evidence)
 	}
 	return nil
-}
-
-// boundedEdges selects at most limit edges of one kind.
-func boundedEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind, limit int) []*basetypes.Edge {
-	result := make([]*basetypes.Edge, 0, limit)
-	for _, edge := range edges {
-		if edge != nil && edge.Kind == kind {
-			result = append(result, edge)
-			if len(result) >= limit {
-				break
-			}
-		}
-	}
-	return result
 }
 
 // finalize sorts candidates, marks top-score ties, and applies the output bound.
@@ -178,12 +209,12 @@ func finalize(scored map[string]*scoredCandidate, limit int) []Candidate {
 }
 
 // normalizeBudget applies conservative production defaults.
-func normalizeBudget(budget Budget) Budget {
+func normalizeBudget(budget graphquery.Budget) graphquery.Budget {
 	if budget.MaxCandidates <= 0 {
 		budget.MaxCandidates = 64
 	}
-	if budget.MaxTraversalEdges <= 0 {
-		budget.MaxTraversalEdges = 512
+	if budget.MaxEdges <= 0 {
+		budget.MaxEdges = 512
 	}
 	return budget
 }

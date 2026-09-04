@@ -17,6 +17,7 @@ type NodeQuery struct {
 	WorkspaceIDs []string
 	ProjectIDs   []string
 	ScopeIDs     []string
+	FilePaths    []string
 	Limit        int
 	Offset       int
 }
@@ -25,4 +26,31 @@ type NodeQuery struct {
 // node filtering and pagination into the storage backend.
 type ContextNodeQueryReader interface {
 	QueryNodesContext(context.Context, NodeQuery) ([]*basetypes.Node, error)
+}
+
+// EdgeQuery describes a storage-level persisted-edge search.
+type EdgeQuery struct {
+	Text         string
+	Kinds        []basetypes.EdgeKind
+	FromIDs      []string
+	ToIDs        []string
+	Packages     []string
+	RepoPrefixes []string
+	WorkspaceIDs []string
+	ProjectIDs   []string
+	ScopeIDs     []string
+	Limit        int
+	Offset       int
+}
+
+// ContextEdgeQueryReader pushes persisted-edge filtering and pagination into a backend.
+type ContextEdgeQueryReader interface {
+	QueryEdgesContext(context.Context, EdgeQuery) ([]*basetypes.Edge, error)
+}
+
+// ContextStructuredQueryReader combines strict graph reads with structured query pushdown.
+type ContextStructuredQueryReader interface {
+	ContextQueryReader
+	ContextNodeQueryReader
+	ContextEdgeQueryReader
 }

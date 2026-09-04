@@ -194,6 +194,18 @@ func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_s
 
 var _ graph_store.ContextNodeQueryReader = (*readSessionReader)(nil)
 
+// QueryEdgesContext executes a structured edge query within this read snapshot.
+func (r *readSessionReader) QueryEdgesContext(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.QueryEdgesContext(ctx, query)
+}
+
+var _ graph_store.ContextEdgeQueryReader = (*readSessionReader)(nil)
+var _ graph_store.ContextStructuredQueryReader = (*readSessionReader)(nil)
+
 // FindImportBindingInScopeContext reads one binding from this read snapshot.
 func (r *readSessionReader) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	ctx, err := r.bind(ctx)

@@ -62,9 +62,8 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{
-			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
-			ReturnMode:      ReturnTopPaths, MaxPaths: 10,
+		Policy: Policy{Budget: Budget{MaxPaths: 10}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
+			ReturnMode: ReturnTopPaths,
 		},
 	})
 	require.Len(t, result.Paths, 2)

@@ -17,7 +17,7 @@ func TestChainQueryServiceQueryChains(t *testing.T) {
 	service := mustChainQueryService(t, graph, nil)
 	chains, err := service.QueryChains(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 2},
+		Policy: Policy{Budget: Budget{MaxDepth: 2}},
 	}, HydrateOptions{})
 	if err != nil {
 		t.Fatalf("QueryChains() error = %v", err)
@@ -54,7 +54,7 @@ func TestChainQueryServicePropagatesQueryErrors(t *testing.T) {
 	}
 	_, err = service.QueryChains(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
-		Policy: Policy{MaxDepth: 1},
+		Policy: Policy{Budget: Budget{MaxDepth: 1}},
 	}, HydrateOptions{})
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("QueryChains() error = %v, want %v", err, sentinel)

@@ -102,7 +102,7 @@ func TestContextQueryEngineAcceptsReaderlessContextSource(t *testing.T) {
 	}
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 2, MaxPaths: 1},
+		Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 	if err != nil {
 		t.Fatalf("QueryContext() error = %v", err)

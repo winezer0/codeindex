@@ -23,14 +23,12 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 	for _, edge := range edges {
 		graph.AddEdgeContext(context.Background(), edge)
 	}
-	policy := Policy{
-		AllowedFamilies: []basetypes.RelationFamily{
-			basetypes.RelationType,
-			basetypes.RelationExecution,
-			basetypes.RelationAccess,
-			basetypes.RelationDataFlow,
-		},
-		MaxDepth: 8,
+	policy := Policy{Budget: Budget{MaxDepth: 8}, AllowedFamilies: []basetypes.RelationFamily{
+		basetypes.RelationType,
+		basetypes.RelationExecution,
+		basetypes.RelationAccess,
+		basetypes.RelationDataFlow,
+	},
 	}
 	engine := newContextQueryEngine(graph)
 	wantNodes := []string{"source", "implementation", "handler", "value", "sink"}
@@ -74,10 +72,8 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), calls)
 	result := mustQueryContext(t, mustQueryEngine(t, graph), context.Background(), QueryRequest{
 		Starts: []string{"route"}, Direction: DirectionForward,
-		Policy: Policy{
-			AllowedFamilies:      []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
+		Policy: Policy{Budget: Budget{MaxDepth: 4}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
 			IncludeRouteHandlers: true,
-			MaxDepth:             4,
 		},
 	})
 	require.Len(t, result.Paths, 1)
@@ -104,10 +100,8 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 	result := mustQueryContext(t, newContextQueryEngine(graph, mustMethodDispatchProjector(t, graph)), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
-		Policy: Policy{
-			AllowedFamilies:       []basetypes.RelationFamily{basetypes.RelationExecution},
+		Policy: Policy{Budget: Budget{MaxDepth: 4}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
 			IncludeMethodDispatch: true,
-			MaxDepth:              4,
 		},
 	})
 	require.Len(t, result.Paths, 1)
@@ -126,10 +120,8 @@ func TestMixedAccessAndDataFlowFamilies(t *testing.T) {
 	addQueryEdge(graph, "argument", "sink", basetypes.EdgeArgOf)
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{
-			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationDataFlow},
-			ReturnMode:      ReturnTopPaths,
-			MaxPaths:        4,
+		Policy: Policy{Budget: Budget{MaxPaths: 4}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationDataFlow},
+			ReturnMode: ReturnTopPaths,
 		},
 	})
 	require.Len(t, result.Paths, 1)

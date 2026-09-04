@@ -33,7 +33,7 @@ func TestBatchQueries(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"a->b"}, edgeIDs(calls))
 	filtered, err := batchquery.QueryEdges(ctx, reader, batchquery.EdgeRequest{
-		Kinds: []string{"calls"}, Text: "calls", WorkspaceID: "w", Packages: []string{"app"}, Limit: 10,
+		Kinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Text: "calls", WorkspaceID: "w", Packages: []string{"app"}, Limit: 10,
 	})
 	require.NoError(t, err)
 	require.Equal(t, []string{"a->b"}, edgeIDs(filtered))

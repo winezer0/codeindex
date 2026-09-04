@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/graphstats"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -28,4 +29,30 @@ func TestQuery(t *testing.T) {
 	require.Equal(t, 1, result.CrossPackageEdgeCount)
 	require.Equal(t, 1, result.IsolatedNodeCount)
 	require.Equal(t, map[string]int{"one": 1, "two": 2}, result.TopPackages)
+}
+
+// TestQueryReportsBudgetTruncation verifies shared node and edge limits.
+func TestQueryReportsBudgetTruncation(t *testing.T) {
+	ctx := context.Background()
+	reader := graph_memory.New()
+	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{{ID: "a"}, {ID: "b"}}, []*basetypes.Edge{
+		{From: "a", To: "b", Kind: basetypes.EdgeCalls},
+		{From: "a", To: "b", Kind: basetypes.EdgeReads},
+	}))
+	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: graphquery.Budget{MaxNodes: 1, MaxEdges: 1}})
+	require.NoError(t, err)
+	require.Equal(t, []string{graphquery.TruncationMaxNodes, graphquery.TruncationMaxEdges}, result.Truncation.Reasons)
+	require.Equal(t, 2, result.Truncation.ScannedNodes)
+	require.Equal(t, 2, result.Truncation.ScannedEdges)
+}
+
+// TestQueryDoesNotTruncateAtExactBudget verifies limits are not treated as overflow.
+func TestQueryDoesNotTruncateAtExactBudget(t *testing.T) {
+	ctx := context.Background()
+	reader := graph_memory.New()
+	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{{ID: "a"}, {ID: "b"}}, []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}))
+	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: graphquery.Budget{MaxNodes: 2, MaxEdges: 1}})
+	require.NoError(t, err)
+	require.False(t, result.Truncation.Truncated)
+	require.Empty(t, result.Truncation.Reasons)
 }

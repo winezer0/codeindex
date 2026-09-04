@@ -18,14 +18,14 @@ type pathState struct {
 func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
 	for _, start := range uniqueStrings(starts) {
-		if len(result.Paths) >= policy.MaxPaths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}
 		partPolicy := policy
-		partPolicy.MaxPaths = policy.MaxPaths - len(result.Paths)
-		partPolicy.MaxStates = policy.MaxStates - result.Visited
-		if partPolicy.MaxStates <= 0 {
+		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+		if partPolicy.Budget.MaxStates <= 0 {
 			result.Truncated = true
 			break
 		}
@@ -39,14 +39,14 @@ func (e *QueryEngine) enumerateForward(ctx context.Context, starts, targets []st
 func (e *QueryEngine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
 	result := QueryResult{}
 	for _, sink := range uniqueStrings(sinks) {
-		if len(result.Paths) >= policy.MaxPaths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}
 		partPolicy := policy
-		partPolicy.MaxPaths = policy.MaxPaths - len(result.Paths)
-		partPolicy.MaxStates = policy.MaxStates - result.Visited
-		if partPolicy.MaxStates <= 0 {
+		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+		if partPolicy.Budget.MaxStates <= 0 {
 			result.Truncated = true
 			break
 		}
@@ -61,14 +61,14 @@ func (e *QueryEngine) enumerateBetween(ctx context.Context, starts, targets []st
 	result := QueryResult{}
 	for _, start := range uniqueStrings(starts) {
 		for _, target := range uniqueStrings(targets) {
-			if len(result.Paths) >= policy.MaxPaths {
+			if len(result.Paths) >= policy.Budget.MaxPaths {
 				result.Truncated = true
 				return result
 			}
 			partPolicy := policy
-			partPolicy.MaxPaths = policy.MaxPaths - len(result.Paths)
-			partPolicy.MaxStates = policy.MaxStates - result.Visited
-			if partPolicy.MaxStates <= 0 {
+			partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+			partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+			if partPolicy.Budget.MaxStates <= 0 {
 				result.Truncated = true
 				return result
 			}
@@ -84,7 +84,7 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 		return result
 	}
 	queue := []pathState{{node: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}}}
-	for len(queue) > 0 && result.Visited < policy.MaxStates {
+	for len(queue) > 0 && result.Visited < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
 			break
@@ -98,13 +98,13 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 			return result
 		}
 		observeEdges(&result, edges)
-		if state.depth >= policy.MaxDepth {
+		if state.depth >= policy.Budget.MaxDepth {
 			result.Truncated = true
 			e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy)
 			continue
 		}
-		if len(edges) > policy.MaxFanout {
-			edges = edges[:policy.MaxFanout]
+		if len(edges) > policy.Budget.MaxFanout {
+			edges = edges[:policy.Budget.MaxFanout]
 			result.Truncated = true
 		}
 		if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy) {
@@ -189,7 +189,7 @@ func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 		seen[pathKey(path)] = struct{}{}
 	}
 	for _, path := range part.Paths {
-		if len(result.Paths) >= policy.MaxPaths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}

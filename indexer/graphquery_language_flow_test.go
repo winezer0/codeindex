@@ -109,7 +109,7 @@ app.get('/run', middleware, handler);
 			}
 			engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 			require.NoError(t, err)
-			policy := graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 4, MaxPaths: 10}
+			policy := graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4, MaxPaths: 10}, Profile: basetypes.FlowCall}
 			forward, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 				Starts: []string{route.ID}, Targets: []string{sink.ID}, Direction: graphquery.DirectionForward, Policy: policy,
 			})
@@ -132,7 +132,7 @@ app.get('/run', middleware, handler);
 			implMethod := flowMethodByType(t, nodes, test.impl, "process")
 			dispatch, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 				Starts: []string{baseMethod.ID}, Targets: []string{implMethod.ID}, Direction: graphquery.DirectionForward,
-				Policy: graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 1, MaxPaths: 4},
+				Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1, MaxPaths: 4}, Profile: basetypes.FlowCall},
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(dispatch.Paths, []string{baseMethod.ID, implMethod.ID}))

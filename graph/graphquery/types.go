@@ -66,6 +66,7 @@ type ConfidenceFilter struct {
 
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
+	Budget                   Budget
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedFamilies          []basetypes.RelationFamily
@@ -74,11 +75,6 @@ type Policy struct {
 	IncludeMethodDispatch    bool
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
-	MaxDepth                 int
-	MaxPaths                 int
-	MaxFanout                int
-	MaxStates                int
-	MaxCandidateBranches     int
 	ReturnMode               ReturnMode
 	AllowFuzzySeeds          bool
 	MinSeedConfidence        float64
@@ -109,10 +105,10 @@ type Path struct {
 
 // QueryResult contains paths and traversal diagnostics.
 type QueryResult struct {
-	Paths       []Path
-	Reachable   []string
-	Visited     int
-	Truncated   bool
+	Paths     []Path
+	Reachable []string
+	Visited   int
+	Truncation
 	Diagnostics []QueryDiagnostic
 	Gaps        []QueryGap
 	Stats       QueryStats

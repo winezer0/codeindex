@@ -58,18 +58,18 @@ func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) Qu
 		switch {
 		case cancelled(ctx):
 			code, message = diagnosticCancelled, "query context was cancelled"
-		case result.Visited >= policy.MaxStates:
+		case result.Visited >= policy.Budget.MaxStates:
 			code, message = diagnosticStates, "query state budget was exhausted"
-		case len(result.Paths) >= policy.MaxPaths:
+		case len(result.Paths) >= policy.Budget.MaxPaths:
 			code, message = "path_budget", "query path budget was exhausted"
-		case result.Stats.MaxFanout > policy.MaxFanout:
+		case result.Stats.MaxFanout > policy.Budget.MaxFanout:
 			code, message = diagnosticFanout, "query fan-out budget was exhausted"
 		}
 		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
 		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
 			Code: code, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
-			Truncated: true, LowerBound: policy.MaxDepth + 1,
+			Truncated: true, LowerBound: policy.Budget.MaxDepth + 1,
 		})
 	}
 	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
@@ -77,7 +77,22 @@ func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) Qu
 			Code: "no_path", From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
 		})
 	}
+	result.Truncation = Truncation{
+		Truncated: result.Truncated, Reasons: append([]string(nil), result.Stats.TruncationReasons...),
+		ScannedNodes: result.Visited, ScannedEdges: result.Stats.TraversedEdges, Depth: resultDepth(result),
+	}
 	return result
+}
+
+// resultDepth returns the deepest materialized path in the bounded result.
+func resultDepth(result QueryResult) int {
+	depth := 0
+	for _, path := range result.Paths {
+		if len(path.Edges) > depth {
+			depth = len(path.Edges)
+		}
+	}
+	return depth
 }
 func derivePathState(path Path) ResolutionState {
 	state := StateResolved

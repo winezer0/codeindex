@@ -35,10 +35,9 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	result, err := engine.QueryContext(
 		t.Context(), graphquery.QueryRequest{
 			Starts: []string{start.ID}, Targets: []string{middle.ID}, Direction: graphquery.DirectionBidirectional,
-			Policy: graphquery.Policy{
-				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-				MaxDepth:     4,
-				ReturnMode:   graphquery.ReturnShortestPair,
+			Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+
+				ReturnMode: graphquery.ReturnShortestPair,
 			},
 		},
 	)
@@ -71,11 +70,9 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	result, err := engine.QueryContext(
 		t.Context(), graphquery.QueryRequest{
 			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionBidirectional,
-			Policy: graphquery.Policy{
-				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-				MaxDepth:     4,
-				MaxPaths:     10,
-				ReturnMode:   graphquery.ReturnTopPaths,
+			Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4, MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+
+				ReturnMode: graphquery.ReturnTopPaths,
 			},
 		},
 	)

@@ -22,13 +22,15 @@ type Project struct {
 	Languages                                   []string
 }
 
+// Reader combines structured node queries with persisted project scopes.
+type Reader interface {
+	graph_store.ContextStructuredQueryReader
+	graph_store.ContextProjectScopeReader
+}
+
 // List returns project summaries represented by the reader.
-func List(ctx context.Context, reader graph_store.ContextQueryReader) ([]Project, error) {
-	scopeReader, ok := reader.(graph_store.ContextProjectScopeReader)
-	if !ok {
-		return nil, graph_store.ErrContextReaderUnavailable
-	}
-	scopes, err := scopeReader.ListProjectScopesContext(ctx)
+func List(ctx context.Context, reader Reader) ([]Project, error) {
+	scopes, err := reader.ListProjectScopesContext(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +90,7 @@ func validateScope(item graph_store.ProjectScope) error {
 }
 
 // fileCounts counts file nodes for every requested scope.
-func fileCounts(ctx context.Context, reader graph_store.ContextQueryReader, scopes []graph_store.ProjectScope) (map[string]int, error) {
+func fileCounts(ctx context.Context, reader Reader, scopes []graph_store.ProjectScope) (map[string]int, error) {
 	counts := make(map[string]int)
 	if len(scopes) == 0 {
 		return counts, nil
@@ -100,13 +102,7 @@ func fileCounts(ctx context.Context, reader graph_store.ContextQueryReader, scop
 			scopeIDs = append(scopeIDs, item.ScopeID)
 		}
 	}
-	var nodes []*basetypes.Node
-	var err error
-	if queryReader, ok := reader.(graph_store.ContextNodeQueryReader); ok {
-		nodes, err = queryReader.QueryNodesContext(ctx, graph_store.NodeQuery{Kinds: []string{string(basetypes.KindFile)}, ScopeIDs: scopeIDs})
-	} else {
-		nodes, err = reader.AllNodesContext(ctx)
-	}
+	nodes, err := reader.QueryNodesContext(ctx, graph_store.NodeQuery{Kinds: []string{string(basetypes.KindFile)}, ScopeIDs: scopeIDs})
 	if err != nil {
 		return nil, err
 	}

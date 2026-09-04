@@ -109,10 +109,8 @@ func TestQueryBetweenTopPathsReturnsMultipleRoutes(t *testing.T) {
 	engine := newContextQueryEngine(graph)
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-		Policy: Policy{
-			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-			ReturnMode:   ReturnTopPaths,
-			MaxPaths:     10,
+		Policy: Policy{Budget: Budget{MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+			ReturnMode: ReturnTopPaths,
 		},
 	})
 	require.Len(t, result.Paths, 2)
@@ -130,10 +128,8 @@ func TestQueryBetweenSupportsNamedReturnModes(t *testing.T) {
 	for _, mode := range []ReturnMode{ReturnBestPairs, ReturnShortestPair, ReturnTopPaths} {
 		result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 			Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
-			Policy: Policy{
-				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-				ReturnMode:   mode,
-				MaxPaths:     10,
+			Policy: Policy{Budget: Budget{MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+				ReturnMode: mode,
 			},
 		})
 		require.Len(t, result.Paths, 1, "mode %s", mode)
@@ -149,7 +145,7 @@ func TestQueryForwardAndReverseTopPathsReturnMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "branchA", "sink", basetypes.EdgeCalls)
 	addQueryEdge(graph, "source", "branchB", basetypes.EdgeCalls)
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths, MaxPaths: 10}
+	policy := Policy{Budget: Budget{MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths}
 	engine := newContextQueryEngine(graph)
 	forward := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward, Policy: policy,

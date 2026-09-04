@@ -12,6 +12,7 @@ import (
 )
 
 var _ graph_store.ContextQueryReader = (*Store)(nil)
+var _ graph_store.ContextStructuredQueryReader = (*Store)(nil)
 var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextReadSessionProvider = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
