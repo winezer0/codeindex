@@ -2,6 +2,7 @@ package graph_store
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )

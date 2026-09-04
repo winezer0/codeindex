@@ -3,11 +3,12 @@ package calltarget
 
 import (
 	"context"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
-	"strings"
 )
 
 func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge, []basetypes.EdgeKey) {

@@ -2,11 +2,12 @@ package synthesis
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"testing"
 )
 
 func TestExtractFile_FromParserRouteEvent(t *testing.T) {

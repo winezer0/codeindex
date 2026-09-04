@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"strconv"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // MultiTargetCallPathResult contains paths to all reachable targets from one source.
 // The traversal owns one shared budget and preserves unresolved boundaries once.
 type MultiTargetCallPathResult struct {
@@ -20,6 +23,7 @@ type multiTargetCallPathState struct {
 	path  CallPath
 	depth int
 }
+
 // TraceToTargets performs one bounded forward traversal for multiple targets.
 // It is intended for sink discovery where running Trace once per target would
 // repeatedly scan the same caller-side graph prefix.

@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripMarkupComments(t *testing.T) {
 	input := "<div title=\"<!-- kept as text -->\"><!-- removed --><span>ok</span></div>"
 	got := mustStrip(t, input, "html", Options{})

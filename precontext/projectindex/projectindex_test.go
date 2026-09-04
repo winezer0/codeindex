@@ -1,10 +1,13 @@
 package projectindex
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 )
+
 func TestLookupRelPathUsesLongestProjectRoot(t *testing.T) {
 	root := t.TempDir()
 	writeProjectIndexFile(t, root, "go.mod", "module root\n")

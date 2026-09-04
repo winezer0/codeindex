@@ -1,16 +1,20 @@
 package graph_memory
+
 import (
 	"context"
 	"errors"
 	"fmt"
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type scopeTuple struct {
 	workspaceID, repoPrefix, projectID string
 }
+
 func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
 	if err := mutationContext(ctx); err != nil {
 		return err

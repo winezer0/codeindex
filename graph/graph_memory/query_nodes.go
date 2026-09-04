@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -16,6 +19,7 @@ func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	}
 	return result, nil
 }
+
 // QueryNodes implements the optional structured node-query capability. The
 // memory backend keeps the reference semantics; SQLite pushes the same filters
 // into SQL to avoid materializing the full graph.

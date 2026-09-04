@@ -3,6 +3,11 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -10,10 +15,6 @@ import (
 	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"runtime"
-	"sync"
-	"testing"
 )
 
 func TestContextEdgeBatchUsesOneLogicalResultPerNode(t *testing.T) {

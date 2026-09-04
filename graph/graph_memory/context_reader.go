@@ -1,11 +1,15 @@
 package graph_memory
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var _ graph_store.ContextQueryReader = (*Graph)(nil)
 var _ graph_store.ContextReader = (*Graph)(nil)
+
 // GetNodeContext reads a node while honoring context cancellation.
 func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -17,6 +21,7 @@ func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node,
 	}
 	return node, nil
 }
+
 // GetNodesByIDsContext reads a batch of nodes while honoring context cancellation.
 func (g *Graph) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -42,6 +47,7 @@ func (g *Graph) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 	}
 	return out, contextErr(ctx)
 }
+
 // GetOutEdgesContext reads outgoing edges while honoring context cancellation.
 func (g *Graph) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -53,6 +59,7 @@ func (g *Graph) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*baset
 	}
 	return edges, nil
 }
+
 // GetInEdgesContext reads incoming edges while honoring context cancellation.
 func (g *Graph) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -96,6 +103,7 @@ func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 	}
 	return out, nil
 }
+
 // AllNodesContext returns a graph snapshot while honoring cancellation.
 func (g *Graph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
@@ -107,6 +115,7 @@ func (g *Graph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 	}
 	return nodes, nil
 }
+
 // AllEdgesContext returns a graph snapshot while honoring cancellation.
 func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
@@ -118,6 +127,7 @@ func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	}
 	return edges, nil
 }
+
 // StatsContext returns graph statistics while honoring cancellation at the
 // snapshot boundary. The in-memory aggregation itself is synchronous.
 func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
@@ -130,6 +140,7 @@ func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error
 	}
 	return stats, nil
 }
+
 // RepoStatsContext returns per-repository statistics while honoring
 // cancellation at the snapshot boundary.
 func (g *Graph) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
@@ -241,6 +252,7 @@ func (g *Graph) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	}
 	return g.EdgeIdentityRevisions(), contextErr(ctx)
 }
+
 // ProjectionRevisionContext returns the authoritative graph projection revision.
 func (g *Graph) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {

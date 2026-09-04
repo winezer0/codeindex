@@ -3,6 +3,7 @@ package graphquery
 
 import (
 	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -69,8 +70,8 @@ type Policy struct {
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedFamilies          []basetypes.RelationFamily
 	AllowedLayers            []basetypes.RelationLayer
-	IncludeRouteHandlers            bool
-	IncludeMethodDispatch          bool
+	IncludeRouteHandlers     bool
+	IncludeMethodDispatch    bool
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
 	MaxDepth                 int

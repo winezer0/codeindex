@@ -1,4 +1,5 @@
 package repoindex
+
 import (
 	"context"
 	"os"
@@ -6,6 +7,7 @@ import (
 	"sort"
 	"strings"
 )
+
 // DetectLayout detects repository layout while honoring cancellation during
 // workspace expansion and nested-repository discovery.
 func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {

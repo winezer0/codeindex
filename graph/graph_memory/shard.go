@@ -1,9 +1,12 @@
 package graph_memory
+
 import (
 	"sync"
+
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // numShards controls the number of write shards for the code graph, used to
 // distribute write pressure.
 // Sharding rule: node IDs are assigned to different shards via FNV hashing,
@@ -20,6 +23,7 @@ import (
 // simultaneously. To prevent deadlocks, the code must always acquire locks in
 // ascending order of shard index.
 const numShards = 16
+
 // shardIdx computes the shard index for a given ID using the FNV-1a hash algorithm.
 // The hash logic is implemented manually to avoid heap allocation from the
 // standard library fnv.New32a(). This method is on the hottest execution path
@@ -33,6 +37,7 @@ func shardIdx(id string) int {
 	}
 	return int(h % numShards)
 }
+
 // shard represents a single data shard of the graph. Each shard is responsible for:
 // - storing the subset of node metadata whose IDs hash to this shard
 // - out-edges whose source node resides in this shard
@@ -84,6 +89,7 @@ type shard struct {
 	repoEdgeBytes map[string]uint64 // repo prefix -> edge byte count
 	repoEdgeCount map[string]int    // repo prefix -> edge count
 }
+
 func newShard() *shard {
 	return &shard{
 		nodes:         make(map[string]*basetypes.Node),
@@ -106,6 +112,7 @@ func newShard() *shard {
 		repoEdgeCount: make(map[string]int),
 	}
 }
+
 // repoNodeAdd registers a node into the statistics for its repo prefix.
 // The caller must hold the current shard's read-write lock.
 // Nodes without a repo prefix (single-repo mode, virtual synthetic nodes)
@@ -118,6 +125,7 @@ func (s *shard) repoNodeAdd(n *basetypes.Node) {
 	s.repoNodeBytes[n.RepoPrefix] += estimate.NodeBytes(n)
 	s.repoNodeCount[n.RepoPrefix]++
 }
+
 // repoNodeRemove reverses the node's repo statistics; used in pairs with repoNodeAdd.
 // Clamps to zero on underflow to prevent unsigned integer (uint64) wrap-around.
 func (s *shard) repoNodeRemove(n *basetypes.Node) {
@@ -138,6 +146,7 @@ func (s *shard) repoNodeRemove(n *basetypes.Node) {
 		delete(s.repoNodeCount, n.RepoPrefix)
 	}
 }
+
 // repoEdgeAdd records edge memory and count statistics under the source node's repo prefix.
 // The source repo prefix parsed at insertion time is stored directly; subsequent
 // target mutations and re-indexing do not need to re-query the source node, improving efficiency.
@@ -149,6 +158,7 @@ func (s *shard) repoEdgeAdd(repoPrefix string, e *basetypes.Edge) {
 	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(e)
 	s.repoEdgeCount[repoPrefix]++
 }
+
 // repoEdgeRemove reverses the repoEdgeAdd operation; used in pairs.
 // Followes the same zero-clamp protection as node removal to prevent unsigned integer underflow.
 func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {

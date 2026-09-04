@@ -1,14 +1,18 @@
 package graphquery
+
 import (
 	"context"
 	"errors"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // HydratePath expands one raw path into node metadata, edge hops, and source snippets.
 func (h *PathHydrator) HydratePath(ctx context.Context, path Path) (VulnerabilityChain, error) {
 	return h.hydratePath(ctx, path, nil, nil, nil)
 }
+
 // HydrateResult expands every path in a raw vulnerability result.
 func (h *PathHydrator) HydrateResult(ctx context.Context, result RawVulnerabilityResult) ([]VulnerabilityChain, error) {
 	sources := candidateIndex(result.Sources)
@@ -26,6 +30,7 @@ func (h *PathHydrator) HydrateResult(ctx context.Context, result RawVulnerabilit
 	}
 	return chains, nil
 }
+
 // hydratePath hydrates one path and attaches optional endpoint evidence.
 func (h *PathHydrator) hydratePath(ctx context.Context, path Path, sources, targets map[string]SeedCandidate, rawNodes map[string]*basetypes.Node) (VulnerabilityChain, error) {
 	if h == nil {
@@ -67,6 +72,7 @@ func (h *PathHydrator) hydratePath(ctx context.Context, path Path, sources, targ
 	}
 	return chain, nil
 }
+
 // hydrateNode resolves one graph ID or preserves its canonical unresolved metadata.
 func (h *PathHydrator) hydrateNode(ctx context.Context, nodeID string, rawNodes map[string]*basetypes.Node) (NodeSnapshot, error) {
 	if h != nil {
@@ -88,6 +94,7 @@ func (h *PathHydrator) hydrateNode(ctx context.Context, nodeID string, rawNodes 
 	}
 	return snapshotUnresolvedNode(nodeID), nil
 }
+
 // hydrateResolvedNode snapshots one node and loads its optional definition source.
 func (h *PathHydrator) hydrateResolvedNode(ctx context.Context, node *basetypes.Node) (NodeSnapshot, error) {
 	snapshot := snapshotResolvedNode(node)
@@ -100,6 +107,7 @@ func (h *PathHydrator) hydrateResolvedNode(ctx context.Context, node *basetypes.
 	}
 	return snapshot, nil
 }
+
 // hydrateDefinition reads the definition span of one resolved node.
 func (h *PathHydrator) hydrateDefinition(ctx context.Context, node *basetypes.Node) (*SourceSnippet, error) {
 	if h.source == nil || !basetypes.HasSourceLocation(node) {
@@ -108,6 +116,7 @@ func (h *PathHydrator) hydrateDefinition(ctx context.Context, node *basetypes.No
 	span := nodeSpan(node)
 	return h.readSnippet(ctx, sourceFileForNode(node), span)
 }
+
 // hydrateCallSite reads the source location carried by one graph edge.
 func (h *PathHydrator) hydrateCallSite(ctx context.Context, edge *basetypes.Edge, from NodeSnapshot) (*SourceSnippet, error) {
 	if h.source == nil || edge == nil || edge.Line <= 0 {
@@ -127,6 +136,7 @@ func (h *PathHydrator) hydrateCallSite(ctx context.Context, edge *basetypes.Edge
 	span := SourceSpan{FilePath: filePath, StartLine: edge.Line, EndLine: edge.Line}
 	return h.readSnippet(ctx, file, span)
 }
+
 // readSnippet converts non-cancellation source failures into unavailable snippets.
 func (h *PathHydrator) readSnippet(ctx context.Context, file SourceFile, span SourceSpan) (*SourceSnippet, error) {
 	snippet, err := h.source.ReadSpan(ctx, file, span)
@@ -140,6 +150,7 @@ func (h *PathHydrator) readSnippet(ctx context.Context, file SourceFile, span So
 	snippet.Error = err.Error()
 	return &snippet, nil
 }
+
 // snapshotResolvedNode copies graph node metadata into a stable response value.
 func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 	normalized := *node
@@ -159,6 +170,7 @@ func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 	}
 	return snapshot
 }
+
 // snapshotUnresolvedNode parses canonical unresolved target metadata without graph mutation.
 func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
 	target := basetypes.ParseUnifiedNodeID(nodeID)
@@ -179,6 +191,7 @@ func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
 		Resolved: target.IsResolved,
 	}
 }
+
 // nodeSpan converts a node definition position into a source span.
 func nodeSpan(node *basetypes.Node) SourceSpan {
 	endLine := node.EndLine
@@ -187,10 +200,12 @@ func nodeSpan(node *basetypes.Node) SourceSpan {
 	}
 	return SourceSpan{FilePath: node.FilePath, StartLine: node.StartLine, StartCol: node.StartCol, EndLine: endLine, EndCol: node.EndCol}
 }
+
 // sourceFileForNode converts node scope metadata into a source file request.
 func sourceFileForNode(node *basetypes.Node) SourceFile {
 	return SourceFile{WorkspaceID: node.WorkspaceID, ScopeID: node.ScopeID, RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, Path: node.FilePath}
 }
+
 // candidateIndex indexes endpoint evidence by its concrete node ID.
 func candidateIndex(candidates []SeedCandidate) map[string]SeedCandidate {
 	index := make(map[string]SeedCandidate, len(candidates))
@@ -201,6 +216,7 @@ func candidateIndex(candidates []SeedCandidate) map[string]SeedCandidate {
 	}
 	return index
 }
+
 // makeEndpoint combines a node snapshot with matching seed evidence.
 func makeEndpoint(snapshot NodeSnapshot, candidates map[string]SeedCandidate) VulnerabilityEndpoint {
 	endpoint := VulnerabilityEndpoint{Node: snapshot}
@@ -212,10 +228,12 @@ func makeEndpoint(snapshot NodeSnapshot, candidates map[string]SeedCandidate) Vu
 	}
 	return endpoint
 }
+
 // clonePath copies path slices while preserving original edge pointers.
 func clonePath(path Path) Path {
 	return Path{Nodes: append([]string(nil), path.Nodes...), Edges: append([]*basetypes.Edge(nil), path.Edges...), Confidence: path.Confidence}
 }
+
 // cloneInt copies an optional argument count pointer.
 func cloneArity(value *basetypes.ArityRange) *basetypes.ArityRange {
 	if value == nil {
@@ -228,6 +246,7 @@ func cloneArity(value *basetypes.ArityRange) *basetypes.ArityRange {
 	}
 	return &copyValue
 }
+
 // cloneMeta copies the top-level node metadata map.
 func cloneMeta(value map[string]any) map[string]any {
 	if value == nil {
@@ -239,6 +258,7 @@ func cloneMeta(value map[string]any) map[string]any {
 	}
 	return copyValue
 }
+
 // cloneNodeMap copies raw node values so callers can retain a stable result snapshot.
 func cloneNodeMap(nodes map[string]*basetypes.Node) map[string]*basetypes.Node {
 	if len(nodes) == 0 {

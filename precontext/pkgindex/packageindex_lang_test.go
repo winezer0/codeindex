@@ -1,11 +1,14 @@
 package pkgindex
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 // TestPackageIndexKotlinProject verifies Kotlin package declaration indexing.
 func TestPackageIndexKotlinProject(t *testing.T) {
 	dir := t.TempDir()
@@ -19,6 +22,7 @@ func TestPackageIndexKotlinProject(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "src/main/kotlin/com/example", resolved)
 }
+
 // TestPackageIndexPHPProject verifies PHP namespace declaration indexing.
 func TestPackageIndexPHPProject(t *testing.T) {
 	dir := t.TempDir()
@@ -32,6 +36,7 @@ func TestPackageIndexPHPProject(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "src/Foo/Bar", resolved)
 }
+
 // TestPackageIndexRustProject verifies Rust crate module path indexing.
 func TestPackageIndexRustProject(t *testing.T) {
 	dir := t.TempDir()
@@ -49,6 +54,7 @@ func TestPackageIndexRustProject(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "src/cmd_exec", resolved)
 }
+
 // writeLangFile writes a test source file.
 func writeLangFile(t *testing.T, dir, name, content string) {
 	t.Helper()

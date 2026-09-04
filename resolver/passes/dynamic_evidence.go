@@ -2,9 +2,10 @@ package passes
 
 import (
 	"context"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
 )
 
 func dynamicTypeRelations(ctx context.Context, g graph_store.ContextReader) (map[string]map[string]struct{}, error) {

@@ -2,11 +2,12 @@ package calltarget
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestResolveExternalImportAliasRemainsBoundary verifies that external aliases do not bind to local same-name functions.

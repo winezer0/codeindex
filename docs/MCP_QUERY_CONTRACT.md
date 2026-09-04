@@ -35,11 +35,11 @@ equal but edge evidence differs.
 
 Non-positive budget parameters use server defaults. Bounded traversal results return:
 
-| Field | Meaning |
-|---|---|
-| `scanned_nodes` | Distinct traversal nodes observed by the query. |
+| Field           | Meaning                                                             |
+|-----------------|---------------------------------------------------------------------|
+| `scanned_nodes` | Distinct traversal nodes observed by the query.                     |
 | `scanned_edges` | Adjacency records inspected, including records rejected by filters. |
-| `truncated` | Whether additional evidence may exist beyond a configured bound. |
+| `truncated`     | Whether additional evidence may exist beyond a configured bound.    |
 
 ## Call-path gaps
 

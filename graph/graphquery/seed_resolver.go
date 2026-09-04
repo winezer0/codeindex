@@ -1,15 +1,19 @@
 package graphquery
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // SeedResolver resolves exact and context-aware fuzzy source/sink symbols.
 type SeedResolver struct {
 	contextReader  graph_store.ContextGraphReader
 	contextBinding graph_store.ScopedImportBindingReader
 }
+
 // NewSeedResolver creates a resolver over the strict context-aware graph
 // reader. Optional import bindings are discovered independently.
 func NewSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
@@ -19,6 +23,7 @@ func NewSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
 	}
 	return resolver
 }
+
 // Resolve returns ranked nodes matching a seed query without mutating the graph.
 func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy SeedResolvePolicy) ([]SeedCandidate, error) {
 	if r == nil || r.contextReader == nil {

@@ -1,14 +1,17 @@
 package tsaliaslink
+
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestResolveRewritesAliasImportEdge(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "tsconfig.json", `{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}`)

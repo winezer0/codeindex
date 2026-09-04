@@ -1,4 +1,5 @@
 package sast
+
 // Rust SAST starter pack. The legacy unsafe-rust-* family already
 // covers unsafe blocks / unwrap / panic-macro / assert-macro. This
 // file adds security-specific patterns absent from that bundle.

@@ -3,9 +3,10 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // BenchmarkStatsQueryContext measures aggregate statistics without materializing nodes.

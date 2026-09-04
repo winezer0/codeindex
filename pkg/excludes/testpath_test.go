@@ -1,8 +1,10 @@
 package excludes
+
 import (
 	"path/filepath"
 	"testing"
 )
+
 func TestIsTestPathUsesSharedPatterns(t *testing.T) {
 	tests := []struct {
 		name string

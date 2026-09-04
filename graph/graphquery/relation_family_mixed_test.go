@@ -2,10 +2,11 @@ package graphquery
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
@@ -74,9 +75,9 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	result := mustQueryContext(t, mustQueryEngine(t, graph), context.Background(), QueryRequest{
 		Starts: []string{"route"}, Direction: DirectionForward,
 		Policy: Policy{
-			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
-			IncludeRouteHandlers:   true,
-			MaxDepth:        4,
+			AllowedFamilies:      []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
+			IncludeRouteHandlers: true,
+			MaxDepth:             4,
 		},
 	})
 	require.Len(t, result.Paths, 1)
@@ -104,9 +105,9 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	result := mustQueryContext(t, newContextQueryEngine(graph, mustMethodDispatchProjector(t, graph)), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{
-			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
+			AllowedFamilies:       []basetypes.RelationFamily{basetypes.RelationExecution},
 			IncludeMethodDispatch: true,
-			MaxDepth:        4,
+			MaxDepth:              4,
 		},
 	})
 	require.Len(t, result.Paths, 1)

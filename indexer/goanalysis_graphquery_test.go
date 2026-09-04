@@ -4,13 +4,14 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/goanalysis"
-	"testing"
 )
 
 // TestGoAnalysisGraphQueryInterfaceDispatch verifies that go/types enrichment

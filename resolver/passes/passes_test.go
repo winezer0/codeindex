@@ -2,6 +2,8 @@ package passes
 
 import (
 	"context"
+	"testing"
+
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,7 +11,6 @@ import (
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func makeTestNode(id string, kind basetypes.NodeKind, name, filePath string) *basetypes.Node {

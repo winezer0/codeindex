@@ -2,9 +2,10 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestIncrementalCandidateDependentsIncludesEdgesReferencingChangedTarget(t *testing.T) {

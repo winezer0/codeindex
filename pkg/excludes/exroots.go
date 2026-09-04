@@ -1,8 +1,10 @@
 package excludes
+
 import (
 	"path/filepath"
 	"strings"
 )
+
 // normalizeExcludedRoots normalizes repository-relative excluded directory roots.
 func normalizeExcludedRoots(roots []string) []string {
 	normalized := make([]string, 0, len(roots))
@@ -14,6 +16,7 @@ func normalizeExcludedRoots(roots []string) []string {
 	}
 	return normalized
 }
+
 // matchesExcludedRoot reports whether a relative path belongs to an excluded root.
 func matchesExcludedRoot(rel string, roots []string) bool {
 	for _, root := range roots {

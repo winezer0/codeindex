@@ -3,6 +3,7 @@ package graph_memory
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"

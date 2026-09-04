@@ -2,12 +2,13 @@ package graph_sqlite_test
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"path/filepath"
-	"testing"
 )
 
 func openConstValStore(t *testing.T) *graph_sqlite.Store {

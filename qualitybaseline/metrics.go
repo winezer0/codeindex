@@ -1,29 +1,36 @@
 // Package qualitybaseline provides deterministic quality measurements for graph resolution.
 package qualitybaseline
+
 import (
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graphquery"
 )
+
 // AnalysisMode identifies whether optional semantic enrichment participated in a baseline run.
 type AnalysisMode string
+
 const (
 	// SemanticDisabled measures the syntax and resolver-only pipeline.
 	SemanticDisabled AnalysisMode = "semantic_disabled"
 	// SemanticEnabled measures the same fixture with semantic enrichment enabled.
 	SemanticEnabled AnalysisMode = "semantic_enabled"
 )
+
 // Expectations defines the exact relation and source-to-sink identities a fixture requires.
 type Expectations struct {
 	ConfirmedRelations []string
 	PotentialRelations []string
 	SourceSinkPaths    []string
 }
+
 // Observation contains the identities emitted by one analysis run.
 type Observation struct {
 	ConfirmedRelations []string
 	PotentialRelations []string
 	SourceSinkPaths    []string
 }
+
 // Ratio records an exact-match precision and recall pair with their counts.
 type Ratio struct {
 	Expected  int
@@ -32,6 +39,7 @@ type Ratio struct {
 	Precision float64
 	Recall    float64
 }
+
 // Metrics summarizes one quality baseline without persisting scores into graph entities.
 type Metrics struct {
 	Mode                  AnalysisMode
@@ -39,6 +47,7 @@ type Metrics struct {
 	ConfirmedAndPotential Ratio
 	SourceSink            Ratio
 }
+
 // CandidateStats summarizes unresolved boundaries and bounded candidate traversal work.
 type CandidateStats struct {
 	Boundaries        int
@@ -50,6 +59,7 @@ type CandidateStats struct {
 	UnresolvedEdges   int
 	TruncationReasons []string
 }
+
 // Evaluate compares deterministic identities for one semantic mode.
 func Evaluate(mode AnalysisMode, expected Expectations, observed Observation) Metrics {
 	return Metrics{
@@ -59,6 +69,7 @@ func Evaluate(mode AnalysisMode, expected Expectations, observed Observation) Me
 		SourceSink:            compare(expected.SourceSinkPaths, observed.SourceSinkPaths),
 	}
 }
+
 // SummarizeCandidates derives query-work and candidate-distribution measurements.
 func SummarizeCandidates(result graphquery.CallPathResult) CandidateStats {
 	stats := CandidateStats{

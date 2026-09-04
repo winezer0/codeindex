@@ -1,5 +1,6 @@
 // Package main starts the codeindex MCP HTTP API server.
 package main
+
 import (
 	"context"
 	"errors"
@@ -11,12 +12,14 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/httpapi"
 	mcpjsonrpc "github.com/winezer0/codeindex/mcp/jsonrpc"
 	"github.com/winezer0/codeindex/mcp/toolapi"
-	"github.com/winezer0/codeindex/tools/query"
+	"github.com/winezer0/codeindex/tools/queryservice"
 )
+
 type cliArgs struct {
 	dbPath          string
 	repoPath        string
@@ -25,6 +28,7 @@ type cliArgs struct {
 	maxBodyBytes    int64
 	shutdownTimeout time.Duration
 }
+
 func main() {
 	args, err := parseArgs(os.Args[1:], os.Stderr)
 	if err != nil {

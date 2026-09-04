@@ -2,13 +2,14 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	modulelink "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestNormalizeScopedNodeCanonicalizesMethodNodeName verifies persisted nodes use Name as the method identity.

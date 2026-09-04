@@ -1,11 +1,14 @@
 package pkgindex
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 // TestPackageIndexCIncludeProject verifies C/C++ include path indexing.
 func TestPackageIndexCIncludeProject(t *testing.T) {
 	dir := t.TempDir()
@@ -24,6 +27,7 @@ func TestPackageIndexCIncludeProject(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "include/common", resolved)
 }
+
 // writeCIncludeFile writes a C/C++ test source file.
 func writeCIncludeFile(t *testing.T, dir, name, content string) {
 	t.Helper()

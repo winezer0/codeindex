@@ -1,13 +1,16 @@
 package modulelink
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestModulePathMatcherMatch verifies that the module path matcher matches by longest path prefix.
 func TestModulePathMatcherMatch(t *testing.T) {
 	matcher := newModulePathMatcher([]string{

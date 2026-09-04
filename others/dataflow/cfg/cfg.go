@@ -21,15 +21,19 @@
 // 其函数体执行时机未知，内部的赋值与变量读取都不会归属到外层函数的语句数据流中。
 // 读取本函数内从未定义过的名称（全局变量、包级符号），不会生成任何定值到使用的关联链。
 package cfg
+
 import (
 	"errors"
 	"fmt"
 	"strings"
+
 	"github.com/winezer0/parser/prequery"
 	sitter "github.com/winezer0/parser/tsitter"
 )
+
 // EdgeLabel 区分两个基本块之间控制流边的类型
 type EdgeLabel string
+
 const (
 	LabelSeq       EdgeLabel = "seq"       // 顺序执行
 	LabelTrue      EdgeLabel = "true"      // 条件判断为真分支
@@ -42,6 +46,7 @@ const (
 	LabelException EdgeLabel = "exception" // 异常抛出跳转
 	LabelFinally   EdgeLabel = "finally"   // finally代码块跳转
 )
+
 // Statement 一条可执行语句（或合成伪语句：参数绑定、分支条件、case标签），归属某个基本块
 // 行号从1开始计数，已叠加Options.LineOffset偏移，调用方传入函数代码片段时，行号自动映射为文件全局绝对行号
 type Statement struct {
@@ -54,18 +59,21 @@ type Statement struct {
 	Defs      []string `json:"defs,omitempty"` // 本条语句定义的变量名集合
 	Uses      []string `json:"uses,omitempty"` // 本条语句读取使用的变量名集合
 }
+
 // Block 基本块：连续无分支的最长语句序列，仅在块末尾发生控制流跳转
 type Block struct {
 	ID    int
 	Label string
 	Stmts []*Statement
 }
+
 // Edge 带类型标签的一条控制流跳转边
 type Edge struct {
 	From  int       `json:"from"`  // 源块ID
 	To    int       `json:"to"`    // 目标块ID
 	Label EdgeLabel `json:"label"` // 跳转类型标签
 }
+
 // CFG 单函数完整控制流图
 // Blocks[Entry] 为入口块，存放合成的函数入参定义语句；Blocks[Exit] 为空汇点块，所有return、函数自然结束的边都指向它
 type CFG struct {
@@ -77,6 +85,7 @@ type CFG struct {
 	Edges    []Edge       // 全部控制流边
 	Stmts    []*Statement // 全局平铺所有语句，方便按行快速检索
 }
+
 // Options 控制Build构建CFG的可选配置参数
 type Options struct {
 	// LineOffset 叠加到片段内所有1基行号上，使CFG输出文件全局绝对行号
@@ -85,6 +94,7 @@ type Options struct {
 	// FuncName 手动覆盖从AST中解析出的函数名称
 	FuncName string
 }
+
 // Build 将传入源码解析为指定语言的单个函数，并构建其控制流图
 // src必须包含/以单个函数/方法定义开头；会取语法树中第一个函数类节点作为目标函数
 // 部分语言的类方法无法独立解析（Java、JS/TS类内方法），会自动用合成class包装后重试解析
@@ -158,6 +168,7 @@ func Build(src []byte, language string, opts Options) (*CFG, error) {
 	}
 	return c, nil
 }
+
 // findFuncRoot 广度优先遍历语法树，返回第一个函数类型节点
 // 存在函数嵌套时，取最外层定义作为目标函数
 func findFuncRoot(root *sitter.Node, spec *langSpec) *sitter.Node {
@@ -179,6 +190,7 @@ func findFuncRoot(root *sitter.Node, spec *langSpec) *sitter.Node {
 	}
 	return nil
 }
+
 // dedent 移除所有非空行最长公共前置空白缩进
 // 用于对缩进敏感语言（Python）：从类内截取的方法片段会丢失外层缩进，直接解析会报缩进语法错误
 func dedent(src []byte) []byte {
@@ -210,6 +222,7 @@ func dedent(src []byte) []byte {
 	}
 	return []byte(strings.Join(lines, "\n"))
 }
+
 // StatementAt 根据文件绝对行号、待查找定义变量名，返回覆盖该行且定义该变量的语句；无匹配返回nil
 // 供数据流精细化分析层使用，用于将全局图绑定节点锚定到CFG语句粒度
 func (c *CFG) StatementAt(line int, definedVar string) *Statement {

@@ -2,9 +2,10 @@ package analysiscontract
 
 import (
 	"encoding/json"
+	"testing"
+
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/thirdparty"
-	"testing"
 )
 
 func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {

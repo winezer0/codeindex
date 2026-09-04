@@ -1,11 +1,14 @@
 package astquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
+
 // TestJSRulesCompile 对每个 JS+TS 规则使用桩源码驱动测试，以便在单元测试时暴露 tree-sitter 模式编译错误。
 func TestJSRulesCompile(t *testing.T) {
 	const stub = "var x = 1;\n"

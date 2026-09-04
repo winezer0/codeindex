@@ -2,13 +2,14 @@ package indexer_test
 
 import (
 	"context"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
-	"testing"
 )
 
 // TestIndexCrossFileJavaCommandFixture indexes common Java command execution examples.

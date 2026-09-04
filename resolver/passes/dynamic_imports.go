@@ -2,11 +2,12 @@ package passes
 
 import (
 	"context"
+	"path"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"path"
-	"strings"
 )
 
 func dynamicImportIsShadowed(edge *basetypes.Edge) bool {

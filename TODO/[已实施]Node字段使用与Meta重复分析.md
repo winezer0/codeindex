@@ -20,42 +20,42 @@
 
 ## 3. Node 字段分析
 
-| Node 字段 | 实际用途 | 与 Meta 的关系 | 处理建议 |
-|---|---|---|---|
-| `ID` | 节点主键、图查询、边关联和节点身份 | 无等价 Meta 替代 | 必须保留 |
-| `Kind` | 节点类型分类、查询和 ID 生成 | Meta 无法稳定替代 | 必须保留 |
-| `Name` | 符号名称、搜索和展示 | 无等价 Meta 替代 | 必须保留 |
-| `QualName` | 全限定名称、符号解析和展示 | 无等价 Meta 替代 | 必须保留 |
-| `FilePath` | 文件定位、索引和来源追踪 | 无等价 Meta 替代 | 必须保留 |
-| `StartLine` / `StartCol` | 节点起始位置 | 无等价 Meta 替代 | 必须保留 |
-| `EndLine` / `EndCol` | 节点范围、展示和定位 | 使用频率较低，但仍有定位价值 | 保留 |
-| `Language` | 语言过滤、解析和 DTO 输出 | `MetaLanguage` 是上下文或契约信息，语义不同 | 必须保留 |
-| `Source` | 判断节点来源及外部节点 | `MetaSource` 内容混杂，不能作为规范替代 | 保留 |
-| `RepoPrefix` | 仓库隔离、节点 ID 和查询过滤 | `MetaRepoPrefix` 与其重复 | 字段保留，移除 Meta 重复值 |
-| `PkgName` | 包或模块归属和符号解析 | 无稳定 Meta 替代 | 必须保留 |
-| `WorkspaceID` | 工作区边界和数据隔离 | `MetaWorkspaceID` 与其重复 | 字段保留，移除 Meta 重复值 |
-| `ProjectID` | 项目边界和查询过滤 | `MetaProjectID` 与其重复 | 字段保留，移除 Meta 重复值 |
-| `ScopeID` | 作用域识别、查询和旁路数据关联 | `MetaScopeID` 与其重复 | 字段保留，移除 Meta 重复值 |
-| `TypeName` | 类型归属、成员解析和身份判定 | `MetaTypeName` 不是有效替代，且疑似无实际使用 | 字段保留，清理无用 Meta 常量 |
-| `Ecosys` | 生态系统区分、外部节点和事件节点身份 | `MetaEcosystem` 表示模块上下文，语义不同 | 必须保留 |
-| `ArgCount` | 可调用节点匹配、重载区分和身份 | 无等价 Meta 替代 | 保留 |
-| `Meta` | 扩展属性、语言特有信息和临时上下文 | 不应替代已有结构化字段 | 保留并限制职责 |
+| Node 字段                  | 实际用途               | 与 Meta 的关系                     | 处理建议              |
+|--------------------------|--------------------|--------------------------------|-------------------|
+| `ID`                     | 节点主键、图查询、边关联和节点身份  | 无等价 Meta 替代                    | 必须保留              |
+| `Kind`                   | 节点类型分类、查询和 ID 生成   | Meta 无法稳定替代                    | 必须保留              |
+| `Name`                   | 符号名称、搜索和展示         | 无等价 Meta 替代                    | 必须保留              |
+| `QualName`               | 全限定名称、符号解析和展示      | 无等价 Meta 替代                    | 必须保留              |
+| `FilePath`               | 文件定位、索引和来源追踪       | 无等价 Meta 替代                    | 必须保留              |
+| `StartLine` / `StartCol` | 节点起始位置             | 无等价 Meta 替代                    | 必须保留              |
+| `EndLine` / `EndCol`     | 节点范围、展示和定位         | 使用频率较低，但仍有定位价值                 | 保留                |
+| `Language`               | 语言过滤、解析和 DTO 输出    | `MetaLanguage` 是上下文或契约信息，语义不同  | 必须保留              |
+| `Source`                 | 判断节点来源及外部节点        | `MetaSource` 内容混杂，不能作为规范替代     | 保留                |
+| `RepoPrefix`             | 仓库隔离、节点 ID 和查询过滤   | `MetaRepoPrefix` 与其重复          | 字段保留，移除 Meta 重复值  |
+| `PkgName`                | 包或模块归属和符号解析        | 无稳定 Meta 替代                    | 必须保留              |
+| `WorkspaceID`            | 工作区边界和数据隔离         | `MetaWorkspaceID` 与其重复         | 字段保留，移除 Meta 重复值  |
+| `ProjectID`              | 项目边界和查询过滤          | `MetaProjectID` 与其重复           | 字段保留，移除 Meta 重复值  |
+| `ScopeID`                | 作用域识别、查询和旁路数据关联    | `MetaScopeID` 与其重复             | 字段保留，移除 Meta 重复值  |
+| `TypeName`               | 类型归属、成员解析和身份判定     | `MetaTypeName` 不是有效替代，且疑似无实际使用 | 字段保留，清理无用 Meta 常量 |
+| `Ecosys`                 | 生态系统区分、外部节点和事件节点身份 | `MetaEcosystem` 表示模块上下文，语义不同   | 必须保留              |
+| `ArgCount`               | 可调用节点匹配、重载区分和身份    | 无等价 Meta 替代                    | 保留                |
+| `Meta`                   | 扩展属性、语言特有信息和临时上下文  | 不应替代已有结构化字段                    | 保留并限制职责           |
 
 ## 4. Meta 重复与语义分类
 
-| Meta 键 | 分类 | 当前问题 | 处理方案 |
-|---|---|---|---|
-| `MetaRepoPrefix` | 直接重复 | 与 `Node.RepoPrefix` 双写，可能产生不一致 | 删除写入和读取逻辑 |
-| `MetaWorkspaceID` | 直接重复 | 与 `Node.WorkspaceID` 双写，可能产生不一致 | 删除写入和读取逻辑 |
-| `MetaProjectID` | 直接重复 | 与 `Node.ProjectID` 双写，可能产生不一致 | 删除写入和读取逻辑 |
-| `MetaScopeID` | 直接重复 | 与 `Node.ScopeID` 双写，可能产生不一致 | 删除写入和读取逻辑 |
-| `MetaLanguage` | 语义不同 | 主要承载合约、事件或上下文语言 | 保留，不作为 `Node.Language` 替代 |
-| `MetaEcosystem` | 语义不同 | 主要表示模块或导入生态信息 | 保留，不作为 `Node.Ecosys` 替代 |
-| `MetaSource` | 内容混杂 | 可能包含来源补充信息或临时标记 | 保留，但禁止承载规范化 `Node.Source` |
-| `MetaTypeName` | 使用极少或无用 | 不能替代 `Node.TypeName`，生产引用不明确 | 全仓确认后删除 |
-| `MetaSignature` | 存储映射 | 用于 SQLite 对 Meta 数据的提升存储 | 保留，不属于 Node 字段替代问题 |
-| `MetaVisibility` | 存储映射 | 用于 SQLite 对 Meta 数据的提升存储 | 保留，不属于 Node 字段替代问题 |
-| `MetaDoc` | 存储映射 | 用于 SQLite 对 Meta 数据的提升存储 | 保留，不属于 Node 字段替代问题 |
+| Meta 键            | 分类      | 当前问题                            | 处理方案                      |
+|-------------------|---------|---------------------------------|---------------------------|
+| `MetaRepoPrefix`  | 直接重复    | 与 `Node.RepoPrefix` 双写，可能产生不一致  | 删除写入和读取逻辑                 |
+| `MetaWorkspaceID` | 直接重复    | 与 `Node.WorkspaceID` 双写，可能产生不一致 | 删除写入和读取逻辑                 |
+| `MetaProjectID`   | 直接重复    | 与 `Node.ProjectID` 双写，可能产生不一致   | 删除写入和读取逻辑                 |
+| `MetaScopeID`     | 直接重复    | 与 `Node.ScopeID` 双写，可能产生不一致     | 删除写入和读取逻辑                 |
+| `MetaLanguage`    | 语义不同    | 主要承载合约、事件或上下文语言                 | 保留，不作为 `Node.Language` 替代 |
+| `MetaEcosystem`   | 语义不同    | 主要表示模块或导入生态信息                   | 保留，不作为 `Node.Ecosys` 替代   |
+| `MetaSource`      | 内容混杂    | 可能包含来源补充信息或临时标记                 | 保留，但禁止承载规范化 `Node.Source` |
+| `MetaTypeName`    | 使用极少或无用 | 不能替代 `Node.TypeName`，生产引用不明确    | 全仓确认后删除                   |
+| `MetaSignature`   | 存储映射    | 用于 SQLite 对 Meta 数据的提升存储        | 保留，不属于 Node 字段替代问题        |
+| `MetaVisibility`  | 存储映射    | 用于 SQLite 对 Meta 数据的提升存储        | 保留，不属于 Node 字段替代问题        |
+| `MetaDoc`         | 存储映射    | 用于 SQLite 对 Meta 数据的提升存储        | 保留，不属于 Node 字段替代问题        |
 
 ## 5. 推荐处理方案
 
@@ -89,13 +89,13 @@ Node.TypeName
 
 全仓替换以下读取方式：
 
-| 旧读取方式 | 新读取方式 |
-|---|---|
-| `MetaRepoPrefix` | `Node.RepoPrefix` |
+| 旧读取方式             | 新读取方式              |
+|-------------------|--------------------|
+| `MetaRepoPrefix`  | `Node.RepoPrefix`  |
 | `MetaWorkspaceID` | `Node.WorkspaceID` |
-| `MetaProjectID` | `Node.ProjectID` |
-| `MetaScopeID` | `Node.ScopeID` |
-| `MetaTypeName` | `Node.TypeName` |
+| `MetaProjectID`   | `Node.ProjectID`   |
+| `MetaScopeID`     | `Node.ScopeID`     |
+| `MetaTypeName`    | `Node.TypeName`    |
 
 重点检查节点前缀处理、作用域校验、节点查询、ID 生成、持久化和旁路索引代码。
 

@@ -2,11 +2,12 @@ package passes
 
 import (
 	"context"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
-	"strings"
 )
 
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.

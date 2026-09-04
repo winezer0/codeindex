@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestInvalidateFilesPreservesUserBindingsAndBumpsRevisionOnce(t *testing.T) {
 	ctx := context.Background()
 	g := New()

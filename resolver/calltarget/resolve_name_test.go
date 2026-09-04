@@ -1,9 +1,10 @@
 package calltarget
 
 import (
+	"testing"
+
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestResolveByNameRejectsExplicitUnknownReceiver prevents bare-name member call resolution.

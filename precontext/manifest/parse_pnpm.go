@@ -1,10 +1,12 @@
 package manifest
+
 import (
 	"bufio"
 	"bytes"
 	"sort"
 	"strings"
 )
+
 // ParsePnpmLock parses the pnpm-lock.yaml lock file (pnpm v6+).
 // The file uses standard YAML format; under the top-level packages node,
 // keys follow the pattern "/<name>@<version>". Each dependency is converted

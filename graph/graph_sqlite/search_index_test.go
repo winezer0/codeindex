@@ -2,9 +2,10 @@ package graph_sqlite
 
 import (
 	"context"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {

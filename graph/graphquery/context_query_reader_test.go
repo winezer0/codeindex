@@ -1,10 +1,13 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // contextOnlyReader intentionally implements only the context graph reader
 // methods. It verifies that the context query path has no hidden Reader cast.
 type contextOnlyReader struct {
@@ -15,7 +18,9 @@ type failingEdgeReader struct {
 	*contextOnlyReader
 	err error
 }
+
 var _ graph_store.ContextQueryReader = (*contextOnlyReader)(nil)
+
 func (r *failingEdgeReader) GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error) {
 	return nil, r.err
 }

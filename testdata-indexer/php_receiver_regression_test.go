@@ -1,11 +1,14 @@
 package testdata_indexer_test
+
 import (
 	"fmt"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride(t *testing.T) {
 	absRoot := easyFixturePath("php")
 	edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)

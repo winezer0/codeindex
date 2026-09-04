@@ -2,6 +2,12 @@ package indexer_test
 
 import (
 	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -10,11 +16,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semtypes"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
 )
 
 // =============================================================================

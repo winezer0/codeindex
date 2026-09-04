@@ -1,8 +1,10 @@
 package splitwords
+
 import (
 	"strings"
 	"unicode"
 )
+
 // Tokenize splits a string into searchable tokens. Splitting rules:
 // - CamelCase boundaries (getUserById → [get, user, by, id])
 // - Underscore separators (get_user_by_id → [get, user, by, id])
@@ -50,6 +52,7 @@ func Tokenize(s string) []string {
 	}
 	return tokens
 }
+
 // TokenizeQuery tokenizes a search query, preserving all tokens (including short but meaningful ones like "go" or "js").
 func TokenizeQuery(s string) []string {
 	var tokens []string

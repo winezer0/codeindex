@@ -2,8 +2,9 @@ package indexer
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/precontext"
 	"log/slog"
+
+	"github.com/winezer0/codeindex/precontext"
 )
 
 // Phase0PreScan scans the repository root directory and prepares the precontext needed by the parser context.

@@ -3,15 +3,16 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"log/slog"
-	"os"
-	"strconv"
-	"time"
 )
 
 // shadowMaxFileCountDefault is the default max file count threshold that triggers the in-memory shadow graph swap.

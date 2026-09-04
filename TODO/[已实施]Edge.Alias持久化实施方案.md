@@ -39,13 +39,13 @@
 
 ## 3. 字段职责边界
 
-| 数据位置 | 权威内容 | 是否替代 `Edge.Alias` |
-|---|---|---|
-| `Edge.Alias` | 单条导入/再导出边的绑定别名 | 唯一权威字段 |
-| `Node.Meta[MetaAlias]` | Import 节点、typedef 或合同对象的附加别名信息 | 否 |
-| `Edge.Meta[MetaImportBindings]` | 一条聚合导入边下的多个绑定映射 | 否 |
-| `Edge.Meta[MetaImportedName]` | Alias 对应的原始导入名称 | 否 |
-| `ToNode.Alias` | 构造未解析目标 ID 时携带的临时输入 | 构造完成后由 `Edge.Alias` 保存 |
+| 数据位置                            | 权威内容                           | 是否替代 `Edge.Alias`      |
+|---------------------------------|--------------------------------|------------------------|
+| `Edge.Alias`                    | 单条导入/再导出边的绑定别名                 | 唯一权威字段                 |
+| `Node.Meta[MetaAlias]`          | Import 节点、typedef 或合同对象的附加别名信息 | 否                      |
+| `Edge.Meta[MetaImportBindings]` | 一条聚合导入边下的多个绑定映射                | 否                      |
+| `Edge.Meta[MetaImportedName]`   | Alias 对应的原始导入名称                | 否                      |
+| `ToNode.Alias`                  | 构造未解析目标 ID 时携带的临时输入            | 构造完成后由 `Edge.Alias` 保存 |
 
 约束：
 
@@ -77,7 +77,8 @@ From + To + Kind + SourceFile + Line + ArgCount + Alias
 
 ### 不推荐的替代策略
 
-保持 Alias 不参与身份，遇到冲突时选择非空或字典序较小的 Alias。该方案改动较小，但会丢失真实的多别名绑定信息，并继续保留 `StableEdgeSignature`、`EdgeKey` 与 SQLite 规则不一致的问题。
+保持 Alias 不参与身份，遇到冲突时选择非空或字典序较小的 Alias。该方案改动较小，但会丢失真实的多别名绑定信息，并继续保留
+`StableEdgeSignature`、`EdgeKey` 与 SQLite 规则不一致的问题。
 
 ## 5. 实施范围
 
@@ -101,10 +102,10 @@ From + To + Kind + SourceFile + Line + ArgCount + Alias
 3. 同一 Alias 的重复边继续合并 Via、Origin、Confidence 等证据。
 4. 不同 Alias 的边不得通过“优先非空”策略合并。
 5. 增加以下测试：
-   - 相同 Alias 合并为一条边；
-   - 不同 Alias 保留为两条边；
-   - 空 Alias 与特殊 Alias（`_`、`.`）不被错误归一；
-   - parser 去重与持久化去重结果一致。
+    - 相同 Alias 合并为一条边；
+    - 不同 Alias 保留为两条边；
+    - 空 Alias 与特殊 Alias（`_`、`.`）不被错误归一；
+    - parser 去重与持久化去重结果一致。
 
 ### 5.3 SQLite schema
 
@@ -164,9 +165,9 @@ Alias 是身份维度，不能通过普通 `PersistEdgeAttributes` 原地修改�
 
 当前 `Node.MetaAlias` 实际混用了两种不同语义：
 
-| 场景 | 当前值 | 实际含义 |
-|---|---|---|
-| `import x as y` | 字符串 | 导入绑定别名 |
+| 场景                          | 当前值    | 实际含义   |
+|-----------------------------|--------|--------|
+| `import x as y`             | 字符串    | 导入绑定别名 |
 | `type User = ...`、`typedef` | `true` | 类型别名标记 |
 
 两种值共用同一个 Meta 键，导致类型不稳定，也容易把 Node 上的声明信息误认为 Edge 上的绑定信息。
@@ -189,11 +190,13 @@ Alias 是身份维度，不能通过普通 `PersistEdgeAttributes` 原地修改�
 MetaTypeAlias = "type_alias"
 ```
 
-各语言解析器使用 `MetaTypeAlias` 标记类型别名。当前该信息属于语言或语义扩展属性，暂时保留在 Node.Meta；如果未来成为跨语言核心查询维度，再单独增加明确的 `Node.IsTypeAlias` 字段，不重新使用通用 `MetaAlias`。
+各语言解析器使用 `MetaTypeAlias` 标记类型别名。当前该信息属于语言或语义扩展属性，暂时保留在
+Node.Meta；如果未来成为跨语言核心查询维度，再单独增加明确的 `Node.IsTypeAlias` 字段，不重新使用通用 `MetaAlias`。
 
 ### 其他 Alias
 
-TypeScript 路径别名、包依赖别名和 HTTP 客户端别名属于解析上下文或配置数据，继续由各自的上下文结构承载，不写入 Node.MetaAlias，也不映射到 Edge.Alias。
+TypeScript 路径别名、包依赖别名和 HTTP 客户端别名属于解析上下文或配置数据，继续由各自的上下文结构承载，不写入
+Node.MetaAlias，也不映射到 Edge.Alias。
 
 ### Node Alias 迁移要求
 

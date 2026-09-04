@@ -1,5 +1,7 @@
 package graph_store
+
 import "github.com/winezer0/parser/basetypes"
+
 // CloneNode returns an independent copy of a graph node.
 func CloneNode(node *basetypes.Node) *basetypes.Node {
 	if node == nil {
@@ -10,6 +12,7 @@ func CloneNode(node *basetypes.Node) *basetypes.Node {
 	copy.Meta = CloneMeta(node.Meta)
 	return &copy
 }
+
 // CloneEdge returns an independent copy of a graph edge.
 func CloneEdge(edge *basetypes.Edge) *basetypes.Edge {
 	if edge == nil {
@@ -21,6 +24,7 @@ func CloneEdge(edge *basetypes.Edge) *basetypes.Edge {
 	copy.Meta = CloneMeta(edge.Meta)
 	return &copy
 }
+
 // CloneMeta returns a deep copy of graph metadata values supported by the parser contract.
 func CloneMeta(value map[string]any) map[string]any {
 	if value == nil {

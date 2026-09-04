@@ -1,9 +1,11 @@
 package main
+
 import (
 	"io"
 	"testing"
 	"time"
 )
+
 func TestParseArgsDefaults(t *testing.T) {
 	got, err := parseArgs(nil, io.Discard)
 	if err != nil {

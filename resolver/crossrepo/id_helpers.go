@@ -1,8 +1,10 @@
 package crossrepo
+
 import (
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func parseImportTarget(target string) (string, bool) {
 	toNode := basetypes.ParseToNode(target)
 	if toNode.Name == "" && toNode.PkgName == "" {

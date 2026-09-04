@@ -1,11 +1,14 @@
 package testdata_indexer_test
+
 import (
 	"encoding/json"
 	"os"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 type EdgeJSONDiff struct {
 	Added   []*basetypes.Edge `json:"added"`
 	Removed []*basetypes.Edge `json:"removed"`
@@ -21,6 +24,7 @@ type EdgeKindSummary struct {
 	Removed int                `json:"removed"`
 	Updated int                `json:"updated"`
 }
+
 func DiffEdges(before, after []*basetypes.Edge) EdgeJSONDiff {
 	beforeBuckets := bucketEdgesByFullKey(before)
 	afterBuckets := bucketEdgesByFullKey(after)
@@ -135,12 +139,14 @@ func bucketEdgesByFullKey(edges []*basetypes.Edge) map[basetypes.EdgeKey][]*base
 	}
 	return out
 }
+
 type edgeLooseKey struct {
 	From     string
 	Kind     basetypes.EdgeKind
 	FilePath string
 	Line     int
 }
+
 func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdate, keptAdded, keptRemoved []*basetypes.Edge) {
 	removedByLoose := make(map[edgeLooseKey][]*basetypes.Edge, len(removed))
 	for _, e := range removed {

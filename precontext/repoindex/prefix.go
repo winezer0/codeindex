@@ -1,4 +1,5 @@
 package repoindex
+
 import (
 	"context"
 	"fmt"
@@ -7,7 +8,9 @@ import (
 	"runtime"
 	"strings"
 )
+
 const repoPrefixSeparator = "|"
+
 // BuildRepoPrefix builds the externally visible repository identity from a logical name and path.
 func BuildRepoPrefix(repoName, workspaceRoot, repoRoot string) (string, error) {
 	name := strings.TrimSpace(repoName)

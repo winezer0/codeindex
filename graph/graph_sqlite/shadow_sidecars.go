@@ -3,8 +3,9 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
 // SidecarSnapshotContext reads every auxiliary row needed for snapshot replacement.

@@ -1,9 +1,11 @@
 package tsalias
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
 )
+
 func TestCache_FindForFile_SingleRepo(t *testing.T) {
 	root := writeTsConfig(t, `{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}`)
 	cache := New()

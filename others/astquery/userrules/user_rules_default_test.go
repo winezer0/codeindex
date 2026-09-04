@@ -1,11 +1,14 @@
 package userrules
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
+
 func TestLoadUserRulesData_RegistersRules(t *testing.T) {
 	src := `
 [[rule]]

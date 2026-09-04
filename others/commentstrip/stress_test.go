@@ -1,9 +1,11 @@
 package commentstrip
+
 import (
 	"strings"
 	"sync"
 	"testing"
 )
+
 func TestStripLargeSource(t *testing.T) {
 	const lineCount = 10000
 	input := strings.Repeat("value := 1 // removed\n", lineCount)

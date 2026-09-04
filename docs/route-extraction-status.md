@@ -12,27 +12,27 @@
 
 ## 2. 未完整覆盖的路由方案
 
-| 方案 | 状态 | 当前缺口 |
-|---|---|---|
-| Rust Actix-web | 未实现 | 缺少 `#[get]`、`#[post]` 等属性宏，以及 `web::resource().route()` builder 路由提取。[参考实现](../_references/webapi/surface/src/extractors/actix.ts) |
-| Go gorilla/mux | 未实现 | 缺少 `HandleFunc().Methods()`、`PathPrefix()`、`Subrouter()` 和正则参数提取。[参考实现](../_references/webapi/godoclive/internal/extractor/gorilla.go) |
-| Go 高级静态解析 | 部分支持 | Gin、Echo、Chi、Fiber、net/http 基础路由已有；但缺少常量/字符串拼接、条件分支、辅助函数跟踪、跨文件 router 传递和 struct field receiver。[参考实现](../_references/webapi/routemap/README.md) |
-| SST | 未实现 | 缺少 `infra/*.ts` 中 `.route("GET /path", ...)` 形式的基础设施路由。[参考实现](../_references/webapi/surface/src/extractors/sst.ts) |
-| Next.js Pages Router | 部分支持 | `parser` 主要支持 App Router；`separser` 的文件路由支持不完整，缺少完整的 `pages/api` handler、`src/app`、`src/pages` 及方法推断。[参考实现](../_references/webapi/surface/src/extractors/nextjs.ts) |
-| Next Server Actions | 未实现 | 缺少 `serveractions` 目录、`'use server'` 文件和导出函数动作入口提取。[参考实现](../_references/webapi/surface/src/extractors/server-actions.ts) |
-| NestJS WebSocket | 未完整实现 | 缺少 `@WebSocketGateway`、`@SubscribeMessage` 事件入口和 namespace 处理。[参考实现](../_references/webapi/surface/src/extractors/nestjs.ts) |
-| NestJS code-first gRPC | 部分支持 | proto 和常规 gRPC 已有，缺少 `@GrpcMethod`、`@GrpcStreamMethod`。[参考实现](../_references/webapi/surface/src/extractors/nestjs.ts) |
-| Connect RPC | 未完整实现 | proto/gRPC 基础能力已有，缺少 Connect toolchain/transport 识别。[参考实现](../_references/webapi/surface/src/extractors/grpc.ts) |
-| FastAPI WebSocket | 未实现 | 普通 HTTP decorator 已有，缺少 `@app.websocket()` 路由。[参考实现](../_references/webapi/surface/src/extractors/fastapi.ts) |
-| FastAPI `api_route` | 未完整实现 | 缺少 `methods=[...]` 的多 HTTP 方法展开。 |
-| Flask 多方法路由 | 部分支持 | `@app.route` 已识别，但当前基本发出 `ANY`，没有正确解析 `methods=['GET', 'POST']`。[当前实现](../../parser/languages/python/flask.go) |
-| Django URL 组合 | 部分支持 | 直接 `path`、`re_path`、`url` 已支持，缺少 `include()` 的跨模块前缀合并。[当前实现](../../parser/languages/python/django.go) |
-| Django REST Framework | 未实现 | 缺少 ViewSet 自动 CRUD、`@action(detail=...)`、APIView 方法和 `@api_view`。[参考说明](../_references/webapi/api_extractor/api_extractor/extractors/python/README_DJANGO.md) |
-| Django Channels WebSocket | 未实现 | 缺少 `websocket_urlpatterns` 提取。[参考实现](../_references/webapi/surface/src/extractors/django.ts) |
-| Rails 完整路由 DSL | 部分支持 | 目前主要是简单 `resources`、HTTP 动词和 `match`；缺少准确 REST 动词、`namespace`/`scope`、`member`/`collection`、`root` 和路由绑定。[当前实现](../separser/codescan/handlerbind.go) |
-| Laravel 路由组 | 部分支持 | 基础 `Route::xxx`、`resource`、`group` 已有，缺少完整嵌套 prefix、`routes/api.php` 自动 `/api` 前缀以及 middleware/controller group 语义。[参考实现](../_references/webapi/surface/src/extractors/laravel.ts) |
-| Azure Functions HTTP Trigger | 未实现 | 缺少 C# `[HttpTrigger(..., Route="...")]` 触发器入口提取。[参考实现](../_references/webapi/azf-http-trigger-counter/index.js) |
-| OpenAPI/Swagger 增强能力 | 部分支持 | `separser` 能提取 `paths` 和 HTTP 方法，但缺少规范文件发现规则、参数、认证信息和更丰富的 endpoint 元数据。[参考实现](../_references/webapi/surface/src/extractors/openapi.ts) |
+| 方案                           | 状态    | 当前缺口                                                                                                                                                                               |
+|------------------------------|-------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Rust Actix-web               | 未实现   | 缺少 `#[get]`、`#[post]` 等属性宏，以及 `web::resource().route()` builder 路由提取。[参考实现](../_references/webapi/surface/src/extractors/actix.ts)                                                 |
+| Go gorilla/mux               | 未实现   | 缺少 `HandleFunc().Methods()`、`PathPrefix()`、`Subrouter()` 和正则参数提取。[参考实现](../_references/webapi/godoclive/internal/extractor/gorilla.go)                                             |
+| Go 高级静态解析                    | 部分支持  | Gin、Echo、Chi、Fiber、net/http 基础路由已有；但缺少常量/字符串拼接、条件分支、辅助函数跟踪、跨文件 router 传递和 struct field receiver。[参考实现](../_references/webapi/routemap/README.md)                                   |
+| SST                          | 未实现   | 缺少 `infra/*.ts` 中 `.route("GET /path", ...)` 形式的基础设施路由。[参考实现](../_references/webapi/surface/src/extractors/sst.ts)                                                                 |
+| Next.js Pages Router         | 部分支持  | `parser` 主要支持 App Router；`separser` 的文件路由支持不完整，缺少完整的 `pages/api` handler、`src/app`、`src/pages` 及方法推断。[参考实现](../_references/webapi/surface/src/extractors/nextjs.ts)                |
+| Next Server Actions          | 未实现   | 缺少 `serveractions` 目录、`'use server'` 文件和导出函数动作入口提取。[参考实现](../_references/webapi/surface/src/extractors/server-actions.ts)                                                          |
+| NestJS WebSocket             | 未完整实现 | 缺少 `@WebSocketGateway`、`@SubscribeMessage` 事件入口和 namespace 处理。[参考实现](../_references/webapi/surface/src/extractors/nestjs.ts)                                                       |
+| NestJS code-first gRPC       | 部分支持  | proto 和常规 gRPC 已有，缺少 `@GrpcMethod`、`@GrpcStreamMethod`。[参考实现](../_references/webapi/surface/src/extractors/nestjs.ts)                                                              |
+| Connect RPC                  | 未完整实现 | proto/gRPC 基础能力已有，缺少 Connect toolchain/transport 识别。[参考实现](../_references/webapi/surface/src/extractors/grpc.ts)                                                                   |
+| FastAPI WebSocket            | 未实现   | 普通 HTTP decorator 已有，缺少 `@app.websocket()` 路由。[参考实现](../_references/webapi/surface/src/extractors/fastapi.ts)                                                                      |
+| FastAPI `api_route`          | 未完整实现 | 缺少 `methods=[...]` 的多 HTTP 方法展开。                                                                                                                                                   |
+| Flask 多方法路由                  | 部分支持  | `@app.route` 已识别，但当前基本发出 `ANY`，没有正确解析 `methods=['GET', 'POST']`。[当前实现](../../parser/languages/python/flask.go)                                                                     |
+| Django URL 组合                | 部分支持  | 直接 `path`、`re_path`、`url` 已支持，缺少 `include()` 的跨模块前缀合并。[当前实现](../../parser/languages/python/django.go)                                                                              |
+| Django REST Framework        | 未实现   | 缺少 ViewSet 自动 CRUD、`@action(detail=...)`、APIView 方法和 `@api_view`。[参考说明](../_references/webapi/api_extractor/api_extractor/extractors/python/README_DJANGO.md)                      |
+| Django Channels WebSocket    | 未实现   | 缺少 `websocket_urlpatterns` 提取。[参考实现](../_references/webapi/surface/src/extractors/django.ts)                                                                                       |
+| Rails 完整路由 DSL               | 部分支持  | 目前主要是简单 `resources`、HTTP 动词和 `match`；缺少准确 REST 动词、`namespace`/`scope`、`member`/`collection`、`root` 和路由绑定。[当前实现](../separser/codescan/handlerbind.go)                               |
+| Laravel 路由组                  | 部分支持  | 基础 `Route::xxx`、`resource`、`group` 已有，缺少完整嵌套 prefix、`routes/api.php` 自动 `/api` 前缀以及 middleware/controller group 语义。[参考实现](../_references/webapi/surface/src/extractors/laravel.ts) |
+| Azure Functions HTTP Trigger | 未实现   | 缺少 C# `[HttpTrigger(..., Route="...")]` 触发器入口提取。[参考实现](../_references/webapi/azf-http-trigger-counter/index.js)                                                                    |
+| OpenAPI/Swagger 增强能力         | 部分支持  | `separser` 能提取 `paths` 和 HTTP 方法，但缺少规范文件发现规则、参数、认证信息和更丰富的 endpoint 元数据。[参考实现](../_references/webapi/surface/src/extractors/openapi.ts)                                             |
 
 ## 3. 基础能力已覆盖
 
@@ -60,7 +60,8 @@
 
 ## 5. 接入注意事项
 
-`routemap` 是项目级、跨文件解析器，而当前 `parser` 和 `separser` 主要承担单文件解析。因此建议将其作为 `codeindex` 的可选 Go 路由增强阶段：
+`routemap` 是项目级、跨文件解析器，而当前 `parser` 和 `separser` 主要承担单文件解析。因此建议将其作为 `codeindex` 的可选 Go
+路由增强阶段：
 
 ```text
 parser/separser 文件级事实
@@ -153,13 +154,13 @@ Phase 3：跨文件 resolver 和 contract 处理
 
 ### 7.3 各类实现归属
 
-| 能力类型 | 推荐实现位置 |
-|---|---|
-| 语言语法/注解/装饰器 | `parser/languages` |
-| 文件路径型入口 | `codeindex/separser/cfgscan` |
-| 文件级正则兜底 | `codeindex/separser/codescan` |
-| 跨文件 Go 路由 | indexer Phase 1.5 + routemap |
-| 最终 contract/edge | 现有 synthesis/resolver 流程 |
+| 能力类型             | 推荐实现位置                        |
+|------------------|-------------------------------|
+| 语言语法/注解/装饰器      | `parser/languages`            |
+| 文件路径型入口          | `codeindex/separser/cfgscan`  |
+| 文件级正则兜底          | `codeindex/separser/codescan` |
+| 跨文件 Go 路由        | indexer Phase 1.5 + routemap  |
+| 最终 contract/edge | 现有 synthesis/resolver 流程      |
 
 ## 8. 阶段二：统一路由事实模型
 
@@ -224,7 +225,8 @@ Indexer.Phase1_5EnrichRoutes(ctx)
 
 不重新发现 `go.mod`，不重复执行 module 扫描。
 
-需要注意：当前 `routemap.ExtractRoutes` 内部仍会调用 `go/packages`。第一版只保证 module 发现不重复；如果性能不满足，再扩展 routemap 的低层 API，使其接收已有 package graph。
+需要注意：当前 `routemap.ExtractRoutes` 内部仍会调用 `go/packages`。第一版只保证 module 发现不重复；如果性能不满足，再扩展
+routemap 的低层 API，使其接收已有 package graph。
 
 ### 9.3 组件结构
 
@@ -358,7 +360,8 @@ force   对符合条件的 Go module 启用
 
 本轮代码已完成并提交：
 
-- parser：Gorilla mux、FastAPI WebSocket/API methods、Flask methods、Actix resource、Django REST、Django Channels、Azure Functions HTTP Trigger、NestJS WebSocket Gateway。
+- parser：Gorilla mux、FastAPI WebSocket/API methods、Flask methods、Actix resource、Django REST、Django Channels、Azure
+  Functions HTTP Trigger、NestJS WebSocket Gateway。
 - separser：Gorilla mux fallback、Next.js `src/pages`/`src/app` 与 Pages API 单方法推断、NestJS code-first gRPC provider。
 - codeindex：routemap Phase 1.5 接入，复用 Phase 0 module/path 扫描，支持 `off/auto/force`，并保留 parser 已确认事实。
 
@@ -372,4 +375,5 @@ force   对符合条件的 Go module 启用
 - 全量/增量/golden/性能测试；
 - 本文档及配置说明。
 
-最终原则：先补齐 parser/separser 的框架能力并统一语义，再在 Phase 1.5 以项目级方式接入 routemap；routemap 不直接覆盖已有 parser 结果，也不直接绕过现有 synthesis、resolver 和 contract 流程。
+最终原则：先补齐 parser/separser 的框架能力并统一语义，再在 Phase 1.5 以项目级方式接入 routemap；routemap 不直接覆盖已有
+parser 结果，也不直接绕过现有 synthesis、resolver 和 contract 流程。

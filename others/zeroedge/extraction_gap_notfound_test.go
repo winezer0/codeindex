@@ -1,11 +1,14 @@
 package zeroedge
+
 import (
 	"context"
 	"strings"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestCaveatForZeroEdge_NotFoundMessage 断言查询的 id 不在图中（例如拼写错误或缺少仓库前缀）
 // 时获得指向 id 的警告——同时仍然携带不可信类以便触发安全门——并且现有的零边符号保留 extraction-gap 消息。
 func TestCaveatForZeroEdge_NotFoundMessage(t *testing.T) {

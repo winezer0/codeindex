@@ -16,11 +16,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/winezer0/codeindex/precontext/workspace"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/winezer0/codeindex/precontext/workspace"
 )
 
 // RepoInfo holds the discovery info for a single repository.

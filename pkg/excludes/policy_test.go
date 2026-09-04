@@ -1,9 +1,11 @@
 package excludes
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
 )
+
 // TestPolicyMatch verifies all policy exclusion sources through one entry point.
 func TestPolicyMatch(t *testing.T) {
 	root := t.TempDir()
@@ -52,6 +54,7 @@ func TestPolicyMatch(t *testing.T) {
 		})
 	}
 }
+
 // TestPolicyMatchOutsideRoot verifies that paths outside the repository are rejected.
 func TestPolicyMatchOutsideRoot(t *testing.T) {
 	root := t.TempDir()
@@ -64,6 +67,7 @@ func TestPolicyMatchOutsideRoot(t *testing.T) {
 		t.Fatal("Match() error = nil, want outside-root error")
 	}
 }
+
 // TestPolicySourceSwitches verifies each exclusion source can be disabled independently.
 func TestPolicySourceSwitches(t *testing.T) {
 	root := t.TempDir()
@@ -205,6 +209,7 @@ func TestPolicySpecCanDisableDefaultsExplicitly(t *testing.T) {
 		}
 	}
 }
+
 // TestPolicyExplicitSourceEnable verifies explicit true values preserve matching.
 func TestPolicyExplicitSourceEnable(t *testing.T) {
 	root := t.TempDir()
@@ -226,6 +231,7 @@ func TestPolicyExplicitSourceEnable(t *testing.T) {
 		}
 	}
 }
+
 // writePolicyFile writes a hard-coded policy fixture.
 func writePolicyFile(t *testing.T, path, content string) {
 	t.Helper()
@@ -236,6 +242,7 @@ func writePolicyFile(t *testing.T, path, content string) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 }
+
 // TestPolicyRulesBuiltin verifies built-in rules through the shared gitignore engine.
 func TestPolicyRulesBuiltin(t *testing.T) {
 	t.Parallel()
@@ -271,6 +278,7 @@ func TestPolicyRulesBuiltin(t *testing.T) {
 		})
 	}
 }
+
 // TestPolicyRulesNegation verifies ordered policy negation with explicit parent inclusion.
 func TestPolicyRulesNegation(t *testing.T) {
 	t.Parallel()
@@ -300,6 +308,7 @@ func TestPolicyRulesNegation(t *testing.T) {
 		})
 	}
 }
+
 // TestPolicyRulesCommentsAndEmpty verifies inert policy lines are accepted.
 func TestPolicyRulesCommentsAndEmpty(t *testing.T) {
 	t.Parallel()

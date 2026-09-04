@@ -1,9 +1,12 @@
 package graph_memory
+
 import (
 	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ReindexEdges performs batch edge reindexing; a batch version of the single ReindexEdge.
 // The in-memory store has no per-transaction overhead, so it loops and executes one by one.
 // This batch interface is primarily designed for disk-backed implementations, where multiple
@@ -23,6 +26,7 @@ func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) error {
 	}
 	return nil
 }
+
 // reindexEdgeByKey moves an edge whose full identity was captured before the
 // caller changed it. Unlike reindexEdge, this remains correct when SourceFile
 // or Line changed together with To.

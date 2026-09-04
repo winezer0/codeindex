@@ -2,6 +2,10 @@
 package calltarget
 
 import (
+	"reflect"
+	"strings"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callfilter"
@@ -9,9 +13,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"reflect"
-	"strings"
-	"time"
 )
 
 // ResolutionMetrics summarizes the bounded cost and outcomes of the latest ResolveAll run.

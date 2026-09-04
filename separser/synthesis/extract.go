@@ -1,13 +1,16 @@
 // Package synthesis combines file-level supplementary extraction results into contract nodes and edges.
 package synthesis
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/separser/cfgscan"
 	"github.com/winezer0/codeindex/separser/codescan"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
+
 // Input is the single-file contract extraction input.
 // It contains the current file source code, language, and the nodes and edges already produced by the parser; the extraction process does not read the global graph.
 type Input struct {
@@ -18,11 +21,13 @@ type Input struct {
 	Edges    []*basetypes.Edge
 	Context  *basetypes.ParserContext
 }
+
 // Extractor defines the single-file contract extractor behavior.
 type Extractor interface {
 	Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
+
 var defaultExtractors = []Extractor{
 	&codescan.HTTPExtractor{},
 	&codescan.GRPCExtractor{},
@@ -35,6 +40,7 @@ var defaultExtractors = []Extractor{
 	&cfgscan.OpenAPIExtractor{},
 	&cfgscan.PlayExtractor{},
 }
+
 // BuiltinExtractors returns built-in source code and config contract extractors.
 // The return value is a new slice; callers can filter or extend as needed.
 func BuiltinExtractors() []Extractor {
@@ -42,6 +48,7 @@ func BuiltinExtractors() []Extractor {
 	copy(result, defaultExtractors)
 	return result
 }
+
 // ExtractFile generates contracts from the current file parser events and fallback extractors.
 // The return value only contains the current file contracts; it does not write to the global graph.
 func ExtractFile(ctx context.Context, input Input, extractors []Extractor) []contractmodel.Contract {

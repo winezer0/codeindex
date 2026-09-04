@@ -2,11 +2,12 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestPhase3ResolveGraph_BasicResolution verifies unresolved candidate preservation.

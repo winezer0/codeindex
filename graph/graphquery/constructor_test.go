@@ -1,9 +1,12 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 func mustQueryEngine(t *testing.T, reader graph_store.ContextQueryReader) *QueryEngine {
 	t.Helper()
 	engine, err := NewContextQueryEngine(context.Background(), reader)

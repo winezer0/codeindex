@@ -3,13 +3,14 @@ package calltarget
 
 import (
 	"context"
+	"path"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
-	"path"
-	"strings"
 )
 
 func reexportMatchesName(edge *basetypes.Edge, exported string) bool {

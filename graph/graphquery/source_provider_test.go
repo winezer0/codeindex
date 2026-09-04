@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 )
+
 func TestFileSourceProviderReadsContextAndHonorsLineLimit(t *testing.T) {
 	root := t.TempDir()
 	filePath := filepath.Join(root, "main.go")

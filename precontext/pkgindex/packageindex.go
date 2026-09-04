@@ -3,6 +3,7 @@
 // PackageIndex builds a mapping from logical package names to physical directory paths,
 // used for precise import-path-to-file-node matching in the resolver layer.
 package pkgindex
+
 import (
 	"context"
 	"fmt"
@@ -11,15 +12,18 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // PackageMapping represents a single package-name-to-directory mapping.
 type PackageMapping struct {
 	PackageName string // Logical package name: Go(internal.auth) Java(com.example) TS(src.utils)
 	Directory   string // Repository-relative directory path: internal/auth
 	Language    string // Language identifier
 }
+
 // PackageIndex is the global package name index.
 // Supports reverse lookup from logical package name to physical directory,
 // used to locate target file nodes during import path resolution.
@@ -34,6 +38,7 @@ type PackageIndex struct {
 	repoRoot string
 	mu       sync.RWMutex
 }
+
 // NewPackageIndex creates an empty package name index.
 func NewPackageIndex() *PackageIndex {
 	return &PackageIndex{
@@ -41,6 +46,7 @@ func NewPackageIndex() *PackageIndex {
 		byDir:     make(map[string]string),
 	}
 }
+
 // ScanRepo scans the repository root directory and builds the package name index.
 // Supports Go/Java/Python/TypeScript/JavaScript.
 func (idx *PackageIndex) ScanRepo(repoRoot string) error {
@@ -50,10 +56,12 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 	}
 	return idx.ScanRepoWithPolicy(repoRoot, policy)
 }
+
 // ScanRepoWithPolicy scans a repository using the caller-owned exclusion policy.
 func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Policy) error {
 	return idx.ScanRepoWithPolicyContext(context.Background(), repoRoot, policy)
 }
+
 // ScanRepoWithPolicyContext scans a repository while honoring cancellation between filesystem entries.
 func (idx *PackageIndex) ScanRepoWithPolicyContext(scanCtx context.Context, repoRoot string, policy *excludes.Policy) error {
 	if scanCtx == nil {
@@ -93,6 +101,7 @@ func (idx *PackageIndex) ScanRepoWithPolicyContext(scanCtx context.Context, repo
 		return idx.scanDirContext(scanCtx, path, rel, policy)
 	})
 }
+
 // scanDir scans a single directory and extracts package names.
 func (idx *PackageIndex) scanDir(absDir, relDir string, policy *excludes.Policy) error {
 	return idx.scanDirContext(context.Background(), absDir, relDir, policy)
@@ -160,6 +169,7 @@ func (idx *PackageIndex) scanDirContext(scanCtx context.Context, absDir, relDir 
 	}
 	return nil
 }
+
 // rustPackageName derives a module name from the Rust file path.
 func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
 	base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
@@ -171,6 +181,7 @@ func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
 		return strings.TrimPrefix(pkg, "src.")
 	}
 }
+
 // scanGoMod extracts the module path from go.mod.
 func (idx *PackageIndex) scanGoMod(repoRoot string) string {
 	data, err := os.ReadFile(filepath.Join(repoRoot, "go.mod"))
@@ -186,6 +197,7 @@ func (idx *PackageIndex) scanGoMod(repoRoot string) string {
 	}
 	return ""
 }
+
 // addMapping adds a package-name-to-directory mapping.
 func (idx *PackageIndex) addMapping(pkgName, dir, lang string) {
 	idx.mu.Lock()
@@ -199,6 +211,7 @@ func (idx *PackageIndex) addMapping(pkgName, dir, lang string) {
 	idx.byPackage[pkgName] = append(idx.byPackage[pkgName], dir)
 	idx.byDir[dir] = pkgName
 }
+
 // dirToPkg converts a directory path to a dot-separated package name.
 func (idx *PackageIndex) dirToPkg(dir string) string {
 	if dir == "." || dir == "" {
@@ -209,6 +222,7 @@ func (idx *PackageIndex) dirToPkg(dir string) string {
 	dir = strings.TrimLeft(dir, "/")
 	return strings.ReplaceAll(dir, "/", ".")
 }
+
 // Resolve attempts to resolve an import path to the best-matching directory.
 // callerDir is the caller's repository-relative directory.
 // importPath is the imported path (may be an absolute import path or a relative path).
@@ -282,6 +296,7 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 	}
 	return "", false
 }
+
 // normalizeImportPackageNames generates cross-language import package name candidates.
 func normalizeImportPackageNames(importPath string) []string {
 	seen := make(map[string]struct{})
@@ -312,6 +327,7 @@ func normalizeImportPackageNames(importPath string) []string {
 	}
 	return candidates
 }
+
 // Packages returns all indexed package names (sorted).
 func (idx *PackageIndex) Packages() []string {
 	idx.mu.RLock()
@@ -323,10 +339,12 @@ func (idx *PackageIndex) Packages() []string {
 	sort.Strings(pkgs)
 	return pkgs
 }
+
 // ModulePath returns the Go module path (if any).
 func (idx *PackageIndex) ModulePath() string {
 	return idx.modulePath
 }
+
 // DirToPackage reverse lookup: directory to package name.
 func (idx *PackageIndex) DirToPackage(dir string) (string, bool) {
 	idx.mu.RLock()
@@ -334,6 +352,7 @@ func (idx *PackageIndex) DirToPackage(dir string) (string, bool) {
 	pkg, ok := idx.byDir[dir]
 	return pkg, ok
 }
+
 // PackageToDirs forward lookup: package name to directory list.
 func (idx *PackageIndex) PackageToDirs(pkg string) []string {
 	idx.mu.RLock()
@@ -343,5 +362,6 @@ func (idx *PackageIndex) PackageToDirs(pkg string) []string {
 	copy(out, dirs)
 	return out
 }
+
 // Ensure basetypes is referenced.
 var _ = basetypes.LanguageGo

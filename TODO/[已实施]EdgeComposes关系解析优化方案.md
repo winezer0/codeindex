@@ -16,7 +16,8 @@ Parser 将其记录为：
 InterfaceImpl --composes--> VulnChild
 ```
 
-当 `InterfaceImpl` 调用 `VulnParent` 的方法时，如果 resolver 只检查 `EdgeExtends` 和 `EdgeImplements`，就无法沿 Go 匿名嵌入链查找方法，最终可能退化为 `text_matched` 或生成 synthetic target。
+当 `InterfaceImpl` 调用 `VulnParent` 的方法时，如果 resolver 只检查 `EdgeExtends` 和 `EdgeImplements`，就无法沿 Go
+匿名嵌入链查找方法，最终可能退化为 `text_matched` 或生成 synthetic target。
 
 此外，测试边复制逻辑曾清空全部 `Edge.Meta`，导致 `receiver_type` 等解析证据丢失，使独立 resolver 无法恢复接收者类型。
 
@@ -63,7 +64,8 @@ Order --composes--> Address
 
 ### 2. `isGoEmbeddedRelation` 语言边界固定
 
-当前函数只处理 Go。这不会破坏其他语言，因为其他语言原本主要通过 `EdgeExtends` 和 `EdgeImplements` 参与方法解析；但未来 Rust trait、PHP trait、C# delegation 等语义不会自动获得支持。
+当前函数只处理 Go。这不会破坏其他语言，因为其他语言原本主要通过 `EdgeExtends` 和 `EdgeImplements` 参与方法解析；但未来 Rust
+trait、PHP trait、C# delegation 等语义不会自动获得支持。
 
 ### 3. 仅使用父类型集合无法完整表达 Go 方法集
 
@@ -79,7 +81,8 @@ Go 方法提升还涉及：
 
 ### 4. 依赖节点结构猜测语义
 
-当前逻辑依赖“Go 类型节点 → Go 字段节点”的结构判断。如果 parser 改变字段节点生成方式，或者其他组合关系采用相同节点形态，resolver 可能误判。
+当前逻辑依赖“Go 类型节点 → Go 字段节点”的结构判断。如果 parser 改变字段节点生成方式，或者其他组合关系采用相同节点形态，resolver
+可能误判。
 
 ### 5. 弱边可能与强边并存
 
@@ -210,7 +213,8 @@ From + Kind + SourceFile + Line + Column
 3. 删除同一调用点的旧弱边；
 4. 最终一个调用点只保留一条权威 `EdgeCalls`。
 
-测试复制边时，应保留必要的语义元数据，但不应无条件复制 resolver 临时元数据。建议提供专用测试复制函数，仅保留 `receiver_type`、`receiver`、`callee` 等解析输入字段。
+测试复制边时，应保留必要的语义元数据，但不应无条件复制 resolver 临时元数据。建议提供专用测试复制函数，仅保留
+`receiver_type`、`receiver`、`callee` 等解析输入字段。
 
 ## 六、实施顺序
 

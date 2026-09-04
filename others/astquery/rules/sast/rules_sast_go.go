@@ -1,4 +1,5 @@
 package sast
+
 // Go SAST starter pack. Cross-language rules that already cover Go
 // (sql-string-concat, weak-crypto, hardcoded-secret, http-client-no-timeout,
 // goroutine-without-recover, panic-in-library) live in detectors.go;

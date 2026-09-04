@@ -2,11 +2,12 @@ package indexer
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"strings"
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.

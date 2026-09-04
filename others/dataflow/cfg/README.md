@@ -2,9 +2,11 @@
 
 ## 作用
 
-`cfg` 按需从单个函数或方法源码构建控制流图（CFG），并在 CFG 上执行到达定义分析。它为数据流、污点分析和代码审查提供函数内的执行路径与变量 def-use 关系。
+`cfg` 按需从单个函数或方法源码构建控制流图（CFG），并在 CFG 上执行到达定义分析。它为数据流、污点分析和代码审查提供函数内的执行路径与变量
+def-use 关系。
 
-当前支持 Go、Python、JavaScript、TypeScript、Java、Rust 和 Ruby。语法解析复用 parser 包的 tree-sitter 绑定；本包不构建全局调用图，也不在索引阶段自动运行。
+当前支持 Go、Python、JavaScript、TypeScript、Java、Rust 和 Ruby。语法解析复用 parser 包的 tree-sitter
+绑定；本包不构建全局调用图，也不在索引阶段自动运行。
 
 ## 工作原理
 

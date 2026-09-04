@@ -1,5 +1,7 @@
 package commentstrip
+
 import "strings"
+
 type commentSyntax struct {
 	lineMarkers       []string
 	blockOpen         string
@@ -11,7 +13,9 @@ type commentSyntax struct {
 	docBlockPrefixes  []string
 	directivePrefixes []string
 }
+
 var languageSyntax = buildLanguageSyntax()
+
 func buildLanguageSyntax() map[string]commentSyntax {
 	result := make(map[string]commentSyntax)
 	registerSyntax(result, cStyleSyntax, cStyleLanguages...)

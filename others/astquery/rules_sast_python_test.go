@@ -1,11 +1,14 @@
 package astquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
+
 // TestPythonRulesCompile 对每个注册的 Python SAST 规则使用桩源码驱动测试，
 // 以便在单元测试时捕获 tree-sitter 模式编译错误，而不是等待端到端的 `analyze sast` 调用。
 func TestPythonRulesCompile(t *testing.T) {
@@ -32,6 +35,7 @@ func TestPythonRulesCompile(t *testing.T) {
 		})
 	}
 }
+
 // Per-rule 触发测试。表驱动：每个条目将规则名称与（a）必须触发规则的源码和（b）不得触发规则的源码配对。
 func TestPythonRulesFire(t *testing.T) {
 	cases := []struct {

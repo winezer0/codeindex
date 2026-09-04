@@ -2,11 +2,12 @@ package passes
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // InferImplements detects interface implementations from method sets.

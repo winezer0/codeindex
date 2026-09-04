@@ -1,11 +1,12 @@
 package indexer
 
 import (
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/parser/basetypes"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {

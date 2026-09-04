@@ -1,9 +1,10 @@
 package indexer
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 type trackingTree struct {

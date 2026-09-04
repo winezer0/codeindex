@@ -1,4 +1,5 @@
 package commentstrip
+
 var cStyleSyntax = commentSyntax{
 	lineMarkers:       []string{"//"},
 	blockOpen:         "/*",

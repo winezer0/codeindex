@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
 	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func BenchmarkGraph_AddNode(b *testing.B) {
 	g := New()
 	for i := range b.N {

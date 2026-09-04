@@ -1,9 +1,12 @@
 package graph_memory
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // RemoveNodesByIDContext atomically removes the requested nodes and every edge touching them.
 func (g *Graph) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -54,4 +57,5 @@ func (g *Graph) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, 
 	g.edgeMutGen.Add(1)
 	return len(nodes), edgesRemoved, mutationContext(ctx)
 }
+
 var _ graph_store.MutationWriter = (*Graph)(nil)

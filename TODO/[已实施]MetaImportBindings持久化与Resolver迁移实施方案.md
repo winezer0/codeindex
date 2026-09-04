@@ -5,7 +5,8 @@
 
 ## 1. 目标
 
-将解析阶段产生的多导入绑定信息稳定地展开为 `ImportBinding` 记录并持久化，使 Resolver 可以按文件、本地名称和导入路径查询，同时明确 `Edge.Alias`、`MetaImportBindings` 和 `import_bindings` 的职责边界。
+将解析阶段产生的多导入绑定信息稳定地展开为 `ImportBinding` 记录并持久化，使 Resolver 可以按文件、本地名称和导入路径查询，同时明确
+`Edge.Alias`、`MetaImportBindings` 和 `import_bindings` 的职责边界。
 
 开发阶段不考虑历史数据库兼容，数据库直接重建，不保留旧格式迁移和回退逻辑。
 
@@ -29,15 +30,15 @@
 
 ## 3. 数据职责
 
-| 数据 | 职责 | 权威性 |
-|---|---|---|
-| `Edge.Alias` | 单条导入或重导出边的本地绑定别名 | 单条边唯一权威 |
-| `MetaImportBindings` | 一条导入语句中多个本地名到原始名称的聚合映射 | 解析阶段中间数据 |
-| `ImportBinding.LocalName` | Resolver 查询使用的最终本地名称 | 持久化查询投影 |
-| `ImportBinding.ImportedName` | 原始导入符号名称 | 持久化查询投影 |
-| `ImportBinding.ImportPath` | 原始模块或包路径 | 持久化查询投影 |
-| `Node.MetaAlias` | 不再保存导入别名 | 删除导入别名用途 |
-| `MetaTypeAlias` | 类型别名标记 | Node 语言扩展信息 |
+| 数据                           | 职责                     | 权威性         |
+|------------------------------|------------------------|-------------|
+| `Edge.Alias`                 | 单条导入或重导出边的本地绑定别名       | 单条边唯一权威     |
+| `MetaImportBindings`         | 一条导入语句中多个本地名到原始名称的聚合映射 | 解析阶段中间数据    |
+| `ImportBinding.LocalName`    | Resolver 查询使用的最终本地名称   | 持久化查询投影     |
+| `ImportBinding.ImportedName` | 原始导入符号名称               | 持久化查询投影     |
+| `ImportBinding.ImportPath`   | 原始模块或包路径               | 持久化查询投影     |
+| `Node.MetaAlias`             | 不再保存导入别名               | 删除导入别名用途    |
+| `MetaTypeAlias`              | 类型别名标记                 | Node 语言扩展信息 |
 
 `ImportBinding` 是由解析事实派生的 Resolver 投影，不能反向覆盖 `Edge.Alias`。
 
@@ -76,13 +77,13 @@ ImportBinding{
 
 冲突规则：
 
-| 情况 | 处理 |
-|---|---|
+| 情况                                                | 处理          |
+|---------------------------------------------------|-------------|
 | 相同 `LocalName` 指向相同 `ImportedName` 和 `ImportPath` | 判定为重复，仅保留一条 |
-| 相同 `LocalName` 指向不同 `ImportedName` | 报绑定冲突 |
-| 相同 `LocalName` 指向不同 `ImportPath` | 报绑定冲突 |
-| 不同 `LocalName` | 分别持久化 |
-| Map key 或 value 为空 | 报解析数据错误 |
+| 相同 `LocalName` 指向不同 `ImportedName`                | 报绑定冲突       |
+| 相同 `LocalName` 指向不同 `ImportPath`                  | 报绑定冲突       |
+| 不同 `LocalName`                                    | 分别持久化       |
+| Map key 或 value 为空                                | 报解析数据错误     |
 
 不得采用“Map 多项且 `Edge.Alias` 非空即冲突”的简单判断。
 
@@ -110,7 +111,8 @@ BindingOrdinal int
 - 保留真实 `StartCol`，不使用伪造列号解决主键冲突；
 - 为 Map 展开结果提供确定性顺序。
 
-不新增 `TargetNodeID`：目标节点属于解析或 Resolver 结果，可能在后续阶段被重写；聚合导入边的 `To` 也不一定是具体符号节点。将其写入语法绑定表会引入陈旧引用。
+不新增 `TargetNodeID`：目标节点属于解析或 Resolver 结果，可能在后续阶段被重写；聚合导入边的 `To`
+也不一定是具体符号节点。将其写入语法绑定表会引入陈旧引用。
 
 ## 6. SQLite 调整
 

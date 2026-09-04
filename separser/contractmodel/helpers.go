@@ -1,8 +1,11 @@
 package contractmodel
+
 import (
 	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // FindEnclosingSymbol finds the nearest symbol node that contains the specified line number.
 func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	var best *basetypes.Node
@@ -21,6 +24,7 @@ func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	}
 	return best.ID
 }
+
 // LineAtOffset calculates the 1-based line number from a byte offset.
 func LineAtOffset(lines []string, offset int) int {
 	pos := 0
@@ -32,6 +36,7 @@ func LineAtOffset(lines []string, offset int) int {
 	}
 	return len(lines)
 }
+
 // NormalizeHTTPPath normalizes an HTTP path.
 func NormalizeHTTPPath(path string) string {
 	path = strings.TrimSpace(path)
@@ -49,6 +54,7 @@ func NormalizeHTTPPath(path string) string {
 	}
 	return path
 }
+
 // ApplyParserContextToContract supplements contract fields and metadata with parser context.
 func ApplyParserContextToContract(c *Contract, pc *basetypes.ParserContext) {
 	if c == nil || pc == nil {

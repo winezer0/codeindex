@@ -3,8 +3,9 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 func BenchmarkContextQueryReaderAllNodes(b *testing.B) {

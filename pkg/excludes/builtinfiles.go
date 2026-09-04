@@ -1,4 +1,5 @@
 package excludes
+
 // BuiltinFiles contains file patterns that CodeIndex always excludes.
 var BuiltinFiles = []string{
 	"mcp.json",
@@ -15,6 +16,7 @@ var BuiltinFiles = []string{
 	"*.swpx",
 	"*~",
 }
+
 // TestPatterns contains the shared opt-in rules for conventional test files and directories.
 // It is intentionally separate from BuiltinPatterns so callers can decide whether tests belong in an index.
 var TestPatterns = []string{

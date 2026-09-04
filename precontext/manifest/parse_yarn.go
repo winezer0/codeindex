@@ -1,10 +1,12 @@
 package manifest
+
 import (
 	"bufio"
 	"bytes"
 	"sort"
 	"strings"
 )
+
 // ParseYarnLock parses a Yarn v1 classic lock file, converting each locked
 // dependency into a Spec struct and returning them.
 // The file uses Yarn's custom pseudo-YAML format: dependency blocks are
@@ -70,6 +72,7 @@ func ParseYarnLock(source []byte) []Spec {
 	})
 	return specs
 }
+
 // parseYarnHeaderNames parses the block header of a Yarn v1 lock file and
 // extracts the package names within.
 // The header consists of multiple "<name>@<range>" entries separated by

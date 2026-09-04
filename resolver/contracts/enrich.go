@@ -1,11 +1,14 @@
 // Package contracts provides resolver-side contract enrichment.
 package contracts
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Semantic category constants extracted from EdgeArgOf edges.
 const (
 	SemanticCategoryResponseEncode = "response_encode"
@@ -15,6 +18,7 @@ const (
 	SemanticCategoryPathValue      = "path_value"
 	SemanticCategoryHeaderValue    = "header_value"
 )
+
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
 func EnrichFromDataflow(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	var count int

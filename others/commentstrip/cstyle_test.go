@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripCStyleComments(t *testing.T) {
 	input := "package main\n// removed\nvar a = \"// kept\" /* removed */ + 1\nvar slash = '/' // removed\n/* multi\nline */\nvar b = `/* kept */`\n"
 	got := mustStrip(t, input, "go", Options{})

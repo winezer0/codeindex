@@ -3,13 +3,14 @@ package indexer
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 type failingSidecarStore struct {

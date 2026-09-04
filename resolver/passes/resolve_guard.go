@@ -2,9 +2,10 @@ package passes
 
 import (
 	"context"
+	"path/filepath"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
 )
 
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package

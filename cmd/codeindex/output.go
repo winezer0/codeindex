@@ -4,6 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -12,10 +17,6 @@ import (
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"time"
 )
 
 // indexOutput represents the top-level structure of JSON output.

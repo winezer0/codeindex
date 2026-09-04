@@ -1,8 +1,11 @@
 package graph_store
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 )
+
 // CurrentAnalysisRevision combines graph mutation state with the analysis
 // contract that interprets the graph.
 func CurrentAnalysisRevision(ctx context.Context, reader ContextProjectionRevisionReader) (analysiscontract.Revision, error) {

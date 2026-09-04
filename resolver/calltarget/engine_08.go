@@ -2,13 +2,14 @@
 package calltarget
 
 import (
+	"reflect"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"reflect"
-	"sort"
-	"strings"
 )
 
 func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, bool) {

@@ -1,10 +1,13 @@
 package manifest
+
 import (
 	"regexp"
 	"sort"
 	"strings"
 )
+
 var gradleDependencyPattern = regexp.MustCompile(`(?m)^\s*([A-Za-z][A-Za-z0-9_]*)\s*\(?\s*["']([^"']+)["']`)
+
 // ParseGradleDependencies parses common Groovy and Kotlin Gradle coordinates.
 func ParseGradleDependencies(source []byte) []Spec {
 	if len(source) == 0 {

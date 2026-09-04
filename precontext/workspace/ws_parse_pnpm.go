@@ -1,5 +1,7 @@
 package workspace
+
 import "strings"
+
 // ParsePnpmWorkspaceYAML parses a pnpm-workspace.yaml file and reads the
 // workspace member rules from the top-level packages list.
 // This method uses line-by-line scanning instead of a YAML library: the file

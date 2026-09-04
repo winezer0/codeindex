@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
 const (
 	seedScoreExact    = 1.0
 	seedScoreReceiver = 0.95
@@ -13,6 +16,7 @@ const (
 	seedScoreType     = 0.70
 	seedScoreName     = 0.35
 )
+
 func (r *SeedResolver) resolveCallerCalls(ctx context.Context, candidates map[string]SeedCandidate, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, policy SeedResolvePolicy) error {
 	if caller == nil {
 		return nil

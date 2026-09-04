@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"

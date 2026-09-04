@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/estimate"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestRepoMemoryEstimate_Empty(t *testing.T) {
 	g := New()
 	est := g.RepoMemoryEstimate("nonexistent")
@@ -158,6 +161,7 @@ func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 		t.Errorf("per-repo and bulk disagree for r2: per-repo=%+v bulk=%+v", perRepo, all["r2"])
 	}
 }
+
 // walkRepoCounts is a reference implementation: walks every node and
 // every edge once to bucket counts by repo. Used to verify the running
 // counters stay in sync across a mix of mutations.

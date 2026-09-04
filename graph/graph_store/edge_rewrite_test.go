@@ -1,25 +1,31 @@
 package graph_store_test
+
 import (
 	"context"
 	"errors"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type failingReindexStore struct {
 	*graph_memory.Graph
 }
+
 func (s *failingReindexStore) ReindexEdgesContext(context.Context, []graph_store.EdgeReindex) error {
 	return errors.New("reindex failed")
 }
+
 type rewriteTrackingStore struct {
 	*graph_memory.Graph
 	batchCalls  int
 	singleCalls int
 }
+
 func (s *rewriteTrackingStore) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, edge *basetypes.Edge) error {
 	s.singleCalls++
 	return s.Graph.ReindexEdgeByKeyContext(ctx, oldKey, edge)
@@ -28,6 +34,7 @@ func (s *rewriteTrackingStore) ReindexEdgesContext(ctx context.Context, batch []
 	s.batchCalls++
 	return s.Graph.ReindexEdgesContext(ctx, batch)
 }
+
 // TestRewriteEdgeTargetUpdatesIndexes verifies that unified rewriting cleans old in-edges and establishes new in-edges simultaneously.
 func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	graph := graph_memory.New()
@@ -41,6 +48,7 @@ func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	require.Equal(t, "new", graph_testutil.OutEdges(t, context.Background(), graph, "caller")[0].To)
 	require.NoError(t, graph.VerifyEdgeIdentities())
 }
+
 // TestRetargetEdgeNoOp verifies that empty or identical targets produce no reindex task.
 func TestRetargetEdgeNoOp(t *testing.T) {
 	edge := &basetypes.Edge{From: "caller", To: "same", Kind: basetypes.EdgeCalls}
@@ -58,6 +66,7 @@ func TestRetargetEdgeNoOp(t *testing.T) {
 		})
 	}
 }
+
 // TestRewriteEdgeTargetUsesTransactionalBatch verifies that single-edge rewrites use the backend batch contract.
 func TestRewriteEdgeTargetUsesTransactionalBatch(t *testing.T) {
 	store := &rewriteTrackingStore{Graph: graph_memory.New()}

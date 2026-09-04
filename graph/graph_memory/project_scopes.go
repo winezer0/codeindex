@@ -1,9 +1,12 @@
 package graph_memory
+
 import (
 	"context"
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 // ListProjectScopesContext returns deterministic project scopes from memory.
 func (g *Graph) ListProjectScopesContext(ctx context.Context) ([]graph_store.ProjectScope, error) {
 	if err := ctx.Err(); err != nil {

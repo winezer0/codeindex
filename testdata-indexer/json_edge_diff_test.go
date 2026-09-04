@@ -1,9 +1,12 @@
 package testdata_indexer_test
+
 import (
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestDiffEdges_UpgradedStubToExternalIsUpdated verifies that DiffEdges correctly identifies
 // the upgrade from unresolved edges (UNRS format) to resolved edges.
 func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {

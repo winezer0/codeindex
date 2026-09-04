@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestQueryForwardTraversesRouteProjection(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
@@ -19,7 +22,7 @@ func TestQueryForwardTraversesRouteProjection(t *testing.T) {
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"route"}, Direction: DirectionForward,
 		Policy: Policy{
-			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 			IncludeRouteHandlers: true,
 		},
 	})
@@ -38,7 +41,7 @@ func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"sink"}, Direction: DirectionReverse,
 		Policy: Policy{
-			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+			AllowedKinds:         []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 			IncludeRouteHandlers: true,
 		},
 	})

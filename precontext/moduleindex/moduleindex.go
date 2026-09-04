@@ -1,5 +1,6 @@
 // Package moduleindex provides project-scoped build module context for indexing.
 package moduleindex
+
 import (
 	"context"
 	"encoding/json"
@@ -10,11 +11,13 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
 	"github.com/pelletier/go-toml/v2"
-	"golang.org/x/mod/modfile"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/projectindex"
+	"golang.org/x/mod/modfile"
 )
+
 // Module describes build metadata owned by one physical project.
 type Module struct {
 	ProjectID    string
@@ -25,15 +28,18 @@ type Module struct {
 	Dependencies []manifest.Spec
 	Aliases      map[string]string
 }
+
 // Index stores project-scoped module metadata and resolves it by source path.
 type Index struct {
 	projects map[string]map[string]Module
 	ordered  []string
 }
+
 // New creates an empty project module index.
 func New() *Index {
 	return &Index{projects: map[string]map[string]Module{}}
 }
+
 // Scan builds module metadata for every project discovered by projects.
 func Scan(projects *projectindex.Index) (*Index, error) {
 	index := New()
@@ -56,6 +62,7 @@ func Scan(projects *projectindex.Index) (*Index, error) {
 	})
 	return index, nil
 }
+
 // ScanContext builds module metadata while honoring cancellation between
 // projects and manifest processing.
 func ScanContext(ctx context.Context, projects *projectindex.Index) (*Index, error) {
@@ -88,6 +95,7 @@ func ScanContext(ctx context.Context, projects *projectindex.Index) (*Index, err
 	})
 	return index, nil
 }
+
 // LookupRelPath returns the language ecosystem module owning a repository-relative source path.
 func (index *Index) LookupRelPath(relPath, language string) (Module, bool) {
 	if index == nil {
@@ -102,6 +110,7 @@ func (index *Index) LookupRelPath(relPath, language string) (Module, bool) {
 	}
 	return Module{}, false
 }
+
 // ModulesForProject returns every ecosystem module for one project in stable ecosystem order.
 func (index *Index) ModulesForProject(projectID string) []Module {
 	if index == nil {
@@ -155,13 +164,16 @@ func scanProject(project projectindex.Project) (map[string]Module, error) {
 	}
 	return modules, nil
 }
+
 type moduleCandidate struct {
 	file, ecosystem string
 	read            func([]byte) string
 	dependencies    func([]byte) []manifest.Spec
 	validate        func([]byte) error
 }
+
 const ecosystemPyPI = "pypi"
+
 var moduleCandidates = map[string]moduleCandidate{
 	"go.mod":           {"go.mod", "go", parseLineValue("module "), manifest.ParseGoMod, validateGoMod},
 	"package.json":     {"package.json", "npm", parseJSONName, manifest.ParsePackageJSON, validateJSON},
@@ -175,6 +187,7 @@ var moduleCandidates = map[string]moduleCandidate{
 	"Gemfile":          {"Gemfile", "ruby", manifest.ParseGemfileName, manifest.ParseGemfile, validateNonEmpty},
 	"mix.exs":          {"mix.exs", "elixir", manifest.ParseMixProjectName, manifest.ParseMixExs, validateNonEmpty},
 }
+
 // scanRequirements reads optional Python dependency supplements.
 func scanRequirements(root string) ([]manifest.Spec, error) {
 	data, err := os.ReadFile(filepath.Join(root, "requirements.txt"))
@@ -186,6 +199,7 @@ func scanRequirements(root string) ([]manifest.Spec, error) {
 	}
 	return manifest.ParseRequirementsTxt(data), nil
 }
+
 // parseSetupName extracts the distribution name from a conventional setup call.
 func parseSetupName(data []byte) string {
 	pattern := regexp.MustCompile(`(?s)\bsetup\s*\(.*?\bname\s*=\s*["']([^"']+)["']`)
@@ -195,13 +209,16 @@ func parseSetupName(data []byte) string {
 	}
 	return string(match[1])
 }
+
 // noDependencies returns no dependency entries for manifests without a dependency parser.
 func noDependencies([]byte) []manifest.Spec { return nil }
+
 // validateGoMod validates Go module syntax.
 func validateGoMod(data []byte) error {
 	_, err := modfile.Parse("go.mod", data, nil)
 	return err
 }
+
 // validateJSON validates JSON manifest syntax.
 func validateJSON(data []byte) error {
 	if !json.Valid(data) {
@@ -209,11 +226,13 @@ func validateJSON(data []byte) error {
 	}
 	return nil
 }
+
 // validateTOML validates TOML manifest syntax.
 func validateTOML(data []byte) error {
 	var value map[string]any
 	return toml.Unmarshal(data, &value)
 }
+
 // validateXML validates XML manifest syntax.
 func validateXML(data []byte) error {
 	var value struct {
@@ -221,6 +240,7 @@ func validateXML(data []byte) error {
 	}
 	return xml.Unmarshal(data, &value)
 }
+
 // validateNonEmpty rejects empty text manifests.
 func validateNonEmpty(data []byte) error {
 	if strings.TrimSpace(string(data)) == "" {
@@ -228,6 +248,7 @@ func validateNonEmpty(data []byte) error {
 	}
 	return nil
 }
+
 // ecosystemForLanguage maps parser languages to module ecosystems.
 func ecosystemForLanguage(language string) string {
 	switch strings.ToLower(language) {
@@ -245,6 +266,7 @@ func ecosystemForLanguage(language string) string {
 		return strings.ToLower(language)
 	}
 }
+
 // dependencyAliases indexes aliases declared by one module's dependencies.
 func dependencyAliases(dependencies []manifest.Spec) map[string]string {
 	aliases := make(map[string]string)

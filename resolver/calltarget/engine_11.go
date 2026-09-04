@@ -3,12 +3,13 @@ package calltarget
 
 import (
 	"context"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
-	"strings"
 )
 
 // callArity reads the argument range at the call site from the edge or unresolved target.

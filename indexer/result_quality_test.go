@@ -2,8 +2,9 @@ package indexer
 
 import (
 	"fmt"
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestQualitySummaryAggregatesFileStageAndDiagnostics(t *testing.T) {

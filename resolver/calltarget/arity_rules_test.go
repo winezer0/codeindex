@@ -1,8 +1,9 @@
 package calltarget
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestFilterCallCandidatesUsesArityRanges(t *testing.T) {

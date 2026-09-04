@@ -15,7 +15,8 @@ http::GET::/users/{p1} ──RouteToHandler──> handler
 
 ## 2. 当前问题
 
-`codescan/http.go` 当前优先使用当前文件中能够匹配的函数节点；匹配失败时，路由 Contract 可能使用注册函数作为 `SymbolID`。这会生成错误关系：
+`codescan/http.go` 当前优先使用当前文件中能够匹配的函数节点；匹配失败时，路由 Contract 可能使用注册函数作为 `SymbolID`
+。这会生成错误关系：
 
 ```text
 route ──RouteToHandler──> InitRouter
@@ -133,14 +134,14 @@ middleware 可以保留普通调用关系，但默认只将 endpoint handler 作
 
 建议根据绑定证据计算置信度，而不是只使用框架固定值：
 
-| 场景 | 建议置信度 |
-|---|---:|
-| 直接绑定函数或方法 | 1.00 |
-| 当前文件节点名称匹配 | 0.95 |
-| 全局符号索引匹配 | 0.88 |
-| 变量或包限定名推断 | 0.75 |
-| 动态候选 | 0.50 |
-| 无法绑定 | 不生成 Provider 边 |
+| 场景         |          建议置信度 |
+|------------|---------------:|
+| 直接绑定函数或方法  |           1.00 |
+| 当前文件节点名称匹配 |           0.95 |
+| 全局符号索引匹配   |           0.88 |
+| 变量或包限定名推断  |           0.75 |
+| 动态候选       |           0.50 |
+| 无法绑定       | 不生成 Provider 边 |
 
 最终边的置信度取路由识别置信度和 handler 绑定置信度的较低值。
 
@@ -202,7 +203,8 @@ http::GET::/unsafe/dig
 
 ### 10.1 separser 合成阶段
 
-当正则发现 `DigHost`，但当前文件和可用符号索引都无法确认其真实节点时，必须使用 `basetypes.ToNode` 生成标准 UNRS ID，不能手工拼接字符串：
+当正则发现 `DigHost`，但当前文件和可用符号索引都无法确认其真实节点时，必须使用 `basetypes.ToNode` 生成标准 UNRS
+ID，不能手工拼接字符串：
 
 ```go
 basetypes.ToNode{
@@ -245,7 +247,8 @@ DigHost ──Provides──> route
 route ──RouteToHandler──> DigHost
 ```
 
-补边过程需要去重，不能产生重复的 `Provides` 或 `RouteToHandler`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行 `EnsureRouteProvides`，并删除对应的临时占位边。
+补边过程需要去重，不能产生重复的 `Provides` 或 `RouteToHandler`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行
+`EnsureRouteProvides`，并删除对应的临时占位边。
 
 ### 10.4 未解析结果
 
@@ -267,6 +270,7 @@ route ──RouteToHandler──> UNRS::...::DigHost
 4. resolver 失败时保留 UNRS 边；
 5. `Provides` 的 `From` 端点始终不能是 UNRS；
 6. SQLite 重建后边的目标和反向查询结果保持一致。
+
 ## 11. Parser 与 separser 的职责边界（新增修订）
 
 Gin 等已由 parser 支持的框架，不改为全部使用 HTTP 正则。路由事实的来源优先级为：
@@ -315,4 +319,5 @@ parser 和正则产生的路由事实都进入 synthesis 的统一 handler bindi
 ```
 
 因此 Gin 的 AST 解析和 HTTP 正则不是两套并行的路由关系实现，而是“主解析 + 补充提取 + 统一合成”。
-> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex. References below describing persisted dispatch edges are historical design context.
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by
+> parser or codeindex. References below describing persisted dispatch edges are historical design context.

@@ -1,13 +1,16 @@
 // Package testutil contains error-aware graph read helpers for tests.
 package testutil
+
 import (
 	"context"
 	"fmt"
 	"iter"
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type TestingT interface {
 	Helper()
 	Fatalf(format string, args ...any)
@@ -64,9 +67,12 @@ type repoStatsReader interface {
 	RepoStatsContext(context.Context) (map[string]graph_store.GraphStats, error)
 }
 type noTest struct{}
+
 func (noTest) Helper()                           {}
 func (noTest) Fatalf(format string, args ...any) { panic(fmt.Errorf(format, args...)) }
+
 var noT TestingT = noTest{}
+
 func NodeNoT(ctx context.Context, r nodeReader, id string) *basetypes.Node {
 	return Node(noT, ctx, r, id)
 }

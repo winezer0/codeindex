@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestQueryRelationsUsesCanonicalCallTraversal(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {

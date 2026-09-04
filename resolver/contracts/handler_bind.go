@@ -1,11 +1,14 @@
 package contracts
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
 		return nil

@@ -3,9 +3,10 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"log/slog"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"log/slog"
 )
 
 // ContextContractStale reports whether persisted metadata requires a full rebuild.

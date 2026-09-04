@@ -2,9 +2,10 @@ package graphquery
 
 import (
 	"context"
+	"sort"
+
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
 )
 
 func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, depth, oppositeDepth int, reverseDirection bool, sourceID, targetID string, distances map[string]int, parents map[string][]*basetypes.Edge, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) ([]string, int, int, error) {

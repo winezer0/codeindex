@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestPersistEdgeAttributesKeepsLiveEdgeChanges(t *testing.T) {
 	ctx := context.Background()
 	store := New()

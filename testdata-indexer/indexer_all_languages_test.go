@@ -1,4 +1,5 @@
 package testdata_indexer_test
+
 import (
 	"context"
 	"encoding/json"
@@ -9,13 +10,15 @@ import (
 	"strings"
 	"testing"
 	"time"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
+
 type langTestCase struct {
 	Name              string
 	Dir               string
@@ -23,7 +26,9 @@ type langTestCase struct {
 	Supported         bool
 	UnsupportedReason string
 }
+
 const unsupportedExtractorDeferredReason = "extractor support is deferred by the language support policy"
+
 type phaseTimings struct {
 	RegisterAll  time.Duration
 	TestdataScan time.Duration
@@ -32,6 +37,7 @@ type phaseTimings struct {
 	Finalize     time.Duration
 	Total        time.Duration
 }
+
 func allLangTestCases() []langTestCase {
 	return []langTestCase{
 		{Name: "c", Dir: "c", Supported: true},
@@ -51,6 +57,7 @@ func allLangTestCases() []langTestCase {
 		{Name: "ts", Dir: "ts", Supported: true},
 	}
 }
+
 // TestUnsupportedLanguagePolicy 验证长期延期语言集合及原因保持稳定，入参为测试上下文，返回值为空。
 func TestUnsupportedLanguagePolicy(t *testing.T) {
 	var names []string
@@ -175,6 +182,7 @@ func TestEdgeTargetResolved(t *testing.T) {
 		})
 	}
 }
+
 type edgeRecord struct {
 	From       string         `json:"from"`
 	Kind       string         `json:"kind"`
@@ -214,6 +222,7 @@ type indexResult struct {
 	EdgeDetails       []edgeRecord `json:"edgeDetails,omitempty"`
 	NodeDetails       []nodeRecord `json:"nodeDetails,omitempty"`
 }
+
 func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
 	out := make([]edgeRecord, 0, len(edges))
 	for _, e := range edges {

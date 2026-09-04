@@ -1,14 +1,18 @@
 package testdata_indexer_test
+
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 const goRelationshipAnalysisReportName = "testdata-go-relationship-analysis.json"
+
 type goRelationshipAnalysisReport struct {
 	Language     string                         `json:"language"`
 	SemanticMode string                         `json:"semanticMode"`
@@ -67,6 +71,7 @@ type goRelationshipSample struct {
 	Origin          string                    `json:"origin,omitempty"`
 	Confidence      float64                   `json:"confidence,omitempty"`
 }
+
 // TestIndexer_GoRelationshipAnalysis_NoSemantic generates a Go non-semantic relationship analysis snapshot.
 func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))

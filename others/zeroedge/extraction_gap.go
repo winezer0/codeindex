@@ -1,14 +1,18 @@
 package zeroedge
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ZeroEdgeClass 空关联边分类枚举
 // 用于区分符号图查询结果为空的不同原因。
 // 查询返回空存在两种完全不同的场景，上层程序原本无法直接区分；
 // 若误判为“零引用、零使用”，会导致编辑前的安全校验机制失效。
 type ZeroEdgeClass string
+
 const (
 	// ZeroEdgeNone 无空边异常
 	// 该符号存在入调用、引用类关联边，查询结果正常，无需额外风险提示
@@ -26,6 +30,7 @@ const (
 	// 该场景存在风险，不能贸然执行删除或重构操作。
 	ZeroEdgePossibleExtractionGap ZeroEdgeClass = "possible_extraction_gap"
 )
+
 // ZeroEdgeCaveat 空图查询结果的结构化风险说明
 // Class 为程序可识别的分类枚举，用于安全校验分支判断；
 // Message 为简短可读文本，用于展示给用户查看
@@ -33,6 +38,7 @@ type ZeroEdgeCaveat struct {
 	Class   ZeroEdgeClass `json:"class" toon:"class"`
 	Message string        `json:"message" toon:"message"`
 }
+
 // ZeroImpactCaveat 空影响分析结果的单符号风险说明
 // 针对批量符号做影响分析、结果为空时使用；
 // 除分类与描述文本外，额外携带对应符号ID，用于定位具体目标
@@ -41,6 +47,7 @@ type ZeroImpactCaveat struct {
 	Class   ZeroEdgeClass `json:"class" toon:"class"`
 	Message string        `json:"message" toon:"message"`
 }
+
 // usageEdgeKinds 判定符号“被使用”的入边类型集合
 // 包含调用、引用、类型实例化、继承实现、变量读写、测试关联等关系；
 // 只要存在以上任意一类入边，即可判定该符号并非闲置死代码
@@ -54,6 +61,7 @@ var usageEdgeKinds = map[basetypes.EdgeKind]bool{
 	basetypes.EdgeWrites:       true, // 变量被写入
 	basetypes.EdgeTests:        true, // 被测试代码关联
 }
+
 // UsageInboundEdgeKinds 获取标准“被使用”入边类型列表
 // 该列表为 ClassifyZeroEdge 空边分类逻辑的统一判定依据；
 // 对外暴露给节点度数聚合器等上层能力，保证服务端过滤规则完全一致。
@@ -70,6 +78,7 @@ func UsageInboundEdgeKinds() []basetypes.EdgeKind {
 		basetypes.EdgeTests,
 	}
 }
+
 // ClassifyZeroEdge 分析符号的所有入边、出边，判定查询结果为空的真实原因
 // 用于解读「使用方、调用链、影响范围」查询返回空的三类场景：
 //
@@ -114,6 +123,7 @@ func ClassifyZeroEdge(ctx context.Context, g graph_store.Store, symbolID string)
 	}
 	return ZeroEdgeLikelyUnused, nil
 }
+
 // zeroEdgeMessagesMessages 将每个分类映射到其可读的人类文本说明。
 var zeroEdgeMessages = map[ZeroEdgeClass]string{
 	ZeroEdgeLikelyUnused: "no incoming call or reference edges, but the symbol is " +
@@ -124,12 +134,14 @@ var zeroEdgeMessages = map[ZeroEdgeClass]string{
 		"extractor most likely did not process it — treat this empty result as " +
 		"unverified, not as proof the symbol is unused.",
 }
+
 // zeroEdgeNotFoundMessage 是当查询的 ID 不存在于图中时的提示文本
 // 这几乎总是由于输入错误或缺少仓库前缀所致，而非真正的提取缺失。
 const zeroEdgeNotFoundMessage = "no symbol with this id is in the graph — the id is " +
 	"probably mistyped or missing its repo prefix (ids look like " +
 	"<repo>/<path>::<symbol>, e.g. gortex/internal/x.go::Foo). Run a symbol search to " +
 	"get the exact id; treat this empty result as unverified, not as proof of no usages."
+
 // CaveatForZeroEdge 用于构建空图查询结果中 symbolID 的结构化警告信息。当
 // 符号存在入边使用边（ZeroEdgeNone）时，该函数返回 nil
 // 非空结果不包含任何警告信息，因此调用者可以无条件地将返回值附加。

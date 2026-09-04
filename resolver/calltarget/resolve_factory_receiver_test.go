@@ -2,10 +2,11 @@ package calltarget
 
 import (
 	"context"
+	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestResolveMethodCall_GoStdlibReceiverCatalog materializes an exact imported Go receiver method.

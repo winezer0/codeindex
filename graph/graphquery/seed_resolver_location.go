@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"path/filepath"
 	"runtime"
 	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func filterSeedCandidatesContext(ctx context.Context, candidates map[string]SeedCandidate, query SeedQuery, contextNode *basetypes.Node, resolver *SeedResolver, relations []basetypes.EdgeKind) error {
 	if !hasExactSeedLocation(query) {
 		return nil
@@ -82,10 +85,12 @@ func exactRelationEdgeMatch(edge *basetypes.Edge, candidate *basetypes.Node, que
 	}
 	return query.ExactSymbol == "" || seedSymbolMatches(candidate, query.ExactSymbol)
 }
+
 // hasExactSeedLocation reports whether strict seed location filtering was requested.
 func hasExactSeedLocation(query SeedQuery) bool {
 	return query.ExactFilePath != "" || query.ExactLine > 0 || query.ExactEndLine > 0 || query.ExactSymbol != ""
 }
+
 // exactDefinitionMatch checks a resolved node against exact definition fields.
 func exactDefinitionMatch(node *basetypes.Node, query SeedQuery) bool {
 	if node == nil {
@@ -102,6 +107,7 @@ func exactDefinitionMatch(node *basetypes.Node, query SeedQuery) bool {
 	}
 	return query.ExactSymbol == "" || seedSymbolMatches(node, query.ExactSymbol)
 }
+
 // seedSymbolMatches checks a symbol against both short and qualified node names.
 func seedSymbolMatches(node *basetypes.Node, symbol string) bool {
 	if node == nil {
@@ -110,6 +116,7 @@ func seedSymbolMatches(node *basetypes.Node, symbol string) bool {
 	symbol = strings.TrimSpace(symbol)
 	return symbol != "" && (node.Name == symbol || node.QualName == symbol)
 }
+
 // sameSeedPath compares normalized source paths using platform case rules.
 func sameSeedPath(left, right string) bool {
 	left = normalizeSeedPath(left)
@@ -122,6 +129,7 @@ func sameSeedPath(left, right string) bool {
 	}
 	return left == right
 }
+
 // normalizeSeedPath normalizes separators and redundant path components.
 func normalizeSeedPath(value string) string {
 	value = strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))

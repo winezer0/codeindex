@@ -2,12 +2,13 @@ package passes
 
 import (
 	"context"
+	"path/filepath"
+	"strconv"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"path/filepath"
-	"strconv"
 )
 
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.

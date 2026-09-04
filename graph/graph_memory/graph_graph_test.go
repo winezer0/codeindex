@@ -1,13 +1,16 @@
 package graph_memory
+
 import (
 	"context"
 	"sync"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func makeNode(id, name string, kind basetypes.NodeKind, file, lang string) *basetypes.Node {
 	return &basetypes.Node{
 		ID:        id,
@@ -290,6 +293,7 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"))
 	assert.Empty(t, graph_testutil.RepoPrefixValues(t, context.Background(), g))
 }
+
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
 // TestPropertyPerRepoIndexCorrectness verifies that the structured repository query returns exactly
 // nodes with a matching RepoPrefix, and the union of all query results equals
@@ -363,6 +367,7 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB"), 1)
 	})
 }
+
 // Feature: multi-repo-support, Property 8: Repo eviction completeness
 // TestPropertyRepoEvictionCompleteness verifies that after EvictRepo, nodes/edges
 // of the evicted prefix are fully cleared, while other repositories remain unchanged.

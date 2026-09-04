@@ -2,10 +2,11 @@ package dataflow
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestEngineFindPaths 验证多源多目标查询、去重、排序和有界状态。

@@ -4,7 +4,8 @@
 
 ## 定位
 
-`separser` 是 `parser`（tree-sitter AST 解析）的补充阶段。parser 负责结构级节点和边的提取，separser 使用正则、配置扫描等非 AST 手段，提取 parser 不易捕获的节点和边。
+`separser` 是 `parser`（tree-sitter AST 解析）的补充阶段。parser 负责结构级节点和边的提取，separser 使用正则、配置扫描等非
+AST 手段，提取 parser 不易捕获的节点和边。
 
 ```
 parser (AST)  →  separser (regex + 契约)  →  enrich (清单 + 上下文)  →  resolver (跨文件解析)
@@ -13,12 +14,12 @@ parser (AST)  →  separser (regex + 契约)  →  enrich (清单 + 上下文)  
 
 ## 与 parser 的边界
 
-| | parser | separser |
-|---|---|---|
-| 手段 | tree-sitter AST | 正则 / 配置扫描 / 模式匹配 |
-| 输入 | 源码字节 | 源码字节 + parser 产出的图 |
-| 输出 | 结构节点、结构边、UNRS 占位符 | 补充节点、契约节点、框架关系边 |
-| 范围 | 单文件 | 单文件 |
+|    | parser            | separser           |
+|----|-------------------|--------------------|
+| 手段 | tree-sitter AST   | 正则 / 配置扫描 / 模式匹配   |
+| 输入 | 源码字节              | 源码字节 + parser 产出的图 |
+| 输出 | 结构节点、结构边、UNRS 占位符 | 补充节点、契约节点、框架关系边    |
+| 范围 | 单文件               | 单文件                |
 
 separser **不**做跨文件解析（那是 resolver 的职责），也**不**做清单/依赖图生成（那是 enrich 的职责）。
 
@@ -44,11 +45,11 @@ separser/
 
 ## 典型提取场景
 
-| 场景 | parser 能做吗 | separser 方案 |
-|------|:---:|------|
-| `//go:generate` 指令 | ❌ 注释被忽略 | 正则匹配注释标签 |
-| `@Get('/users')` 路由装饰器 | ⚠️ 部分 | 正则提取装饰器参数 |
-| `r.GET("/path", handler)` 路由注册 | ❌ 运行时调用 | 正则匹配框架模式 |
-| `#[derive(Serialize)]` Rust 派生 | ⚠️ 不完整 | 正则提取 derive 参数 |
-| OpenAPI 路径定义 | ❌ 配置非代码 | cfgscan 解析 YAML/JSON |
-| gRPC service bind | ❌ 框架注册 | codescan 匹配注册模式 |
+| 场景                             | parser 能做吗 | separser 方案          |
+|--------------------------------|:----------:|----------------------|
+| `//go:generate` 指令             |  ❌ 注释被忽略   | 正则匹配注释标签             |
+| `@Get('/users')` 路由装饰器         |   ⚠️ 部分    | 正则提取装饰器参数            |
+| `r.GET("/path", handler)` 路由注册 |  ❌ 运行时调用   | 正则匹配框架模式             |
+| `#[derive(Serialize)]` Rust 派生 |   ⚠️ 不完整   | 正则提取 derive 参数       |
+| OpenAPI 路径定义                   |  ❌ 配置非代码   | cfgscan 解析 YAML/JSON |
+| gRPC service bind              |   ❌ 框架注册   | codescan 匹配注册模式      |

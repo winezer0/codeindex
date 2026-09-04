@@ -1,11 +1,14 @@
 package tsalias
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 func TestLoad_FindsTsconfigAtRoot(t *testing.T) {
 	dir := t.TempDir()
 	cfg := `{

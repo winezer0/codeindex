@@ -58,7 +58,8 @@ codeindex/
 
 `tools/contract` 是共享合同包，不是 MCP 包，也不是算法包。请求和响应结构即使带有 JSON tags，也不代表它们属于 MCP。
 
-合同包应按业务能力拆分文件，不能形成无边界的公共类型集合。达到项目规定的单包文件数量上限时，按稳定业务边界拆分子包，而不是新增 `helper` 或 `util` 文件。
+合同包应按业务能力拆分文件，不能形成无边界的公共类型集合。达到项目规定的单包文件数量上限时，按稳定业务边界拆分子包，而不是新增
+`helper` 或 `util` 文件。
 
 ## 4. 各层职责
 
@@ -220,13 +221,15 @@ type CodeIndexPort interface {
 }
 ```
 
-当前实现提供 `InProcessCodeIndex`：同进程直接创建 `tools/query.Service`。如未来需要跨进程部署，可在 mgsast 集成层另加 MCP 适配器，但不应改变核心接口。
+当前实现提供 `InProcessCodeIndex`：同进程直接创建 `tools/query.Service`。如未来需要跨进程部署，可在 mgsast 集成层另加 MCP
+适配器，但不应改变核心接口。
 
 Eino 工具只依赖 `CodeIndexPort`，负责输入 Schema 和结果格式化，不关心底层是 MCP 还是直接调用。
 
 codeindex 不反向依赖 mgsast；mgsast 的 `CodeIndexPort` 适配器负责生命周期和 Eino 展示转换。
 
-`AuditFSBackend.GrepRaw` 在迁移完成后不再作为 mgsast 的独立搜索入口。若没有其他审计沙箱专用调用，应删除重复搜索路径，而不是复制到 codeindex。
+`AuditFSBackend.GrepRaw` 在迁移完成后不再作为 mgsast 的独立搜索入口。若没有其他审计沙箱专用调用，应删除重复搜索路径，而不是复制到
+codeindex。
 
 ## 8. API 设计约束
 

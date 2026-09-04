@@ -145,15 +145,15 @@ func NewContextMethodDispatchProjectorFromSnapshot(
 
 建立一张投影输入变更清单，并为每一项绑定 revision 行为：
 
-| 变更类型 | 成功变更 | no-op | 回滚 |
-| --- | --- | --- | --- |
-| 节点/边批量写入 | +1 | +0 | +0 |
-| 边 provenance/evidence | +1 | +0 | +0 |
-| import binding | +1 | +0 | +0 |
-| 文件/仓库失效 | +1 | +0 | +0 |
-| Shadow 快照提交 | +1 | 不适用 | +0 |
-| Shadow 快照回滚 | +0 | 不适用 | +0 |
-| 不影响 projection 的用户配置 | +0 | +0 | +0 |
+| 变更类型                  | 成功变更 | no-op | 回滚 |
+|-----------------------|------|-------|----|
+| 节点/边批量写入              | +1   | +0    | +0 |
+| 边 provenance/evidence | +1   | +0    | +0 |
+| import binding        | +1   | +0    | +0 |
+| 文件/仓库失效               | +1   | +0    | +0 |
+| Shadow 快照提交           | +1   | 不适用   | +0 |
+| Shadow 快照回滚           | +0   | 不适用   | +0 |
+| 不影响 projection 的用户配置  | +0   | +0    | +0 |
 
 如果某类 sidecar 会作为 projector 输入，必须纳入清单；否则明确排除并增加测试防止误用。
 

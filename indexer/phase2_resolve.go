@@ -3,6 +3,10 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"sort"
+	"time"
+
 	"github.com/winezer0/codeindex/enrich"
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -11,9 +15,6 @@ import (
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
-	"log/slog"
-	"sort"
-	"time"
 )
 
 // Phase3Report summarizes resolver and contract work completed for one graph.

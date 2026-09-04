@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	queryservice "github.com/winezer0/codeindex/tools/query"
+	queryservice "github.com/winezer0/codeindex/tools/queryservice"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -70,14 +70,14 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 
 func newAnalysisService(t *testing.T) *queryservice.Service {
 	t.Helper()
-	service, err := queryservice.NewService(newAnalysisStore())
+	service, err := queryservice.NewService(newAnalysisStore(t))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
 	return service
 }
 
-func newAnalysisStore() *graph_memory.Graph {
+func newAnalysisStore(t *testing.T) *graph_memory.Graph {
 	store := graph_memory.New()
 	handle := testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3)
 	mainFunc := testNode("main.go::main", basetypes.KindFunction, "main", "main.go", 10)

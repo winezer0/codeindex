@@ -4,13 +4,14 @@ package cfgscan
 import (
 	"context"
 	"encoding/json"
-	"github.com/winezer0/codeindex/separser/contractmodel"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/winezer0/codeindex/separser/contractmodel"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // OpenAPIExtractor detects interfaces defined in OpenAPI/Swagger specifications.

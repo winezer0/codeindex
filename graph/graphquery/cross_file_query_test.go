@@ -2,6 +2,9 @@ package graphquery
 
 import (
 	"context"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -9,8 +12,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
-	"testing"
 )
 
 // TestQueryBetweenFindsCrossFileCallChain verifies a persisted call chain across files.
@@ -101,9 +102,9 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 		Starts:  []string{crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")},
 		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
 		Policy: Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
-			MaxDepth:        5,
+			MaxDepth:              5,
 		},
 	})
 	require.Len(t, result.Paths, 1)

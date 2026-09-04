@@ -2,6 +2,7 @@ package graph_sqlite
 
 import (
 	"encoding/json"
+
 	"github.com/winezer0/parser/basetypes"
 )
 

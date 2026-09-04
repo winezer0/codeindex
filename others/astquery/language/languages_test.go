@@ -1,5 +1,7 @@
 package language
+
 import "testing"
+
 func TestDefaultResolverSupportsKnownAndUnknownLanguages(t *testing.T) {
 	for _, name := range []string{"go", "python", "typescript", "tsx", "c++", "shell"} {
 		if DefaultResolver(name) == nil {

@@ -1,4 +1,5 @@
 package graphquery
+
 import (
 	"context"
 	"fmt"
@@ -6,17 +7,20 @@ import (
 	"path/filepath"
 	"strings"
 )
+
 // FileSourceOptions controls context and size limits for file-backed source reads.
 type FileSourceOptions struct {
 	ContextLines int
 	MaxLines     int
 }
+
 // FileSourceProvider reads source spans below one configured root directory.
 type FileSourceProvider struct {
 	root         string
 	contextLines int
 	maxLines     int
 }
+
 // NewFileSourceProvider creates a source provider rooted at an existing directory.
 func NewFileSourceProvider(root string, options ...FileSourceOptions) (*FileSourceProvider, error) {
 	absolute, err := filepath.Abs(root)
@@ -42,6 +46,7 @@ func NewFileSourceProvider(root string, options ...FileSourceOptions) (*FileSour
 	}
 	return &FileSourceProvider{root: filepath.Clean(absolute), contextLines: configured.ContextLines, maxLines: configured.MaxLines}, nil
 }
+
 // ReadSpan reads an inclusive source span while enforcing root containment and line limits.
 func (p *FileSourceProvider) ReadSpan(ctx context.Context, file SourceFile, span SourceSpan) (SourceSnippet, error) {
 	if err := contextError(ctx); err != nil {
@@ -79,6 +84,7 @@ func (p *FileSourceProvider) ReadSpan(ctx context.Context, file SourceFile, span
 	result.Text = sourceLinesText(result.Lines)
 	return result, nil
 }
+
 // resolvePath selects a file path and enforces configured-root containment.
 func (p *FileSourceProvider) resolvePath(primary, fallback string) (string, error) {
 	path := primary
@@ -101,6 +107,7 @@ func (p *FileSourceProvider) resolvePath(primary, fallback string) (string, erro
 	}
 	return p.rejectSymlinkEscape(candidate)
 }
+
 // rejectSymlinkEscape rejects existing symlinks that resolve outside the source root.
 func (p *FileSourceProvider) rejectSymlinkEscape(candidate string) (string, error) {
 	realRoot, rootErr := filepath.EvalSymlinks(p.root)
@@ -110,10 +117,12 @@ func (p *FileSourceProvider) rejectSymlinkEscape(candidate string) (string, erro
 	}
 	return candidate, nil
 }
+
 // splitSourceLines normalizes line endings before source selection.
 func splitSourceLines(text string) []string {
 	return strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 }
+
 // sourceLineBounds computes zero-based inclusive bounds with context lines.
 func sourceLineBounds(span SourceSpan, lineCount, contextLines int) (int, int) {
 	start := span.StartLine - 1 - contextLines
@@ -130,6 +139,7 @@ func sourceLineBounds(span SourceSpan, lineCount, contextLines int) (int, int) {
 	}
 	return start, end
 }
+
 // sourceLinesText joins numbered source lines into display text.
 func sourceLinesText(lines []SourceLine) string {
 	values := make([]string, 0, len(lines))
@@ -138,6 +148,7 @@ func sourceLinesText(lines []SourceLine) string {
 	}
 	return strings.Join(values, "\n")
 }
+
 // withinDirectory reports whether candidate is contained by root.
 func withinDirectory(root, candidate string) bool {
 	relative, err := filepath.Rel(root, candidate)

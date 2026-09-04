@@ -1,12 +1,15 @@
 // Package dataflow provides data-flow edge rewrite passes for the resolver phase.
 package dataflow
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // MaterializeParams runs after the normal call resolver pass,
 // promoting placeholder targets carried by EdgeArgOf and EdgeReturnsTo edges to concrete graph IDs.
 //
@@ -62,6 +65,7 @@ func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) er
 	}
 	return nil
 }
+
 // rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
 // and promotes the edge target from the function node to the parameter node at the recorded position.
 // Edges already pointing to a parameter node remain unchanged.
@@ -91,6 +95,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	_, err = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
 	return err
 }
+
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
 func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
@@ -122,6 +127,7 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	e.From = resolvedCallee
 	return g.AddEdgeContext(ctx, e)
 }
+
 // findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.
 // When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
@@ -151,6 +157,7 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 	}
 	return fallback, nil
 }
+
 // callTargetMatches reports whether the text shape of a resolved call edge matches the callee_target
 // recorded on the dataflow edge. Compares the trailing name of the resolved To with the unresolved
 // target name used at extraction time. Used as a same-line tiebreaker when multiple calls exist on the
@@ -182,6 +189,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	}
 	return to == bare
 }
+
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
 func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, ownerID string, pos int) (string, error) {
@@ -229,6 +237,7 @@ func paramNameAtPosition(owner *basetypes.Node, pos int) string {
 	}
 	return ""
 }
+
 // argPositionFromMeta extracts the recorded argument position.
 // Metadata round-trips may produce int or float64 depending on the source (extractor vs JSON
 // deserialization), so both are accepted.

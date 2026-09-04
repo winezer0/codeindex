@@ -3,12 +3,13 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"os"
-	"path/filepath"
 )
 
 func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact, stage *graph_memory.Graph, affected []string) ([]graph_store.RefFact, error) {

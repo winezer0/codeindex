@@ -34,7 +34,8 @@ score = 2 × fan_in + fan_out + 5 × entrypoint_reachable
 - `fan_out`：调用其他节点的数量；
 - `entrypoint_reachable`：是否从入口点可达。
 
-当前能力已通过 codeindex 查询服务和 MCP 暴露，核心评分、稳定排序和 SQLite `NodeFanAggregator` 路径已经存在；尚未形成 mgsastui 的独立页面，也没有可靠的业务消费者反馈。因此第一阶段复用现有查询实现，优先完善契约和展示，不立即更换评分算法。
+当前能力已通过 codeindex 查询服务和 MCP 暴露，核心评分、稳定排序和 SQLite `NodeFanAggregator` 路径已经存在；尚未形成
+mgsastui 的独立页面，也没有可靠的业务消费者反馈。因此第一阶段复用现有查询实现，优先完善契约和展示，不立即更换评分算法。
 
 ## 3. codeindex 热点能力优化
 
@@ -142,7 +143,8 @@ codeindex query service
 codeindex SQLite 图数据库
 ```
 
-如果 mgsast 与 codeindex 使用不同数据库，应明确数据库来源和只读访问方式。数据库不存在、未建立或能力不可用时，API 应按新契约返回可识别的空结果或能力提示，不直接返回 500；不保留旧接口或旧响应格式的兼容分支。
+如果 mgsast 与 codeindex 使用不同数据库，应明确数据库来源和只读访问方式。数据库不存在、未建立或能力不可用时，API
+应按新契约返回可识别的空结果或能力提示，不直接返回 500；不保留旧接口或旧响应格式的兼容分支。
 
 ### 4.2 WebUI API
 

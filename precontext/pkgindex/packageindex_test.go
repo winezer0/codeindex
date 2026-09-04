@@ -1,4 +1,5 @@
 package pkgindex
+
 import (
 	"context"
 	"fmt"
@@ -7,14 +8,17 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
+
 type cancelAfterChecksContext struct {
 	context.Context
 	remaining int32
 }
+
 func (c *cancelAfterChecksContext) Err() error {
 	if atomic.AddInt32(&c.remaining, -1) <= 0 {
 		return context.Canceled
@@ -34,6 +38,7 @@ func TestPackageIndexContextCancellationStopsTraversal(t *testing.T) {
 	err = NewPackageIndex().ScanRepoWithPolicyContext(scanCtx, dir, policy)
 	require.ErrorIs(t, err, context.Canceled)
 }
+
 // TestPackageIndex_GoProject verifies package name indexing for Go projects.
 func TestPackageIndex_GoProject(t *testing.T) {
 	dir := t.TempDir()
@@ -102,6 +107,7 @@ func TestPackageIndexBoundsDeclarationScan(t *testing.T) {
 	require.NoError(t, idx.ScanRepo(dir))
 	assert.Empty(t, idx.PackageToDirs("late"))
 }
+
 // TestPackageIndex_ResolveGoImport verifies Go import path resolution.
 func TestPackageIndex_ResolveGoImport(t *testing.T) {
 	dir := t.TempDir()
@@ -118,6 +124,7 @@ func TestPackageIndex_ResolveGoImport(t *testing.T) {
 	_, ok = idx.Resolve(".", "example.com/myapp/unknown/pkg")
 	assert.False(t, ok)
 }
+
 // TestPackageIndex_JavaProject verifies Java package name indexing.
 func TestPackageIndex_JavaProject(t *testing.T) {
 	dir := t.TempDir()
@@ -133,6 +140,7 @@ func TestPackageIndex_JavaProject(t *testing.T) {
 	dirs = idx.PackageToDirs("com.example.service")
 	assert.Contains(t, dirs, "src/main/java/com/example/service")
 }
+
 // TestPackageIndex_PythonProject verifies Python package name indexing.
 func TestPackageIndex_PythonProject(t *testing.T) {
 	dir := t.TempDir()
@@ -144,6 +152,7 @@ func TestPackageIndex_PythonProject(t *testing.T) {
 	dirs := idx.PackageToDirs("src.utils")
 	assert.Contains(t, dirs, "src/utils")
 }
+
 // TestPackageIndex_RelativeImport verifies relative path resolution.
 func TestPackageIndex_RelativeImport(t *testing.T) {
 	dir := t.TempDir()
@@ -156,6 +165,7 @@ func TestPackageIndex_RelativeImport(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/b", d)
 }
+
 // writeFile is a test helper function.
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()

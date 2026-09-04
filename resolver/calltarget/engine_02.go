@@ -2,13 +2,14 @@
 package calltarget
 
 import (
+	"path/filepath"
+	"strings"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"path/filepath"
-	"strings"
-	"time"
 )
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {

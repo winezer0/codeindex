@@ -3,12 +3,13 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/parser/basetypes"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestCheckpointWALBoundsFileAndPreservesData writes enough rows to push pages into the

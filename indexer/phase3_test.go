@@ -2,13 +2,14 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestResolveContracts_BasicMatching(t *testing.T) {

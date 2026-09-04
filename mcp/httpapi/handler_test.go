@@ -4,17 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/mcp/toolapi"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	mcp "github.com/winezer0/codeindex/tools/query"
-	"github.com/winezer0/parser/basetypes"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/mcp/toolapi"
+	mcp "github.com/winezer0/codeindex/tools/queryservice"
+	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 type testEnvelope struct {

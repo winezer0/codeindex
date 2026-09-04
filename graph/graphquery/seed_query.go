@@ -1,8 +1,11 @@
 package graphquery
+
 import (
 	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // QueryForwardSeeds resolves source expressions and follows their outgoing paths.
 func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)
@@ -27,6 +30,7 @@ func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery
 	result.QueryResult = applySeedConfidence(result.QueryResult, candidateScores(candidates), nil)
 	return result, nil
 }
+
 // QueryReverseSeeds resolves sink expressions and follows their incoming paths.
 func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)
@@ -51,6 +55,7 @@ func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, 
 	result.QueryResult = applySeedConfidence(result.QueryResult, nil, candidateScores(candidates))
 	return result, nil
 }
+
 // QueryBetweenSeeds resolves source and sink expressions and searches between all candidate pairs.
 func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
 	policy = normalizePolicy(policy)

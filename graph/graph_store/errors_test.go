@@ -1,9 +1,12 @@
 package graph_store
+
 import (
 	"errors"
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestValidateNodeIdentity(t *testing.T) {
 	canonical := func(scopeID string) string {
 		return basetypes.ToNode{

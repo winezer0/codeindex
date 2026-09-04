@@ -3,14 +3,15 @@ package calltarget
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/parser/basetypes"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // relationTargetNode resolves a relation endpoint without crossing identity scope.

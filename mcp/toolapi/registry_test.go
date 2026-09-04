@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	mcp "github.com/winezer0/codeindex/tools/query"
-	"github.com/winezer0/parser/basetypes"
 	"reflect"
 	"slices"
 	"sort"
 	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	mcp "github.com/winezer0/codeindex/tools/queryservice"
+	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestRegistryListReturnsStableTools(t *testing.T) {

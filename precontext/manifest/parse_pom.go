@@ -1,9 +1,11 @@
 package manifest
+
 import (
 	"encoding/xml"
 	"sort"
 	"strings"
 )
+
 // ParsePomXML parses a Maven project's pom.xml configuration file,
 // converting each <dependency> node into a Spec struct.
 // Maven uses coordinate format for dependencies: groupId:artifactId serves

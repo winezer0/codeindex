@@ -2,11 +2,13 @@
 
 ## 一、项目概述
 
-`codeindex` 是一个高性能的代码关系索引引擎，将多种编程语言的源代码解析为语义图（Graph），用于代码审计、API 契约检测、依赖分析和跨服务调用链追踪。
+`codeindex` 是一个高性能的代码关系索引引擎，将多种编程语言的源代码解析为语义图（Graph），用于代码审计、API
+契约检测、依赖分析和跨服务调用链追踪。
 
 ### 核心能力
 
-- **多语言解析**：当前验证支持 C、C++、C#、Go、Java、JavaScript、Kotlin、PHP、Python、Rust、TypeScript；完整边界见 [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md)
+- **多语言解析**：当前验证支持
+  C、C++、C#、Go、Java、JavaScript、Kotlin、PHP、Python、Rust、TypeScript；完整边界见 [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md)
 - **语义图构建**：将代码结构（函数、类、接口、调用关系）持久化为知识图谱
 - **API 契约检测**：自动识别 HTTP/gRPC/GraphQL/WebSocket 等通信端点
 - **跨文件/跨仓库解析**：跨文件引用解析、多仓库符号匹配
@@ -41,12 +43,12 @@
 └─────────────────────────────────────────────────────────┘
 ```
 
-| 层级 | 职责 | 输入 | 输出 |
-|------|------|------|------|
-| **parser** | 单文件 Tree-sitter AST 分析 | 源码字节 | `ExtractionResult{Nodes, Edges}` |
-| **resolver** | 跨文件引用解析、UNRS 占位符解析 | 图 + UNRS 边 | 解析后的边（指向具体节点） |
-| **contracts3** | API 契约检测、provider/consumer 配对 | 图事件节点 | `Contract` + `CrossLink` |
-| **indexer** | Phase 0→1→2→3 管线编排 | 仓库路径 | 完整的代码语义图 |
+| 层级             | 职责                            | 输入         | 输出                               |
+|----------------|-------------------------------|------------|----------------------------------|
+| **parser**     | 单文件 Tree-sitter AST 分析        | 源码字节       | `ExtractionResult{Nodes, Edges}` |
+| **resolver**   | 跨文件引用解析、UNRS 占位符解析            | 图 + UNRS 边 | 解析后的边（指向具体节点）                    |
+| **contracts3** | API 契约检测、provider/consumer 配对 | 图事件节点      | `Contract` + `CrossLink`         |
+| **indexer**    | Phase 0→1→2→3 管线编排            | 仓库路径       | 完整的代码语义图                         |
 
 ### 2.2 管线流程
 
@@ -102,13 +104,13 @@ MultiIndexer 编排模式
 
 **解析优先级（分层策略）**：
 
-| 优先级 | 条件 | 置信度 |
-|:--:|------|:--:|
-| 1 | 同包匹配 | 0.95 |
-| 2 | import 可达目录 | 0.85 |
-| 3 | 同仓库兜底 | 0.70 |
-| 4 | 跨 repo 同 workspace | 0.60 |
-| 5 | 全局首个匹配 | 0.50 |
+| 优先级 | 条件                 | 置信度  |
+|:---:|--------------------|:----:|
+|  1  | 同包匹配               | 0.95 |
+|  2  | import 可达目录        | 0.85 |
+|  3  | 同仓库兜底              | 0.70 |
+|  4  | 跨 repo 同 workspace | 0.60 |
+|  5  | 全局首个匹配             | 0.50 |
 
 ---
 
@@ -132,6 +134,7 @@ contracts3/
 ```
 
 **契约类型**：
+
 - HTTP 路由（gin/Echo/FastAPI/Spring/Express/NestJS）
 - gRPC service/RPC
 - GraphQL 查询/变更
@@ -347,44 +350,44 @@ type IndexConfig struct {
 
 ### 6.1 边类型（EdgeKind）
 
-| 边类型 | 含义 | 来源 |
-|--------|------|------|
-| `calls` | 函数调用关系 | parser 提取 |
-| `imports` | 导入依赖关系 | parser 提取 |
-| `implements` | 接口实现关系 | resolver 推断 |
-| `member_of` | 符号→所属类型 | parser 提取 |
-| `param_of` | 参数→函数 | parser 提取 + dataflow |
-| `arg_of` | 实参→形参 | parser 数据流 |
-| `returns_to` | 返回值→调用方 | parser 数据流 |
-| `defines` | 文件→符号包含 | parser 提取 |
-| `provides` | 符号→契约提供 | contracts3 |
-| `consumes` | 符号→契约消费 | contracts3 |
+| 边类型          | 含义      | 来源                   |
+|--------------|---------|----------------------|
+| `calls`      | 函数调用关系  | parser 提取            |
+| `imports`    | 导入依赖关系  | parser 提取            |
+| `implements` | 接口实现关系  | resolver 推断          |
+| `member_of`  | 符号→所属类型 | parser 提取            |
+| `param_of`   | 参数→函数   | parser 提取 + dataflow |
+| `arg_of`     | 实参→形参   | parser 数据流           |
+| `returns_to` | 返回值→调用方 | parser 数据流           |
+| `defines`    | 文件→符号包含 | parser 提取            |
+| `provides`   | 符号→契约提供 | contracts3           |
+| `consumes`   | 符号→契约消费 | contracts3           |
 
 ### 6.2 节点类型（NodeKind）
 
-| 节点类型 | 含义 |
-|---------|------|
-| `function` | 函数/方法 |
-| `type` | 类型定义 |
-| `interface` | 接口 |
-| `file` | 源文件 |
-| `module` | 模块/包 |
-| `contract` | API 契约 |
-| `param` | 函数参数 |
-| `constant` | 常量 |
-| `field` | 结构体字段 |
+| 节点类型        | 含义     |
+|-------------|--------|
+| `function`  | 函数/方法  |
+| `type`      | 类型定义   |
+| `interface` | 接口     |
+| `file`      | 源文件    |
+| `module`    | 模块/包   |
+| `contract`  | API 契约 |
+| `param`     | 函数参数   |
+| `constant`  | 常量     |
+| `field`     | 结构体字段  |
 
 ### 6.3 置信度模型
 
-| 置信度 | 来源 | 说明 |
-|:--:|------|------|
-| 0.95 | AST 精确解析 | 源码结构确定的引用 |
-| 0.90 | LSP 辅助 | 编译器验证的引用 |
-| 0.85 | Import 可达 | import 路径可达的匹配 |
-| 0.70 | 同仓库 | 无 import 证据的同 repo 匹配 |
-| 0.60 | 跨 repo | 跨仓库 workspace 内匹配 |
-| 0.50 | 全局兜底 | 全图首个同名匹配 |
-| 0.05–0.45 | 推测性 | 动态分发模式（低置信度） |
+|    置信度    | 来源        | 说明                    |
+|:---------:|-----------|-----------------------|
+|   0.95    | AST 精确解析  | 源码结构确定的引用             |
+|   0.90    | LSP 辅助    | 编译器验证的引用              |
+|   0.85    | Import 可达 | import 路径可达的匹配        |
+|   0.70    | 同仓库       | 无 import 证据的同 repo 匹配 |
+|   0.60    | 跨 repo    | 跨仓库 workspace 内匹配     |
+|   0.50    | 全局兜底      | 全图首个同名匹配              |
+| 0.05–0.45 | 推测性       | 动态分发模式（低置信度）          |
 
 ---
 

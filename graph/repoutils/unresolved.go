@@ -1,10 +1,13 @@
 // Package repoutils provides utility functions for repository prefix handling,
 // including unresolved target identification and repo prefix extraction.
 package repoutils
+
 import (
 	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ParseUnresolvedTarget parses a canonical unresolved ID with an optional repository prefix.
 func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
 	canonical := id
@@ -20,11 +23,13 @@ func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
 	}
 	return basetypes.ParseUnifiedNodeID(canonical), true
 }
+
 // IsUnresolvedTarget reports whether the given node ID is a canonical unresolved placeholder.
 func IsUnresolvedTarget(id string) bool {
 	_, ok := ParseUnresolvedTarget(id)
 	return ok
 }
+
 // UnresolvedName extracts the original symbol name from an unresolved target ID.
 // Unified-format IDs are parsed via ParseUnifiedNodeID and converted to a downstream
 // routing string.
@@ -34,6 +39,7 @@ func UnresolvedName(id string) string {
 	}
 	return ""
 }
+
 // effectiveUnresolvedName converts a unified-format unresolved target ID into a downstream routing string.
 func effectiveUnresolvedName(tn basetypes.ToNode) string {
 	// Field access: return the field name directly

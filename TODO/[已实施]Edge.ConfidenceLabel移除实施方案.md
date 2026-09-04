@@ -64,20 +64,20 @@ ConfidenceLabelFor(kind, confidence)
 
 ## 4. 现状审计与处理结论
 
-| 位置 | 当前问题 | 处理方式 |
-|---|---|---|
-| `parser/basetypes.Edge` | 保存可推导字段 | 删除 `ConfidenceLabel` |
-| `basetypes.ConfidenceLabelFor` | 已有统一推导函数 | 保留并作为唯一实现 |
-| `semantic/tstypes` | 存在重复的本地推导函数 | 删除本地实现，调用 basetypes 函数 |
-| `parser/basetypes.edge_dedup` | 合并时复制标签 | 删除标签合并逻辑 |
-| `parser/graphrelations` | 持久化边合并时复制标签 | 删除标签合并逻辑 |
-| SQLite schema | 保存 `confidence_label` | 删除列、参数和扫描项 |
-| graph memory | 主要保存对象引用 | 删除相关复制/合并代码 |
-| graph query projection | 创建标签字段 | 只设置 `Confidence`，展示时派生 |
-| semantic providers | 同时写入数值和标签 | 只写入 `Confidence` |
-| `mgsast.GraphEdge` | 跨模块复制标签 | 删除传输字段，按需派生 |
-| CLI/API 输出 | 直接读取标签 | 改为 `ConfidenceLabelFor(e.Kind, e.Confidence)` |
-| auditflow | 使用标签参与规则降级 | 改为只接收数值，或在边界派生 |
+| 位置                             | 当前问题                  | 处理方式                                          |
+|--------------------------------|-----------------------|-----------------------------------------------|
+| `parser/basetypes.Edge`        | 保存可推导字段               | 删除 `ConfidenceLabel`                          |
+| `basetypes.ConfidenceLabelFor` | 已有统一推导函数              | 保留并作为唯一实现                                     |
+| `semantic/tstypes`             | 存在重复的本地推导函数           | 删除本地实现，调用 basetypes 函数                        |
+| `parser/basetypes.edge_dedup`  | 合并时复制标签               | 删除标签合并逻辑                                      |
+| `parser/graphrelations`        | 持久化边合并时复制标签           | 删除标签合并逻辑                                      |
+| SQLite schema                  | 保存 `confidence_label` | 删除列、参数和扫描项                                    |
+| graph memory                   | 主要保存对象引用              | 删除相关复制/合并代码                                   |
+| graph query projection         | 创建标签字段                | 只设置 `Confidence`，展示时派生                        |
+| semantic providers             | 同时写入数值和标签             | 只写入 `Confidence`                              |
+| `mgsast.GraphEdge`             | 跨模块复制标签               | 删除传输字段，按需派生                                   |
+| CLI/API 输出                     | 直接读取标签                | 改为 `ConfidenceLabelFor(e.Kind, e.Confidence)` |
+| auditflow                      | 使用标签参与规则降级            | 改为只接收数值，或在边界派生                                |
 
 ## 5. 实施步骤
 
@@ -86,11 +86,11 @@ ConfidenceLabelFor(kind, confidence)
 1. 保留 `parser/basetypes/ConfidenceLabelFor`。
 2. 对照 `semantic/tstypes.confidenceLabelFor` 建立完整表驱动测试。
 3. 确认以下边界行为保持不变：
-   - 结构性关系的固定 `EXTRACTED` 规则；
-   - `confidence >= 0.9`；
-   - `0.5 <= confidence < 0.9`；
-   - `0 < confidence < 0.5`；
-   - `confidence <= 0`。
+    - 结构性关系的固定 `EXTRACTED` 规则；
+    - `confidence >= 0.9`；
+    - `0.5 <= confidence < 0.9`；
+    - `0 < confidence < 0.5`；
+    - `confidence <= 0`。
 4. 删除 `semantic/tstypes` 的重复实现，统一调用 basetypes 函数。
 
 ### 阶段二：删除领域模型字段

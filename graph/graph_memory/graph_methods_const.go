@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 )
+
 // BulkSetConstantValuesContext is the in-memory implementation of the cancellation-aware constant-data batch-write
 // interface. Bulk-stores constant data (node ID -> literal value) for the specified scope;
 // duplicate nodes overwrite existing data in place. An empty input performs no operation.
@@ -40,6 +43,7 @@ func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	}
 	return nil
 }
+
 // DeleteConstantValuesByFilesContext is the in-memory implementation of the cancellation-aware constant-data
 // file-scoped delete interface. Batch-deletes all constant data for the specified files
 // under the given scope. Used during file reindexing to ensure old constant data is
@@ -85,6 +89,7 @@ func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 	}
 	return nil
 }
+
 // ConstantValuesByNodeIDsContext is the in-memory implementation of the cancellation-aware constant-data query
 // interface. Batch-queries constant values by node ID list; node IDs with no matching
 // data are silently skipped. Always returns a non-nil map and never returns an error.

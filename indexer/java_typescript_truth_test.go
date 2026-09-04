@@ -1,8 +1,9 @@
 package indexer_test
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestJavaCrossFileTruth verifies the exact targets of Java same-name imports and receiver types.

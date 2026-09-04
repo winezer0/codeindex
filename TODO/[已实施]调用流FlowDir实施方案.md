@@ -124,7 +124,8 @@ sends
 recvs
 ```
 
-`returns` 表示函数到返回类型的类型关系，不作为默认 DataFlow。`reads`、`writes` 属于访问事实，由 DataFlow Profile 按实际传播方向投影，不直接按同一方向混入。
+`returns` 表示函数到返回类型的类型关系，不作为默认 DataFlow。`reads`、`writes` 属于访问事实，由 DataFlow Profile
+按实际传播方向投影，不直接按同一方向混入。
 
 ### 4.5 上下文关系
 
@@ -285,7 +286,8 @@ Data Flow 通过独立选项查询。
 }
 ```
 
-不新增 `traversed_from`、`traversed_to`、`reversed` 等冗余字段。原始来源通过 `via`、`derived_from`、`origin` 和 `confidence` 保留。
+不新增 `traversed_from`、`traversed_to`、`reversed` 等冗余字段。原始来源通过 `via`、`derived_from`、`origin` 和 `confidence`
+保留。
 
 ## 9. 兼容和迁移
 
@@ -361,4 +363,5 @@ Data Flow 通过独立选项查询。
 - 规则扫描、入口点解析和候选发现已迁移到权威边或标准查询接口。
 
 旧派生边常量暂时保留，仅用于旧 SQLite 读取、JSON 兼容和显式关系展示，不允许新写入。
-> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by
+> parser or codeindex.

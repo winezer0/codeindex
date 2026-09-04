@@ -3,13 +3,14 @@ package codescan
 
 import (
 	"context"
+	"regexp"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
-	"regexp"
-	"sort"
-	"strings"
 )
 
 // GRPCExtractor extracts gRPC service contracts.

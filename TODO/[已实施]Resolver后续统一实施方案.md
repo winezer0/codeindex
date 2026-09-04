@@ -12,23 +12,28 @@
 
 包迁移映射：
 
-| 原职责 | 实施后位置 | 说明 |
-| --- | --- | --- |
-| 公共构造、DTO 与稳定入口 | `resolver` | 仅保留门面和类型别名 |
-| 调用目标上下文、索引与编排 | `resolver/calltarget` | 保持内部状态内聚，避免公开宽 `ResolverContext` 接口 |
-| 纯候选/确定决策 | `resolver/resolution` | 不依赖图存储 |
-| 图质量统计 | `resolver/quality` | 仅依赖图只读接口 |
-| 并发行为分类 | `resolver/concurrency` | 独立只读能力 |
-| 图转换阶段 | `resolver/passes` | 保持既有边界，并拆分超长 external-call 文件 |
-| 跨仓解析 | `resolver/crossrepo` | 保持既有独立包 |
+| 原职责            | 实施后位置                  | 说明                                  |
+|----------------|------------------------|-------------------------------------|
+| 公共构造、DTO 与稳定入口 | `resolver`             | 仅保留门面和类型别名                          |
+| 调用目标上下文、索引与编排  | `resolver/calltarget`  | 保持内部状态内聚，避免公开宽 `ResolverContext` 接口 |
+| 纯候选/确定决策       | `resolver/resolution`  | 不依赖图存储                              |
+| 图质量统计          | `resolver/quality`     | 仅依赖图只读接口                            |
+| 并发行为分类         | `resolver/concurrency` | 独立只读能力                              |
+| 图转换阶段          | `resolver/passes`      | 保持既有边界，并拆分超长 external-call 文件       |
+| 跨仓解析           | `resolver/crossrepo`   | 保持既有独立包                             |
 
-`receiver`、`symbol`、`synthetic` 规则暂不继续拆成独立包：当前规则共享紧密的索引上下文，强行拆分会暴露宽接口，违反本方案 8.3 的停止条件。它们作为 `calltarget` 内部实现保留，不对外形成反向依赖。
+`receiver`、`symbol`、`synthetic` 规则暂不继续拆成独立包：当前规则共享紧密的索引上下文，强行拆分会暴露宽接口，违反本方案 8.3
+的停止条件。它们作为 `calltarget` 内部实现保留，不对外形成反向依赖。
 
-验证结果：parser 全量 2505 项、codeindex 全量 2417 项通过；Resolver 关键包与 parser/basetypes 竞态测试通过；parser、semantic、codeindex 的 `go vet ./...` 通过；前端构建通过。工作区脚本中的 parser、semantic、codeindex 均通过。mgsast 当前提交 `b2076091` 仍因 `skills.go` 缺少 `encoding/hex` 导入而无法完成全量 Go 测试和 vet；该问题在主工作区已有未提交修正，不属于本方案分支，未将其混入本次改动。
+验证结果：parser 全量 2505 项、codeindex 全量 2417 项通过；Resolver 关键包与 parser/basetypes
+竞态测试通过；parser、semantic、codeindex 的 `go vet ./...` 通过；前端构建通过。工作区脚本中的 parser、semantic、codeindex
+均通过。mgsast 当前提交 `b2076091` 仍因 `skills.go` 缺少 `encoding/hex` 导入而无法完成全量 Go 测试和
+vet；该问题在主工作区已有未提交修正，不属于本方案分支，未将其混入本次改动。
 
 ## 一、目标与实施结论
 
-当前 Resolver 已具备可用的运行时请求、候选决策、单调候选收敛和最终质量统计。后续目标不是重建 Resolver 或增加独立 UNRS 表，而是完成架构收口：
+当前 Resolver 已具备可用的运行时请求、候选决策、单调候选收敛和最终质量统计。后续目标不是重建 Resolver 或增加独立 UNRS
+表，而是完成架构收口：
 
 1. 消除 `resolver/resolution` 对持久化模型的反向依赖；
 2. 让所有“调用目标候选”通过同一决策契约更新调用边；
@@ -59,18 +64,18 @@ Persisted call edge
 
 ## 二、当前实现基线
 
-| 能力 | 当前实现 | 判断 |
-| --- | --- | --- |
-| 运行时请求 | `resolver/resolution/model.go` 中已有 `Request` | 已实现，仍依赖 `graph_store.ImportBinding` |
-| 候选与决策 | 已有 `Candidate`、`Decision` | 已实现 |
-| 决策写入 | 已有 `Decision.Apply` | 已实现，不应新增重复入口 |
-| 候选确定性 | `normalizeCandidates` 已去重并排序 | 已实现 |
-| 单调收敛 | `RefineCandidates` 已用于主 Resolver 和 crossrepo | 部分实现，需覆盖全部调用候选阶段 |
-| 动态调用 | speculative pass 已使用 `CandidateDecision(...).Apply(...)` | 基本统一，截断状态仍直接维护元数据 |
-| 质量指标 | 已有 `ResolutionMetrics` 和 `ResolutionReport` | 已实现但职责与生命周期需要明确 |
-| 运行指标存储 | `Resolver.resolutionMetrics` + `TakeResolutionMetrics` | 存在共享可变状态技术债 |
-| Resolver 文件规模 | 根包 36 个手写非测试 Go 文件，`resolve.go` 约 670 行 | 违反工程规范 |
-| importlink/modulelink | 直接写 `MetaCandidateIDs` | 属于导入/模块候选，不应接入调用决策引擎 |
+| 能力                    | 当前实现                                                     | 判断                                  |
+|-----------------------|----------------------------------------------------------|-------------------------------------|
+| 运行时请求                 | `resolver/resolution/model.go` 中已有 `Request`             | 已实现，仍依赖 `graph_store.ImportBinding` |
+| 候选与决策                 | 已有 `Candidate`、`Decision`                                | 已实现                                 |
+| 决策写入                  | 已有 `Decision.Apply`                                      | 已实现，不应新增重复入口                        |
+| 候选确定性                 | `normalizeCandidates` 已去重并排序                             | 已实现                                 |
+| 单调收敛                  | `RefineCandidates` 已用于主 Resolver 和 crossrepo             | 部分实现，需覆盖全部调用候选阶段                    |
+| 动态调用                  | speculative pass 已使用 `CandidateDecision(...).Apply(...)` | 基本统一，截断状态仍直接维护元数据                   |
+| 质量指标                  | 已有 `ResolutionMetrics` 和 `ResolutionReport`              | 已实现但职责与生命周期需要明确                     |
+| 运行指标存储                | `Resolver.resolutionMetrics` + `TakeResolutionMetrics`   | 存在共享可变状态技术债                         |
+| Resolver 文件规模         | 根包 36 个手写非测试 Go 文件，`resolve.go` 约 670 行                  | 违反工程规范                              |
+| importlink/modulelink | 直接写 `MetaCandidateIDs`                                   | 属于导入/模块候选，不应接入调用决策引擎                |
 
 当前质量基线：
 
@@ -86,7 +91,8 @@ Persisted call edge
 
 ### 3.1 Parser
 
-Parser 只记录调用名称与形态、接收者与静态类型提示、导入及别名、文件和包等作用域，以及反射和动态成员访问边界。Parser 不负责图范围候选检索、跨仓库匹配或最终目标裁决，避免 11 种语言解析器重复实现全局策略。
+Parser 只记录调用名称与形态、接收者与静态类型提示、导入及别名、文件和包等作用域，以及反射和动态成员访问边界。Parser
+不负责图范围候选检索、跨仓库匹配或最终目标裁决，避免 11 种语言解析器重复实现全局策略。
 
 ### 3.2 Call-target Resolver
 
@@ -100,7 +106,8 @@ Parser 只记录调用名称与形态、接收者与静态类型提示、导入�
 
 ### 3.3 Graph Store
 
-Graph Store 负责持久化节点、边、导入绑定和最终解析状态，不承载候选选择规则。`graph_store.ImportBinding` 是持久化 DTO，不应成为 `resolution` 包的运行时业务契约。
+Graph Store 负责持久化节点、边、导入绑定和最终解析状态，不承载候选选择规则。`graph_store.ImportBinding` 是持久化 DTO，不应成为
+`resolution` 包的运行时业务契约。
 
 ### 3.4 不属于本方案的候选
 
@@ -125,7 +132,8 @@ Graph Store 负责持久化节点、边、导入绑定和最终解析状态，�
 
 ### 4.2 模型调整
 
-在 `resolver/resolution` 中新增纯运行时导入约束，替代 `Request.Binding *graph_store.ImportBinding` 和独立的 `BindingTargetID`：
+在 `resolver/resolution` 中新增纯运行时导入约束，替代 `Request.Binding *graph_store.ImportBinding` 和独立的
+`BindingTargetID`：
 
 ```go
 type ImportConstraint struct {
@@ -184,7 +192,8 @@ type Request struct {
 
 ### 5.1 原则
 
-现有 `CandidateDecision`、`ResolvedDecision` 和 `Decision.Apply` 已经构成主干。本阶段加固现有实现，不新增平行的 `DecisionEngine` 或 `ApplyDecision`。
+现有 `CandidateDecision`、`ResolvedDecision` 和 `Decision.Apply` 已经构成主干。本阶段加固现有实现，不新增平行的
+`DecisionEngine` 或 `ApplyDecision`。
 
 优先使用普通函数和现有方法迁移，不预先引入全局 `CandidateProvider` 接口。只有出现需要注册、替换或独立测试的多个同构实现时，才在消费方定义最小接口。
 
@@ -310,7 +319,8 @@ type RunResult struct {
 
 ### 8.1 当前问题
 
-Resolver 根包当前有 36 个手写非测试 Go 文件，超过每包 15 个文件限制；`resolve.go` 约 670 行，也超过单文件 400 行。只拆 `resolve.go` 会增加根包文件数，不能解决根因。
+Resolver 根包当前有 36 个手写非测试 Go 文件，超过每包 15 个文件限制；`resolve.go` 约 670 行，也超过单文件 400 行。只拆
+`resolve.go` 会增加根包文件数，不能解决根因。
 
 ### 8.2 包边界原则
 
@@ -370,13 +380,13 @@ passes  ──→ graph reader/writer interfaces
 
 ## 九、自动化回归矩阵
 
-| 阶段 | 必跑测试 |
-| --- | --- |
-| 运行时契约 | resolution、导入绑定、名称/接收者/重导出测试 |
-| 候选收口 | resolution、crossrepo、speculative、候选顺序和幂等测试 |
-| 状态更新 | Decision 状态转换、Memory/SQLite 更新一致性测试 |
-| 指标生命周期 | resolver、pipeline、indexer 输出和并发测试 |
-| 包拆分 | 相关包测试、依赖方向、循环依赖和规模检查 |
+| 阶段     | 必跑测试                                       |
+|--------|--------------------------------------------|
+| 运行时契约  | resolution、导入绑定、名称/接收者/重导出测试               |
+| 候选收口   | resolution、crossrepo、speculative、候选顺序和幂等测试 |
+| 状态更新   | Decision 状态转换、Memory/SQLite 更新一致性测试        |
+| 指标生命周期 | resolver、pipeline、indexer 输出和并发测试          |
+| 包拆分    | 相关包测试、依赖方向、循环依赖和规模检查                       |
 
 最终使用项目规定的固定 `GOCACHE` 和 `GOMODCACHE` 执行：
 
@@ -395,7 +405,8 @@ passes  ──→ graph reader/writer interfaces
 
 ### 10.1 样本
 
-在现有 fixture 和 DVWA 外，至少增加一个中大型单仓多模块后端项目、一个同工作区多仓库项目和一个 TypeScript 后端项目。JavaScript 前端只验证当前能力不回退。
+在现有 fixture 和 DVWA 外，至少增加一个中大型单仓多模块后端项目、一个同工作区多仓库项目和一个 TypeScript 后端项目。JavaScript
+前端只验证当前能力不回退。
 
 ### 10.2 指标
 
@@ -420,16 +431,16 @@ passes  ──→ graph reader/writer interfaces
 
 ## 十一、风险与控制
 
-| 风险 | 控制措施 |
-| --- | --- |
-| ImportConstraint 漏字段 | 先添加等价映射契约测试，再迁移消费者 |
-| 单调规则阻止有效新证据 | 区分收窄、冲突和显式授权扩大，并记录原因 |
-| 非调用候选被错误统一 | 以 `EdgeCalls` 和领域职责作为迁移边界 |
-| Decision.Apply 导致边键失效 | 返回结构化结果，统一触发现有重索引机制 |
-| 指标迁移丢失 Pipeline 数据 | 先增加 `RunResult`，迁移消费方后删除共享状态 |
-| 包拆分产生循环依赖 | 接口定义在消费方，迁移前输出依赖图 |
-| 结构重构掩盖质量回退 | 行为迁移与包移动分开提交，每步跑质量基线 |
-| 候选元数据继续增长 | 保留数量和字节门槛，超阈值即停止 |
+| 风险                    | 控制措施                         |
+|-----------------------|------------------------------|
+| ImportConstraint 漏字段  | 先添加等价映射契约测试，再迁移消费者           |
+| 单调规则阻止有效新证据           | 区分收窄、冲突和显式授权扩大，并记录原因         |
+| 非调用候选被错误统一            | 以 `EdgeCalls` 和领域职责作为迁移边界    |
+| Decision.Apply 导致边键失效 | 返回结构化结果，统一触发现有重索引机制          |
+| 指标迁移丢失 Pipeline 数据    | 先增加 `RunResult`，迁移消费方后删除共享状态 |
+| 包拆分产生循环依赖             | 接口定义在消费方，迁移前输出依赖图            |
+| 结构重构掩盖质量回退            | 行为迁移与包移动分开提交，每步跑质量基线         |
+| 候选元数据继续增长             | 保留数量和字节门槛，超阈值即停止             |
 
 回滚单位以阶段提交为边界。禁止将运行时模型迁移、解析策略变化、包拆分和指标重构混入同一提交。
 
@@ -446,7 +457,8 @@ passes  ──→ graph reader/writer interfaces
 - 无评估依据的 crossrepo 规则删除；
 - 为架构形式预先增加 Provider 注册框架。
 
-只有在未解析事实需要跨索引长期保存、独立审计或异步消费、多版本解析尝试，或者边元数据已被测量证明是主要瓶颈时，才重新评估独立 UNRS 表。
+只有在未解析事实需要跨索引长期保存、独立审计或异步消费、多版本解析尝试，或者边元数据已被测量证明是主要瓶颈时，才重新评估独立
+UNRS 表。
 
 ## 十三、最终实施顺序
 

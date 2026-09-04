@@ -1,10 +1,13 @@
 package graphquery
+
 import (
 	"context"
 	"errors"
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestChainQueryServiceQueryChains verifies ordinary path hydration through the unified service.
 func TestChainQueryServiceQueryChains(t *testing.T) {
 	graph := newQueryGraph()
@@ -23,6 +26,7 @@ func TestChainQueryServiceQueryChains(t *testing.T) {
 		t.Fatalf("QueryChains() = %#v", chains)
 	}
 }
+
 // TestChainQueryServiceCancellation verifies cancellation is returned before graph work.
 func TestChainQueryServiceCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

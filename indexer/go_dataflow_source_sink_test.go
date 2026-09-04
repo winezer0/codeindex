@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	querytools "github.com/winezer0/codeindex/tools/query"
+	graphtestutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	querytools "github.com/winezer0/codeindex/tools/queryservice"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -51,7 +51,7 @@ func Read(c *gin.Context) error {
 func dataflowSummary(t *testing.T, graph graph_store.Store) []string {
 	t.Helper()
 	var result []string
-	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
+	for _, edge := range graphtestutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || (edge.Kind != basetypes.EdgeValueFlow && edge.Kind != basetypes.EdgeArgOf && edge.Kind != basetypes.EdgeReturnsTo) {
 			continue
 		}

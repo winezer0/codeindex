@@ -2,12 +2,13 @@ package enrich
 
 import (
 	"context"
+	"testing"
+
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestRunMaterializesModuleSpec(t *testing.T) {

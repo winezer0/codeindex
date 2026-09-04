@@ -1,17 +1,21 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var (
 	_ graph_store.ScopedImportBindingWriter  = (*Graph)(nil)
 	_ graph_store.ScopedImportBindingCleaner = (*Graph)(nil)
 	_ graph_store.ScopedImportBindingReader  = (*Graph)(nil)
 )
+
 // ReplaceImportBindingsInScopeContext replaces bindings within one complete code scope.
 func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	g.snapshotMu.RLock()
@@ -53,6 +57,7 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	g.edgeMutGen.Add(1)
 	return ctx.Err()
 }
+
 // DrainImportBindings returns all import bindings and releases their in-memory storage.
 func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 	g.snapshotMu.RLock()

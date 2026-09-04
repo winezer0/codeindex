@@ -1,8 +1,9 @@
 package passes
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"strings"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // cppArithmetic is the set of normalized arithmetic base types eligible for

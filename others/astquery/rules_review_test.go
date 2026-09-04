@@ -1,11 +1,14 @@
 package astquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
+
 // TestReviewRulesCompile 对每个注册的 review detector 使用每种语言的桩源码驱动测试，
 // 以便在单元测试时捕获单独编译正常但在引擎下失败的 tree-sitter 模式。
 func TestReviewRulesCompile(t *testing.T) {
@@ -34,6 +37,7 @@ func TestReviewRulesCompile(t *testing.T) {
 		}
 	}
 }
+
 // TestReviewRulesFire 为每个 review rule 配对一个肯定测试固件（必须触发）和一个否定测试固件（必须静默），
 // 覆盖 Go 和 Python。
 func TestReviewRulesFire(t *testing.T) {
@@ -85,6 +89,7 @@ func TestReviewRulesFire(t *testing.T) {
 		})
 	}
 }
+
 // TestReviewRulesCoverBothLanguages 断言规则包为 Go 和 Python（规范要求的语言）各提供至少一个 review detector。
 func TestReviewRulesCoverBothLanguages(t *testing.T) {
 	langs := map[string]int{}

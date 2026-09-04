@@ -4,75 +4,75 @@ rules:
     language: go
     layer: stdlib
     package: fmt
-    symbols: [Print, Printf, Println]
+    symbols: [ Print, Printf, Println ]
     reason: console_output
 
   - id: python-builtins-console-output
     language: python
     layer: builtin
     package: ""
-    symbols: [print]
+    symbols: [ print ]
     reason: console_output
 
   - id: javascript-console-output
     language: javascript
     layer: stdlib
     package: console
-    symbols: [debug, info, log]
+    symbols: [ debug, info, log ]
     reason: console_output
 
   - id: typescript-console-output
     language: typescript
     layer: stdlib
     package: console
-    symbols: [debug, info, log]
+    symbols: [ debug, info, log ]
     reason: console_output
 
   - id: java-system-console-output
     language: java
     layer: stdlib
     package: ""
-    symbols: [print, printf, println]
+    symbols: [ print, printf, println ]
     reason: console_output
 
   - id: kotlin-system-console-output
     language: kotlin
     layer: stdlib
     package: ""
-    symbols: [print, println]
+    symbols: [ print, println ]
     reason: console_output
 
   - id: c-stdio-console-output
     language: c
     layer: stdlib
     package: ""
-    symbols: [printf, puts, putchar]
+    symbols: [ printf, puts, putchar ]
     reason: console_output
 
   - id: cpp-stdio-console-output
     language: cpp
     layer: stdlib
     package: ""
-    symbols: [printf, puts, putchar]
+    symbols: [ printf, puts, putchar ]
     reason: console_output
 
   - id: csharp-console-output
     language: csharp
     layer: stdlib
     package: ""
-    symbols: [Write, WriteLine]
+    symbols: [ Write, WriteLine ]
     reason: console_output
 
   - id: php-builtins-console-output
     language: php
     layer: builtin
     package: ""
-    symbols: [var_dump, print_r]
+    symbols: [ var_dump, print_r ]
     reason: console_output
 
   - id: rust-console-output
     language: rust
     layer: stdlib
     package: ""
-    symbols: [print, println, eprint, eprintln]
+    symbols: [ print, println, eprint, eprintln ]
     reason: console_output

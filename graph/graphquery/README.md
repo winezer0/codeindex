@@ -44,9 +44,9 @@ VulnerabilityChain -> Text / Markdown / JSON
 
 默认的 `NewContextQueryEngine` 安装全部标准投影器，但投影是否参与查询仍由策略控制：
 
-| 投影器 | 开关 | 关系来源 | 查询时生成的关系 |
-| --- | --- | --- | --- |
-| `RouteHandlerProjector` | `IncludeRouteHandlers` | `handler -Provides-> route` | `route -RouteToHandler-> handler` |
+| 投影器                       | 开关                      | 关系来源                              | 查询时生成的关系                           |
+|---------------------------|-------------------------|-----------------------------------|------------------------------------|
+| `RouteHandlerProjector`   | `IncludeRouteHandlers`  | `handler -Provides-> route`       | `route -RouteToHandler-> handler`  |
 | `MethodDispatchProjector` | `IncludeMethodDispatch` | `Implements`、`Extends`、`MemberOf` | 抽象/父类方法到动态分派目标的 `MethodDispatchTo` |
 
 这些关系只存在于当前查询视图中，不会写回数据库。因此可以在不改变原始图的情况下支持路由反向查找和接口多实现查找。
@@ -67,7 +67,8 @@ source -> ... -> reachable node
 source -> ... -> sink
 ```
 
-调用 `QueryReverse`，从 sink 节点沿入边反向搜索。内部从 sink 向前遍历，返回结果时会恢复为 source 到 sink 的顺序，因此 `Path.Nodes` 和 `Path.Edges` 始终表示正向链条。
+调用 `QueryReverse`，从 sink 节点沿入边反向搜索。内部从 sink 向前遍历，返回结果时会恢复为 source 到 sink 的顺序，因此
+`Path.Nodes` 和 `Path.Edges` 始终表示正向链条。
 
 #### 正反向查询
 
@@ -75,18 +76,19 @@ source -> ... -> sink
 source -> ... <- sink
 ```
 
-调用 `QueryBetween`。对每个 source/sink 组合分别进行正向和反向有界搜索，在相遇节点处合并路径。适合已知漏洞 source 和 sink、需要确认二者之间是否存在调用链的场景。
+调用 `QueryBetween`。对每个 source/sink 组合分别进行正向和反向有界搜索，在相遇节点处合并路径。适合已知漏洞 source 和
+sink、需要确认二者之间是否存在调用链的场景。
 
 ### 3. 有界搜索和路径选择
 
 `Policy` 默认值如下：
 
-| 参数 | 默认值 | 作用 |
-| --- | ---: | --- |
-| `MaxDepth` | 32 | 单条路径最大边数 |
-| `MaxPaths` | 100 | 最多返回的路径数 |
-| `MaxFanout` | 100 | 单节点最多展开的边数 |
-| `MaxStates` | 10000 | 最多访问的遍历状态 |
+| 参数           |               默认值 | 作用                       |
+|--------------|------------------:|--------------------------|
+| `MaxDepth`   |                32 | 单条路径最大边数                 |
+| `MaxPaths`   |               100 | 最多返回的路径数                 |
+| `MaxFanout`  |               100 | 单节点最多展开的边数               |
+| `MaxStates`  |             10000 | 最多访问的遍历状态                |
 | `ReturnMode` | `ReturnBestPairs` | 每个 source/sink 对保留一条最佳路径 |
 
 返回模式：
@@ -97,7 +99,8 @@ source -> ... <- sink
 
 必须检查 `QueryResult.Truncated`。它为 `true` 时表示搜索触及了深度、状态、分支或结果数量限制，结果不能被当作完整闭包。
 
-路径置信度取路径上各边 `OriginScore(edge.Origin)` 的最小值。图边不保存显式置信度；使用 Seed 查询时，还会将 source/sink 候选证据纳入路径置信度。
+路径置信度取路径上各边 `OriginScore(edge.Origin)` 的最小值。图边不保存显式置信度；使用 Seed 查询时，还会将 source/sink
+候选证据纳入路径置信度。
 
 ## 二、按节点 ID 查询
 
@@ -133,9 +136,11 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 ```
 
 生产查询必须使用 `NewContextQueryEngine`。它要求底层实现
-`graph_store.ContextQueryReader`，并在构造 route-handler/method-dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
+`graph_store.ContextQueryReader`，并在构造 route-handler/method-dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite
+后端错误能够贯穿查询链路。
 
-`ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，MethodDispatchProjector 使用节点与快照端口。
+`ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery
+的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，MethodDispatchProjector 使用节点与快照端口。
 
 调用方不能省略标准投影器或注入自定义投影器。包内测试需要隔离投影行为时使用私有构造器。
 
@@ -143,14 +148,14 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 
 正式构造器如下：
 
-| 用途 | 构造器 |
-| --- | --- |
-| 默认 context-aware 查询 | `NewContextQueryEngine` |
-| 图视图 | `NewContextGraphView` |
-| 路由投影 | `NewContextRouteHandlerProjector` |
-| 调用路径 | `NewCallPathTracer(NewContextGraphView(...))` |
-| 路径水合 | `NewPathHydrator` |
-| Seed 解析 | `NewSeedResolver` |
+| 用途                  | 构造器                                           |
+|---------------------|-----------------------------------------------|
+| 默认 context-aware 查询 | `NewContextQueryEngine`                       |
+| 图视图                 | `NewContextGraphView`                         |
+| 路由投影                | `NewContextRouteHandlerProjector`             |
+| 调用路径                | `NewCallPathTracer(NewContextGraphView(...))` |
+| 路径水合                | `NewPathHydrator`                             |
+| Seed 解析             | `NewSeedResolver`                             |
 
 旧 Reader、旧 session 和上述构造器别名均不再提供。新增调用应直接使用表中的正式入口。
 
@@ -185,17 +190,17 @@ Path.Edges: [source -Calls-> handler, handler -Calls-> sink]
 
 常用字段：
 
-| 字段 | 用途 |
-| --- | --- |
-| `NodeID` | 已知节点 ID，优先精确匹配 |
-| `QualName` | 已知限定函数/方法名 |
-| `Text` | 源码表达式，如 `db.QueryContext`、`Runtime.exec` |
-| `ContextNodeID` | 表达式所在的调用函数，用于读取调用边和局部上下文 |
-| `FilePath`、`Line` | 提供源码位置和 import/receiver 上下文 |
-| `ExactFilePath`、`ExactLine` | 严格限定调用点或函数定义位置 |
-| `ExactEndLine`、`ExactSymbol` | 严格限定函数定义结束行或目标符号 |
-| `Language`、`RepoPrefix`、`WorkspaceID`、`ProjectID` | 限定搜索范围 |
-| `Package`、`TypeName`、`Receiver` | 限定包、类型或接收者 |
+| 字段                                                | 用途                                       |
+|---------------------------------------------------|------------------------------------------|
+| `NodeID`                                          | 已知节点 ID，优先精确匹配                           |
+| `QualName`                                        | 已知限定函数/方法名                               |
+| `Text`                                            | 源码表达式，如 `db.QueryContext`、`Runtime.exec` |
+| `ContextNodeID`                                   | 表达式所在的调用函数，用于读取调用边和局部上下文                 |
+| `FilePath`、`Line`                                 | 提供源码位置和 import/receiver 上下文              |
+| `ExactFilePath`、`ExactLine`                       | 严格限定调用点或函数定义位置                           |
+| `ExactEndLine`、`ExactSymbol`                      | 严格限定函数定义结束行或目标符号                         |
+| `Language`、`RepoPrefix`、`WorkspaceID`、`ProjectID` | 限定搜索范围                                   |
+| `Package`、`TypeName`、`Receiver`                   | 限定包、类型或接收者                               |
 
 `FilePath` 和 `Line` 继续用于 import、receiver 和调用上下文推导，不会改变原有语义。需要严格定位时使用 `Exact*` 字段：
 
@@ -211,7 +216,8 @@ sinks := []graphquery.SeedQuery{{
 }}
 ```
 
-有 `ContextNodeID` 时，`ExactFilePath` 和 `ExactLine` 匹配 `caller -> target` 的 `EdgeCalls` 调用边；没有 `ContextNodeID` 时，匹配候选节点的定义位置。`ExactEndLine` 只用于函数定义，`ExactSymbol` 匹配节点短名称或限定名称。精确字段为空时不参与过滤。
+有 `ContextNodeID` 时，`ExactFilePath` 和 `ExactLine` 匹配 `caller -> target` 的 `EdgeCalls` 调用边；没有 `ContextNodeID`
+时，匹配候选节点的定义位置。`ExactEndLine` 只用于函数定义，`ExactSymbol` 匹配节点短名称或限定名称。精确字段为空时不参与过滤。
 
 解析优先级是：
 
@@ -220,7 +226,8 @@ sinks := []graphquery.SeedQuery{{
 3. 结合 import alias、接收者类型、返回值关系和作用域匹配；
 4. 仅当 `AllowFuzzySeeds` 为 `true` 时使用方法名或类型名模糊匹配。
 
-常见候选分数大致为：精确节点 `1.0`、接收者类型 `0.95`、import alias `0.90`、类型匹配 `0.70`、方法名兜底 `0.35`。可通过 `MinSeedConfidence` 和 `MaxSeedCandidates` 控制结果。
+常见候选分数大致为：精确节点 `1.0`、接收者类型 `0.95`、import alias `0.90`、类型匹配 `0.70`、方法名兜底 `0.35`。可通过
+`MinSeedConfidence` 和 `MaxSeedCandidates` 控制结果。
 
 ### 2. Seed 查询示例
 
@@ -335,7 +342,8 @@ for _, chain := range chains {
 }
 ```
 
-`NodeSnapshot` 包含节点 ID、Kind、Name、QualName、包名、类型名、方法名、文件位置、语言、项目作用域、参数数量和 `Meta`。如果 Reader 中找不到节点，水合器会尝试解析规范化节点 ID；例如 `UNRS` 节点会保留为 `Resolved=false`，不会被丢弃。
+`NodeSnapshot` 包含节点 ID、Kind、Name、QualName、包名、类型名、方法名、文件位置、语言、项目作用域、参数数量和 `Meta`。如果 Reader
+中找不到节点，水合器会尝试解析规范化节点 ID；例如 `UNRS` 节点会保留为 `Resolved=false`，不会被丢弃。
 
 ### 3. 读取源码片段
 
@@ -369,7 +377,8 @@ if err != nil {
 hydrator := graphquery.NewPathHydrator(reader, nil, graphquery.HydrateOptions{})
 ```
 
-`FileSourceProvider` 只允许读取配置根目录下的文件，并限制上下文行数和总行数。文件不存在、路径越界等普通源码读取错误会记录在 `SourceSnippet.Available=false` 和 `SourceSnippet.Error` 中，不会丢弃已经找到的图路径；context 取消或超时会直接返回错误。
+`FileSourceProvider` 只允许读取配置根目录下的文件，并限制上下文行数和总行数。文件不存在、路径越界等普通源码读取错误会记录在
+`SourceSnippet.Available=false` 和 `SourceSnippet.Error` 中，不会丢弃已经找到的图路径；context 取消或超时会直接返回错误。
 
 ## 五、渲染链条
 

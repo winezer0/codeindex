@@ -1,9 +1,10 @@
 package calltarget
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {

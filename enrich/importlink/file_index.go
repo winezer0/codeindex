@@ -1,17 +1,21 @@
 package importlink
+
 import (
 	"context"
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type fileIndex struct {
 	fileByPath  map[string]*basetypes.Node
 	filesByBase map[string][]*basetypes.Node
 	filesByStem map[string][]*basetypes.Node
 	filesByDir  map[string][]*basetypes.Node
 }
+
 func buildFileIndex(ctx context.Context, g graph_store.ContextReader) (*fileIndex, error) {
 	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
 	if err != nil {

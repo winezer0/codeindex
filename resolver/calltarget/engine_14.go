@@ -3,14 +3,15 @@ package calltarget
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/resolver/callfilter"
-	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/parser/basetypes"
 	"path"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // memberExpressionBase extracts the base object name from a member expression.

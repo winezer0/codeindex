@@ -1,18 +1,21 @@
 // Package tsaliaslink consumes TypeScript path alias context and rewrites import edges.
 package tsaliaslink
+
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"path"
 	"strings"
+
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
-	"log/slog"
 )
+
 // Input represents the graph and context required for TypeScript path alias linking.
 type Input struct {
 	Context    context.Context
@@ -22,6 +25,7 @@ type Input struct {
 	RootPath   string
 	Logger     *slog.Logger
 }
+
 // Resolve rewrites import edges using TypeScript path alias context.
 func Resolve(input Input) (int, error) {
 	if input.Graph == nil || input.Cache == nil {
@@ -137,6 +141,7 @@ func Resolve(input Input) (int, error) {
 		slog.Int("files", fileCount), slog.Int("resolved", resolvedCount))
 	return resolvedCount, nil
 }
+
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
 func findFileNode(ctx context.Context, g graph_store.ContextReader, filePath string) (*basetypes.Node, error) {
@@ -170,6 +175,7 @@ func findFileNodeInNodes(allNodes []*basetypes.Node, filePath string) *basetypes
 	}
 	return nil
 }
+
 // resolveTSModulePath resolves a TypeScript module path using tsalias.
 func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string {
 	if modulePath == "" {

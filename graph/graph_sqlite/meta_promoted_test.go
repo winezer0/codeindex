@@ -3,11 +3,12 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestPromotedColumns_RoundTrip verifies that promoted keys land in their own columns,

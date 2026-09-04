@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
 	"sync"
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestReindexEdge_ConcurrentAddEdge reproduces the "concurrent map read and map write" crash
 // that occurs in production when two MCP handlers simultaneously trigger ensureFresh → indexFile:
 // one calls AddEdge on the From shard while the other calls ReindexEdge and mutates From's

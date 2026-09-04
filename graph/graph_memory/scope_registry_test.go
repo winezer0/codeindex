@@ -1,12 +1,15 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestNodeWriteRegistersScope(t *testing.T) {
 	g := New()
 	scopeID, err := scope.BuildScopeID("ws", "prefix", "services/api")

@@ -1,12 +1,15 @@
 // Package routeprefix provides route prefix handling.
 package prefix
+
 import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // normalizePrefix ensures the route prefix starts with '/'.
 func normalizePrefix(prefix string) string {
 	prefix = strings.TrimSuffix(prefix, "/")
@@ -18,6 +21,7 @@ func normalizePrefix(prefix string) string {
 	}
 	return prefix
 }
+
 // JoinPrefix joins the route prefix with the path.
 func JoinPrefix(prefix, path string) string {
 	prefix = strings.TrimSuffix(prefix, "/")
@@ -27,6 +31,7 @@ func JoinPrefix(prefix, path string) string {
 	}
 	return prefix + "/" + path
 }
+
 // ApplyPrefix applies the route prefix to all contracts (using canonical paths).
 func ApplyPrefix(contracts []contractmodel.Contract, prefix string) []contractmodel.Contract {
 	if prefix == "" {
@@ -44,6 +49,7 @@ func ApplyPrefix(contracts []contractmodel.Contract, prefix string) []contractmo
 	}
 	return contracts
 }
+
 // DetectCommonPrefix detects the common prefix from a list of file paths.
 func DetectCommonPrefix(paths []string) string {
 	if len(paths) == 0 {
@@ -58,11 +64,13 @@ func DetectCommonPrefix(paths []string) string {
 	}
 	return prefix
 }
+
 // ResolveRelativePath resolves a relative path.
 func ResolveRelativePath(basePath, relPath string) string {
 	baseDir := filepath.Dir(basePath)
 	return filepath.ToSlash(filepath.Join(baseDir, relPath))
 }
+
 // JoinRouterPrefixes analyzes router prefix declarations in source files and updates contract path metadata.
 func JoinRouterPrefixes(reg *contractmodel.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
 	if reg == nil || srcFor == nil {
@@ -81,6 +89,7 @@ func JoinRouterPrefixes(reg *contractmodel.Registry, scanFiles []string, srcFor 
 		applyPrefixesToFile(reg, filePath, src, prefixes)
 	}
 }
+
 // applyPrefixesToFile applies detected prefixes to all contracts in the specified file.
 // applyPrefixesToFile applies only prefixes associated with each route receiver.
 func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, src []byte, prefixes []RouterPrefix) {
@@ -93,6 +102,7 @@ func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, src []byt
 		applyPrefixesToContract(reg, contracts[i], matched)
 	}
 }
+
 // scopedPrefixesForContract filters file prefixes by the route receiver symbol.
 func scopedPrefixesForContract(src []byte, contract contractmodel.Contract, prefixes []RouterPrefix) []RouterPrefix {
 	if routerContextResolved(contract) {
@@ -113,6 +123,7 @@ func scopedPrefixesForContract(src []byte, contract contractmodel.Contract, pref
 	}
 	return nil
 }
+
 // routerContextResolved reports whether parser facts already carry router scope information.
 func routerContextResolved(contract contractmodel.Contract) bool {
 	if contract.Meta == nil {
@@ -122,6 +133,7 @@ func routerContextResolved(contract contractmodel.Contract) bool {
 	scope, _ := contract.Meta[basetypes.MetaRouterScopeID].(string)
 	return symbol != "" || scope != ""
 }
+
 // routeReceiverAtLine extracts the router receiver at a contract source line.
 func routeReceiverAtLine(src []byte, line int) string {
 	lines := strings.Split(string(src), "\n")
@@ -140,6 +152,7 @@ func routeReceiverAtLine(src []byte, line int) string {
 	}
 	return ""
 }
+
 // applyPrefixesToContract applies all prefixes to a single contract sequentially and writes back to the registry.
 func applyPrefixesToContract(reg *contractmodel.Registry, c contractmodel.Contract, prefixes []RouterPrefix) {
 	originalID := c.ID
@@ -163,6 +176,7 @@ func applyPrefixesToContract(reg *contractmodel.Registry, c contractmodel.Contra
 	}
 	reg.ReplaceByID(originalID, []contractmodel.Contract{c})
 }
+
 // cloneMeta deep-copies the Meta map.
 func cloneMeta(meta map[string]any) map[string]any {
 	if meta == nil {
@@ -174,5 +188,6 @@ func cloneMeta(meta map[string]any) map[string]any {
 	}
 	return out
 }
+
 // Ensure basetypes is referenced
 var _ = basetypes.KindContract

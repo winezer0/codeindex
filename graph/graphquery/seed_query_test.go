@@ -1,12 +1,15 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestSeedQueryEntryPointsReturnPathsForAllDirections(t *testing.T) {
 	graph := newSeedPathGraph()
 	engine := newContextQueryEngine(graph)

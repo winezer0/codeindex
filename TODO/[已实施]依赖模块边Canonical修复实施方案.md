@@ -71,11 +71,11 @@ Node.ID  = 带 ScopeID 的模块 ID
 
 需要区分两类目标：
 
-| 目标类型 | ID 形式 | `ScopeID` 要求 | Node 是否必须存在 |
-|---|---|---|---|
-| 已解析模块 | `NODE::...` | scoped graph 中必须存在 | 必须存在 |
-| 未解析模块候选 | `UNRS::...`，`NodeKind=module` | 可以未知 | 不要求存在 |
-| 查询期候选分支 | 临时 projection edge | 不适用 | 不持久化 |
+| 目标类型    | ID 形式                         | `ScopeID` 要求       | Node 是否必须存在 |
+|---------|-------------------------------|--------------------|-------------|
+| 已解析模块   | `NODE::...`                   | scoped graph 中必须存在 | 必须存在        |
+| 未解析模块候选 | `UNRS::...`，`NodeKind=module` | 可以未知               | 不要求存在       |
+| 查询期候选分支 | 临时 projection edge            | 不适用                | 不持久化        |
 
 因此，本方案禁止的是“无 `ScopeID` 的已解析 `NODE` 模块目标”，不是禁止所有 `UNRS` 目标。
 
@@ -83,7 +83,8 @@ Node.ID  = 带 ScopeID 的模块 ID
 
 1. `depends_on_module` 边必须引用已物化模块节点的最终 `Node.ID`。
 2. 模块目标必须保留其真实 scope，不能由通用边归一化逻辑盲目猜测。
-3. scoped graph 中，已解析的 `NODE` 类型模块目标必须带正确的 `ScopeID`；canonical `UNRS` 目标可以在 scope 未知时保留空 `ScopeID`。
+3. scoped graph 中，已解析的 `NODE` 类型模块目标必须带正确的 `ScopeID`；canonical `UNRS` 目标可以在 scope 未知时保留空
+   `ScopeID`。
 4. 保持现有节点 ID 编码方式，不新增第二套 canonical ID 生成器。
 5. 不修改 SQLite schema，不引入旧 ID 与新 ID 的双写兼容层。
 
@@ -91,7 +92,8 @@ Node.ID  = 带 ScopeID 的模块 ID
 
 ### 4.1 以已物化节点为唯一事实来源
 
-`BuildGraphArtifacts` 生成模块节点后，先通过 `AddBatchContext` 写入图。该调用完成后，`scopedWriter` 已将模块节点规范化，节点对象中的 `ID` 即最终 canonical ID。
+`BuildGraphArtifacts` 生成模块节点后，先通过 `AddBatchContext` 写入图。该调用完成后，`scopedWriter` 已将模块节点规范化，节点对象中的
+`ID` 即最终 canonical ID。
 
 后续 `LinkModuleImportsIn` 不再调用：
 
@@ -317,16 +319,20 @@ ValidateFinalGraphSnapshot(nodes, edges)
 
 ## 10. 方案修订版（v2）
 
-本节保留前述背景、根因和历史决策，并对 Scope 语义、目标查找和未解析分流作出修订。后续实施以本节为准；前文关于“禁止无 ScopeID `UNRS`”的表述仅适用于禁止其充当 resolved 模块目标，不限制审计图谱保留 unresolved 事实。
+本节保留前述背景、根因和历史决策，并对 Scope 语义、目标查找和未解析分流作出修订。后续实施以本节为准；前文关于“禁止无 ScopeID
+`UNRS`”的表述仅适用于禁止其充当 resolved 模块目标，不限制审计图谱保留 unresolved 事实。
 
 ### 10.1 节点语义边界
 
 必须区分以下两类节点：
 
-1. **manifest 物化的模块声明节点**：表示当前项目声明的依赖模块，通常由 `go.mod`、`package.json` 等 manifest 生成，归属于 manifest 所属 Scope。
-2. **外部包/系统包源码、包或符号节点**：表示外部依赖或标准库中的实际代码对象，可以归属于外部仓库、标准库版本或其他虚拟 Scope。
+1. **manifest 物化的模块声明节点**：表示当前项目声明的依赖模块，通常由 `go.mod`、`package.json` 等 manifest 生成，归属于
+   manifest 所属 Scope。
+2. **外部包/系统包源码、包或符号节点**：表示外部依赖或标准库中的实际代码对象，可以归属于外部仓库、标准库版本或其他虚拟
+   Scope。
 
-`EdgeDependsOnModule` 通常指向第一类模块声明节点；`imports`、`calls` 等符号关系可以指向第二类节点。不能因为目标被称为“系统包”或“导入包”就统一赋予某个 Scope，也不能把所有目标都无条件继承 `Edge.From.ScopeID`。
+`EdgeDependsOnModule` 通常指向第一类模块声明节点；`imports`、`calls` 等符号关系可以指向第二类节点。不能因为目标被称为“系统包”或“导入包”就统一赋予某个
+Scope，也不能把所有目标都无条件继承 `Edge.From.ScopeID`。
 
 ### 10.2 Edge.To.ScopeID 推导规则
 
@@ -364,15 +370,17 @@ ValidateFinalGraphSnapshot(nodes, edges)
 
 模块查找结果必须区分以下状态：
 
-| 状态 | 条件 | 处理 |
-| --- | --- | --- |
-| `ResolvedUnique` | 找到唯一的带 ScopeID 已解析模块节点 | 创建 `EdgeDependsOnModule` |
-| `ResolvedReusable` | 当前批次未命中，但同 Scope 历史节点唯一匹配 | 复用该节点创建边 |
-| `Unresolved` | 依赖身份不完整或目标确实未收敛 | 保留 UNRS/pending 事实，不创建 resolved 模块边 |
-| `MissingMaterialized` | manifest 已明确声明，按物化契约应存在，但目标完全缺失 | 保留 unresolved/pending 事实并记录数据质量诊断；仅结构性写入失败阻断流程 |
-| `Ambiguous` | 同一完整身份对应多个不同 Node.ID | 保留 canonical UNRS 及真实候选证据，不创建 resolved 模块边；同时记录歧义诊断 |
+| 状态                    | 条件                              | 处理                                                  |
+|-----------------------|---------------------------------|-----------------------------------------------------|
+| `ResolvedUnique`      | 找到唯一的带 ScopeID 已解析模块节点          | 创建 `EdgeDependsOnModule`                            |
+| `ResolvedReusable`    | 当前批次未命中，但同 Scope 历史节点唯一匹配       | 复用该节点创建边                                            |
+| `Unresolved`          | 依赖身份不完整或目标确实未收敛                 | 保留 UNRS/pending 事实，不创建 resolved 模块边                 |
+| `MissingMaterialized` | manifest 已明确声明，按物化契约应存在，但目标完全缺失 | 保留 unresolved/pending 事实并记录数据质量诊断；仅结构性写入失败阻断流程      |
+| `Ambiguous`           | 同一完整身份对应多个不同 Node.ID            | 保留 canonical UNRS 及真实候选证据，不创建 resolved 模块边；同时记录歧义诊断 |
 
-本修订方案禁止使用无 ScopeID 的 UNRS 回退创建 resolved `EdgeDependsOnModule`；如果目标确实未收敛，可以持久化完整的 canonical UNRS 主边（`ScopeID` 可为空），并记录真实候选证据。该边仍保持 unresolved 状态，不得被图查询或审计逻辑当作 resolved 模块边。
+本修订方案禁止使用无 ScopeID 的 UNRS 回退创建 resolved `EdgeDependsOnModule`；如果目标确实未收敛，可以持久化完整的
+canonical UNRS 主边（`ScopeID` 可为空），并记录真实候选证据。该边仍保持 unresolved 状态，不得被图查询或审计逻辑当作 resolved
+模块边。
 
 ### 10.5 修订后的实施顺序
 
@@ -457,4 +465,5 @@ ValidateFinalGraphSnapshot(nodes, edges)
 
 P5 尚未实施：图存储层按完整身份的专用查询接口和唯一索引仍作为后续性能及数据完整性增强，不影响本次 Canonical 修复。
 
-当前边界：`manifest.Spec` 尚未携带独立的 unresolved 状态，因此当前 modulelink 使用边的 canonical UNRS 及 `resolver_reason`、候选证据等元数据表达 `Unresolved`、`MissingMaterialized` 和 `Ambiguous`，尚未引入独立的结果枚举 API或专用数据质量诊断接口。
+当前边界：`manifest.Spec` 尚未携带独立的 unresolved 状态，因此当前 modulelink 使用边的 canonical UNRS 及 `resolver_reason`
+、候选证据等元数据表达 `Unresolved`、`MissingMaterialized` 和 `Ambiguous`，尚未引入独立的结果枚举 API或专用数据质量诊断接口。

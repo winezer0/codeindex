@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/winezer0/codeindex/internal/logging"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -12,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/winezer0/codeindex/internal/logging"
 )
 
 // defaultTransformTimeout limits the default timeout for transform subprocesses.

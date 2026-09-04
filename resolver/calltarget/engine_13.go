@@ -3,13 +3,14 @@ package calltarget
 
 import (
 	"context"
+	"path"
+	"strconv"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
-	"path"
-	"strconv"
-	"strings"
 )
 
 // implicitReceiverType gets the receiver type of the method containing the bare method call.

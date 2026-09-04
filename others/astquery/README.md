@@ -2,7 +2,8 @@
 
 ## 作用
 
-`astquery` 是基于 tree-sitter 的结构化代码查询引擎。它面向已经确定的文件集合执行查询，不负责遍历代码图或决定仓库范围。调用方可以使用原始 S-expression，也可以使用包内置的命名检测器。
+`astquery` 是基于 tree-sitter 的结构化代码查询引擎。它面向已经确定的文件集合执行查询，不负责遍历代码图或决定仓库范围。调用方可以使用原始
+S-expression，也可以使用包内置的命名检测器。
 
 主要用途包括：
 
@@ -12,9 +13,11 @@
 
 ## 服务定位
 
-`astquery` 是一个源码级 AST 查询基础库，不是独立的索引服务、图数据库服务或漏洞结论服务。它要求调用方已经确定待扫描的文件范围，然后对文件源码执行 tree-sitter 结构查询。
+`astquery` 是一个源码级 AST 查询基础库，不是独立的索引服务、图数据库服务或漏洞结论服务。它要求调用方已经确定待扫描的文件范围，然后对文件源码执行
+tree-sitter 结构查询。
 
-当前仓库中还没有生产 Go 服务直接调用 `astquery`，只有包内测试和集成测试。结合 Gortex 的 MCP 分层以及当前 `codeindex` / `mgsast` 的职责边界，推荐按下面方式使用：
+当前仓库中还没有生产 Go 服务直接调用 `astquery`，只有包内测试和集成测试。结合 Gortex 的 MCP 分层以及当前 `codeindex` /
+`mgsast` 的职责边界，推荐按下面方式使用：
 
 ```text
 MCP / HTTP transport
@@ -33,14 +36,16 @@ mgsast audit service  ------>  rule semantics / vulnerability / finding / SARIF
 
 ### 两类调用场景
 
-| 场景 | 推荐使用位置 | 说明 |
-| --- | --- | --- |
-| `search_ast`、按语法结构查找源码 | `codeindex/tools/query` 的 AST 查询适配层 | 将请求转换为 `query.Run` 或 `query.RunOnSource`，返回结构匹配证据；不负责漏洞定性 |
-| `analyze sast`、代码审查和安全审计 | `mgsast` 审计服务 | 使用 `astquery` 产生候选匹配，再结合图查询、source/sink/sanitizer、规则语义生成 finding 和 SARIF |
+| 场景                       | 推荐使用位置                              | 说明                                                                       |
+|--------------------------|-------------------------------------|--------------------------------------------------------------------------|
+| `search_ast`、按语法结构查找源码   | `codeindex/tools/query` 的 AST 查询适配层 | 将请求转换为 `query.Run` 或 `query.RunOnSource`，返回结构匹配证据；不负责漏洞定性                |
+| `analyze sast`、代码审查和安全审计 | `mgsast` 审计服务                       | 使用 `astquery` 产生候选匹配，再结合图查询、source/sink/sanitizer、规则语义生成 finding 和 SARIF |
 
-`codeindex` 的公共查询服务应保持 rule-neutral：它可以提供 AST 匹配、节点、边和数据流路径等证据，但不应在服务层决定漏洞类别、严重度或最终审计结论。当前仓库的 `rules/sast`、`rules/hygiene` 和 `rules/review` 更适合作为可注入的规则包，由上层审计服务显式选择和注册。
+`codeindex` 的公共查询服务应保持 rule-neutral：它可以提供 AST 匹配、节点、边和数据流路径等证据，但不应在服务层决定漏洞类别、严重度或最终审计结论。当前仓库的
+`rules/sast`、`rules/hygiene` 和 `rules/review` 更适合作为可注入的规则包，由上层审计服务显式选择和注册。
 
-因此，若只需要结构化源码查询，可以在 `codeindex/tools/query` 增加薄适配层；若需要完整漏洞扫描，应由 `mgsast` 的审计编排服务调用 `astquery`，而不是把漏洞结论塞进 `codeindex` 的图查询服务。
+因此，若只需要结构化源码查询，可以在 `codeindex/tools/query` 增加薄适配层；若需要完整漏洞扫描，应由 `mgsast` 的审计编排服务调用
+`astquery`，而不是把漏洞结论塞进 `codeindex` 的图查询服务。
 
 ## 工作原理
 
@@ -50,7 +55,8 @@ mgsast audit service  ------>  rule semantics / vulnerability / finding / SARIF
 4. 优先使用 `@match` 捕获作为结果锚点；没有该捕获时使用最长捕获节点。
 5. 结果按文件和起始行稳定排序，并应用 `Limit`、测试文件过滤和可选 `SymbolLookup`。
 
-内置检测器由 `rules.RegisterAll` 显式注册到调用方提供的注册表。检测器可以为不同语言提供不同查询，并通过 `PostFilter` 对 AST 查询结果做第二阶段过滤。
+内置检测器由 `rules.RegisterAll` 显式注册到调用方提供的注册表。检测器可以为不同语言提供不同查询，并通过 `PostFilter` 对
+AST 查询结果做第二阶段过滤。
 
 ## 基本用法
 
@@ -93,7 +99,8 @@ result, err := query.Run(ctx, query.Options{
 })
 ```
 
-`RunOnSource` 适合测试、编辑器缓冲区和已经在内存中的源码；`Run` 适合一批磁盘文件。两种模式都要求 `Pattern` 与 `Detector` 至少设置一个，二者同时设置时以检测器模式为准。
+`RunOnSource` 适合测试、编辑器缓冲区和已经在内存中的源码；`Run` 适合一批磁盘文件。两种模式都要求 `Pattern` 与 `Detector`
+至少设置一个，二者同时设置时以检测器模式为准。
 
 ## 常用 API
 
@@ -133,16 +140,16 @@ astquery/
 
 ### 子包说明
 
-| 包 | 主要职责 | 典型入口 |
-| --- | --- | --- |
-| `query` | 构建查询计划，解析源码，执行 tree-sitter AST 查询，并将匹配结果组装为扫描结果 | `query.Run`、`query.RunOnSource` |
-| `detector` | 定义检测器元数据和规则规格，负责注册、查找、分类、校验及注册表快照 | `detector.Registry`、`detector.RegisterDetector` |
-| `language` | 将语言名称解析为对应的 tree-sitter grammar，并提供默认语言解析器 | `language.DefaultResolver` |
-| `rules` | 聚合内置 SAST、hygiene、review 规则；显式注册到调用方提供的注册表 | `rules.RegisterAll` |
-| `rules/sast` | 提供安全漏洞检测规则 | `sast.Register` |
-| `rules/hygiene` | 提供调试残留和代码卫生规则 | `hygiene.Register` |
-| `rules/review` | 提供正确性和代码审查规则 | `review.Register` |
-| `userrules` | 读取并校验 TOML 格式的用户规则，将规则写入默认或指定注册表 | `userrules.LoadUserRulesFileInto` |
+| 包               | 主要职责                                            | 典型入口                                            |
+|-----------------|-------------------------------------------------|-------------------------------------------------|
+| `query`         | 构建查询计划，解析源码，执行 tree-sitter AST 查询，并将匹配结果组装为扫描结果 | `query.Run`、`query.RunOnSource`                 |
+| `detector`      | 定义检测器元数据和规则规格，负责注册、查找、分类、校验及注册表快照               | `detector.Registry`、`detector.RegisterDetector` |
+| `language`      | 将语言名称解析为对应的 tree-sitter grammar，并提供默认语言解析器      | `language.DefaultResolver`                      |
+| `rules`         | 聚合内置 SAST、hygiene、review 规则；显式注册到调用方提供的注册表      | `rules.RegisterAll`                             |
+| `rules/sast`    | 提供安全漏洞检测规则                                      | `sast.Register`                                 |
+| `rules/hygiene` | 提供调试残留和代码卫生规则                                   | `hygiene.Register`                              |
+| `rules/review`  | 提供正确性和代码审查规则                                    | `review.Register`                               |
+| `userrules`     | 读取并校验 TOML 格式的用户规则，将规则写入默认或指定注册表                | `userrules.LoadUserRulesFileInto`               |
 
 ### 依赖方向
 

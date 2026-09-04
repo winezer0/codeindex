@@ -2,13 +2,14 @@ package graph_sqlite
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 	graph_store "github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
 )
 
 func TestOpenReadOnlyUsesNativeReader(t *testing.T) {

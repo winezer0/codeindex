@@ -1,9 +1,11 @@
 package manifest
+
 import (
 	"bufio"
 	"bytes"
 	"strings"
 )
+
 // ParseRequirementsTxt parses a Pip requirements.txt manifest file,
 // filtering out comment and blank lines and converting each valid
 // dependency into a Spec struct. Every line is parsed per the PEP 508

@@ -1,8 +1,11 @@
 package pathkey
+
 import (
 	"testing"
+
 	"golang.org/x/text/unicode/norm"
 )
+
 // All non-ASCII fixtures are spelled with explicit \u / \U escapes so
 // this source file stays pure-ASCII and the byte form of each fixture
 // is deterministic regardless of the editor encoding used to save it.
@@ -22,6 +25,7 @@ const (
 	cyrName = "кириллица.go"  // Cyrillic
 	emoji   = "\U0001f600.go" // grinning face
 )
+
 func TestNormalize_FoldsNFDToNFC(t *testing.T) {
 	// The decomposed input must come back as the precomposed form, so
 	// a path observed in NFD (macOS) keys identically to the same

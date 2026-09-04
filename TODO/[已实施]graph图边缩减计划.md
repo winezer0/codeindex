@@ -49,19 +49,21 @@ EdgeArgOf
 EdgeReturnsTo
 ```
 
-特别是 `EdgeValueFlow`、`EdgeArgOf` 和 `EdgeReturnsTo` 是 Source → Sink 数据流的基础，不能用 `EdgeCalls` 或 capability 边替代。
+特别是 `EdgeValueFlow`、`EdgeArgOf` 和 `EdgeReturnsTo` 是 Source → Sink 数据流的基础，不能用 `EdgeCalls` 或 capability
+边替代。
 
-`EdgeExtends` 和 `EdgeImplements` 是类型分发的权威关系。方法级 override 应从这两类关系和方法签名推导，不应成为 parser 的直接输出。
+`EdgeExtends` 和 `EdgeImplements` 是类型分发的权威关系。方法级 override 应从这两类关系和方法签名推导，不应成为 parser
+的直接输出。
 
 ### 2.2 优先改为查询期派生的关系
 
-| 边 | 当前来源 | 处理方案 | 优先级 |
-|---|---|---|---|
-| `EdgeAccessesField` | `EdgeReads` + `EdgeWrites` | 查询时合并读写关系 | P0 |
-| `EdgeRouteToHandler` | 路由型 `EdgeProvides` 的反向投影 | 默认不落盘，查询时生成 route → handler 结果 | P1 |
-| `EdgeCoveredBy` | `EdgeTests` 的反向关系 | 使用反向索引查询 | P1 |
-| `EdgeTests` | 测试识别 + `EdgeCalls` 的启发式关系 | 可选缓存；非安全调用图基础边 | P1 |
-| 未落地的离线分析关系 | 无生产生成器，已从当前边协议移除 | 未来由独立分析模块重新设计 | P2 |
+| 边                    | 当前来源                       | 处理方案                           | 优先级 |
+|----------------------|----------------------------|--------------------------------|-----|
+| `EdgeAccessesField`  | `EdgeReads` + `EdgeWrites` | 查询时合并读写关系                      | P0  |
+| `EdgeRouteToHandler` | 路由型 `EdgeProvides` 的反向投影   | 默认不落盘，查询时生成 route → handler 结果 | P1  |
+| `EdgeCoveredBy`      | `EdgeTests` 的反向关系          | 使用反向索引查询                       | P1  |
+| `EdgeTests`          | 测试识别 + `EdgeCalls` 的启发式关系  | 可选缓存；非安全调用图基础边                 | P1  |
+| 未落地的离线分析关系           | 无生产生成器，已从当前边协议移除           | 未来由独立分析模块重新设计                  | P2  |
 
 ## 3. 重点关系的目标语义
 
@@ -268,7 +270,11 @@ function ──Calls──> process API
 
 ## 9. 当前实施状态
 
-P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteToHandler` 和 `CoveredBy` 均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
+P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteToHandler` 和 `CoveredBy`
+均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与
+WebUI 消费者已经迁移。存储层禁止新增这些投影边。
 
-`EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的 `CrossRepo` 字段，不再维护专用跨仓边。契约桥接节点及其关系已移除。未落地的离线分析关系没有生产生成器，已从当前边协议移除；未来如需支持，应由独立分析模块重新定义生成和持久化边界。
-> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.
+`EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的
+`CrossRepo` 字段，不再维护专用跨仓边。契约桥接节点及其关系已移除。未落地的离线分析关系没有生产生成器，已从当前边协议移除；未来如需支持，应由独立分析模块重新定义生成和持久化边界。
+> RouteToHandler note: `route_to_handler` is a query-time projection derived from `provides`; it is not persisted by
+> parser or codeindex.

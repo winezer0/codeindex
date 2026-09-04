@@ -1,12 +1,15 @@
 package astquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/query"
 )
+
 // runDetector is a small test helper that invokes RunOnSource with
 // the named detector and returns the result. Tests assert on
 // .Total / .Matches[*].Line so a query-level regression (a

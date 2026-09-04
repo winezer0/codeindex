@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
+
 func mutationContext(ctx context.Context) error {
 	if ctx == nil {
 		return graph_store.ErrNilContext
@@ -181,6 +184,7 @@ func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	removed := g.removeEdge(from, to, kind)
 	return removed, mutationContext(ctx)
 }
+
 // RemoveEdgesByKeyContext removes exact edge identities from the in-memory graph.
 func (g *Graph) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := mutationContext(ctx); err != nil {

@@ -6,14 +6,17 @@
 
 本方案按以下约束实施：
 
-1. `NormalizeVias`、`MergeVias` 和 `CloneVias` 放在 `parser/graphrelations`，作为跨 parser、Memory、SQLite 和 resolver 的关系合并工具；不放入 `basetypes`，避免基础模型包承担存储合并职责，也避免依赖方向反转。
+1. `NormalizeVias`、`MergeVias` 和 `CloneVias` 放在 `parser/graphrelations`，作为跨 parser、Memory、SQLite 和 resolver
+   的关系合并工具；不放入 `basetypes`，避免基础模型包承担存储合并职责，也避免依赖方向反转。
 2. `Vias` 的规范结果由存储层和统一关系写入层保证。调用方传入的 `Edge` 不要求在所有后端中被原地回写；测试应以最终存储结果为准。
-3. 所有写入入口必须遵循同一合并规则，不得只覆盖 `AddEdge`/`AddBatch`：包括 `Reindex`、`ReindexEdges`、ShadowBatch、`PersistEdgeAttributes` 以及 Memory/SQLite 的 upsert 路径。
+3. 所有写入入口必须遵循同一合并规则，不得只覆盖 `AddEdge`/`AddBatch`：包括 `Reindex`、`ReindexEdges`、ShadowBatch、
+   `PersistEdgeAttributes` 以及 Memory/SQLite 的 upsert 路径。
 4. SQLite schema 从 `via` 切换到 `vias` 后不提供旧数据库迁移。实施前必须删除并重建开发数据库，并通过关闭后重新打开测试确认数据完整性。
 
 ## 一、背景
 
-`Edge.Via` 当前使用单个字符串记录边的生成机制。同一逻辑边可能被多个解析器、框架识别器或语义增强器独立发现，例如同时通过 RPC stub、依赖注入或框架绑定得到。单值 Via 必须在多个有效机制之间选择一个值，会丢失证据，并引入人为的优先级或字典序冲突策略。
+`Edge.Via` 当前使用单个字符串记录边的生成机制。同一逻辑边可能被多个解析器、框架识别器或语义增强器独立发现，例如同时通过 RPC
+stub、依赖注入或框架绑定得到。单值 Via 必须在多个有效机制之间选择一个值，会丢失证据，并引入人为的优先级或字典序冲突策略。
 
 本方案将单值 `Via string` 替换为规范化的 `Vias []string`，使 Via 回归“生成机制证据集合”的单一职责。
 
@@ -73,19 +76,20 @@ func MergeVias(left, right []string) []string
 func CloneVias(vias []string) []string
 ```
 
-返回值必须是独立切片，禁止与输入共享可变底层数组。`NormalizeVias` 负责规范化单个集合，`MergeVias` 负责并集、去重和排序，`CloneVias` 负责跨模块、缓存和 DTO 边界的切片隔离；三者都不得修改输入切片。
+返回值必须是独立切片，禁止与输入共享可变底层数组。`NormalizeVias` 负责规范化单个集合，`MergeVias` 负责并集、去重和排序，
+`CloneVias` 负责跨模块、缓存和 DTO 边界的切片隔离；三者都不得修改输入切片。
 
 ## 四、职责边界
 
-| 信息 | 唯一权威载体 |
-|---|---|
-| 关系语义 | `Edge.Kind` |
-| 查询期投影分类 | `IsProjectionEdge(Edge.Kind)` |
-| 投影来源 | `MetaDerivedFrom` |
-| 生成机制证据 | `Edge.Vias` |
-| 来源权威等级 | `Origin`、`Confidence` |
-| mgsast 遍历方向 | `GraphEdge.TraversalDirection` |
-| 边身份 | `EdgeKey`、`StableEdgeSignature` |
+| 信息          | 唯一权威载体                          |
+|-------------|---------------------------------|
+| 关系语义        | `Edge.Kind`                     |
+| 查询期投影分类     | `IsProjectionEdge(Edge.Kind)`   |
+| 投影来源        | `MetaDerivedFrom`               |
+| 生成机制证据      | `Edge.Vias`                     |
+| 来源权威等级      | `Origin`、`Confidence`           |
+| mgsast 遍历方向 | `GraphEdge.TraversalDirection`  |
+| 边身份         | `EdgeKey`、`StableEdgeSignature` |
 
 `query-dispatch`、`reverse_entrypoint:*` 等查询或遍历状态禁止写入 Vias。
 
@@ -104,7 +108,8 @@ Vias 不参与 `StableEdgeSignature`，不同生成机制仍属于同一逻辑�
 
 ### 5.2 codeindex Memory
 
-同一 `EdgeKey` 冲突时对 Vias 做集合并集。存储层必须保证最终出边观察到规范化结果；是否回写调用方持有的 incoming Edge 不作为跨后端契约。
+同一 `EdgeKey` 冲突时对 Vias 做集合并集。存储层必须保证最终出边观察到规范化结果；是否回写调用方持有的 incoming Edge
+不作为跨后端契约。
 
 ### 5.3 codeindex SQLite
 
@@ -124,7 +129,8 @@ vias TEXT NOT NULL DEFAULT '[]'
 
 SQLite 写入前在 Go 中合并并编码规范化 Vias。批量写入、Reindex 和 Shadow 写入必须复用同一合并函数，不在 SQL 中复制集合算法。
 
-若原子 upsert 需要读取已有 Vias，可在写锁和事务内查询当前行、执行 `MergeVias` 后更新；不得依赖 JSON 文本字典序或写入顺序。批量写入应先在 Go 中按完整 EdgeKey 聚合，再执行 SQLite upsert，避免同一批次内因写入顺序产生不同结果。
+若原子 upsert 需要读取已有 Vias，可在写锁和事务内查询当前行、执行 `MergeVias` 后更新；不得依赖 JSON 文本字典序或写入顺序。批量写入应先在
+Go 中按完整 EdgeKey 聚合，再执行 SQLite upsert，避免同一批次内因写入顺序产生不同结果。
 
 ## 六、属性更新边界
 
@@ -137,6 +143,7 @@ AddEdgeViasContext(ctx context.Context, edge *basetypes.Edge, vias ...string) er
 ```
 
 该接口只做集合并集，不提供删除机制。
+
 4. 如未来确需删除错误机制，另行提供语义明确的替换接口，不复用普通属性持久化方法。
 
 ## 七、跨模块修改范围
@@ -194,7 +201,8 @@ JSON 输出从：
 2. MergeVias 覆盖交换律、结合律、幂等性及输入切片不被修改。
 3. StableEdgeSignature 不因 Vias 不同而变化。
 4. 同一 EdgeKey 的多个机制在 Memory 与 SQLite 中都完整保留。
-5. AddEdge、AddBatch、Reindex、ReindexEdges、ShadowBatch 和 `PersistEdgeAttributesContext` 结果一致，且属性更新不会丢失已有 Vias。
+5. AddEdge、AddBatch、Reindex、ReindexEdges、ShadowBatch 和 `PersistEdgeAttributesContext` 结果一致，且属性更新不会丢失已有
+   Vias。
 6. SQLite 关闭重开后 Vias 完整保留且顺序稳定。
 7. query projection 与 reverse traversal 不写入 Vias。
 8. mgsast 路径指纹不因 Vias 不同而变化。

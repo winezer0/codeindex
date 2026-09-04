@@ -2,8 +2,9 @@ package graphquery
 
 import (
 	"context"
-	"github.com/winezer0/parser/basetypes"
 	"sort"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 type pathState struct {

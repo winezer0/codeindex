@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"strconv"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 	graph := benchmarkCallPathGraph()
 	tracer := newCallPathTracer(newContextGraphView(graph))

@@ -2,11 +2,12 @@ package graph_sqlite
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"path/filepath"
-	"testing"
 )
 
 func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {

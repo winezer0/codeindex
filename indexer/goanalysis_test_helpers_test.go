@@ -2,6 +2,7 @@ package indexer_test
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"

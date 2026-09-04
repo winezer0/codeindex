@@ -2,13 +2,14 @@
 package calltarget
 
 import (
+	"path"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"path"
-	"sort"
-	"strings"
 )
 
 // buildCallsiteIndex groups call edges by their source location for dataflow resolution.

@@ -24,7 +24,9 @@
 // and is the native default on Linux — no extra conversion cost on Linux, and
 // only macOS decomposed characters need fixing.
 package pathkey
+
 import "golang.org/x/text/unicode/norm"
+
 // Normalize converts a path string to Unicode NFC standard form.
 // In the vast majority of cases a path contains only ASCII characters and is
 // returned as-is without invoking normalization logic, so frequently-indexed
@@ -44,6 +46,7 @@ func Normalize(p string) string {
 	}
 	return norm.NFC.String(p)
 }
+
 // Equal reports whether two paths refer to the same file location, first
 // converting both to NFC before comparison.
 // When paths originate across operating systems or come from Git history rather
@@ -55,6 +58,7 @@ func Equal(a, b string) bool {
 	}
 	return Normalize(a) == Normalize(b)
 }
+
 // isASCII reports whether a string is composed entirely of ASCII characters
 // (every byte is below 0x80).
 // ASCII text behaves identically under all Unicode normalization forms, so

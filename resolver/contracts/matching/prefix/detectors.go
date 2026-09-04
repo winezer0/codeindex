@@ -1,9 +1,11 @@
 // Package routeprefix provides route prefix detection and joining.
 package prefix
+
 import (
 	"regexp"
 	"strings"
 )
+
 // RouterPrefix represents a route prefix declaration extracted from a source file.
 type RouterPrefix struct {
 	Prefix  string // Extracted prefix path
@@ -11,11 +13,13 @@ type RouterPrefix struct {
 	Line    int    // Declaration line number
 	IsMount bool   // Whether it is a mount point (app.use/include_router)
 }
+
 // PrefixDetector detects router prefix declarations in files.
 type PrefixDetector interface {
 	Detect(filePath string, src []byte) []RouterPrefix
 	SupportedLanguages() []string
 }
+
 // Precompiled regular expressions
 var (
 	fastAPIRouterRe  = regexp.MustCompile(`(?m)^\s*(?P<name>\w+)\s*=\s*APIRouter\s*\(\s*prefix\s*=\s*["']([^"']+)["']`)
@@ -23,8 +27,10 @@ var (
 	expressUseRe     = regexp.MustCompile(`(?m)app\.use\s*\(\s*["']([^"']+)["']\s*,\s*(?P<name>\w+)`)
 	nestControllerRe = regexp.MustCompile(`(?m)@Controller\s*\(\s*["']([^"']+)["']`)
 )
+
 // FastAPIDetector detects route prefix declarations in the FastAPI framework.
 type FastAPIDetector struct{}
+
 // Detect extracts FastAPI APIRouter prefixes from Python source code.
 func (d FastAPIDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
@@ -53,10 +59,13 @@ func (d FastAPIDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	}
 	return results
 }
+
 // SupportedLanguages returns the languages supported by the FastAPI detector.
 func (d FastAPIDetector) SupportedLanguages() []string { return []string{"python"} }
+
 // ExpressDetector detects route mount declarations in the Express framework.
 type ExpressDetector struct{}
+
 // Detect extracts app.use mount prefixes from JavaScript/TypeScript source code.
 func (d ExpressDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
@@ -74,10 +83,13 @@ func (d ExpressDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	}
 	return results
 }
+
 // SupportedLanguages returns the languages supported by the Express detector.
 func (d ExpressDetector) SupportedLanguages() []string { return []string{"javascript", "typescript"} }
+
 // NestJSDetector detects Controller prefix declarations in the NestJS framework.
 type NestJSDetector struct{}
+
 // Detect extracts @Controller decorator prefixes from TypeScript source code.
 func (d NestJSDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
@@ -95,8 +107,10 @@ func (d NestJSDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	}
 	return results
 }
+
 // SupportedLanguages returns the languages supported by the NestJS detector.
 func (d NestJSDetector) SupportedLanguages() []string { return []string{"typescript"} }
+
 // DefaultDetectors returns all built-in prefix detectors.
 func DefaultDetectors() []PrefixDetector {
 	return []PrefixDetector{
@@ -105,6 +119,7 @@ func DefaultDetectors() []PrefixDetector {
 		NestJSDetector{},
 	}
 }
+
 // countLines calculates the line number (1-based) from a byte offset.
 func countLines(lines []string, offset int) int {
 	current := 0
@@ -116,6 +131,7 @@ func countLines(lines []string, offset int) int {
 	}
 	return 1
 }
+
 // getMatchGroup retrieves matched text from a named regex group.
 func getMatchGroup(src []byte, match []int, re *regexp.Regexp, name string) string {
 	idx := re.SubexpIndex(name)
@@ -129,6 +145,7 @@ func getMatchGroup(src []byte, match []int, re *regexp.Regexp, name string) stri
 	}
 	return string(src[start:end])
 }
+
 // findClassNameAfterLine finds the first class name declaration after the specified line.
 func findClassNameAfterLine(lines []string, fromLine int) string {
 	classRe := regexp.MustCompile(`class\s+(\w+)`)
@@ -139,6 +156,7 @@ func findClassNameAfterLine(lines []string, fromLine int) string {
 	}
 	return ""
 }
+
 // detectForFile analyzes a file using all detectors and returns merged results.
 func detectForFile(detectors []PrefixDetector, filePath string, src []byte) []RouterPrefix {
 	var prefixes []RouterPrefix
@@ -150,6 +168,7 @@ func detectForFile(detectors []PrefixDetector, filePath string, src []byte) []Ro
 	}
 	return prefixes
 }
+
 // languageMatch checks whether the file extension matches a supported language.
 func languageMatch(langs []string, ext string) bool {
 	for _, lang := range langs {

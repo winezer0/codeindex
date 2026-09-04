@@ -1,5 +1,7 @@
 package graph_store
+
 import "context"
+
 // ContextConstantValueWriter is the cancellation-aware constant value data write interface (optional
 // extension capability). Specifically persists literal values (string/number) of
 // constant-type nodes, stored independently indexed by scope and node ID. Metadata
@@ -21,6 +23,7 @@ type ContextConstantValueWriter interface {
 	// file path.
 	DeleteConstantValuesByFilesContext(context.Context, string, []string) error
 }
+
 // ContextConstantValueReader is the cancellation-aware constant value data read interface, corresponding to
 // ContextConstantValueWriter's write capability. Queries the corresponding constant values
 // for the given node ID list inside one scope, returning a fresh map (node ID → constant text value).

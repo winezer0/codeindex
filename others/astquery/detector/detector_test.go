@@ -1,5 +1,7 @@
 package detector
+
 import "testing"
+
 func TestRegistryRejectsDuplicatesAndReturnsSnapshots(t *testing.T) {
 	registry := NewRegistry()
 	original := &Detector{

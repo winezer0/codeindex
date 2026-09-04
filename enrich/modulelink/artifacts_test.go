@@ -1,11 +1,12 @@
 package modulelink
 
 import (
+	"sort"
+	"testing"
+
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
-	"testing"
 )
 
 func TestBuildGraphArtifacts(t *testing.T) {

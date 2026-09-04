@@ -1,18 +1,22 @@
 package quality
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func mustBuildResolutionReport(t *testing.T, graph graph_store.Store) ResolutionReport {
 	t.Helper()
 	report, err := BuildResolutionReport(context.Background(), graph)
 	require.NoError(t, err)
 	return report
 }
+
 // TestBuildResolutionReport verifies resolution status, structured external, and confidence tier statistics.
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
@@ -62,6 +66,7 @@ func TestResolutionReportValidateQuality(t *testing.T) {
 		t.Fatal("invalid threshold must fail validation")
 	}
 }
+
 // TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.
 func TestResolutionReportEmpty(t *testing.T) {
 	report := mustBuildResolutionReport(t, graph_memory.New())
@@ -71,6 +76,7 @@ func TestResolutionReportEmpty(t *testing.T) {
 	require.Empty(t, report.ByConfidenceBand)
 	require.Empty(t, report.ByResolverReason)
 }
+
 // TestResolutionReportMerge verifies that multi-repository reports merge stably by field and group.
 func TestResolutionReportMerge(t *testing.T) {
 	report := ResolutionReport{TotalRelations: 1, ResolvedRelations: 1, SpeculativeRelations: 1, MetadataViolations: 1, ByOrigin: map[string]int{"a": 1}}

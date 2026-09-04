@@ -2,8 +2,9 @@ package calltarget
 
 import (
 	"context"
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestResolveArgOfByCallsiteFollowsResolvedCall verifies that argument ownership follows the calls target at the same callsite.

@@ -4,23 +4,26 @@
 
 ## 一、背景
 
-当前图模型已经通过 `basetypes.IsProjectionEdge(edge.Kind)` 统一识别查询期投影边，并在持久化边界拒绝 `EdgeMethodDispatchTo`、`EdgeRouteToHandler` 等投影 Kind。
+当前图模型已经通过 `basetypes.IsProjectionEdge(edge.Kind)` 统一识别查询期投影边，并在持久化边界拒绝
+`EdgeMethodDispatchTo`、`EdgeRouteToHandler` 等投影 Kind。
 
-但现有实现仍使用 `ViaQueryDispatch` 重复标记投影身份，并在 SQLite Via 冲突策略中识别 `query-dispatch` 和 `reverse_entrypoint:*`。mgsast 还把反向入口遍历写入 `GraphEdge.Via`，并让 Via 参与路径指纹。这使 Via 同时承担生成机制、投影分类、遍历方向和路径身份等多种职责。
+但现有实现仍使用 `ViaQueryDispatch` 重复标记投影身份，并在 SQLite Via 冲突策略中识别 `query-dispatch` 和
+`reverse_entrypoint:*`。mgsast 还把反向入口遍历写入 `GraphEdge.Via`，并让 Via 参与路径指纹。这使 Via
+同时承担生成机制、投影分类、遍历方向和路径身份等多种职责。
 
 项目处于开发阶段，数据库会重建，因此本方案不提供历史数据迁移和旧格式兼容。
 
 ## 二、目标职责
 
-| 信息 | 唯一权威载体 |
-|---|---|
-| 关系语义 | `Edge.Kind` |
-| 是否查询期投影 | `IsProjectionEdge(Edge.Kind)` |
-| 投影来源 | `MetaDerivedFrom` |
-| 生成机制 | `Edge.Via` |
-| 来源权威等级 | `Origin`、`Confidence` |
+| 信息          | 唯一权威载体                         |
+|-------------|--------------------------------|
+| 关系语义        | `Edge.Kind`                    |
+| 是否查询期投影     | `IsProjectionEdge(Edge.Kind)`  |
+| 投影来源        | `MetaDerivedFrom`              |
+| 生成机制        | `Edge.Via`                     |
+| 来源权威等级      | `Origin`、`Confidence`          |
 | mgsast 遍历方向 | `GraphEdge.TraversalDirection` |
-| 边与路径身份 | 结构字段，不包含 Via |
+| 边与路径身份      | 结构字段，不包含 Via                   |
 
 `Edge.Via` 只记录稳定的生成机制，例如 `grpc.stub`、`sql.callsite`、`spring.di` 和 `framework.entry`。
 

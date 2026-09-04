@@ -1,4 +1,5 @@
 package testdata_indexer_test
+
 import (
 	"context"
 	"log/slog"
@@ -7,13 +8,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
+
 // indexerJavaAnalyze executes the full IndexCtx pipeline, collects edges, and returns classified statistics and details of all edges.
 func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edge, nodes []*basetypes.Node) {
 	t.Helper()
@@ -94,6 +97,7 @@ func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
 		}
 	}
 }
+
 // TestIndexer_Java_CallGraph runs the full IndexCtx pipeline to analyze Java testdata,
 // outputs classified statistics and resolution results of all edges, with no hard assertions (records analysis findings only).
 func TestIndexer_Java_CallGraph(t *testing.T) {

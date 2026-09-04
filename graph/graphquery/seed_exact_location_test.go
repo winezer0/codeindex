@@ -1,12 +1,15 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestSeedQueryBetweenSeedsUsesExactCallSites verifies precise source and sink lookup in one chain.
 func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph := graph_memory.New()
@@ -38,6 +41,7 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{source.ID, middle.ID, sink.ID}, result.Paths[0].Nodes)
 }
+
 // TestSeedResolverExactCallSiteRequiresCaller verifies that call-site constraints do not become definition matching.
 func TestSeedResolverExactCallSiteRequiresCaller(t *testing.T) {
 	graph := graph_memory.New()
@@ -49,6 +53,7 @@ func TestSeedResolverExactCallSiteRequiresCaller(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, candidates)
 }
+
 // TestSeedResolverExactLocationRunsBeforeCandidateLimit verifies that filtering precedes MaxCandidates.
 func TestSeedResolverExactLocationRunsBeforeCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
@@ -61,6 +66,7 @@ func TestSeedResolverExactLocationRunsBeforeCandidateLimit(t *testing.T) {
 	require.Len(t, candidates, 1)
 	require.Equal(t, "second", candidates[0].Node.ID)
 }
+
 // TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol verifies definition matching details.
 func TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol(t *testing.T) {
 	graph := graph_memory.New()
@@ -77,6 +83,7 @@ func TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol(t *testing.T) 
 	require.NoError(t, err)
 	require.Empty(t, candidates)
 }
+
 // TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls verifies UNRS targets retain call-site matching.
 func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T) {
 	graph := newSeedContextGraph()

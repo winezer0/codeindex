@@ -60,15 +60,15 @@ result, err := commentstrip.Strip(source, "go", opts)
 
 ## 支持的语言族
 
-| 语言族 | 示例语言 | 注释形式 |
-| --- | --- | --- |
-| C 风格 | C、C++、Go、Java、JavaScript、Rust、PHP、Swift、Kotlin | `//`、`/* ... */` |
-| `#` 风格 | Python、Ruby、Shell、YAML、TOML、Perl、R | `#` |
-| SQL/短横线风格 | SQL、Ada、Elm | `--`，SQL 额外支持 `/* ... */` |
-| Lua | Lua | `--`、`--[[ ... ]]`、`--[=[ ... ]=]` |
-| Haskell | Haskell | `--`、嵌套 `{- ... -}` |
-| JSON 配置 | JSONC、JSON5 | `//`、`/* ... */` |
-| 标记语言 | HTML、XML | `<!-- ... -->` |
+| 语言族       | 示例语言                                           | 注释形式                               |
+|-----------|------------------------------------------------|------------------------------------|
+| C 风格      | C、C++、Go、Java、JavaScript、Rust、PHP、Swift、Kotlin | `//`、`/* ... */`                   |
+| `#` 风格    | Python、Ruby、Shell、YAML、TOML、Perl、R             | `#`                                |
+| SQL/短横线风格 | SQL、Ada、Elm                                    | `--`，SQL 额外支持 `/* ... */`          |
+| Lua       | Lua                                            | `--`、`--[[ ... ]]`、`--[=[ ... ]=]` |
+| Haskell   | Haskell                                        | `--`、嵌套 `{- ... -}`                |
+| JSON 配置   | JSONC、JSON5                                    | `//`、`/* ... */`                   |
+| 标记语言      | HTML、XML                                       | `<!-- ... -->`                     |
 
 也支持使用对应的文件名或扩展名作为 `language` 参数。
 

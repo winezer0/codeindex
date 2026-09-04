@@ -1,8 +1,10 @@
 package cfg
+
 import (
 	"strings"
 	"testing"
 )
+
 // mustBuild builds a CFG and fails the test on error.
 func mustBuild(t *testing.T, src, lang string) *CFG {
 	t.Helper()
@@ -12,6 +14,7 @@ func mustBuild(t *testing.T, src, lang string) *CFG {
 	}
 	return c
 }
+
 // stmtByText finds the first statement whose text contains sub.
 func stmtByText(t *testing.T, c *CFG, sub string) *Statement {
 	t.Helper()
@@ -30,6 +33,7 @@ func stmtTexts(c *CFG) []string {
 	}
 	return out
 }
+
 // hasEdge reports whether an edge with the label connects the blocks
 // holding the two statements (or block IDs when from/to are ints).
 func hasEdgeLabel(c *CFG, label EdgeLabel) bool {
@@ -48,6 +52,7 @@ func edgeBetween(c *CFG, from, to int, label EdgeLabel) bool {
 	}
 	return false
 }
+
 // chainFor returns the def→use chain for (use statement, var).
 func chainFor(t *testing.T, r *ReachingResult, stmt int, v string) UseChain {
 	t.Helper()
@@ -75,6 +80,7 @@ func containsInt(xs []int, x int) bool {
 	}
 	return false
 }
+
 // ---------------------------------------------------------------------------
 // construction basics
 // ---------------------------------------------------------------------------
@@ -269,8 +275,10 @@ func f() {
 		t.Fatalf("infinite loop needs loop_back and break edges: %+v", c.Edges)
 	}
 }
+
 // blockLabelByID returns a block's label.
 func blockLabelByID(c *CFG, id int) string { return c.Blocks[id].Label }
+
 // breakEdgeTarget returns the block a break statement's break edge
 // targets, or -1.
 func breakEdgeTarget(c *CFG, br *Statement) int {
@@ -281,6 +289,7 @@ func breakEdgeTarget(c *CFG, br *Statement) int {
 	}
 	return -1
 }
+
 // Go select 内的 `break` 必须退出 select，而不是外围循环。
 // 修复后 break 的目标是 switch_end 块；修复前 break 泄漏到循环/函数出口，
 // select 后的语句变得不可达。
@@ -314,6 +323,7 @@ func TestBuildGoSelectBreakExitsSelect(t *testing.T) {
 		t.Errorf("s++ must see a prior def of s: %v", chS.Defs)
 	}
 }
+
 // 带标签的 Go switch：`break L` 必须解析到 switch 结束处，
 // 以便 switch 后的使用能看到 case 内的定义。修复前带标签的 break 泄漏到函数出口，
 // 导致 `s = 1` 永远无法到达 `return s`。
@@ -344,6 +354,7 @@ func TestBuildGoLabeledSwitchBreak(t *testing.T) {
 		t.Errorf("in-case def `s = 1` must reach the return via the labeled break: %v", ch.Defs)
 	}
 }
+
 // Go 类型 switch `switch v := x.(type)` 必须定义别名 v；
 // case 内 v 的每次使用必须链回到该定义。
 func TestBuildGoTypeSwitchAliasDefines(t *testing.T) {
@@ -387,6 +398,7 @@ func containsString(xs []string, x string) bool {
 	}
 	return false
 }
+
 // ---------------------------------------------------------------------------
 // reaching definitions — textbook shapes
 // ---------------------------------------------------------------------------
@@ -411,6 +423,7 @@ func f() int {
 		t.Errorf("live definition %d does not reach the use: %v", def2.Index, ch.Defs)
 	}
 }
+
 // 分支合并联合：两个分支的定义都到达合并后的使用点。
 func TestReachingBranchMergeUnion(t *testing.T) {
 	c := mustBuild(t, `
@@ -437,6 +450,7 @@ func f(a bool) int {
 		t.Errorf("pre-branch def %d is killed on every path and must not reach: %v", d0.Index, ch.Defs)
 	}
 }
+
 // 单臂 if：初始定义与分支定义一起在合并点存活。
 func TestReachingOneArmedIfKeepsBoth(t *testing.T) {
 	c := mustBuild(t, `
@@ -457,6 +471,7 @@ func f(a bool) int {
 		t.Errorf("one-armed if must keep both defs at the join: %v", ch.Defs)
 	}
 }
+
 // 循环携带定义：循环底部的定义在下一次迭代中到达循环顶部的使用点。
 func TestReachingLoopCarried(t *testing.T) {
 	c := mustBuild(t, `
@@ -495,6 +510,7 @@ func f(n int) int {
 		t.Errorf("post-loop use must union zero-trip and loop defs: %v", chRet.Defs)
 	}
 }
+
 // 参数是块 0 的定义，到达每个未被遮盖的使用点。
 func TestReachingParamsReachUses(t *testing.T) {
 	c := mustBuild(t, `
@@ -517,6 +533,7 @@ func f(a int, b int) int {
 		t.Errorf("param defs live in the entry block %d, got %d", c.Entry, paramStmt.Block)
 	}
 }
+
 // 没有定义语句的使用（包全局变量）不产生链。
 func TestReachingGlobalsHaveNoChain(t *testing.T) {
 	c := mustBuild(t, `
@@ -530,6 +547,7 @@ func f() int {
 		t.Errorf("global reads must not produce chains")
 	}
 }
+
 // 提前返回剪枝：同一分支中 return 后的定义无法到达其之前的使用点。
 func TestReachingEarlyReturnIsolation(t *testing.T) {
 	c := mustBuild(t, `
@@ -567,6 +585,7 @@ func f(a bool) int {
 		t.Errorf("late return sees only the redefinition: %v", chLate.Defs)
 	}
 }
+
 // 语句粒度：同一变量在不同语句中的两次使用获得独立的链。
 func TestReachingStatementGranularity(t *testing.T) {
 	c := mustBuild(t, `
@@ -592,6 +611,7 @@ func f() int {
 		t.Errorf("z := x must see only the second def: %v", chZ.Defs)
 	}
 }
+
 // 闭包是不透明的：函数字面量内的赋值不会在外部框架中定义。
 func TestClosureOpaque(t *testing.T) {
 	c := mustBuild(t, `
@@ -612,6 +632,7 @@ func f() int {
 		t.Errorf("closure write must not count as an enclosing-scope def: %v", ch.Defs)
 	}
 }
+
 // ---------------------------------------------------------------------------
 // options / rendering
 // ---------------------------------------------------------------------------

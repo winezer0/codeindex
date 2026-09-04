@@ -1,11 +1,14 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	ctx := context.Background()
 	g := New()

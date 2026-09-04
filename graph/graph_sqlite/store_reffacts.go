@@ -3,9 +3,10 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"strings"
 )
 
 // Compile-time assertions that the SQLite Store satisfies the optional

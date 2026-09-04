@@ -1,13 +1,16 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestAddNode_Idempotent verifies the idempotency invariant for adding nodes to the graph:
 // N repeated AddNode calls converge to the same Stats() and the same secondary index
 // content as a single call. Without this guarantee, a daemon restart that re-runs
@@ -40,6 +43,7 @@ func TestAddNode_Idempotent(t *testing.T) {
 	assert.Len(t, byRepo, 1, "byRepo must not duplicate")
 	assert.Equal(t, n, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.Foo"))
 }
+
 // TestAddEdge_Idempotent is the edge counterpart of the node test. Under identical
 // (From, To, Kind, FilePath, Line), repeated AddEdge calls converge to a single
 // adjacency list entry. This is what makes the "edge count doubles on every daemon
@@ -56,6 +60,7 @@ func TestAddEdge_Idempotent(t *testing.T) {
 	assert.Len(t, graph_testutil.OutEdges(t, context.Background(), g, "b::B"), 1, "outEdges must have exactly one entry")
 	assert.Len(t, graph_testutil.InEdges(t, context.Background(), g, "a::A"), 1, "inEdges must have exactly one entry")
 }
+
 // TestAddEdge_DifferentFromSameTo protects the edgeKey shape: two edges with different
 // From but identical (To, Kind, FilePath, Line) must both be preserved as distinct
 // entries in the target's inEdges bucket. An early version of the sidecar omitted
@@ -75,6 +80,7 @@ func TestAddEdge_DifferentFromSameTo(t *testing.T) {
 	in := graph_testutil.InEdges(t, context.Background(), g, "target::T")
 	assert.Len(t, in, 2, "two distinct callers must both appear in inEdges")
 }
+
 // TestAddEdge_LineDisambiguates proves that two call sites from the same caller to the
 // same callee but on different lines are both preserved — they are distinct edges,
 // not duplicates. `foo(); foo();` inside one function must survive dedup.
@@ -86,6 +92,7 @@ func TestAddEdge_LineDisambiguates(t *testing.T) {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 11})
 	assert.Equal(t, 2, graph_testutil.EdgeCount(t, context.Background(), g), "different lines must produce distinct edges")
 }
+
 // TestAddNode_Replace verifies that re-adding a node with updated Meta preserves the
 // slice position and replaces the pointer in place. This is the "same ID, new
 // signature / new lines" case that happens during incremental reindexing after a
@@ -108,6 +115,7 @@ func TestAddNode_Replace(t *testing.T) {
 	// and rely on it reflecting the current node state.
 	assert.Same(t, n2, graph_testutil.FileNodes(t, context.Background(), g, "a")[0])
 }
+
 // TestAddNode_MigrateBuckets verifies that when a replacement changes a node's
 // FilePath / Name / PkgName, secondary index entries are migrated from the old
 // bucket to the new one. Without this, a rename (uncommon but legitimate) would
@@ -127,6 +135,7 @@ func TestAddNode_MigrateBuckets(t *testing.T) {
 	assert.Nil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.Old"))
 	assert.NotNil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.New"))
 }
+
 // TestAddNode_PreservesPkgNameOnEmptyDowngrade pins the warmup bug where some paths
 // re-Added an existing repo-tagged node with PkgName="" — silently clearing it from
 // byRepo[prefix] without touching the underlying nodes map. The user-visible symptom:
@@ -155,6 +164,7 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 	assert.Equal(t, "myrepo", graph_testutil.Node(t, context.Background(), g, "myrepo/file.go::Foo").RepoPrefix,
 		"RepoPrefix on the stored node must be preserved")
 }
+
 // TestEvictFile_SwapWithLast exercises the sidecar-based swap-with-last removal path.
 // Each file uses enough nodes that iteration order would expose a buggy sidecar
 // position. The assertion is simple: after eviction, the graph has zero entries for
@@ -175,6 +185,7 @@ func TestEvictFile_SwapWithLast(t *testing.T) {
 	assert.Empty(t, graph_testutil.FileNodes(t, context.Background(), g, "f.go"))
 	assert.Equal(t, 0, graph_testutil.NodeCount(t, context.Background(), g))
 }
+
 // TestRestartStability simulates a daemon restart cycle: snapshot into a new graph
 // (by replaying AddNode/AddEdge, which is what loadSnapshot does), and verify that
 // Stats() matches the original. Repeat several times to catch any cross-restart
@@ -237,6 +248,7 @@ func buildRepresentativeGraph() *Graph {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/b.go::Fn3", To: "r2/c.go::Fn4", Kind: basetypes.EdgeCalls, SourceFile: "r1/b.go", Line: 5})
 	return g
 }
+
 // TestReindexEdge_UpdatesSidecar verifies that when the resolver changes an edge's To
 // field (UNRS::X → real::X), ReindexEdge migrates the inEdges bucket plus both
 // sidecars. A bug here would manifest as GetInEdges returning zero entries after
@@ -265,6 +277,7 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	g.AddEdgeContext(context.Background(), e)
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "AddEdge after ReindexEdge must still dedup")
 }
+
 // TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo regression-tests the daemon crash:
 //
 //	panic: runtime error: index out of range [N] with length N
@@ -326,6 +339,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// eHead has been migrated to its new target.
 	assert.Len(t, graph_testutil.InEdges(t, context.Background(), g, "y::Y"), 1, "eHead's new target should hold one edge")
 }
+
 // TestReindexEdge_OutEdgeKeysStayConsistent regression-tests the daemon warmup panic:
 //
 //	panic: runtime error: index out of range [61] with length 58
@@ -390,6 +404,7 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	require.Len(t, out, 1)
 	assert.Equal(t, "t2-prime-prime", out[0].To)
 }
+
 // TestEvictFile_AfterReindex regression-tests the same panic through the eviction path
 // the daemon actually hits (EvictFile → evictEdgesLocked), not through the public
 // RemoveEdge API. The test sets up the exact corruption window from the daemon panic:
@@ -450,6 +465,7 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 	// All edges removed — bucket should be empty.
 	assert.Empty(t, graph_testutil.OutEdges(t, context.Background(), g, "src/a.go::A"), "outEdges bucket must drain after every target was evicted")
 }
+
 // edgeIdentityGraph builds a two-node graph with one A→B calls edge at
 // the given Origin, returning the graph and the live in-graph edge.
 func edgeIdentityGraph(t *testing.T, origin string) (*Graph, *basetypes.Edge) {
@@ -462,6 +478,7 @@ func edgeIdentityGraph(t *testing.T, origin string) (*Graph, *basetypes.Edge) {
 	require.Len(t, out, 1)
 	return g, out[0]
 }
+
 // TestSetEdgeProvenance_ChangesIdentityAndCounts proves SetEdgeProvenance is a
 // delete-then-insert of edge identity: a real Origin change flips the IdentityHash
 // and bumps the revision counter by exactly one, while the logical adjacency slot
@@ -479,6 +496,7 @@ func TestSetEdgeProvenance_ChangesIdentityAndCounts(t *testing.T) {
 	assert.Len(t, graph_testutil.OutEdges(t, context.Background(), g, "p/a.go::A"), 1, "outEdges count must not change")
 	assert.Len(t, graph_testutil.InEdges(t, context.Background(), g, "p/b.go::B"), 1, "inEdges count must not change")
 }
+
 // TestSetEdgeProvenance_NoOpWhenOriginUnchanged proves SetEdgeProvenance is a no-op
 // when the call does not actually change the Origin: identity is stable, the counter
 // is unaffected, and the return value is false.
@@ -490,12 +508,14 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 	assert.Equal(t, before, e.IdentityHash(), "identity hash must be stable on a no-op")
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "a no-op must not bump the counter")
 }
+
 // TestSetEdgeProvenanceUpdatesOrigin confirms provenance updates only the Origin.
 func TestSetEdgeProvenanceUpdatesOrigin(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
 	g.SetEdgeProvenanceContext(context.Background(), e, basetypes.OriginLSPResolved)
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 }
+
 // TestAddEdge_ReaddWithUpgradedOriginCounts proves the second mutation path: re-adding
 // an edge with the same logical key but an upgraded Origin (the resolver's AddEdge-based
 // upgrade path) replaces the slot in place and counts as exactly one identity revision —
@@ -511,6 +531,7 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 	assert.Equal(t, 1, g.EdgeIdentityRevisions(), "the Origin upgrade on re-add must be counted once")
 	assert.Equal(t, basetypes.OriginLSPResolved, graph_testutil.OutEdges(t, context.Background(), g, "p/a.go::A")[0].Origin, "newer Origin wins")
 }
+
 // TestAddEdge_ReaddWithSameOriginDoesNotCount proves that an idempotent re-add carrying
 // the same Origin is not mistaken for a provenance change.
 func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
@@ -521,6 +542,7 @@ func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "idempotent re-add must not grow the edge count")
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "re-add with an unchanged Origin is not a revision")
 }
+
 // TestVerifyEdgeIdentities_PassesOnNormalGraph proves that a graph built only through
 // sanctioned mutation paths (AddEdge, SetEdgeProvenance) is internally consistent —
 // the out-edge and in-edge views agree on the identity of every edge that carries provenance.
@@ -539,6 +561,7 @@ func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 	g.SetEdgeProvenanceContext(context.Background(), out[0], basetypes.OriginLSPResolved)
 	require.NoError(t, g.VerifyEdgeIdentities(), "SetEdgeProvenance must preserve identity consistency")
 }
+
 // TestVerifyEdgeIdentities_CatchesDivergentOrigin proves the verifier is not vacuous:
 // when an edge's Origin is changed on only one adjacency view (the failure mode of
 // cloning the edge object and mutating Origin without routing through SetEdgeProvenance),

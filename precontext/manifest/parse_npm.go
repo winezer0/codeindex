@@ -1,9 +1,11 @@
 package manifest
+
 import (
 	"encoding/json"
 	"sort"
 	"strings"
 )
+
 // ParsePackageJSON parses package.json files in the npm ecosystem.
 // It reads dependency blocks in order: dependencies, devDependencies,
 // peerDependencies, optionalDependencies, parsing each declared package into
@@ -43,6 +45,7 @@ func ParsePackageJSON(source []byte) []Spec {
 	specs = append(specs, packageJSONBlock(manifest.OptionalDependencies, "optional")...)
 	return specs
 }
+
 // ParseNpmAlias parses NPM alias dependencies and extracts the real package name.
 // NPM supports aliasing a dependency via the npm: prefix, e.g.:
 // "shared":  "npm:@acme/shared-lib@1.4.0"  → real name: @acme/shared-lib
@@ -73,6 +76,7 @@ func ParseNpmAlias(value string) (realName string, ok bool) {
 	}
 	return name, true
 }
+
 // packageJSONBlock parses a single dependency block and batch-generates
 // dependency description structs.
 // deps: package-name-to-version mapping for the current block.
@@ -110,6 +114,7 @@ func packageJSONBlock(deps map[string]string, kind string) []Spec {
 	})
 	return out
 }
+
 // ParsePackageLockJSON parses NPM v2/v3 package-lock.json lock files.
 // It reads the packages map from the file, generates a dependency description
 // struct for each package, and fills in the actual locked version.

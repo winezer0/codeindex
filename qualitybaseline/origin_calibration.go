@@ -1,10 +1,13 @@
 package qualitybaseline
+
 import (
 	"fmt"
 	"math"
 	"sort"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // OriginLabel records whether an observed relation is supported by a labelled truth set.
 type OriginLabel struct {
 	ID               string `json:"id"`
@@ -23,6 +26,7 @@ type OriginLabel struct {
 	ExpectedTarget   string `json:"expected_target,omitempty"`
 	ObservedTarget   string `json:"observed_target,omitempty"`
 }
+
 // CalibrationStats summarizes relation quality for one grouping dimension.
 type CalibrationStats struct {
 	Samples       int     `json:"samples"`
@@ -34,6 +38,7 @@ type CalibrationStats struct {
 	Precision     float64 `json:"precision"`
 	Recall        float64 `json:"recall"`
 }
+
 // OriginCalibrationBand summarizes labelled quality for one Origin.
 type OriginCalibrationBand struct {
 	Origin                   string  `json:"origin"`
@@ -49,6 +54,7 @@ type OriginCalibrationBand struct {
 	AbsoluteCalibrationError float64 `json:"absolute_calibration_error"`
 	CalibrationError         float64 `json:"calibration_error"` // Deprecated signed alias for ScoreGap.
 }
+
 // OriginCalibration summarizes Origin quality without changing persisted scores.
 type OriginCalibration struct {
 	Samples               int                              `json:"samples"`
@@ -71,6 +77,7 @@ type OriginCalibration struct {
 	ByEdgeKind            map[string]CalibrationStats      `json:"by_edge_kind,omitempty"`
 	ByResolverReason      map[string]CalibrationStats      `json:"by_resolver_reason,omitempty"`
 }
+
 // EvaluateOriginCalibration computes precision and recall from labelled relations.
 func EvaluateOriginCalibration(labels []OriginLabel) OriginCalibration {
 	result := OriginCalibration{
@@ -147,6 +154,7 @@ func resolverReasonKey(reason string) string {
 	}
 	return reason
 }
+
 // ValidateOriginCalibration checks that labelled data references known origins and preserves score ordering.
 func ValidateOriginCalibration(calibration OriginCalibration) error {
 	for origin, band := range calibration.ByOrigin {
@@ -184,6 +192,7 @@ func knownOrigin(origin string) bool {
 		return false
 	}
 }
+
 // SortedOrigins returns calibration origins in deterministic score order.
 func (calibration OriginCalibration) SortedOrigins() []string {
 	origins := make([]string, 0, len(calibration.ByOrigin))

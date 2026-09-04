@@ -1,8 +1,10 @@
 package cfg
+
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	pylang "github.com/winezer0/parser/tsitter/python"
 )
+
 // ---------------------------------------------------------------------------
 // Python
 // ---------------------------------------------------------------------------
@@ -37,6 +39,7 @@ var pySpec = &langSpec{
 	paramSkipKinds:  map[string]bool{"type": true},
 	dispatch:        pyDispatch,
 }
+
 // pyDispatch Python语法调度：if/elif链式、while/for-else、try-except、match模式匹配
 func pyDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
@@ -93,6 +96,7 @@ func pyDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
+
 // buildPyMatch 处理Python 3.10+ match模式匹配，每个case独立分支无穿透
 func (b *builder) buildPyTry(n *sitter.Node) {
 	p := tryParts{bodyNode: n.ChildByFieldName("body")}
@@ -116,6 +120,7 @@ func (b *builder) buildPyTry(n *sitter.Node) {
 	}
 	b.buildTry(p)
 }
+
 // buildPyTry 将Python try/except/else/else/finally映射到通用异常构造器
 func (b *builder) buildPyMatch(n *sitter.Node) {
 	b.ensureCur()
@@ -164,6 +169,7 @@ func (b *builder) buildPyMatch(n *sitter.Node) {
 	}
 	b.cur = after
 }
+
 // isPyWildcardCase 判断case是否为通配符case _，匹配后后续分支不可达
 func isPyWildcardCase(pat *sitter.Node) bool {
 	return pat.NamedChildCount() == 0

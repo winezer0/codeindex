@@ -2,12 +2,13 @@
 package calltarget
 
 import (
+	"path"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"path"
-	"strings"
 )
 
 // addImportAlias records the mapping from file-level import aliases to original symbol names.

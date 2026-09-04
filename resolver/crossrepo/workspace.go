@@ -1,12 +1,16 @@
 package crossrepo
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type workspaceIndex struct {
 	members map[string]map[string]struct{}
 }
+
 func buildWorkspaceIndex(ctx context.Context, g graph_store.ContextReader, wsFn func(repoPrefix string) string) (*workspaceIndex, error) {
 	idx := &workspaceIndex{members: make(map[string]map[string]struct{})}
 	if wsFn == nil {
@@ -46,9 +50,11 @@ func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
 	}
 	return false
 }
+
 type reachabilityChecker struct {
 	reachable map[string]map[string]struct{}
 }
+
 func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*reachabilityChecker, error) {
 	rc := &reachabilityChecker{reachable: make(map[string]map[string]struct{})}
 	add := func(callerFile, dir string) {

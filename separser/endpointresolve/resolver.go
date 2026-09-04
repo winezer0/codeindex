@@ -1,17 +1,22 @@
 package endpointresolve
+
 import (
 	"github.com/winezer0/parser/basetypes"
 )
+
 // metaConstName is the key for storing constant names in node Meta.
 const metaConstName = "const_name"
+
 // metaConstValue is the key for storing constant values in node Meta.
 const metaConstValue = "const_value"
+
 // NodeResolver is a const lookup resolver based on graph nodes.
 type NodeResolver struct {
 	filePath         string
 	nodesByFile      map[string][]*basetypes.Node
 	nodesByWorkspace map[string][]*basetypes.Node
 }
+
 // NewNodeResolver creates a node resolver within the current file scope.
 func NewNodeResolver(filePath string, nodes []*basetypes.Node) *NodeResolver {
 	r := &NodeResolver{
@@ -24,6 +29,7 @@ func NewNodeResolver(filePath string, nodes []*basetypes.Node) *NodeResolver {
 	}
 	return r
 }
+
 // AddNode adds a node to the resolver index.
 func (r *NodeResolver) AddNode(n *basetypes.Node) {
 	if n == nil {
@@ -36,10 +42,12 @@ func (r *NodeResolver) AddNode(n *basetypes.Node) {
 	}
 	r.nodesByWorkspace[n.RepoPrefix] = append(r.nodesByWorkspace[n.RepoPrefix], n)
 }
+
 // ResolveConst looks up the constant value corresponding to an identifier within the current file scope.
 func (r *NodeResolver) ResolveConst(name string) (value string, ok bool) {
 	return r.ResolveConstInFile(name, r.filePath)
 }
+
 // ResolveConstInFile looks up the constant value corresponding to an identifier, prioritizing the same file, then falling back to the same parse result.
 func (r *NodeResolver) ResolveConstInFile(name, filePath string) (value string, ok bool) {
 	// Prioritize lookup in the same file
@@ -59,6 +67,7 @@ func (r *NodeResolver) ResolveConstInFile(name, filePath string) (value string, 
 	}
 	return "", false
 }
+
 // searchNodes searches for matching constant values in a node list.
 func searchNodes(name string, nodes []*basetypes.Node) (string, bool) {
 	for _, n := range nodes {

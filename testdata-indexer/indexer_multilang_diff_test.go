@@ -1,4 +1,5 @@
 package testdata_indexer_test
+
 import (
 	"context"
 	"encoding/json"
@@ -6,19 +7,22 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
+
 type parserResolverDiffCase struct {
 	name     string
 	dir      string
 	language string
 }
+
 // TestIndexer_MultiLanguage_DeltaEdges compares edge differences between parser and resolver stages across multiple languages.
 func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	if testing.Short() {
@@ -133,6 +137,7 @@ func writeJSONArtifact(t *testing.T, path string, value any) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 }
+
 // requireNoGeneratedCSharpEdges verifies that the C# resolved index result does not include build output directories.
 func requireNoGeneratedCSharpEdges(t *testing.T, edges []*basetypes.Edge) {
 	t.Helper()

@@ -1,12 +1,16 @@
 package contracts
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 const maxRouterContextDepth = 16
+
 type routerContextKey struct {
 	file   string
 	scope  string
@@ -18,6 +22,7 @@ type routerRelation struct {
 	kind   string
 	state  string
 }
+
 // resolveRouterContexts applies bounded router composition facts to provider contracts.
 func resolveRouterContexts(ctx context.Context, graph graph_store.ContextGraphWriter, registry *contractmodel.Registry, repoPrefix string) error {
 	var nodes []*basetypes.Node
@@ -44,6 +49,7 @@ func resolveRouterContexts(ctx context.Context, graph graph_store.ContextGraphWr
 	}
 	return nil
 }
+
 // collectRouterRelations indexes scoped group, mount, and with relationships.
 func collectRouterRelations(nodes []*basetypes.Node, repoPrefix string) map[routerContextKey][]routerRelation {
 	relations := make(map[routerContextKey][]routerRelation)
@@ -82,6 +88,7 @@ func collectRouterRelations(nodes []*basetypes.Node, repoPrefix string) map[rout
 	}
 	return relations
 }
+
 // collectRouterExports indexes exported router factories and their returned local routers.
 func collectRouterExports(nodes []*basetypes.Node, repoPrefix string) map[string][]routerContextKey {
 	exports := make(map[string][]routerContextKey)
@@ -101,6 +108,7 @@ func collectRouterExports(nodes []*basetypes.Node, repoPrefix string) map[string
 	}
 	return exports
 }
+
 // resolveRouterPrefix follows one bounded parent chain and returns diagnostic reasons.
 func resolveRouterPrefix(start routerContextKey, relations map[routerContextKey][]routerRelation) (string, []string) {
 	current := start
@@ -126,6 +134,7 @@ func resolveRouterPrefix(start routerContextKey, relations map[routerContextKey]
 	}
 	return joinRouterPathParts(parts), []string{basetypes.RouterDiagnosticContextTruncated}
 }
+
 // routerRelationsForKey applies exact, same-file, and unique cross-file lookup tiers.
 func routerRelationsForKey(key routerContextKey, relations map[routerContextKey][]routerRelation) []routerRelation {
 	if exact := relations[key]; len(exact) > 0 {
@@ -152,6 +161,7 @@ func routerRelationsForKey(key routerContextKey, relations map[routerContextKey]
 	}
 	return crossFile
 }
+
 // applyRouterContext updates a contract path and preserves resolver diagnostics.
 func applyRouterContext(registry *contractmodel.Registry, contract contractmodel.Contract, prefix string, diagnostics []string) {
 	originalID := contract.ID
@@ -169,6 +179,7 @@ func applyRouterContext(registry *contractmodel.Registry, contract contractmodel
 	}
 	registry.ReplaceInstance(originalID, contract)
 }
+
 // joinRouterPathParts joins ordered router prefix fragments.
 func joinRouterPathParts(parts []string) string {
 	result := ""
@@ -177,6 +188,7 @@ func joinRouterPathParts(parts []string) string {
 	}
 	return result
 }
+
 // joinRouterPaths joins two route path fragments with one separator.
 func joinRouterPaths(prefix, path string) string {
 	if prefix == "" {
@@ -187,6 +199,7 @@ func joinRouterPaths(prefix, path string) string {
 	}
 	return strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(path, "/")
 }
+
 // cloneContractMeta copies contract metadata before registry replacement.
 func cloneContractMeta(meta map[string]any) map[string]any {
 	clone := make(map[string]any, len(meta)+1)

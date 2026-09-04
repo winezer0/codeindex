@@ -1,14 +1,18 @@
 package graphquery
+
 import (
 	"context"
 	"sort"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 const (
 	defaultRelationDepth = 1
 	maxRelationDepth     = 64
 	defaultRelationEdges = 10000
 )
+
 // RelationQueryRequest describes a bounded call-relation traversal.
 // Reverse queries preserve the original source-to-target edge direction.
 type RelationQueryRequest struct {
@@ -18,6 +22,7 @@ type RelationQueryRequest struct {
 	MaxEdges int
 	Reverse  bool
 }
+
 // RelationQueryResult contains the unique call edges reached by a relation
 // traversal. Truncated is true when the edge budget or depth bound stopped the
 // traversal before the complete reachable relation set was visited.
@@ -25,6 +30,7 @@ type RelationQueryResult struct {
 	Edges     []*basetypes.Edge
 	Truncated bool
 }
+
 // QueryRelations executes a bounded call-relation traversal over the query
 // engine's graph view. It is the canonical relation-query implementation for
 // adapters that need direct and transitive call edges.
@@ -125,6 +131,7 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 	})
 	return result, nil
 }
+
 type relationKey struct {
 	from string
 	to   string
@@ -132,6 +139,7 @@ type relationKey struct {
 	file string
 	line int
 }
+
 func minRelationInt(left, right int) int {
 	if left < right {
 		return left

@@ -2,12 +2,13 @@ package passes
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/parser/basetypes"
 	"reflect"
 	"sort"
 	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/parser/basetypes"
 )
 
 const maxDynamicCandidates = 40

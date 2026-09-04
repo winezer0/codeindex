@@ -1,11 +1,15 @@
 package toolapi
+
 import (
 	"sort"
 	"sync"
 	"time"
-	contract "github.com/winezer0/codeindex/tools/contract"
+
+	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
+
 const metricsWindowCapacity = 256
+
 type invocationMetric struct {
 	duration     time.Duration
 	scannedNodes int
@@ -23,11 +27,13 @@ type performanceMetrics struct {
 	mu      sync.Mutex
 	windows map[string]*toolMetricWindow
 }
+
 // PerformanceReport 返回有界窗口内的工具性能聚合，不包含查询参数或源码。
 type PerformanceReport struct {
 	WindowCapacity int               `json:"window_capacity"`
 	Tools          []ToolPerformance `json:"tools,omitempty"`
 }
+
 // ToolPerformance 描述单个工具的执行成本聚合，不代表代码质量或漏洞结论。
 type ToolPerformance struct {
 	ToolName          string         `json:"tool_name"`
@@ -41,6 +47,7 @@ type ToolPerformance struct {
 	ScannedEdges      int64          `json:"scanned_edges"`
 	Truncations       map[string]int `json:"truncations,omitempty"`
 }
+
 func newPerformanceMetrics() *performanceMetrics {
 	return &performanceMetrics{windows: make(map[string]*toolMetricWindow)}
 }

@@ -7,6 +7,10 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/internal/logging"
@@ -15,9 +19,6 @@ import (
 	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
-	"log/slog"
-	"sync"
-	"time"
 )
 
 // RepoConfig configures indexing for a single repository in multi-repo mode.

@@ -3,11 +3,12 @@ package passes
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"strings"
 )
 
 // FilteredCall identifies a call edge selected for removal before target materialization.

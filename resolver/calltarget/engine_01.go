@@ -3,11 +3,12 @@ package calltarget
 
 import (
 	"context"
+	"path"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
-	"path"
-	"strings"
 )
 
 func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {

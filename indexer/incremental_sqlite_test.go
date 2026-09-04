@@ -1,6 +1,10 @@
 package indexer_test
 
 import (
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -8,9 +12,6 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func TestReindexFilesContextPublishesSQLiteSnapshotAtomically(t *testing.T) {

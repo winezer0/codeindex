@@ -1,11 +1,15 @@
 package graph_memory
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var _ graph_store.FileInvalidationWriter = (*Graph)(nil)
+
 // InvalidateFilesContext atomically removes generated data for several files
 // and preserves user-configured import bindings in the same scope.
 func (g *Graph) InvalidateFilesContext(ctx context.Context, codeScope scope.CodeScope, files []string) (int, int, error) {

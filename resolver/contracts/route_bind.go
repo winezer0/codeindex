@@ -1,10 +1,13 @@
 package contracts
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // bindResolvedRouteSymbols materializes authoritative Provides edges for route contracts.
 func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
@@ -55,6 +58,7 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 	}
 	return nil
 }
+
 // promoteResolvedRouteState upgrades a candidate after unique handler binding.
 func promoteResolvedRouteState(contractNode *basetypes.Node) {
 	if contractNode == nil || contractNode.Meta == nil {
@@ -69,6 +73,7 @@ func promoteResolvedRouteState(contractNode *basetypes.Node) {
 		meta[basetypes.MetaRouterResolutionState] = basetypes.RouterResolutionResolved
 	}
 }
+
 // annotateRouteBindingDiagnostics records unresolved or ambiguous handler evidence.
 func annotateRouteBindingDiagnostics(contractNode *basetypes.Node, handlers []*basetypes.Node) {
 	if contractNode.Meta == nil {
@@ -88,6 +93,7 @@ func annotateRouteBindingDiagnostics(contractNode *basetypes.Node, handlers []*b
 	}
 	contractNode.Meta[basetypes.MetaRouterCandidateIDs] = ids
 }
+
 // clearRouteBindingDiagnostics removes stale diagnostics after unique binding.
 func clearRouteBindingDiagnostics(contractNode *basetypes.Node) {
 	if contractNode == nil || contractNode.Meta == nil {
@@ -107,6 +113,7 @@ func providersFromEdges(edges []*basetypes.Edge, nodes map[string]*basetypes.Nod
 	}
 	return result
 }
+
 // metadataRouteHandler resolves a qualified handler recorded by the route extractor.
 // It prevents same-name handlers in sibling packages from winning a later fallback.
 func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNode *basetypes.Node, repoPrefix string) []*basetypes.Node {
@@ -132,6 +139,7 @@ func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNo
 	}
 	return result
 }
+
 // routeHandlerNames reads route handler metadata from in-memory and JSON-backed nodes.
 func routeHandlerNames(meta map[string]any) []string {
 	if meta == nil {
@@ -216,6 +224,7 @@ func routeHandlerQualifiedName(node *basetypes.Node) string {
 	}
 	return node.Name
 }
+
 // isProviderRouteContract reports whether a node is a provider route contract.
 func isProviderRouteContract(node *basetypes.Node) bool {
 	if node == nil || node.Kind != basetypes.KindContract || node.Meta == nil {
@@ -233,6 +242,7 @@ func isProviderRouteContract(node *basetypes.Node) bool {
 		return false
 	}
 }
+
 // isCallableRouteNode reports whether a graph node can dispatch a route.
 func isCallableRouteNode(node *basetypes.Node) bool {
 	if node == nil {
@@ -245,6 +255,7 @@ func isCallableRouteNode(node *basetypes.Node) bool {
 		return false
 	}
 }
+
 // nodeInRepo applies the optional repository scope used by contract resolution.
 func nodeInRepo(node *basetypes.Node, repoPrefix string) bool {
 	return repoPrefix == "" || (node != nil && (node.RepoPrefix == repoPrefix || node.PkgName == repoPrefix))

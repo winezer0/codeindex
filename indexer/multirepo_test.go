@@ -2,6 +2,8 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -10,7 +12,6 @@ import (
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"testing"
 )
 
 // TestMultiRepo_SameWorkspace verifies cross-repo reference resolution within the same workspace.

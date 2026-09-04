@@ -1,11 +1,14 @@
 package qualitybaseline
+
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ObservedRelation is the normalized edge evidence used to evaluate a real index.
 type ObservedRelation struct {
 	ID             string `json:"id,omitempty"`
@@ -17,11 +20,13 @@ type ObservedRelation struct {
 	ResolverReason string `json:"resolver_reason,omitempty"`
 	Boundary       bool   `json:"boundary,omitempty"`
 }
+
 // ObservedRelationDataset stores normalized relations exported by an index run.
 type ObservedRelationDataset struct {
 	Version   int                `json:"version"`
 	Relations []ObservedRelation `json:"relations"`
 }
+
 // LoadObservedRelationDataset parses a normalized index relation export.
 func LoadObservedRelationDataset(data []byte) (ObservedRelationDataset, error) {
 	var dataset ObservedRelationDataset
@@ -43,6 +48,7 @@ func LoadObservedRelationDataset(data []byte) (ObservedRelationDataset, error) {
 	}
 	return dataset, nil
 }
+
 // LoadObservedRelationDatasetFile loads normalized relations from disk.
 func LoadObservedRelationDatasetFile(path string) (ObservedRelationDataset, error) {
 	data, err := os.ReadFile(path)
@@ -51,6 +57,7 @@ func LoadObservedRelationDatasetFile(path string) (ObservedRelationDataset, erro
 	}
 	return LoadObservedRelationDataset(data)
 }
+
 // ObservedRelationFromEdge converts persisted edge evidence into evaluation input.
 func ObservedRelationFromEdge(edge *basetypes.Edge) ObservedRelation {
 	if edge == nil {
@@ -63,6 +70,7 @@ func ObservedRelationFromEdge(edge *basetypes.Edge) ObservedRelation {
 		Boundary:       edge.Origin == basetypes.OriginSpeculative || edgeStringMeta(edge, basetypes.MetaResolverReason) == "unresolved_target",
 	}
 }
+
 // EvaluateObservedOriginCalibration matches real index edges to reviewed samples.
 func EvaluateObservedOriginCalibration(dataset OriginLabelDataset, observed []ObservedRelation) (OriginCalibration, error) {
 	if err := ValidateOriginLabelDataset(dataset); err != nil {
@@ -99,6 +107,7 @@ func EvaluateObservedOriginCalibration(dataset OriginLabelDataset, observed []Ob
 	}
 	return EvaluateOriginCalibration(labels), nil
 }
+
 // matchingObservedRelations selects indexed edges at one reviewed call site.
 func matchingObservedRelations(sample OriginLabel, observed []ObservedRelation) []ObservedRelation {
 	matches := make([]ObservedRelation, 0)

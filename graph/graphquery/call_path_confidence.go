@@ -1,5 +1,7 @@
 package graphquery
+
 import "github.com/winezer0/parser/basetypes"
+
 // EffectiveCallEdgeConfidence returns the query-time score derived from Origin.
 func EffectiveCallEdgeConfidence(edge *basetypes.Edge) float64 {
 	if edge == nil {
@@ -7,6 +9,7 @@ func EffectiveCallEdgeConfidence(edge *basetypes.Edge) float64 {
 	}
 	return basetypes.OriginScore(edge.Origin)
 }
+
 // CallPathBoundaryConfidence applies the existing neutral edge score as a
 // ceiling when a path reaches an unresolved target. The persisted edge is not
 // changed; this is only query-result confidence degradation.

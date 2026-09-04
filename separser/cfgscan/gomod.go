@@ -1,17 +1,21 @@
 // Package cfgscan provides third-party package dependency contract extraction.
 package cfgscan
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
+
 // GoModExtractor detects require directives in go.mod.
 type GoModExtractor struct {
 	// TrackedRepos maps tracked repository names to module paths.
 	TrackedRepos map[string]string
 }
+
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 func (e *GoModExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, "go.mod") {

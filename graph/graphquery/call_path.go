@@ -2,10 +2,11 @@ package graphquery
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"sort"
 	"strconv"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
@@ -14,8 +15,8 @@ type CallPathPolicy struct {
 	Profile                  basetypes.FlowProfile
 	AllowedKinds             []basetypes.EdgeKind
 	AllowedLayers            []basetypes.RelationLayer
-	IncludeRouteHandlers            bool
-	IncludeMethodDispatch          bool
+	IncludeRouteHandlers     bool
+	IncludeMethodDispatch    bool
 	IncludeDynamicCandidates bool
 	Confidence               ConfidenceFilter
 	IncludeEvidenceEdges     bool

@@ -1,4 +1,5 @@
 package hygiene
+
 // Category is CategoryHygiene so an agent can run `analyze sast` and
 // keep them out of the security bundle when they don't want noise.
 func registerHygieneJSConsoleLog(registry *Registry) {

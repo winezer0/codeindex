@@ -1,10 +1,13 @@
 package graphquery
+
 import (
 	"encoding/json"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestRenderChainFormats(t *testing.T) {
 	chain := renderTestChain()
 	tests := []struct {

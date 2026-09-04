@@ -1,6 +1,7 @@
 # Indexer Scope 模型
 
-> 本文档是 Node 和 Edge 身份域（scope）的单一设计基线。任何涉及 `WorkspaceID`、`ProjectID`、`RepoPrefix`、`Node.ID`、`Edge.From` 或 `Edge.To` 的变更都必须遵循这些规则。禁止使用字符串前缀拼接或遗留格式兼容。
+> 本文档是 Node 和 Edge 身份域（scope）的单一设计基线。任何涉及 `WorkspaceID`、`ProjectID`、`RepoPrefix`、`Node.ID`、
+`Edge.From` 或 `Edge.To` 的变更都必须遵循这些规则。禁止使用字符串前缀拼接或遗留格式兼容。
 
 ## 1. 最终 Scope 模型
 
@@ -12,13 +13,13 @@ WorkspaceID
                       -> NodeKind + Name + Position
 ```
 
-| 字段 | 域（Scope） | 含义 | 来源 |
-|---|---|---|---|
-| `WorkspaceID` | 工作空间 | 完整工作空间的稳定标识符，跨仓库匹配的边界 | `--workspace` 或稳定的工作空间根目录 slug |
-| `RepoPrefix` | 复合仓库命名空间 | `逻辑名称|workspace 相对规范化 realpath`，用于区分同名仓库 | 显式 CLI 值或仓库探测结果 + workspace root |
-| `ProjectID` | 物理项目 | 仓库内部的物理项目根目录。一个仓库可包含多个项目 | 按文件向上检测 `go.mod`、`package.json`、`composer.json`、`Cargo.toml`、`pyproject.toml`、`pom.xml` 等标记文件 |
-| `FilePath` | 文件 | 仓库相对路径的源文件路径 | 解析器输入 |
-| `NodeKind`、名称、位置 | 符号 | 文件内的符号标识 | 解析器 AST 提取 |
+| 字段               | 域（Scope） | 含义                       | 来源                                                                                            |
+|------------------|----------|--------------------------|-----------------------------------------------------------------------------------------------|
+| `WorkspaceID`    | 工作空间     | 完整工作空间的稳定标识符，跨仓库匹配的边界    | `--workspace` 或稳定的工作空间根目录 slug                                                                |
+| `RepoPrefix`     | 复合仓库命名空间 | `逻辑名称                    | workspace 相对规范化 realpath`，用于区分同名仓库                                                            | 显式 CLI 值或仓库探测结果 + workspace root |
+| `ProjectID`      | 物理项目     | 仓库内部的物理项目根目录。一个仓库可包含多个项目 | 按文件向上检测 `go.mod`、`package.json`、`composer.json`、`Cargo.toml`、`pyproject.toml`、`pom.xml` 等标记文件 |
+| `FilePath`       | 文件       | 仓库相对路径的源文件路径             | 解析器输入                                                                                         |
+| `NodeKind`、名称、位置 | 符号       | 文件内的符号标识                 | 解析器 AST 提取                                                                                    |
 
 `RepoPrefix` 和 `ProjectID` 是不同的维度。单个仓库可以包含多个物理项目；仓库移动后相对 realpath 改变，必须重新索引。
 
@@ -48,7 +49,8 @@ NODE::[function]::[run]::[src/main.go]::[10]::[1]::[Language:go]
 UNRS::[method]::[run]::[]::[-1]::[-1]::[Language:go]
 ```
 
-解析器不得猜测 `WorkspaceID`、`ProjectID` 或 `RepoPrefix`。禁止手动拼接 `NODE::`、`UNRS::` 或遗留闭包后缀。所有 Node ID 和 Edge.To 值必须通过 `Node.InitID`、`Node.NodeID`、`ToNode.ToNodeID`、NodeEmitter 或 MakeEdge 创建。
+解析器不得猜测 `WorkspaceID`、`ProjectID` 或 `RepoPrefix`。禁止手动拼接 `NODE::`、`UNRS::` 或遗留闭包后缀。所有 Node ID 和
+Edge.To 值必须通过 `Node.InitID`、`Node.NodeID`、`ToNode.ToNodeID`、NodeEmitter 或 MakeEdge 创建。
 
 ### 索引器：最终图身份
 
@@ -207,17 +209,17 @@ repo/UNRS::...
 
 ## 8. 强制测试矩阵
 
-| 用例 | 必须验证项 |
-|---|---|
-| 单仓库单项目 | Node ID 被正确重建 |
-| 同一工作空间内多仓库 | 不同的 RepoPrefix 值产生不同的 ID |
-| 同一仓库内多物理项目 | 不同的 ProjectID 值产生不同的 ID |
-| 不同的工作空间 | 不同的 WorkspaceID 值产生不同的 ID |
-| 无 FilePath 的未解析目标 | 继承调用方 scope |
-| 当前批次中的已解析 Edge.To | 使用 oldID -> newID 映射 |
-| 外部或内置目标 | 外部语义保持不变；不编造本地已解析身份 |
-| 遗留 ID | 仅在注入边界被拒绝或规范化 |
-| 往返测试 | ToNode -> ID -> ToNode 保留所有 scope 字段 |
+| 用例                | 必须验证项                                |
+|-------------------|--------------------------------------|
+| 单仓库单项目            | Node ID 被正确重建                        |
+| 同一工作空间内多仓库        | 不同的 RepoPrefix 值产生不同的 ID             |
+| 同一仓库内多物理项目        | 不同的 ProjectID 值产生不同的 ID              |
+| 不同的工作空间           | 不同的 WorkspaceID 值产生不同的 ID            |
+| 无 FilePath 的未解析目标 | 继承调用方 scope                          |
+| 当前批次中的已解析 Edge.To | 使用 oldID -> newID 映射                 |
+| 外部或内置目标           | 外部语义保持不变；不编造本地已解析身份                  |
+| 遗留 ID             | 仅在注入边界被拒绝或规范化                        |
+| 往返测试              | ToNode -> ID -> ToNode 保留所有 scope 字段 |
 
 测试必须使用硬编码数据，并比较完整的规范字符串，而不仅仅是数量或前缀。
 

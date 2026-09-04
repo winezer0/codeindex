@@ -1,21 +1,26 @@
 // Package codescan provides source code supplementary contract scanners.
 package codescan
+
 import (
 	"context"
 	"regexp"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
+
 // GraphQLExtractor detects GraphQL schema definitions and query operations.
 type GraphQLExtractor struct{}
+
 // SupportedLanguages returns the list of supported languages.
 func (e *GraphQLExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "graphql"}
 }
+
 // Extract scans GraphQL patterns in source code and returns contracts.
 func (e *GraphQLExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)

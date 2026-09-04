@@ -1,9 +1,11 @@
 // Package pipeline orchestrates Phase3 resolver graph-level resolution.
 package pipeline
+
 import (
 	"context"
 	"log/slog"
 	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/callfilter"
@@ -12,8 +14,10 @@ import (
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // WorkspaceMembership maps a repo prefix to its workspace ID.
 type WorkspaceMembership func(repoPrefix string) string
+
 // Input represents the context required by the Phase3 resolver.
 type Input struct {
 	Context             context.Context
@@ -24,6 +28,7 @@ type Input struct {
 	LSPHelper           any
 	Logger              *slog.Logger
 }
+
 // Result represents the Phase3 resolver execution result.
 type Result struct {
 	Resolver         *resolver.Resolver
@@ -33,12 +38,14 @@ type Result struct {
 	Resolution       resolver.ResolutionMetrics
 	PipelineDuration time.Duration
 }
+
 // PassTiming describes one Phase 3 resolver pass duration.
 type PassTiming struct {
 	Name     string
 	Elapsed  time.Duration
 	Resolved int
 }
+
 // Run executes cross-file graph-level resolution for this repository, excluding external semantic enhancement.
 func Run(input Input) (Result, error) {
 	if input.Graph == nil {
@@ -181,6 +188,7 @@ func Run(input Input) (Result, error) {
 	}
 	return result, nil
 }
+
 // normalizeFinalEdgeConfidence closes the pipeline after late speculative passes.
 // It prevents a stronger Origin from retaining a stale speculative marker and
 // ensures unresolved low-confidence origins remain explainable.
@@ -225,6 +233,7 @@ func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.Context
 	}
 	return nil
 }
+
 // RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.
 func RunCrossRepoFinalize(input Input) (Result, error) {
 	if input.Graph == nil {

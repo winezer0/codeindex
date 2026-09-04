@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 func TestConstantValuesUseScopeAndCanonicalFileKeys(t *testing.T) {
 	g := New()
 	ctx := context.Background()

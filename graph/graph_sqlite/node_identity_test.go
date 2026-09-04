@@ -3,11 +3,12 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
 )
 
 // TestNodeStructuredFieldsRoundTrip verifies complete persistence and retrieval of node structured fields.

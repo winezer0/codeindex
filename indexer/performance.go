@@ -1,11 +1,12 @@
 package indexer
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"log/slog"
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 const slowFileLimit = 20

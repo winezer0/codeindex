@@ -1,10 +1,11 @@
 package indexer
 
 import (
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/pipeline"
 	"runtime"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
 )
 
 // TestDefaultConfigUsesLogicalCPUCount verifies the zero default delegates to runtime CPU detection.

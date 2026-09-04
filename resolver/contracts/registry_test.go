@@ -1,7 +1,9 @@
 package contracts
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	synthesis.Append(result, []contractmodel.Contract{{
@@ -100,12 +103,14 @@ func newContractTestStore(nodes []*basetypes.Node, edges []*basetypes.Edge) grap
 	}
 	return store
 }
+
 type batchTrackingStore struct {
 	graph_store.Store
 	Base       graph_store.Store
 	batchCalls int
 	batchIDs   []string
 }
+
 func (s *batchTrackingStore) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	s.batchCalls++
 	s.batchIDs = append([]string(nil), ids...)

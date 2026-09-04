@@ -1,10 +1,12 @@
 package toolapi
+
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 )
+
 func wrap[Req any, Res any](fn func(Req) (Res, error)) Handler {
 	return func(_ context.Context, payload json.RawMessage) (any, error) {
 		var req Req

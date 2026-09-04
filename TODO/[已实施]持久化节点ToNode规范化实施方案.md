@@ -12,7 +12,8 @@
 - `Node.ID` 必须与当前 `Node` 字段投影出的 `ToNode` 完全一致。
 - `ToNode.Method` 仅用于边目标在解析、重定向前的符号读取；节点物化后使用 `Node.Name`，不把 `Method` 写入节点身份。
 - `ImportType`、`Alias`、`Version`、`PosIndex` 等 ToNode-only 字段不能从 `Node.Meta` 猜测，也不能作为持久化节点缺失字段的兼容依据。
-- 未解析目标只能作为完整 canonical `UNRS` 的 `Edge.To` 存在，禁止写入 Node 表；opaque ID 仅允许用于明确标注的 unscoped 临时测试对象。
+- 未解析目标只能作为完整 canonical `UNRS` 的 `Edge.To` 存在，禁止写入 Node 表；opaque ID 仅允许用于明确标注的 unscoped
+  临时测试对象。
 - 旧数据库、旧快照和旧 scoped fixture 不迁移、不回填、不双写，必须按当前 parser/indexer/resolver 重新构建。
 
 ## 2. 实施状态
@@ -60,7 +61,8 @@
 1. parser 全包 `go test ./...`、`go vet ./...`。
 2. semantic 全包 `go test ./...`、`go vet ./...`。
 3. codeindex 全包 `go test ./...`、`go vet ./...`。
-4. 高风险包执行 `go test -race`：`graph/graph_store`、`graph/graph_memory`、`graph/graph_sqlite`、`indexer`、`testdata-indexer`。
+4. 高风险包执行 `go test -race`：`graph/graph_store`、`graph/graph_memory`、`graph/graph_sqlite`、`indexer`、
+   `testdata-indexer`。
 5. 检查 `git diff --check`、调试文件、未纳入范围的临时产物和三套子项目状态。
 6. 分别提交 parser、semantic、codeindex，再提交父仓库子模块指针。
 

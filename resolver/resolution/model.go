@@ -1,8 +1,10 @@
 // Package resolution owns the runtime request and decision contract shared by resolver passes.
 package resolution
+
 import (
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Scope identifies the analysis boundary used for candidate filtering.
 type Scope struct {
 	WorkspaceID string
@@ -11,17 +13,20 @@ type Scope struct {
 	ScopeID     string
 	PackageName string
 }
+
 // ReceiverConstraint records typed receiver evidence without interpreting language-specific method sets.
 type ReceiverConstraint struct {
 	TypeName string
 	Evidence string
 	Static   bool
 }
+
 // CallShape records call-site constraints used by candidate providers.
 type CallShape struct {
 	Kind     basetypes.NodeKind
 	ArgCount *basetypes.ArityRange
 }
+
 // ImportConstraint records the import facts needed by call-target resolution.
 type ImportConstraint struct {
 	LocalName           string
@@ -35,6 +40,7 @@ type ImportConstraint struct {
 	ModuleClass         basetypes.ModuleClass
 	ResolutionState     basetypes.ResolutionState
 }
+
 // Request is the runtime-only input to candidate providers and adjudicators.
 type Request struct {
 	Edge     *basetypes.Edge
@@ -45,6 +51,7 @@ type Request struct {
 	Scope    Scope
 	Call     CallShape
 }
+
 // Candidate carries one canonical target and the evidence that admitted it.
 type Candidate struct {
 	Node         *basetypes.Node
@@ -53,6 +60,7 @@ type Candidate struct {
 	ImportPath   string
 	ImportedName string
 }
+
 // Decision is the single runtime output contract for resolved and unresolved candidate sets.
 type Decision struct {
 	State          basetypes.ResolutionState
@@ -66,6 +74,7 @@ type Decision struct {
 	Truncated      bool
 	AllowExpansion bool
 }
+
 // ApplyResult describes the persisted edge effects of one decision.
 type ApplyResult struct {
 	Changed           bool

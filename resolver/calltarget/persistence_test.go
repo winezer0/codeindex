@@ -2,11 +2,12 @@ package calltarget
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
 )
 
 func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {

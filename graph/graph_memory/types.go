@@ -1,11 +1,12 @@
 package graph_memory
 
 import (
+	"sync"
+	"sync/atomic"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"sync"
-	"sync/atomic"
 )
 
 // Graph is a thread-safe in-memory code knowledge graph.

@@ -3,10 +3,11 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"sync/atomic"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"sync/atomic"
 )
 
 type readTxContextKey struct{}

@@ -1,11 +1,14 @@
 // Package resolver — concurrency safety annotation module.
 package concurrency
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Concurrency safety auto-detection module.
 // Core purpose: based on the built code relation graph, automatically analyze concurrency characteristics
 // of code nodes, identify lock protection and async cross-thread/coroutine execution scenarios,
@@ -33,12 +36,14 @@ type ConcurrencyAnnotation struct {
 	CrossConcurrent    bool   `json:"cross_concurrent,omitempty"`
 	CrossConcurrentWhy string `json:"cross_concurrent_why,omitempty"`
 }
+
 // Any checks whether any concurrency flag is enabled.
 // Callers use this method to determine whether the annotation has valid content,
 // and decide whether to attach or serialize the struct.
 func (c ConcurrencyAnnotation) Any() bool {
 	return c.SyncGuarded || c.CrossConcurrent
 }
+
 // ClassifyConcurrency parses and generates concurrency safety annotations for code nodes.
 // This method is built on the unified Reader interface and natively adapts to both the base code graph
 // and session temporary views without modification.
@@ -88,6 +93,7 @@ func ClassifyConcurrency(ctx context.Context, r graph_store.ContextReader, nodeI
 	}
 	return ann, nil
 }
+
 // spawnedAsConcurrent checks whether the current node is launched asynchronously.
 // If at least one EdgeSpawns inbound edge exists, returns a human-readable description;
 // otherwise returns an empty string.
@@ -118,6 +124,7 @@ func spawnedAsConcurrent(ctx context.Context, r graph_store.ContextReader, nodeI
 	}
 	return "", nil
 }
+
 // receiverLockField finds the receiver/parent type that a method/closure belongs to,
 // and returns the first lock-type field name and type name under that type.
 // If the current node is not a method, the receiver type cannot be resolved,
@@ -160,6 +167,7 @@ func receiverLockField(ctx context.Context, r graph_store.ContextReader, n *base
 	}
 	return "", "", nil
 }
+
 // receiverTypeOf resolves the type/interface node that a method or closure belongs to.
 // Regular methods: directly associated with their own receiver type via EdgeMemberOf.
 // Closures: first finds the enclosing function/method; if the enclosing scope is a method,
@@ -207,6 +215,7 @@ func receiverTypeOf(ctx context.Context, r graph_store.ContextReader, n *basetyp
 	}
 	return nil, nil
 }
+
 // isLockTypeName checks whether a field type string is a mutex-style synchronization primitive.
 // Matching rule: only recognizes the trailing base type name, automatically accommodating
 // package/module namespace prefixes and single-level pointer/reference symbols.

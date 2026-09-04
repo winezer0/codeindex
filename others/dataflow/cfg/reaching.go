@@ -1,20 +1,24 @@
 package cfg
+
 import (
 	"math/bits"
 	"sort"
 )
+
 // Definition 单条变量定义位点：关联对应语句索引，ID代表该定义在位图中的比特位下标
 type Definition struct {
 	ID   int    `json:"id"`
 	Stmt int    `json:"stmt"`
 	Var  string `json:"var"`
 }
+
 // UseChain 变量读取与所有可抵达该读取的定义链路；Defs存储有序定义语句下标
 type UseChain struct {
 	Stmt int    `json:"stmt"`
 	Var  string `json:"var"`
 	Defs []int  `json:"defs"`
 }
+
 // ReachingDefinitions 不动点迭代完整输出结果：定义总表、每个基本块入口/出口定义位图、语句粒度定义-使用链
 type ReachingResult struct {
 	Defs   []Definition
@@ -22,6 +26,7 @@ type ReachingResult struct {
 	In     [][]int
 	Out    [][]int
 }
+
 // ChainsFor 取出指定语句所有变量读取-定义关联链
 func (r *ReachingResult) ChainsFor(stmt int) []UseChain {
 	var out []UseChain
@@ -32,6 +37,7 @@ func (r *ReachingResult) ChainsFor(stmt int) []UseChain {
 	}
 	return out
 }
+
 // ReachingDefinitions 执行经典GEN/KILL单调不动点到达定值数据流分析
 // 核心公式：
 //
@@ -166,8 +172,10 @@ func (c *CFG) ReachingDefinitions() *ReachingResult {
 	}
 	return res
 }
+
 // bitset 基于uint64切片实现的固定宽度位图，每一位对应一条Definition的ID
 type bitset []uint64
+
 func (s bitset) set(i int) { s[i/64] |= 1 << (uint(i) % 64) }
 func (s bitset) get(i int) bool {
 	return s[i/64]&(1<<(uint(i)%64)) != 0
@@ -195,6 +203,7 @@ func (s bitset) equal(o bitset) bool {
 	}
 	return true
 }
+
 // ids enumerates the set bits ascending.
 func (s bitset) ids() []int {
 	var out []int

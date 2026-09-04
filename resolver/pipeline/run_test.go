@@ -1,11 +1,14 @@
 package pipeline
+
 import (
 	"context"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func mustRun(t *testing.T, input Input) Result {
 	t.Helper()
 	got, err := Run(input)
@@ -68,6 +71,7 @@ func TestRunFiltersLanguageBuiltinAndReportsStats(t *testing.T) {
 		t.Fatalf("filtered edges = %#v", edges)
 	}
 }
+
 // TestRunRebindsSyntheticFactoryReceiver verifies late receiver binding after external-call synthesis.
 func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	g := graph_memory.New()

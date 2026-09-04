@@ -1,4 +1,5 @@
 package commentstrip
+
 var markupSyntax = commentSyntax{
 	blockOpen:  "<!--",
 	blockClose: "-->",

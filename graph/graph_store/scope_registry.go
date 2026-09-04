@@ -1,10 +1,13 @@
 package graph_store
+
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // ScopeRegistry persists the canonical mapping from compact ScopeID to its
 // human-readable workspace/repository/project coordinates.
 type ScopeRegistry interface {
@@ -12,6 +15,7 @@ type ScopeRegistry interface {
 	GetScopeContext(context.Context, string) (scope.CodeScope, bool, error)
 	ListScopesContext(context.Context, scope.ScopeFilter) ([]scope.CodeScope, error)
 }
+
 // PopulateNodeScopeContext fills a synthesized node from the canonical scope registry.
 // A fallback node may provide the same scope when the caller uses a scoped wrapper.
 func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node, fallback *basetypes.Node) error {

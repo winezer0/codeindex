@@ -1,10 +1,13 @@
 package moduleindex
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/winezer0/codeindex/precontext/projectindex"
 )
+
 func TestScanResolvesNestedProjectModules(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "go.mod", "module root.example\n")

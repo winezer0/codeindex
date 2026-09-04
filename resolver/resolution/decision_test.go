@@ -1,9 +1,12 @@
 package resolution
+
 import (
 	"reflect"
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestCandidateDecisionAppliesStableEvidence verifies deterministic callable candidate persistence.
 func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 	first := callableNode("a")
@@ -32,6 +35,7 @@ func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 		t.Fatalf("repeated apply changed edge: %#v", repeated)
 	}
 }
+
 // TestResolvedDecisionClearsCandidates verifies exact decisions replace candidate state atomically.
 func TestResolvedDecisionClearsCandidates(t *testing.T) {
 	edge := callEdge()
@@ -55,6 +59,7 @@ func TestResolvedDecisionClearsCandidates(t *testing.T) {
 		}
 	}
 }
+
 // TestRefineCandidateSet verifies monotonic set transitions and explicit expansion.
 func TestRefineCandidateSet(t *testing.T) {
 	first := Candidate{Node: callableNode("first")}
@@ -83,6 +88,7 @@ func TestRefineCandidateSet(t *testing.T) {
 		})
 	}
 }
+
 // TestCandidateDecisionPreservesResolvedAndConflictingEvidence verifies monotonic edge boundaries.
 func TestCandidateDecisionPreservesResolvedAndConflictingEvidence(t *testing.T) {
 	resolved := callEdge()
@@ -105,6 +111,7 @@ func TestCandidateDecisionPreservesResolvedAndConflictingEvidence(t *testing.T) 
 		t.Fatalf("conflict metadata = %#v", edge.Meta)
 	}
 }
+
 // TestTruncatedCandidateDecisionClearsStaleProjection verifies bounded decisions are idempotent.
 func TestTruncatedCandidateDecisionClearsStaleProjection(t *testing.T) {
 	edge := callEdge()

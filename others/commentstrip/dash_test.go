@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripSQLComments(t *testing.T) {
 	input := "select '-- kept' as value -- removed\n/* block */ select 1\n"
 	got := mustStrip(t, input, "sql", Options{})

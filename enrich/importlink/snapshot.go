@@ -1,16 +1,20 @@
 package importlink
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type importReadSnapshot struct {
 	edges   []*basetypes.Edge
 	files   []*basetypes.Node
 	modules []*basetypes.Node
 	callers map[string]*basetypes.Node
 }
+
 func withImportReadSession(ctx context.Context, g graph_store.ContextGraphWriter, fn func(graph_store.ContextReader) error) error {
 	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
 		return provider.WithContextReadSession(ctx, fn)

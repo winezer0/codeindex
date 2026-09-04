@@ -1,8 +1,11 @@
 package graphquery
+
 import (
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestObserveStatsCountsProjectionByKindOnly(t *testing.T) {
 	stats := QueryStats{}
 	observeStats(&stats, []*basetypes.Edge{

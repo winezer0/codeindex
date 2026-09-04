@@ -1,9 +1,12 @@
 package graph_store
+
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // AuditGraphContext reads and validates the complete graph snapshot at a
 // phase boundary. It is intentionally separate from individual mutations so
 // late resolver rewrites are checked as well.
@@ -27,6 +30,7 @@ func AuditGraphContext(ctx context.Context, reader ContextGraphReader) error {
 	}
 	return nil
 }
+
 // IsFinalPersistedEndpoint reports whether an ID is valid at a graph phase
 // boundary. It is exported for indexer diagnostics and tests.
 func IsFinalPersistedEndpoint(id string, unresolvedTarget bool) bool {

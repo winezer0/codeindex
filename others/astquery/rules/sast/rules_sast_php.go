@@ -1,4 +1,5 @@
 package sast
+
 // PHP SAST starter pack.
 func registerPHPEval(registry *Registry) {
 	registerSAST(registry, ruleSpec{

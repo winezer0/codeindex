@@ -30,7 +30,8 @@
 
 ### 3.1 首次索引计数提交时机错误
 
-`maybeShadowSwap` 创建 Shadow 后立即递增 `indexCount`。如果解析、增强、解析元数据或快照提交失败，当前 Indexer 实例仍会被视为已经完成过首次索引。
+`maybeShadowSwap` 创建 Shadow 后立即递增 `indexCount`。如果解析、增强、解析元数据或快照提交失败，当前 Indexer
+实例仍会被视为已经完成过首次索引。
 
 影响：
 
@@ -47,7 +48,8 @@
 
 ### 3.2 Shadow 源数据被破坏性消费
 
-当前 `DrainNodes`、`DrainEdges` 和 `DrainImportBindings` 会清空内存图中的对应数据。节点或边已经写入若干批次后，如果后续写入、旁路数据处理或提交失败，SQLite 可以回滚，但 Shadow 源数据无法恢复。
+当前 `DrainNodes`、`DrainEdges` 和 `DrainImportBindings` 会清空内存图中的对应数据。节点或边已经写入若干批次后，如果后续写入、旁路数据处理或提交失败，SQLite
+可以回滚，但 Shadow 源数据无法恢复。
 
 影响：
 

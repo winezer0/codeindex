@@ -2,10 +2,11 @@ package graphquery
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestFilterEdgesDefaultIncludesEveryOrigin(t *testing.T) {

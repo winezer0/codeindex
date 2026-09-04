@@ -1,11 +1,14 @@
 package testdata_indexer_test
+
 import (
 	"fmt"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 var weakOriginBudgets = map[string]map[string]int{
 	basetypes.OriginTextMatched: {
 		"cpp":        0,
@@ -27,6 +30,7 @@ var weakOriginBudgets = map[string]map[string]int{
 		"typescript": 0,
 	},
 }
+
 // requireResolvedQualityBudget verifies confirmed edges and validates unresolved boundaries separately.
 func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.Edge) {
 	t.Helper()
@@ -54,6 +58,7 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 		require.LessOrEqual(t, counts[origin], byLang[lang], "unexpected weak origin budget for %s/%s: %v", lang, origin, samples)
 	}
 }
+
 // requireNoUnresolvedEndpoint verifies that neither endpoint of an edge contains legacy unresolved placeholders.
 func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
@@ -66,6 +71,7 @@ func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge
 	}
 	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "resolved edge to must be concrete for %s: %s", lang, weakOriginSample(edge))
 }
+
 // requireNoContainsExternalModule verifies that contains does not directly target external modules.
 func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
@@ -78,6 +84,7 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 	}
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
 }
+
 // requireSpeculativeMetadata verifies that every weak-origin edge carries explainable metadata.
 func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
@@ -89,11 +96,13 @@ func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge)
 	require.NotContains(t, edge.Meta, basetypes.MetaSpeculative, "legacy speculative metadata must be normalized into origin for %s: %s", lang, weakOriginSample(edge))
 	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "weak-origin edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
+
 // isWeakOrigin determines whether an edge origin belongs to the quality risk budget.
 func isWeakOrigin(origin string) bool {
 	_, ok := weakOriginBudgets[origin]
 	return ok
 }
+
 // weakOriginSample generates a compact failure sample for weak-origin edges.
 func weakOriginSample(edge *basetypes.Edge) string {
 	if edge == nil {
@@ -103,6 +112,7 @@ func weakOriginSample(edge *basetypes.Edge) string {
 	to := compactNodeID(edge.To)
 	return fmt.Sprintf("%s:%d %s %s -> %s origin=%s", edge.SourceFile, edge.Line, edge.Kind, from, to, edge.Origin)
 }
+
 // compactNodeID compresses node IDs for readable test failure messages.
 func compactNodeID(id string) string {
 	if len(id) <= 80 {

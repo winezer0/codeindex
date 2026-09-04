@@ -2,11 +2,12 @@
 package modulelink
 
 import (
+	"path/filepath"
+	"strings"
+
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"strings"
 )
 
 // BuildGraphArtifacts converts dependency manifests into module nodes and dependency edges.

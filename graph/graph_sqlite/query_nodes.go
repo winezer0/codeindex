@@ -2,9 +2,10 @@ package graph_sqlite
 
 import (
 	"context"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
 )
 
 // QueryNodesContext pushes structured node filtering, pagination, and

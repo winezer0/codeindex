@@ -2,9 +2,10 @@ package graph_sqlite
 
 import (
 	"context"
-	"github.com/winezer0/parser/basetypes"
 	"strconv"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // BenchmarkShadowBatchSizes compares prepared-statement shadow batches in one SQLite transaction.

@@ -2,9 +2,10 @@ package indexer
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/pkg/excludes"
 	"os"
 	"path/filepath"
+
+	"github.com/winezer0/codeindex/pkg/excludes"
 )
 
 // walkedFile records a single file collected during the walkRepo phase.

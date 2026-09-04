@@ -4,12 +4,13 @@ package calltarget
 import (
 	"context"
 	"encoding/json"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/repoutils"
-	"github.com/winezer0/parser/basetypes"
 	"path"
 	"path/filepath"
 	"sort"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // candidateIDs extracts deduplicated and sorted candidate node IDs.

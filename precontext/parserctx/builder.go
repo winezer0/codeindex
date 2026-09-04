@@ -1,9 +1,11 @@
 // Package parserctx builds the read-only context used by the parser.
 package parserctx
+
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
@@ -12,6 +14,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Input represents the context needed to build a per-file ParserContext.
 type Input struct {
 	AbsRoot      string
@@ -27,6 +30,7 @@ type Input struct {
 	TSAliasCache *tsalias.Cache
 	ImportNames  basetypes.ImportNames
 }
+
 // Build constructs the read-only context for a single-file parser.
 func Build(input Input) (*basetypes.ParserContext, error) {
 	root := effectiveAbsRoot(input.AbsRoot)

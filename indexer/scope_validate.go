@@ -2,9 +2,10 @@ package indexer
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
 )
 
 var beforeAddBatchScopeCheck = validateScopedBeforeAddBatch

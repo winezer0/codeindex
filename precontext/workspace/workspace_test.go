@@ -1,4 +1,5 @@
 package workspace
+
 import (
 	"context"
 	"os"
@@ -6,6 +7,7 @@ import (
 	"sort"
 	"testing"
 )
+
 func TestParsePackageJSONWorkspaces(t *testing.T) {
 	cases := []struct {
 		name string
@@ -169,6 +171,7 @@ func TestWorkspaceRootNodeID(t *testing.T) {
 		}
 	}
 }
+
 // writeFiles materialises a map of repo-relative path → content under
 // dir, creating parent directories as needed.
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -281,6 +284,7 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 		})
 	}
 }
+
 // equalStrings compares two string slices for order-sensitive equality,
 // treating nil and empty as equal.
 func equalStrings(a, b []string) bool {

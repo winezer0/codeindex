@@ -2,10 +2,11 @@ package graphquery
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"sort"
 	"strconv"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // QueryCandidateBranchMeta marks a transient candidate edge materialized only

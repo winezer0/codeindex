@@ -1,7 +1,9 @@
 package cfg
+
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 )
+
 // extractDefUse 遍历单条语句语法子树，按源码顺序提取该语句定义、读取的变量名并去重
 // asDef 设为true时以「变量绑定上下文」启动遍历（用于仅做绑定的节点：循环变量、catch捕获参数、模式匹配解构变量）
 //
@@ -12,6 +14,7 @@ func extractDefUse(spec *langSpec, src []byte, n *sitter.Node, asDef bool) (defs
 	x.walk(n, asDef)
 	return x.defs, x.uses
 }
+
 // duExtractor 变量定义/使用遍历提取器，缓存已处理变量避免重复
 type duExtractor struct {
 	spec    *langSpec
@@ -21,6 +24,7 @@ type duExtractor struct {
 	seenDef map[string]bool // 已记录定义变量集合
 	seenUse map[string]bool // 已记录读取变量集合
 }
+
 // addDef 新增一条变量定义，过滤空名称、下划线匿名变量、重复变量
 func (x *duExtractor) addDef(name string) {
 	if name == "" || name == "_" || x.seenDef[name] {
@@ -29,6 +33,7 @@ func (x *duExtractor) addDef(name string) {
 	x.seenDef[name] = true
 	x.defs = append(x.defs, name)
 }
+
 // addUse 新增一条变量读取，过滤空名称、下划线匿名变量、重复变量
 func (x *duExtractor) addUse(name string) {
 	if name == "" || name == "_" || x.seenUse[name] {
@@ -37,6 +42,7 @@ func (x *duExtractor) addUse(name string) {
 	x.seenUse[name] = true
 	x.uses = append(x.uses, name)
 }
+
 // walk 递归遍历语法节点；asDef=false为普通读取上下文，true为变量绑定定义上下文
 func (x *duExtractor) walk(n *sitter.Node, asDef bool) {
 	if n == nil {
@@ -71,6 +77,7 @@ func (x *duExtractor) walk(n *sitter.Node, asDef bool) {
 	}
 	x.walkChildren(n, asDef)
 }
+
 // walkChildren 遍历当前节点所有命名子节点，跳过配置指定忽略字段
 func (x *duExtractor) walkChildren(n *sitter.Node, asDef bool) {
 	t := n.Type()
@@ -89,6 +96,7 @@ func (x *duExtractor) walkChildren(n *sitter.Node, asDef bool) {
 		x.walk(c, asDef)
 	}
 }
+
 // handleAssign 处理赋值类语法节点：lhs字段为变量绑定目标，其余子节点按读取上下文遍历
 // alsoUse标记复合赋值（+=/-=等），左侧变量同时存在读+写
 func (x *duExtractor) handleAssign(n *sitter.Node, rule assignRule) {
@@ -119,6 +127,7 @@ func (x *duExtractor) handleAssign(n *sitter.Node, rule assignRule) {
 		x.walk(c, false)
 	}
 }
+
 // handleUpdate 处理自增/自减节点（++/--），目标变量同时读、写
 func (x *duExtractor) handleUpdate(n *sitter.Node, rule updateRule) {
 	var target *sitter.Node
@@ -132,6 +141,7 @@ func (x *duExtractor) handleUpdate(n *sitter.Node, rule updateRule) {
 		x.walkLHS(target, true)
 	}
 }
+
 // walkLHS 解析赋值左侧目标：
 // 1. 单纯标识符：标记定义；复合赋值时同时标记读取
 // 2. 解构模式容器：递归遍历内部绑定目标
@@ -183,6 +193,7 @@ func (x *duExtractor) walkLHS(n *sitter.Node, alsoUse bool) {
 	// Non-binding target: reads flow normally.
 	x.walk(n, false)
 }
+
 // hasAugmentedOperator 判断赋值节点是否为复合运算符（+=、&&=等），排除 ==/!=/<=/>= 比较运算符
 func hasAugmentedOperator(n *sitter.Node) bool {
 	if op := n.ChildByFieldName("operator"); op != nil {

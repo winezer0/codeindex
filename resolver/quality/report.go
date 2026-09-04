@@ -1,17 +1,21 @@
 package quality
+
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 const (
 	confidenceBandHigh   = "high"
 	confidenceBandMedium = "medium"
 	confidenceBandLow    = "low"
 	confidenceBandUnset  = "unset"
 )
+
 // ResolutionReport aggregates resolver result quality signals; does not equate resolved count with semantic accuracy.
 type ResolutionReport struct {
 	TotalRelations        int
@@ -25,6 +29,7 @@ type ResolutionReport struct {
 	ByConfidenceBand      map[string]int
 	ByResolverReason      map[string]int
 }
+
 // QualityThresholds defines optional quality gates for one resolution report.
 type QualityThresholds struct {
 	Enabled                  bool
@@ -32,6 +37,7 @@ type QualityThresholds struct {
 	MaxSpeculativeRate       float64
 	MaxMetadataViolationRate float64
 }
+
 // ResolutionRate returns the proportion of non-unresolved relations.
 func (report ResolutionReport) ResolutionRate() float64 {
 	if report.TotalRelations == 0 {
@@ -39,18 +45,22 @@ func (report ResolutionReport) ResolutionRate() float64 {
 	}
 	return float64(report.ResolvedRelations) / float64(report.TotalRelations)
 }
+
 // SpeculativeRate returns the share of non-import relations marked speculative.
 func (report ResolutionReport) SpeculativeRate() float64 {
 	return report.rate(report.SpeculativeRelations, report.TotalRelations)
 }
+
 // MetadataViolationRate returns the share of relations missing required low-confidence metadata.
 func (report ResolutionReport) MetadataViolationRate() float64 {
 	return report.rate(report.MetadataViolations, report.TotalRelations)
 }
+
 // LowConfidenceResolvedRate returns the share of resolved relations below the low-confidence threshold.
 func (report ResolutionReport) LowConfidenceResolvedRate() float64 {
 	return report.rate(report.LowConfidenceResolved, report.ResolvedRelations)
 }
+
 // ValidateQuality checks report rates against configured monitoring thresholds.
 func (report ResolutionReport) ValidateQuality(thresholds QualityThresholds) error {
 	if !thresholds.Enabled {
@@ -76,6 +86,7 @@ func (report ResolutionReport) rate(numerator, denominator int) float64 {
 	}
 	return float64(numerator) / float64(denominator)
 }
+
 // Merge combines another report for multi-repository indexing aggregation.
 func (report *ResolutionReport) Merge(other ResolutionReport) {
 	if report.ByOrigin == nil {
@@ -98,12 +109,14 @@ func (report *ResolutionReport) Merge(other ResolutionReport) {
 	mergeCounts(report.ByConfidenceBand, other.ByConfidenceBand)
 	mergeCounts(report.ByResolverReason, other.ByResolverReason)
 }
+
 // mergeCounts merges string count maps.
 func mergeCounts(target, source map[string]int) {
 	for key, count := range source {
 		target[key] += count
 	}
 }
+
 // BuildResolutionReport aggregates resolution status and confidence distribution based on structured edge fields.
 func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader) (ResolutionReport, error) {
 	report := ResolutionReport{
@@ -126,6 +139,7 @@ func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader)
 	}
 	return report, nil
 }
+
 // addEdge counts a single non-import relation into the report.
 func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	report.TotalRelations++
@@ -175,10 +189,12 @@ func isLowConfidenceMetadataViolation(edge *basetypes.Edge) bool {
 	}
 	return metadataString(edge, basetypes.MetaResolverReason) == ""
 }
+
 // isUnresolvedRelation checks whether the relation target is still a resolver placeholder.
 func isUnresolvedRelation(edge *basetypes.Edge) bool {
 	return repoutils.IsUnresolvedTarget(edge.To)
 }
+
 // confidenceBand maps confidence to a unified tier.
 func confidenceBand(confidence float64) string {
 	switch {

@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"errors"
 	"testing"
 )
+
 func TestStripUnknownLanguage(t *testing.T) {
 	_, err := StripComments("x", "unknown-language")
 	if !errors.Is(err, ErrUnsupportedLanguage) {

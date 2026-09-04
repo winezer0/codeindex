@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripJSONCComments(t *testing.T) {
 	input := "{\n  \"url\": \"https://example.test\", // removed\n  /* block */\n  \"value\": 1\n}\n"
 	got := mustStrip(t, input, "jsonc", Options{})

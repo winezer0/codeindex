@@ -1,9 +1,10 @@
 package calltarget
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestShouldPreserveResolvedExternalCall verifies that structured external targets are not overwritten by local same-name fallback.

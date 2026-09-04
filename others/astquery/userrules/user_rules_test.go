@@ -1,8 +1,11 @@
 package userrules
+
 import (
 	"testing"
+
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
+
 func TestLoadUserRulesDataIntoUsesProvidedRegistry(t *testing.T) {
 	registry := detector.NewRegistry()
 	count, err := LoadUserRulesDataInto([]byte(`[[rule]]

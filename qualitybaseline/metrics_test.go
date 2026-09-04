@@ -1,10 +1,13 @@
 package qualitybaseline
+
 import (
 	"reflect"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestEvaluateSemanticModes(t *testing.T) {
 	expected := Expectations{
 		ConfirmedRelations: []string{"handler->parse"},

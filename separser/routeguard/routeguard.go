@@ -1,9 +1,11 @@
 // Package routeguard provides path classification, distinguishing HTTP route paths from filesystem/config paths.
 package routeguard
+
 import (
 	"regexp"
 	"strings"
 )
+
 var (
 	dotFileRe    = regexp.MustCompile(`\.[a-zA-Z]{2,5}$`)
 	windowsRe    = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
@@ -12,6 +14,7 @@ var (
 	relativeRe   = regexp.MustCompile(`^\.\.?[\\/]`)
 	apiVersionRe = regexp.MustCompile(`^/api/v\d+\.\d+/`)
 )
+
 // knownAPIPrefixes defines the whitelist of known API path prefixes.
 var knownAPIPrefixes = []string{
 	"/api", "/v1", "/v2", "/v3",
@@ -19,6 +22,7 @@ var knownAPIPrefixes = []string{
 	"/metrics", "/status", "/ping",
 	"/swagger", "/openapi", "/actuator", "/graphql",
 }
+
 // IsHTTPPath determines whether a given string looks like an HTTP route path.
 // Returns true if it should be treated as an HTTP contract, false if it should be ignored (file/config/static resource path).
 func IsHTTPPath(path string) bool {
@@ -37,6 +41,7 @@ func IsHTTPPath(path string) bool {
 	}
 	return apiVersionRe.MatchString(path)
 }
+
 // isDefinitelyNotHTTP quickly excludes non-HTTP paths.
 func isDefinitelyNotHTTP(path string) bool {
 	if path == "/" {
@@ -66,6 +71,7 @@ func isDefinitelyNotHTTP(path string) bool {
 	}
 	return false
 }
+
 // isDefinitelyHTTP quickly confirms HTTP paths.
 func isDefinitelyHTTP(path string) bool {
 	if path == "/" {
@@ -85,6 +91,7 @@ func isDefinitelyHTTP(path string) bool {
 	}
 	return false
 }
+
 // hasFileExtension detects whether the last segment of a path contains a file extension.
 func hasFileExtension(path string) bool {
 	lastSlash := strings.LastIndexAny(path, "/\\")
@@ -97,14 +104,17 @@ func hasFileExtension(path string) bool {
 	}
 	return dotFileRe.MatchString(tail)
 }
+
 // hasRESTParam detects whether the path contains REST parameter markers.
 func hasRESTParam(path string) bool {
 	return strings.ContainsAny(path, "{<") || strings.Contains(path, ":")
 }
+
 // hasQueryString detects whether the path contains a query string.
 func hasQueryString(path string) bool {
 	return strings.Contains(path, "?")
 }
+
 // hasKnownAPIPrefix matches against known API path prefixes.
 func hasKnownAPIPrefix(path string) bool {
 	for _, prefix := range knownAPIPrefixes {

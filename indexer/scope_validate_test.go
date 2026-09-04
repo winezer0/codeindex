@@ -2,14 +2,15 @@ package indexer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {

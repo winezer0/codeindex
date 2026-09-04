@@ -1,8 +1,9 @@
 package indexer
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {

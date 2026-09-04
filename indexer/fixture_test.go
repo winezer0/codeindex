@@ -1,12 +1,13 @@
 package indexer_test
 
 import (
+	"log/slog"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/tsmgr"
-	"log/slog"
-	"testing"
 )
 
 // RepoFixture builds a temporary repository for testing.

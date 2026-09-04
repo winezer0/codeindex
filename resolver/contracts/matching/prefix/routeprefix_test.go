@@ -1,9 +1,12 @@
 package prefix
+
 import (
 	"testing"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestApplyPrefixesKeepsRouterScopesIsolated verifies receiver-scoped prefixes.
 func TestApplyPrefixesKeepsRouterScopesIsolated(t *testing.T) {
 	source := []byte(`users = APIRouter(prefix="/users")
@@ -25,6 +28,7 @@ def admin_user(): pass`)
 		t.Fatalf("scoped paths = %#v", paths)
 	}
 }
+
 // TestApplyPrefixesDoesNotGuessAcrossMultipleRouters rejects ambiguous fallback.
 func TestApplyPrefixesDoesNotGuessAcrossMultipleRouters(t *testing.T) {
 	registry := contractmodel.NewRegistry()

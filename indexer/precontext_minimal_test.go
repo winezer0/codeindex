@@ -1,8 +1,9 @@
 package indexer
 
 import (
-	"github.com/winezer0/codeindex/precontext"
 	"testing"
+
+	"github.com/winezer0/codeindex/precontext"
 )
 
 func useMinimalPrecontext(t *testing.T, idx *Indexer) {

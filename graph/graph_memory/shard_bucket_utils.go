@@ -1,7 +1,9 @@
 package graph_memory
+
 import (
 	"github.com/winezer0/parser/basetypes"
 )
+
 // addNodeToBucket writes a node into the group bucket, guaranteeing idempotency.
 // Logic: if a node with the given ID already exists, overwrite the existing data in
 // place; otherwise append it to the end of the list. Updates the position index
@@ -26,6 +28,7 @@ func addNodeToBucket(bucket map[string][]*basetypes.Node, idx map[string]map[str
 	}
 	inner[id] = pos
 }
+
 // removeNodeFromBucket removes the specified node from the group bucket using the
 // swap-with-last method. After the swap, updates the index position of the node that
 // was moved into the current position. Returns immediately if the target node does not
@@ -63,6 +66,7 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 		bucket[key] = slice
 	}
 }
+
 // addEdgeToBucket appends edge e into bucket[key]. If the logical identity (edgeKey)
 // already exists, the slot is overwritten in place.
 // Returns:
@@ -117,6 +121,7 @@ func addEdgeToBucket(
 	inner[h] = pos
 	return true, false
 }
+
 // removeEdgeFromBucket removes the edge with the given hash using swap-with-last,
 // maintaining the auxiliary index and hash record. Returns false if the target edge
 // does not exist; returns true on successful removal.

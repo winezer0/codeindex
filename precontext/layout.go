@@ -1,13 +1,16 @@
 package precontext
+
 import (
 	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext/repoindex"
 )
+
 // Layout represents the context collection after Phase0 completes repo layout discovery on the index root.
 type Layout struct {
 	RootPath    string
@@ -16,10 +19,12 @@ type Layout struct {
 	Repos       []*Context
 	Errors      []error
 }
+
 // ScanLayout first discovers the repo layout, then builds the complete parser pre-context for each repo.
 func ScanLayout(input ScanInput) *Layout {
 	return ScanLayoutContext(context.Background(), input)
 }
+
 // ScanLayoutContext discovers repository layout and builds pre-contexts with cancellation checks.
 func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 	scanCtx = normalizeScanContext(scanCtx)

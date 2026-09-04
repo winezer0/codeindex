@@ -2,11 +2,12 @@ package calltarget
 
 import (
 	"context"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {

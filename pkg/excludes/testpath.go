@@ -1,11 +1,15 @@
 package excludes
+
 import (
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/codeindex/pkg/pathkey"
 	gitignore "github.com/winezer0/goignore"
 )
+
 var testPathRules = mustCompileTestPathRules()
+
 // IsTestPath reports whether a relative or absolute path matches TestPatterns.
 func IsTestPath(value string) bool {
 	for _, candidate := range testPathCandidates(value) {

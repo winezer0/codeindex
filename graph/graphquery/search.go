@@ -1,10 +1,13 @@
 package graphquery
+
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // NewContextQueryEngine builds the complete default query engine under ctx.
 func NewContextQueryEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
@@ -21,6 +24,7 @@ func NewContextQueryEngine(ctx context.Context, reader graph_store.ContextQueryR
 	}
 	return newContextQueryEngine(contextReader, route, dispatch, newContextDerivedProjector(contextReader)), nil
 }
+
 // executeQuery performs a directional graph query using the context-aware reader.
 func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) QueryResult {
 	if e == nil || e.view == nil {
@@ -102,6 +106,7 @@ func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
 	}
 	return append(gaps, gap)
 }
+
 // QueryContext executes a directional graph query and propagates backend and
 // cancellation errors instead of turning them into an empty traversal.
 func (e *QueryEngine) QueryContext(ctx context.Context, request QueryRequest) (QueryResult, error) {
@@ -117,12 +122,14 @@ func (e *QueryEngine) QueryContext(ctx context.Context, request QueryRequest) (Q
 func expandedKinds(policy Policy) []basetypes.EdgeKind {
 	return ExpandedKinds(filterOptions(policy))
 }
+
 // QueryEngine performs bounded traversal over a GraphView.
 type QueryEngine struct {
 	view             *GraphView
 	projectionInputs int
 	analysisRevision analysiscontract.Revision
 }
+
 // AnalysisRevision returns the complete cache identity bound to this query
 // engine and its projection inputs.
 func (e *QueryEngine) AnalysisRevision() analysiscontract.Revision {
@@ -131,6 +138,7 @@ func (e *QueryEngine) AnalysisRevision() analysiscontract.Revision {
 	}
 	return e.analysisRevision
 }
+
 // CallPathTracer reuses the engine's canonical graph view for call-path traces.
 func (e *QueryEngine) CallPathTracer() *CallPathTracer {
 	if e == nil {

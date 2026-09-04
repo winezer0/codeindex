@@ -2,9 +2,10 @@ package codescan
 
 import (
 	"context"
+	"path/filepath"
+
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"path/filepath"
 )
 
 // hasParserGinRoute reports whether the parser already emitted a Gin route event at a source line.

@@ -4,13 +4,14 @@ package cfgscan
 
 import (
 	"context"
+	"path/filepath"
+	"regexp"
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
-	"path/filepath"
-	"regexp"
-	"strings"
 )
 
 // FileBasedExtractor detects file-system route definitions.

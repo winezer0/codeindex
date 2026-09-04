@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
-	"github.com/winezer0/parser/basetypes"
 	"io"
 	"os"
 	"sync"
+
+	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/parser/basetypes"
 )
 
 const (

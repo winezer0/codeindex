@@ -1,12 +1,15 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
 	store, err := graph_sqlite.Open(":memory:")
 	require.NoError(t, err)

@@ -1,7 +1,9 @@
 package sast
+
 import (
 	"github.com/winezer0/parser/prequery"
 )
+
 // so each file stays under ~1500 LOC. Plugin ID references in
 // References:[] map back to the Bandit plugin numbers for cross-check.
 func registerPythonTryExceptPass(registry *Registry) {
@@ -218,8 +220,11 @@ func registerPythonNumpyRandomSeed(registry *Registry) {
 		},
 	})
 }
+
 // ---------------------------------------------------------------------------
-//      starlette debug, scapy.send tx flooding hooks, asyncpg etc.
+//
+//	starlette debug, scapy.send tx flooding hooks, asyncpg etc.
+//
 // ---------------------------------------------------------------------------
 func registerPythonBanditExtras(registry *Registry) {
 	registerSAST(registry,
@@ -324,6 +329,7 @@ func registerPythonCryptoKeys(registry *Registry) {
 		},
 	)
 }
+
 // 17. Mongo / Redis injection
 func registerPythonMongoRedis(registry *Registry) {
 	registerSAST(registry,

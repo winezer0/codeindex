@@ -1,10 +1,11 @@
 package indexer
 
 import (
+	"runtime"
+
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
-	"runtime"
 )
 
 // TransformRule defines an external command transform rule that processes file byte content before it enters the parser.

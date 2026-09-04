@@ -2,6 +2,7 @@ package graphquery
 
 import (
 	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
 

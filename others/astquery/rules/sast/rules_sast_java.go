@@ -1,4 +1,5 @@
 package sast
+
 // Java SAST starter pack. The legacy `java-string-equality` +
 // `empty-catch` rules in detectors.go cover language-level pitfalls;
 // this file adds JVM security patterns the SAST audit looks for.

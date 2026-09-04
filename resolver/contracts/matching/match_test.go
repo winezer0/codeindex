@@ -1,9 +1,10 @@
 package matching
 
 import (
+	"testing"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestMatch_ExactPair verifies that providers and consumers with matching metadata are correctly paired.

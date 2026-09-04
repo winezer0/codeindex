@@ -1,12 +1,15 @@
 // Package manifest parses dependency manifests and produces module pre-context.
 package manifest
+
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // Spec represents a single dependency entry parsed from a manifest file.
 type Spec struct {
 	Ecosystem string
@@ -17,10 +20,12 @@ type Spec struct {
 	Line      int
 	Alias     string
 }
+
 // ScanRoot scans the repository root for known dependency manifests and returns the dependency descriptions.
 func ScanRoot(absRoot string) []Spec {
 	return ScanProject(absRoot)
 }
+
 // ScanRootContext scans dependency manifests while honoring cancellation
 // between manifest reads and parser stages.
 func ScanRootContext(ctx context.Context, absRoot string) ([]Spec, error) {
@@ -85,6 +90,7 @@ func ScanRootContext(ctx context.Context, absRoot string) ([]Spec, error) {
 	}
 	return allSpecs, nil
 }
+
 // ScanProject scans one project root for dependency manifests.
 func ScanProject(absRoot string) []Spec {
 	var allSpecs []Spec
@@ -121,6 +127,7 @@ func ScanProject(absRoot string) []Spec {
 	}
 	return allSpecs
 }
+
 // ModuleNodeID generates the canonical ToNode ID for a module node.
 func ModuleNodeID(ecosystem, path, version string) string {
 	return basetypes.ToNode{

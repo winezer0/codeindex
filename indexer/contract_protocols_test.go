@@ -2,11 +2,12 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestIndexCtx_GraphQLContractTruth verifies that GraphQL fields are precisely matched through the complete indexing pipeline.

@@ -1,8 +1,11 @@
 package main
+
 import (
 	"testing"
+
 	"github.com/winezer0/parser/pipeline"
 )
+
 func TestParserExtractOptions(t *testing.T) {
 	tests := []struct {
 		name             string

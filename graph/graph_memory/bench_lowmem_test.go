@@ -1,13 +1,16 @@
 package graph_memory
+
 import (
 	"context"
 	"fmt"
 	"runtime"
 	"sync"
 	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // =============================================================================
 // Scaled graph benchmarks — simulate RPi memory constraints
 // =============================================================================
@@ -25,6 +28,7 @@ var graphSizes = []struct {
 	{"XL_50K", 50_000, 150_000},
 	{"XXL_100K", 100_000, 300_000},
 }
+
 func buildScaledGraph(nodes, edges int) *Graph {
 	g := New()
 	for i := range nodes {
@@ -97,6 +101,7 @@ func BenchmarkGraph_Stats_Scaled(b *testing.B) {
 		})
 	}
 }
+
 // =============================================================================
 // Eviction benchmarks — critical for memory-constrained devices
 // =============================================================================
@@ -116,6 +121,7 @@ func BenchmarkGraph_EvictFile(b *testing.B) {
 		})
 	}
 }
+
 // =============================================================================
 // Concurrent access benchmarks — RPi has 4 cores, contention matters
 // =============================================================================
@@ -160,6 +166,7 @@ func BenchmarkGraph_ConcurrentReadWrite(b *testing.B) {
 		})
 	}
 }
+
 // =============================================================================
 // Memory footprint measurement
 // =============================================================================
@@ -186,6 +193,7 @@ func BenchmarkGraph_MemoryFootprint(b *testing.B) {
 		})
 	}
 }
+
 // =============================================================================
 // GC pressure benchmark — important for RPi's limited memory bandwidth
 // =============================================================================
@@ -207,6 +215,7 @@ func BenchmarkGraph_GCPressure(b *testing.B) {
 		}
 	}
 }
+
 // =============================================================================
 // Lock contention benchmark — simulates RPi's 4-core scenario
 // =============================================================================

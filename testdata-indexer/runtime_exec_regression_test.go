@@ -1,12 +1,15 @@
 package testdata_indexer_test
+
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestIndexer_RuntimeExecDoesNotSelfResolve(t *testing.T) {
 	cases := []struct {
 		name       string

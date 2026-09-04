@@ -1,14 +1,17 @@
 package graphquery
+
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	root := t.TempDir()
 	writeHydratorSource(t, root, "handler.go", "package app\n\nfunc Source() {\n\tSink()\n}\n\nfunc Sink() {}\n")

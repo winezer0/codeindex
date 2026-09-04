@@ -1,0 +1,176 @@
+package toolscontract
+
+import "github.com/winezer0/parser/basetypes"
+
+const ConfidenceSourceOriginPolicy = "origin_policy"
+
+// GraphQueryRequest selects one bounded graph query operation.
+type GraphQueryRequest struct {
+	QueryType                string           `json:"query_type"`
+	Symbol                   string           `json:"symbol"`
+	Target                   string           `json:"target,omitempty"`
+	WorkspaceID              string           `json:"workspace_id,omitempty"`
+	RepoPrefix               string           `json:"repo_prefix,omitempty"`
+	ProjectID                string           `json:"project_id,omitempty"`
+	ScopeID                  string           `json:"scope_id,omitempty"`
+	Package                  string           `json:"package,omitempty"`
+	Language                 string           `json:"language,omitempty"`
+	Depth                    int              `json:"depth,omitempty"`
+	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
+	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
+}
+
+// GraphQueryResult contains structured graph evidence for one operation.
+type GraphQueryResult struct {
+	QueryType        string      `json:"query_type"`
+	Node             *NodeInfo   `json:"node,omitempty"`
+	Nodes            []NodeInfo  `json:"nodes,omitempty"`
+	Edges            []EdgeInfo  `json:"edges,omitempty"`
+	Paths            []GraphPath `json:"paths,omitempty"`
+	ScannedNodes     int         `json:"scanned_nodes"`
+	ScannedEdges     int         `json:"scanned_edges"`
+	Truncated        bool        `json:"truncated"`
+	TruncationReason string      `json:"truncation_reason,omitempty"`
+}
+
+// ConfidenceFilter selects target shapes and evidence origins.
+type ConfidenceFilter struct {
+	Origins []string `json:"origins,omitempty"`
+	States  []string `json:"states,omitempty"`
+}
+
+// SymbolContextRequest identifies a symbol and limits edge expansion.
+type SymbolContextRequest struct {
+	ID          string               `json:"id,omitempty"`
+	Query       string               `json:"query,omitempty"`
+	WorkspaceID string               `json:"workspace_id,omitempty"`
+	RepoPrefix  string               `json:"repo_prefix,omitempty"`
+	ProjectID   string               `json:"project_id,omitempty"`
+	ScopeID     string               `json:"scope_id,omitempty"`
+	Package     string               `json:"package,omitempty"`
+	Language    string               `json:"language,omitempty"`
+	MaxEdges    int                  `json:"max_edges,omitempty"`
+	EdgeKinds   []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+}
+
+// SymbolContextResult describes a symbol with nearby graph evidence.
+type SymbolContextResult struct {
+	Node          NodeInfo   `json:"node"`
+	InEdges       []EdgeInfo `json:"in_edges,omitempty"`
+	OutEdges      []EdgeInfo `json:"out_edges,omitempty"`
+	Callers       []NodeInfo `json:"callers,omitempty"`
+	Callees       []NodeInfo `json:"callees,omitempty"`
+	DataFlows     []EdgeInfo `json:"data_flows,omitempty"`
+	Uncertainties []string   `json:"uncertainties,omitempty"`
+}
+
+// EnclosingCallableRequest identifies a graph node whose owning callable is required.
+type EnclosingCallableRequest struct {
+	ID string `json:"id"`
+}
+
+// EnclosingCallableRangeRequest identifies a source range whose owning callable is required.
+type EnclosingCallableRangeRequest struct {
+	FilePath    string `json:"file_path"`
+	StartLine   int    `json:"start_line"`
+	EndLine     int    `json:"end_line,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+}
+
+// EnclosingCallableResult contains the complete callable source boundary.
+type EnclosingCallableResult struct {
+	Callable NodeInfo `json:"callable"`
+}
+
+// FileSummaryRequest identifies a file graph slice.
+type FileSummaryRequest struct {
+	FilePath    string `json:"file_path"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+	ScanBudget  int    `json:"scan_budget,omitempty"`
+}
+
+// FileSummaryResult summarizes a file-level subgraph.
+type FileSummaryResult struct {
+	FilePath         string         `json:"file_path"`
+	FileNode         *NodeInfo      `json:"file_node,omitempty"`
+	Symbols          []NodeInfo     `json:"symbols,omitempty"`
+	Imports          []EdgeInfo     `json:"imports,omitempty"`
+	Calls            []EdgeInfo     `json:"calls,omitempty"`
+	DataFlows        []EdgeInfo     `json:"data_flows,omitempty"`
+	KindCounts       map[string]int `json:"kind_counts,omitempty"`
+	ScannedNodes     int            `json:"scanned_nodes"`
+	ScannedEdges     int            `json:"scanned_edges"`
+	Truncated        bool           `json:"truncated"`
+	TruncationReason string         `json:"truncation_reason,omitempty"`
+}
+
+// CallQueryRequest configures caller or callee lookup.
+type CallQueryRequest struct {
+	Symbol                   string           `json:"symbol"`
+	WorkspaceID              string           `json:"workspace_id,omitempty"`
+	RepoPrefix               string           `json:"repo_prefix,omitempty"`
+	ProjectID                string           `json:"project_id,omitempty"`
+	ScopeID                  string           `json:"scope_id,omitempty"`
+	Package                  string           `json:"package,omitempty"`
+	Language                 string           `json:"language,omitempty"`
+	Depth                    int              `json:"depth,omitempty"`
+	Limit                    int              `json:"limit,omitempty"`
+	ScanBudget               int              `json:"scan_budget,omitempty"`
+	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
+	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
+}
+
+// CallQueryResult contains reachable call nodes and edges.
+type CallQueryResult struct {
+	Root             NodeInfo            `json:"root"`
+	Nodes            []NodeInfo          `json:"nodes,omitempty"`
+	Edges            []EdgeInfo          `json:"edges,omitempty"`
+	Boundaries       []PotentialSinkInfo `json:"boundaries,omitempty"`
+	ScannedNodes     int                 `json:"scanned_nodes"`
+	ScannedEdges     int                 `json:"scanned_edges"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
+}
+
+// CallPathRequest asks for bounded call paths between two symbols.
+type CallPathRequest struct {
+	Source                   string               `json:"source"`
+	Target                   string               `json:"target"`
+	WorkspaceID              string               `json:"workspace_id,omitempty"`
+	RepoPrefix               string               `json:"repo_prefix,omitempty"`
+	ProjectID                string               `json:"project_id,omitempty"`
+	ScopeID                  string               `json:"scope_id,omitempty"`
+	Package                  string               `json:"package,omitempty"`
+	Language                 string               `json:"language,omitempty"`
+	EdgeKinds                []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+	IncludeDynamicCandidates bool                 `json:"include_dynamic_candidates,omitempty"`
+	Confidence               ConfidenceFilter     `json:"confidence,omitempty"`
+	IncludeEvidenceEdges     bool                 `json:"include_evidence_edges,omitempty"`
+	MaxDepth                 int                  `json:"max_depth,omitempty"`
+	Limit                    int                  `json:"limit,omitempty"`
+	ScanBudget               int                  `json:"scan_budget,omitempty"`
+	MaxCandidateBranches     int                  `json:"max_candidate_branches,omitempty"`
+}
+
+// CallPathResult contains ordered node paths and call edges.
+type CallPathResult struct {
+	Paths            []GraphPath     `json:"paths,omitempty"`
+	PotentialPaths   []PotentialPath `json:"potential_paths,omitempty"`
+	Gaps             []Gap           `json:"gaps,omitempty"`
+	ScannedNodes     int             `json:"scanned_nodes"`
+	ScannedEdges     int             `json:"scanned_edges"`
+	Truncated        bool            `json:"truncated"`
+	LowerBound       *int            `json:"lower_bound"`
+	TruncationReason string          `json:"truncation_reason,omitempty"`
+}

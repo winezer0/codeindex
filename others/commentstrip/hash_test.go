@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripPythonCommentsAndTripleQuotes(t *testing.T) {
 	input := "value = \"# kept\" # removed\ntext = '''# kept\ninside''' # removed\n"
 	got := mustStrip(t, input, "python", Options{})

@@ -2,10 +2,11 @@ package indexer
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/parserctx"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
 )
 
 // validateParserPrecontext verifies the identity required by production parsing.

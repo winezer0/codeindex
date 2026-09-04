@@ -1,5 +1,7 @@
 package graph_store
+
 import "context"
+
 // RefFactsWriter is the reference-relationship fact-data write interface (optional extension).
 // Independently persists code-reference-relationship data from single-file parsing into a dedicated auxiliary data table.
 // Design philosophy is consistent with the symbol-fingerprint and file-modification-time interfaces: empty input performs no operation.
@@ -9,6 +11,7 @@ type RefFactsWriter interface {
 	// DeleteRefFactsByFiles batch-deletes reference-relationship data by file path.
 	DeleteRefFactsByFilesContext(context.Context, string, []string) error
 }
+
 // RefFactsReader is the code-reference-relationship data read interface, used in tandem with RefFactsWriter.
 // Reads persisted reference data for specified source files; when the file list is empty, reads all data for the scope, used for auditing and diff comparison.
 type RefFactsReader interface {

@@ -1,11 +1,14 @@
 package dataflow
+
 import (
 	"context"
 	"errors"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // refineFixtureSrc is the function the refinement tests reason
 // about. Binding sites (snippet lines):
 //
@@ -23,6 +26,7 @@ const refineFixtureSrc = `func F(a int) int {
 	return d
 }`
 const refineOwner = "main.go::F"
+
 // refineGraph wires the binding nodes and value_flow edges. The
 // b@+2 → d@+5 edge is deliberately stale: by line 5 the b binding
 // from line 2 has been overwritten, so the reaching-definitions
@@ -141,6 +145,7 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 		t.Errorf("confirmed path confidence %v must beat pruned %v", first.Confidence, second.Confidence)
 	}
 }
+
 // 绑定 ID 带有 `@<position>` 后缀的参数（每个非 Go 提取器都会生成的形式）
 // 仍必须锚定到 CFG 的 param 语句上，以便跳转被优化，而非静默跳过。
 func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
@@ -168,6 +173,7 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 		t.Errorf("positional-param flow must be confirmed, got %q (the @0 suffix must be stripped)", got)
 	}
 }
+
 // 比竞争剪枝路径更长的已确认路径仍必须排在其前面：当长度是主要排序键时，
 // 仅靠置信度降级无法将剪枝跳转移至更短的已确认路径之前，因此剪枝路径必须绝对下沉。
 func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {

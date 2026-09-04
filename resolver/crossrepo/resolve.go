@@ -1,16 +1,20 @@
 package crossrepo
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type CrossRepoResolver struct {
 	g           graph_store.ContextGraphWriter
 	workspaceFn func(repoPrefix string) string
 }
+
 // crossRepoRun owns all indexes and caches for one ResolveAll invocation.
 // Keeping this state out of CrossRepoResolver makes concurrent runs independent.
 type crossRepoRun struct {
@@ -24,6 +28,7 @@ type crossRepoInputs struct {
 	depIdx *depModuleIndex
 	edges  []*basetypes.Edge
 }
+
 // NewCrossRepoResolver creates a resolver whose operations receive their
 // cancellation context explicitly through ResolveAll.
 func NewCrossRepoResolver(g graph_store.ContextGraphWriter) *CrossRepoResolver {
@@ -214,6 +219,7 @@ func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID stri
 	}
 	return n.RepoPrefix, nil
 }
+
 // callerRepoIdentity returns the repository boundary used by cross-repository matching.
 func callerRepoIdentity(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
@@ -225,6 +231,7 @@ func callerRepoIdentity(ctx context.Context, g graph_store.ContextReader, nodeID
 	}
 	return n.PkgName, nil
 }
+
 // crossRepositoryCandidates removes candidates owned by the caller repository.
 func crossRepositoryCandidates(candidates []*basetypes.Node, callerRepo string) []*basetypes.Node {
 	if callerRepo == "" {

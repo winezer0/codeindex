@@ -1,8 +1,10 @@
 package cfg
+
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	rubylang "github.com/winezer0/parser/tsitter/ruby"
 )
+
 // ---------------------------------------------------------------------------
 // Ruby
 // ---------------------------------------------------------------------------
@@ -37,6 +39,7 @@ var rubySpec = &langSpec{
 	paramSkipKinds:  map[string]bool{},
 	dispatch:        rubyDispatch,
 }
+
 func rubyDispatch(b *builder, n *sitter.Node) bool {
 	switch n.Type() {
 	case "body_statement", "begin":
@@ -84,6 +87,7 @@ func rubyDispatch(b *builder, n *sitter.Node) bool {
 	}
 	return true
 }
+
 // buildRubyBody handles statement sequences that may carry method-
 // level or begin-level rescue/ensure/else clauses.
 func (b *builder) buildRubyBody(n *sitter.Node) {
@@ -126,6 +130,7 @@ func (b *builder) buildRubyBody(n *sitter.Node) {
 	p.bodyStmts = mainStmts
 	b.buildTry(p)
 }
+
 // buildRubyCase dispatches each `when` off the subject; clauses
 // never fall through.
 func (b *builder) buildRubyCase(n *sitter.Node) {
@@ -171,6 +176,7 @@ func (b *builder) buildRubyCase(n *sitter.Node) {
 	}
 	b.cur = after
 }
+
 // buildRubyBlockCall models `receiver.each do |x| … end` as a loop:
 // the call is the header (reads receiver + args), the block body may
 // run zero or more times, and `next`/`break` behave like loop

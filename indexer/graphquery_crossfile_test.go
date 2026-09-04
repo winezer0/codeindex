@@ -2,12 +2,13 @@ package indexer_test
 
 import (
 	"context"
+	"slices"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
-	"slices"
-	"testing"
 )
 
 // TestGraphQueryFindsIndexedCrossFileGoChain verifies that external targets are

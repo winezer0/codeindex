@@ -211,7 +211,8 @@ mgsast/graphprov/entrypoint.go
 mgsast/graphprov/sqlite/entrypoint.go
 ```
 
-定义 `GraphEntrypointProvider`，负责按作用域查询代码入口。SQLite Provider 使用现有只读会话调用 CodeIndex 的 `FindEntrypoints`，不得在 mgsast 中重新实现入口判断。
+定义 `GraphEntrypointProvider`，负责按作用域查询代码入口。SQLite Provider 使用现有只读会话调用 CodeIndex 的
+`FindEntrypoints`，不得在 mgsast 中重新实现入口判断。
 
 同时补充：
 

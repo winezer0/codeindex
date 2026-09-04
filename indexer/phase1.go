@@ -3,14 +3,15 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/codeindex/separser/resultfilter"
-	"github.com/winezer0/codeindex/separser/synthesis"
-	"github.com/winezer0/parser/basetypes"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/winezer0/codeindex/separser/resultfilter"
+	"github.com/winezer0/codeindex/separser/synthesis"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.

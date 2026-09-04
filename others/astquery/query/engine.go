@@ -2,6 +2,7 @@
 //
 // 该包负责构建查询计划、解析源码、执行 tree-sitter 查询并组装结果。
 package query
+
 import (
 	"context"
 	"errors"
@@ -10,11 +11,13 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/language"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/prequery"
 )
+
 // Target describes an indexed source file to scan.
 // Target 同时保存磁盘路径和图索引路径，便于结果回链。
 type Target struct {
@@ -22,11 +25,14 @@ type Target struct {
 	GraphPath string
 	Language  string
 }
+
 // SymbolLookup resolves a graph path and source line to a symbol.
 // 返回空字符串表示当前匹配没有对应的图符号。
 type SymbolLookup func(graphPath string, line int) (symbolID, symbolName string)
+
 // LanguageResolver maps a language name to its tree-sitter grammar。
 type LanguageResolver = language.Resolver
+
 // Options configures one query execution。
 // Pattern 和 Detector 至少需要设置一个；Registry 和 LanguageResolver 可注入隔离实现。
 type Options struct {
@@ -66,8 +72,9 @@ type Options struct {
 	// a test (per IsTestPath). Detectors default this to true; raw
 	// patterns default to false because the user typed the query.
 	ExcludeTests bool
-	Concurrency int
+	Concurrency  int
 }
+
 // Match describes one AST query hit。
 type Match struct {
 	File       string            `json:"file"`
@@ -83,6 +90,7 @@ type Match struct {
 	Text       string            `json:"text"`
 	Captures   map[string]string `json:"captures,omitempty"`
 }
+
 // Result contains all matches and execution summary information。
 type Result struct {
 	Matches     []Match  `json:"matches"`
@@ -91,12 +99,15 @@ type Result struct {
 	FilesWalked int      `json:"files_walked"`
 	Errors      []string `json:"errors,omitempty"`
 }
+
 const (
 	defaultLimit        = 50
 	defaultMaxMatchText = 200
 	defaultMaxFileSize  = 4 * 1024 * 1024
 )
+
 var errNoQuery = errors.New("astquery: pattern or detector is required")
+
 // Run executes a configured query against all targets。
 func Run(ctx context.Context, opts Options) (Result, error) {
 	if opts.Pattern == "" && opts.Detector == "" {
@@ -178,12 +189,14 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	return out, ctx.Err()
 }
+
 type plan struct {
 	queries  map[string]*prequery.PreparedQuery
 	detector *detector.Detector
 	targets  []Target
 	pattern  string
 }
+
 func buildPlan(opts Options) (*plan, error) {
 	p := &plan{queries: make(map[string]*prequery.PreparedQuery)}
 	// Detector mode: ignore Pattern + Language; the detector's
@@ -381,6 +394,7 @@ func truncateRune(s string, n int) string {
 	}
 	return s[:n] + "…"
 }
+
 // RunOnSource executes a configured query against source bytes in memory。
 func RunOnSource(ctx context.Context, opts Options, filePath, languageName string, src []byte) (Result, error) {
 	if opts.Pattern == "" && opts.Detector == "" {
@@ -419,9 +433,11 @@ func RunOnSource(ctx context.Context, opts Options, filePath, languageName strin
 	}
 	return out, nil
 }
+
 // 璇ュ垪琛ㄦ湁鎰忎繚鎸佷繚瀹堬紱鍋囬槾鎬э紙鎴戜滑鏃犳硶璇嗗埆鐨勬祴璇曪級浼氬彂閫佷唬鐞嗗彲浠ヤ涪寮冪殑鍖归厤椤癸紝
 // IsTestPath reports whether a path matches the shared test path policy.
 func IsTestPath(absPath string) bool {
 	return excludes.IsTestPath(absPath)
 }
+
 var _ = prequery.RunPrepared

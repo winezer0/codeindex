@@ -1,4 +1,5 @@
 package repoindex
+
 import (
 	"context"
 	"errors"
@@ -8,13 +9,16 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 type cancelDuringLayoutContext struct {
 	context.Context
 	remaining int
 }
+
 func (c *cancelDuringLayoutContext) Err() error {
 	if c.remaining == 0 {
 		return context.Canceled
@@ -22,6 +26,7 @@ func (c *cancelDuringLayoutContext) Err() error {
 	c.remaining--
 	return nil
 }
+
 // ── parseGitRemote
 func TestParseGitRemote(t *testing.T) {
 	tests := []struct {
@@ -87,6 +92,7 @@ func TestParseGitRemote(t *testing.T) {
 		})
 	}
 }
+
 // ── detectGitRemote
 func TestDetectGitRemote(t *testing.T) {
 	// Create a temporary git repo
@@ -107,6 +113,7 @@ func TestDetectGitRemote(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 }
+
 // ── detectGoModule
 func TestDetectGoModule(t *testing.T) {
 	dir := t.TempDir()
@@ -127,6 +134,7 @@ func TestDetectGoModule(t *testing.T) {
 	))
 	assert.Equal(t, "github.com/org/team/v2", detectGoModule(dir))
 }
+
 // ── detectPackageJSONName
 func TestDetectPackageJSONName(t *testing.T) {
 	dir := t.TempDir()
@@ -147,6 +155,7 @@ func TestDetectPackageJSONName(t *testing.T) {
 	))
 	assert.Empty(t, detectPackageJSONName(dir))
 }
+
 // ── detectCargoName
 func TestDetectCargoName(t *testing.T) {
 	dir := t.TempDir()
@@ -174,6 +183,7 @@ func TestDetectCargoName(t *testing.T) {
 	))
 	assert.Equal(t, "root-crate", detectCargoName(dir))
 }
+
 // ── DetectRepo overall
 func TestDetectRepo_Priority(t *testing.T) {
 	// Test detection priority: go.mod > package.json > dirname
@@ -223,6 +233,7 @@ func TestDetectRepo_EmptyPath(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 }
+
 // ── DetectMultiRepos single-repo mode
 func TestDetectMultiRepos_SingleRepo(t *testing.T) {
 	dir := t.TempDir()
@@ -247,6 +258,7 @@ func TestDetectMultiRepos_SingleRepoWithGoMod(t *testing.T) {
 	assert.Len(t, res.Repos, 1)
 	assert.Equal(t, "github.com/example/single-repo|.", res.Repos[0].RepoPrefix)
 }
+
 // ── DetectMultiRepos workspace mode
 func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 	dir := t.TempDir()
@@ -349,6 +361,7 @@ func TestDetectLayoutHonorsCancellationDuringWorkspaceExpansion(t *testing.T) {
 		t.Fatalf("DetectLayout error = %v, want context.Canceled", err)
 	}
 }
+
 // ── parseGitRemote edge cases
 func TestParseGitRemote_MicrosoftLike(t *testing.T) {
 	// Azure DevOps uses https://dev.azure.com/org/project/_git/repo
@@ -357,6 +370,7 @@ func TestParseGitRemote_MicrosoftLike(t *testing.T) {
 	// Last two segments are _git/myrepo (Azure DevOps URL special format)
 	assert.Equal(t, "_git/myrepo", got)
 }
+
 // ── Cargo name from package.json member
 func TestDetectCargoName_NoPackage(t *testing.T) {
 	dir := t.TempDir()
@@ -368,6 +382,7 @@ func TestDetectCargoName_NoPackage(t *testing.T) {
 	))
 	assert.Empty(t, detectCargoName(dir))
 }
+
 // ── Git remote sub-directory (-C)
 func TestDetectGitRemote_Subdir(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -388,6 +403,7 @@ func TestDetectGitRemote_Subdir(t *testing.T) {
 	// This depends on whether git finds .git in a parent directory
 	assert.True(t, got == "" || got == "org/repo", "got: %q", got)
 }
+
 // ── Real-world integration test (requires git)
 func TestAutoDiscoverOnSelf(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -402,6 +418,7 @@ func TestAutoDiscoverOnSelf(t *testing.T) {
 	assert.Contains(t, prefix, "/")
 	assert.NotEqual(t, ".", prefix)
 }
+
 // ── Multiple separator types
 func TestDetectRepo_WithHyphenatedDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-cool-project")
@@ -421,6 +438,7 @@ func TestDetectRepo_SkipNodeModules(t *testing.T) {
 	// While this is just a directory name, users typically don't index node_modules
 	// However, at the repo detection level this is correct — detection has no concept of "should not detect"
 }
+
 // ── SSH URL variants
 func TestParseGitRemote_SSHPortURL(t *testing.T) {
 	tests := []struct {
@@ -437,6 +455,7 @@ func TestParseGitRemote_SSHPortURL(t *testing.T) {
 		})
 	}
 }
+
 // ── Ensure correct line handling in go.mod
 func TestDetectGoModule_CRLF(t *testing.T) {
 	dir := t.TempDir()
@@ -447,6 +466,7 @@ func TestDetectGoModule_CRLF(t *testing.T) {
 	))
 	assert.Equal(t, "github.com/example/crlf-repo", detectGoModule(dir))
 }
+
 // ── Ensure repo detection does not crash with unreadable files
 func TestDetectRepo_UnreadableDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "locked")
@@ -456,6 +476,7 @@ func TestDetectRepo_UnreadableDir(t *testing.T) {
 	assert.NoError(t, err)
 	assert.NotEmpty(t, prefix)
 }
+
 // ── No goroutine leaks
 func TestConcurrentDetect(t *testing.T) {
 	// Parallel invocations don't crash
@@ -481,10 +502,12 @@ func TestConcurrentDetect(t *testing.T) {
 		require.NoError(t, <-errCh)
 	}
 }
+
 // ── helper: verify git init is available
 func init() {
 	// Package-level init only, no special action
 }
+
 // ── Test: Cargo.toml with single quotes
 func TestDetectCargoName_SingleQuotes(t *testing.T) {
 	dir := t.TempDir()
@@ -495,6 +518,7 @@ func TestDetectCargoName_SingleQuotes(t *testing.T) {
 	))
 	assert.Equal(t, "single-quote-crate", detectCargoName(dir))
 }
+
 // ── Test: Verify DetectMultiRepos works with go workspaces
 func TestDetectMultiRepos_GoWorkspace(t *testing.T) {
 	// Go 1.18+ workspace uses go.work file
@@ -511,6 +535,7 @@ func TestDetectMultiRepos_GoWorkspace(t *testing.T) {
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
 }
+
 // ── Test: Empty workspace config won't panic
 func TestDetectMultiRepos_EmptyWorkspaceConfig(t *testing.T) {
 	dir := t.TempDir()
@@ -542,6 +567,7 @@ func TestReadPackageJSONName_NonExistent(t *testing.T) {
 func TestReadCargoName_NonExistent(t *testing.T) {
 	assert.Empty(t, readCargoName("/nonexistent/Cargo.toml"))
 }
+
 // TestDetectCargoName_WithWorkspaceAndPackage - Contains both [workspace] and [package]
 func TestDetectCargoName_WithWorkspaceAndPackage(t *testing.T) {
 	dir := t.TempDir()
@@ -553,6 +579,7 @@ func TestDetectCargoName_WithWorkspaceAndPackage(t *testing.T) {
 	))
 	assert.Equal(t, "root-crate", detectCargoName(dir))
 }
+
 // TestDetectMultiRepos_GoModInWorkspaceMember - When member has go.mod, uses module path first
 func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 	// Workspace detection currently only recognizes package.json workspaces and Cargo workspaces
@@ -587,11 +614,13 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 	// Use root directory's dirname
 	assert.Equal(t, filepath.Base(dir)+"|.", res.Repos[0].RepoPrefix)
 }
+
 // ── Verify nolint compatibility: long-line URLs
 func TestParseGitRemote_LongGitHubURL(t *testing.T) {
 	got := parseGitRemote("https://github.com/very-long-org-name/very-long-repository-name-with-many-chars.git")
 	assert.Equal(t, "very-long-org-name/very-long-repository-name-with-many-chars", got)
 }
+
 // ── Ensure extglob special chars don't cause crash
 func TestDetectRepo_TildeDir(t *testing.T) {
 	// A path like ~/projects as input should not crash
@@ -605,6 +634,7 @@ func TestParseGitRemote_Empty(t *testing.T) {
 	assert.Equal(t, "", parseGitRemote("  "))
 	assert.Equal(t, "", parseGitRemote("\t\n"))
 }
+
 // ── Test: Ensure DetectMultiRepos results are stable
 func TestDetectMultiRepos_OrderStable(t *testing.T) {
 	dir := t.TempDir()

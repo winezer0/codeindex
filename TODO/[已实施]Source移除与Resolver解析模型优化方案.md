@@ -1,6 +1,7 @@
 # Source 移除与 Resolver 解析模型优化方案
 
-> 实施状态：已完成（2026-08-27）。Node.Source、Edge.Source、旧常量、兼容投影和 SQLite 旧列均已删除；四模块全量测试、vet、存储 parity 与真实样例验收通过。索引需要重建，不提供旧数据迁移。
+> 实施状态：已完成（2026-08-27）。Node.Source、Edge.Source、旧常量、兼容投影和 SQLite 旧列均已删除；四模块全量测试、vet、存储
+> parity 与真实样例验收通过。索引需要重建，不提供旧数据迁移。
 
 ## 一、结论
 
@@ -71,7 +72,8 @@ const (
 )
 ```
 
-`ModuleClass` 描述目标声明属于哪里，不表达解析成功与否。HTTP、RPC、消息队列等远程调用属于外部调用模型，不使用 `ModuleClass` 表示。
+`ModuleClass` 描述目标声明属于哪里，不表达解析成功与否。HTTP、RPC、消息队列等远程调用属于外部调用模型，不使用 `ModuleClass`
+表示。
 
 ### 3.3 调用方与目标关系
 
@@ -147,7 +149,8 @@ type ImportBinding struct {
 }
 ```
 
-`ResolutionSource` 表示绑定由 Parser、用户配置、manifest、Go packages、工作区索引或 LSP 等哪个提供者产生。不要再新增含义重复的 `ImportOrigin` 或 `ImportSource`。
+`ResolutionSource` 表示绑定由 Parser、用户配置、manifest、Go packages、工作区索引或 LSP 等哪个提供者产生。不要再新增含义重复的
+`ImportOrigin` 或 `ImportSource`。
 
 ### 3.7 外部调用边界
 
@@ -205,14 +208,14 @@ const (
 
 迁移关系为：
 
-| 现有值 | 新字段 |
-| --- | --- |
-| `SourceLocal`、`SourceRepo`、`SourcePkg` | `ModuleClass`，具体范围由结构化 scope identity 表达 |
-| `SourceDep`、`SourceStd` | `ModuleClass` |
-| `SourceRpc` | `CallBoundaryKind` |
-| `SourceInline` | `DeclarationOrigin` |
-| `SourceMiss` | `ResolutionState=Missing` |
-| `SourceUnknown` | `ModuleClass=Unknown` 或 `ResolutionState=Unresolved`，按真实语义选择 |
+| 现有值                                    | 新字段                                                          |
+|----------------------------------------|--------------------------------------------------------------|
+| `SourceLocal`、`SourceRepo`、`SourcePkg` | `ModuleClass`，具体范围由结构化 scope identity 表达                     |
+| `SourceDep`、`SourceStd`                | `ModuleClass`                                                |
+| `SourceRpc`                            | `CallBoundaryKind`                                           |
+| `SourceInline`                         | `DeclarationOrigin`                                          |
+| `SourceMiss`                           | `ResolutionState=Missing`                                    |
+| `SourceUnknown`                        | `ModuleClass=Unknown` 或 `ResolutionState=Unresolved`，按真实语义选择 |
 
 节点的工作区、项目、包和作用域关系继续由 `WorkspaceID`、`ProjectID`、`PackageID`、`ScopeID` 表达，不能压缩回一个枚举。
 
@@ -226,15 +229,15 @@ const (
 
 迁移关系为：
 
-| 现有值 | 新字段或事实 |
-| --- | --- |
-| `SourceLocal`、`SourceRepo`、`SourcePkg` | `ImportBinding.ModuleClass` 和目标 scope identity |
-| `SourceDep`、`SourceStd` | `ImportBinding.ModuleClass` |
-| `SourceImport` | `ImportBinding` + `EvidenceExplicitImport` |
-| `SourceMiss` | `ImportBinding.State=Missing` |
-| `SourceUnknown` | `ImportBinding.ModuleClass=Unknown` 或 `State=Unresolved` |
-| `SourceRpc` | 非导入语义；调用边使用 `CallBoundaryKind` |
-| `SourceInline` | 非边来源语义；目标节点使用 `DeclarationOrigin` |
+| 现有值                                    | 新字段或事实                                                   |
+|----------------------------------------|----------------------------------------------------------|
+| `SourceLocal`、`SourceRepo`、`SourcePkg` | `ImportBinding.ModuleClass` 和目标 scope identity           |
+| `SourceDep`、`SourceStd`                | `ImportBinding.ModuleClass`                              |
+| `SourceImport`                         | `ImportBinding` + `EvidenceExplicitImport`               |
+| `SourceMiss`                           | `ImportBinding.State=Missing`                            |
+| `SourceUnknown`                        | `ImportBinding.ModuleClass=Unknown` 或 `State=Unresolved` |
+| `SourceRpc`                            | 非导入语义；调用边使用 `CallBoundaryKind`                           |
+| `SourceInline`                         | 非边来源语义；目标节点使用 `DeclarationOrigin`                        |
 
 导入分类的权威事实必须是 `ImportBinding`。图上的导入边只引用绑定或保存必要投影，不再自行维护第二份来源状态。
 
@@ -280,7 +283,8 @@ Resolver 使用调用上下文、符号索引和语言策略，按以下优先�
 → 未解析事实
 ```
 
-统一 Resolver 负责候选合并、硬约束过滤、证据评分、歧义判断和结果输出；语言策略负责包/模块作用域、导入规则、receiver 绑定、可见性与重载规则。
+统一 Resolver 负责候选合并、硬约束过滤、证据评分、歧义判断和结果输出；语言策略负责包/模块作用域、导入规则、receiver
+绑定、可见性与重载规则。
 
 ```go
 type LanguageResolutionPolicy interface {
@@ -358,7 +362,8 @@ type UnresolvedCallFact struct {
 1. 添加 `ModuleClass`、`TargetRelation`、`ResolutionState`、`ResolutionEvidence`、`CallBoundaryKind` 和 `DeclarationOrigin`。
 2. 完善 package/module identity、导入绑定和调用上下文。
 3. 将 importlink、Resolver、图构建和查询逻辑切换到新字段。
-4. 先迁移 `Node.Source`：模块归属进入 `ModuleClass`，外部边界进入 `CallBoundaryKind`，节点产生方式进入 `DeclarationOrigin`，占位状态进入 `ResolutionState`。
+4. 先迁移 `Node.Source`：模块归属进入 `ModuleClass`，外部边界进入 `CallBoundaryKind`，节点产生方式进入 `DeclarationOrigin`
+   ，占位状态进入 `ResolutionState`。
 5. 再迁移 `Edge.Source`：导入归属和状态进入 `ImportBinding`，调用关系和解析证据进入对应边字段。
 6. 将 `SourceMiss/Unknown` 按具体主体拆分，禁止继续把“外部目标”和“解析失败”视为同一状态。
 7. 修改 `IsExternalSource`、`IsKnownExternal`、`IsLocalRepoSource` 等调用方，使其基于新字段分别判断。

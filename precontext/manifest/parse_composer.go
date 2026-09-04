@@ -1,8 +1,10 @@
 package manifest
+
 import (
 	"encoding/json"
 	"sort"
 )
+
 // ParseComposerJSON parses Composer production and development dependencies.
 func ParseComposerJSON(source []byte) []Spec {
 	if len(source) == 0 {

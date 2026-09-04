@@ -13,13 +13,13 @@ context (Phase 0)  →  parser (Phase 1)  →  separser (Phase 1.5)  →  enrich
 
 ## 与其他阶段的数据交换
 
-| 产出 | 消费者 | 用途 |
-|------|--------|------|
-| `*ParserContext` | parser | 注入 ModuleName / ModuleRoot / Dependencies |
-| `*PackageIndex` | enrich/importlink | import 路径→目录解析 |
-| `[]Spec` (依赖清单) | enrich/module | 生成 KindModule 节点 + EdgeDependsOnModule |
-| `*TSAliasCollection` | parser, separser | 展开 `@/*` → 实际路径 |
-| `CoverageConfig` | parser, separser | 域过滤开关 |
+| 产出                   | 消费者               | 用途                                        |
+|----------------------|-------------------|-------------------------------------------|
+| `*ParserContext`     | parser            | 注入 ModuleName / ModuleRoot / Dependencies |
+| `*PackageIndex`      | enrich/importlink | import 路径→目录解析                            |
+| `[]Spec` (依赖清单)      | enrich/module     | 生成 KindModule 节点 + EdgeDependsOnModule    |
+| `*TSAliasCollection` | parser, separser  | 展开 `@/*` → 实际路径                           |
+| `CoverageConfig`     | parser, separser  | 域过滤开关                                     |
 
 ## 子包结构
 

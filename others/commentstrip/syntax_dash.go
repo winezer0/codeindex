@@ -1,4 +1,5 @@
 package commentstrip
+
 var dashSyntax = commentSyntax{
 	lineMarkers:     []string{"--"},
 	docLinePrefixes: []string{"--!", "---"},

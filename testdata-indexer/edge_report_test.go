@@ -1,5 +1,7 @@
 package testdata_indexer_test
+
 import "github.com/winezer0/parser/basetypes"
+
 // edgeReport represents the observable edge fields in the test report.
 type edgeReport struct {
 	From            string                    `json:"from"`
@@ -17,6 +19,7 @@ type edgeReport struct {
 	Alias           string                    `json:"alias,omitempty"`
 	Meta            map[string]any            `json:"meta,omitempty"`
 }
+
 // edgeReports converts internal Edge to a report DTO with query-time derived confidence.
 func edgeReports(edges []*basetypes.Edge) []edgeReport {
 	out := make([]edgeReport, 0, len(edges))
@@ -44,6 +47,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 	}
 	return out
 }
+
 // originScore calculates the report score directly from the edge origin.
 func originScore(edge *basetypes.Edge) float64 {
 	if edge == nil {

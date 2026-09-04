@@ -3,9 +3,10 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"time"
 )
 
 // buildIndexMetadata prepares the complete file-time ledger and repository

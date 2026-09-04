@@ -1,9 +1,12 @@
 package query
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
+
 func TestIsTestPathUsesSharedExclusionPolicy(t *testing.T) {
 	tests := []struct {
 		path string

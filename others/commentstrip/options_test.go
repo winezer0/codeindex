@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripPreservationOptions(t *testing.T) {
 	input := "/// docs\n// TODO: fix\n//go:build linux\n// custom: keep\nfunc f() {}\n"
 	opts := Options{

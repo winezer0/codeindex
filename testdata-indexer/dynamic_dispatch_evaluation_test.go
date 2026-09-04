@@ -1,14 +1,17 @@
 package testdata_indexer_test
+
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type dynamicEvaluationCase struct {
 	Name                   string
 	Dir                    string
@@ -44,6 +47,7 @@ type dynamicEvaluationResult struct {
 	Resolution           resolver.ResolutionMetrics       `json:"resolution"`
 	DynamicEdges         []dynamicEvaluationEdge          `json:"dynamic_edges,omitempty"`
 }
+
 func dynamicEvaluationCases() []dynamicEvaluationCase {
 	return []dynamicEvaluationCase{
 		{Name: "c", Dir: "c"},
@@ -124,6 +128,7 @@ func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absR
 	})
 	return result
 }
+
 // TestIndexer_DynamicDispatchEvaluation measures real testdata evidence and invariants.
 func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 	if testing.Short() {

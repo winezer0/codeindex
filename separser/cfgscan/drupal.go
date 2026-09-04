@@ -3,11 +3,12 @@ package cfgscan
 
 import (
 	"context"
+	"regexp"
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
-	"regexp"
-	"strings"
 )
 
 // DrupalExtractor detects route definitions in Drupal routing.yml.

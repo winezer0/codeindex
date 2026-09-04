@@ -1,8 +1,9 @@
 package indexer
 
 import (
-	"github.com/stretchr/testify/assert"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // TestContractSourceLanguage verifies that contract-only extension recognition does not spread to ordinary files.

@@ -4,6 +4,8 @@ package enrich
 import (
 	"context"
 	"errors"
+	"log/slog"
+
 	"github.com/winezer0/codeindex/enrich/importlink"
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
@@ -11,7 +13,6 @@ import (
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
-	"log/slog"
 )
 
 // Input represents the context required for Phase2 enrich.

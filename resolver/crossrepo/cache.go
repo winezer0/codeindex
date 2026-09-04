@@ -1,16 +1,20 @@
 package crossrepo
+
 import (
 	"context"
 	"sync"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type scopeCache struct {
 	mu                 sync.Mutex
 	store              graph_store.ContextReader
 	nodeByQualName     map[string]*basetypes.Node
 	candidatesBySymbol map[string][]*basetypes.Node
 }
+
 func newScopeCache(g graph_store.ContextReader) *scopeCache {
 	return &scopeCache{
 		store:              g,

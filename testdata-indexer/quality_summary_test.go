@@ -1,5 +1,7 @@
 package testdata_indexer_test
+
 import "github.com/winezer0/parser/basetypes"
+
 type edgeQualitySummary struct {
 	Language           string                  `json:"language"`
 	Total              int                     `json:"total"`
@@ -18,6 +20,7 @@ type edgeQualityWeakSample struct {
 	OriginScore       float64            `json:"origin_score"`
 	OriginScoreBucket string             `json:"origin_score_bucket"`
 }
+
 // buildEdgeQualitySummary builds a resolved edge quality summary report.
 func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySummary {
 	summary := edgeQualitySummary{
@@ -42,6 +45,7 @@ func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySu
 	}
 	return summary
 }
+
 // originScoreBucket returns the origin score bucket for report display.
 func originScoreBucket(score float64) string {
 	switch {
@@ -57,6 +61,7 @@ func originScoreBucket(score float64) string {
 		return "gte_0_9"
 	}
 }
+
 // buildWeakSample builds a weak-origin edge sample.
 func buildWeakSample(edge *basetypes.Edge, score float64) edgeQualityWeakSample {
 	return edgeQualityWeakSample{

@@ -1,11 +1,14 @@
 package crossrepo
+
 import (
 	"context"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // TestCrossRepoCallAmbiguousFallbackRecordsCandidates verifies that cross-repo fallback records candidate metadata.
 func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	g := graph_memory.New()
@@ -56,6 +59,7 @@ func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
 		t.Fatalf("candidate metadata = %#v, want one arity-compatible candidate", edge.Meta)
 	}
 }
+
 // TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories verifies the package boundary.
 func TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories(t *testing.T) {
 	candidates := []*basetypes.Node{
@@ -68,6 +72,7 @@ func TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories(t *testing.T) {
 		t.Fatalf("cross-repository candidates = %#v, want other", got)
 	}
 }
+
 // TestCrossRepoCallPreservesDisjointLocalCandidates verifies later providers cannot replace earlier evidence.
 func TestCrossRepoCallPreservesDisjointLocalCandidates(t *testing.T) {
 	ctx := context.Background()

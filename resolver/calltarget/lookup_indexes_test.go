@@ -2,12 +2,13 @@ package calltarget
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestBuildReachabilityIndexExpandsLocalModule verifies that local namespace modules make their directories visible to importers.

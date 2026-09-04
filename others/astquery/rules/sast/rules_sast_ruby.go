@@ -1,4 +1,5 @@
 package sast
+
 // Ruby SAST starter pack. The existing sql-string-concat /
 // hardcoded-secret detectors already cover Ruby; this file adds
 // language-specific patterns.

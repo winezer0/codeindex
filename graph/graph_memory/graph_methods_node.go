@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"iter"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // NodesByKind 遍历指定类型的节点。
 func (g *Graph) nodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
@@ -15,6 +18,7 @@ func (g *Graph) nodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 		}
 	}
 }
+
 // GetNodesByIDs 批量读取存在的节点并忽略空 ID 与重复 ID。
 func (g *Graph) getNodesByIDs(ids []string) map[string]*basetypes.Node {
 	if len(ids) == 0 {
@@ -31,6 +35,7 @@ func (g *Graph) getNodesByIDs(ids []string) map[string]*basetypes.Node {
 	}
 	return out
 }
+
 // FindNodesByNames 批量按名称读取节点。
 func (g *Graph) findNodesByNames(names []string) map[string][]*basetypes.Node {
 	if len(names) == 0 {
@@ -50,6 +55,7 @@ func (g *Graph) findNodesByNames(names []string) map[string][]*basetypes.Node {
 	}
 	return out
 }
+
 // NodeFanCounts 批量计算指定节点的 fan-in 与 fan-out。
 func (g *Graph) NodeFanCountsContext(
 	ctx context.Context,
@@ -104,6 +110,7 @@ func countFanEdges(edges []*basetypes.Edge, kinds map[basetypes.EdgeKind]struct{
 	}
 	return count
 }
+
 // GetNodeByQualName 按完全限定名读取节点。
 func (g *Graph) getNodeByQualName(qualName string) *basetypes.Node {
 	g.snapshotMu.RLock()

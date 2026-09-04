@@ -2,15 +2,16 @@ package indexer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
 )
 
 func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {

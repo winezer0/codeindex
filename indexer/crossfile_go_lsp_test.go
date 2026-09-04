@@ -4,6 +4,8 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -13,7 +15,6 @@ import (
 	"github.com/winezer0/semantic/lspprovider"
 	"github.com/winezer0/semantic/semmgr"
 	"github.com/winezer0/semantic/semtypes"
-	"testing"
 )
 
 // TestIndexCrossFileGoFixtureWithGopls checks whether gopls enriches the Go interface chain.

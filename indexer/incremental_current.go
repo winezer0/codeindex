@@ -3,11 +3,12 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/scope"
-	"sort"
 )
 
 // PrepareIncrementalContext loads the current repository precontext for an

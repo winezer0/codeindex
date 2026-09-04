@@ -1,10 +1,11 @@
 package indexer
 
 import (
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/tsmgr"
-	"testing"
 )
 
 // TestSemanticConfigFor ?? IndexConfig ??? Provider ??????

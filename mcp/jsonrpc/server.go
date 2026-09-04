@@ -7,9 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/winezer0/codeindex/mcp/toolapi"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"io"
+
+	"github.com/winezer0/codeindex/mcp/toolapi"
+	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 var (

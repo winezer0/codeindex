@@ -1,13 +1,16 @@
 package tsaliaslink
+
 import (
 	"context"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestResolvePersistsAliasAttributesWithTargetRewrite(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()

@@ -1,4 +1,5 @@
 package testdata_indexer_test
+
 import (
 	"context"
 	"encoding/json"
@@ -9,15 +10,17 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
+
 type indexerGoEdgeDiff struct {
 	Added   []*basetypes.Edge     `json:"added"`
 	Removed []*basetypes.Edge     `json:"removed"`
@@ -39,6 +42,7 @@ type indexerGoLooseKey struct {
 	FilePath string
 	Line     int
 }
+
 func indexerGoRepoRootDir(t *testing.T) string {
 	t.Helper()
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
@@ -398,6 +402,7 @@ func indexerGoWriteArtifacts(t *testing.T, outDir string, semanticEdges, resolve
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.diff_summary.json"), summaryRaw, 0o644))
 }
+
 // TestIndexer_TestdataGo_DeltaEdges compares edge differences between Parser extraction and Resolver invocation
 func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	if testing.Short() {

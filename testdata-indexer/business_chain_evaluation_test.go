@@ -1,15 +1,18 @@
 package testdata_indexer_test
+
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
 )
+
 type businessChainSuite struct {
 	Version int                 `yaml:"version"`
 	Cases   []businessChainCase `yaml:"cases"`
@@ -59,6 +62,7 @@ type businessCaseResult struct {
 	Resolution    resolver.ResolutionMetrics `json:"resolution"`
 	Edges         []businessEdgeResult       `json:"edges"`
 }
+
 func TestIndexer_BusinessChainEvaluation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real business-chain evaluation in short mode")

@@ -1,7 +1,9 @@
 package manifest
+
 import (
 	"testing"
 )
+
 func TestParseGoMod_Variants(t *testing.T) {
 	src := []byte(`module github.com/example/x
 go 1.22

@@ -2,10 +2,11 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 type lowValueFilterFixture struct {

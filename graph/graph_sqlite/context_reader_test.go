@@ -3,14 +3,15 @@ package graph_sqlite
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
-	"time"
 )
 
 func TestContextReaderMatchesMemoryProvider(t *testing.T) {

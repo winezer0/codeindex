@@ -1,9 +1,12 @@
 package graph_store
+
 import (
 	"context"
 	"iter"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // These helpers preserve backend errors for callers that use the graph-store
 // read surface without depending on a concrete backend.
 func ReadNodeStrict(ctx context.Context, r ContextReader, id string) (*basetypes.Node, error) {

@@ -1,7 +1,6 @@
 package graph_store
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -11,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Static spec consistency test cases, dedicated to controlling the redundancy and

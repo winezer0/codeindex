@@ -1,11 +1,14 @@
 package dataflow
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	cfg2 "github.com/winezer0/codeindex/others/dataflow/cfg"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // EdgeStep.Refined 字段标注常量，用于CFG精细化分析结果标记
 // confirmed_intraprocedural：同函数内存在合法到达定值链，该值传递跳转真实有效
 // pruned：所有执行路径上，源头变量定义在抵达目标前都会被覆盖，跳转实际不可达
@@ -13,20 +16,25 @@ const (
 	RefinedConfirmed = "confirmed_intraprocedural"
 	RefinedPruned    = "pruned"
 )
+
 // prunedPenalty 存在无效跳转时，路径置信度缩放系数；不会直接丢弃路径，仅降低排序优先级
 const prunedPenalty = 0.25
+
 // defaultRefinerCapacity 单个精细化器缓存函数CFG最大容量
 // 污点批量查询会复用同一个精细化器处理多组源汇对，缓存需容纳单轮查询所有路径涉及的全部函数
 // 容量按默认最大路径数×单路径最大跳数计算，减少FIFO缓存频繁淘汰重建开销；查询结束后精细化器整体释放，控制瞬时内存占用
 const defaultRefinerCapacity = DefaultMaxPaths * DefaultMaxDepth
+
 // FuncSource 单个函数源码片段，附带源码首行在完整文件中的绝对行号
 type FuncSource struct {
 	Src       []byte
 	StartLine int
 }
+
 // SourceResolver 函数源码读取回调接口
 // MCP层实现支持编辑器未保存缓冲读取；单元测试可直接返回内存预置源码
 type SourceResolver func(fn *basetypes.Node) (FuncSource, error)
+
 // Refiner 数据流路径精细化分析器
 // 仅对EdgeValueFlow边做校验：若跳转两端绑定变量属于同一个函数，则基于CFG到达定值链判断链路有效性
 // 函数CFG延迟构建，仅缓存查询路径实际用到的函数；采用FIFO淘汰策略
@@ -38,12 +46,14 @@ type Refiner struct {
 	entries map[string]*refEntry // 函数ID → CFG与到达定值结果缓存
 	order   []string             // FIFO淘汰顺序队列
 }
+
 // refEntry 单函数缓存条目
 // c=nil代表负缓存：语言不支持、源码读取失败、语法解析出错，后续不再重复解析
 type refEntry struct {
 	c *cfg2.CFG
 	r *cfg2.ReachingResult
 }
+
 // NewRefiner 新建精细化器，绑定图存储与源码读取器；capacity≤0自动使用默认容量
 func NewRefiner(g graph_store.Store, resolve SourceResolver, capacity int) *Refiner {
 	if capacity <= 0 {
@@ -56,6 +66,7 @@ func NewRefiner(g graph_store.Store, resolve SourceResolver, capacity int) *Refi
 		entries: make(map[string]*refEntry, capacity),
 	}
 }
+
 // refinePaths 批量标记路径内value_flow跳转的精细化状态，存在pruned跳转则衰减路径置信分
 // 返回true代表至少一条路径置信度发生变化，上层需要重新排序路径
 func (r *Refiner) refinePathsContext(ctx context.Context, paths []Path) (bool, error) {
@@ -88,6 +99,7 @@ func (r *Refiner) refinePathsContext(ctx context.Context, paths []Path) (bool, e
 	}
 	return changed, nil
 }
+
 // refineStep 校验单条数据流跳转，返回精细化标记；返回空字符串代表超出校验范围：
 // 两端变量不属于同一函数、语言不支持CFG分析、无法定位两端变量对应的CFG语句
 func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string, error) {
@@ -171,6 +183,7 @@ func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string
 	// kills it first.
 	return RefinedPruned, nil
 }
+
 // bindingDefStmt 根据绑定节点ID定位其定义语句：
 // 参数变量匹配CFG入口块合成param语句；局部变量匹配覆盖该绑定行的定义语句
 func (r *Refiner) bindingDefStmt(ctx context.Context, ent *refEntry, id, name string) (*cfg2.Statement, error) {
@@ -199,6 +212,7 @@ func (r *Refiner) bindingDefStmt(ctx context.Context, ent *refEntry, id, name st
 	}
 	return ent.c.StatementAt(node.StartLine, name), nil
 }
+
 // entryFor 获取函数缓存条目，不存在则首次解析构建CFG与到达定值结果，失败写入负缓存避免重复重试
 func (r *Refiner) entryFor(ctx context.Context, ownerID string) (*refEntry, error) {
 	if ent, ok := r.entries[ownerID]; ok {
@@ -231,6 +245,7 @@ func (r *Refiner) entryFor(ctx context.Context, ownerID string) (*refEntry, erro
 	ent.r = c.ReachingDefinitions()
 	return ent, nil
 }
+
 // insert 写入缓存，超出容量淘汰最早访问的函数条目
 func (r *Refiner) insert(key string, ent *refEntry) {
 	if len(r.order) >= r.cap {
@@ -241,6 +256,7 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 	r.entries[key] = ent
 	r.order = append(r.order, key)
 }
+
 // ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
 func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id string) (string, error) {
 	edges, err := g.GetOutEdgesContext(ctx, id)
@@ -254,6 +270,7 @@ func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id st
 	}
 	return "", nil
 }
+
 // splitBindingID 从绑定节点ID中提取变量名。
 // 统一格式 `UNRS::[local]::[name]::...` 或 `UNRS::[param]::[name]::...` 直接取 Name；
 // 旧格式 `owner#local:name` 仍兼容存量数据。
@@ -272,6 +289,7 @@ func splitBindingID(id string) (owner, name string, ok bool) {
 	}
 	return "", "", false
 }
+
 // trimBindingSuffix 剔除绑定ID变量名后的@位置/偏移后缀，提取纯净变量名用于CFG匹配
 func trimBindingSuffix(rest string) string {
 	if j := strings.IndexByte(rest, '@'); j >= 0 {

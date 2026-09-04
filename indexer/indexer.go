@@ -4,6 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
@@ -16,11 +22,6 @@ import (
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
-	"log/slog"
-	"path/filepath"
-	"sync"
-	"sync/atomic"
-	"time"
 )
 
 // Indexer is the main entry point for building and maintaining the code graph

@@ -2,6 +2,8 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,7 +11,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestIndexCtx_BasicGoProject verifies the complete indexing pipeline for a basic Go project.

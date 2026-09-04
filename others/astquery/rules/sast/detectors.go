@@ -1,11 +1,12 @@
 // Package rules contains the built-in AST security and code-quality rules。
 package sast
+
 import (
 	"strings"
+
 	"github.com/winezer0/parser/prequery"
 )
-//
-//
+
 // UnsafePatternDetectors lists rules exposed by the unsafe-pattern analysis。
 // 1. error-not-wrapped (Go) -------------------------------------------------
 //
@@ -32,6 +33,7 @@ func detectorErrorNotWrapped() *Detector {
 		},
 	}
 }
+
 // 2. sql-string-concat (Go / Python / JS / TS / Ruby) -----------------------
 func detectorSQLStringConcat() *Detector {
 	return &Detector{
@@ -81,6 +83,7 @@ func detectorSQLStringConcat() *Detector {
 		},
 	}
 }
+
 // 3. weak-crypto (Go / Python) ---------------------------------------------
 func detectorWeakCrypto() *Detector {
 	return &Detector{
@@ -107,6 +110,7 @@ func detectorWeakCrypto() *Detector {
 		},
 	}
 }
+
 // 4. panic-in-library (Go) -------------------------------------------------
 func detectorPanicInLibrary() *Detector {
 	return &Detector{
@@ -123,6 +127,7 @@ func detectorPanicInLibrary() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 5. goroutine-without-recover (Go) ----------------------------------------
 func detectorGoroutineWithoutRecover() *Detector {
 	return &Detector{
@@ -149,6 +154,7 @@ func detectorGoroutineWithoutRecover() *Detector {
 		},
 	}
 }
+
 // 6. http-client-no-timeout (Go) -------------------------------------------
 func detectorHTTPClientNoTimeout() *Detector {
 	return &Detector{
@@ -175,6 +181,7 @@ func detectorHTTPClientNoTimeout() *Detector {
 		},
 	}
 }
+
 // 7. hardcoded-secret (Go / Python / JS / TS / Ruby) ------------------------
 func detectorHardcodedSecret() *Detector {
 	// APIKey, and api_key all match.
@@ -235,6 +242,7 @@ func detectorHardcodedSecret() *Detector {
 		},
 	}
 }
+
 // 8. empty-catch (Java / JavaScript / TypeScript / Python) -----------------
 func detectorEmptyCatch() *Detector {
 	return &Detector{
@@ -281,6 +289,7 @@ func detectorEmptyCatch() *Detector {
 		},
 	}
 }
+
 // 9. java-string-equality (Java) -------------------------------------------
 func detectorJavaStringEquality() *Detector {
 	return &Detector{
@@ -303,6 +312,7 @@ func detectorJavaStringEquality() *Detector {
 		},
 	}
 }
+
 // 10. python-mutable-default-arg (Python) -----------------------------------
 func detectorPythonMutableDefault() *Detector {
 	return &Detector{
@@ -317,6 +327,7 @@ func detectorPythonMutableDefault() *Detector {
 		},
 	}
 }
+
 // 11. unsafe-rust-unwrap (Rust) ---------------------------------------------
 func detectorRustUnwrap() *Detector {
 	return &Detector{
@@ -334,6 +345,7 @@ func detectorRustUnwrap() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 12. unsafe-rust-panic-macro (Rust) ----------------------------------------
 func detectorRustPanicMacro() *Detector {
 	return &Detector{
@@ -350,6 +362,7 @@ func detectorRustPanicMacro() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 13. unsafe-rust-assert-macro (Rust) ---------------------------------------
 //
 // `assert!`, `assert_eq!`, `assert_ne!`, `debug_assert!`,
@@ -368,6 +381,7 @@ func detectorRustAssertMacro() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 14. unsafe-rust-block (Rust) ----------------------------------------------
 func detectorRustUnsafeBlock() *Detector {
 	return &Detector{
@@ -387,6 +401,7 @@ func detectorRustUnsafeBlock() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 15. unsafe-python-assert (Python) -----------------------------------------
 func detectorPythonAssert() *Detector {
 	return &Detector{
@@ -401,6 +416,7 @@ func detectorPythonAssert() *Detector {
 		ExcludeTests: true,
 	}
 }
+
 // 16. unsafe-js-throw (JavaScript / TypeScript) -----------------------------
 func detectorJSThrowInProd() *Detector {
 	return &Detector{

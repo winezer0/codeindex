@@ -1,5 +1,6 @@
 // Package language maps indexed language names to tree-sitter grammars。
 package language
+
 import (
 	sitter "github.com/winezer0/parser/tsitter"
 	bashlang "github.com/winezer0/parser/tsitter/bash"
@@ -19,9 +20,11 @@ import (
 	tsxlang "github.com/winezer0/parser/tsitter/tsx"
 	tslang "github.com/winezer0/parser/tsitter/typescript"
 )
+
 // Resolver maps an indexed language name to its tree-sitter grammar.
 // Resolver resolves a language name to a tree-sitter grammar。
 type Resolver func(name string) *sitter.Language
+
 // DefaultResolver resolves the languages bundled with astquery。
 func DefaultResolver(name string) *sitter.Language {
 	switch name {

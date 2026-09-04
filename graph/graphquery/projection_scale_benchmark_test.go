@@ -1,4 +1,5 @@
 package graphquery_test
+
 import (
 	"context"
 	"fmt"
@@ -7,12 +8,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // BenchmarkDispatchProjectionScale measures complete Dispatch index builds and
 // cached queries. Set MGC_GRAPH_BENCH_SIZES=100000,1000000 for large runs.
 func BenchmarkDispatchProjectionScale(b *testing.B) {

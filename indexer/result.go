@@ -5,9 +5,10 @@
 package indexer
 
 import (
+	"time"
+
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
-	"time"
 )
 
 // ScopeRepairStats classifies parser output normalized at the indexer graph

@@ -1,8 +1,10 @@
 package cfg
+
 import (
 	"strings"
 	"testing"
 )
+
 // ---------------------------------------------------------------------------
 // Python
 // ---------------------------------------------------------------------------
@@ -118,6 +120,7 @@ func TestPythonIndentedMethodDedents(t *testing.T) {
 		t.Errorf("dedented method must still produce chains")
 	}
 }
+
 // Python match：分支位于 match 体块内，而不是 match_statement 的直接子节点。
 // 每个分支的模式、体和链必须存活到 CFG 中，捕获模式绑定名称。
 func TestPythonMatchArmsAndCaptures(t *testing.T) {
@@ -157,6 +160,7 @@ func TestPythonMatchArmsAndCaptures(t *testing.T) {
 		}
 	}
 }
+
 // Python match guard：guard 读取变量，不能将它们变成幻影定义。
 func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 	c := mustBuild(t, `def f(x, lo):
@@ -180,6 +184,7 @@ func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 		t.Errorf("guard must read lo: %v", pat.Uses)
 	}
 }
+
 // Python for-else：`break` 跳过 else 子句，因此 break 路径的定义不会被 else 的重新赋值杀死。
 func TestPythonForElseBreakSkipsElse(t *testing.T) {
 	c := mustBuild(t, `def f(items, target):
@@ -215,6 +220,7 @@ func containsStr(xs []string, x string) bool {
 	}
 	return false
 }
+
 // ---------------------------------------------------------------------------
 // JavaScript / TypeScript
 // ---------------------------------------------------------------------------
@@ -350,6 +356,7 @@ func TestJavaScriptDoWhile(t *testing.T) {
 		t.Errorf("do-while condition must see the body's def: %v", ch.Defs)
 	}
 }
+
 // ---------------------------------------------------------------------------
 // Java
 // ---------------------------------------------------------------------------
@@ -425,6 +432,7 @@ func TestJavaEnhancedForHeader(t *testing.T) {
 		t.Errorf("enhanced-for must use items: %v", hdr.Uses)
 	}
 }
+
 // Java 方法调用名称不得注册为变量使用。
 func TestJavaMethodNameNotAUse(t *testing.T) {
 	c := mustBuild(t, `int f(java.util.List<Integer> list) {
@@ -440,6 +448,7 @@ func TestJavaMethodNameNotAUse(t *testing.T) {
 		}
 	}
 }
+
 // Java 箭头形式 switch：`case 1 -> { … }` 永不穿透。分支体不得通过幻影 seq 边彼此链接；
 // switch 后的使用必须看到每个分支的定义但不穿透。
 func TestJavaArrowSwitchNoFallthrough(t *testing.T) {
@@ -472,6 +481,7 @@ func TestJavaArrowSwitchNoFallthrough(t *testing.T) {
 		}
 	}
 }
+
 // ---------------------------------------------------------------------------
 // Rust
 // ---------------------------------------------------------------------------
@@ -515,6 +525,7 @@ func TestRustMatchLoopsAndChains(t *testing.T) {
 		t.Errorf("for header must define i: %v", hdr.Defs)
 	}
 }
+
 // Rust 带标签的 break：`break 'outer` 必须退出外层循环，
 // 以便外层 loop_end（持有 `return s`）保持可达。修复前标签从未解析，
 // break 泄漏到最内层循环。
@@ -549,6 +560,7 @@ func TestRustLabeledBreakExitsOuter(t *testing.T) {
 		t.Errorf("loop label `outer` must not register as a use: %v", br.Uses)
 	}
 }
+
 // Rust match guard：guard 条件作为 `condition` 字段存在于 match_pattern 上；
 // 其读取不得成为杀死真实参数定义的幻影绑定定义。
 func TestRustMatchGuardReadsNotDefines(t *testing.T) {
@@ -602,6 +614,7 @@ func TestRustIfLetBindsInHeader(t *testing.T) {
 		t.Errorf("v's use must chain to the if-let binding")
 	}
 }
+
 // ---------------------------------------------------------------------------
 // Ruby
 // ---------------------------------------------------------------------------
@@ -727,6 +740,7 @@ end
 		}
 	}
 }
+
 // ---------------------------------------------------------------------------
 // nested construct stress: every language parses a nested
 // if-in-loop-in-if shape and produces a connected graph.

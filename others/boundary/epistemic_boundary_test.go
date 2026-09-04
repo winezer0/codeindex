@@ -1,12 +1,15 @@
 package boundary
+
 import (
 	"context"
 	"errors"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestBoundaryQueriesRejectNilContext(t *testing.T) {
 	g := boundaryGraph()
 	if _, err := CalleeBoundaries(nil, g, []string{"A"}, 1); !errors.Is(err, graph_store.ErrNilContext) {

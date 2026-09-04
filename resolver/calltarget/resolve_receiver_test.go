@@ -2,9 +2,10 @@ package calltarget
 
 import (
 	"context"
+	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testing.T) {

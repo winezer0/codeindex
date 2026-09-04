@@ -1,9 +1,12 @@
 package manifest
+
 import (
 	"regexp"
 	"sort"
 )
+
 var mixDependencyPattern = regexp.MustCompile(`\{\s*:([A-Za-z0-9_!?]+)\s*,\s*["']([^"']+)["']([^}]*)\}`)
+
 // ParseMixExs parses Mix dependency tuples and marks dev/test-only entries
 // indirect.
 func ParseMixExs(source []byte) []Spec {
@@ -18,6 +21,7 @@ func ParseMixExs(source []byte) []Spec {
 	sort.Slice(result, func(i, j int) bool { return result[i].Path < result[j].Path })
 	return result
 }
+
 // ParseMixProjectName extracts the Mix application name.
 func ParseMixProjectName(source []byte) string {
 	pattern := regexp.MustCompile(`(?m)\bapp:\s*(?::([A-Za-z0-9_!?]+)|["']([^"']+)["'])`)

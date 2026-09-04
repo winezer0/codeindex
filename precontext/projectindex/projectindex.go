@@ -1,5 +1,6 @@
 // Package projectindex builds project boundary indices during Phase0.
 package projectindex
+
 import (
 	"context"
 	"fmt"
@@ -8,15 +9,18 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/scope"
 )
+
 // Project represents a discovered project boundary within a repository.
 type Project struct {
 	ID      string
 	Root    string
 	RelRoot string
 }
+
 // Index stores project boundaries within a repository, queried by file path in later phases.
 type Index struct {
 	root     string
@@ -24,12 +28,14 @@ type Index struct {
 	ordered  []string
 	mu       sync.RWMutex
 }
+
 // New creates an empty project boundary index.
 func New() *Index {
 	return &Index{
 		projects: map[string]Project{},
 	}
 }
+
 // ScanRepo scans the repository directory, collecting directories containing project markers.
 func (idx *Index) ScanRepo(root string) error {
 	policy, err := excludes.DefaultPolicySpec().Build(root, nil)
@@ -38,10 +44,12 @@ func (idx *Index) ScanRepo(root string) error {
 	}
 	return idx.ScanRepoWithPolicy(root, policy)
 }
+
 // ScanRepoWithPolicy scans the repository using the supplied exclusion policy.
 func (idx *Index) ScanRepoWithPolicy(root string, policy *excludes.Policy) error {
 	return idx.ScanRepoWithPolicyContext(context.Background(), root, policy)
 }
+
 // ScanRepoWithPolicyContext scans project boundaries while honoring cancellation during traversal.
 func (idx *Index) ScanRepoWithPolicyContext(scanCtx context.Context, root string, policy *excludes.Policy) error {
 	if scanCtx == nil {
@@ -97,6 +105,7 @@ func (idx *Index) ScanRepoWithPolicyContext(scanCtx context.Context, root string
 	})
 	return err
 }
+
 // LookupRelPath returns the project a file belongs to, matching the longest project root prefix.
 func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
 	if idx == nil {
@@ -124,6 +133,7 @@ func (idx *Index) addProjectLocked(root, path string) {
 		RelRoot: rel,
 	}
 }
+
 // Projects returns all discovered projects in deterministic root-depth order.
 func (idx *Index) Projects() []Project {
 	if idx == nil {

@@ -1,10 +1,13 @@
 package graphquery
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestQueryBetweenReportsNoPathGap(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source"})

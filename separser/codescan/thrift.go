@@ -1,19 +1,24 @@
 // Package codescan provides source code supplementary contract scanners.
 package codescan
+
 import (
 	"context"
 	"regexp"
 	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
+
 // ThriftExtractor detects Thrift service definitions and calls.
 type ThriftExtractor struct{}
+
 // SupportedLanguages returns the list of supported languages.
 func (e *ThriftExtractor) SupportedLanguages() []string {
 	return []string{"thrift", "go", "python", "java", "typescript", "javascript"}
 }
+
 // Extract scans Thrift patterns in source code and returns contracts.
 func (e *ThriftExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	var out []contractmodel.Contract
@@ -24,10 +29,12 @@ func (e *ThriftExtractor) Extract(ctx context.Context, filePath string, src []by
 	out = append(out, e.extractConsumers(ctx, filePath, text, store)...)
 	return out
 }
+
 type thriftServiceSpec struct {
 	name string
 	body string
 }
+
 func extractThriftProviders(filePath, text string) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	for _, service := range parseThriftServices(text) {
@@ -94,6 +101,7 @@ func (e *ThriftExtractor) extractConsumers(ctx context.Context, filePath, text s
 	clientServices := thriftClientServices(text)
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }
+
 // hasThriftConsumerEvidence excludes non-Thrift source code that only matches the generic Client construction shape.
 func hasThriftConsumerEvidence(text string) bool {
 	lower := strings.ToLower(text)
@@ -102,7 +110,9 @@ func hasThriftConsumerEvidence(text string) bool {
 	}
 	return thriftNestedClientRe.MatchString(text)
 }
+
 var thriftNestedClientRe = regexp.MustCompile(`\b\w+Service\.Client\s*\(`)
+
 func isThriftConsumerFile(filePath string) bool {
 	ext := strings.ToLower(filePath)
 	return strings.HasSuffix(ext, ".go") || strings.HasSuffix(ext, ".py") ||
@@ -118,7 +128,9 @@ func thriftClientServices(text string) map[string]string {
 	}
 	return services
 }
+
 var thriftClientCtorRe = regexp.MustCompile(`(?m)(\w+)\s*(?::=|=)\s*(?:new\s+)?(?:[\w.]+\.)?(?:New)?(\w+Client)\s*\(`)
+
 func thriftMethodConsumers(
 	filePath string,
 	text string,

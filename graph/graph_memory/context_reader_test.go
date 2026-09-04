@@ -1,12 +1,15 @@
 package graph_memory
+
 import (
 	"context"
 	"errors"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestContextReaderReadsNodesAndEdges(t *testing.T) {
 	g := New()
 	from := &basetypes.Node{ID: "from", Kind: basetypes.KindFunction, Name: "From", FilePath: "a.go"}

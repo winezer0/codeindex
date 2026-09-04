@@ -13,14 +13,15 @@ package storetest
 import (
 	"context"
 	"fmt"
+	"sort"
+	"sync"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
-	"sync"
-	"testing"
 )
 
 // ConformanceStore is the store contract exercised by the backend conformance

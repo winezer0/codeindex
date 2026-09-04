@@ -1,13 +1,16 @@
 package precontext
+
 import (
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
+
 func TestScanLayoutContextStopsBeforePhase0WhenCancelled(t *testing.T) {
 	root := t.TempDir()
 	writeContextTestFile(t, root, "go.mod", "module example.com/cancelled\n")

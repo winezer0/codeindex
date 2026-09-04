@@ -2,13 +2,14 @@ package indexer_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func TestInvalidateFilesContextRemovesGraphAndImportState(t *testing.T) {

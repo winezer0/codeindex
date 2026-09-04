@@ -2,12 +2,13 @@
 package matching
 
 import (
-	"github.com/winezer0/codeindex/separser/contractmodel"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/graphrelations"
 	"reflect"
 	"sort"
 	"strings"
+
+	"github.com/winezer0/codeindex/separser/contractmodel"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 type CrossLink struct {

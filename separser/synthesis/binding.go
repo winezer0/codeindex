@@ -1,22 +1,28 @@
 package synthesis
+
 import (
 	"sort"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type contractBindingStatus string
+
 const (
 	contractBindingResolved  contractBindingStatus = "resolved"
 	contractBindingAmbiguous contractBindingStatus = "ambiguous"
 	contractBindingNotFound  contractBindingStatus = "not_found"
 	contractBindingInvalid   contractBindingStatus = "invalid"
 )
+
 type contractSymbolBinding struct {
 	ID         string
 	Status     contractBindingStatus
 	Candidates []string
 	Reason     string
 }
+
 func bindContractSymbol(c contractmodel.Contract, nodes []*basetypes.Node) contractSymbolBinding {
 	if c.SymbolID == "" {
 		return contractSymbolBinding{Status: contractBindingInvalid, Reason: "missing_symbol_id"}

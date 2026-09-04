@@ -1,5 +1,6 @@
 // Package httpapi adapts transport-neutral MCP tools to a JSON HTTP API.
 package httpapi
+
 import (
 	"context"
 	"encoding/json"
@@ -7,28 +8,35 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
 	"github.com/winezer0/codeindex/mcp/toolapi"
-	contract "github.com/winezer0/codeindex/tools/contract"
+	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
+
 const defaultMaxBodyBytes int64 = 1 << 20
+
 // Option 配置 HTTP API handler 的行为。
 type Option func(*Server)
+
 // Server 是 MCP 工具的 HTTP API transport 适配器。
 type Server struct {
 	registry     *toolapi.Registry
 	maxBodyBytes int64
 }
+
 // Response 是 HTTP API 的统一响应 envelope。
 type Response struct {
 	OK     bool         `json:"ok"`
 	Result any          `json:"result,omitempty"`
 	Error  *ErrorDetail `json:"error,omitempty"`
 }
+
 // ErrorDetail 是 HTTP API 的稳定错误结构。
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
+
 // WithMaxBodyBytes 设置单次请求体最大字节数。
 //
 // 入参：
@@ -45,6 +53,7 @@ func WithMaxBodyBytes(max int64) Option {
 		server.maxBodyBytes = max
 	}
 }
+
 // NewHandler 创建 MCP HTTP API handler。
 //
 // 入参：
@@ -63,6 +72,7 @@ func NewHandler(registry *toolapi.Registry, opts ...Option) http.Handler {
 	}
 	return server
 }
+
 // ServeHTTP 按 HTTP 路由分发 MCP 工具调用。
 //
 // 入参：

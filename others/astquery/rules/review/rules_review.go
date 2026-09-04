@@ -1,4 +1,5 @@
 package review
+
 // Idiomatic / correctness review rulepack. These detectors register
 // them out independently of the security set.
 //

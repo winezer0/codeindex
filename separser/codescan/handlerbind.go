@@ -1,15 +1,19 @@
 // Package codescan provides Rails Controller-Action route binding contract extraction.
 // Laravel routes are handled by the parser PHP RouteProcessor.
 package codescan
+
 import (
 	"context"
 	"regexp"
 	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
+
 type HandlerBindExtractor struct{}
+
 var (
 	railsToRe        = regexp.MustCompile(`to:\s*['"](\w+)#(\w+)['"]`)
 	railsResourcesRe = regexp.MustCompile(`resources\s*:(\w+)`)
@@ -27,6 +31,7 @@ var railsResourceRoutes = []struct {
 	{"update", "PUT", "/:id"},
 	{"destroy", "DELETE", "/:id"},
 }
+
 func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }

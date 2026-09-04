@@ -3,6 +3,7 @@ package graph_sqlite
 import (
 	"context"
 	"fmt"
+
 	"github.com/winezer0/codeindex/analysiscontract"
 )
 

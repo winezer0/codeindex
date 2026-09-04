@@ -3,10 +3,11 @@ package calltarget
 
 import (
 	"context"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
 )
 
 func compositionTargetFailureReason(ctx *ResolverContext, edge *basetypes.Edge) string {

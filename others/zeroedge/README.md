@@ -12,7 +12,8 @@
 2. 没有这些使用入边，但仍有结构性或出边时，返回 `ZeroEdgeLikelyUnused`；
 3. 完全没有任何边、符号不存在或图为空时，返回 `ZeroEdgePossibleExtractionGap`。
 
-`UsageInboundEdgeKinds` 暴露统一的使用入边白名单，供上层查询过滤和本包分类保持一致。`CaveatForZeroEdge` 将分类转换成可展示的结构化说明；有正常使用入边时返回 `nil`。
+`UsageInboundEdgeKinds` 暴露统一的使用入边白名单，供上层查询过滤和本包分类保持一致。`CaveatForZeroEdge`
+将分类转换成可展示的结构化说明；有正常使用入边时返回 `nil`。
 
 ## 基本用法
 
@@ -38,11 +39,11 @@ kinds := zeroedge.UsageInboundEdgeKinds()
 
 ## 分类含义
 
-| 分类 | 含义 | 建议 |
-| --- | --- | --- |
-| `none` | 存在有效使用入边 | 不生成零边警告 |
-| `likely_unused` | 没有使用入边，但符号仍被索引 | 作为死代码候选，人工确认 |
-| `possible_extraction_gap` | 完全没有边或符号不存在 | 先核对 ID、仓库前缀和提取器覆盖 |
+| 分类                        | 含义             | 建议                |
+|---------------------------|----------------|-------------------|
+| `none`                    | 存在有效使用入边       | 不生成零边警告           |
+| `likely_unused`           | 没有使用入边，但符号仍被索引 | 作为死代码候选，人工确认      |
+| `possible_extraction_gap` | 完全没有边或符号不存在    | 先核对 ID、仓库前缀和提取器覆盖 |
 
 ## 注意事项
 

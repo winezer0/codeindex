@@ -1,10 +1,13 @@
 package tsaliaslink
+
 import (
 	"os"
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/codeindex/precontext/tsalias"
 )
+
 // resolveAliasPath resolves modulePath to a repo-relative path using alias context.
 func resolveAliasPath(m *tsalias.Map, modulePath string) string {
 	if m == nil || modulePath == "" {
@@ -66,7 +69,9 @@ func joinTarget(m *tsalias.Map, matched string) string {
 	}
 	return joined
 }
+
 var probeExts = []string{".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"}
+
 func targetExistsOnDisk(repoRoot, joined string) bool {
 	base := filepath.Join(repoRoot, filepath.FromSlash(joined))
 	if fileExists(base) {

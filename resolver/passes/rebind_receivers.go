@@ -2,10 +2,11 @@ package passes
 
 import (
 	"context"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a

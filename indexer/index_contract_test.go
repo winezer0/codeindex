@@ -2,6 +2,11 @@ package indexer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,10 +14,6 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
 )
 
 func TestContextContractStale(t *testing.T) {

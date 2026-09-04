@@ -43,7 +43,8 @@ ON edges(from_id, to_id, kind)
 WHERE kind = 'provides';
 ```
 
-实际 SQL 应结合当前 `scope_id`、`workspace_id`、`repo_prefix`、`project_id` 的身份模型确认。若节点 ID 不是全局唯一，必须将实际作用域字段纳入索引，避免不同项目之间误冲突。
+实际 SQL 应结合当前 `scope_id`、`workspace_id`、`repo_prefix`、`project_id` 的身份模型确认。若节点 ID
+不是全局唯一，必须将实际作用域字段纳入索引，避免不同项目之间误冲突。
 
 数据库约束不能替代写入层合并，因为约束本身无法合并置信度、来源层级和元数据。
 

@@ -1,8 +1,10 @@
 package commentstrip
+
 import (
 	"strings"
 	"testing"
 )
+
 func TestStripEscapedStringMarkers(t *testing.T) {
 	input := "value := \"escaped quote: \\\" // kept\" // removed\nchar := '/' /* removed */\n"
 	got := mustStrip(t, input, "go", Options{})

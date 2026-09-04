@@ -1,10 +1,11 @@
 package indexer
 
 import (
-	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/parser/basetypes"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestPhase1ProfileReset(t *testing.T) {

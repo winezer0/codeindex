@@ -1,10 +1,13 @@
 package routeguard
+
 import (
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestIsHTTPPathKeepsCommonRoute(t *testing.T) {
 	require.True(t, IsHTTPPath("/users"))
 	require.True(t, IsHTTPPath("/api/users/{id}"))

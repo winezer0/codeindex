@@ -1,16 +1,20 @@
 package crossrepo
+
 import (
 	"context"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // dirIndex maps repo-relative directory paths to file nodes within them.
 // Built once per ResolveAll pass for O(1) directory lookups.
 type dirIndex struct {
 	byDir    map[string][]*basetypes.Node // dir path → file nodes
 	lastComp map[string][]*basetypes.Node // last dir component → file nodes
 }
+
 // buildDirIndex constructs the directory index from file nodes in the graph.
 func buildDirIndex(ctx context.Context, g graph_store.ContextReader) (*dirIndex, error) {
 	idx := &dirIndex{
@@ -34,6 +38,7 @@ func buildDirIndex(ctx context.Context, g graph_store.ContextReader) (*dirIndex,
 	}
 	return idx, nil
 }
+
 // matchByDir finds file nodes whose directory matches the import path.
 // Tries exact directory match first, then falls back to last-component match.
 func (idx *dirIndex) matchByDir(importPath string) []*basetypes.Node {
@@ -46,6 +51,7 @@ func (idx *dirIndex) matchByDir(importPath string) []*basetypes.Node {
 	}
 	return nil
 }
+
 // matchByFilePrefix finds file nodes whose path has the given prefix.
 func (idx *dirIndex) matchByFilePrefix(prefix string) []*basetypes.Node {
 	prefix = canonicalGraphPath(prefix)

@@ -52,7 +52,8 @@ UNRS 只能出现在未解析边的 `Edge.To`，不得作为持久化 Node，也
 - `StartLine`：引用表达式所在行；
 - `StartCol`：引用表达式所在列。
 
-这些字段不是目标函数或方法的定义位置。标准库、外部 API、LLM 推测和其他非源码 synthetic 目标允许没有位置，但必须提供 `Origin`、`MetaSynthetic`、`MetaResolverReason` 或 `ResolutionEvidence`。
+这些字段不是目标函数或方法的定义位置。标准库、外部 API、LLM 推测和其他非源码 synthetic 目标允许没有位置，但必须提供
+`Origin`、`MetaSynthetic`、`MetaResolverReason` 或 `ResolutionEvidence`。
 
 ### 3.3 Edge
 
@@ -96,14 +97,14 @@ func UnresolvedSymbolKey(target ToNode) string
 
 字段语义固定为：
 
-| 字段 | 唯一语义 |
-|---|---|
-| `LocalName` | 源码中的本地绑定名或 alias |
-| `ImportPath` | 完整且规范化的模块或包路径 |
-| `ImportedName` | 显式导入的符号，仅 named/default symbol import 使用 |
-| `DeclaredPackageName` | 模块实际声明的包名 |
-| `BindingKind` | package/named/default/dot/side-effect 等导入方式 |
-| `StartLine/StartCol` | import 声明位置 |
+| 字段                    | 唯一语义                                        |
+|-----------------------|---------------------------------------------|
+| `LocalName`           | 源码中的本地绑定名或 alias                            |
+| `ImportPath`          | 完整且规范化的模块或包路径                               |
+| `ImportedName`        | 显式导入的符号，仅 named/default symbol import 使用    |
+| `DeclaredPackageName` | 模块实际声明的包名                                   |
+| `BindingKind`         | package/named/default/dot/side-effect 等导入方式 |
+| `StartLine/StartCol`  | import 声明位置                                 |
 
 Go 包命名空间导入示例：
 
@@ -135,14 +136,14 @@ BindingKind=named
 
 调用目标字段固定为：
 
-| 字段 | 唯一语义 |
-|---|---|
-| `ToNode.Name` | 函数或符号名称 |
-| `ToNode.Method` | 方法名称 |
-| `ToNode.TypeName` | receiver 类型 |
-| `ToNode.PkgName` | 规范包路径，不允许保存本地 alias |
-| `MetaImportLocalName` | 源码使用的 import alias |
-| `MetaImportPath` | 规范 import path |
+| 字段                    | 唯一语义                |
+|-----------------------|---------------------|
+| `ToNode.Name`         | 函数或符号名称             |
+| `ToNode.Method`       | 方法名称                |
+| `ToNode.TypeName`     | receiver 类型         |
+| `ToNode.PkgName`      | 规范包路径，不允许保存本地 alias |
+| `MetaImportLocalName` | 源码使用的 import alias  |
+| `MetaImportPath`      | 规范 import path      |
 
 普通调用边不得使用 `MetaImportedName` 保存函数或方法名。目标符号必须从 `ToNode.Name/Method` 获取。
 

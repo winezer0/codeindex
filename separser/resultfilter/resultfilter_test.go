@@ -1,8 +1,11 @@
 package resultfilter
+
 import (
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestApplyFiltersDisabledFunctionShape(t *testing.T) {
 	result := &basetypes.ExtractionResult{
 		Nodes: []*basetypes.Node{

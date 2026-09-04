@@ -1,8 +1,10 @@
 package crossrepo
+
 import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // annotateCandidateMeta records candidate set metadata for low-confidence cross-repo candidate resolution.
 func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) resolution.ApplyResult {
 	if e == nil {

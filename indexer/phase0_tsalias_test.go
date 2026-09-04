@@ -2,6 +2,10 @@ package indexer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
@@ -9,9 +13,6 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 // TestPhase0PreLoadsTsAlias verifies that Phase 0 preloads the tsalias collection into the cache.

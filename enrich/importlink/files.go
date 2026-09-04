@@ -1,15 +1,19 @@
 package importlink
+
 import (
 	"context"
 	"path/filepath"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
 var importProbeExts = []string{"", ".go", ".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".kt", ".java", ".cs", ".c", ".h", ".cpp", ".hpp", ".rs"}
+
 // ResolveFileImports deterministically links import paths to existing file nodes.
 func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
@@ -47,6 +51,7 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 	}
 	return resolved, nil
 }
+
 // ResolveExternalImports deterministically materializes still-unlinked external imports as module nodes.
 func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {

@@ -1,11 +1,14 @@
 package graphquery
+
 import (
 	"context"
 	"errors"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestQueryContextPropagatesReaderCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction})

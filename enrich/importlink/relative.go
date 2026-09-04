@@ -1,12 +1,15 @@
 package importlink
+
 import (
 	"context"
 	"path/filepath"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil

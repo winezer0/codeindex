@@ -1,11 +1,14 @@
 package pkgindex
+
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
 // TestPackageIndexCSharpProject verifies C# namespace declaration indexing.
 func TestPackageIndexCSharpProject(t *testing.T) {
 	dir := t.TempDir()
@@ -23,6 +26,7 @@ func TestPackageIndexCSharpProject(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "src/App/Services", resolved)
 }
+
 // writeCSharpFile writes a C# test source file.
 func writeCSharpFile(t *testing.T, dir, name, content string) {
 	t.Helper()

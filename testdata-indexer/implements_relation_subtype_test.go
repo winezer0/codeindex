@@ -1,10 +1,13 @@
 package testdata_indexer_test
+
 import (
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type implementsSubtypeCase struct {
 	name       string
 	dir        string
@@ -12,6 +15,7 @@ type implementsSubtypeCase struct {
 	targetName string
 	subtype    string
 }
+
 // TestIndexer_ImplementsEdgesCarryRelationSubtype verifies that implements edges carry a relation subtype.
 func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 	cases := []implementsSubtypeCase{
@@ -29,6 +33,7 @@ func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 		})
 	}
 }
+
 // TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements verifies that empty interfaces/annotations do not trigger full implements inference.
 func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T) {
 	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("java"))
@@ -42,6 +47,7 @@ func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T)
 		require.NotEqual(t, "GetMapping", targetSymbolName(target), "annotation type must not be inferred as implemented")
 	}
 }
+
 // TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred verifies that explicit implements is not duplicated by method-set inference.
 func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("java"))
@@ -58,6 +64,7 @@ func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 	}
 	require.Equal(t, 1, count, "explicit Java implements should not be duplicated by method-set inference")
 }
+
 // TestIndexer_GoImplicitImplementsStillInferred verifies that Go implicit interface implementation can still be inferred by method-set.
 func TestIndexer_GoImplicitImplementsStillInferred(t *testing.T) {
 	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("go"))

@@ -2,17 +2,18 @@ package testdata_indexer_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
-	"testing"
 )
 
 type auditLanguageFixture struct {

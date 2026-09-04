@@ -1,19 +1,25 @@
 package graphquery
+
 import (
 	"context"
 	"errors"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
+
 var errChainQueryUnavailable = errors.New("graphquery: chain query service is unavailable")
+
 // ChainQuerier provides one entry point for hydrated vulnerability-chain queries.
 type ChainQuerier interface {
 	QueryChains(context.Context, QueryRequest, HydrateOptions) ([]VulnerabilityChain, error)
 }
+
 // ChainQueryService combines graph traversal with optional path hydration.
 type ChainQueryService struct {
 	engine   *QueryEngine
 	hydrator *PathHydrator
 }
+
 // NewContextChainQueryService creates the production chain service over the
 // complete context-aware graph reader contract and request context.
 func NewContextChainQueryService(ctx context.Context, reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) (*ChainQueryService, error) {
@@ -33,6 +39,7 @@ func NewContextChainQueryService(ctx context.Context, reader graph_store.Context
 		hydrator: NewPathHydrator(contextReader, source, options...),
 	}, nil
 }
+
 // QueryChains executes one graph query and hydrates every returned path.
 func (s *ChainQueryService) QueryChains(ctx context.Context, request QueryRequest, options HydrateOptions) ([]VulnerabilityChain, error) {
 	if err := contextError(ctx); err != nil {
@@ -47,6 +54,7 @@ func (s *ChainQueryService) QueryChains(ctx context.Context, request QueryReques
 	}
 	return newHydrator(s.hydrator, options).HydrateResult(ctx, RawVulnerabilityResult{QueryResult: result})
 }
+
 // newHydrator creates a request-local hydrator so concurrent queries do not share mutable options.
 func newHydrator(base *PathHydrator, options HydrateOptions) *PathHydrator {
 	copyValue := *base

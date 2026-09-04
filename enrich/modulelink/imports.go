@@ -1,12 +1,15 @@
 package modulelink
+
 import (
 	"context"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
 func LinkModuleImports(ctx context.Context, g graph_store.ContextGraphWriter, specs []manifest.Spec, ownModulePath string) (int, error) {
 	if g == nil {
@@ -18,10 +21,12 @@ func LinkModuleImports(ctx context.Context, g graph_store.ContextGraphWriter, sp
 	}
 	return LinkModuleImportsIn(ctx, g, importNodes, specs, ownModulePath)
 }
+
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
 func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) (int, error) {
 	return linkModuleImportsWithTargets(ctx, g, importNodes, specs, ownModulePath, nil)
 }
+
 // linkModuleImportsWithTargets prefers targets materialized in the current
 // batch and lazily falls back to persisted canonical targets.
 func linkModuleImportsWithTargets(ctx context.Context, g graph_store.ContextGraphWriter, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string, batchTargets map[moduleTargetKey][]string) (int, error) {
@@ -64,12 +69,14 @@ func linkModuleImportsWithTargets(ctx context.Context, g graph_store.ContextGrap
 	}
 	return emitted, nil
 }
+
 type moduleTargetKey struct {
 	ecosystem string
 	path      string
 	version   string
 	scopeID   string
 }
+
 func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[moduleTargetKey][]string, error) {
 	modules, err := g.NodesByKindContext(ctx, basetypes.KindModule)
 	if err != nil {
@@ -168,9 +175,11 @@ func shouldSkipModuleImport(importPath, ownModulePath string) bool {
 	}
 	return ownModulePath != "" && (importPath == ownModulePath || strings.HasPrefix(importPath, ownModulePath+"/"))
 }
+
 type modulePathMatcher struct {
 	paths map[string]struct{}
 }
+
 // newModulePathMatcher builds a module path prefix matcher.
 func newModulePathMatcher(candidates []string) modulePathMatcher {
 	paths := make(map[string]struct{}, len(candidates))
@@ -182,6 +191,7 @@ func newModulePathMatcher(candidates []string) modulePathMatcher {
 	}
 	return modulePathMatcher{paths: paths}
 }
+
 // match returns the longest module path prefix for the given importPath.
 func (m modulePathMatcher) match(importPath string) string {
 	importPath = strings.Trim(importPath, "/")

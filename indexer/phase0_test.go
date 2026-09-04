@@ -2,6 +2,10 @@ package indexer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -9,9 +13,6 @@ import (
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/tsmgr"
-	"os"
-	"path/filepath"
-	"testing"
 )
 
 func newTestIndexer(t *testing.T) *Indexer {

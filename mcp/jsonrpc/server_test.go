@@ -5,16 +5,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/mcp/toolapi"
-	toolscontract "github.com/winezer0/codeindex/tools/contract"
-	mcp "github.com/winezer0/codeindex/tools/query"
-	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/mcp/toolapi"
+	mcp "github.com/winezer0/codeindex/tools/queryservice"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 type testResponse struct {

@@ -1,4 +1,5 @@
 package commentstrip
+
 var jsonSyntax = commentSyntax{
 	lineMarkers: []string{"//"},
 	blockOpen:   "/*",

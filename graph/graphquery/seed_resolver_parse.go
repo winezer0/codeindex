@@ -1,13 +1,16 @@
 package graphquery
+
 import (
 	"context"
 	"path"
 	"sort"
 	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type seedParts struct {
 	packagePath string
 	typeName    string
@@ -19,6 +22,7 @@ type receiverInfo struct {
 	pkgName  string
 	reason   string
 }
+
 func parseSeedParts(query SeedQuery) seedParts {
 	parts := seedParts{packagePath: query.Package, typeName: query.TypeName, receiver: query.Receiver}
 	canonicalID := query.NodeID

@@ -6,11 +6,12 @@ import (
 	"embed"
 	"encoding/hex"
 	"fmt"
-	"github.com/winezer0/parser/basetypes"
-	"gopkg.in/yaml.v3"
 	"io"
 	"strings"
 	"sync"
+
+	"github.com/winezer0/parser/basetypes"
+	"gopkg.in/yaml.v3"
 )
 
 //go:embed rules/*.yaml

@@ -1,10 +1,12 @@
 package contracts
+
 import (
 	"context"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
@@ -12,6 +14,7 @@ import (
 	parsergraphrelations "github.com/winezer0/parser/graphrelations"
 	parserphp "github.com/winezer0/parser/languages/php"
 )
+
 func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	t.Helper()
 	run, err := r.ResolveAllResult(context.Background())
@@ -20,6 +23,7 @@ func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	}
 	return run.Resolved
 }
+
 // TestRouteProvidesRemainIdempotentAcrossPipelineStages verifies repeated parser, synthesis, and resolver passes.
 func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 	ctx := context.Background()
@@ -77,6 +81,7 @@ func TestHandlerProvideBindingDoesNotConfuseDifferentContracts(t *testing.T) {
 	require.NotNil(t, findEdge(edges, handler.ID, first.ID, basetypes.EdgeProvides))
 	require.NotNil(t, findEdge(edges, handler.ID, second.ID, basetypes.EdgeProvides))
 }
+
 // TestResolveThinkPHPHandlerAcrossFiles verifies qualified controller action binding.
 func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
 	ctx := context.Background()
@@ -215,6 +220,7 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
+
 // TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses verifies
 // that adding a handler after an unresolved pass still materializes one Provides edge.
 func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *testing.T) {

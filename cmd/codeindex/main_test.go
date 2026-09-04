@@ -1,4 +1,5 @@
 package main
+
 import (
 	"context"
 	"encoding/json"
@@ -6,16 +7,18 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 func makeGoFixture(t *testing.T) string {
 	t.Helper()
@@ -72,6 +75,7 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.In
 	require.NoError(t, err)
 	return idx
 }
+
 // ── Core Indexing Tests ────────────────────────────────────────────────────
 func TestIndexGoRepo(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -110,6 +114,7 @@ func TestIndexMultiFileRepo(t *testing.T) {
 	assert.True(t, hasFunc)
 	assert.True(t, hasFile)
 }
+
 // ── Auto-Discovery Tests ───────────────────────────────────────────────────
 func TestAutoDiscoverPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -147,6 +152,7 @@ func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
 	require.Len(t, layout.Repos, 1)
 	assert.Equal(t, explicit+"|.", layout.Repos[0].Repo.RepoPrefix)
 }
+
 // ── JSON Output Tests ──────────────────────────────────────────────────────
 func TestOutputJSON_Marshal(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -235,6 +241,7 @@ func TestOutputJSON_FileWithoutConsoleOutput(t *testing.T) {
 	require.NoError(t, statErr)
 	assert.Greater(t, info.Size(), int64(0))
 }
+
 // ── SQLite Output Tests ────────────────────────────────────────────────────
 func TestOutputSQLite(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -263,6 +270,7 @@ func TestOutputSQLite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Greater(t, info.Size(), int64(0))
 }
+
 // ── buildConfig Tests ──────────────────────────────────────────────────────
 func TestBuildConfig(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}}
@@ -362,6 +370,7 @@ func TestResetSQLiteOutput(t *testing.T) {
 		assert.True(t, os.IsNotExist(err), "expected removed output %s", target)
 	}
 }
+
 // ── runSingleRepo Integration Tests ────────────────────────────────────────
 func TestRunSingleRepo(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -373,6 +382,7 @@ func TestRunSingleRepo(t *testing.T) {
 	var logger *slog.Logger
 	require.NoError(t, runSingleRepo(context.Background(), repo, args, logger, reg))
 }
+
 // ── runMultiRepo Integration Tests ─────────────────────────────────────────
 func TestRunMultiRepo(t *testing.T) {
 	dir, _, _ := makeWorkspaceFixture(t)
@@ -390,6 +400,7 @@ func TestRunMultiRepo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Greater(t, info.Size(), int64(0))
 }
+
 // ── Edge Cases ─────────────────────────────────────────────────────────────
 func TestEmptyRepoPath(t *testing.T) {
 	layout := precontext.ScanLayout(precontext.ScanInput{})

@@ -1,10 +1,13 @@
 package graph_store_test
+
 import (
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestMaterializeResolvedNodeCanonicalizesPersistedIdentity(t *testing.T) {
 	node, err := graph_store.MaterializeResolvedNode(basetypes.ToNode{
 		ID:         "NODE::stale",

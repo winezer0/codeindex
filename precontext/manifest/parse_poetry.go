@@ -1,10 +1,13 @@
 package manifest
+
 import (
 	"regexp"
 	"sort"
 	"strings"
+
 	"github.com/pelletier/go-toml/v2"
 )
+
 // ParsePyProject parses a Python project's pyproject.toml configuration
 // file, extracting all dependencies into a list of Spec structs.
 // Supports both mainstream styles:
@@ -86,6 +89,7 @@ func ParsePyProject(source []byte) []Spec {
 	specs = append(specs, poetryBlock(manifest.Tool.Poetry.DevDependencies, "dev")...)
 	return specs
 }
+
 // poetryBlock parses a [tool.poetry.*-dependencies] table from a Poetry
 // configuration and converts it to a Spec dependency list.
 // Poetry is the mainstream Python dependency-management & packaging tool,
@@ -127,6 +131,7 @@ func poetryBlock(deps map[string]any, kind string) []Spec {
 	})
 	return out
 }
+
 // pep508Re splits a PEP 508 dependency string into package name and
 // version constraint.
 // Examples:
@@ -137,6 +142,7 @@ func poetryBlock(deps map[string]any, kind string) []Spec {
 // installs (pkg @ https://...) are discarded — they describe install
 // environment and source, not core identity information for the graph.
 var pep508Re = regexp.MustCompile(`^([A-Za-z0-9_.\-]+)`)
+
 // splitPEP508 parses a PEP 508 Python dependency string, splitting it into
 // package name and version constraint.
 // Processing logic:

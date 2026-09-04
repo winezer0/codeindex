@@ -1,5 +1,6 @@
 // Package tsalias builds the TypeScript path-alias context declared in tsconfig.json / jsconfig.json.
 package tsalias
+
 import (
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"sort"
 	"strings"
 )
+
 // Alias is a single alias entry in a paths mapping.
 type Alias struct {
 	AliasPrefix  string
@@ -19,11 +21,13 @@ type Alias struct {
 	Targets      []AliasTarget
 	HasWildcard  bool
 }
+
 // AliasTarget is the target replacement value split around *.
 type AliasTarget struct {
 	Prefix string
 	Suffix string
 }
+
 // Map is the alias context declared by a single tsconfig/jsconfig file.
 type Map struct {
 	Entries   []Alias
@@ -31,10 +35,12 @@ type Map struct {
 	DirPrefix string
 	RepoRoot  string
 }
+
 // Collection aggregates all alias contexts discovered in a repository.
 type Collection struct {
 	scopes []*Map
 }
+
 // Maps returns the internal alias mapping list, primarily for testing and read-only observation.
 func (c *Collection) Maps() []*Map {
 	if c == nil {
@@ -42,6 +48,7 @@ func (c *Collection) Maps() []*Map {
 	}
 	return c.scopes
 }
+
 // FindForFile returns the alias context closest to relPath.
 func (c *Collection) FindForFile(relPath string) *Map {
 	if c == nil {
@@ -58,11 +65,13 @@ func (c *Collection) FindForFile(relPath string) *Map {
 	}
 	return nil
 }
+
 // Load scans a repository and builds the TypeScript path-alias context.
 func Load(repoRoot string) *Collection {
 	collection, _ := LoadContext(context.Background(), repoRoot)
 	return collection
 }
+
 // LoadContext scans a repository for TypeScript path aliases while honoring
 // cancellation during directory traversal.
 func LoadContext(ctx context.Context, repoRoot string) (*Collection, error) {

@@ -1,10 +1,13 @@
 package testdata_indexer_test
+
 import (
 	"path/filepath"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 	root := otherFixturePath("ts-backend")
 	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)

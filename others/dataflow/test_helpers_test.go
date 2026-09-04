@@ -1,8 +1,10 @@
 package dataflow
+
 import (
 	"context"
 	"testing"
 )
+
 func mustFindPaths(t *testing.T, e *Engine, q Query) QueryResult {
 	t.Helper()
 	result, err := e.FindPathsContext(context.Background(), q)

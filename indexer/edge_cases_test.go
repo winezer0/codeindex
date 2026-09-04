@@ -2,11 +2,12 @@ package indexer_test
 
 import (
 	"context"
+	"strings"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
-	"strings"
-	"testing"
 )
 
 // TestEdgeCases_EmptyGoMain verifies an empty file with only package main.

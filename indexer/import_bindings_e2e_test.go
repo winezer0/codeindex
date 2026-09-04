@@ -2,11 +2,12 @@ package indexer_test
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
-	"testing"
 )
 
 func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T) {

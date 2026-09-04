@@ -2,12 +2,13 @@ package graph_sqlite_test
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"path/filepath"
-	"testing"
 )
 
 func openIndexStateStore(t *testing.T) *graph_sqlite.Store {

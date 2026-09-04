@@ -2,11 +2,12 @@ package dataflow
 
 import (
 	"context"
+	"sort"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
-	"sort"
-	"strings"
 )
 
 const DefaultScanBudget = 5000

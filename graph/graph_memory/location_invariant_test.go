@@ -1,10 +1,13 @@
 package graph_memory
+
 import (
 	"context"
 	"testing"
+
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestGraphNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	graph := New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, FilePath: "."})

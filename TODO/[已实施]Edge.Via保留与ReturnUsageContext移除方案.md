@@ -12,12 +12,12 @@
 
 `Via`、`Origin`、`MetaReturnUsage` 和查询时 `Context` 的职责必须保持区分：
 
-| 字段 | 职责 | 是否持久化到 Edge |
-|---|---|---|
-| `Via` | 框架、规则或合成机制，例如 gRPC、Temporal、MyBatis | 是，SQLite 使用 `edges.via` |
-| `Origin` | 解析来源和可信层级 | 是 |
-| `MetaReturnUsage` | 调用返回值的使用方式 | 是，作为边 Meta |
-| `Context` | 引用查询时的角色分类 | 否，仅查询结果投影 |
+| 字段                | 职责                                  | 是否持久化到 Edge             |
+|-------------------|-------------------------------------|-------------------------|
+| `Via`             | 框架、规则或合成机制，例如 gRPC、Temporal、MyBatis | 是，SQLite 使用 `edges.via` |
+| `Origin`          | 解析来源和可信层级                           | 是                       |
+| `MetaReturnUsage` | 调用返回值的使用方式                          | 是，作为边 Meta              |
+| `Context`         | 引用查询时的角色分类                          | 否，仅查询结果投影               |
 
 普通 AST 结构边没有特殊生成机制时，`Via` 允许为空；禁止为了提高覆盖率而统一填充 `ast`。
 
@@ -41,9 +41,9 @@
 ### P0：修复 Via 数据保留
 
 1. 扩展重复边合并规则：
-   - 旧边为空、新边非空时采用新边的 `Via`；
-   - 旧边非空、新边为空时保留旧边的 `Via`；
-   - 两者非空且不一致时按明确优先级选择，不在 `Meta` 中记录冲突信息。
+    - 旧边为空、新边非空时采用新边的 `Via`；
+    - 旧边非空、新边为空时保留旧边的 `Via`；
+    - 两者非空且不一致时按明确优先级选择，不在 `Meta` 中记录冲突信息。
 2. 内存图重复写入使用同一合并规则，禁止无条件覆盖非空 `Via`。
 3. CLI `edgeOutput` 增加 `via` 字段，并从 `e.Via` 输出。
 4. 查询投影统一由 `Edge.Kind` 分类，反向入口点由扫描遍历方向表达；二者均不再写入 Via。
@@ -62,8 +62,8 @@
 2. 保留 `MetaReturnUsage` 及其读取 helper；所有生产代码统一从 `e.MetaReturnUsage()` 获取返回值使用方式。
 3. `Context` 改为查询阶段局部变量或查询结果 DTO 字段，不写入 `basetypes.Edge`，不进入 SQLite `edges` 表，也不参与边身份和去重。
 4. CLI、tools/query、MCP 和 dataflow 输出如果需要这些字段，应在 DTO 投影阶段读取或计算：
-   - `return_usage` 从 `MetaReturnUsage` 投影；
-   - `context` 从当前查询条件或 `RefContextOf` 计算。
+    - `return_usage` 从 `MetaReturnUsage` 投影；
+    - `context` 从当前查询条件或 `RefContextOf` 计算。
 5. 删除所有对 `e.ReturnUsage`、`e.Context` 的直接读写和结构体初始化字段。
 
 ### P2：覆盖率与一致性验证

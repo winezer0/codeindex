@@ -24,6 +24,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
 	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -34,10 +39,6 @@ import (
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/slogs"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"time"
 )
 
 // outputFormat defines the supported output format types.

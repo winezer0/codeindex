@@ -1,9 +1,12 @@
 package graph_memory
+
 import (
 	"iter"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // EdgesByKind iterates over all edges matching the given kind.
 // In-memory implementation: fetches all edges first, then filters while iterating;
 // cost is equivalent to the traditional full-scan approach.
@@ -20,6 +23,7 @@ func (g *Graph) edgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 		}
 	}
 }
+
 // EdgesByKinds iterates over all edges matching any of the given kinds (in-memory reference).
 // Scans all edges once and matches against a kind set; compatible with the legacy
 // scan-and-filter approach. The on-disk backend converts this into an IN condition query
@@ -42,6 +46,7 @@ func (g *Graph) setEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 	}
 	return changed
 }
+
 // InEdgeCountsByKind (in-memory): counts incoming edges per node grouped by edge kind.
 // Iterates edges of the specified kinds and aggregates in-edge counts per target node.
 // Kinds are deduplicated upfront to avoid double-counting.
@@ -84,6 +89,7 @@ func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	g.edgeIdentityRevisions.Add(1)
 	return true
 }
+
 // persistEdgeAttributes merges mutable evidence into the stored edge identity.
 func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
 	if e == nil {
@@ -105,6 +111,7 @@ func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
 	stored.Vias = basetypes.MergeVias(stored.Vias, e.Vias)
 	stored.NormalizeEdge()
 }
+
 // RemoveEdge deletes the specified edge by source, target, and kind.
 // Returns true if the edge was found and removed. When multiple edges share the same
 // (from, to, kind) but differ in file/line, only the first one encountered is removed.
@@ -142,6 +149,7 @@ func (g *Graph) removeEdge(from, to string, kind basetypes.EdgeKind) bool {
 	g.edgeMutGen.Add(1)
 	return true
 }
+
 // removeEdgeByKey removes one exact edge identity from the in-memory graph.
 func (g *Graph) removeEdgeByKey(key basetypes.EdgeKey) bool {
 	unlock := g.lockTwoWrite(key.From, key.To)
@@ -172,6 +180,7 @@ func (g *Graph) removeEdgeByKey(key basetypes.EdgeKey) bool {
 	g.edgeMutGen.Add(1)
 	return true
 }
+
 // EdgeAdjacencyForKinds (in-memory): iterates edge adjacency filtered by edge kind + node kind.
 // Scans all edges once, filtering by edge kind as well as source/target node kind, and
 // yields (source node ID, target node ID) pairs. Empty edge kinds or empty node kinds

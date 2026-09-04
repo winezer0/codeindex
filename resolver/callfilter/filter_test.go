@@ -1,8 +1,9 @@
 package callfilter
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestLoadEmbeddedAndMatchTarget(t *testing.T) {

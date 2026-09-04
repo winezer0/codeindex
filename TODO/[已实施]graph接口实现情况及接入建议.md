@@ -2,21 +2,22 @@
 
 ## 1. 当前结论
 
-边属性持久化的一致性缺陷已经修复。SQLite 后端查询得到的是脱离数据库的边副本，生产代码修改非身份字段后，现在会在关键 resolver 和 enrich 路径显式写回数据库。
+边属性持久化的一致性缺陷已经修复。SQLite 后端查询得到的是脱离数据库的边副本，生产代码修改非身份字段后，现在会在关键
+resolver 和 enrich 路径显式写回数据库。
 
 本次采用基于现有接口的增量修复，没有拆分可选能力接口，也没有新增批量属性持久化接口。这两项不影响正确性，暂不建议在缺少性能数据的情况下实施。
 
 ## 2. 实现状态
 
-| 项目 | 状态 | 说明 |
-|---|---|---|
-| 接口定义 | 已实现 | `MutationWriter.PersistEdgeAttributesContext` |
-| Memory 后端 | 已实现 | 图保存活边指针，因此持久化操作为 no-op |
-| SQLite 后端 | 已实现 | 按完整边键更新所有已存储的非身份字段 |
-| resolver 接入 | 已完成 | 覆盖同目标解析、Meta 清理、回滚、外部调用和跨仓解析等路径 |
-| enrich 接入 | 已完成 | 覆盖 importlink 和 tsaliaslink 等属性更新路径 |
-| 批量属性持久化 | 未实现 | 当前正确性不依赖该能力，仅可能影响大规模写入性能 |
-| 可选能力接口拆分 | 未实现 | 当前所有写后端均能满足 `MutationWriter`，拆分收益有限 |
+| 项目          | 状态  | 说明                                            |
+|-------------|-----|-----------------------------------------------|
+| 接口定义        | 已实现 | `MutationWriter.PersistEdgeAttributesContext` |
+| Memory 后端   | 已实现 | 图保存活边指针，因此持久化操作为 no-op                        |
+| SQLite 后端   | 已实现 | 按完整边键更新所有已存储的非身份字段                            |
+| resolver 接入 | 已完成 | 覆盖同目标解析、Meta 清理、回滚、外部调用和跨仓解析等路径               |
+| enrich 接入   | 已完成 | 覆盖 importlink 和 tsaliaslink 等属性更新路径           |
+| 批量属性持久化     | 未实现 | 当前正确性不依赖该能力，仅可能影响大规模写入性能                      |
+| 可选能力接口拆分    | 未实现 | 当前所有写后端均能满足 `MutationWriter`，拆分收益有限           |
 
 ## 3. 根因与接口边界
 
@@ -30,26 +31,26 @@ SQLite row -> scanEdge -> *basetypes.Edge copy
 
 接口职责如下：
 
-| 变化类型 | 使用方式 |
-|---|---|
-| `To`、`From`、`Kind`、文件位置等身份变化 | `ReindexEdge` / `ReindexEdges` |
+| 变化类型                                                                      | 使用方式                           |
+|---------------------------------------------------------------------------|--------------------------------|
+| `To`、`From`、`Kind`、文件位置等身份变化                                              | `ReindexEdge` / `ReindexEdges` |
 | `Source`、`Confidence`、`ConfidenceLabel`、`Origin`、`CrossRepo`、`Via`、`Meta` | `PersistEdgeAttributesContext` |
-| 身份和属性同时变化 | 先构造完整新边，再通过重索引流程写入 |
+| 身份和属性同时变化                                                                 | 先构造完整新边，再通过重索引流程写入             |
 
 `SetEdgeProvenance` 仍只负责来源等级变化，不能替代完整属性持久化。
 
 ## 4. 已接入路径
 
-| 路径 | 修复内容 |
-|---|---|
-| `resolver/resolve.go` | 区分身份变化和同身份属性变化，并持久化 Meta 清理及数据流属性提升 |
-| `resolver/rebind_receiver_calls.go` | 目标未变化时仍持久化解析属性 |
-| `resolver/passes/resolve_guard.go` | 持久化回滚后的置信度和来源 |
-| `resolver/passes/external_calls.go` | 持久化规范化和同目标外部调用属性 |
-| `resolver/passes/builtins_lang.go` | 在重索引前设置完整属性，并覆盖同目标情况 |
-| `resolver/crossrepo/resolve.go` | 持久化跨仓标记、候选 Meta、置信度和来源 |
-| `enrich/importlink/files.go` | 持久化歧义候选 Meta |
-| `enrich/tsaliaslink/resolve.go` | 在重索引前设置完整属性 |
+| 路径                                  | 修复内容                                |
+|-------------------------------------|-------------------------------------|
+| `resolver/resolve.go`               | 区分身份变化和同身份属性变化，并持久化 Meta 清理及数据流属性提升 |
+| `resolver/rebind_receiver_calls.go` | 目标未变化时仍持久化解析属性                      |
+| `resolver/passes/resolve_guard.go`  | 持久化回滚后的置信度和来源                       |
+| `resolver/passes/external_calls.go` | 持久化规范化和同目标外部调用属性                    |
+| `resolver/passes/builtins_lang.go`  | 在重索引前设置完整属性，并覆盖同目标情况                |
+| `resolver/crossrepo/resolve.go`     | 持久化跨仓标记、候选 Meta、置信度和来源              |
+| `enrich/importlink/files.go`        | 持久化歧义候选 Meta                        |
+| `enrich/tsaliaslink/resolve.go`     | 在重索引前设置完整属性                         |
 
 ## 5. SQLite 更新范围
 

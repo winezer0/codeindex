@@ -1,4 +1,5 @@
 package review
+
 // Go idiomatic / correctness review detectors. Severity error|warning;
 // Category CategoryReview. The N+1 and check-then-act rules are emitted
 // optimistically and refined by the graph-grounding post-pass.

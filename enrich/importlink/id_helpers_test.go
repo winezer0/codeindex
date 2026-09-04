@@ -1,8 +1,11 @@
 package importlink
+
 import (
 	"testing"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestParseImportTarget(t *testing.T) {
 	tests := []struct {
 		name   string

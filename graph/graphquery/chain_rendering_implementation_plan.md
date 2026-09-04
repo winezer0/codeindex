@@ -27,13 +27,17 @@ VulnerabilityChain
     +--> RenderJSON
 ```
 
-The graph reader remains a read-only graph abstraction. Source files are read by a separate `SourceProvider`; source text is never persisted in graph nodes or edges.
+The graph reader remains a read-only graph abstraction. Source files are read by a separate `SourceProvider`; source
+text is never persisted in graph nodes or edges.
 
 ## Raw result contract
 
-`RawVulnerabilityResult` embeds the existing `QueryResult` and adds `Sources` and `Targets`. Callers construct it explicitly when seed evidence is available; ordinary ID-based queries use `RawVulnerabilityResult{QueryResult: result}`.
+`RawVulnerabilityResult` embeds the existing `QueryResult` and adds `Sources` and `Targets`. Callers construct it
+explicitly when seed evidence is available; ordinary ID-based queries use `RawVulnerabilityResult{QueryResult: result}`.
 
-The `Nodes` map contains the original `*basetypes.Node` values for every path and endpoint node when the result was produced by a seed query or by `RawContext`. This makes the raw result self-contained for later hydration; `PathHydrator` prefers these captured nodes before consulting its current reader.
+The `Nodes` map contains the original `*basetypes.Node` values for every path and endpoint node when the result was
+produced by a seed query or by `RawContext`. This makes the raw result self-contained for later hydration;
+`PathHydrator` prefers these captured nodes before consulting its current reader.
 
 The raw layer remains suitable for database/API transport because it preserves:
 
@@ -70,14 +74,19 @@ _ = markdown
 
 ## Hydrated chain contract
 
-`PathHydrator` resolves each path ID through `graph_store.ContextQueryReader.GetNodeContext`. Resolved nodes become immutable `NodeSnapshot` values containing package, type, language, file, source position, and method information. Missing nodes are parsed through `basetypes.ParseUnifiedNodeID`; canonical `UNRS` targets remain visible with `Resolved=false` instead of being discarded.
+`PathHydrator` resolves each path ID through `graph_store.ContextQueryReader.GetNodeContext`. Resolved nodes become
+immutable `NodeSnapshot` values containing package, type, language, file, source position, and method information.
+Missing nodes are parsed through `basetypes.ParseUnifiedNodeID`; canonical `UNRS` targets remain visible with
+`Resolved=false` instead of being discarded.
 
 Each `ChainHop` keeps the original edge and adds:
 
 - hydrated `From` and `To` snapshots;
 - an optional call-site snippet from `Edge.SourceFile` and `Edge.Line`.
 
-Node definition snippets use `Node.FilePath` and `Node.StartLine/EndLine`. Source errors are represented inside `SourceSnippet` and do not discard an otherwise valid graph chain; cancellation and deadline errors are returned to the caller.
+Node definition snippets use `Node.FilePath` and `Node.StartLine/EndLine`. Source errors are represented inside
+`SourceSnippet` and do not discard an otherwise valid graph chain; cancellation and deadline errors are returned to the
+caller.
 
 ## Source provider contract
 
@@ -87,7 +96,8 @@ type SourceProvider interface {
 }
 ```
 
-`FileSourceProvider` is rooted at one existing directory. It rejects paths outside the root, checks symlink escape where the target exists, limits context lines and total returned lines, and reports unavailable files in the snippet object.
+`FileSourceProvider` is rooted at one existing directory. It rejects paths outside the root, checks symlink escape where
+the target exists, limits context lines and total returned lines, and reports unavailable files in the snippet object.
 
 ## Rendering contract
 
@@ -95,7 +105,8 @@ type SourceProvider interface {
 - `RenderMarkdown`: endpoint summary, hop list, and `~~~text` source blocks.
 - `RenderJSON`: complete hydrated chain including raw path, snapshots, provenance, confidence, and snippets.
 
-Rendering is pure and does not access the graph or filesystem. The caller can therefore choose raw JSON, metadata-only text, or source-rich Markdown after the same hydration step.
+Rendering is pure and does not access the graph or filesystem. The caller can therefore choose raw JSON, metadata-only
+text, or source-rich Markdown after the same hydration step.
 
 ## Safety and compatibility decisions
 
@@ -107,4 +118,6 @@ Rendering is pure and does not access the graph or filesystem. The caller can th
 
 ## Test coverage
 
-Tests cover resolved function metadata, edge call-site locations, definition snippets, canonical unresolved nodes, seed candidate evidence, source-root traversal rejection, context/line limits, missing files, cancellation, text/Markdown/JSON rendering, and metadata-only rendering.
+Tests cover resolved function metadata, edge call-site locations, definition snippets, canonical unresolved nodes, seed
+candidate evidence, source-root traversal rejection, context/line limits, missing files, cancellation,
+text/Markdown/JSON rendering, and metadata-only rendering.

@@ -1,4 +1,5 @@
 package sast
+
 // JavaScript / TypeScript SAST rules. Patterns are written once and
 // shipped to both grammars (the JS tree-sitter grammar covers the
 // subset shared with TS; the TS grammar handles the type-suffixed
@@ -43,6 +44,7 @@ func registerJSDocumentWrite(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 3. React dangerouslySetInnerHTML
 func registerJSReactDangerouslySetHTML(registry *Registry) {
 	registerSAST(registry, ruleSpec{
@@ -60,6 +62,7 @@ func registerJSReactDangerouslySetHTML(registry *Registry) {
 		},
 	})
 }
+
 // 4. child_process.exec / execSync / spawn shell:true
 func registerJSChildProcessExec(registry *Registry) {
 	pat := `((call_expression
@@ -100,6 +103,7 @@ func registerJSCookieFlags(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 7. CORS allow-all + credentials true
 func registerJSCORSWildcard(registry *Registry) {
 	pat := `((call_expression
@@ -115,6 +119,7 @@ func registerJSCORSWildcard(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 8. postMessage with target="*"
 func registerJSPostMessageWildcard(registry *Registry) {
 	pat := `((call_expression
@@ -130,6 +135,7 @@ func registerJSPostMessageWildcard(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 9. crypto.createHash('md5'|'sha1')
 func registerJSWeakCryptoSubtle(registry *Registry) {
 	pat := `((call_expression
@@ -145,6 +151,7 @@ func registerJSWeakCryptoSubtle(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 10. Math.random for tokens / IDs
 func registerJSMathRandomForToken(registry *Registry) {
 	pat := `((call_expression
@@ -159,6 +166,7 @@ func registerJSMathRandomForToken(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 11. NODE_TLS_REJECT_UNAUTHORIZED=0
 func registerJSNoTLSReject(registry *Registry) {
 	pat := `((property_identifier) @match (#eq? @match "NODE_TLS_REJECT_UNAUTHORIZED"))
@@ -204,6 +212,7 @@ func registerJSLocationAssignUserInput(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
+
 // 12. JWT alg=none / verify:false
 func registerJSJWTNone(registry *Registry) {
 	pat := `((object (pair key: (property_identifier) @key value: (string) @val)) @match

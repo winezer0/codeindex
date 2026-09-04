@@ -1,10 +1,13 @@
 package main
+
 import (
 	"testing"
 	"time"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/indexer"
 )
+
 func TestEstimateETA(t *testing.T) {
 	cases := []struct {
 		name      string

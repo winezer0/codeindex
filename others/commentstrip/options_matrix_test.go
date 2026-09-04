@@ -1,9 +1,11 @@
 package commentstrip
+
 import (
 	"fmt"
 	"strings"
 	"testing"
 )
+
 func TestStripPreservationOptionMatrix(t *testing.T) {
 	input := "/// docs\n// TODO: fix\n//go:build linux\n// ordinary\nvalue\n"
 	for mask := 0; mask < 8; mask++ {

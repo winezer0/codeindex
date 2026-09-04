@@ -1,8 +1,9 @@
 package indexer_test
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestOtherLanguagesCrossFileTruth verifies representative cross-file exact targets for other supported languages.

@@ -1,10 +1,13 @@
 package testdata_indexer_test
+
 import (
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type forbiddenEdgeCase struct {
 	name       string
 	dir        string
@@ -14,6 +17,7 @@ type forbiddenEdgeCase struct {
 	targetName string
 	targetType string
 }
+
 // TestIndexer_KnownWrongEdgesDoNotRegress verifies that historically incorrect edges do not regress.
 func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 	cases := []forbiddenEdgeCase{
@@ -29,6 +33,7 @@ func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 		})
 	}
 }
+
 // TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates ??????????????????
 func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
 	cases := []struct {

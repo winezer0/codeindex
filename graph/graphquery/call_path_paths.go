@@ -1,8 +1,11 @@
 package graphquery
+
 import (
 	"sort"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 func enumerateShortestPaths(sourceID, targetID string, best int, forward, reverse map[string]int, forwardParents, reverseNext map[string][]*basetypes.Edge, maxPaths int) []CallPath {
 	if best == 0 {
 		return []CallPath{{Nodes: []string{sourceID}}}

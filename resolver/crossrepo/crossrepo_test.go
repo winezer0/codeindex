@@ -1,14 +1,17 @@
 package crossrepo
+
 import (
 	"context"
 	"strings"
 	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func mustNewCrossRepoResolver(t *testing.T, g graph_store.Store) *CrossRepoResolver {
 	t.Helper()
 	return NewCrossRepoResolver(g)
@@ -42,6 +45,7 @@ func mustCallerWorkspace(t *testing.T, ctx context.Context, g graph_store.Store,
 	}
 	return got
 }
+
 // TestCrossRepoImport_DirectoryMatch verifies cross-repository import path-to-directory matching.
 func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 	g := graph_memory.New()
@@ -57,6 +61,7 @@ func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 }
+
 // TestCrossRepoImport_MixedSeparators verifies that cross-repository directory indexes use slash-normalized paths.
 func TestCrossRepoImport_MixedSeparators(t *testing.T) {
 	g := graph_memory.New()
@@ -69,6 +74,7 @@ func TestCrossRepoImport_MixedSeparators(t *testing.T) {
 	mustResolveAll(t, mustNewCrossRepoResolver(t, g))
 	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
 }
+
 // TestCrossRepoCall_SameWorkspace verifies cross-repository call resolution within the same workspace.
 func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()
@@ -90,6 +96,7 @@ func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 	assert.False(t, edge.CrossRepo, "unconfirmed cross-repo edge must not be marked")
 	assert.NotNil(t, edge.Meta[basetypes.MetaCandidateEvidence])
 }
+
 // TestCrossRepoCall_DifferentWorkspace verifies that cross-workspace references are not resolved.
 func TestCrossRepoCall_DifferentWorkspace(t *testing.T) {
 	g := graph_memory.New()
@@ -106,6 +113,7 @@ func TestCrossRepoCall_DifferentWorkspace(t *testing.T) {
 	mustResolveAll(t, cr)
 	assert.NotEqual(t, "repo_a/pkg.Process", edge.To)
 }
+
 // TestCallerWorkspace_DoesNotFallbackToPackageName verifies that package names are not treated as workspace IDs.
 func TestCallerWorkspace_DoesNotFallbackToPackageName(t *testing.T) {
 	g := graph_memory.New()
@@ -118,6 +126,7 @@ func TestCallerWorkspace_DoesNotFallbackToPackageName(t *testing.T) {
 	got := mustCallerWorkspace(t, context.Background(), g, "repo_b/pkg.Caller", nil)
 	assert.Empty(t, got)
 }
+
 // TestScopeCache verifies candidate cache deduplication and workspace filtering.
 func TestScopeCache(t *testing.T) {
 	g := graph_memory.New()

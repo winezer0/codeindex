@@ -1,4 +1,5 @@
 package commentstrip
+
 var hashSyntax = commentSyntax{
 	lineMarkers:       []string{"#"},
 	quotes:            []string{"\"\"\"", "'''", "\"", "'", "`"},

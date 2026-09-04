@@ -1,18 +1,23 @@
 package commentstrip
+
 import (
 	"bytes"
 	"strings"
 )
+
 type commentKind uint8
+
 const (
 	lineComment commentKind = iota
 	blockComment
 )
+
 type sourceScanner struct {
 	source []byte
 	syntax commentSyntax
 	opts   Options
 }
+
 func scanSource(source string, syntax commentSyntax, opts Options) string {
 	scanner := sourceScanner{
 		source: []byte(source),
@@ -166,10 +171,12 @@ func (s sourceScanner) hasPrefix(text string, prefixes []string) bool {
 	}
 	return false
 }
+
 var defaultPreserveKeywords = []string{
 	"todo", "fixme", "hack", "note", "bug", "xxx",
 	"nolint", "noqa", "nosec", "eslint-disable", "prettier-ignore",
 }
+
 func containsMarker(text string, custom []string) bool {
 	lower := strings.ToLower(text)
 	for _, marker := range defaultPreserveKeywords {

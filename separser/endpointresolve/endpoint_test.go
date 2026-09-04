@@ -1,9 +1,12 @@
 package endpointresolve
+
 import (
 	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func TestResolvePathUsesConstantResolver(t *testing.T) {
 	resolver := NewNodeResolver("app.go", []*basetypes.Node{{
 		ID: "routePath", Kind: basetypes.KindConstant, Name: "routePath", FilePath: "app.go",

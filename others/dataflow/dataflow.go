@@ -17,19 +17,24 @@
 // returns_to：被调用返回值 → 接收赋值变量
 // BFS正向遍历可回答「该数值会流向哪些位置」；反向溯源（数值来自哪里）为后续迭代规划能力，当前版本可交换源、汇节点实现近似反向查询。
 package dataflow
+
 import (
 	"context"
 	"sort"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
+
 // DefaultMaxDepth BFS遍历默认最大深度，单条数据流边计一跳
 // 经验值8层覆盖绝大多数业务处理逻辑、安全污点链路；同时避免完全连通大图导致返回结果膨胀
 const DefaultMaxDepth = 8
+
 // DefaultMaxPaths 单组源-汇最多返回独立路径数量
 // 结果会按优先级排序：CFG精细化验证通过路径 > 被裁剪无效路径；同验证状态下按路径长度、边置信度排序，优先展示可信度最高链路
 const DefaultMaxPaths = 10
+
 // EdgeStep 单条数据流路径上的一步跳转，存储边类型、来源分层、分层标签
 // 上层调用无需重复计算来源与分层映射；若跳转两端属于同一函数，会通过CFG到达定值分析打上精细化标记：
 // confirmed_intraprocedural：同函数内存在合法def→use定值使用链，链路真实有效
@@ -43,6 +48,7 @@ type EdgeStep struct {
 	Vias    []string `json:"vias,omitempty"`
 	Refined string   `json:"refined,omitempty"`
 }
+
 // Path 从源头节点到汇点节点有序跳转序列
 // IDs：节点ID序列（源头在前，长度比Edges多1）
 // Confidence：0~1归一化置信分，由每条边来源分层加权计算，分值越高链路可信度越强
@@ -51,16 +57,20 @@ type Path struct {
 	Edges      []EdgeStep `json:"edges"`
 	Confidence float64    `json:"confidence"`
 }
+
 // Length 返回路径总跳数
 func (p Path) Length() int { return len(p.Edges) }
+
 // Engine 数据流查询执行器，持有图存储引用，对外暴露两套MCP标准查询接口
 // 仅依赖graph_store读接口，原生并发安全；若挂载Refiner精细化器则非并发安全（精细化器缓存单函数CFG，仅单次查询复用）
 type Engine struct {
 	g       graph_store.ContextReader
 	refiner *Refiner
 }
+
 // New 创建绑定指定图存储的数据流引擎
 func New(g graph_store.ContextReader) *Engine { return &Engine{g: g} }
+
 // WithRefiner 挂载基于CFG到达定值的精细化分析器
 // FlowBetween / TaintPaths 结果中，同函数value_flow跳转将携带 confirmed_intraprocedural / pruned 标记
 // 返回引擎对象支持链式调用
@@ -68,6 +78,7 @@ func (e *Engine) WithRefiner(r *Refiner) *Engine {
 	e.refiner = r
 	return e
 }
+
 // IsDataflowKind 判断边类型是否为数据流遍历三类目标边之一
 func IsDataflowKind(k basetypes.EdgeKind) bool {
 	switch k {
@@ -76,12 +87,14 @@ func IsDataflowKind(k basetypes.EdgeKind) bool {
 	}
 	return false
 }
+
 // FlowBetween 正向BFS查询源节点到汇节点的最短数据流路径，最多返回maxPaths条；超过maxDepth无可达路径返回nil
 // maxDepth/maxPaths传0自动填充默认安全阈值
 // FlowBetweenContext is the context-aware, error-returning flow query API.
 func (e *Engine) FlowBetweenContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int) ([]Path, error) {
 	return e.FlowBetweenWithConfidenceContext(ctx, sourceID, sinkID, maxDepth, maxPaths, graphquery.ConfidenceFilter{})
 }
+
 // FlowBetweenWithConfidenceContext applies the shared Origin-based query policy.
 func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, confidence graphquery.ConfidenceFilter) ([]Path, error) {
 	result, err := e.FindPathsContext(ctx, Query{
@@ -90,6 +103,7 @@ func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID,
 	})
 	return result.Paths, err
 }
+
 // edgeOrigin 读取边Origin来源标识；兼容旧版无Origin字段图数据，通过元数据自动推算默认来源分层
 func edgeOrigin(e *basetypes.Edge) string {
 	if e.Origin != "" {
@@ -97,6 +111,7 @@ func edgeOrigin(e *basetypes.Edge) string {
 	}
 	return basetypes.OriginForEdgeEvidence(e.Kind, 0)
 }
+
 // rankPaths 原地排序路径，优先级规则：
 // 1. 无pruned无效跳转的合法路径 > 存在无效跳转路径
 // 2. 同验证状态下，跳数越少越靠前
@@ -116,6 +131,7 @@ func rankPaths(paths []Path) {
 		return pathStableKey(paths[i]) < pathStableKey(paths[j])
 	})
 }
+
 // hasPrunedHop 判断路径中是否存在被CFG分析裁剪、实际不可达的跳转
 func hasPrunedHop(p Path) bool {
 	for _, e := range p.Edges {
@@ -125,6 +141,7 @@ func hasPrunedHop(p Path) bool {
 	}
 	return false
 }
+
 // confidenceFromEdges computes path confidence from the single OriginScore mapping.
 // 单条弱可信度边会大幅拉低整条链路得分，贴合直觉：整条链路可信度由最弱一环决定
 func confidenceFromEdges(edges []EdgeStep) float64 {
@@ -139,12 +156,14 @@ func confidenceFromEdges(edges []EdgeStep) float64 {
 	}
 	return confidence
 }
+
 // confidenceFromOrigin 单条边分层→置信分映射，复用底层basetypes统一权重规则，保证数据流/调用路径置信度计算标准一致
 func confidenceFromOrigin(origin, kind string) float64 {
 	// Delegates to the shared basetypes.OriginScore so dataflow and callpath
 	// compute path confidence from one provenance→weight mapping.
 	return basetypes.OriginScore(origin)
 }
+
 // ResolveCandidates 遍历图，返回最多limit个匹配表达式的符号节点，直接携带节点完整信息避免二次查询
 // 仅遍历污点分析允许的8类节点，不扫描文件、包、导入等无数值语义节点，减少IO开销；匹配后置过滤在内存执行
 // ResolveCandidatesContext resolves taint pattern candidates and propagates graph errors.
@@ -183,18 +202,21 @@ func (e *Engine) ResolveCandidatesContext(ctx context.Context, p TaintPattern, l
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
+
 // taintEligibleKinds 污点分析候选节点白名单，仅这类节点可作为数据流源头/汇点
 var taintEligibleKinds = []basetypes.NodeKind{
 	basetypes.KindFunction, basetypes.KindMethod, basetypes.KindParam,
 	basetypes.KindField, basetypes.KindVariable, basetypes.KindConstant,
 	basetypes.KindType, basetypes.KindInterface,
 }
+
 // TaintFinding 一组源节点、汇节点的污点匹配结果，Paths存储所有可达数据流链路
 type TaintFinding struct {
 	Source *basetypes.Node `json:"source"`
 	Sink   *basetypes.Node `json:"sink"`
 	Paths  []Path          `json:"paths"`
 }
+
 // TaintPaths 批量污点查询：分别解析源头、汇点表达式候选，对每一组源-汇执行flow_between
 // 自动扩展汇点函数的所有形参节点（Agent直觉：匹配DBQuery函数代表所有入参接收污染数据）
 // 返回最多limit组结果，按最优路径长度、置信度排序
@@ -202,6 +224,7 @@ type TaintFinding struct {
 func (e *Engine) TaintPathsContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int) ([]TaintFinding, error) {
 	return e.TaintPathsWithConfidenceContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, graphquery.ConfidenceFilter{})
 }
+
 // TaintPathsWithConfidenceContext applies the shared Origin-based query policy.
 func (e *Engine) TaintPathsWithConfidenceContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, confidence graphquery.ConfidenceFilter) ([]TaintFinding, error) {
 	if ctx == nil {
@@ -263,6 +286,7 @@ func (e *Engine) TaintPathsWithConfidenceContext(ctx context.Context, sourcePatt
 	}
 	return findings, nil
 }
+
 // expandSinkCandidates 汇点候选扩展逻辑：匹配到函数/方法时自动追加其所有形参节点，ID去重
 // 原始函数节点保留（少数场景数值直接流向函数符号本身）
 func (e *Engine) expandSinkCandidatesContext(ctx context.Context, raw []*basetypes.Node) ([]*basetypes.Node, error) {
@@ -309,6 +333,7 @@ func (e *Engine) expandSinkCandidatesContext(ctx context.Context, raw []*basetyp
 	}
 	return out, nil
 }
+
 // bestPath 返回一组结果中排序最优的单条路径，无路径返回空结构体
 func bestPath(paths []Path) Path {
 	if len(paths) == 0 {

@@ -1,5 +1,7 @@
 package workspace
+
 import "strings"
+
 // parseYAMLFlowSequence parses a single-line YAML flow sequence (e.g. ["a/*", 'b/*'])
 // and extracts the string items within. It only handles the flat single-level
 // string list structure used by pnpm workspace configuration.

@@ -2,11 +2,12 @@ package indexer
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"testing"
 )
 
 // TestCppLocalSystemIsNotMaterializedAsStdlibExternal verifies that a local

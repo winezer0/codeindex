@@ -1,25 +1,32 @@
 package main
+
 import (
+	"log/slog"
 	"sync"
 	"time"
-	"log/slog"
+
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/logging"
 )
+
 const progressLogInterval = 2 * time.Second
+
 type progressMode string
+
 const (
 	progressAuto   progressMode = "auto"
 	progressTime   progressMode = "time"
 	progressDetail progressMode = "detail"
 	progressOff    progressMode = "off"
 )
+
 type progressLogger struct {
 	mu      sync.Mutex
 	lastLog map[string]time.Time
 	mode    progressMode
 	logger  *slog.Logger
 }
+
 // newProgressLogger creates a rate-limited CLI progress reporter.
 func newProgressLogger(mode progressMode, loggers ...*slog.Logger) *progressLogger {
 	if mode == "" || mode == progressAuto {
@@ -31,6 +38,7 @@ func newProgressLogger(mode progressMode, loggers ...*slog.Logger) *progressLogg
 	}
 	return &progressLogger{lastLog: make(map[string]time.Time), mode: mode, logger: logging.Normalize(logger)}
 }
+
 // Report writes phase progress without producing one line per indexed file.
 func (l *progressLogger) Report(progress indexer.IndexProgress) {
 	if l.mode == progressOff {
@@ -60,6 +68,7 @@ func (l *progressLogger) Report(progress indexer.IndexProgress) {
 		slog.Bool("eta_known", etaKnown),
 	)
 }
+
 // shouldLog keeps start, completion, and periodic updates visible.
 func (l *progressLogger) shouldLog(progress indexer.IndexProgress) bool {
 	if l.mode == progressTime {
@@ -70,6 +79,7 @@ func (l *progressLogger) shouldLog(progress indexer.IndexProgress) bool {
 	}
 	return time.Since(l.lastLog[progress.Phase]) >= progressLogInterval
 }
+
 // estimateETA estimates the remaining duration from the current phase rate.
 func estimateETA(progress indexer.IndexProgress) (time.Duration, bool) {
 	if progress.Completed <= 0 || progress.Total <= progress.Completed || progress.Elapsed <= 0 {

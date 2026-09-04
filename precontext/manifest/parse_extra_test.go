@@ -1,5 +1,7 @@
 package manifest
+
 import "testing"
+
 func TestParseComposerJSON(t *testing.T) {
 	specs := ParseComposerJSON([]byte(`{"require":{"symfony/http-kernel":"^6.0","php":">=8.1"},"require-dev":{"phpunit/phpunit":"^10"}}`))
 	if len(specs) != 2 || specs[0].Path != "phpunit/phpunit" || specs[1].Path != "symfony/http-kernel" {

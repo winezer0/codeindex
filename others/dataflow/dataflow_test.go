@@ -1,11 +1,14 @@
 package dataflow
+
 import (
 	"context"
 	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
+
 func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range ids {

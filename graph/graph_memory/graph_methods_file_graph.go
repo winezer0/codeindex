@@ -1,8 +1,11 @@
 package graph_memory
+
 import (
 	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
+
 // GetFileSubGraph 返回文件中的全部节点及其去重后的相邻边；文件不存在时返回空结果。
 func (g *Graph) GetFileSubGraphContext(ctx context.Context, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {

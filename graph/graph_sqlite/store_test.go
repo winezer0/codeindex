@@ -2,13 +2,14 @@ package graph_sqlite_test
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/storetest"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
 )
 
 func TestSQLiteStoreConformance(t *testing.T) {

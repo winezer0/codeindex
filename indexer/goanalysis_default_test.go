@@ -4,6 +4,9 @@ package indexer_test
 
 import (
 	"context"
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -11,8 +14,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semtypes"
-	"path/filepath"
-	"testing"
 )
 
 // TestDefaultGoAnalysisResolvesImplicitInterface verifies that the default indexer

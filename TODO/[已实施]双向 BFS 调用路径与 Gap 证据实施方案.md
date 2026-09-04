@@ -6,10 +6,12 @@
 
 该任务同时解决查询性能和证据语义两个问题，不能只把单向 BFS 改成双向 BFS：
 
-1. 当前 `tools/query/calls.go` 的 `TraceCallPath` 从源节点单向展开，在高扇出或目标较远时会扫描大量与目标无关的子图；双向 BFS 可以把搜索限制在源、目标两侧的共同区域，并稳定返回最短路径。
+1. 当前 `tools/query/calls.go` 的 `TraceCallPath` 从源节点单向展开，在高扇出或目标较远时会扫描大量与目标无关的子图；双向
+   BFS 可以把搜索限制在源、目标两侧的共同区域，并稳定返回最短路径。
 2. 当前源节点或目标节点解析失败会直接返回 `ErrNodeNotFound`，无法告诉调用方是节点不存在、没有相关边、边被可信度过滤，还是目标位于外部边界。
 3. 当前路径结果只有聚合级 `truncated`，没有断点节点、边的 `Origin`/`Tier`、动态分发原因和候选目标，审计工具无法继续追查断链原因。
-4. 当前实现只接受 `EdgeCalls`，而已有 `graph/graphquery` 已经具备路由投影、接口/实现分发和双向查询基础；若 MCP 层另写一套规则，memory 与 SQLite 以及不同查询入口容易产生语义漂移。
+4. 当前实现只接受 `EdgeCalls`，而已有 `graph/graphquery` 已经具备路由投影、接口/实现分发和双向查询基础；若 MCP
+   层另写一套规则，memory 与 SQLite 以及不同查询入口容易产生语义漂移。
 
 因此该任务应作为调用路径查询的证据合同升级实施，而不是局部算法替换。
 
@@ -55,14 +57,15 @@
 
 保留现有 `source`、`target`、`max_depth`、`limit`、`scan_budget`，增加可选查询策略：
 
-| 字段 | 作用 | 默认值建议 |
-|---|---|---|
-| `edge_kinds` | 指定允许进入路径的边类型 | `EdgeCalls` 加查询时允许的分发投影 |
-| 派发投影 | 调用路径自动包含接口/实现派发关系 | 始终启用，不作为请求参数 |
-| `min_tier` | 过滤低可信边，但将被过滤边记录为 Gap 证据 | 不过滤 |
-| `include_evidence_edges` | 是否在 Gap 中附带相关 `EdgeReferences`/`EdgeMatches` | `true`，仅作为解释证据 |
+| 字段                       | 作用                                           | 默认值建议                   |
+|--------------------------|----------------------------------------------|-------------------------|
+| `edge_kinds`             | 指定允许进入路径的边类型                                 | `EdgeCalls` 加查询时允许的分发投影 |
+| 派发投影                     | 调用路径自动包含接口/实现派发关系                            | 始终启用，不作为请求参数            |
+| `min_tier`               | 过滤低可信边，但将被过滤边记录为 Gap 证据                      | 不过滤                     |
+| `include_evidence_edges` | 是否在 Gap 中附带相关 `EdgeReferences`/`EdgeMatches` | `true`，仅作为解释证据          |
 
-默认策略必须保持调用链含义：**只有 `EdgeCalls` 和明确的调用分发投影可以成为路径 hop**。`EdgeReferences`、`EdgeMatches` 默认用于解释候选关系，不得直接连接路径。
+默认策略必须保持调用链含义：**只有 `EdgeCalls` 和明确的调用分发投影可以成为路径 hop**。`EdgeReferences`、`EdgeMatches`
+默认用于解释候选关系，不得直接连接路径。
 
 ### 4.2 `Gap` 建议结构
 
@@ -98,7 +101,8 @@ Gap {
 - `scan_budget`
 - `result_limit`
 
-节点缺失、没有相关边和完整搜索后无路径可以 `truncated=false`，但这只表示在当前节点、边类型和查询视图下证据已穷尽，**不表示全局确认不可达，也不表示安全**。深度、预算或结果数量边界导致的 Gap 必须为 `truncated=true`。
+节点缺失、没有相关边和完整搜索后无路径可以 `truncated=false`，但这只表示在当前节点、边类型和查询视图下证据已穷尽，*
+*不表示全局确认不可达，也不表示安全**。深度、预算或结果数量边界导致的 Gap 必须为 `truncated=true`。
 
 ### 4.3 `lower_bound` 语义
 
@@ -114,13 +118,16 @@ Gap {
 
 ### 4.4 错误与兼容决策
 
-空查询参数仍返回 `ErrEmptyQuery`。对于语法有效但源/目标节点不存在的请求，改为返回包含 `Gap` 的正常结果，使调用方可以消费证据；这属于现有 MCP 仍在开发阶段允许的合同语义变化。实现时同步更新 `docs/MCP_QUERY_CONTRACT.md`，并将查询合同版本升级为新的明确版本，避免旧消费者误把 `Gap` 当作“无路径”。
+空查询参数仍返回 `ErrEmptyQuery`。对于语法有效但源/目标节点不存在的请求，改为返回包含 `Gap` 的正常结果，使调用方可以消费证据；这属于现有
+MCP 仍在开发阶段允许的合同语义变化。实现时同步更新 `docs/MCP_QUERY_CONTRACT.md`，并将查询合同版本升级为新的明确版本，避免旧消费者误把
+`Gap` 当作“无路径”。
 
 ## 5. 遍历算法设计
 
 ### 5.1 统一查询视图
 
-在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `tools/query` 重写 BFS。追踪器依赖 `graph_store.ContextQueryReader` 和一个可配置的查询视图：
+在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `tools/query` 重写 BFS。追踪器依赖
+`graph_store.ContextQueryReader` 和一个可配置的查询视图：
 
 1. 原始边由 `GetOutEdges`/`GetInEdges` 提供。
 2. 调用路径默认允许 `EdgeCalls`。
@@ -137,7 +144,8 @@ Gap {
 3. 每轮优先扩展 frontier 较小的一侧；两侧相同则固定先扩展正向侧，保证 memory/SQLite 顺序一致。
 4. 每次扩展按完整稳定键排序：方向、from、to、kind、source file、line、origin、tier、via。
 5. 发现会合节点后记录候选最短距离，不立即停止；继续完成不超过该最短距离的层，收集所有等长候选。
-6. 当两侧 frontier 的理论最小距离已经不可能产生更短路径时停止；若 `limit`、`max_depth` 或 `scan_budget` 先触发，标记对应 Gap。
+6. 当两侧 frontier 的理论最小距离已经不可能产生更短路径时停止；若 `limit`、`max_depth` 或 `scan_budget` 先触发，标记对应
+   Gap。
 7. 用父边 DAG 拼接源到会合点、会合点到目标的路径；去重键必须包含 hop 的边证据，不能只比较节点 ID。
 8. 最终路径按 hop 数、节点 ID 序列、边证据序列稳定排序，再应用 `limit`。
 
@@ -166,12 +174,14 @@ Gap {
 - 生成 `dynamic_dispatch_boundary`。
 - `breakpoint_node_id` 为当前调用节点或抽象目标，`target_node_id` 为请求目标。
 - `candidate_node_ids` 填入已知实现类、覆盖方法、匹配契约或引用候选的节点 ID。
-- `dispatch_reason` 使用稳定枚举，例如 `missing_implementation`、`ambiguous_candidates`、`abstract_target`、`unresolved_symbol`、`filtered_dispatch_edge`。
+- `dispatch_reason` 使用稳定枚举，例如 `missing_implementation`、`ambiguous_candidates`、`abstract_target`、
+  `unresolved_symbol`、`filtered_dispatch_edge`。
 - `EdgeReferences` 和 `EdgeMatches` 只作为 `evidence_edges`，不能被渲染成普通调用 hop。
 
 ### 6.3 外部边界和弱可信边
 
-- 目标节点不存在、属于依赖/外部仓库，或边带有外部来源标记时，生成 `external_boundary`；必须保留实际边的 `Source`/`Origin`/`Tier` 可用信息。
+- 目标节点不存在、属于依赖/外部仓库，或边带有外部来源标记时，生成 `external_boundary`；必须保留实际边的 `Source`/`Origin`/
+  `Tier` 可用信息。
 - `min_tier` 过滤掉边时，生成 `low_confidence_filtered`，不能静默当作没有出边。
 - 弱可信边如果被策略允许，可以进入路径，但路径必须原样保留 `Origin`、`Tier`、`Via`，不能提升可信度。
 
@@ -207,31 +217,33 @@ Gap {
 
 ## 8. 验收矩阵
 
-| 场景 | 关键断言 |
-|---|---|
-| 单条最短路径 | 返回完整节点序列和每条 hop 的边证据，`lower_bound` 等于 hop 数 |
-| 多条等长路径 | 返回稳定排序的多条路径；不同边证据不能被节点序列去重吞掉 |
-| 更长路径存在 | 先返回最短路径，不因先发现长路径而排序错误 |
-| 源节点不存在 | 返回 `source_not_found` Gap，不生成 synthetic path |
-| 目标节点不存在 | 返回 `target_not_found` Gap，不把错误改写为安全结论 |
-| 源无出边/目标无入边 | 返回对应 Gap，`truncated=false`，保留过滤前证据（若存在） |
-| 动态分发 | 返回 `dynamic_dispatch_boundary`、原因和候选节点；不伪造 `EdgeCalls` |
-| 外部目标 | 返回 `external_boundary`，保留外部边的来源和可信层级 |
-| 最小可信度过滤 | 返回 `low_confidence_filtered`，且不静默丢失被过滤边 |
-| 深度限制 | 返回 `max_depth` Gap，`truncated=true`，给出下界 |
-| 扫描预算 | 返回 `scan_budget` Gap，两个方向共享预算且统计准确 |
-| 路径 limit | 保留已返回最短路径，并报告可能存在的额外路径 |
-| EdgeReferences/EdgeMatches | 作为解释证据或候选，不直接变成调用 hop |
-| memory/SQLite | 完整结果语义和排序一致，不只比较路径数量 |
-| MCP/HTTP/JSON-RPC | schema、版本发现、序列化和指标字段一致 |
+| 场景                         | 关键断言                                                   |
+|----------------------------|--------------------------------------------------------|
+| 单条最短路径                     | 返回完整节点序列和每条 hop 的边证据，`lower_bound` 等于 hop 数            |
+| 多条等长路径                     | 返回稳定排序的多条路径；不同边证据不能被节点序列去重吞掉                           |
+| 更长路径存在                     | 先返回最短路径，不因先发现长路径而排序错误                                  |
+| 源节点不存在                     | 返回 `source_not_found` Gap，不生成 synthetic path           |
+| 目标节点不存在                    | 返回 `target_not_found` Gap，不把错误改写为安全结论                  |
+| 源无出边/目标无入边                 | 返回对应 Gap，`truncated=false`，保留过滤前证据（若存在）                |
+| 动态分发                       | 返回 `dynamic_dispatch_boundary`、原因和候选节点；不伪造 `EdgeCalls` |
+| 外部目标                       | 返回 `external_boundary`，保留外部边的来源和可信层级                   |
+| 最小可信度过滤                    | 返回 `low_confidence_filtered`，且不静默丢失被过滤边                |
+| 深度限制                       | 返回 `max_depth` Gap，`truncated=true`，给出下界               |
+| 扫描预算                       | 返回 `scan_budget` Gap，两个方向共享预算且统计准确                     |
+| 路径 limit                   | 保留已返回最短路径，并报告可能存在的额外路径                                 |
+| EdgeReferences/EdgeMatches | 作为解释证据或候选，不直接变成调用 hop                                  |
+| memory/SQLite              | 完整结果语义和排序一致，不只比较路径数量                                   |
+| MCP/HTTP/JSON-RPC          | schema、版本发现、序列化和指标字段一致                                 |
 
 ## 9. 风险与取舍
 
 1. **双向搜索并不天然保证少扫描。** 高度不平衡或目标不可达时，仍可能接近全图扫描，因此必须保留预算并以基准数据决定是否收益达标。
 2. **等长路径会放大内存。** 只保留达到当前最短距离的父边 DAG，并受 `limit`、节点状态和扫描预算共同约束；不能无限保存所有简单路径。
 3. **投影边可能与持久化边重合。** 路径去重要保留必要的 `Origin`/`Via` 区别，同时避免同一逻辑关系在持久化边和查询投影中重复返回；应在追踪器层定义证据去重键并用测试锁定。
-4. **EdgeReferences/EdgeMatches 的边界容易被误用。** 默认只做解释，不参与普通调用连通性；只有将来定义明确的 traversal profile 后，才能作为显式策略启用。
-5. **节点缺失语义改变了错误处理。** MCP 仍处于开发阶段，可以升级合同，但必须同步更新所有客户端 schema、测试和 `audit_context` 的不确定性传播，避免旧逻辑误判。
+4. **EdgeReferences/EdgeMatches 的边界容易被误用。** 默认只做解释，不参与普通调用连通性；只有将来定义明确的 traversal
+   profile 后，才能作为显式策略启用。
+5. **节点缺失语义改变了错误处理。** MCP 仍处于开发阶段，可以升级合同，但必须同步更新所有客户端 schema、测试和
+   `audit_context` 的不确定性传播，避免旧逻辑误判。
 
 ## 10. 完成标准
 

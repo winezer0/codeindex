@@ -2,7 +2,8 @@
 
 ## 当前实施状态
 
-- 派生边 `EdgeAccessesField`、`EdgeCoveredBy`、`EdgeRouteToHandler`、`EdgeMethodDispatchTo` 仅允许查询期生成，memory 与 SQLite 的写入入口统一拒绝持久化。
+- 派生边 `EdgeAccessesField`、`EdgeCoveredBy`、`EdgeRouteToHandler`、`EdgeMethodDispatchTo` 仅允许查询期生成，memory 与
+  SQLite 的写入入口统一拒绝持久化。
 - `EdgeProvides` 由 parser 事实与 codeindex 未解析绑定共同补全，并按 `From + To + Kind` 去重；resolver 只补充缺失绑定。
 - 已清理路由注册产生的伪 `EdgeCalls`，保留 `EdgeEmits`、`EdgeProvides` 和查询期 `EdgeRouteToHandler`。
 - 既有数据库中的历史派生边不在本次范围内迁移或删除。
@@ -13,7 +14,9 @@
 
 ### 问题
 
-`graph/graphquery/projection_route_handler.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的 `kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CoveredBy` 也存在重复输出风险。
+`graph/graphquery/projection_route_handler.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的
+`kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CoveredBy`
+也存在重复输出风险。
 
 ### 修复
 
@@ -64,7 +67,8 @@ Laravel、ThinkPHP 等 Parser 仍可能生成：
 
 ## 3. P1：收敛 `EdgeProvides` 生产职责
 
-Parser 框架解析器、`EnsureRouteProvides`、Codeindex 的 `handler_bind.go`、`route_bind.go` 和 contract synthesis 都可能生成 `EdgeProvides`。现有幂等检查可以避免大部分重复，但生产职责仍分散。
+Parser 框架解析器、`EnsureRouteProvides`、Codeindex 的 `handler_bind.go`、`route_bind.go` 和 contract synthesis 都可能生成
+`EdgeProvides`。现有幂等检查可以避免大部分重复，但生产职责仍分散。
 
 修复要求：
 
@@ -87,7 +91,8 @@ Parser 框架解析器、`EnsureRouteProvides`、Codeindex 的 `handler_bind.go`
 
 ## 5. P2：清理未闭环的派生边定义
 
-独立进程能力投影已移除。当前项目保留 `EdgeCalls` 作为进程 API 调用事实，不再维护没有独立生成器和 capability/sink 索引支撑的额外关系。
+独立进程能力投影已移除。当前项目保留 `EdgeCalls` 作为进程 API 调用事实，不再维护没有独立生成器和 capability/sink
+索引支撑的额外关系。
 
 同时合并 `DerivedProjector` 中重复的分支逻辑，降低维护成本。
 
