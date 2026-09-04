@@ -1,12 +1,9 @@
 package main
+
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
-	"os"
-	"path/filepath"
-	"time"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -15,20 +12,25 @@ import (
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
 )
+
 // indexOutput represents the top-level structure of JSON output.
 type indexOutput struct {
 	Summary indexSummary `json:"summary"`
 	Nodes   []nodeOutput `json:"nodes"`
 	Edges   []edgeOutput `json:"edges"`
 }
+
 // indexSummary represents the indexing result summary.
 type indexSummary struct {
 	RepoPrefix       string                               `json:"repo_prefix,omitempty"`
 	NodeCount        int                                  `json:"node_count"`
 	EdgeCount        int                                  `json:"edge_count"`
 	FileCount        int                                  `json:"file_count"`
-	EntryPointCount  int                                  `json:"entry_point_count,omitempty"`
 	FailedFiles      []string                             `json:"failed_files,omitempty"`
 	SkippedFiles     int                                  `json:"skipped_files,omitempty"`
 	QuarantinedFiles int                                  `json:"quarantined_files,omitempty"`
@@ -38,6 +40,7 @@ type indexSummary struct {
 	Resolution       resolver.ResolutionReport            `json:"resolution"`
 	GraphInvariants  qualitybaseline.GraphInvariantReport `json:"graph_invariants"`
 }
+
 // nodeOutput represents the node JSON output structure.
 type nodeOutput struct {
 	ID          string         `json:"id"`
@@ -58,6 +61,7 @@ type nodeOutput struct {
 	ScopeID     string         `json:"scope_id,omitempty"`
 	Meta        map[string]any `json:"meta,omitempty"`
 }
+
 // edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
 	From              string                        `json:"from"`
@@ -80,6 +84,7 @@ type edgeOutput struct {
 	Alias             string                        `json:"alias,omitempty"`
 	Meta              map[string]any                `json:"meta,omitempty"`
 }
+
 // outputJSON serializes the indexing results as JSON.
 func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs, loggers ...*slog.Logger) error {
 	out := indexOutput{
@@ -88,7 +93,6 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			NodeCount:        result.NodeCount,
 			EdgeCount:        result.EdgeCount,
 			FileCount:        result.FileCount,
-			EntryPointCount:  result.EntryPointCount,
 			FailedFiles:      append([]string(nil), result.FailedFiles...),
 			SkippedFiles:     result.SkippedFiles,
 			QuarantinedFiles: result.QuarantinedFiles,
@@ -203,6 +207,7 @@ func jsonOutputPath(path string) string {
 	}
 	return path
 }
+
 // outputSQLite outputs the SQLite indexing results.
 func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult, loggers ...*slog.Logger) error {
 	if err := store.CheckpointWAL(); err != nil {

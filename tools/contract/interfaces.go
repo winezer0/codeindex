@@ -34,7 +34,6 @@ type GraphQueryService interface {
 // AnalysisService is the application-facing structural analysis surface.
 type AnalysisService interface {
 	FindEntrypoints(context.Context, FindEntrypointsRequest) (FindEntrypointsResult, error)
-	DeadCodeCandidates(context.Context, DeadCodeCandidatesRequest) (DeadCodeCandidatesResult, error)
 	RiskHotspots(context.Context, RiskHotspotsRequest) (RiskHotspotsResult, error)
 	DependencyImpact(context.Context, DependencyImpactRequest) (DependencyImpactResult, error)
 	ExplainNodeEdges(context.Context, ExplainNodeEdgesRequest) (ExplainNodeEdgesResult, error)

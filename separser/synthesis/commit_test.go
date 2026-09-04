@@ -21,6 +21,8 @@ func TestAppend_WritesContractNodeAndRouteToHandlerEdge(t *testing.T) {
 	require.NotNil(t, contract)
 	require.Equal(t, basetypes.LanguageGo, contract.Language)
 	require.Equal(t, "http::GET::/users", contract.QualName)
+	require.Equal(t, 7, contract.StartLine)
+	require.Equal(t, 7, contract.EndLine)
 	require.Equal(t, "handler", contract.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, "http::GET::/users", contract.Meta[basetypes.MetaContractID])
 	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))

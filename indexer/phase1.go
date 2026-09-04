@@ -3,7 +3,6 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -210,7 +209,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	result.NormalizeEdges()
-	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 	repairs, err := idx.applyIdentityScope(absRoot, relPath, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
@@ -269,7 +267,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		res.FileCount++
 		res.NodeCount += len(result.Nodes)
 		res.EdgeCount += len(result.Edges)
-		res.EntryPointCount += entryPointCount
 		result.Quality.FilePath = relPath
 		result.Quality.Language = lang
 		result.Quality.Finalize()
@@ -336,12 +333,4 @@ func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *bas
 		return nil, fmt.Errorf("no extractor for language %q", lang)
 	}
 	return ext.Extract(relPath, src, pc)
-}
-
-// detectEntrypoints marks framework entry point nodes for dead-code analysis.
-func (idx *Indexer) detectEntrypoints(relPath, lang string, src []byte, result *basetypes.ExtractionResult) int {
-	if result == nil {
-		return 0
-	}
-	return entrypoints.Detect(relPath, lang, src, result)
 }

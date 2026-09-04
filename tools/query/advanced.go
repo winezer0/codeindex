@@ -34,7 +34,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		}
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	scopeNodes, err := readScopedNodes(ctx, s.store, deadCodeNodeKinds, filter)
+	scopeNodes, err := readScopedNodes(ctx, s.store, hotspotNodeKinds, filter)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -44,7 +44,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		return toolscontract.RiskHotspotsResult{}, err
 	}
 	const reachabilityBudget = 5000
-	reachable, reachabilityTruncated, scannedEdges, err := entrypointReachability(ctx, s.store, scopeNodes, filter, reachabilityBudget)
+	reachable, reachabilityTruncated, scannedEdges, err := s.entrypointReachability(ctx, scopeNodes, filter, reachabilityBudget)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -120,18 +120,41 @@ func normalizeHotspotPage(req toolscontract.RiskHotspotsRequest) (int, int) {
 	}
 	return page, pageSize
 }
-func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, int, error) {
+func (s *Service) entrypointReachability(ctx context.Context, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, int, error) {
 	reachable := make(map[string]bool)
+	if len(nodes) == 0 {
+		return reachable, false, 0, nil
+	}
 	queue := make([]string, 0)
 	scannedEdges := 0
-	for _, node := range nodes {
-		inEdges, err := readInEdges(ctx, store, node.ID)
-		if err != nil {
-			return nil, false, scannedEdges, err
+	entrypoints, _, entrypointTruncated, err := s.resolveCodeEntrypoints(ctx, toolscontract.FindEntrypointsRequest{
+		WorkspaceID: filter.WorkspaceID,
+		RepoPrefix:  filter.RepoPrefix,
+		ProjectID:   filter.ProjectID,
+		ScopeID:     filter.ScopeID,
+		Package:     filter.Package,
+		Language:    filter.Language,
+		// The hotspot node set intentionally excludes closures, so its size is
+		// not a safe upper bound for scanning route-handler facts.
+		ScanBudget: defaultScanBudget,
+	})
+	if err != nil {
+		return nil, false, scannedEdges, err
+	}
+	// A route Contract can be the root when its handler is a closure. Keep the
+	// Contract and closure in the traversal state, while hotspot output remains
+	// restricted to ordinary functions and methods.
+	routeEntrypoints := make(map[string]struct{})
+	for _, finding := range entrypoints {
+		if finding.Node.ID == "" {
+			continue
 		}
-		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(inEdges)) > 0 {
-			reachable[node.ID] = true
-			queue = append(queue, node.ID)
+		if finding.Node.Kind == basetypes.KindContract || finding.Node.Kind == basetypes.KindEvent {
+			routeEntrypoints[finding.Node.ID] = struct{}{}
+		}
+		if !reachable[finding.Node.ID] {
+			reachable[finding.Node.ID] = true
+			queue = append(queue, finding.Node.ID)
 		}
 	}
 	if budget < 0 {
@@ -139,37 +162,91 @@ func entrypointReachability(ctx context.Context, store graph_store.ContextReader
 	}
 	truncated := false
 	for len(queue) > 0 {
-		id := queue[0]
-		queue = queue[1:]
-		edges, err := readOutEdges(ctx, store, id)
+		if budget == 0 {
+			truncated = true
+			break
+		}
+		batchSize := min(len(queue), 64)
+		batch := append([]string(nil), queue[:batchSize]...)
+		queue = queue[batchSize:]
+		outEdges, err := s.store.GetOutEdgesByNodeIDsContext(ctx, batch)
 		if err != nil {
 			return nil, false, scannedEdges, err
 		}
-		for _, edge := range edges {
-			if budget == 0 {
-				truncated = true
-				break
+		routeIDs := make([]string, 0, len(batch))
+		for _, id := range batch {
+			if _, ok := routeEntrypoints[id]; ok {
+				routeIDs = append(routeIDs, id)
 			}
-			budget--
-			scannedEdges++
-			if edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
-				continue
-			}
-			next, err := readNode(ctx, store, edge.To)
+		}
+		inEdges := make(map[string][]*basetypes.Edge)
+		if len(routeIDs) > 0 {
+			inEdges, err = s.store.GetInEdgesByNodeIDsContext(ctx, routeIDs)
 			if err != nil {
 				return nil, false, scannedEdges, err
 			}
-			if !nodeMatchesScopeFilter(next, filter) {
-				continue
+		}
+		candidateIDs := make([]string, 0)
+		candidateSeen := make(map[string]struct{})
+		for _, id := range batch {
+			for _, edge := range inEdges[id] {
+				if budget == 0 {
+					truncated = true
+					break
+				}
+				budget--
+				scannedEdges++
+				if edge == nil || edge.Kind != basetypes.EdgeProvides || edge.From == "" {
+					continue
+				}
+				if _, seen := candidateSeen[edge.From]; seen {
+					continue
+				}
+				candidateSeen[edge.From] = struct{}{}
+				candidateIDs = append(candidateIDs, edge.From)
 			}
-			reachable[edge.To] = true
-			queue = append(queue, edge.To)
+			if truncated {
+				break
+			}
+			for _, edge := range outEdges[id] {
+				if budget == 0 {
+					truncated = true
+					break
+				}
+				budget--
+				scannedEdges++
+				if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == "" || reachable[edge.To] {
+					continue
+				}
+				if _, seen := candidateSeen[edge.To]; seen {
+					continue
+				}
+				candidateSeen[edge.To] = struct{}{}
+				candidateIDs = append(candidateIDs, edge.To)
+			}
+			if truncated {
+				break
+			}
+		}
+		if len(candidateIDs) > 0 {
+			nextNodes, err := s.store.GetNodesByIDsContext(ctx, candidateIDs)
+			if err != nil {
+				return nil, false, scannedEdges, err
+			}
+			for _, id := range candidateIDs {
+				next := nextNodes[id]
+				if !nodeMatchesScopeFilter(next, filter) || reachable[id] {
+					continue
+				}
+				reachable[id] = true
+				queue = append(queue, id)
+			}
 		}
 		if truncated {
 			break
 		}
 	}
-	return reachable, truncated || len(queue) > 0 && budget == 0, scannedEdges, nil
+	return reachable, entrypointTruncated || truncated || len(queue) > 0 && budget == 0, scannedEdges, nil
 }
 func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsRequest) []*basetypes.Node {
 	filtered := nodes

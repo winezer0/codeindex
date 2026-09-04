@@ -5,7 +5,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/parser/basetypes"
 	"testing"
 )
 
@@ -25,13 +24,6 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 			name: "node fan counts",
 			call: func() error {
 				_, err := store.NodeFanCountsContext(ctx, []string{"n"}, nil, nil)
-				return err
-			},
-		},
-		{
-			name: "dead code candidates",
-			call: func() error {
-				_, err := store.DeadCodeCandidatesContext(ctx, []basetypes.NodeKind{basetypes.KindFunction}, nil)
 				return err
 			},
 		},

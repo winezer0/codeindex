@@ -48,7 +48,6 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 		EnableConcurrency: idx.config.EnableConcurrency,
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
-	idx.detectEntrypoints("main.go", "go", src, result)
 	_, err = idx.applyIdentityScope(root, "main.go", result)
 	require.NoError(t, err)
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))

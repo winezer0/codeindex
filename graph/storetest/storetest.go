@@ -297,7 +297,6 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("GetNodesByIDs", func(t *testing.T) { testGetNodesByIDs(t, factory) })
 	t.Run("FindNodesByNames", func(t *testing.T) { testFindNodesByNames(t, factory) })
 	t.Run("GetEdgesByNodeIDs", func(t *testing.T) { testGetEdgesByNodeIDs(t, factory) })
-	t.Run("DeadCodeCandidator", func(t *testing.T) { testDeadCodeCandidator(t, factory) })
 	t.Run("NodeFanAggregator", func(t *testing.T) { testNodeFanAggregator(t, factory) })
 }
 
@@ -1364,98 +1363,6 @@ func edgeKeys(es []*basetypes.Edge) []string {
 		out = append(out, fmt.Sprintf("%s->%s:%s", e.From, e.To, e.Kind))
 	}
 	return out
-}
-
-// testDeadCodeCandidator exercises the optional
-// graph_store.ContextDeadCodeCandidator capability. Builds a small graph with
-// nodes that fall into each filter case the analyzer cares about:
-//
-//   - zero in-edges (dead).
-//   - in-edges of disallowed kind only (dead).
-//   - in-edges of allowed kind (alive).
-//   - mixed kinds across the candidate set (per-row allowlist must apply).
-//
-// The in-memory *graph_store.Graph implements this; the disk backend overrides
-// with a server-side query. Both must return the same candidate set.
-func testDeadCodeCandidator(t *testing.T, factory Factory) {
-	t.Helper()
-	s := newConformanceStore(t, factory)
-	dc, ok := s.ConformanceStore.(graph_store.ContextDeadCodeCandidator)
-	if !ok {
-		t.Skip("backend does not implement graph_store.ContextDeadCodeCandidator")
-	}
-	// Functions: AliveFunc (called), DeadFunc (no in-edges),
-	// ReadOnlyFunc (only EdgeReads �?disallowed for KindFunction).
-	s.AddNodeContext(conformanceContext, mkNode("AliveFunc", "AliveFunc", "a.go", basetypes.KindFunction))
-	s.AddNodeContext(conformanceContext, mkNode("DeadFunc", "DeadFunc", "a.go", basetypes.KindFunction))
-	s.AddNodeContext(conformanceContext, mkNode("ReadOnlyFunc", "ReadOnlyFunc", "a.go", basetypes.KindFunction))
-	s.AddNodeContext(conformanceContext, mkNode("Caller", "Caller", "a.go", basetypes.KindFunction))
-	// Types: AliveType (referenced), DeadType (no in-edges).
-	s.AddNodeContext(conformanceContext, mkNode("AliveType", "AliveType", "b.go", basetypes.KindType))
-	s.AddNodeContext(conformanceContext, mkNode("DeadType", "DeadType", "b.go", basetypes.KindType))
-	// Methods: AliveMethod (called), DeadMethod (no in-edges).
-	s.AddNodeContext(conformanceContext, mkNode("AliveMethod", "AliveMethod", "c.go", basetypes.KindMethod))
-	s.AddNodeContext(conformanceContext, mkNode("DeadMethod", "DeadMethod", "c.go", basetypes.KindMethod))
-	// Edges that exercise the per-kind allowlist.
-	e1 := mkEdge("Caller", "AliveFunc", basetypes.EdgeCalls)
-	e1.Line = 1
-	e2 := mkEdge("Caller", "ReadOnlyFunc", basetypes.EdgeReads)
-	e2.Line = 2
-	e3 := mkEdge("Caller", "AliveMethod", basetypes.EdgeCalls)
-	e3.Line = 3
-	e4 := mkEdge("Caller", "AliveType", basetypes.EdgeReferences)
-	e4.Line = 4
-	s.AddEdgeContext(conformanceContext, e1)
-	s.AddEdgeContext(conformanceContext, e2)
-	s.AddEdgeContext(conformanceContext, e3)
-	s.AddEdgeContext(conformanceContext, e4)
-	// Per-kind allowlist mirrors other.incomingUsageKinds for the
-	// three kinds under test. Functions are alive on Calls/References;
-	// methods on Calls/Implements; types on References/Instantiates.
-	allowedKinds := []basetypes.NodeKind{
-		basetypes.KindFunction,
-		basetypes.KindMethod,
-		basetypes.KindType,
-	}
-	allowedInEdges := map[basetypes.NodeKind][]basetypes.EdgeKind{
-		basetypes.KindFunction: {basetypes.EdgeCalls, basetypes.EdgeReferences},
-		basetypes.KindMethod:   {basetypes.EdgeCalls, basetypes.EdgeImplements},
-		basetypes.KindType:     {basetypes.EdgeReferences, basetypes.EdgeInstantiates},
-	}
-	got, err := dc.DeadCodeCandidatesContext(conformanceContext, allowedKinds, allowedInEdges)
-	if err != nil {
-		t.Fatalf("DeadCodeCandidates: %v", err)
-	}
-	gotIDs := sortNodeIDs(got)
-	// Caller has zero in-edges of any kind, so it surfaces too �?the
-	// analyzer's per-kind allowlist would also flag it as a candidate
-	// here. The backend's job is just the candidate set; post-filters
-	// (exported / test / entry-point) run in Go.
-	want := []string{"Caller", "DeadFunc", "DeadMethod", "DeadType", "ReadOnlyFunc"}
-	if fmt.Sprint(gotIDs) != fmt.Sprint(want) {
-		t.Fatalf("DeadCodeCandidates = %v\nwant %v", gotIDs, want)
-	}
-	// Empty kind list returns nothing �?never the whole graph_store.
-	if got, err := dc.DeadCodeCandidatesContext(conformanceContext, nil, allowedInEdges); err != nil {
-		t.Fatalf("DeadCodeCandidates(nil): %v", err)
-	} else if len(got) != 0 {
-		t.Fatalf("DeadCodeCandidates(nil) = %d, want 0", len(got))
-	}
-	// Empty per-kind allowlist means "any incoming edge counts as
-	// usage" �?AliveFunc and ReadOnlyFunc (both have *some* in-edge)
-	// drop out; only DeadFunc + Caller remain among functions.
-	anyKind := map[basetypes.NodeKind][]basetypes.EdgeKind{
-		basetypes.KindFunction: nil,
-	}
-	gotAny, err := dc.DeadCodeCandidatesContext(conformanceContext, []basetypes.NodeKind{basetypes.KindFunction}, anyKind)
-	if err != nil {
-		t.Fatalf("DeadCodeCandidates(any-kind): %v", err)
-	}
-	gotAnyIDs := sortNodeIDs(gotAny)
-	wantAny := []string{"Caller", "DeadFunc"}
-	if fmt.Sprint(gotAnyIDs) != fmt.Sprint(wantAny) {
-		t.Fatalf("DeadCodeCandidates(any-kind) = %v\nwant %v", gotAnyIDs, wantAny)
-	}
 }
 
 // testIfaceImplementsScanner exercises the optional

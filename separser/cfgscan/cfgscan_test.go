@@ -117,6 +117,9 @@ paths:
 			require.Equal(t, tt.wantID, got[0].ID)
 			require.Equal(t, tt.wantType, got[0].Type)
 			require.Equal(t, tt.wantRole, got[0].Role)
+			if tt.wantType == contractmodel.ContractHTTP || tt.wantType == contractmodel.ContractOpenAPI {
+				require.Positive(t, got[0].Line)
+			}
 			for key, value := range tt.wantMeta {
 				require.Equal(t, value, got[0].Meta[key])
 			}
@@ -145,4 +148,24 @@ func TestCfgScanExtractors_NoMatch(t *testing.T) {
 			require.Empty(t, got)
 		})
 	}
+}
+
+func TestOpenAPIJSONRouteLineIsStableAndPointsToOperation(t *testing.T) {
+	source := `{
+  "openapi": "3.0.0",
+  "paths": {
+    "/z": {
+      "post": {"operationId": "create"}
+    },
+    "/a": {
+      "get": {"operationId": "list"}
+    }
+  }
+}`
+	got := (&OpenAPIExtractor{}).Extract(context.Background(), "openapi.json", []byte(source), memstore.New())
+	require.Len(t, got, 2)
+	require.Equal(t, "http::get::/a", got[0].ID)
+	require.Equal(t, 8, got[0].Line)
+	require.Equal(t, "http::post::/z", got[1].ID)
+	require.Equal(t, 5, got[1].Line)
 }

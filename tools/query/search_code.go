@@ -1,13 +1,15 @@
 package query
+
 import (
 	"context"
 	"fmt"
-	"strings"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 // SearchCode performs graph-aware hybrid code search.
 func (s *Service) SearchCode(ctx context.Context, req toolscontract.SearchCodeRequest) ([]toolscontract.CodeSearchHit, error) {
 	return s.searchCode(ctx, req, false)
@@ -33,6 +35,7 @@ func (s *Service) searchCode(ctx context.Context, req toolscontract.SearchCodeRe
 	}
 	return result, nil
 }
+
 // GrepCode performs bounded raw text search within the configured repository root.
 func (s *Service) GrepCode(ctx context.Context, req toolscontract.GrepCodeRequest) (toolscontract.GrepCodeResult, error) {
 	if s.grepSearcher == nil {
@@ -51,6 +54,7 @@ func (s *Service) GrepCode(ctx context.Context, req toolscontract.GrepCodeReques
 	}
 	return out, nil
 }
+
 // ReadFile reads a bounded source file through the configured file service.
 func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileRequest) (toolscontract.ReadFileResult, error) {
 	if s.fileService == nil {
@@ -58,6 +62,7 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 	}
 	return s.fileService.ReadFile(ctx, req)
 }
+
 // CodeSnippet reads a source range with surrounding context.
 func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippetRequest) (toolscontract.CodeSnippetResult, error) {
 	if s.fileService == nil {
@@ -65,6 +70,7 @@ func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippet
 	}
 	return s.fileService.CodeSnippet(ctx, req)
 }
+
 // ListFiles lists bounded repository entries.
 func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequest) (toolscontract.ListFilesResult, error) {
 	if s.fileService == nil {
@@ -72,6 +78,7 @@ func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequ
 	}
 	return s.fileService.ListFiles(ctx, req)
 }
+
 // GlobFiles lists bounded repository entries matching a glob pattern.
 func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequest) (toolscontract.GlobFilesResult, error) {
 	if s.fileService == nil {
@@ -79,6 +86,7 @@ func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequ
 	}
 	return s.fileService.GlobFiles(ctx, req)
 }
+
 // GraphQuery executes one bounded symbol, call, or data-flow query.
 func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRequest) (toolscontract.GraphQueryResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -99,13 +107,13 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		return toolscontract.GraphQueryResult{QueryType: "find_callers", Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges}, nil
+		return graphQueryCallResult("find_callers", result), nil
 	case "find_callees":
 		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		return toolscontract.GraphQueryResult{QueryType: "find_callees", Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges}, nil
+		return graphQueryCallResult("find_callees", result), nil
 	case "find_taint_paths":
 		if strings.TrimSpace(req.Target) == "" {
 			return toolscontract.GraphQueryResult{}, toolscontract.ErrEmptyQuery
@@ -134,8 +142,20 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 			}
 			paths = append(paths, graphPath)
 		}
-		return toolscontract.GraphQueryResult{QueryType: "find_taint_paths", Paths: paths}, nil
+		return toolscontract.GraphQueryResult{
+			QueryType: "find_taint_paths", Paths: paths,
+			ScannedNodes: flow.ScannedNodes, ScannedEdges: flow.ScannedEdges,
+			Truncated: flow.Truncated, TruncationReason: flow.TruncationReason,
+		}, nil
 	default:
 		return toolscontract.GraphQueryResult{}, fmt.Errorf("unknown graph query type: %s", req.QueryType)
+	}
+}
+
+func graphQueryCallResult(queryType string, result toolscontract.CallQueryResult) toolscontract.GraphQueryResult {
+	return toolscontract.GraphQueryResult{
+		QueryType: queryType, Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges,
+		ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
+		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}
 }

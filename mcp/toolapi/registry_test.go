@@ -20,7 +20,6 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 	want := []string{
 		"code_snippet",
 		"codeindex_status",
-		"dead_code_candidates",
 		"dependency_impact",
 		"explain_node_edges",
 		"file_glob",
@@ -62,7 +61,7 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	wantProperties := []string{"language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
+	wantProperties := []string{"confidence", "language", "limit", "max_depth", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
 	gotProperties := make([]string, 0, len(properties))
 	for name := range properties {
 		gotProperties = append(gotProperties, name)
@@ -101,7 +100,7 @@ func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"edge_kinds", "include_evidence_edges", "language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
+	want := []string{"confidence", "edge_kinds", "include_dynamic_candidates", "include_evidence_edges", "language", "limit", "max_candidate_branches", "max_depth", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)
@@ -253,7 +252,6 @@ func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 	}{
 		{name: "entrypoints", tool: "find_entrypoints", payload: json.RawMessage(`{}`)},
 		{name: "dataflow paths", tool: "find_dataflow_paths", payload: json.RawMessage(`{"source_ids":["a"],"target_ids":["b"]}`)},
-		{name: "dead code", tool: "dead_code_candidates", payload: json.RawMessage(`{}`)},
 		{name: "hotspots", tool: "risk_hotspots", payload: json.RawMessage(`{}`)},
 		{name: "impact", tool: "dependency_impact", payload: json.RawMessage(`{"target":"main.go::Handle"}`)},
 		{name: "edge explanation", tool: "explain_node_edges", payload: json.RawMessage(`{"id":"main.go::Handle"}`)},
@@ -266,6 +264,39 @@ func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 		})
 	}
 }
+
+func TestRegistryEntrypointsExposeRouteContractForClosureHandler(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	route := testNode("routes::GET /", basetypes.KindContract, "GET /", "routes.go", 1)
+	route.Meta = map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP, basetypes.MetaRole: string(basetypes.ContractRoleProvider)}
+	closure := testNode("routes::lambda", basetypes.KindClosure, "lambda", "routes.go", 2)
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{route, closure}, []*basetypes.Edge{
+		testEdge(closure.ID, route.ID, basetypes.EdgeProvides, 2),
+	}); err != nil {
+		t.Fatalf("AddBatchContext: %v", err)
+	}
+	service, err := mcp.NewService(graph)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	registry, err := NewRegistry(ctx, service)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	value, err := registry.Call("find_entrypoints", json.RawMessage(`{"include_modules":true}`))
+	if err != nil {
+		t.Fatalf("Call(find_entrypoints): %v", err)
+	}
+	result, ok := value.(toolscontract.FindEntrypointsResult)
+	if !ok {
+		t.Fatalf("result type = %T, want FindEntrypointsResult", value)
+	}
+	if len(result.Findings) != 1 || result.Findings[0].Node.ID != route.ID || result.Findings[0].Category != toolscontract.EntrypointCategoryRoute || result.Findings[0].Evidence[0].SourceNode != closure.ID {
+		t.Fatalf("entrypoints = %+v, want route Contract root with closure evidence", result.Findings)
+	}
+}
+
 func TestRegistryCallDispatchesStatusWithEmptyPayload(t *testing.T) {
 	reg := newTestRegistry(t)
 	result, err := reg.Call("codeindex_status", nil)

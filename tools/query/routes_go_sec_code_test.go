@@ -58,4 +58,14 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 		}
 		t.Fatalf("routes=%d gaps=%d, want 23 fully bound routes", len(result.Routes), len(result.Gaps))
 	}
+	for _, route := range result.Routes {
+		if route.Route.StartLine <= 0 {
+			t.Errorf("route %q has no registration line: %#v", route.Path, route.Route)
+		}
+		for _, handler := range route.Handlers {
+			if handler.StartLine <= 0 {
+				t.Errorf("route %q handler %q has no line: %#v", route.Path, handler.Name, handler)
+			}
+		}
+	}
 }

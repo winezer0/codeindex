@@ -256,7 +256,6 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		combined.NodeCount += r.NodeCount
 		combined.EdgeCount += r.EdgeCount
 		combined.FileCount += r.FileCount
-		combined.EntryPointCount += r.EntryPointCount
 		combined.DurationMs += r.DurationMs
 	}
 	combined.DurationMs = result.DurationMs

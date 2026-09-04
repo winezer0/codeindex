@@ -148,11 +148,10 @@ func (r *Registry) registerPerformanceReport() {
 }
 func executionPath(toolName string, capabilities map[string]bool) string {
 	capabilityByTool := map[string]string{
-		"search_symbols":       toolscontract.CapabilitySymbolSearch,
-		"search_code":          toolscontract.CapabilitySymbolSearch,
-		"get_file_summary":     toolscontract.CapabilityFileSubgraph,
-		"dead_code_candidates": toolscontract.CapabilityDeadCodeCandidates,
-		"risk_hotspots":        toolscontract.CapabilityNodeFanCounts,
+		"search_symbols":   toolscontract.CapabilitySymbolSearch,
+		"search_code":      toolscontract.CapabilitySymbolSearch,
+		"get_file_summary": toolscontract.CapabilityFileSubgraph,
+		"risk_hotspots":    toolscontract.CapabilityNodeFanCounts,
 	}
 	capability := capabilityByTool[toolName]
 	if capability == "" {
@@ -268,10 +267,12 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		Name:        "graph_query",
 		Description: "Query the code graph for symbols, call relationships, and bounded data-flow paths.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"query_type": stringSchema("resolve_node, find_callers, find_callees, or find_taint_paths."),
-			"symbol":     stringSchema("Symbol name or qualified name."),
-			"target":     stringSchema("Target symbol for data-flow paths."),
-			"depth":      integerSchema("Maximum traversal depth."),
+			"query_type":                 stringSchema("resolve_node, find_callers, find_callees, or find_taint_paths."),
+			"symbol":                     stringSchema("Symbol name or qualified name."),
+			"target":                     stringSchema("Target symbol for data-flow paths."),
+			"depth":                      integerSchema("Maximum traversal depth."),
+			"confidence":                 confidenceSchema(),
+			"include_dynamic_candidates": booleanSchema("Include query-time dynamic candidate branches."),
 		}), []string{"query_type", "symbol"}),
 		Handler: wrapContext(service.GraphQuery),
 	})
@@ -292,6 +293,7 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
 			"entry": stringSchema("Entry symbol query."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
 			"max_depth": integerSchema("Maximum call traversal depth."), "limit": integerSchema("Maximum sinks."), "scan_budget": integerSchema("Maximum graph edges scanned."),
+			"confidence": confidenceSchema(),
 		}), []string{"entry", "sink_patterns"}),
 		Handler: wrapContext(service.FindReachableSinks),
 	})
@@ -301,7 +303,7 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
 			"source_patterns": stringArraySchema("Source names, IDs, qualified names, or glob patterns."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
 			"repo_prefix": stringSchema("Optional repository prefix filter."), "language": stringSchema("Optional language filter."),
-			"max_depth": integerSchema("Maximum data-flow traversal depth."), "limit": integerSchema("Maximum candidate pairs."), "candidate_limit": integerSchema("Maximum source or sink candidates per pattern set."), "scan_budget": integerSchema("Maximum graph nodes and edges scanned."), "min_tier": stringSchema("Minimum accepted confidence tier."),
+			"max_depth": integerSchema("Maximum data-flow traversal depth."), "limit": integerSchema("Maximum candidate pairs."), "candidate_limit": integerSchema("Maximum source or sink candidates per pattern set."), "scan_budget": integerSchema("Maximum graph nodes and edges scanned."), "confidence": confidenceSchema(),
 		}), []string{"source_patterns", "sink_patterns"}),
 		Handler: wrapContext(service.FindSourceToSinkCandidates),
 	})
@@ -342,14 +344,16 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		Name:        "trace_call_path",
 		Description: "Trace bounded call paths between two symbols.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"source":                 stringSchema("Source symbol query."),
-			"target":                 stringSchema("Target symbol query."),
-			"edge_kinds":             stringArraySchema("Allowed path edge kinds."),
-			"min_tier":               stringSchema("Minimum accepted confidence tier."),
-			"include_evidence_edges": booleanSchema("Include filtered relation edges in gaps."),
-			"max_depth":              integerSchema("Maximum call graph traversal depth."),
-			"limit":                  integerSchema("Maximum number of paths."),
-			"scan_budget":            integerSchema("Maximum number of inspected adjacency edges."),
+			"source":                     stringSchema("Source symbol query."),
+			"target":                     stringSchema("Target symbol query."),
+			"edge_kinds":                 stringArraySchema("Allowed path edge kinds."),
+			"confidence":                 confidenceSchema(),
+			"include_dynamic_candidates": booleanSchema("Include query-time dynamic candidate branches."),
+			"include_evidence_edges":     booleanSchema("Include filtered relation edges in gaps."),
+			"max_depth":                  integerSchema("Maximum call graph traversal depth."),
+			"limit":                      integerSchema("Maximum number of paths."),
+			"scan_budget":                integerSchema("Maximum number of inspected adjacency edges."),
+			"max_candidate_branches":     integerSchema("Maximum dynamic candidate branches."),
 		}), []string{"source", "target"}),
 		Handler: wrapContext(service.TraceCallPath),
 	})
@@ -362,7 +366,7 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
 			"limit":       integerSchema("Maximum number of paths."),
 			"scan_budget": integerSchema("Maximum number of scanned edges."),
-			"min_tier":    stringSchema("Minimum accepted confidence tier."),
+			"confidence":  confidenceSchema(),
 		}), []string{"source_id", "sink_id"}),
 		Handler: wrapContext(service.FlowBetween),
 	})
@@ -375,30 +379,22 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
 			"limit":       integerSchema("Maximum number of paths."),
 			"scan_budget": integerSchema("Maximum number of scanned edges."),
-			"min_tier":    stringSchema("Minimum accepted confidence tier."),
+			"confidence":  confidenceSchema(),
 		}), []string{"source_ids", "target_ids"}),
 		Handler: wrapContext(service.FindDataflowPaths),
 	})
 	r.register(Tool{
 		Name:        "find_entrypoints",
-		Description: "Find framework, runtime, and Go main code entry points.",
+		Description: "Find derived function, file/module, and route Contract code entry points with evidence.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"repo_prefix":   stringSchema("Optional repository prefix filter."),
-			"include_tests": map[string]any{"type": "boolean", "description": "Include test entry points."},
-			"limit":         integerSchema("Maximum number of results."),
-			"scan_budget":   integerSchema("Maximum graph nodes scanned."),
+			"repo_prefix":     stringSchema("Optional repository prefix filter."),
+			"include_tests":   map[string]any{"type": "boolean", "description": "Include test entry points."},
+			"include_modules": map[string]any{"type": "boolean", "description": "Include explicit launcher/module file entry points."},
+			"limit":           integerSchema("Maximum number of results."),
+			"offset":          integerSchema("Zero-based result offset."),
+			"scan_budget":     integerSchema("Maximum graph nodes scanned."),
 		}), nil),
 		Handler: wrapContext(service.FindEntrypoints),
-	})
-	r.register(Tool{
-		Name:        "dead_code_candidates",
-		Description: "Find functions and methods without incoming call references.",
-		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"repo_prefix":   stringSchema("Optional repository prefix filter."),
-			"include_tests": map[string]any{"type": "boolean", "description": "Include test code candidates."},
-			"limit":         integerSchema("Maximum number of results."),
-		}), nil),
-		Handler: wrapContext(service.DeadCodeCandidates),
 	})
 	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(withScopeFilter(map[string]any{
 		"file":            stringSchema("Optional repository-relative source file filter."),

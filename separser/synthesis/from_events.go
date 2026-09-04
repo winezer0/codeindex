@@ -30,15 +30,17 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 			}
 		}
 	}
+	eventLines := eventRegistrationLines(input.Edges)
 	var out []contractmodel.Contract
 	for _, n := range input.Nodes {
 		if n == nil {
 			continue
 		}
 		if n.Kind == basetypes.KindEvent && !isPubSubEvent(n) {
-			symbolID := routeSymbolID(n, providerByEvent[n.ID], registrationByEvent[n.ID], input.Nodes)
-			if c := contractFromEvent(n, symbolID, input.FilePath); c != nil {
-				if isRouteEvent(n) && len(providerByEvent[n.ID]) > 1 {
+			eventNode := supplementEventLine(n, eventLines)
+			symbolID := routeSymbolID(eventNode, providerByEvent[n.ID], registrationByEvent[n.ID], input.Nodes)
+			if c := contractFromEvent(eventNode, symbolID, input.FilePath); c != nil {
+				if isRouteEvent(eventNode) && len(providerByEvent[n.ID]) > 1 {
 					c.Meta[basetypes.MetaRouterDiagnostics] = []string{basetypes.RouterDiagnosticAmbiguousHandler}
 					c.Meta[basetypes.MetaRouterCandidateIDs] = providerByEvent[n.ID]
 				}
@@ -64,6 +66,54 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 		}
 	}
 	return out
+}
+
+// eventRegistrationLines indexes positive registration locations by event node ID.
+func eventRegistrationLines(edges []*basetypes.Edge) map[string]int {
+	lines := make(map[string]int)
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeDefines, basetypes.EdgeEmits, basetypes.EdgeProvides} {
+		for _, edge := range edges {
+			if edge == nil || edge.To == "" || edge.Line <= 0 || edge.Kind != kind {
+				continue
+			}
+			if _, exists := lines[edge.To]; !exists {
+				lines[edge.To] = edge.Line
+			}
+		}
+	}
+	return lines
+}
+
+// supplementEventLine recovers a missing route or WebSocket location from metadata or registration edges.
+func supplementEventLine(node *basetypes.Node, eventLines map[string]int) *basetypes.Node {
+	if (!isRouteEvent(node) && !isWebSocketEvent(node)) || node.StartLine > 0 {
+		return node
+	}
+	line := 0
+	if node.Meta != nil {
+		switch value := node.Meta[basetypes.MetaLine].(type) {
+		case int:
+			line = value
+		case int32:
+			line = int(value)
+		case int64:
+			line = int(value)
+		case float64:
+			line = int(value)
+		}
+	}
+	if line <= 0 {
+		line = eventLines[node.ID]
+	}
+	if line <= 0 {
+		return node
+	}
+	copy := *node
+	copy.StartLine = line
+	if copy.EndLine <= 0 {
+		copy.EndLine = line
+	}
+	return &copy
 }
 
 // routeSymbolID selects a confirmed route handler without falling back to the registration function.
@@ -112,6 +162,14 @@ func isRouteEvent(node *basetypes.Node) bool {
 	}
 	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
 	return kind == basetypes.EventKindRoute
+}
+
+func isWebSocketEvent(node *basetypes.Node) bool {
+	if node == nil || node.Kind != basetypes.KindEvent || node.Meta == nil {
+		return false
+	}
+	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
+	return kind == basetypes.EventKindWebSocket
 }
 
 func isPubSubEvent(node *basetypes.Node) bool {

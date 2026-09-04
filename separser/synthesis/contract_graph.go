@@ -40,6 +40,7 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		QualName:    qualName,
 		FilePath:    c.FilePath,
 		StartLine:   c.Line,
+		EndLine:     c.Line,
 		TypeName:    string(c.Role),
 		Language:    c.Language,
 		RepoPrefix:  c.RepoPrefix,

@@ -1,15 +1,17 @@
 package query
+
 import (
 	"context"
-	"strings"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
+	"strings"
 )
+
 func requestScopeFilter(workspaceID, repoPrefix, projectID, scopeID, packageName, language string) toolscontract.ScopeFilter {
 	return toolscontract.ScopeFilter{
 		WorkspaceID: workspaceID, RepoPrefix: repoPrefix,
-		ProjectID: projectID, ScopeID: scopeID, Package: packageName, Language: language,
+		ProjectID: projectID, ScopeID: scopeID, Package: strings.TrimSpace(packageName), Language: strings.ToLower(strings.TrimSpace(language)),
 	}
 }
 func nodeMatchesScopeFilter(node *basetypes.Node, filter toolscontract.ScopeFilter) bool {
@@ -21,7 +23,7 @@ func nodeMatchesScopeFilter(node *basetypes.Node, filter toolscontract.ScopeFilt
 		(filter.ProjectID == "" || node.ProjectID == filter.ProjectID) &&
 		(filter.ScopeID == "" || node.ScopeID == filter.ScopeID) &&
 		(filter.Package == "" || node.PkgName == filter.Package) &&
-		(filter.Language == "" || node.Language == filter.Language)
+		(filter.Language == "" || strings.EqualFold(node.Language, filter.Language))
 }
 func filterNodesByScope(nodes []*basetypes.Node, filter toolscontract.ScopeFilter) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))

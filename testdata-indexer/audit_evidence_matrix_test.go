@@ -1,19 +1,20 @@
 package testdata_indexer_test
+
 import (
 	"context"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
-	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/separser/entrypoints"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/tsmgr"
 )
+
 type auditLanguageFixture struct {
 	language string
 	fileName string
@@ -32,6 +33,7 @@ type auditEvidence struct {
 	CrossCallBinding   bool
 	WrongReturnTarget  bool
 }
+
 // TestSupportedLanguageAuditEvidenceMatrix 固化生产索引器对已支持语言输出的审计证据能力。
 func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 	if testing.Short() {
@@ -100,7 +102,7 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 			result.Symbols = true
 		}
 		names[node.ID] = canonicalAuditName(node.Name)
-		if len(entrypoints.EntryPointKinds(node)) > 0 || node.Name == "main" || node.Name == "Main" {
+		if node.Name == "main" || node.Name == "Main" {
 			result.Entrypoint = true
 		}
 	}

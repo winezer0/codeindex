@@ -274,13 +274,11 @@ func capabilities(ctx context.Context, store graph_store.ContextReader) (map[str
 		}
 	}
 	_, bundleSearcher := store.(graph_store.ContextSymbolBundleSearcher)
-	_, hasDeadCode := store.(graph_store.ContextDeadCodeCandidator)
 	_, hasFileSubgraph := store.(graph_store.ContextFileSubGraphReader)
 	_, hasNodeFan := store.(graph_store.ContextNodeFanAggregator)
 	return map[string]bool{
 		toolscontract.CapabilitySymbolSearch:       symbolSearcher,
 		toolscontract.CapabilitySymbolBundleSearch: bundleSearcher,
-		toolscontract.CapabilityDeadCodeCandidates: hasDeadCode,
 		toolscontract.CapabilityFileSubgraph:       hasFileSubgraph,
 		toolscontract.CapabilityNodeFanCounts:      hasNodeFan,
 		toolscontract.CapabilityDataflowEngine:     true,

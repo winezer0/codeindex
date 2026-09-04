@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
@@ -32,7 +31,7 @@ func TestHandleInitializeToolsListAndPing(t *testing.T) {
 		raw    string
 		assert func(*testing.T, testResponse)
 	}{
-		{name: "initialize", raw: `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, assert: assertInitialize},
+		{name: "initialize", raw: `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`, assert: assertInitialize},
 		{name: "tools list", raw: `{"jsonrpc":"2.0","id":"tools","method":"tools/list"}`, assert: assertToolsList},
 		{name: "ping", raw: `{"jsonrpc":"2.0","id":3,"method":"ping"}`, assert: assertEmptyObject},
 	}
@@ -232,7 +231,7 @@ func TestServeStdioProcessesContentLengthFramedMessages(t *testing.T) {
 	}
 	var input bytes.Buffer
 	for _, msg := range messages {
-		fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(msg), msg)
+		input.WriteString(msg + "\n")
 	}
 	var out bytes.Buffer
 	err := server.ServeStdio(context.Background(), &input, &out)
@@ -254,7 +253,7 @@ func TestServeStdioHandlesBatchRequest(t *testing.T) {
 	server := newTestServer(t)
 	batch := `[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":2,"method":"ping"}]`
 	var input bytes.Buffer
-	fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(batch), batch)
+	input.WriteString(batch + "\n")
 	var out bytes.Buffer
 	err := server.ServeStdio(context.Background(), &input, &out)
 	if err != nil {
@@ -273,7 +272,7 @@ func TestServeStdioHandlesBatchRequest(t *testing.T) {
 	}
 }
 
-// parseFrames extracts JSON bodies from Content-Length framed output.
+// parseFrames extracts JSON bodies from newline-delimited output.
 func parseFrames(t *testing.T, data []byte) [][]byte {
 	t.Helper()
 	var frames [][]byte
@@ -328,7 +327,7 @@ func assertToolsList(t *testing.T, resp testResponse) {
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
-		"code_snippet", "codeindex_status", "dead_code_candidates", "dependency_impact",
+		"code_snippet", "codeindex_status", "dependency_impact",
 		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "find_reachable_sinks", "find_source_to_sink_candidates", "flow_between",
 		"get_audit_context", "get_file_summary", "get_symbol_context", "graph_query",
 		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols", "trace_call_path",

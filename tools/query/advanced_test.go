@@ -143,12 +143,44 @@ func TestEntrypointReachabilityReportsExhaustedBudget(t *testing.T) {
 	if err := g.AddBatchContext(context.Background(), nodes, edges); err != nil {
 		t.Fatalf("AddBatchContext: %v", err)
 	}
-	reachable, truncated, scannedEdges, err := entrypointReachability(context.Background(), g, nodes, toolscontract.ScopeFilter{}, 1)
+	svc, err := NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	reachable, truncated, scannedEdges, err := svc.entrypointReachability(context.Background(), nodes, toolscontract.ScopeFilter{}, 1)
 	if err != nil {
 		t.Fatalf("entrypointReachability: %v", err)
 	}
 	if !truncated || scannedEdges != 1 || !reachable["a.go::A"] || reachable["b.go::B"] {
 		t.Fatalf("reachable = %v, scanned_edges = %d, truncated = %v; want only first hop and truncation", reachable, scannedEdges, truncated)
+	}
+}
+
+func TestRiskHotspotsUsesRouteContractForClosureHandlers(t *testing.T) {
+	store := graph_memory.New()
+	route := node("routes.cs::GET /", basetypes.KindContract, "GET /", "routes.cs", 1)
+	route.Meta = map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP, basetypes.MetaRole: string(basetypes.ContractRoleProvider)}
+	closure := node("routes.cs::lambda", basetypes.KindClosure, "lambda", "routes.cs", 2)
+	worker := node("routes.cs::Worker", basetypes.KindFunction, "Worker", "routes.cs", 5)
+	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{route, closure, worker}, []*basetypes.Edge{
+		edge(closure.ID, route.ID, basetypes.EdgeProvides, 1),
+		edge(closure.ID, worker.ID, basetypes.EdgeCalls, 3),
+	}); err != nil {
+		t.Fatalf("AddBatchContext: %v", err)
+	}
+	service, err := NewService(store)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	result, err := service.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{PageSize: 100})
+	if err != nil {
+		t.Fatalf("RiskHotspots: %v", err)
+	}
+	if len(result.Hotspots) != 1 || result.Hotspots[0].Node.ID != worker.ID {
+		t.Fatalf("hotspots = %+v, want only worker %q", result.Hotspots, worker.ID)
+	}
+	if !result.Hotspots[0].EntrypointReachable {
+		t.Fatalf("worker hotspot = %+v, want reachable through route contract and closure", result.Hotspots[0])
 	}
 }
 

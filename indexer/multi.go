@@ -161,7 +161,6 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		res.TotalNodes += r.result.NodeCount
 		res.TotalEdges += r.result.EdgeCount
 		res.TotalFiles += r.result.FileCount
-		res.TotalEntryPoints += r.result.EntryPointCount
 	}
 	for _, repo := range indexed {
 		if err := ctx.Err(); err != nil {
@@ -412,7 +411,6 @@ type MultiIndexResult struct {
 	TotalNodes                  int
 	TotalEdges                  int
 	TotalFiles                  int
-	TotalEntryPoints            int
 	CrossRepoResolved           int
 	CrossRepoContracts          int
 	DurationMs                  int64
@@ -437,7 +435,6 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.NodeCount += repoResult.NodeCount
 		combined.EdgeCount += repoResult.EdgeCount
 		combined.FileCount += repoResult.FileCount
-		combined.EntryPointCount += repoResult.EntryPointCount
 		combined.FailedFiles = append(combined.FailedFiles, repoResult.FailedFiles...)
 		combined.QuarantinedFiles += repoResult.QuarantinedFiles
 		combined.SkippedFiles += repoResult.SkippedFiles

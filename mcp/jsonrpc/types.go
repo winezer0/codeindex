@@ -1,6 +1,8 @@
 // Package jsonrpc adapts codeindex MCP tools to JSON-RPC messages.
 package jsonrpc
+
 import "encoding/json"
+
 const protocolVersion = "2025-03-26"
 const (
 	codeParseError     = -32700
@@ -9,6 +11,7 @@ const (
 	codeInvalidParams  = -32602
 	codeInternalError  = -32603
 )
+
 type request struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
@@ -31,6 +34,9 @@ type initializeResult struct {
 	Capabilities    map[string]any `json:"capabilities"`
 	ServerInfo      serverInfo     `json:"serverInfo"`
 	Instructions    string         `json:"instructions,omitempty"`
+}
+type initializeParams struct {
+	ProtocolVersion string `json:"protocolVersion"`
 }
 type serverInfo struct {
 	Name    string `json:"name"`

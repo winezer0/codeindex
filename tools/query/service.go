@@ -1,36 +1,43 @@
 package query
+
 import (
 	"context"
-	"sort"
-	"sync"
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
+	"github.com/winezer0/codeindex/tools/entrypoint"
 	fileops "github.com/winezer0/codeindex/tools/file"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
 	"github.com/winezer0/parser/basetypes"
+	"sort"
+	"sync"
 )
+
 var ()
+
 const (
 	defaultLimit    = 20
 	defaultMaxEdges = 80
 	defaultMaxDepth = 6
 )
+
 // Service 提供基于数据库图产物的查询核心实现。
 type Service struct {
-	store         graph_store.ContextReader
-	flow          *dataflow.Engine
-	codeSearcher  *searchcode.Searcher
-	grepSearcher  *grepcode.Searcher
-	fileService   *fileops.Service
-	callPathMu    sync.Mutex
-	queryEngine   *graphquery.QueryEngine
-	queryRevision analysiscontract.Revision
-	queryReady    bool
+	store              graph_store.ContextReader
+	entrypointResolver *entrypoint.Resolver
+	flow               *dataflow.Engine
+	codeSearcher       *searchcode.Searcher
+	grepSearcher       *grepcode.Searcher
+	fileService        *fileops.Service
+	callPathMu         sync.Mutex
+	queryEngine        *graphquery.QueryEngine
+	queryRevision      analysiscontract.Revision
+	queryReady         bool
 }
+
 // NewService creates the protocol-neutral query service.
 //
 // 入参：
@@ -42,6 +49,7 @@ type Service struct {
 func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")
 }
+
 // NewServiceWithRoot creates a query service with an optional raw-search root.
 func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service, error) {
 	if store == nil {
@@ -64,11 +72,12 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		}
 	}
 	return &Service{
-		store:        store,
-		flow:         dataflow.New(store),
-		codeSearcher: codeSearcher,
-		grepSearcher: grepSearcher,
-		fileService:  fileService,
+		store:              store,
+		entrypointResolver: entrypoint.NewResolver(store),
+		flow:               dataflow.New(store),
+		codeSearcher:       codeSearcher,
+		grepSearcher:       grepSearcher,
+		fileService:        fileService,
 	}, nil
 }
 func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTracer, error) {

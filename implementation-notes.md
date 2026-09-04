@@ -278,9 +278,8 @@
 
 ## 2026-07-20 entry point audit edges
 
-- Entry point detection now writes both node metadata and graph topology. Nodes keep `Meta["entry_points"]` as the multi-identity list, while each detected identity also creates a `framework_entry` edge.
-- Added `basetypes.EdgeFrameworkEntry` and `basetypes.ViaFrameworkEntry`. `Via` records the stable generation channel (`framework.entry`); the specific entry identity remains in edge/node `Meta["entry_points"]`.
-- Each file gets a synthetic `KindEvent` runtime node per entry identity. The edge direction is runtime node -> entry node, so audit queries can find entry points from incoming edges and structural dead-code checks can treat them as reachable when `framework_entry` is allowed.
+- Code entry points are derived at query time from persisted parser facts: `Provides` relations, `Annotated` relations, language entry functions, and framework path conventions. Indexing does not write entry-point metadata or synthetic runtime edges.
+- Each file gets a synthetic `KindEvent` runtime node per entry identity. The edge direction is runtime node -> entry node, so audit queries can find entry points from incoming edges.
 
 ## 2026-07-20 context and resolver split
 
@@ -485,9 +484,7 @@
 
 - `graph_store.ContextReadPort` now includes repository-prefix and node-kind reads required by query consumers. `tools/query.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
 - `SymbolSearcher` and `VectorSearcher` now contain query operations only. Their mutation/build operations moved to `SymbolIndexWriter` and `VectorIndexWriter`, so future MCP query tools cannot acquire index-write authority merely by supporting search.
-- Added `find_entrypoints`: it reads existing `framework_entry` graph evidence and entry-point metadata, with a constrained Go `main` fallback. It does not rescan source files, preserving the database graph as the MCP query source of truth.
-- Added `dead_code_candidates`: it prefers `DeadCodeCandidator` for backend-side structural filtering and falls back to scanning function/method call in-edges. Framework/main entry points and test code are excluded by default; findings are structural candidates, not deletion recommendations.
-
+- `find_entrypoints` is the canonical query source for code-entry discovery. It does not rescan source files and exposes evidence from persisted graph relations and deterministic node/path rules.
 - Removed `find_similar_code`, `semantic_search_code`, and `vector_index_build` from the MCP roadmap. Existing vector storage interfaces remain as non-roadmap backend capabilities and are not exposed through MCP planning.
 
 ## 2026-07-26 MCP audit analysis tools
@@ -615,7 +612,7 @@
 - Instrumented the transport-neutral `toolapi.Registry`, so HTTP and JSON-RPC calls share one timing and aggregation path.
 - Added `query_performance_report` with per-tool call/error counts, backend category, execution path, cumulative scan counts, truncation counts, and nearest-rank P50/P95 duration in microseconds.
 - Each tool retains only its latest 256 numeric invocation samples. The registry never stores payloads, node IDs, symbol names, source text, or returned graph evidence.
-- Execution paths are reported as `fast_path`, `fallback`, or `direct` from the service's immutable backend capability snapshot. Current optimized labels cover symbol search, file subgraphs, dead-code candidates, and node-fan aggregation.
+- Execution paths are reported as `fast_path`, `fallback`, or `direct` from the service's immutable backend capability snapshot. Current optimized labels cover symbol search, file subgraphs, and node-fan aggregation.
 - The performance-report tool does not record its own calls. Reading telemetry therefore does not mutate the reported window.
 - Added stable backend categories for SQLite, memory, and generic readers, plus file-subgraph and node-fan capability flags to status metadata.
 
@@ -1575,3 +1572,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Multi-language indexer fixtures assert the exact namespace marker instead of accepting multiple internal markers.
 - Low-value rules match `(language, SystemLayer, real package, symbol)` directly. No pseudo-package fallback or builtin-to-stdlib conversion is retained.
 - `Filter.MatchCall` is now the single filtering entry point; unresolved builtin-resolution paths provide a `CallHint` instead of using a second filtering API.
+## 2026-09-04 Route Contract roots and closure traversal
+
+- Route `Provides` facts now expose the route Contract as the canonical external entrypoint root. The handler remains evidence (`source_node`) and is reached by reverse `Provides` traversal; closures are intermediate call-graph nodes only.
+- Hotspot candidates remain limited to functions and methods. Entrypoint reachability scans closures separately and counts both route `Provides` dispatch edges and `Calls` edges in `scanned_edges`.
+- Entrypoint evidence ordering includes source node and edge kind so memory and SQLite query results are deterministic. Route classification reuses `graphquery.IsRouteNode` rather than maintaining a second protocol/role predicate.
+
+## 2026-09-04 Three entrypoint categories
+
+- Entrypoint results now expose an explicit `category`: `function`, `module`, or `route`. This keeps language/runtime function roots, executable file/module roots, and externally dispatched route Contract roots distinguishable without inferring category from display labels.
+- Function `main` detection uses the language rule matrix plus known arity and static-modifier facts. C/C++, Go, Rust, Java, Kotlin, and C# are supported; JavaScript/TypeScript, Python, and PHP do not treat an arbitrary `main` function as a language-level entrypoint.
+- Python, PHP, and Node launcher filenames remain file/module evidence. C# `Program.cs` is not classified as a module by filename alone because that would duplicate a normal `Main` method; top-level-statement detection requires a parser fact in a later change.

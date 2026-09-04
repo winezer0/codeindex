@@ -609,7 +609,7 @@ func testEdges() []*basetypes.Edge {
 	}
 }
 func node(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
-	return &basetypes.Node{
+	n := &basetypes.Node{
 		ID:        id,
 		Kind:      kind,
 		Name:      name,
@@ -618,6 +618,12 @@ func node(id string, kind basetypes.NodeKind, name, file string, line int) *base
 		EndLine:   line,
 		Language:  "go",
 	}
+	if kind == basetypes.KindFunction && name == "main" {
+		n.PkgName = "main"
+		n.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(0))
+		n.Meta = map[string]any{basetypes.MetaSignature: "func main()"}
+	}
+	return n
 }
 func edge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
 	return &basetypes.Edge{

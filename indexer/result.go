@@ -168,8 +168,6 @@ type IndexResult struct {
 	EdgeCount int `json:"edge_count"`
 	// FileCount is the total number of language files detected by this index run (including skipped files).
 	FileCount int `json:"file_count"`
-	// EntryPointCount is the number of framework entry points marked by this index run.
-	EntryPointCount int `json:"entry_point_count,omitempty"`
 	// StaleFileCount is the number of files actually re-indexed in an incremental index; 0 for full indexes.
 	StaleFileCount int `json:"stale_file_count,omitempty"`
 	// FailedFiles records the list of file paths whose parsing failed even after retries.

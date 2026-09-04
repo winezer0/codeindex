@@ -37,6 +37,27 @@ package main`),
 	require.Equal(t, basetypes.LanguageGo, got[0].Language)
 	require.Equal(t, "handler", got[0].SymbolID)
 	require.Equal(t, "http::GET::/users", got[0].ID)
+	require.Equal(t, 3, got[0].Line)
+}
+
+func TestFromParserEvents_SupplementsMissingRouteLineFromRegistrationEdge(t *testing.T) {
+	event := &basetypes.Node{
+		ID: "event-route", Kind: basetypes.KindEvent, Name: "GET /users", FilePath: "app.go",
+		Meta: map[string]any{
+			basetypes.MetaEventKind:  basetypes.EventKindRoute,
+			basetypes.MetaPath:       "/users",
+			basetypes.MetaHTTPMethod: "GET",
+		},
+	}
+	contracts := fromParserEvents(Input{
+		FilePath: "app.go",
+		Nodes:    []*basetypes.Node{event},
+		Edges: []*basetypes.Edge{{
+			From: "register", To: event.ID, Kind: basetypes.EdgeDefines, Line: 7,
+		}},
+	})
+	require.Len(t, contracts, 1)
+	require.Equal(t, 7, contracts[0].Line)
 }
 
 func TestFromParserEvents_TopicRolesComeFromFactEdges(t *testing.T) {
@@ -224,6 +245,15 @@ func TestMergeContracts_PrefersResolvedRouteHandler(t *testing.T) {
 	require.Len(t, contracts, 1)
 	require.Equal(t, "get-users", contracts[0].SymbolID)
 	require.Equal(t, basetypes.OriginASTResolved, contracts[0].Origin)
+}
+
+func TestMergeContracts_PreservesPositiveLineFromLaterFact(t *testing.T) {
+	contracts := mergeContracts([]contractmodel.Contract{
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, FilePath: "routes.go"},
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, FilePath: "routes.go", Line: 9},
+	})
+	require.Len(t, contracts, 1)
+	require.Equal(t, 9, contracts[0].Line)
 }
 func TestMergeContracts_PrefersParserResolvedRouteOverFallbackCandidate(t *testing.T) {
 	contracts := mergeContracts([]contractmodel.Contract{

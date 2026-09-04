@@ -1,29 +1,33 @@
 package jsonrpc
+
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"strconv"
-	"strings"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
+	"io"
 )
+
 var (
 	// ErrNilRegistry 表示 JSON-RPC server 缺少工具注册表。
 	ErrNilRegistry = errors.New("nil tool registry")
 	// ErrWriteResponse 表示响应写入失败。
 	ErrWriteResponse = errors.New("write response")
 )
+
 // Server 处理 MCP JSON-RPC 请求并调用工具注册表。
 type Server struct {
 	registry   *toolapi.Registry
 	serverInfo serverInfo
 }
+
 // Option 配置 JSON-RPC server 行为。
 type Option func(*Server)
+
 // WithServerInfo 设置 MCP serverInfo 元数据。
 //
 // 入参：
@@ -42,6 +46,7 @@ func WithServerInfo(name, version string) Option {
 		}
 	}
 }
+
 // NewServer 创建 MCP JSON-RPC server。
 //
 // 入参：
@@ -67,7 +72,8 @@ func NewServer(registry *toolapi.Registry, opts ...Option) (*Server, error) {
 	}
 	return server, nil
 }
-// ServeStdio 从输入读取 Content-Length 帧格式的 JSON-RPC 消息并向输出写回响应。
+
+// ServeStdio reads newline-delimited JSON-RPC messages and writes responses.
 //
 // 入参：
 //   - ctx：退出控制上下文。
@@ -101,6 +107,7 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 		}
 	}
 }
+
 // handleMessage processes a raw JSON message which may be a single request or a batch array.
 func (s *Server) handleMessage(raw []byte) []byte {
 	return s.handleMessageContext(context.Background(), raw)
@@ -120,6 +127,7 @@ func (s *Server) handleMessageContext(ctx context.Context, raw []byte) []byte {
 	}
 	return resp
 }
+
 // handleBatch processes a JSON-RPC batch request array.
 func (s *Server) handleBatch(raw []byte) []byte {
 	return s.handleBatchContext(context.Background(), raw)
@@ -150,6 +158,7 @@ func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 	}
 	return data
 }
+
 // Handle 处理单条 JSON-RPC 消息。
 //
 // 入参：
@@ -161,6 +170,7 @@ func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 func (s *Server) Handle(raw []byte) ([]byte, bool) {
 	return s.HandleContext(context.Background(), raw)
 }
+
 // HandleContext processes one JSON-RPC message with the caller's context.
 func (s *Server) HandleContext(ctx context.Context, raw []byte) ([]byte, bool) {
 	var req request
@@ -182,7 +192,7 @@ func (s *Server) handleRequest(req request) response {
 func (s *Server) handleRequestContext(ctx context.Context, req request) response {
 	switch req.Method {
 	case "initialize":
-		return responseResult(req.ID, s.initializeResult())
+		return s.handleInitialize(req)
 	case "ping":
 		return responseResult(req.ID, map[string]any{})
 	case "tools/list":
@@ -192,6 +202,16 @@ func (s *Server) handleRequestContext(ctx context.Context, req request) response
 	default:
 		return responseError(req.ID, codeMethodNotFound, "Method not found", req.Method)
 	}
+}
+func (s *Server) handleInitialize(req request) response {
+	var params initializeParams
+	if err := decodeParams(req.Params, &params); err != nil || params.ProtocolVersion == "" {
+		if err == nil {
+			err = errors.New("missing protocolVersion")
+		}
+		return responseError(req.ID, codeInvalidParams, "Invalid params", err.Error())
+	}
+	return responseResult(req.ID, s.initializeResult())
 }
 func (s *Server) handleNotification(req request) {
 	switch req.Method {
@@ -282,77 +302,50 @@ func encodeResponse(resp response) []byte {
 	}
 	return data
 }
-// writeFrame writes a JSON-RPC response using Content-Length header framing.
+
+// writeFrame writes one newline-delimited JSON-RPC response.
 func writeFrame(out io.Writer, data []byte) error {
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
-	if _, err := io.WriteString(out, header); err != nil {
+	if _, err := out.Write(data); err != nil {
 		return fmt.Errorf("%w: %v", ErrWriteResponse, err)
 	}
-	if _, err := out.Write(data); err != nil {
+	if _, err := io.WriteString(out, "\n"); err != nil {
 		return fmt.Errorf("%w: %v", ErrWriteResponse, err)
 	}
 	return nil
 }
-// frameReader reads Content-Length framed messages from an io.Reader.
+
+const maxStdioMessageBytes = 16 << 20
+
+// frameReader reads newline-delimited messages from an io.Reader.
 type frameReader struct {
-	reader io.Reader
-	buf    bytes.Buffer
+	reader *bufio.Reader
 }
+
 func newFrameReader(reader io.Reader) *frameReader {
-	return &frameReader{reader: reader}
+	return &frameReader{reader: bufio.NewReader(reader)}
 }
-// readFrame reads one Content-Length framed message.
+
+// readFrame reads one newline-delimited JSON-RPC message.
 func (f *frameReader) readFrame() ([]byte, error) {
-	contentLength, err := f.readHeaders()
-	if err != nil {
-		return nil, err
-	}
-	body := make([]byte, contentLength)
-	if _, err := io.ReadFull(f.reader, body); err != nil {
-		return nil, fmt.Errorf("read body: %w", err)
-	}
-	return body, nil
-}
-// readHeaders parses headers until empty line and returns Content-Length value.
-func (f *frameReader) readHeaders() (int, error) {
-	contentLength := -1
+	var message bytes.Buffer
 	for {
-		line, err := f.readLine()
-		if err != nil {
-			return 0, err
+		chunk, err := f.reader.ReadSlice('\n')
+		if message.Len()+len(chunk) > maxStdioMessageBytes {
+			return nil, fmt.Errorf("stdio message exceeds %d bytes", maxStdioMessageBytes)
 		}
-		if line == "" {
-			break
+		_, _ = message.Write(chunk)
+		if err == nil {
+			return bytes.TrimSpace(message.Bytes()), nil
 		}
-		if strings.HasPrefix(line, "Content-Length:") {
-			value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
-			n, parseErr := strconv.Atoi(value)
-			if parseErr != nil {
-				return 0, fmt.Errorf("invalid Content-Length %q: %w", value, parseErr)
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if errors.Is(err, io.EOF) {
+			if message.Len() == 0 {
+				return nil, io.EOF
 			}
-			contentLength = n
+			return bytes.TrimSpace(message.Bytes()), nil
 		}
-	}
-	if contentLength < 0 {
-		return 0, errors.New("missing Content-Length header")
-	}
-	return contentLength, nil
-}
-// readLine reads a single line terminated by \r\n or \n.
-func (f *frameReader) readLine() (string, error) {
-	var line bytes.Buffer
-	oneByte := make([]byte, 1)
-	for {
-		n, err := f.reader.Read(oneByte)
-		if n == 0 && err != nil {
-			if line.Len() > 0 {
-				return line.String(), nil
-			}
-			return "", err
-		}
-		if oneByte[0] == '\n' {
-			return strings.TrimRight(line.String(), "\r"), nil
-		}
-		line.WriteByte(oneByte[0])
+		return nil, fmt.Errorf("read stdio message: %w", err)
 	}
 }

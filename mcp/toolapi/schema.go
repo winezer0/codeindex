@@ -1,4 +1,5 @@
 package toolapi
+
 func objectSchema(properties map[string]any, required []string) map[string]any {
 	if properties == nil {
 		properties = map[string]any{}
@@ -11,10 +12,12 @@ func objectSchema(properties map[string]any, required []string) map[string]any {
 }
 func callQuerySchema() map[string]any {
 	return objectSchema(withScopeFilter(map[string]any{
-		"symbol":      stringSchema("Target symbol query."),
-		"depth":       integerSchema("Maximum call graph traversal depth."),
-		"limit":       integerSchema("Maximum number of results."),
-		"scan_budget": integerSchema("Maximum number of scanned edges."),
+		"symbol":                     stringSchema("Target symbol query."),
+		"depth":                      integerSchema("Maximum call graph traversal depth."),
+		"limit":                      integerSchema("Maximum number of results."),
+		"scan_budget":                integerSchema("Maximum number of scanned edges."),
+		"confidence":                 confidenceSchema(),
+		"include_dynamic_candidates": booleanSchema("Include query-time dynamic candidate branches."),
 	}), []string{"symbol"})
 }
 func withScopeFilter(properties map[string]any) map[string]any {
@@ -51,4 +54,11 @@ func stringArraySchema(description string) map[string]any {
 		"description": description,
 		"items":       map[string]any{"type": "string"},
 	}
+}
+
+func confidenceSchema() map[string]any {
+	return objectSchema(map[string]any{
+		"origins": stringArraySchema("Optional evidence origin filters."),
+		"states":  stringArraySchema("Optional resolution state filters."),
+	}, nil)
 }

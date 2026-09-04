@@ -1,8 +1,10 @@
 package synthesis
+
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
+
 type contractMergeKey struct {
 	id       string
 	typ      contractmodel.ContractType
@@ -11,6 +13,7 @@ type contractMergeKey struct {
 	line     int
 	symbolID string
 }
+
 // mergeContracts combines parser and fallback facts without collapsing independent consumers.
 func mergeContracts(contracts []contractmodel.Contract) []contractmodel.Contract {
 	merged := make([]contractmodel.Contract, 0, len(contracts))
@@ -26,6 +29,7 @@ func mergeContracts(contracts []contractmodel.Contract) []contractmodel.Contract
 	}
 	return merged
 }
+
 // contractKey keeps route providers mergeable while preserving independent consumer observations.
 func contractKey(contract contractmodel.Contract) contractMergeKey {
 	key := contractMergeKey{
@@ -40,10 +44,14 @@ func contractKey(contract contractmodel.Contract) contractMergeKey {
 	}
 	return key
 }
+
 // mergeContractFacts prefers confirmed symbols and retains metadata from both extractors.
 func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract) {
 	if dst == nil {
 		return
+	}
+	if dst.Line <= 0 && src.Line > 0 {
+		dst.Line = src.Line
 	}
 	isRouteProvider := isDispatchableRouteType(dst.Type) && dst.Role == contractmodel.RoleProvider
 	dstRank, srcRank := routeResolutionRank(*dst), routeResolutionRank(src)
@@ -83,6 +91,7 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 		dst.Origin = src.Origin
 	}
 }
+
 // routeResolutionRank orders parser-confirmed facts above unclassified fallback facts.
 func routeResolutionRank(contract contractmodel.Contract) int {
 	if contract.Meta == nil {
@@ -100,11 +109,13 @@ func routeResolutionRank(contract contractmodel.Contract) int {
 		return 1
 	}
 }
+
 // hasRouteHandlers reports whether merged route metadata contains candidates for rebinding.
 func hasRouteHandlers(meta map[string]any) bool {
 	handlers, _ := meta[basetypes.MetaRouteHandlers].([]string)
 	return len(handlers) > 0
 }
+
 // mergeRouteHandlers unions route handler candidates while preserving discovery order.
 func mergeRouteHandlers(existing, incoming any) []string {
 	seen := make(map[string]struct{})
