@@ -145,6 +145,10 @@ func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 	}
 	responses := make([]json.RawMessage, 0, len(messages))
 	for _, msg := range messages {
+		if req, ok := initializeMessage(msg); ok {
+			responses = append(responses, encodeResponse(responseError(requestErrorID(req), codeInvalidRequest, "Invalid Request", "initialize must not be part of a batch")))
+			continue
+		}
 		resp, ok := s.HandleContext(ctx, msg)
 		if ok {
 			responses = append(responses, resp)
@@ -174,12 +178,19 @@ func (s *Server) Handle(raw []byte) ([]byte, bool) {
 
 // HandleContext processes one JSON-RPC message with the caller's context.
 func (s *Server) HandleContext(ctx context.Context, raw []byte) ([]byte, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if !json.Valid(trimmed) {
+		return encodeResponse(responseError(nil, codeParseError, "Parse error", "invalid JSON")), true
+	}
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return encodeResponse(responseError(nil, codeInvalidRequest, "Invalid Request", "request must be an object")), true
+	}
 	var req request
-	if err := json.Unmarshal(raw, &req); err != nil {
-		return encodeResponse(responseError(nil, codeParseError, "Parse error", err.Error())), true
+	if err := json.Unmarshal(trimmed, &req); err != nil {
+		return encodeResponse(responseError(nil, codeInvalidRequest, "Invalid Request", err.Error())), true
 	}
 	if err := validateRequest(req); err != nil {
-		return encodeResponse(responseError(req.ID, codeInvalidRequest, "Invalid Request", err.Error())), true
+		return encodeResponse(responseError(requestErrorID(req), codeInvalidRequest, "Invalid Request", err.Error())), true
 	}
 	if len(req.ID) == 0 {
 		s.handleNotification(req)
@@ -248,15 +259,6 @@ func (s *Server) initializeResult() initializeResult {
 			"search_symbols to locate nodes, then query tools with exact node IDs. " +
 			"All bounded queries report scanned counts and truncation state.",
 	}
-}
-func validateRequest(req request) error {
-	if req.JSONRPC != "2.0" {
-		return errors.New("jsonrpc must be 2.0")
-	}
-	if req.Method == "" {
-		return errors.New("method must not be empty")
-	}
-	return nil
 }
 func decodeParams(payload json.RawMessage, out any) error {
 	if len(bytes.TrimSpace(payload)) == 0 {

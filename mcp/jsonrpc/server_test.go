@@ -203,6 +203,9 @@ func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 		wantCode int
 	}{
 		{name: "parse error", raw: `{`, wantCode: codeParseError},
+		{name: "array is invalid request", raw: `[]`, wantCode: codeInvalidRequest},
+		{name: "scalar is invalid request", raw: `"text"`, wantCode: codeInvalidRequest},
+		{name: "invalid id is invalid request", raw: `{"jsonrpc":"2.0","id":{},"method":"ping"}`, wantCode: codeInvalidRequest},
 		{name: "invalid request", raw: `{"jsonrpc":"1.0","id":1,"method":"ping"}`, wantCode: codeInvalidRequest},
 		{name: "missing method", raw: `{"jsonrpc":"2.0","id":1}`, wantCode: codeInvalidRequest},
 		{name: "missing method handler", raw: `{"jsonrpc":"2.0","id":1,"method":"resources/list"}`, wantCode: codeMethodNotFound},
@@ -221,6 +224,21 @@ func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 	}
 	if raw, ok := server.Handle([]byte(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)); ok || raw != nil {
 		t.Fatalf("notification response = %s, %v; want none", string(raw), ok)
+	}
+}
+func TestHandleBatchRejectsInitialize(t *testing.T) {
+	server := newTestServer(t)
+	raw := []byte(`[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}},{"jsonrpc":"2.0","id":2,"method":"ping"}]`)
+	responseBytes := server.handleMessage(raw)
+	if responseBytes == nil {
+		t.Fatal("batch returned no response")
+	}
+	var responses []testResponse
+	if err := json.Unmarshal(responseBytes, &responses); err != nil {
+		t.Fatalf("decode batch response: %v", err)
+	}
+	if len(responses) != 2 || responses[0].Error == nil || responses[0].Error.Code != codeInvalidRequest || responses[1].Error != nil {
+		t.Fatalf("batch responses = %+v, want rejected initialize and successful ping", responses)
 	}
 }
 func TestServeStdioProcessesNewlineDelimitedMessages(t *testing.T) {
