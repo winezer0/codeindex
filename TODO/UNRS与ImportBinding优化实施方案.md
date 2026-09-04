@@ -21,6 +21,16 @@ parser 产生 ToNode、Edge 和 ImportBindingFact
 
 项目处于开发阶段，本方案不实现旧数据迁移和旧字段兼容。完成修改后删除现有索引并全量重建。
 
+### 1.1 当前分支基线
+
+当前 `refactor/edge-emitter` 分支已经完成 parser 的 Edge 构造层收敛，后续实施必须以此为前提：
+
+1. 生产代码统一通过已有 `*NodeEmitter` 的 `Node(NodeSpec)` 和 `Edge(EdgeSpec)` 构造节点、边；
+2. `PrepareNode`、`PrepareEdge`、`MakeEdge` 和 `MakeEdgeWithMeta` 已移除，不得重新引入兼容入口；
+3. 已知的 `Meta`、`Vias`、跨文件 `SourceFile` 和其他边属性应在构造 `EdgeSpec` 时提供；
+4. UNRS 目标统一从 `ToNode` 生成 canonical ID，动态推导阶段只允许对已经构造的 Edge 做后处理；
+5. 本方案不再重复安排 Edge 构造 API 迁移，重点转向 `SourceCol`、ImportBinding 语义和跨包存储/解析一致性。
+
 ## 2. 目标
 
 1. 明确 NODE、UNRS、Edge 和 SymbolKey 的职责；
@@ -61,7 +71,7 @@ Edge 表示关系和关系发出位置：
 
 - `SourceFile`：关系发出文件；
 - `Line`：关系发出行；
-- `SourceCol`：关系发出列，需新增；
+- `SourceCol`：关系发出列；当前 parser 的 `EdgeSpec` 和 `Edge` 尚未统一提供，仍需新增；
 - `Origin`：关系来源；
 - `ResolutionState`：解析状态；
 - `ResolutionEvidence`：解析证据。
@@ -102,7 +112,7 @@ func UnresolvedSymbolKey(target ToNode) string
 | `LocalName`           | 源码中的本地绑定名或 alias                            |
 | `ImportPath`          | 完整且规范化的模块或包路径                               |
 | `ImportedName`        | 显式导入的符号，仅 named/default symbol import 使用    |
-| `DeclaredPackageName` | 模块实际声明的包名                                   |
+| `DeclaredPackageName` | 模块实际声明的包名；当前 parser fact 尚未完整提供，不能由 Indexer 直接用 `ImportedName` 代填 |
 | `BindingKind`         | package/named/default/dot/side-effect 等导入方式 |
 | `StartLine/StartCol`  | import 声明位置                                 |
 
@@ -234,24 +244,27 @@ resolver/calltarget  跨文件 UNRS 调用目标解析
 
 ### 6.1 basetypes
 
-1. 补充 `ImportBindingFact` 字段契约和校验；
-2. 固定 import metadata 常量语义；
-3. 给 Edge 增加 `SourceCol`；
-4. 将 `SourceCol` 加入 `EdgeKey`、规范化、序列化和去重；
-5. 实现 `UnresolvedSymbolKey`；
-6. 增加 UNRS 来源和位置一致性校验；
-7. 保证所有 UNRS ID 通过 `ToNode.ToNodeID()` 生成。
+1. **部分完成**：保留 `ImportBindingFact` 规范化和校验，但补充 `DeclaredPackageName`，修正字段默认值；
+2. **部分完成**：固定 import metadata 常量语义，并区分 import/re-export 元数据和普通调用元数据；
+3. **待完成**：给 `Edge` 增加 `SourceCol`；
+4. **待完成**：将 `SourceCol` 加入 `EdgeKey`、规范化、序列化和去重；
+5. **待完成**：实现 `UnresolvedSymbolKey`；
+6. **部分完成**：继续补充 UNRS 来源和位置一致性校验；
+7. **已完成基线**：所有 parser 产生的 UNRS ID 必须通过 `ToNode.ToNodeID()` 生成。
 
 ### 6.2 parser
 
+Edge 构造 API 迁移已经完成，本阶段不得重新引入 `Prepare*` 或旧构造函数。后续只处理以下语义：
+
 逐语言检查：
 
-1. `ImportBindingFact.ImportedName` 是否只表达 import 声明；
-2. 普通调用边是否写入 `MetaImportedName`；
+1. `ImportBindingFact.ImportedName` 是否只表达 import 声明，并补充 `DeclaredPackageName`；
+2. 普通调用边不得写入 `MetaImportedName`；import/re-export 边和动态推导候选中的使用必须单独分类审计；
 3. `ToNode.PkgName` 是否错误保存 alias；
 4. source-derived UNRS 是否具有准确引用位置；
 5. Edge 是否填充 `SourceFile/Line/SourceCol`；
-6. 单文件 endpoint、receiver、value reference 解析是否继续使用正确引用上下文。
+6. 单文件 endpoint、receiver、value reference 解析是否继续使用正确引用上下文；
+7. 所有边属性是否在 `EdgeSpec` 阶段提供，避免构造后补写已知信息。
 
 优先修改 Go，然后覆盖 JavaScript/TypeScript、Python、Java、C#、PHP、Ruby 和 Rust。
 
@@ -284,6 +297,35 @@ resolver/calltarget  跨文件 UNRS 调用目标解析
 6. 使用 `TargetModuleClass`、`ResolutionEvidence` 和 ImportConstraint 等显式字段；
 7. ResolverContext 增加基于严格 SymbolKey 的内存索引；
 8. SymbolKey 缓存命中后仍需验证当前 edge 的 import、scope 和 receiver 约束。
+
+### 6.6 semantic、mgsast 与其他图消费层
+
+#### semantic
+
+1. 审计 Edge clone、替换、enrich 和重索引逻辑，确保保留 `SourceCol`；
+2. 更新使用 `EdgeKey` 的比较、排序、snapshot 和去重测试；
+3. 不把 UNRS 当作已确认 Node 或普通关系的 `Edge.From`；
+4. 如不直接生产 ImportBinding，可只做消费端适配和回归验证。
+
+#### mgsast
+
+1. 完成 `SourceCol` 在 GraphEdge、SQLite、快照、遍历和 Web UI 输出中的映射；
+2. 更新图遍历、边排序、路径 key 和去重逻辑；
+3. 检查 UNRS 的识别仍基于 canonical target 语义，不依赖旧字符串拼接；
+4. 更新图提供器、SQLite 和审计流测试。
+
+#### 必须同步修改的公共变更
+
+以下变更不能只提交 parser：
+
+| 公共变更 | 同步包 |
+|---|---|
+| `Edge.SourceCol` | parser、codeindex、semantic、mgsast |
+| `EdgeKey` 增加列号 | parser、codeindex、semantic、mgsast |
+| `ImportBindingFact` 字段契约 | parser、codeindex |
+| 普通调用移除 `MetaImportedName` | parser、codeindex 及相关测试 |
+| `UnresolvedSymbolKey` | parser/basetypes、codeindex/resolver |
+| SQLite Edge schema 变化 | codeindex、mgsast |
 
 ## 7. 删除项
 
@@ -351,13 +393,13 @@ resolver/calltarget  跨文件 UNRS 调用目标解析
 
 ## 9. 实施顺序与提交拆分
 
-建议拆分为五个提交：
+parser 的 Edge 构造迁移不再作为本方案提交。建议按以下阶段提交，公共模型变更阶段需要同步修改消费端以保持可编译：
 
-1. `refactor: define import binding and call target semantics`
-2. `refactor: separate imported symbol metadata from call targets`
-3. `feat: preserve unresolved occurrence identity and edge columns`
-4. `refactor: unify import-aware call target resolution`
-5. `test: cover import bindings unresolved targets and symbol keys`
+1. `refactor: complete import binding and edge occurrence contracts`：parser/basetypes、codeindex 存储模型；
+2. `feat: preserve edge source columns`：parser、codeindex、semantic、mgsast 全链路；
+3. `refactor: separate imported symbol metadata from call targets`：parser 与 codeindex resolver/callfilter；
+4. `refactor: unify import-aware call target resolution`：codeindex resolver/calltarget；
+5. `test: cover import bindings unresolved targets and symbol keys`：四包联合测试和 fixture 清理。
 
 实施过程中持续更新相关包的 `implementation-notes.md`，记录字段语义、包职责和必要取舍。
 
