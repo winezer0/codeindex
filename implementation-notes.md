@@ -2522,3 +2522,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Python, PHP, and Node launcher filenames remain file/module evidence. C# `Program.cs` is not classified as a module by
   filename alone because that would duplicate a normal `Main` method; top-level-statement detection requires a parser
   fact in a later change.
+- 2026-09-04: Added `graph/subgraph` as the authoritative bounded context-subgraph traversal package. It owns direction, edge filtering, depth/node budgets, truncation, and optional standard query projections over `ContextQueryReader`; projection edges remain query-only and are never persisted. `graphquery.QueryEngine` now exposes its canonical outgoing/incoming edge view so subgraph traversal reuses projection rules instead of duplicating them.
+# 2026-09-04 ContextQueryReader 查询能力下沉
+
+- 在 `graph/graphquery/dataflow` 中统一数据流邻边选择及兼容关系规则。
+- 在 `graph/graphquery/fullvalueflow` 中统一完整值流候选评分、作用域过滤、预算、排序和歧义标记。
+- 在 `graph/graphquery/batchquery` 中统一批量节点和持久化边过滤。
+- 上述能力仅依赖 `graph_store.ContextQueryReader`，保持 Memory 与 SQLite 后端一致且全程只读。
+- 后续将文件节点、导入绑定、项目摘要和补充图统计分别归入 `batchquery`、`importbinding`、`projectquery` 与 `graphstats`；路径规范化、作用域推导、聚合和排序规则不再由 mgsast 持有。

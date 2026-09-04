@@ -119,6 +119,22 @@ func (e *QueryEngine) QueryContext(ctx context.Context, request QueryRequest) (Q
 	}
 	return result, nil
 }
+
+// OutgoingEdgesContext returns the canonical persisted and projected outgoing edge view.
+func (e *QueryEngine) OutgoingEdgesContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if e == nil || e.view == nil {
+		return nil, nil
+	}
+	return e.view.OutgoingContext(ctx, nodeID, policy)
+}
+
+// IncomingEdgesContext returns the canonical persisted and projected incoming edge view.
+func (e *QueryEngine) IncomingEdgesContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if e == nil || e.view == nil {
+		return nil, nil
+	}
+	return e.view.IncomingContext(ctx, nodeID, policy)
+}
 func expandedKinds(policy Policy) []basetypes.EdgeKind {
 	return ExpandedKinds(filterOptions(policy))
 }

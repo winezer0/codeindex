@@ -1,0 +1,70 @@
+// Package dataflow provides canonical data-flow edge queries over graph readers.
+package dataflow
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	codequery "github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
+)
+
+const defaultMaxEdges = 10000
+
+// OutEdges returns canonical and compatibility data-flow edges leaving nodeID.
+func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, maxEdges int) ([]*basetypes.Edge, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
+	if reader == nil {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	fullReader, ok := reader.(graph_store.ContextReader)
+	if !ok {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	service, err := codequery.NewService(fullReader)
+	if err != nil {
+		return nil, err
+	}
+	if maxEdges <= 0 {
+		maxEdges = defaultMaxEdges
+	}
+	result, err := service.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{ID: nodeID, MaxEdges: maxEdges})
+	if err != nil {
+		return nil, fmt.Errorf("query data-flow context: %w", err)
+	}
+	allowed := make(map[string]struct{}, len(result.DataFlows))
+	for _, edge := range result.DataFlows {
+		if edge.From == nodeID {
+			allowed[edgeKey(edge.From, edge.To, edge.Kind)] = struct{}{}
+		}
+	}
+	edges, err := reader.GetOutEdgesContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]*basetypes.Edge, 0, len(allowed))
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		_, canonical := allowed[edgeKey(edge.From, edge.To, edge.Kind)]
+		if canonical || compatibilityKind(edge.Kind) {
+			filtered = append(filtered, edge)
+		}
+	}
+	return filtered, nil
+}
+
+// edgeKey returns a collision-safe identity for an edge triple.
+func edgeKey(from, to string, kind basetypes.EdgeKind) string {
+	return from + "\x00" + to + "\x00" + string(kind)
+}
+
+// compatibilityKind reports legacy direct-flow relations exposed to consumers.
+func compatibilityKind(kind basetypes.EdgeKind) bool {
+	return kind == basetypes.EdgeReads || kind == basetypes.EdgeReturns
+}
