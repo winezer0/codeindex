@@ -130,7 +130,7 @@ Meta["composition_kind"] = "embedded"
 Meta["promotes_methods"] = true
 ```
 
-普通命名字段、Shape 关系和其他组合事实不设置该标记。
+普通命名字段和其他组合事实不设置该标记。
 
 如果 parser 能长期保证“只有匿名嵌入才产生该类 `EdgeComposes`”，也可以先复用现有结构，但应将这一约束写入 parser 测试和文档。
 

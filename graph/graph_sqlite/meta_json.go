@@ -16,7 +16,7 @@ import (
 // JSON has one numeric type, so a naive json.Unmarshal into a
 // map[string]any widens every number to float64 and every []T to []any,
 // silently corrupting the readers that type-assert .(int) / .(float64) /
-// .([]string) / .(*contracts.Shape). decodeMeta therefore routes the
+// .([]string). decodeMeta therefore routes the
 // document through metaWire — a typed DTO whose fields parse each known
 // key as its exact Go type — and normalises the open tail (Extra plus
 // nested maps) with a small key-type table. The in-memory map a caller
@@ -27,9 +27,9 @@ import (
 // when the metadata representation changes.
 // metaWire is the decode-side DTO. Scalar fields are pointers so an absent
 // key (nil) is distinguished from a present zero value — comma-ok readers
-// rely on that distinction. Slices, maps and Shape are already nil-able.
+// rely on that distinction. Slices and maps are already nil-able.
 type metaWire struct {
-	// Symbol-shape keys stamped by language extractors (node).
+	// Symbol metadata stamped by language extractors (node).
 	Signature  *string `json:"signature,omitempty"`
 	Visibility *string `json:"visibility,omitempty"`
 	Doc        *string `json:"doc,omitempty"`
@@ -41,7 +41,6 @@ type metaWire struct {
 	Line        *int     `json:"line,omitempty"`
 	CoveragePct *float64 `json:"coverage_pct,omitempty"`
 	// Contract structural keys (node).
-	Shape            *Shape           `json:"shape,omitempty"`
 	ResponseEnvelope []map[string]any `json:"response_envelope,omitempty"`
 	PathParamNames   []string         `json:"path_param_names,omitempty"`
 	QueryParams      []string         `json:"query_params,omitempty"`
@@ -70,7 +69,7 @@ var metaWireKnownKeys = []string{
 	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc,
 	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaParseErrors, basetypes.MetaPosition, basetypes.MetaLine,
 	basetypes.MetaCoveragePct,
-	basetypes.MetaShape, basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
+	basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
 	basetypes.MetaCandidateCount, basetypes.MetaSimilarity, basetypes.MetaScore, basetypes.MetaCount, basetypes.MetaCloneTokens,
 	basetypes.MetaChurn, basetypes.MetaCoverage, basetypes.MetaLastAuthored, basetypes.MetaContractMeta,
 }
@@ -159,9 +158,6 @@ func (w *metaWire) toMap() map[string]any {
 	putNestedMap(m, basetypes.MetaChurn, w.Churn)
 	putNestedMap(m, basetypes.MetaCoverage, w.Coverage)
 	putNestedMap(m, basetypes.MetaLastAuthored, w.LastAuthored)
-	if w.Shape != nil {
-		m[basetypes.MetaShape] = w.Shape
-	}
 	putNestedMap(m, basetypes.MetaContractMeta, w.ContractMeta)
 	for k, v := range w.Extra {
 		m[k] = v

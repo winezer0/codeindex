@@ -1,7 +1,6 @@
 package graph_sqlite
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
@@ -29,11 +28,6 @@ func roundTrip(t *testing.T, in map[string]any) map[string]any {
 // assertion in the audit must survive the JSON round-trip with its exact Go type, otherwise
 // the corresponding reader silently corrupts.
 func TestMetaRoundTripExactTypes(t *testing.T) {
-	shape := &Shape{
-		Kind:   basetypes.SubKindStruct,
-		Fields: []ShapeField{{Name: "id", Type: "int64", Required: true}},
-		Notes:  []string{"partial"},
-	}
 	node := map[string]any{
 		basetypes.MetaSignature:    "func F(x int) error",
 		basetypes.MetaVisibility:   basetypes.VisibilityPublic,
@@ -44,7 +38,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		"position":                 3,
 		"line":                     42,
 		"coverage_pct":             83.5,
-		"shape":                    shape,
 		"response_envelope":        []map[string]any{{"name": "data", "type": "User"}},
 		"path_param_names":         []string{"id", "org"},
 		"query_params":             []string{"limit"},
@@ -70,14 +63,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[bool](t, got, "is_generated", false)
 	assertType[string](t, got, basetypes.MetaHTTPHost, "www.baidu.com")
 	assertType[bool](t, got, basetypes.MetaHTTPExternal, true)
-	// Shape must rebuild as *contracts.Shape, not map[string]any.
-	gotShape, ok := got["shape"].(*Shape)
-	if !ok {
-		t.Fatalf("shape: want *contracts.Shape, got %T", got["shape"])
-	}
-	if !reflect.DeepEqual(gotShape, shape) {
-		t.Errorf("shape mismatch: %+v vs %+v", gotShape, shape)
-	}
 	// response_envelope must be []map[string]any, not []any.
 	if _, ok := got["response_envelope"].([]map[string]any); !ok {
 		t.Errorf("response_envelope: want []map[string]any, got %T", got["response_envelope"])
