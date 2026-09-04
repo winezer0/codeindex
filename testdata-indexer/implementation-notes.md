@@ -148,7 +148,7 @@
   names, C++ simple type normalization handles `::`, and the C++ parser extracts qualified base classes such as
   `common::VulnChild`. Java and C++ `text_matched` budgets are now zero.
 - 2026-07-20: Resolved the remaining Rust `self.child` field-read weak edge in `cmd_exec/interface_impl.rs`. Rust parser
-  deferred field reads/writes now use `basetypes.MakeEdge` for concrete field nodes, so resolved field accesses carry
+  deferred field reads/writes now use `NodeEmitter.Edge` for concrete field nodes, so resolved field accesses carry
   `origin=ast_resolved` instead of falling back to origin-derived `text_matched`; unresolved field placeholders still
   use structured `ToNode` with `origin=ast_inferred`.
 - Added a hardcoded Rust parser regression for `self.child.parent.exec(cmd)` to assert `run -> InterfaceImpl.child` is a

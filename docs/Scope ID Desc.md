@@ -50,7 +50,7 @@ UNRS::[method]::[run]::[]::[-1]::[-1]::[Language:go]
 ```
 
 解析器不得猜测 `WorkspaceID`、`ProjectID` 或 `RepoPrefix`。禁止手动拼接 `NODE::`、`UNRS::` 或遗留闭包后缀。所有 Node ID 和
-Edge.To 值必须通过 `Node.InitID`、`Node.NodeID`、`ToNode.ToNodeID`、NodeEmitter 或 MakeEdge 创建。
+Edge.To 值必须通过 `Node.InitID`、`Node.NodeID`、`ToNode.ToNodeID` 或 `NodeEmitter.Edge` 创建。
 
 ### 索引器：最终图身份
 

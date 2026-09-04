@@ -5,24 +5,24 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsemitter"
 )
 
 // TestDiffEdges_UpgradedStubToExternalIsUpdated verifies that DiffEdges correctly identifies
 // the upgrade from unresolved edges (UNRS format) to resolved edges.
 func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 	before := []*basetypes.Edge{
-		basetypes.MakeEdge(
-			"main.go::main",
-			basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "net/http::HandleFunc", IsResolved: false},
-			basetypes.EdgeCalls,
-			"main.go",
-			8,
-		),
+		tsemitter.NewNodeEmitter(nil, "main.go", "", basetypes.LanguageGo, nil).Edge(tsemitter.EdgeSpec{
+			From: "main.go::main",
+			To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "net/http::HandleFunc", IsResolved: false},
+			Kind: basetypes.EdgeCalls,
+			Line: 8,
+		}),
 	}
 	after := []*basetypes.Edge{
-		basetypes.MakeEdge(
-			"main.go::main",
-			basetypes.ToNode{
+		tsemitter.NewNodeEmitter(nil, "main.go", "", basetypes.LanguageGo, nil).Edge(tsemitter.EdgeSpec{
+			From: "main.go::main",
+			To: basetypes.ToNode{
 				IsResolved: true,
 				NodeKind:   basetypes.KindFunction,
 				Name:       "HandleFunc",
@@ -30,10 +30,9 @@ func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 				StartLine:  1,
 				StartCol:   1,
 			},
-			basetypes.EdgeCalls,
-			"main.go",
-			8,
-		),
+			Kind: basetypes.EdgeCalls,
+			Line: 8,
+		}),
 	}
 	diff := DiffEdges(before, after)
 	require.Len(t, diff.Updated, 1, "should detect the unresolved→resolved upgrade")

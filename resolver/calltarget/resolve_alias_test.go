@@ -2,6 +2,7 @@ package calltarget
 
 import (
 	"context"
+	"github.com/winezer0/parser/tsemitter"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -29,7 +30,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "runService",
 		Language: basetypes.LanguageTypeScript, IsResolved: false,
 	}
-	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "main.ts", 2)
+	call := tsemitter.NewNodeEmitter(nil, "main.ts", "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: callTarget, Kind: basetypes.EdgeCalls, Line: 2})
 	store.AddEdgeContext(context.Background(), call)
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	imported, ok := ctx.importedSymbol("main.ts", "runService")
@@ -74,7 +75,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "runService",
 		Language: basetypes.LanguageKotlin, IsResolved: false,
 	}
-	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
+	call := tsemitter.NewNodeEmitter(nil, "app/Main.kt", "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: callTarget, Kind: basetypes.EdgeCalls, Line: 2})
 	store.AddEdgeContext(context.Background(), call)
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))
@@ -105,7 +106,7 @@ func TestResolveLocalImportAliasThroughReExport(t *testing.T) {
 			basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "run",
 		},
 	}))
-	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript, IsResolved: false}, basetypes.EdgeCalls, caller.FilePath, 3)
+	call := tsemitter.NewNodeEmitter(nil, caller.FilePath, "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript, IsResolved: false}, Kind: basetypes.EdgeCalls, Line: 3})
 	require.NoError(t, store.AddEdgeContext(context.Background(), call))
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))
@@ -123,7 +124,7 @@ func TestResolveLocalImportAliasThroughWildcardReExport(t *testing.T) {
 	}
 	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./index", basetypes.MetaImportedName: "run"}}))
 	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: barrel.ID, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "*", Language: basetypes.LanguageTypeScript}.ToNodeID(), Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "*", Meta: map[string]any{basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "*"}}))
-	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
+	call := tsemitter.NewNodeEmitter(nil, caller.FilePath, "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, Kind: basetypes.EdgeCalls, Line: 3})
 	require.NoError(t, store.AddEdgeContext(ctx, call))
 	resolver := New(store)
 	resolverContext := mustBuildResolverContext(t, ctx, store)
@@ -152,7 +153,7 @@ func TestResolveLocalImportAliasThroughAmbiguousReExport(t *testing.T) {
 		Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run",
 		Meta: map[string]any{basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "run"},
 	}))
-	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
+	call := tsemitter.NewNodeEmitter(nil, caller.FilePath, "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, Kind: basetypes.EdgeCalls, Line: 3})
 	require.NoError(t, store.AddEdgeContext(ctx, call))
 	resolver := New(store)
 	resolverContext := mustBuildResolverContext(t, ctx, store)
@@ -180,7 +181,7 @@ func TestResolveLocalImportAliasThroughCyclicReExport(t *testing.T) {
 	}
 	addReExport(first.ID, "./second")
 	addReExport(second.ID, "./first")
-	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
+	call := tsemitter.NewNodeEmitter(nil, caller.FilePath, "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, Kind: basetypes.EdgeCalls, Line: 3})
 	require.NoError(t, store.AddEdgeContext(ctx, call))
 	resolver := New(store)
 	resolverContext := mustBuildResolverContext(t, ctx, store)
@@ -204,7 +205,7 @@ func TestResolveLocalImportAliasThroughAmbiguousReExportSources(t *testing.T) {
 	}
 	add("./a")
 	add("./b")
-	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
+	call := tsemitter.NewNodeEmitter(nil, caller.FilePath, "", "", nil).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, Kind: basetypes.EdgeCalls, Line: 3})
 	require.NoError(t, store.AddEdgeContext(ctx, call))
 	resolver := New(store)
 	resolverContext := mustBuildResolverContext(t, ctx, store)
