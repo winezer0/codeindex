@@ -17,7 +17,7 @@ func isMainFunction(node *basetypes.Node) bool {
 		return false
 	}
 	rule, ok := entrypointLanguageRules[normalizedEntrypointLanguage(node.Language)]
-	if !ok || !strings.EqualFold(node.Name, rule.name) || !arityMatches(node, rule.arities...) {
+	if !ok || node.Name != rule.name || !arityMatches(node, rule.arities...) {
 		return false
 	}
 	if rule.requiresPackageMain && node.PkgName != "main" {
@@ -31,7 +31,7 @@ func arityMatches(node *basetypes.Node, accepted ...int) bool {
 		return false
 	}
 	for _, arity := range accepted {
-		if node.ArgCount.Contains(arity) {
+		if node.ArgCount.Contains(arity) && node.ArgCount.Min == arity && node.ArgCount.Max != nil && *node.ArgCount.Max == arity {
 			return true
 		}
 	}
