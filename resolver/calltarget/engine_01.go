@@ -308,6 +308,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
 		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
+		callCandidateCache:   make(map[string][]*basetypes.Node),
 		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
 	}
 	edges, err := resolverEdges(runCtx, g)

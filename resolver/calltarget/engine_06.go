@@ -276,6 +276,7 @@ type ResolverContext struct {
 	filteredKeys         map[basetypes.EdgeKey]struct{}
 	pendingReindexes     []graph_store.EdgeReindex
 	retargetedEdges      map[*basetypes.Edge]struct{}
+	callCandidateCache   map[string][]*basetypes.Node
 }
 
 func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {

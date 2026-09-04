@@ -2,6 +2,7 @@
 package calltarget
 
 import (
+	"fmt"
 	"reflect"
 	"sort"
 	"strings"
@@ -41,6 +42,12 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	if e == nil || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
 		return candidates
 	}
+	cacheKey := callCandidateCacheKey(e, candidates, lang, callArity, ok)
+	if ctx != nil && ctx.callCandidateCache != nil {
+		if cached, exists := ctx.callCandidateCache[cacheKey]; exists {
+			return append([]*basetypes.Node(nil), cached...)
+		}
+	}
 	out := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
 		if !isCallableCandidate(candidate) {
@@ -55,7 +62,24 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 			out = append(out, candidate)
 		}
 	}
+	if ctx != nil && ctx.callCandidateCache != nil {
+		ctx.callCandidateCache[cacheKey] = append([]*basetypes.Node(nil), out...)
+	}
 	return out
+}
+
+func callCandidateCacheKey(edge *basetypes.Edge, candidates []*basetypes.Node, language string, arity basetypes.ArityRange, hasArity bool) string {
+	target := basetypes.ToNodeFromID(edge.To)
+	parts := []string{
+		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language,
+		edgeReceiverType(edge), fmt.Sprintf("%t:%d:%d", hasArity, arity.Min, arity.Max),
+	}
+	for _, candidate := range candidates {
+		if candidate != nil {
+			parts = append(parts, candidate.ID)
+		}
+	}
+	return strings.Join(parts, "\x00")
 }
 
 // annotateRelationCandidateEvidence preserves non-call relation candidates outside call-target adjudication.
