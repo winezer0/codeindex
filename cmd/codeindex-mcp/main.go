@@ -17,7 +17,7 @@ import (
 	"github.com/winezer0/codeindex/mcp/httpapi"
 	mcpjsonrpc "github.com/winezer0/codeindex/mcp/jsonrpc"
 	"github.com/winezer0/codeindex/mcp/toolapi"
-	"github.com/winezer0/codeindex/tools/queryservice"
+	"github.com/winezer0/codeindex/tools/queryserv"
 )
 
 type cliArgs struct {

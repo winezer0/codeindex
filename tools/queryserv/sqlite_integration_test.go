@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/codeindex/tools/queryservice"
+	"github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"

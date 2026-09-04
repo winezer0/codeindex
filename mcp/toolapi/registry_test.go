@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	mcp "github.com/winezer0/codeindex/tools/queryservice"
-	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
+	queryserv "github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -214,7 +214,7 @@ func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
 		[]*basetypes.Node{testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3)},
 		nil,
 	)
-	service, err := mcp.NewService(g)
+	service, err := queryserv.NewService(g)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestRegistryEntrypointsExposeRouteContractForClosureHandler(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("AddBatchContext: %v", err)
 	}
-	service, err := mcp.NewService(graph)
+	service, err := queryserv.NewService(graph)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -351,7 +351,7 @@ func newTestRegistry(t *testing.T) *Registry {
 			testEdge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
 		},
 	)
-	service, err := mcp.NewService(g)
+	service, err := queryserv.NewService(g)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

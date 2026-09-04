@@ -13,8 +13,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
-	mcp "github.com/winezer0/codeindex/tools/queryservice"
-	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
+	querytools "github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -174,7 +174,7 @@ func newClosedSQLiteHandler(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := mcp.NewService(store)
+	service, err := querytools.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func newTestHandlerWithMaxBody(t *testing.T, maxBody int64) http.Handler {
 			testEdge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
 		},
 	)
-	service, err := mcp.NewService(g)
+	service, err := querytools.NewService(g)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -265,7 +265,7 @@ func newCallPathHandler(t *testing.T) http.Handler {
 			testEdge("middle", "target", basetypes.EdgeCalls, 2),
 		},
 	)
-	service, err := mcp.NewService(g)
+	service, err := querytools.NewService(g)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

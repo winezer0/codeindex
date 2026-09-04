@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	queryservice "github.com/winezer0/codeindex/tools/queryservice"
+	queryservice "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -84,7 +84,7 @@ func newAnalysisStore(t *testing.T) *graph_memory.Graph {
 	mainFunc.PkgName = "main"
 	mainFunc.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(0))
 	route := testNode("main.go::GET /", basetypes.KindContract, "GET /", "main.go", 2)
-	route.Meta = map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP, basetypes.MetaRole: string(basetypes.ContractRoleProvider)}
+	route.Meta = map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP, basetypes.MetaRole: basetypes.ContractRoleProvider}
 	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{handle, mainFunc, route}, []*basetypes.Edge{testEdge(handle.ID, route.ID, basetypes.EdgeProvides, 1)}); err != nil {
 		t.Fatalf("AddBatchContext: %v", err)
 	}

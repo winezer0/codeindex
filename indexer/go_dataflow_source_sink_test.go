@@ -7,7 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graphtestutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	querytools "github.com/winezer0/codeindex/tools/queryservice"
+	querytools "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
