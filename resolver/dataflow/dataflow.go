@@ -19,7 +19,7 @@ import (
 // this pass then:
 //
 //  1. EdgeArgOf — connects the now-resolved To (function/method node) with its incoming EdgeParamOf edges,
-//     finds the parameter node at the recorded position (Meta[basetypes.MetaArgPosition]), and rewrites
+//     finds the parameter node at the recorded position (Meta[basetypes.MetaArgIndex]), and rewrites
 //     the edge target to the parameter node ID. When no matching parameter exists (variadic position
 //     exceeds declared count, external callee signature mismatch, etc.), the edge remains pointing to
 //     the function node — still a useful dataflow hop.
@@ -242,9 +242,6 @@ func paramNameAtPosition(owner *basetypes.Node, pos int) string {
 // Metadata round-trips may produce int or float64 depending on the source (extractor vs JSON
 // deserialization), so both are accepted.
 func argPositionFromMeta(m map[string]any) (int, bool) {
-	if position, ok := intFromMeta(m, basetypes.MetaArgPosition); ok {
-		return position, true
-	}
 	return intFromMeta(m, basetypes.MetaArgIndex)
 }
 func intFromMeta(m map[string]any, key string) (int, bool) {

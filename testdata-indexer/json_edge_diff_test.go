@@ -12,7 +12,7 @@ import (
 // the upgrade from unresolved edges (UNRS format) to resolved edges.
 func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 	before := []*basetypes.Edge{
-		tsemitter.NewNodeEmitter(nil, "main.go", "", basetypes.LanguageGo, nil).Edge(tsemitter.EdgeSpec{
+		tsemitter.NewNodeEmitter(tsemitter.NodeEmitterConfig{Root: nil, FilePath: "main.go", FileID: "", Language: basetypes.LanguageGo, Result: nil}).Edge(tsemitter.EdgeSpec{
 			From: "main.go::main",
 			To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "net/http::HandleFunc", IsResolved: false},
 			Kind: basetypes.EdgeCalls,
@@ -20,7 +20,7 @@ func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 		}),
 	}
 	after := []*basetypes.Edge{
-		tsemitter.NewNodeEmitter(nil, "main.go", "", basetypes.LanguageGo, nil).Edge(tsemitter.EdgeSpec{
+		tsemitter.NewNodeEmitter(tsemitter.NodeEmitterConfig{Root: nil, FilePath: "main.go", FileID: "", Language: basetypes.LanguageGo, Result: nil}).Edge(tsemitter.EdgeSpec{
 			From: "main.go::main",
 			To: basetypes.ToNode{
 				IsResolved: true,

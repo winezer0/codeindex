@@ -106,7 +106,7 @@ func (s *Store) QueryEdgesContext(ctx context.Context, query graph_store.EdgeQue
 		return nil, err
 	}
 	where, args := buildEdgeFilter(query)
-	querySQL := `SELECT ` + qualifiedEdgeColumns() + ` FROM edges e JOIN nodes f ON f.id=e.from_id LEFT JOIN nodes t ON t.id=e.to_id WHERE ` + where + ` ORDER BY e.from_id, e.to_id, e.kind, e.file_path, e.line, e.alias`
+	querySQL := `SELECT ` + qualifiedEdgeColumns() + ` FROM edges e JOIN nodes f ON f.id=e.from_id LEFT JOIN nodes t ON t.id=e.to_id WHERE ` + where + ` ORDER BY e.from_id, e.to_id, e.kind, e.file_path, e.line, e.source_col, e.alias`
 	if query.Limit > 0 {
 		querySQL += " LIMIT ?"
 		args = append(args, query.Limit)

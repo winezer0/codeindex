@@ -71,7 +71,7 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 		oldKey := *reindex.OldKey
 		deleteEdge := tx.Stmt(s.stmtDeleteEdgeByKey)
 		defer deleteEdge.Close()
-		if _, err := deleteEdge.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount, oldKey.Alias); err != nil {
+		if _, err := deleteEdge.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.SourceCol, oldKey.ArgCount, oldKey.Alias); err != nil {
 			edge.To = oldTo
 			return false, err
 		}

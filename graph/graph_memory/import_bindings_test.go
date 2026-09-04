@@ -38,12 +38,11 @@ func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 	codeScope := testImportScope("repo", "project")
 	base := graph_store.ImportBinding{FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "pkg"}
 	cases := map[string]func(*graph_store.ImportBinding){
-		"scope":         func(binding *graph_store.ImportBinding) { binding.ScopeID = "" },
-		"project":       func(binding *graph_store.ImportBinding) { binding.ProjectID = "" },
-		"file":          func(binding *graph_store.ImportBinding) { binding.FilePath = "" },
-		"import path":   func(binding *graph_store.ImportBinding) { binding.ImportPath = "" },
-		"local name":    func(binding *graph_store.ImportBinding) { binding.LocalName = "" },
-		"imported name": func(binding *graph_store.ImportBinding) { binding.ImportedName = "" },
+		"scope":       func(binding *graph_store.ImportBinding) { binding.ScopeID = "" },
+		"project":     func(binding *graph_store.ImportBinding) { binding.ProjectID = "" },
+		"file":        func(binding *graph_store.ImportBinding) { binding.FilePath = "" },
+		"import path": func(binding *graph_store.ImportBinding) { binding.ImportPath = "" },
+		"local name":  func(binding *graph_store.ImportBinding) { binding.LocalName = "" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

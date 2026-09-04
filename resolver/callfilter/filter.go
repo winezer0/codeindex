@@ -81,8 +81,7 @@ func isScopedImportCandidate(edge *basetypes.Edge, target basetypes.ToNode) bool
 		return false
 	}
 	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
-	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
-	if strings.TrimSpace(importPath) == "" || strings.TrimSpace(importedName) == "" {
+	if strings.TrimSpace(importPath) == "" || strings.TrimSpace(target.Name) == "" {
 		return false
 	}
 	return target.PkgName == "" || target.PkgName == importPath

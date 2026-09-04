@@ -84,8 +84,7 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 			meta := map[string]any(nil)
 			if test.target.FilePath != "" {
 				meta = map[string]any{
-					basetypes.MetaImportPath:   test.target.PkgName,
-					basetypes.MetaImportedName: test.target.Name,
+					basetypes.MetaImportPath: test.target.PkgName,
 				}
 			}
 			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, TargetModuleClass: test.module, To: test.target.ToNodeID(), Meta: meta}

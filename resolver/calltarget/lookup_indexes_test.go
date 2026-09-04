@@ -186,7 +186,7 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "Widget",
 		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
 	})
-	call := tsemitter.NewNodeEmitter(nil, `src\main.ts`, "", "", nil).Edge(tsemitter.EdgeSpec{From: "caller", To: basetypes.ToNode{
+	call := tsemitter.NewNodeEmitter(tsemitter.NodeEmitterConfig{Root: nil, FilePath: `src\main.ts`, FileID: "", Language: "", Result: nil}).Edge(tsemitter.EdgeSpec{From: "caller", To: basetypes.ToNode{
 		NodeKind: basetypes.KindType, Name: "Widget", Language: basetypes.LanguageTypeScript,
 	}, Kind: basetypes.EdgeInstantiates, Line: 3})
 	store.AddEdgeContext(context.Background(), call)

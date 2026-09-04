@@ -70,6 +70,7 @@ type edgeOutput struct {
 	Kind              string                        `json:"kind"`
 	SourceFile        string                        `json:"source_file"`
 	Line              int                           `json:"line"`
+	SourceCol         int                           `json:"source_col"`
 	Origin            string                        `json:"origin,omitempty"`
 	OriginScore       float64                       `json:"origin_score"`
 	SemanticSource    string                        `json:"semantic_source,omitempty"`
@@ -174,7 +175,7 @@ func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 	}
 	return edgeOutput{
 		From: edge.From, To: edge.To, Kind: string(edge.Kind), SourceFile: edge.SourceFile,
-		Line: edge.Line, Origin: edge.Origin, OriginScore: basetypes.OriginScore(edge.Origin),
+		Line: edge.Line, SourceCol: edge.SourceCol, Origin: edge.Origin, OriginScore: basetypes.OriginScore(edge.Origin),
 		SemanticSource:    edgeMetaString(edge, basetypes.MetaSemanticSource),
 		ResolverReason:    edgeMetaString(edge, basetypes.MetaResolverReason),
 		ResolutionState:   string(graphquery.ResolutionStateOf(edge)),

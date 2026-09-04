@@ -34,7 +34,7 @@ func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts
 			RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID,
 			FilePath: relPath, Language: lang, ImportPath: fact.ImportPath,
 			LocalName: fact.LocalName, ImportedName: fact.ImportedName,
-			DeclaredPackageName: fact.ImportedName, StartLine: fact.StartLine,
+			DeclaredPackageName: fact.DeclaredPackageName, StartLine: fact.StartLine,
 			StartCol: fact.StartCol, BindingOrdinal: fact.BindingOrdinal,
 			BindingKind: fact.BindingKind, ResolutionSource: fact.ResolutionSource,
 			Origin: fact.Origin, ModuleClass: fact.ModuleClass,

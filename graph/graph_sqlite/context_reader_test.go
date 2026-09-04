@@ -47,6 +47,24 @@ func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 	require.NoError(t, sqliteErr)
 	require.Equal(t, memoryOut, sqliteOut)
 }
+
+func TestSQLitePreservesSameLineEdgesAtDifferentColumns(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "source-column.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+
+	ctx := context.Background()
+	for _, col := range []int{4, 17} {
+		require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{
+			From: "caller", To: "callee", Kind: basetypes.EdgeCalls,
+			SourceFile: "main.go", Line: 8, SourceCol: col,
+		}))
+	}
+	edges, err := store.GetOutEdgesContext(ctx, "caller")
+	require.NoError(t, err)
+	require.Len(t, edges, 2)
+	require.ElementsMatch(t, []int{4, 17}, []int{edges[0].SourceCol, edges[1].SourceCol})
+}
 func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	require.NoError(t, err)

@@ -60,7 +60,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.True(t, pc.Module.WorkspacePkgs["example.com/app/internal/service"])
 	require.True(t, pc.Module.WorkspacePkgs["src/app"])
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
-	em := &tsemitter.NodeEmitter{Context: pc}
+	em := tsemitter.NewNodeEmitter(tsemitter.NodeEmitterConfig{Context: pc})
 	path, moduleClass := em.ApplyImportContext("@app/util", basetypes.ModuleUnknown)
 	require.Equal(t, "src/app/util", path)
 	require.Equal(t, basetypes.ModuleLocalProject, moduleClass)

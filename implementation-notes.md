@@ -2548,3 +2548,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Structured edge queries support exact source and target IDs; full-value-flow uses these filters with a remaining-budget overflow sentinel so database reads are bounded.
 - Graph-stat scan counters include the single overflow sentinel when present, while computed metrics use the trimmed budget window.
 - New query results expose one structured `Truncation` value; duplicate result booleans are removed where migrated.
+
+## 2026-09-05 Edge occurrence and import-binding contracts
+
+- SQLite edge identity and projections include `source_col`; same-line calls at different columns remain distinct.
+- Parser import bindings persist `DeclaredPackageName` independently, without falling back to `ImportedName`; package imports may have an empty imported symbol.
+- Ordinary call filtering reads target symbols from canonical `ToNode` fields, while import/re-export metadata remains scoped to import relations.

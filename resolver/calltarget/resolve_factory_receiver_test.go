@@ -33,7 +33,6 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	call.ArgCount = argCount
 	call.Meta = map[string]any{
 		basetypes.MetaImportPath:    "net/http",
-		basetypes.MetaImportedName:  "Write",
 		basetypes.MetaReceiverType:  "ResponseWriter",
 		basetypes.MetaBindingOrigin: basetypes.OriginASTResolved,
 	}

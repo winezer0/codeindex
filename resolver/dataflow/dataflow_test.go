@@ -16,7 +16,6 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 		paramMeta map[string]any
 		ownerMeta map[string]any
 	}{
-		{name: "argument position", meta: map[string]any{basetypes.MetaArgPosition: 0}, paramMeta: map[string]any{basetypes.MetaPosition: 0}},
 		{name: "parser argument index", meta: map[string]any{basetypes.MetaArgIndex: 0}, paramMeta: map[string]any{basetypes.MetaPosition: 0}},
 		{name: "owner parameter names", meta: map[string]any{basetypes.MetaArgIndex: 0}, ownerMeta: map[string]any{basetypes.MetaParams: []string{"x"}}},
 		{name: "deserialized owner parameter names", meta: map[string]any{basetypes.MetaArgIndex: 0}, ownerMeta: map[string]any{basetypes.MetaParams: []any{"x"}}},

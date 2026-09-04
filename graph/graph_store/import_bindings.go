@@ -44,7 +44,6 @@ func ValidateImportBinding(binding ImportBinding) error {
 		{"file path", binding.FilePath},
 		{"import path", binding.ImportPath},
 		{"local name", binding.LocalName},
-		{"imported name", binding.ImportedName},
 	}
 	for _, field := range fields {
 		if strings.TrimSpace(field.value) == "" {
