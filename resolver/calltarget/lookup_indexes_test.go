@@ -2,6 +2,7 @@ package calltarget
 
 import (
 	"context"
+	"github.com/winezer0/parser/tsemitter"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -185,9 +186,9 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "Widget",
 		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
 	})
-	call := basetypes.MakeEdge("caller", basetypes.ToNode{
+	call := tsemitter.NewNodeEmitter(nil, `src\main.ts`, "", "", nil).Edge(tsemitter.EdgeSpec{From: "caller", To: basetypes.ToNode{
 		NodeKind: basetypes.KindType, Name: "Widget", Language: basetypes.LanguageTypeScript,
-	}, basetypes.EdgeInstantiates, `src\main.ts`, 3)
+	}, Kind: basetypes.EdgeInstantiates, Line: 3})
 	store.AddEdgeContext(context.Background(), call)
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	if !mustResolveEdge(t, New(store), ctx, call) {

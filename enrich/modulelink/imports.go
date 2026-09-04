@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsemitter"
 )
 
 // LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
@@ -34,6 +35,7 @@ func linkModuleImportsWithTargets(ctx context.Context, g graph_store.ContextGrap
 		return 0, nil
 	}
 	specByPath, matcher := moduleSpecIndex(specs)
+	em := tsemitter.NewNodeEmitter(nil, "", "", "", nil)
 	var persistedTargets map[moduleTargetKey][]string
 	emitted := 0
 	for _, node := range importNodes {
@@ -61,7 +63,7 @@ func linkModuleImportsWithTargets(ctx context.Context, g graph_store.ContextGrap
 			}
 			candidateIDs, ok = persistedTargets[key]
 		}
-		edge := moduleDependencyEdge(node, spec, candidateIDs, ok)
+		edge := moduleDependencyEdge(em, node, spec, candidateIDs, ok)
 		if err := g.AddEdgeContext(ctx, edge); err != nil {
 			return emitted, err
 		}
@@ -100,16 +102,12 @@ func moduleTargetIndexFromNodes(modules []*basetypes.Node) (map[moduleTargetKey]
 	}
 	return targets, nil
 }
-func moduleDependencyEdge(importNode *basetypes.Node, spec manifest.Spec, candidateIDs []string, found bool) *basetypes.Edge {
+func moduleDependencyEdge(em *tsemitter.NodeEmitter, importNode *basetypes.Node, spec manifest.Spec, candidateIDs []string, found bool) *basetypes.Edge {
 	if found && len(candidateIDs) == 1 {
-		return &basetypes.Edge{
-			From:       importNode.ID,
-			To:         candidateIDs[0],
-			Kind:       basetypes.EdgeDependsOnModule,
-			SourceFile: importNode.FilePath,
-			Line:       importNode.StartLine,
-			Origin:     basetypes.OriginASTResolved,
-		}
+		return em.Edge(tsemitter.EdgeSpec{
+			From: importNode.ID, To: basetypes.ToNodeFromID(candidateIDs[0]),
+			Kind: basetypes.EdgeDependsOnModule, SourceFile: importNode.FilePath, Line: importNode.StartLine,
+		})
 	}
 	target := basetypes.ToNode{
 		NodeKind: basetypes.KindModule,
@@ -139,7 +137,7 @@ func moduleDependencyEdge(importNode *basetypes.Node, spec manifest.Spec, candid
 		}
 		meta[basetypes.MetaCandidateEvidence] = evidence
 	}
-	edge := basetypes.MakeEdgeWithMeta(importNode.ID, target, basetypes.EdgeDependsOnModule, importNode.FilePath, importNode.StartLine, meta)
+	edge := em.Edge(tsemitter.EdgeSpec{From: importNode.ID, To: target, Kind: basetypes.EdgeDependsOnModule, SourceFile: importNode.FilePath, Line: importNode.StartLine, Meta: meta})
 	// A manifest dependency is factual, even when its target is not resolved;
 	// it is not a speculative or synthetic code relation.
 	delete(edge.Meta, basetypes.MetaSynthetic)
