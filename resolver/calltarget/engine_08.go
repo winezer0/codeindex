@@ -139,7 +139,7 @@ func (r *Resolver) returnsToCallee(ctx *ResolverContext, binding *basetypes.Edge
 		if node := ctx.nodeByID[call.To]; node != nil {
 			return node
 		}
-		target := basetypes.ParseUnifiedNodeID(call.To)
+		target := basetypes.ToNodeFromID(call.To)
 		if target.PkgName != "" && target.Name != "" && target.Language != "" {
 			return &basetypes.Node{
 				Name: target.Name, PkgName: target.PkgName,
@@ -335,7 +335,7 @@ func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes
 			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
 		}
 		if importPath == "" {
-			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
+			importPath = basetypes.ToNodeFromID(candidate.To).PkgName
 		}
 		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), importPath, receiverType, methodName); ok {
 			return importPath

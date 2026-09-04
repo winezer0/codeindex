@@ -51,7 +51,7 @@ func addQueryEndpoint(nodes map[string]*basetypes.Node, id string, edge *basetyp
 	if id == "" || nodes[id] != nil {
 		return
 	}
-	target := basetypes.ParseToNode(id)
+	target := basetypes.ToNodeFromID(id)
 	if target.SymbolName() == "" {
 		return
 	}

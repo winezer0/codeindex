@@ -130,7 +130,7 @@ func externalTargetScopeMatches(target string, fallback *basetypes.Node) bool {
 	if fallback == nil || fallback.ScopeID == "" {
 		return true
 	}
-	return basetypes.ParseToNode(target).ScopeID == fallback.ScopeID
+	return basetypes.ToNodeFromID(target).ScopeID == fallback.ScopeID
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
@@ -190,7 +190,7 @@ func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}
@@ -207,7 +207,7 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	if !ok || moduleClass != basetypes.ModuleStandardLibrary {
 		return false
 	}
-	toNode := basetypes.ParseToNode(e.To)
+	toNode := basetypes.ToNodeFromID(e.To)
 	if !toNode.IsResolved || toNode.PkgName == "" || toNode.TypeName == "" {
 		return false
 	}
@@ -224,7 +224,7 @@ func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClas
 	if importPath == "" {
 		return basetypes.ToNode{}, false
 	}
-	oldTo := basetypes.ParseToNode(e.To)
+	oldTo := basetypes.ToNodeFromID(e.To)
 	language := externalCallLanguage(oldTo)
 	if language == "" {
 		language = basetypes.LanguageGo

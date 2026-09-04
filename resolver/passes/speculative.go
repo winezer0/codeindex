@@ -124,7 +124,7 @@ func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candi
 	if edge == nil {
 		return nil
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	receiverType := dynamicReceiverType(edge)
 	if !constraint.direct && isConcreteImportedName(constraint.importedName) {
 		receiverType = constraint.importedName

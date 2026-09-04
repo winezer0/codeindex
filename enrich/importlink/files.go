@@ -362,7 +362,7 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 	// from the source prevents a module node from falling into the repository
 	// root or another repo's scope during scoped enrichment.
 	if e != nil {
-		from := basetypes.ParseToNode(e.From)
+		from := basetypes.ToNodeFromID(e.From)
 		if from.ID != "" {
 			if toNode.ScopeID == "" {
 				toNode.ScopeID = from.ScopeID
@@ -433,7 +433,7 @@ func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
 	}
-	tn := basetypes.ParseUnifiedNodeID(e.To)
+	tn := basetypes.ToNodeFromID(e.To)
 	if tn.Language != "" {
 		return tn.Language
 	}

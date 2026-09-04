@@ -248,7 +248,7 @@ func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
 func parseModulePath(target string) string {
-	toNode := basetypes.ParseToNode(target)
+	toNode := basetypes.ToNodeFromID(target)
 	if toNode.NodeKind == basetypes.KindModule && toNode.PkgName != "" {
 		return toNode.PkgName
 	}
@@ -262,7 +262,7 @@ func lastPathComp(path string) string {
 	return parts[len(parts)-1]
 }
 func extractModulePath(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
 		return tn.PkgName
 	}

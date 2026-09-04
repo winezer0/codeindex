@@ -81,7 +81,7 @@ func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]
 	if e == nil {
 		return basetypes.EdgeKey{}, false, nil
 	}
-	targetNode := basetypes.ParseUnifiedNodeID(e.To)
+	targetNode := basetypes.ToNodeFromID(e.To)
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return basetypes.EdgeKey{}, false, nil
 	}

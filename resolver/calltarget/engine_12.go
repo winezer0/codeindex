@@ -94,7 +94,7 @@ func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 	if call == nil || repoutils.IsUnresolvedTarget(call.To) {
 		return false
 	}
-	tn := basetypes.ParseUnifiedNodeID(call.To)
+	tn := basetypes.ToNodeFromID(call.To)
 	method := tn.Method
 	if method == "" {
 		method = tn.Name
@@ -110,7 +110,7 @@ func sameScopeTarget(ctx *ResolverContext, targetID, callerID string) bool {
 	if target != nil && caller != nil && target.ScopeID != "" && caller.ScopeID != "" {
 		return target.ScopeID == caller.ScopeID
 	}
-	parsed := basetypes.ParseUnifiedNodeID(targetID)
+	parsed := basetypes.ToNodeFromID(targetID)
 	return caller == nil || parsed.ScopeID == "" || caller.ScopeID == "" || parsed.ScopeID == caller.ScopeID
 }
 
@@ -238,7 +238,7 @@ func compositionTargetCandidates(ctx *ResolverContext, edge *basetypes.Edge) []*
 	if ctx == nil || edge == nil {
 		return nil
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	name := target.TypeName
 	if name == "" {
 		name = target.Name
@@ -329,7 +329,7 @@ func receiverCallArgCount(edge *basetypes.Edge) *basetypes.ArityRange {
 	if edge.ArgCount != nil {
 		return edge.ArgCount
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	return target.ArgCount
 }
 func candidateMatchesImportPath(candidatePath, repoPrefix, importPath string) bool {
@@ -364,7 +364,7 @@ func resolvedEdgeTargetName(ctx *ResolverContext, e *basetypes.Edge) string {
 	if node := ctx.nodeByID[e.To]; node != nil && node.Name != "" {
 		return node.Name
 	}
-	tn := basetypes.ParseUnifiedNodeID(e.To)
+	tn := basetypes.ToNodeFromID(e.To)
 	return toNodeSymbolName(tn)
 }
 

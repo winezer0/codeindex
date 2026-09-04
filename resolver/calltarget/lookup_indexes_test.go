@@ -112,7 +112,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, importedSymbol{
 		localName: "runService", name: "execute", importPath: "external-sdk",
-		declaredPackageName: basetypes.ParseUnifiedNodeID("service-file").PkgName,
+		declaredPackageName: basetypes.ToNodeFromID("service-file").PkgName,
 		targetFileID:        "service-file", origin: basetypes.OriginASTResolved,
 		moduleClass:     basetypes.ModuleDependency,
 		resolutionState: basetypes.ResolutionExternal,

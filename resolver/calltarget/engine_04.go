@@ -31,7 +31,7 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 		}
 	}
 	if importPath == "" {
-		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
+		importPath = basetypes.ToNodeFromID(edge.To).PkgName
 	}
 	alias := edge.Alias
 	if alias == "" {
@@ -57,7 +57,7 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	}
 	aliases[alias] = importedSymbol{
 		localName: alias, name: importedName, importPath: importPath,
-		declaredPackageName: basetypes.ParseUnifiedNodeID(edge.To).PkgName,
+		declaredPackageName: basetypes.ToNodeFromID(edge.To).PkgName,
 		targetFileID:        edge.To, origin: edge.Origin,
 		moduleClass: edge.TargetModuleClass, resolutionState: edge.ResolutionState,
 	}
@@ -66,7 +66,7 @@ func exactReExportTargetFile(ctx *ResolverContext, edge *basetypes.Edge) *basety
 	if ctx == nil || edge == nil {
 		return nil
 	}
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	importPath := strings.TrimSpace(target.PkgName)
 	if edge.Meta != nil {
 		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && strings.TrimSpace(value) != "" {
@@ -309,7 +309,7 @@ func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, 
 			}
 		}
 		if importPath == "" {
-			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
+			importPath = basetypes.ToNodeFromID(candidate.To).PkgName
 		}
 		candidateAlias := candidate.Alias
 		if candidateAlias == "" {
@@ -320,7 +320,7 @@ func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, 
 		}
 		return importedSymbol{
 			localName: candidateAlias, name: importName(candidate, candidateAlias),
-			importPath: importPath, declaredPackageName: basetypes.ParseUnifiedNodeID(candidate.To).PkgName,
+			importPath: importPath, declaredPackageName: basetypes.ToNodeFromID(candidate.To).PkgName,
 			targetFileID: candidate.To, origin: candidate.Origin,
 			moduleClass: candidate.TargetModuleClass, resolutionState: candidate.ResolutionState,
 		}, true

@@ -54,7 +54,7 @@ func (idx *depModuleIndex) Lookup(repo, importPath string) *basetypes.Node {
 	return nil
 }
 func extractModulePath(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
 		return tn.PkgName
 	}

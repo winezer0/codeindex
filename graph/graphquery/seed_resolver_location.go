@@ -66,7 +66,7 @@ func edgeTargetsCandidateContext(ctx context.Context, resolver *SeedResolver, ed
 		return target.Name == candidate.Name &&
 			(target.QualName == "" || candidate.QualName == "" || target.QualName == candidate.QualName)
 	}
-	parsed := basetypes.ParseUnifiedNodeID(edgeTargetID)
+	parsed := basetypes.ToNodeFromID(edgeTargetID)
 	return parsed.ID != "" && candidate != nil && parsed.Name == candidate.Name &&
 		(parsed.Method == "" || parsed.Method == candidate.Name || parsed.Method == candidate.TypeName)
 }

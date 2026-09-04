@@ -105,7 +105,7 @@ func buildImportClosure(ctx context.Context, g graph_store.ContextReader) (map[s
 	return closure, nil
 }
 func isImportClosureExternalTarget(target string) bool {
-	targetNode := basetypes.ParseToNode(target)
+	targetNode := basetypes.ToNodeFromID(target)
 	if targetNode.Name == "" && targetNode.PkgName == "" {
 		return false
 	}
@@ -115,7 +115,7 @@ func isImportClosureExternalTarget(target string) bool {
 	return targetNode.Ecosys != ""
 }
 func isBareNameTarget(target string) bool {
-	targetNode := basetypes.ParseUnifiedNodeID(target)
+	targetNode := basetypes.ToNodeFromID(target)
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return false
 	}

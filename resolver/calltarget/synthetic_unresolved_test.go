@@ -40,7 +40,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
 			assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
-			target := basetypes.ParseUnifiedNodeID(edge.To)
+			target := basetypes.ToNodeFromID(edge.To)
 			assert.False(t, target.IsResolved)
 			assert.Equal(t, test.nodeKind, target.NodeKind)
 			assert.Nil(t, graph_testutil.Node(t, context.Background(), store, edge.To))
@@ -64,7 +64,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
-	target := basetypes.ParseUnifiedNodeID(resolved.To)
+	target := basetypes.ToNodeFromID(resolved.To)
 	assert.Equal(t, "example/pkg", target.PkgName)
 	assert.Equal(t, basetypes.KindField, target.NodeKind)
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
@@ -89,7 +89,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
-	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads).To)
+	target := basetypes.ToNodeFromID(requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads).To)
 	assert.Equal(t, "repo-a", target.PkgName)
 	assert.Equal(t, scopeID, target.ScopeID)
 }
@@ -109,7 +109,7 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
-	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
+	target := basetypes.ToNodeFromID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
 	assert.Equal(t, "file/pkg", target.PkgName)
 }
 
@@ -135,7 +135,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	assert.NotEqual(t, "field_b", resolved.To)
 	assert.Equal(t, 2, resolved.Meta[basetypes.MetaCandidateCount])
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, resolved.Meta[basetypes.MetaResolverReason])
-	target := basetypes.ParseUnifiedNodeID(resolved.To)
+	target := basetypes.ToNodeFromID(resolved.To)
 	assert.Equal(t, "cmd", target.PkgName)
 }
 
@@ -164,7 +164,7 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 			count := mustResolveAll(t, New(store))
 			require.Equal(t, 1, count)
 			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)
-			target := basetypes.ParseUnifiedNodeID(resolved.To)
+			target := basetypes.ToNodeFromID(resolved.To)
 			assert.Equal(t, "pkg", target.PkgName)
 			assert.Equal(t, test.wantKind, target.NodeKind)
 			assert.False(t, target.IsResolved)

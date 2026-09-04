@@ -78,7 +78,7 @@ func ParseTarget(edge *basetypes.Edge) (basetypes.ToNode, bool) {
 	if edge == nil {
 		return basetypes.ToNode{}, false
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	if target.FilePath != "" {
 		return basetypes.ToNode{}, false
 	}

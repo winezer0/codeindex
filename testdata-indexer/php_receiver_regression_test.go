@@ -24,7 +24,7 @@ func hasPHPRunTarget(edges []*basetypes.Edge, typeName string) bool {
 		if !sameEdgeLocation(edge, "FuncCall.php", 11) || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.TypeName == typeName && targetSymbolName(target) == "run" {
 			return true
 		}

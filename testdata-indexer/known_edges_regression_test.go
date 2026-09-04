@@ -64,7 +64,7 @@ func hasForbiddenTarget(edges []*basetypes.Edge, tc forbiddenEdgeCase) bool {
 		if !sameEdgeLocation(edge, tc.sourceFile, tc.line) || edge.Kind != tc.kind {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if targetSymbolName(target) == tc.targetName && target.TypeName == tc.targetType {
 			return true
 		}
@@ -76,7 +76,7 @@ func countRelationTargets(edges []*basetypes.Edge, sourceFile string, line int, 
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != kind {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if targetSymbolName(target) != targetName {
 			continue
 		}

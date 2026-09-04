@@ -80,7 +80,7 @@ func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {
 	if unresolved, ok := repoutils.ParseUnresolvedTarget(id); ok {
 		toNode = unresolved
 	} else if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) {
-		toNode = basetypes.ParseToNode(id)
+		toNode = basetypes.ToNodeFromID(id)
 	} else {
 		return nil
 	}

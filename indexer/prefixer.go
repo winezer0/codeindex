@@ -67,7 +67,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 			}
 		}
 		if edge.To != "" && !basetypes.IsExternalEdge(edge) && repoutils.IsUnresolvedTarget(edge.To) {
-			toNode := basetypes.ParseToNode(edge.To)
+			toNode := basetypes.ToNodeFromID(edge.To)
 			if toNode.ID != "" && toNode.ScopeID != scopeID {
 				stats.Targets++
 			}
@@ -194,7 +194,7 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 	if edge.To == "" || basetypes.IsExternalEdge(edge) {
 		return
 	}
-	toNode := basetypes.ParseToNode(edge.To)
+	toNode := basetypes.ToNodeFromID(edge.To)
 	if toNode.ID == "" {
 		return
 	}

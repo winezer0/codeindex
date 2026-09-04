@@ -86,7 +86,7 @@ func edgeNames(ctx context.Context, g graph_store.ContextReader, edge *basetypes
 	return edgeNameKey{from: fromName, to: edgeTargetName(edge.To)}, nil
 }
 func edgeTargetName(to string) string {
-	target := basetypes.ParseUnifiedNodeID(to)
+	target := basetypes.ToNodeFromID(to)
 	if target.Name != "" {
 		return target.Name
 	}

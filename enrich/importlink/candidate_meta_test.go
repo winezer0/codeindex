@@ -28,7 +28,7 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 0, fileResolved)
 	assert.Equal(t, 1, moduleResolved)
-	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
+	assert.Equal(t, basetypes.KindModule, basetypes.ToNodeFromID(edge.To).NodeKind)
 	assert.Equal(t, basetypes.ResolutionMissing, edge.ResolutionState)
 	assert.Equal(t, basetypes.ResolutionMissing, graph_testutil.Node(t, context.Background(), store, edge.To).ResolutionState)
 	assert.Equal(t, basetypes.OriginSpeculative, edge.Origin)

@@ -41,7 +41,7 @@ func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T)
 		if edge == nil || edge.Kind != basetypes.EdgeImplements {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		require.NotEqual(t, "SpringBootApplication", targetSymbolName(target), "annotation type must not be inferred as implemented")
 		require.NotEqual(t, "RestController", targetSymbolName(target), "annotation type must not be inferred as implemented")
 		require.NotEqual(t, "GetMapping", targetSymbolName(target), "annotation type must not be inferred as implemented")
@@ -56,8 +56,8 @@ func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 		if edge == nil || edge.Kind != basetypes.EdgeImplements {
 			continue
 		}
-		from := basetypes.ParseUnifiedNodeID(edge.From)
-		to := basetypes.ParseUnifiedNodeID(edge.To)
+		from := basetypes.ToNodeFromID(edge.From)
+		to := basetypes.ToNodeFromID(edge.To)
 		if targetSymbolName(from) == "InterfaceImpl" && relationTargetMatches(to, "VulnRunner") {
 			count++
 		}
@@ -77,8 +77,8 @@ func findImplementsEdge(edges []*basetypes.Edge, fromName, targetName string) *b
 		if edge == nil || edge.Kind != basetypes.EdgeImplements {
 			continue
 		}
-		from := basetypes.ParseUnifiedNodeID(edge.From)
-		to := basetypes.ParseUnifiedNodeID(edge.To)
+		from := basetypes.ToNodeFromID(edge.From)
+		to := basetypes.ToNodeFromID(edge.To)
 		if targetSymbolName(from) == fromName && relationTargetMatches(to, targetName) {
 			return edge
 		}

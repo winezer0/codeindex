@@ -70,8 +70,8 @@ func assertPHPRelation(t *testing.T, edges []*basetypes.Edge, kind basetypes.Edg
 		if edge == nil || edge.Kind != kind {
 			continue
 		}
-		from := basetypes.ParseUnifiedNodeID(edge.From)
-		to := basetypes.ParseUnifiedNodeID(edge.To)
+		from := basetypes.ToNodeFromID(edge.From)
+		to := basetypes.ToNodeFromID(edge.To)
 		if targetSymbolName(from) == fromName && targetSymbolName(to) == targetName {
 			return
 		}
@@ -94,8 +94,8 @@ func assertPHPCallTarget(t *testing.T, edges []*basetypes.Edge, want phpCallExpe
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || !strings.HasSuffix(edge.SourceFile, want.sourceFile) {
 			continue
 		}
-		from := basetypes.ParseUnifiedNodeID(edge.From)
-		to := basetypes.ParseUnifiedNodeID(edge.To)
+		from := basetypes.ToNodeFromID(edge.From)
+		to := basetypes.ToNodeFromID(edge.To)
 		if from.TypeName != want.fromType || targetSymbolName(from) != want.fromMethod ||
 			to.TypeName != want.targetType || targetSymbolName(to) != want.targetMethod {
 			continue
@@ -114,8 +114,8 @@ func assertPHPCallAbsent(t *testing.T, edges []*basetypes.Edge, want phpCallExpe
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || !strings.HasSuffix(edge.SourceFile, want.sourceFile) {
 			continue
 		}
-		from := basetypes.ParseUnifiedNodeID(edge.From)
-		to := basetypes.ParseUnifiedNodeID(edge.To)
+		from := basetypes.ToNodeFromID(edge.From)
+		to := basetypes.ToNodeFromID(edge.To)
 		if from.TypeName == want.fromType && targetSymbolName(from) == want.fromMethod &&
 			to.TypeName == want.targetType && targetSymbolName(to) == want.targetMethod {
 			t.Fatalf("unexpected PHP call %s.%s -> %s.%s in %s", want.fromType, want.fromMethod, want.targetType, want.targetMethod, want.sourceFile)

@@ -256,7 +256,7 @@ func extractCrossRepoName(nodeID string) string {
 	if target, ok := repoutils.ParseUnresolvedTarget(nodeID); ok {
 		return toNodeSymbolName(target)
 	}
-	toNode := basetypes.ParseToNode(nodeID)
+	toNode := basetypes.ToNodeFromID(nodeID)
 	if !toNode.IsResolved {
 		return toNodeSymbolName(toNode)
 	}

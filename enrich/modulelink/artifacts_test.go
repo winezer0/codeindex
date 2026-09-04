@@ -23,7 +23,7 @@ func TestBuildGraphArtifacts(t *testing.T) {
 		t.Fatalf("expected 3 edges, got %d", len(edges))
 	}
 	for _, edge := range edges {
-		if edge.Kind != basetypes.EdgeDependsOnModule || basetypes.ParseToNode(edge.From).NodeKind != basetypes.KindFile {
+		if edge.Kind != basetypes.EdgeDependsOnModule || basetypes.ToNodeFromID(edge.From).NodeKind != basetypes.KindFile {
 			t.Fatalf("unexpected edge: %+v", edge)
 		}
 	}
@@ -59,7 +59,7 @@ func TestBuildWorkspaceArtifacts(t *testing.T) {
 	}
 	got := []string{edges[0].To, edges[1].To}
 	sort.Strings(got)
-	if basetypes.ParseToNode(got[0]).NodeKind != basetypes.KindFile || basetypes.ParseToNode(got[1]).NodeKind != basetypes.KindFile {
+	if basetypes.ToNodeFromID(got[0]).NodeKind != basetypes.KindFile || basetypes.ToNodeFromID(got[1]).NodeKind != basetypes.KindFile {
 		t.Fatalf("unexpected targets: %v", got)
 	}
 }

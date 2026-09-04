@@ -55,7 +55,7 @@ func dataflowSummary(t *testing.T, graph graph_store.Store) []string {
 		if edge == nil || (edge.Kind != basetypes.EdgeValueFlow && edge.Kind != basetypes.EdgeArgOf && edge.Kind != basetypes.EdgeReturnsTo) {
 			continue
 		}
-		result = append(result, fmt.Sprintf("%s:%s->%s", edge.Kind, basetypes.ParseToNode(edge.From).SymbolName(), basetypes.ParseToNode(edge.To).SymbolName()))
+		result = append(result, fmt.Sprintf("%s:%s->%s", edge.Kind, basetypes.ToNodeFromID(edge.From).SymbolName(), basetypes.ToNodeFromID(edge.To).SymbolName()))
 	}
 	return result
 }

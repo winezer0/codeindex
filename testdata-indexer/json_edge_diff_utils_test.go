@@ -244,7 +244,7 @@ func edgeUpgradeScore(beforeTo, afterTo, wantName string) int {
 	return 0
 }
 func targetTypeOrPackageName(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	if tn.TypeName != "" {
 		return tn.TypeName
 	}
@@ -257,13 +257,13 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	tn := basetypes.ParseToNode(to)
+	tn := basetypes.ToNodeFromID(to)
 	return tn.IsResolved && tn.Ecosys != ""
 }
 func trailingSym(id string) string {
 	// Unified format: extract Name via ParseUnifiedNodeID
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
-		tn := basetypes.ParseUnifiedNodeID(id)
+		tn := basetypes.ToNodeFromID(id)
 		if tn.Method != "" {
 			return trailingName(tn.Method)
 		}

@@ -187,7 +187,7 @@ func reexportTargetName(edge *basetypes.Edge, fallback string) string {
 	if edge == nil {
 		return fallback
 	}
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	if edge.Meta != nil {
 		if name, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && strings.TrimSpace(name) != "" {
 			name = strings.TrimSpace(name)

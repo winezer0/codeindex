@@ -132,7 +132,7 @@ func findModuleByNodesInScope(nodes []*basetypes.Node, importPath, scopeID strin
 func findModuleForEdge(nodes []*basetypes.Node, importPath string, edge *basetypes.Edge) *basetypes.Node {
 	scopeID := ""
 	if edge != nil {
-		scopeID = basetypes.ParseToNode(edge.From).ScopeID
+		scopeID = basetypes.ToNodeFromID(edge.From).ScopeID
 	}
 	return findModuleByNodesInScope(nodes, importPath, scopeID)
 }

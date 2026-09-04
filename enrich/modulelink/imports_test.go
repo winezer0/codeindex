@@ -112,7 +112,7 @@ func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, edges, 1)
 	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
-	parsed := basetypes.ParseToNode(edges[0].To)
+	parsed := basetypes.ToNodeFromID(edges[0].To)
 	assert.False(t, parsed.IsResolved)
 	assert.Equal(t, scopeID, parsed.ScopeID)
 	assert.Equal(t, spec.Path, parsed.PkgName)

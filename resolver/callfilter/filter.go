@@ -19,7 +19,7 @@ func (f *Filter) MatchCall(edge *basetypes.Edge, hints ...CallHint) (Match, bool
 	}
 	target, ok := ParseTarget(edge)
 	if !ok {
-		target = basetypes.ParseUnifiedNodeID(edge.To)
+		target = basetypes.ToNodeFromID(edge.To)
 		ok = isScopedImportCandidate(edge, target)
 	}
 	if !ok {

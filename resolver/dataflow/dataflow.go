@@ -167,7 +167,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 		return false
 	}
 	// Extract symbol name from calleeText (unified format preferred)
-	bare := basetypes.ParseUnifiedNodeID(calleeText).Name
+	bare := basetypes.ToNodeFromID(calleeText).Name
 	if bare == "" {
 		return false
 	}
@@ -177,7 +177,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	}
 	// Extract trailing name from resolved To
 	to := call.To
-	tn := basetypes.ParseUnifiedNodeID(to)
+	tn := basetypes.ToNodeFromID(to)
 	if tn.Name != "" {
 		return tn.Name == bare
 	}

@@ -171,7 +171,7 @@ func normalizeParserCandidates(candidates []string) []string {
 func localCandidateIDs(candidates []string) []string {
 	result := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
-		toNode := basetypes.ParseUnifiedNodeID(candidate)
+		toNode := basetypes.ToNodeFromID(candidate)
 		if toNode.Name == "" || toNode.FilePath == "" {
 			result = append(result, candidate)
 			continue

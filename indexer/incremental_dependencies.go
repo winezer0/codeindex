@@ -194,7 +194,7 @@ func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReade
 			if edge == nil || edge.SourceFile == "" {
 				continue
 			}
-			to := basetypes.ParseToNode(edge.To)
+			to := basetypes.ToNodeFromID(edge.To)
 			importPath := to.PkgName
 			if edge.Meta != nil {
 				if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {

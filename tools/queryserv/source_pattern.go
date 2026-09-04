@@ -34,7 +34,7 @@ func matchesAnySource(node *basetypes.Node, patterns []string) bool {
 		return direct
 	}
 	callee, _ := node.Meta[basetypes.MetaCalleeTarget].(string)
-	producer := basetypes.ParseToNode(callee).SymbolName()
+	producer := basetypes.ToNodeFromID(callee).SymbolName()
 	for _, pattern := range patterns {
 		if patternMatchesValue(pattern, producer) {
 			return true

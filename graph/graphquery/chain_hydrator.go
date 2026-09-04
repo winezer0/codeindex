@@ -173,7 +173,7 @@ func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 
 // snapshotUnresolvedNode parses canonical unresolved target metadata without graph mutation.
 func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
-	target := basetypes.ParseUnifiedNodeID(nodeID)
+	target := basetypes.ToNodeFromID(nodeID)
 	if target.ID == "" {
 		return NodeSnapshot{ID: nodeID, Name: nodeID, Resolved: false}
 	}

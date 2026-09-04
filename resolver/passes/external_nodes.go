@@ -12,7 +12,7 @@ import (
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
 // It returns the reindex description when the edge target is normalized.
 func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, moduleClass basetypes.ModuleClass) (bool, error) {
-	toNode := basetypes.ParseToNode(e.To)
+	toNode := basetypes.ToNodeFromID(e.To)
 	if !isResolvedImportTarget(toNode) {
 		return false, nil
 	}
@@ -104,7 +104,7 @@ func syntheticExternalCallMeta(extra map[string]any) map[string]any {
 	return meta
 }
 func isCanonicalExternalCallTarget(ctx context.Context, target string, g graph_store.ContextReader) (bool, error) {
-	tn := basetypes.ParseToNode(target)
+	tn := basetypes.ToNodeFromID(target)
 	if !tn.IsResolved || tn.PkgName == "" {
 		return false, nil
 	}
@@ -164,7 +164,7 @@ func externalTargetClass(e *basetypes.Edge) (basetypes.ModuleClass, bool) {
 	if e == nil {
 		return basetypes.ModuleUnknown, false
 	}
-	toNode := basetypes.ParseToNode(e.To)
+	toNode := basetypes.ToNodeFromID(e.To)
 	language := externalCallLanguage(toNode)
 	if language == "" {
 		language = basetypes.LanguageGo
@@ -209,7 +209,7 @@ func isResolvedImportTarget(toNode basetypes.ToNode) bool {
 	return false
 }
 func parseExternalTarget(target string, moduleClass basetypes.ModuleClass) string {
-	toNode := basetypes.ParseToNode(target)
+	toNode := basetypes.ToNodeFromID(target)
 	if toNode.PkgName == "" {
 		return ""
 	}

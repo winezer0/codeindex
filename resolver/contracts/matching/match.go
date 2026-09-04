@@ -247,7 +247,7 @@ func extractRPCInfo(c contractmodel.Contract) (service, method string) {
 	}
 	// Parse service/method from ID (unified format)
 	if service == "" || method == "" {
-		tn := basetypes.ParseUnifiedNodeID(c.ID)
+		tn := basetypes.ToNodeFromID(c.ID)
 		if tn.TypeName != "" {
 			service = tn.TypeName
 		}

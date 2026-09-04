@@ -20,7 +20,7 @@ func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	if e.ArgCount != nil {
 		return *e.ArgCount, true
 	}
-	target := basetypes.ParseUnifiedNodeID(e.To)
+	target := basetypes.ToNodeFromID(e.To)
 	if target.ArgCount == nil {
 		return basetypes.ArityRange{}, false
 	}
@@ -52,7 +52,7 @@ func receiverTargetConflicts(edge *basetypes.Edge, targetNode *basetypes.Node) b
 		targetType = simpleTypeName(targetNode.TypeName)
 	}
 	if targetType == "" && edge != nil {
-		targetType = simpleTypeName(basetypes.ParseUnifiedNodeID(edge.To).TypeName)
+		targetType = simpleTypeName(basetypes.ToNodeFromID(edge.To).TypeName)
 	}
 	return targetType != "" && targetType != edgeReceiverType(edge)
 }
@@ -183,7 +183,7 @@ func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {
 	}
 }
 func parseImportTarget(target string) (string, bool) {
-	toNode := basetypes.ParseToNode(target)
+	toNode := basetypes.ToNodeFromID(target)
 	if toNode.Name == "" && toNode.PkgName == "" {
 		return "", false
 	}
@@ -328,7 +328,7 @@ func exactImportPath(edge *basetypes.Edge) string {
 			return strings.TrimSpace(path)
 		}
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	return strings.TrimSpace(target.PkgName)
 }
 func (ctx *ResolverContext) addTypeParent(child, parent string) {
@@ -348,7 +348,7 @@ func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
 	if node := ctx.nodeByID[to]; node != nil {
 		return typeNameFromNode(node)
 	}
-	target := basetypes.ParseUnifiedNodeID(to)
+	target := basetypes.ToNodeFromID(to)
 	if target.TypeName != "" {
 		return simpleTypeName(target.TypeName)
 	}

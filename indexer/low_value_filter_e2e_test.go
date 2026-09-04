@@ -148,7 +148,7 @@ func countLowValueCalls(edges []*basetypes.Edge, fixture lowValueFilterFixture) 
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		symbol := target.Name
 		if target.Method != "" {
 			symbol = target.Method
@@ -165,7 +165,7 @@ func countCallsByName(edges []*basetypes.Edge, name string) int {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.Name == name || target.Method == name {
 			count++
 		}

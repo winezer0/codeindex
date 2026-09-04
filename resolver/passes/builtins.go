@@ -88,7 +88,7 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 	return count, stats, nil
 }
 func builtinTarget(nodeID string) string {
-	targetNode := basetypes.ParseToNode(nodeID)
+	targetNode := basetypes.ToNodeFromID(nodeID)
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return ""
 	}

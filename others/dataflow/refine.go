@@ -188,7 +188,7 @@ func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string
 // 参数变量匹配CFG入口块合成param语句；局部变量匹配覆盖该绑定行的定义语句
 func (r *Refiner) bindingDefStmt(ctx context.Context, ent *refEntry, id, name string) (*cfg2.Statement, error) {
 	// 统一格式：解析 ToNode 判断 KindParam
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	isParam := tn.NodeKind == basetypes.KindParam
 	if isParam {
 		for _, st := range ent.c.Stmts {
@@ -276,7 +276,7 @@ func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id st
 // 旧格式 `owner#local:name` 仍兼容存量数据。
 // 返回值 owner 仅对旧格式有效（嵌入在 ID 中），统一格式下需通过 GetOutEdges 查找。
 func splitBindingID(id string) (owner, name string, ok bool) {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	if tn.NodeKind == basetypes.KindLocal || tn.NodeKind == basetypes.KindParam {
 		return "", tn.Name, true
 	}

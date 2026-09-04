@@ -189,7 +189,7 @@ func TestScopedTypePathRejectsCrossScopeRelation(t *testing.T) {
 func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language string) {
 	t.Helper()
 	for _, edge := range edges {
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}
@@ -497,7 +497,7 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 	if len(edges) != 1 {
 		t.Fatalf("expected one unresolved call edge, got %d", len(edges))
 	}
-	target := basetypes.ParseUnifiedNodeID(edges[0].To)
+	target := basetypes.ToNodeFromID(edges[0].To)
 	if target.IsResolved {
 		t.Fatal("unknown receiver must remain a canonical unresolved target")
 	}

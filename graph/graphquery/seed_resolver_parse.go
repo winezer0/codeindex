@@ -32,7 +32,7 @@ func parseSeedParts(query SeedQuery) seedParts {
 	}
 	target, unresolved := repoutils.ParseUnresolvedTarget(canonicalID)
 	if !unresolved {
-		target = basetypes.ParseUnifiedNodeID(canonicalID)
+		target = basetypes.ToNodeFromID(canonicalID)
 	}
 	if target.ID != "" {
 		if target.PkgName != "" {
@@ -138,7 +138,7 @@ func seedTargetNameMatches(id, method string) bool {
 	}
 	target, unresolved := repoutils.ParseUnresolvedTarget(id)
 	if !unresolved {
-		target = basetypes.ParseUnifiedNodeID(id)
+		target = basetypes.ToNodeFromID(id)
 	}
 	if target.Method != "" {
 		return target.Method == method

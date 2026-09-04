@@ -152,13 +152,13 @@ func indexerGoIsStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	tn := basetypes.ParseToNode(to)
+	tn := basetypes.ToNodeFromID(to)
 	return tn.IsResolved && tn.Ecosys != ""
 }
 func indexerGoTrailingSym(id string) string {
 	// Unified format: extract Name via ParseUnifiedNodeID
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
-		tn := basetypes.ParseUnifiedNodeID(id)
+		tn := basetypes.ToNodeFromID(id)
 		if tn.Method != "" {
 			return indexerGoTrailingName(tn.Method)
 		}
@@ -286,7 +286,7 @@ func indexerGoEdgeUpgradeScore(beforeTo, afterTo, wantName string) int {
 	return 0
 }
 func indexerGoTargetTypeOrPackageName(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
+	tn := basetypes.ToNodeFromID(id)
 	if tn.TypeName != "" {
 		return tn.TypeName
 	}

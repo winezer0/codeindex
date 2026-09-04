@@ -65,7 +65,7 @@ func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge
 	require.NotContains(t, edge.From, "UNRS::", "resolved edge from must not contain UNRS for %s: %s", lang, weakOriginSample(edge))
 	require.False(t, basetypes.IsUnresolvedTarget(edge.From), "resolved edge from must be concrete for %s: %s", lang, weakOriginSample(edge))
 	if basetypes.IsUnresolvedTarget(edge.To) {
-		target := basetypes.ParseToNode(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		require.False(t, target.IsResolved, "unresolved boundary target must remain unresolved for %s: %s", lang, weakOriginSample(edge))
 		return
 	}
@@ -78,7 +78,7 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 	if edge.Kind != basetypes.EdgeContains {
 		return
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	if target.NodeKind != basetypes.KindModule || !basetypes.IsExternalEdge(edge) {
 		return
 	}

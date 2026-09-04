@@ -288,7 +288,7 @@ func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *b
 	if target := ctx.nodeByID[edge.To]; isMethodSetTypeNode(target) {
 		return target
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	rawName := target.TypeName
 	if rawName == "" {
 		rawName = target.Name

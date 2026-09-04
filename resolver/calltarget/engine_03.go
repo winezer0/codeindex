@@ -301,7 +301,7 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		}
 		targetName := resolvedEdgeTargetName(ctx, edge)
 		if targetName == "" {
-			targetName = basetypes.ParseUnifiedNodeID(edge.To).Method
+			targetName = basetypes.ToNodeFromID(edge.To).Method
 		}
 		if targetName == "" {
 			continue

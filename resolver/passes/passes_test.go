@@ -170,7 +170,7 @@ func TestResolveBuiltins_RewritesCanonicalUnresolvedBareName(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
-	parsed := basetypes.ParseToNode(edge.To)
+	parsed := basetypes.ToNodeFromID(edge.To)
 	if !parsed.IsResolved {
 		t.Fatal("expected builtin target to be resolved")
 	}
@@ -190,7 +190,7 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
-	parsed := basetypes.ParseToNode(edge.To)
+	parsed := basetypes.ToNodeFromID(edge.To)
 	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindFunction || parsed.Name != "make" {
 		t.Fatalf("expected resolved builtin make, got %+v", parsed)
 	}
@@ -372,7 +372,7 @@ func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *tes
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized edge, got %d", got)
 	}
-	parsed := basetypes.ParseToNode(edge.To)
+	parsed := basetypes.ToNodeFromID(edge.To)
 	if !parsed.IsResolved || parsed.PkgName != "os/exec" || parsed.Name != "Command" {
 		t.Fatalf("unexpected materialized target: %#v", parsed)
 	}
@@ -392,7 +392,7 @@ func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized C++ edge, got %d", got)
 	}
-	parsed := basetypes.ParseToNode(edge.To)
+	parsed := basetypes.ToNodeFromID(edge.To)
 	if !parsed.IsResolved || parsed.Name != "system" || parsed.PkgName != "cstdlib" {
 		t.Fatalf("unexpected C++ target: %#v", parsed)
 	}
@@ -484,7 +484,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
-	parsed := basetypes.ParseToNode(edge.To)
+	parsed := basetypes.ToNodeFromID(edge.To)
 	if parsed.NodeKind != basetypes.KindMethod {
 		t.Fatalf("expected method kind, got %s", parsed.NodeKind)
 	}

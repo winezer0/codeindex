@@ -73,7 +73,7 @@ func (idx *Indexer) rescopePendingFact(fact *basetypes.DataflowFact) {
 	if idx == nil || fact == nil {
 		return
 	}
-	scopeID := basetypes.ParseToNode(fact.SourceKey).ScopeID
+	scopeID := basetypes.ToNodeFromID(fact.SourceKey).ScopeID
 	if scopeID == "" {
 		projectID := idx.projectIDForRelPath(fact.SourceFile)
 		if resolved, err := idx.scopeIDForProject(projectID); err == nil {
@@ -83,12 +83,12 @@ func (idx *Indexer) rescopePendingFact(fact *basetypes.DataflowFact) {
 	if scopeID == "" {
 		return
 	}
-	if basetypes.ParseToNode(fact.SourceKey).ScopeID == "" {
+	if basetypes.ToNodeFromID(fact.SourceKey).ScopeID == "" {
 		if scoped := basetypes.RescopeToNodeID(fact.SourceKey, scopeID); scoped != "" {
 			fact.SourceKey = scoped
 		}
 	}
-	if basetypes.ParseToNode(fact.TargetID).ScopeID == "" {
+	if basetypes.ToNodeFromID(fact.TargetID).ScopeID == "" {
 		if scoped := basetypes.RescopeToNodeID(fact.TargetID, scopeID); scoped != "" {
 			fact.TargetID = scoped
 		}

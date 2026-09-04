@@ -6,7 +6,7 @@ import (
 )
 
 func parseImportTarget(target string) (string, bool) {
-	toNode := basetypes.ParseToNode(target)
+	toNode := basetypes.ToNodeFromID(target)
 	if toNode.Name == "" && toNode.PkgName == "" {
 		return "", false
 	}
@@ -28,6 +28,6 @@ func isCanonicalUnresolvedTarget(target string) bool {
 	return repoutils.IsUnresolvedTarget(target)
 }
 func isCanonicalExternalTarget(target string) bool {
-	toNode := basetypes.ParseToNode(target)
+	toNode := basetypes.ToNodeFromID(target)
 	return toNode.IsResolved && toNode.Ecosys != ""
 }

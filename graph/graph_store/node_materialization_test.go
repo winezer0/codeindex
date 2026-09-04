@@ -23,7 +23,7 @@ func TestMaterializeResolvedNodeCanonicalizesPersistedIdentity(t *testing.T) {
 	require.Equal(t, "Serve", node.Name)
 	require.NotEqual(t, "NODE::stale", node.ID)
 	require.True(t, basetypes.IsResolvedTarget(node.ID))
-	parsed := basetypes.ParseToNode(node.ID)
+	parsed := basetypes.ToNodeFromID(node.ID)
 	require.Equal(t, node.Name, parsed.Name)
 	require.Empty(t, parsed.Method)
 	require.Empty(t, parsed.Alias)

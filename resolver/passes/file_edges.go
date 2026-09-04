@@ -56,7 +56,7 @@ func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.ContextReader, f
 	return nil
 }
 func isUnresolvedTarget(to string) bool {
-	targetNode := basetypes.ParseToNode(to)
+	targetNode := basetypes.ToNodeFromID(to)
 	return !targetNode.IsResolved && targetNode.Name != ""
 }
 

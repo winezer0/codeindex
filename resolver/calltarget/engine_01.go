@@ -108,7 +108,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			// fallback must not rewrite this edge after receiver resolution.
 			continue
 		}
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		tn := basetypes.ToNodeFromID(e.To)
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
 		}
@@ -146,7 +146,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
-		target := basetypes.ParseUnifiedNodeID(e.To)
+		target := basetypes.ToNodeFromID(e.To)
 		if target.Method != "" {
 			targetName = target.Method
 		}
@@ -167,7 +167,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if e.Kind != basetypes.EdgeArgOf {
 			continue
 		}
-		tn := basetypes.ParseUnifiedNodeID(e.To)
+		tn := basetypes.ToNodeFromID(e.To)
 		targetName := resolvedEdgeTargetName(ctx, e)
 		if targetName == "" {
 			targetName = toNodeSymbolName(tn)
@@ -268,7 +268,7 @@ func rejectCandidateCallTargets(edges []*basetypes.Edge, nodes map[string]*baset
 			continue
 		}
 		oldKey := basetypes.EdgeKeyOf(edge)
-		targetRef := basetypes.ParseUnifiedNodeID(edge.To)
+		targetRef := basetypes.ToNodeFromID(edge.To)
 		targetRef.IsResolved = false
 		targetRef.ID = ""
 		targetRef.FilePath = ""

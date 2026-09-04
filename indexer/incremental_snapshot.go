@@ -54,7 +54,7 @@ func isResolvedRefTarget(targetID string) bool {
 	if targetID == "" {
 		return false
 	}
-	return basetypes.ParseToNode(targetID).IsResolved
+	return basetypes.ToNodeFromID(targetID).IsResolved
 }
 func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, current, original graph_store.SidecarSnapshot, changed []string) (graph_store.SidecarSnapshot, error) {
 	nodes, err := stage.AllNodesContext(ctx)

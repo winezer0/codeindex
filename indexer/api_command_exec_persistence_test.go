@@ -175,7 +175,7 @@ void api_handler(const char *cmd) { printf("noise"); system(cmd); }
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.Name == "printf" || target.Method == "printf" {
 			t.Fatal("console output edge survived low-value filtering")
 		}
@@ -407,7 +407,7 @@ func findCommandTarget(edges []*basetypes.Edge, language string, names []string)
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.Language != language {
 			continue
 		}

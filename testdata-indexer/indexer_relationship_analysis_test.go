@@ -192,7 +192,7 @@ func countGoExternalTargets(edges []*basetypes.Edge) []analysisCount {
 	counts := make(map[string]int)
 	for _, e := range edges {
 		if isGoSyntheticExternalEdge(e) {
-			tn := basetypes.ParseUnifiedNodeID(e.To)
+			tn := basetypes.ToNodeFromID(e.To)
 			counts[string(tn.NodeKind)+"|"+tn.Name+"|"+tn.PkgName]++
 		}
 	}
@@ -231,7 +231,7 @@ func sampleGoEdges(edges []*basetypes.Edge, limit int) []goRelationshipSample {
 	return out
 }
 func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
-	tn := basetypes.ParseUnifiedNodeID(e.To)
+	tn := basetypes.ToNodeFromID(e.To)
 	return goRelationshipSample{
 		Kind:            string(e.Kind),
 		ModuleClass:     e.TargetModuleClass,

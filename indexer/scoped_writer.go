@@ -146,7 +146,7 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 	}
 	// Edge scope belongs to its canonical source node. Targets may belong to a
 	// nested or another project scope, so never force them into the root scope.
-	from := basetypes.ParseToNode(edge.From)
+	from := basetypes.ToNodeFromID(edge.From)
 	scopeID := from.ScopeID
 	projectID := from.ProjectID
 	if scopeID == "" {
@@ -156,7 +156,7 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 			return err
 		}
 		projectID = "."
-		if target := basetypes.ParseToNode(edge.To); target.ID != "" && target.ScopeID != scopeID {
+		if target := basetypes.ToNodeFromID(edge.To); target.ID != "" && target.ScopeID != scopeID {
 			edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
 		}
 	}

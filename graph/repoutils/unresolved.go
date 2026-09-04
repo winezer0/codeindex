@@ -21,7 +21,7 @@ func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
 	if !basetypes.IsCanonicalUnresolvedTarget(canonical) {
 		return basetypes.ToNode{}, false
 	}
-	return basetypes.ParseUnifiedNodeID(canonical), true
+	return basetypes.ToNodeFromID(canonical), true
 }
 
 // IsUnresolvedTarget reports whether the given node ID is a canonical unresolved placeholder.

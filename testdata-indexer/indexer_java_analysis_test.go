@@ -60,7 +60,7 @@ func indexerCallLineKey(filePath string, line int) string {
 func indexerFilterCallEdgesByTarget(edges []*basetypes.Edge, method string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		targetMethod := target.Method
 		if targetMethod == "" {
 			targetMethod = target.Name

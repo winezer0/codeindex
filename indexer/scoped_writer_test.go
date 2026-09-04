@@ -27,7 +27,7 @@ func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildScopeID() error = %v", err)
 	}
-	parsed := basetypes.ParseToNode(node.ID)
+	parsed := basetypes.ToNodeFromID(node.ID)
 	if parsed.Method != "" || parsed.Name != "*.Query" {
 		t.Fatalf("normalized method identity = name:%q method:%q, want Name only", parsed.Name, parsed.Method)
 	}
@@ -52,7 +52,7 @@ func TestNormalizeScopedEdgeScopesExternalTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildScopeID() error = %v", err)
 	}
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	if target.ScopeID != scopeID {
 		t.Fatalf("normalized edge scope = %q, want %q", target.ScopeID, scopeID)
 	}

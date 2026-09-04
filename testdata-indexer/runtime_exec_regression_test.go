@@ -39,7 +39,7 @@ func hasRuntimeExecSelfEdge(edges []*basetypes.Edge, sourceFile string, line int
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.TypeName == "VulnParent" && targetSymbolName(target) == "exec" && target.FilePath != "" {
 			return true
 		}
@@ -51,7 +51,7 @@ func hasRuntimeExecBuiltinEdge(edges []*basetypes.Edge, sourceFile string, line 
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}

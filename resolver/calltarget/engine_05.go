@@ -20,7 +20,7 @@ func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge,
 			active = append(active, edge)
 			continue
 		}
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		method := toNodeSymbolName(target)
 		if method == "" {
 			method = edge.To
@@ -91,7 +91,7 @@ func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution
 	if edge == nil {
 		return request
 	}
-	request.Target = basetypes.ParseUnifiedNodeID(edge.To)
+	request.Target = basetypes.ToNodeFromID(edge.To)
 	request.Call = resolution.CallShape{Kind: request.Target.NodeKind, ArgCount: edge.ArgCount}
 	if ctx == nil {
 		return request

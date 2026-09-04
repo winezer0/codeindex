@@ -43,7 +43,7 @@ func ValidateNodeIdentity(node *basetypes.Node) error {
 		!strings.HasPrefix(node.ID, basetypes.UnresolvedNodePrefix) {
 		return nil
 	}
-	parsed := basetypes.ParseToNode(node.ID)
+	parsed := basetypes.ToNodeFromID(node.ID)
 	if parsed.ID == "" {
 		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
 	}
@@ -70,7 +70,7 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if !strings.HasPrefix(node.ID, basetypes.ResolvedNodePrefix) {
 		return fmt.Errorf("%w: id=%q", ErrPersistedNodeOpaque, node.ID)
 	}
-	parsed := basetypes.ParseToNode(node.ID)
+	parsed := basetypes.ToNodeFromID(node.ID)
 	if parsed.ID == "" || !parsed.IsResolved {
 		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
 	}
@@ -146,7 +146,7 @@ func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*base
 			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
 		if basetypes.IsResolvedTarget(edge.To) && nodes[edge.To] == nil {
-			parsed := basetypes.ParseToNode(edge.To)
+			parsed := basetypes.ToNodeFromID(edge.To)
 			candidates := make([]string, 0, 2)
 			for id, node := range nodes {
 				if node != nil && node.Kind == parsed.NodeKind && node.Name == parsed.SymbolName() && node.FilePath == parsed.FilePath {

@@ -14,7 +14,7 @@ func compositionTargetFailureReason(ctx *ResolverContext, edge *basetypes.Edge) 
 	if ctx == nil || edge == nil {
 		return basetypes.ResolverReasonCompositionTargetUnresolved
 	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	rawName := target.TypeName
 	if rawName == "" {
 		rawName = target.Name
@@ -126,7 +126,7 @@ func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
 	if edge == nil || edge.SourceFile == "" {
 		return
 	}
-	importPath := basetypes.ParseUnifiedNodeID(edge.To).PkgName
+	importPath := basetypes.ToNodeFromID(edge.To).PkgName
 	if edge.Meta != nil {
 		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
 			importPath = value
@@ -189,7 +189,7 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return true
 	}
 	if node == nil {
-		target := basetypes.ParseUnifiedNodeID(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		return target.NodeKind == basetypes.KindMethod && target.Method != ""
 	}
 	if node.Kind != basetypes.KindMethod || node.Meta == nil {
@@ -216,7 +216,7 @@ func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.
 		}
 		return sameScopeTarget(ctx, binding.To, call.From)
 	}
-	target := basetypes.ParseUnifiedNodeID(binding.To)
+	target := basetypes.ToNodeFromID(binding.To)
 	if receiver != "" && target.Name != receiver {
 		return false
 	}

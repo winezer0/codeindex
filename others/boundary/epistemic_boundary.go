@@ -66,7 +66,7 @@ func ClassifyDroppedTarget(targetID string, moduleClass basetypes.ModuleClass, s
 	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
-	toNode := basetypes.ParseToNode(targetID)
+	toNode := basetypes.ToNodeFromID(targetID)
 	if toNode.Ecosys != "" {
 		return BoundaryExternal, true
 	}

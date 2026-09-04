@@ -66,7 +66,7 @@ func languageHint(edge *basetypes.Edge, caller *basetypes.Node) string {
 	if edge == nil {
 		return ""
 	}
-	return basetypes.ParseUnifiedNodeID(edge.To).Language
+	return basetypes.ToNodeFromID(edge.To).Language
 }
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
@@ -193,7 +193,7 @@ func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
 	}
-	tn := basetypes.ParseUnifiedNodeID(e.To)
+	tn := basetypes.ToNodeFromID(e.To)
 	if tn.Language != "" {
 		return tn.Language
 	}
@@ -206,7 +206,7 @@ func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bo
 	if edge == nil || child == nil || parent == nil || child.ScopeID != "" || parent.ScopeID != "" {
 		return false
 	}
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	return target.NodeKind == basetypes.KindImport
 }
 func typeRelationCandidates(nodes []*basetypes.Node, kind basetypes.EdgeKind) []*basetypes.Node {

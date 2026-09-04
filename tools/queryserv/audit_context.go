@@ -230,7 +230,7 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 	if edge == nil {
 		return false
 	}
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	importPath, importedName := target.PkgName, target.Name
 	if edge.Meta != nil {
 		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
@@ -265,7 +265,7 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 	return false
 }
 func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
-	target := basetypes.ParseToNode(edge.To)
+	target := basetypes.ToNodeFromID(edge.To)
 	info := toolscontract.PotentialSinkInfo{
 		Edge:         edgeInfo(edge),
 		ImportPath:   target.PkgName,

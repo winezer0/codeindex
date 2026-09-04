@@ -176,7 +176,7 @@ func classifyBusinessEdge(from, to *basetypes.Node, edges []*basetypes.Edge, byI
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.From != from.ID {
 			continue
 		}
-		target := basetypes.ParseToNode(edge.To)
+		target := basetypes.ToNodeFromID(edge.To)
 		if target.IsResolved && target.ID == to.ID {
 			result.Status = "confirmed"
 			return result

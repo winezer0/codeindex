@@ -63,7 +63,7 @@ func TestContractNodeIDUsesContractQualName(t *testing.T) {
 		SymbolID: "NODE::[function]::[handler]::[main.go]::[3]::[0]",
 		FilePath: "main.go", Line: 3, Language: basetypes.LanguageGo,
 	}
-	parsed := basetypes.ParseToNode(ContractNodeID(contract))
+	parsed := basetypes.ToNodeFromID(ContractNodeID(contract))
 	require.Equal(t, contract.ID, parsed.Name)
 	require.Equal(t, contract.QualName, parsed.QualName)
 	require.NotEqual(t, contract.SymbolID, parsed.QualName)
@@ -80,8 +80,8 @@ func TestContractNodeIDSeparatesInstancesFromContractID(t *testing.T) {
 	consumer.Role = RoleConsumer
 	consumer.Line = 20
 
-	providerNode := basetypes.ParseToNode(ContractNodeID(provider))
-	consumerNode := basetypes.ParseToNode(ContractNodeID(consumer))
+	providerNode := basetypes.ToNodeFromID(ContractNodeID(provider))
+	consumerNode := basetypes.ToNodeFromID(ContractNodeID(consumer))
 	require.NotEqual(t, ContractNodeID(provider), ContractNodeID(consumer))
 	require.Equal(t, provider.ID, providerNode.Name)
 	require.Equal(t, provider.ID, providerNode.QualName)

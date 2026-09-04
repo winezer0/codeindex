@@ -65,7 +65,7 @@ func hasCallBoundary(graph graph_store.Store, fromID, importPath, symbol string)
 			if edge == nil || edge.Kind != basetypes.EdgeCalls {
 				continue
 			}
-			target := basetypes.ParseToNode(edge.To)
+			target := basetypes.ToNodeFromID(edge.To)
 			name := target.Name
 			if target.Method != "" {
 				name = target.Method
@@ -128,7 +128,7 @@ func hasReturnsTo(graph graph_store.Store, fromSymbol, toQualName string) bool {
 			continue
 		}
 		symbol := fromSymbol[strings.LastIndex(fromSymbol, ".")+1:]
-		target := basetypes.ParseUnifiedNodeID(edge.From)
+		target := basetypes.ToNodeFromID(edge.From)
 		if target.Name == symbol || target.Method == symbol {
 			return true
 		}
