@@ -58,6 +58,7 @@ type cliArgs struct {
 	workspace        string
 	workers          int
 	enableTSTypes    bool
+	enableGoAnalysis bool
 	enableLSP        bool
 	enableSCIP       bool
 	enableCrash      bool
@@ -78,6 +79,7 @@ type cliOptions struct {
 	Workspace        string `short:"w" long:"workspace" description:"Workspace ID"`
 	Workers          int    `short:"j" long:"workers" default:"0" description:"Indexing and crash-isolated parsing workers; 0 uses logical CPU count"`
 	EnableTSTypes    bool   `short:"t" long:"enable-tstypes" description:"Enable Tree-sitter language type providers"`
+	EnableGoAnalysis bool   `long:"go-analysis" description:"Enable compiler-level Go type analysis"`
 	EnableSCIP       bool   `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
 	EnableLSP        bool   `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
 	EnableCrash      bool   `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
@@ -112,7 +114,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableGoAnalysis: options.EnableGoAnalysis, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -318,7 +320,8 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Log
 	cfg.EnableLSP = args.enableLSP
 	cfg.EnableSCIP = args.enableSCIP
 	cfg.EnableTSTypes = args.enableTSTypes
-	cfg.SemanticEnrichmentEnabled = args.enableTSTypes || args.enableLSP || args.enableSCIP
+	cfg.EnableGoAnalysis = args.enableGoAnalysis
+	cfg.SemanticEnrichmentEnabled = args.enableTSTypes || args.enableGoAnalysis || args.enableLSP || args.enableSCIP
 	cfg.CrashIsolation = args.enableCrash
 	cfg.DisableValueFlow = args.disableValueFlow
 	cfg.ExcludeTests = !args.includeTestFiles

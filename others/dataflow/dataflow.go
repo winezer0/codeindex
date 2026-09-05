@@ -305,7 +305,7 @@ func (e *Engine) expandSinkCandidatesContext(ctx context.Context, raw []*basetyp
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		edges, err := e.g.GetInEdgesContext(ctx, n.ID)
+		edges, err := graph_store.ReadInEdgesStrict(ctx, e.g, n.ID)
 		if err != nil {
 			return nil, err
 		}

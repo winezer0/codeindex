@@ -110,11 +110,11 @@ func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string
 	if !ok || fromName == "" || toName == "" {
 		return "", nil
 	}
-	fromOwner, err := ownerByEdgeMemberOf(ctx, r.g, step.From)
+	fromOwner, err := graph_store.BindingOwnerStrict(ctx, r.g, step.From)
 	if err != nil {
 		return "", err
 	}
-	toOwner, err := ownerByEdgeMemberOf(ctx, r.g, step.To)
+	toOwner, err := graph_store.BindingOwnerStrict(ctx, r.g, step.To)
 	if err != nil {
 		return "", err
 	}
@@ -247,20 +247,6 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 	}
 	r.entries[key] = ent
 	r.order = append(r.order, key)
-}
-
-// ownerByEdgeMemberOf returns the owner represented by a structural ownership edge.
-func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id string) (string, error) {
-	edges, err := g.GetOutEdgesContext(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	for _, e := range edges {
-		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
-			return e.To, nil
-		}
-	}
-	return "", nil
 }
 
 // bindingName returns the local or parameter name encoded by a canonical ToNode ID.

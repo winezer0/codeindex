@@ -106,11 +106,11 @@ func (e *Engine) endpointExists(ctx context.Context, id string) (bool, error) {
 	if err != nil || node != nil {
 		return node != nil, err
 	}
-	out, err := e.g.GetOutEdgesContext(ctx, id)
+	out, err := graph_store.ReadOutEdgesStrict(ctx, e.g, id)
 	if err != nil || len(out) > 0 {
 		return len(out) > 0, err
 	}
-	in, err := e.g.GetInEdgesContext(ctx, id)
+	in, err := graph_store.ReadInEdgesStrict(ctx, e.g, id)
 	return len(in) > 0, err
 }
 func normalizeQuery(query Query) Query {
@@ -147,7 +147,7 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		s.checkDepthBoundary(nodeID, visited)
 		return
 	}
-	edgesResult, err := s.engine.g.GetOutEdgesContext(s.ctx, nodeID)
+	edgesResult, err := graph_store.ReadOutEdgesStrict(s.ctx, s.engine.g, nodeID)
 	if err != nil {
 		s.err = err
 		s.stop = true
@@ -185,7 +185,7 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 	}
 }
 func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) {
-	edgesResult, err := s.engine.g.GetOutEdgesContext(s.ctx, nodeID)
+	edgesResult, err := graph_store.ReadOutEdgesStrict(s.ctx, s.engine.g, nodeID)
 	if err != nil {
 		s.err = err
 		s.stop = true

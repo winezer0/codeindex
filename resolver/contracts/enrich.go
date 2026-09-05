@@ -51,7 +51,7 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 		if cat == "" {
 			continue
 		}
-		fnID, err := ownerID(ctx, g, e.From)
+		fnID, err := graph_store.BindingOwnerStrict(ctx, g, e.From)
 		if err != nil {
 			return 0, err
 		}
@@ -109,18 +109,4 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 		}
 	}
 	return count, nil
-}
-
-// ownerID returns the owner represented by a local or parameter ownership edge.
-func ownerID(ctx context.Context, reader graph_store.ContextReader, bindingID string) (string, error) {
-	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, bindingID)
-	if err != nil {
-		return "", err
-	}
-	for _, edge := range edges {
-		if edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeParamOf {
-			return edge.To, nil
-		}
-	}
-	return "", nil
 }

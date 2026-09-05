@@ -283,6 +283,7 @@ func TestBuildConfig(t *testing.T) {
 	assert.False(t, cfg.EnableLSP, "LSP disabled by default")
 	assert.False(t, cfg.EnableSCIP, "SCIP disabled by default")
 	assert.False(t, cfg.EnableTSTypes, "TypeScript types disabled by default")
+	assert.False(t, cfg.EnableGoAnalysis, "Go analysis disabled by default")
 	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
 	assert.False(t, cfg.SemanticEnrichmentEnabled, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
@@ -291,6 +292,12 @@ func TestBuildConfig_IncludeTestFiles(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
 	cfg := buildConfig(cliArgs{includeTestFiles: true}, repo)
 	assert.False(t, cfg.ExcludeTests, "include-test-files disables test exclusion")
+}
+func TestBuildConfig_GoAnalysisEnablesSemanticEnrichment(t *testing.T) {
+	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
+	cfg := buildConfig(cliArgs{enableGoAnalysis: true}, repo)
+	assert.True(t, cfg.EnableGoAnalysis)
+	assert.True(t, cfg.SemanticEnrichmentEnabled)
 }
 func TestParseFlagsProgressMode(t *testing.T) {
 	repo := t.TempDir()
@@ -316,15 +323,16 @@ func TestParseFlagsProgressMode(t *testing.T) {
 		})
 	}
 }
-func TestBuildConfig_DisableFlags(t *testing.T) {
+func TestBuildConfig_EnableFlags(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "auto-prefix"}}
-	args := cliArgs{workers: 4, enableLSP: true, enableSCIP: true, enableTSTypes: true, enableCrash: true}
+	args := cliArgs{workers: 4, enableLSP: true, enableSCIP: true, enableTSTypes: true, enableGoAnalysis: true, enableCrash: true}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, "auto-prefix", cfg.RepoPrefix)
 	assert.Empty(t, cfg.WorkspaceID)
 	assert.True(t, cfg.EnableLSP)
 	assert.True(t, cfg.EnableSCIP)
 	assert.True(t, cfg.EnableTSTypes)
+	assert.True(t, cfg.EnableGoAnalysis)
 	assert.True(t, cfg.CrashIsolation)
 	assert.True(t, cfg.SemanticEnrichmentEnabled)
 	assert.NotNil(t, cfg.Progress)
@@ -338,7 +346,7 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 	}{
 		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logLevel: "info", logFormat: "LM"}},
 		{name: "test files included", args: []string{"-r", repo, "--include-test-files"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, includeTestFiles: true, logLevel: "info", logFormat: "LM"}},
-		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, enableTSTypes: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
+		{name: "providers enabled", args: []string{"-r", repo, "-t", "--go-analysis", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, enableTSTypes: true, enableGoAnalysis: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
 		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
 	}
 	for _, tc := range cases {

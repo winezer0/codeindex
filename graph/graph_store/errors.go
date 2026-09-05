@@ -34,6 +34,31 @@ var ErrPersistedNodeFields = errors.New("persisted node fields do not match node
 // for a scoped graph write.
 var ErrPersistedEdgeEndpoint = errors.New("persisted edge endpoint is not canonical")
 
+// ErrEdgeOriginMissing identifies an edge returned without provenance.
+var ErrEdgeOriginMissing = errors.New("edge origin is missing")
+
+// ErrConflictingBindingOwners identifies a binding with multiple structural owners.
+var ErrConflictingBindingOwners = errors.New("binding has conflicting owners")
+
+// BindingOwnerConflictError describes every conflicting owner of a binding.
+type BindingOwnerConflictError struct {
+	BindingID string
+	Owners    []string
+}
+
+// Error returns a deterministic description of the ownership conflict.
+func (e *BindingOwnerConflictError) Error() string {
+	if e == nil {
+		return ErrConflictingBindingOwners.Error()
+	}
+	return fmt.Sprintf("%s: binding=%q owners=%v", ErrConflictingBindingOwners, e.BindingID, e.Owners)
+}
+
+// Unwrap classifies the conflict while preserving its structured details.
+func (e *BindingOwnerConflictError) Unwrap() error {
+	return ErrConflictingBindingOwners
+}
+
 // ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
 func ValidateNodeIdentity(node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" || node.ID == "" {

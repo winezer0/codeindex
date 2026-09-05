@@ -2,7 +2,9 @@ package graph_store
 
 import (
 	"context"
+	"fmt"
 	"iter"
+	"sort"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -38,22 +40,27 @@ func ReadFileNodesStrict(ctx context.Context, r ContextReader, path string) ([]*
 	return r.GetFileNodesContext(ctx, path)
 }
 func ReadOutEdgesStrict(ctx context.Context, r ContextReader, id string) ([]*basetypes.Edge, error) {
-	return r.GetOutEdgesContext(ctx, id)
+	values, err := r.GetOutEdgesContext(ctx, id)
+	return checkedEdges(values, err)
 }
 func ReadInEdgesStrict(ctx context.Context, r ContextReader, id string) ([]*basetypes.Edge, error) {
-	return r.GetInEdgesContext(ctx, id)
+	values, err := r.GetInEdgesContext(ctx, id)
+	return checkedEdges(values, err)
 }
 func ReadOutEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string][]*basetypes.Edge, error) {
-	return r.GetOutEdgesByNodeIDsContext(ctx, ids)
+	values, err := r.GetOutEdgesByNodeIDsContext(ctx, ids)
+	return checkedEdgeMap(values, err)
 }
 func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string][]*basetypes.Edge, error) {
-	return r.GetInEdgesByNodeIDsContext(ctx, ids)
+	values, err := r.GetInEdgesByNodeIDsContext(ctx, ids)
+	return checkedEdgeMap(values, err)
 }
 func ReadAllNodesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
 }
 func ReadAllEdgesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Edge, error) {
-	return r.AllEdgesContext(ctx)
+	values, err := r.AllEdgesContext(ctx)
+	return checkedEdges(values, err)
 }
 func ReadNodesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.NodeKind) (iter.Seq[*basetypes.Node], error) {
 	values, err := r.NodesByKindContext(ctx, kind)
@@ -61,11 +68,39 @@ func ReadNodesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.
 }
 func ReadEdgesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.EdgeKind) (iter.Seq[*basetypes.Edge], error) {
 	values, err := r.EdgesByKindContext(ctx, kind)
+	values, err = checkedEdges(values, err)
 	return sliceEdges(values), err
 }
 func ReadEdgesWithUnresolvedTargetStrict(ctx context.Context, r ContextReader) (iter.Seq[*basetypes.Edge], error) {
 	values, err := r.EdgesWithUnresolvedTargetContext(ctx)
+	values, err = checkedEdges(values, err)
 	return sliceEdges(values), err
+}
+
+// BindingOwnerStrict returns the unique structural owner of a binding.
+func BindingOwnerStrict(ctx context.Context, r ContextReader, bindingID string) (string, error) {
+	edges, err := ReadOutEdgesStrict(ctx, r, bindingID)
+	if err != nil {
+		return "", err
+	}
+	owners := make(map[string]struct{})
+	for _, edge := range edges {
+		if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeParamOf) {
+			owners[edge.To] = struct{}{}
+		}
+	}
+	if len(owners) == 0 {
+		return "", nil
+	}
+	values := make([]string, 0, len(owners))
+	for owner := range owners {
+		values = append(values, owner)
+	}
+	sort.Strings(values)
+	if len(values) > 1 {
+		return "", &BindingOwnerConflictError{BindingID: bindingID, Owners: values}
+	}
+	return values[0], nil
 }
 func ReadNodesByIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string]*basetypes.Node, error) {
 	return r.GetNodesByIDsContext(ctx, ids)
@@ -102,4 +137,33 @@ func sliceEdges(values []*basetypes.Edge) iter.Seq[*basetypes.Edge] {
 			}
 		}
 	}
+}
+
+func checkedEdges(values []*basetypes.Edge, err error) ([]*basetypes.Edge, error) {
+	if err != nil {
+		return nil, err
+	}
+	for _, edge := range values {
+		if edge != nil && edge.Origin == "" {
+			return nil, fmt.Errorf("%w: kind=%s from=%q to=%q", ErrEdgeOriginMissing, edge.Kind, edge.From, edge.To)
+		}
+	}
+	return values, nil
+}
+
+func checkedEdgeMap(values map[string][]*basetypes.Edge, err error) (map[string][]*basetypes.Edge, error) {
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if _, err := checkedEdges(values[key], nil); err != nil {
+			return nil, err
+		}
+	}
+	return values, nil
 }

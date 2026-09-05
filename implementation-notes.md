@@ -2568,3 +2568,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Semantic enrichment uses the positive `SemanticEnrichmentEnabled` switch without retaining the negative compatibility field.
 - Stored edges are normalized with a non-empty Origin before queries; dataflow consumers no longer infer a second fallback Origin.
 - `EdgeReads` and `EdgeReturns` remain valid direct-flow relations; the query helper now uses semantic naming rather than compatibility terminology.
+
+## 2026-09-05 Strict edge read and binding ownership contracts
+
+- Every strict edge-read API rejects an edge with an empty `Origin`; provenance normalization remains a graph mutation responsibility.
+- `graph_store.BindingOwnerStrict` is the sole local/parameter ownership query. Duplicate edges to one owner are accepted, while distinct owners return a structured contract error.
+- The CLI exposes Go compiler analysis through `--go-analysis`; enabled semantic providers jointly determine whether semantic enrichment runs.
