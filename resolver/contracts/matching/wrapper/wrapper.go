@@ -166,7 +166,7 @@ func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Cont
 			if callbackErr != nil {
 				return nil
 			}
-			edges, err := store.GetInEdgesContext(ctx, nodeID)
+			edges, err := graph_store.ReadInEdgesStrict(ctx, store, nodeID)
 			if err != nil {
 				callbackErr = err
 				return nil

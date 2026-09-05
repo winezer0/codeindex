@@ -202,10 +202,10 @@ func readNames(ctx context.Context, store graph_store.ContextReader, term string
 	return append(nodes, more...), nil
 }
 func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	return store.GetInEdgesContext(ctx, id)
+	return graph_store.ReadInEdgesStrict(ctx, store, id)
 }
 func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	return store.GetOutEdgesContext(ctx, id)
+	return graph_store.ReadOutEdgesStrict(ctx, store, id)
 }
 func kindStrings(kinds []basetypes.NodeKind) []string {
 	values := make([]string, len(kinds))

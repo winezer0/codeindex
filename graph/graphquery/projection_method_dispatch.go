@@ -148,7 +148,7 @@ func buildMethodDispatchIndexContext(ctx context.Context, p *MethodDispatchProje
 		if err != nil {
 			return err
 		}
-		edges, err = reader.AllEdgesContext(ctx)
+		edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
 		if err != nil {
 			return err
 		}

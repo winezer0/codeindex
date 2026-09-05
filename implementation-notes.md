@@ -2574,3 +2574,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Every strict edge-read API rejects an edge with an empty `Origin`; provenance normalization remains a graph mutation responsibility.
 - `graph_store.BindingOwnerStrict` is the sole local/parameter ownership query. Duplicate edges to one owner are accepted, while distinct owners return a structured contract error.
 - The CLI exposes Go compiler analysis through `--go-analysis`; enabled semantic providers jointly determine whether semantic enrichment runs.
+- Production graph consumers use strict edge readers, with a workspace static check preventing direct storage edge reads outside backend and conformance packages.
+- File summaries require `ContextFileSubGraphReader`; the unbounded compatibility fallback was removed because both production backends implement the capability.
+- Final graph validation rejects malformed or conflicting local/parameter ownership relations.

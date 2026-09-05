@@ -137,7 +137,7 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 	return g.AddEdgeContext(ctx, edge)
 }
 func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, from, to string) (bool, error) {
-	edges, err := g.GetInEdgesContext(ctx, to)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, g, to)
 	if err != nil {
 		return false, err
 	}

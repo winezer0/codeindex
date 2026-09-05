@@ -21,7 +21,7 @@ func AuditGraphContext(ctx context.Context, reader ContextGraphReader) error {
 	if err != nil {
 		return fmt.Errorf("graph audit nodes: %w", err)
 	}
-	edges, err := reader.AllEdgesContext(ctx)
+	edges, err := ReadAllEdgesStrict(ctx, reader)
 	if err != nil {
 		return fmt.Errorf("graph audit edges: %w", err)
 	}

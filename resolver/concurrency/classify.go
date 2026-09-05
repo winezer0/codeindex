@@ -100,7 +100,7 @@ func ClassifyConcurrency(ctx context.Context, r graph_store.ContextReader, nodeI
 // Prioritizes extracting the launch type (goroutine/async task/Promise/worker pool) from
 // relationship edge metadata and generates the corresponding description.
 func spawnedAsConcurrent(ctx context.Context, r graph_store.ContextReader, nodeID string) (string, error) {
-	edges, err := r.GetInEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, r, nodeID)
 	if err != nil {
 		return "", err
 	}
@@ -145,7 +145,7 @@ func receiverLockField(ctx context.Context, r graph_store.ContextReader, n *base
 		return "", "", nil
 	}
 	// Iterate over all inbound ownership edges of the target type, filtering its subordinate fields.
-	edges, err := r.GetInEdgesContext(ctx, typeNode.ID)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, r, typeNode.ID)
 	if err != nil {
 		return "", "", err
 	}
@@ -175,7 +175,7 @@ func receiverLockField(ctx context.Context, r graph_store.ContextReader, n *base
 // trace back to that method's receiver type.
 // Performs at most two hops of lookup; returns nil if no type/interface node is found.
 func receiverTypeOf(ctx context.Context, r graph_store.ContextReader, n *basetypes.Node) (*basetypes.Node, error) {
-	edges, err := r.GetOutEdgesContext(ctx, n.ID)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, r, n.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +195,7 @@ func receiverTypeOf(ctx context.Context, r graph_store.ContextReader, n *basetyp
 		}
 		// Closure → enclosing method → receiver type (second hop).
 		if n.Kind == basetypes.KindClosure && owner.Kind == basetypes.KindMethod {
-			edges2, err := r.GetOutEdgesContext(ctx, owner.ID)
+			edges2, err := graph_store.ReadOutEdgesStrict(ctx, r, owner.ID)
 			if err != nil {
 				return nil, err
 			}

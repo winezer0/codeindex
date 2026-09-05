@@ -208,6 +208,36 @@ func TestValidateFinalGraphSnapshotRejectsOrphanEndpoint(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrPersistedEdgeEndpoint)
 	}
 }
+
+func TestValidateFinalGraphSnapshotRejectsBindingOwnershipViolations(t *testing.T) {
+	makeNode := func(kind basetypes.NodeKind, name string, line int) *basetypes.Node {
+		node := &basetypes.Node{Kind: kind, Name: name, FilePath: "main.go", StartLine: line, ScopeID: "scope-a"}
+		node.ID = basetypes.ToNode{NodeKind: kind, Name: name, FilePath: node.FilePath, StartLine: line, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
+		return node
+	}
+	binding := makeNode(basetypes.KindParam, "value", 3)
+	local := makeNode(basetypes.KindLocal, "temporary", 4)
+	ownerA := makeNode(basetypes.KindFunction, "First", 1)
+	ownerB := makeNode(basetypes.KindFunction, "Second", 10)
+	nodes := []*basetypes.Node{binding, local, ownerA, ownerB}
+	cases := []struct {
+		name    string
+		edges   []*basetypes.Edge
+		wantErr error
+	}{
+		{name: "duplicate same owner accepted", edges: []*basetypes.Edge{{From: binding.ID, To: ownerA.ID, Kind: basetypes.EdgeParamOf}, {From: binding.ID, To: ownerA.ID, Kind: basetypes.EdgeParamOf}}},
+		{name: "different owners rejected", edges: []*basetypes.Edge{{From: binding.ID, To: ownerB.ID, Kind: basetypes.EdgeParamOf}, {From: binding.ID, To: ownerA.ID, Kind: basetypes.EdgeParamOf}}, wantErr: ErrConflictingBindingOwners},
+		{name: "invalid relation rejected", edges: []*basetypes.Edge{{From: local.ID, To: ownerA.ID, Kind: basetypes.EdgeParamOf}}, wantErr: ErrInvalidBindingOwnership},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateFinalGraphSnapshot(nodes, tc.edges)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}
 func TestValidatePersistedEdgesRejectsQueryCandidateBranch(t *testing.T) {
 	err := ValidatePersistedEdges([]*basetypes.Edge{{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,

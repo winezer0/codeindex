@@ -68,7 +68,7 @@ func Resolve(input Input) (int, error) {
 		if err != nil {
 			return err
 		}
-		allEdges, err := reader.AllEdgesContext(ctx)
+		allEdges, err := graph_store.ReadAllEdgesStrict(ctx, reader)
 		if err != nil {
 			return err
 		}

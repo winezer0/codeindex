@@ -35,7 +35,7 @@ func ValidateGraphInvariantsContext(ctx context.Context, reader graph_store.Cont
 	if err != nil {
 		return GraphInvariantReport{}, err
 	}
-	edges, err := reader.AllEdgesContext(ctx)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, reader)
 	if err != nil {
 		return GraphInvariantReport{}, err
 	}

@@ -14,7 +14,7 @@ func repositoryProjection(ctx context.Context, source *graph_memory.Graph, works
 	if err != nil {
 		return nil, err
 	}
-	edges, err := source.AllEdgesContext(ctx)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, source)
 	if err != nil {
 		return nil, err
 	}

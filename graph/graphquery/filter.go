@@ -14,7 +14,7 @@ func AllEdgesContext(ctx context.Context, reader graph_store.ContextSnapshotRead
 	if reader == nil {
 		return nil, nil
 	}
-	edges, err := reader.AllEdgesContext(ctx)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func OutEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, 
 	if reader == nil {
 		return nil, nil
 	}
-	edges, err := reader.GetOutEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 	if reader == nil {
 		return nil, nil
 	}
-	edges, err := reader.GetInEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, reader, nodeID)
 	if err != nil {
 		return nil, err
 	}

@@ -149,7 +149,7 @@ func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.Contex
 	if reader == nil || nodeID == "" || !candidateExpansionEnabled(policy) {
 		return edges, nil
 	}
-	all, err := reader.AllEdgesContext(ctx)
+	all, err := graph_store.ReadAllEdgesStrict(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -248,9 +248,9 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 		err   error
 	)
 	if reverse {
-		edges, err = v.contextReader.GetInEdgesByNodeIDsContext(ctx, nodeIDs)
+		edges, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
 	} else {
-		edges, err = v.contextReader.GetOutEdgesByNodeIDsContext(ctx, nodeIDs)
+		edges, err = graph_store.ReadOutEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
 	}
 	if err != nil {
 		return nil, err
@@ -258,9 +258,9 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 	if policy.Profile != "" {
 		var opposite map[string][]*basetypes.Edge
 		if reverse {
-			opposite, err = v.contextReader.GetOutEdgesByNodeIDsContext(ctx, nodeIDs)
+			opposite, err = graph_store.ReadOutEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
 		} else {
-			opposite, err = v.contextReader.GetInEdgesByNodeIDsContext(ctx, nodeIDs)
+			opposite, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
 		}
 		if err != nil {
 			return nil, err
@@ -363,13 +363,13 @@ func projectorIncoming(ctx context.Context, projector ContextProjector, nodeID s
 }
 func (v *GraphView) outgoingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if v.contextReader != nil {
-		return v.contextReader.GetOutEdgesContext(ctx, nodeID)
+		return graph_store.ReadOutEdgesStrict(ctx, v.contextReader, nodeID)
 	}
 	return nil, nil
 }
 func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if v.contextReader != nil {
-		return v.contextReader.GetInEdgesContext(ctx, nodeID)
+		return graph_store.ReadInEdgesStrict(ctx, v.contextReader, nodeID)
 	}
 	return nil, nil
 }

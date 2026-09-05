@@ -47,11 +47,7 @@ func (s *Service) GetFileSummary(ctx context.Context, req toolscontract.FileSumm
 		return toolscontract.FileSummaryResult{}, err
 	}
 	nodeIDs, fileIDs := collector.collectNodes(nodes)
-	if graphEdges != nil {
-		collector.collectEdges(graphEdges, nodeIDs, boolSet(fileIDs))
-	} else {
-		collector.collectFallbackEdges(s, req.FilePath, nodeIDs, fileIDs)
-	}
+	collector.collectEdges(graphEdges, nodeIDs, boolSet(fileIDs))
 	if collector.err != nil {
 		return toolscontract.FileSummaryResult{}, collector.err
 	}
@@ -113,37 +109,6 @@ func (c *summaryCollector) appendEdge(target *[]toolscontract.EdgeInfo, edge *ba
 	}
 	*target = append(*target, edgeInfo(edge))
 }
-func (c *summaryCollector) collectFallbackEdges(
-	service *Service,
-	filePath string,
-	nodeIDs map[string]bool,
-	fileIDs []string,
-) {
-	ids := sortedSetKeys(nodeIDs)
-	if len(fileIDs) == 0 {
-		fileIDs = []string{filePath}
-	}
-	seenSources := make(map[string]bool, len(ids)+len(fileIDs))
-	allEdges := make([]*basetypes.Edge, 0)
-	for _, id := range append(append([]string(nil), fileIDs...), ids...) {
-		if seenSources[id] {
-			continue
-		}
-		seenSources[id] = true
-		edges, err := readOutEdges(c.ctx, service.store, id)
-		if err != nil {
-			c.err = err
-			return
-		}
-		edges, err = filterEdgesByScope(c.ctx, service.store, edges, c.filter)
-		if err != nil {
-			c.err = err
-			return
-		}
-		allEdges = append(allEdges, edges...)
-	}
-	c.collectEdges(allEdges, nodeIDs, boolSet(fileIDs))
-}
 func (c *summaryCollector) scanEdge() bool {
 	if c.stats.scannedEdges >= c.budget.scanBudget {
 		c.stats.truncate(truncationScanBudget)
@@ -166,24 +131,22 @@ func (c *summaryCollector) finish() {
 }
 func fileSummaryGraph(ctx context.Context, store graph_store.ContextReader, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	if reader, ok := store.(graph_store.ContextFileSubGraphReader); ok {
-		return reader.GetFileSubGraphContext(ctx, filePath)
+		nodes, edges, err := reader.GetFileSubGraphContext(ctx, filePath)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := graph_store.ValidateEdgeOrigins(edges); err != nil {
+			return nil, nil, err
+		}
+		return nodes, edges, nil
 	}
-	nodes, err := readFileNodes(ctx, store, filePath)
-	return nodes, nil, err
+	return nil, nil, graph_store.ErrContextReaderUnavailable
 }
 func boolSet(values []string) map[string]bool {
 	out := make(map[string]bool, len(values))
 	for _, value := range values {
 		out[value] = true
 	}
-	return out
-}
-func sortedSetKeys(values map[string]bool) []string {
-	out := make([]string, 0, len(values))
-	for value := range values {
-		out = append(out, value)
-	}
-	sort.Strings(out)
 	return out
 }
 func sortEdges(edges []toolscontract.EdgeInfo) {

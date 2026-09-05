@@ -39,26 +39,26 @@ func ReadNodesByNamesStrict(ctx context.Context, r ContextReader, names []string
 func ReadFileNodesStrict(ctx context.Context, r ContextReader, path string) ([]*basetypes.Node, error) {
 	return r.GetFileNodesContext(ctx, path)
 }
-func ReadOutEdgesStrict(ctx context.Context, r ContextReader, id string) ([]*basetypes.Edge, error) {
+func ReadOutEdgesStrict(ctx context.Context, r ContextEdgeReader, id string) ([]*basetypes.Edge, error) {
 	values, err := r.GetOutEdgesContext(ctx, id)
 	return checkedEdges(values, err)
 }
-func ReadInEdgesStrict(ctx context.Context, r ContextReader, id string) ([]*basetypes.Edge, error) {
+func ReadInEdgesStrict(ctx context.Context, r ContextEdgeReader, id string) ([]*basetypes.Edge, error) {
 	values, err := r.GetInEdgesContext(ctx, id)
 	return checkedEdges(values, err)
 }
-func ReadOutEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string][]*basetypes.Edge, error) {
+func ReadOutEdgesByNodeIDsStrict(ctx context.Context, r ContextEdgeReader, ids []string) (map[string][]*basetypes.Edge, error) {
 	values, err := r.GetOutEdgesByNodeIDsContext(ctx, ids)
 	return checkedEdgeMap(values, err)
 }
-func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string][]*basetypes.Edge, error) {
+func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextEdgeReader, ids []string) (map[string][]*basetypes.Edge, error) {
 	values, err := r.GetInEdgesByNodeIDsContext(ctx, ids)
 	return checkedEdgeMap(values, err)
 }
 func ReadAllNodesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
 }
-func ReadAllEdgesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Edge, error) {
+func ReadAllEdgesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Edge, error) {
 	values, err := r.AllEdgesContext(ctx)
 	return checkedEdges(values, err)
 }
@@ -66,19 +66,23 @@ func ReadNodesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.
 	values, err := r.NodesByKindContext(ctx, kind)
 	return sliceNodes(values), err
 }
-func ReadEdgesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.EdgeKind) (iter.Seq[*basetypes.Edge], error) {
+func ReadEdgesByKindStrict(ctx context.Context, r interface {
+	EdgesByKindContext(context.Context, basetypes.EdgeKind) ([]*basetypes.Edge, error)
+}, kind basetypes.EdgeKind) (iter.Seq[*basetypes.Edge], error) {
 	values, err := r.EdgesByKindContext(ctx, kind)
 	values, err = checkedEdges(values, err)
 	return sliceEdges(values), err
 }
-func ReadEdgesWithUnresolvedTargetStrict(ctx context.Context, r ContextReader) (iter.Seq[*basetypes.Edge], error) {
+func ReadEdgesWithUnresolvedTargetStrict(ctx context.Context, r interface {
+	EdgesWithUnresolvedTargetContext(context.Context) ([]*basetypes.Edge, error)
+}) (iter.Seq[*basetypes.Edge], error) {
 	values, err := r.EdgesWithUnresolvedTargetContext(ctx)
 	values, err = checkedEdges(values, err)
 	return sliceEdges(values), err
 }
 
 // BindingOwnerStrict returns the unique structural owner of a binding.
-func BindingOwnerStrict(ctx context.Context, r ContextReader, bindingID string) (string, error) {
+func BindingOwnerStrict(ctx context.Context, r ContextEdgeReader, bindingID string) (string, error) {
 	edges, err := ReadOutEdgesStrict(ctx, r, bindingID)
 	if err != nil {
 		return "", err
@@ -86,6 +90,9 @@ func BindingOwnerStrict(ctx context.Context, r ContextReader, bindingID string) 
 	owners := make(map[string]struct{})
 	for _, edge := range edges {
 		if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeParamOf) {
+			if edge.From != bindingID || edge.To == "" {
+				return "", fmt.Errorf("%w: binding=%q from=%q to=%q", ErrInvalidBindingOwnership, bindingID, edge.From, edge.To)
+			}
 			owners[edge.To] = struct{}{}
 		}
 	}
@@ -143,12 +150,20 @@ func checkedEdges(values []*basetypes.Edge, err error) ([]*basetypes.Edge, error
 	if err != nil {
 		return nil, err
 	}
-	for _, edge := range values {
-		if edge != nil && edge.Origin == "" {
-			return nil, fmt.Errorf("%w: kind=%s from=%q to=%q", ErrEdgeOriginMissing, edge.Kind, edge.From, edge.To)
-		}
+	if err := ValidateEdgeOrigins(values); err != nil {
+		return nil, err
 	}
 	return values, nil
+}
+
+// ValidateEdgeOrigins rejects graph-read results without provenance.
+func ValidateEdgeOrigins(values []*basetypes.Edge) error {
+	for _, edge := range values {
+		if edge != nil && edge.Origin == "" {
+			return fmt.Errorf("%w: kind=%s from=%q to=%q", ErrEdgeOriginMissing, edge.Kind, edge.From, edge.To)
+		}
+	}
+	return nil
 }
 
 func checkedEdgeMap(values map[string][]*basetypes.Edge, err error) (map[string][]*basetypes.Edge, error) {

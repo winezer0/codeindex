@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -41,10 +42,11 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_nodes", err)
 	}
-	edges, err := s.store.EdgesByKindContext(ctx, basetypes.EdgeProvides)
+	edgeSeq, err := graph_store.ReadEdgesByKindStrict(ctx, s.store, basetypes.EdgeProvides)
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_edges", err)
 	}
+	edges := slices.Collect(edgeSeq)
 	verifiedRevision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_revision_verify", err)

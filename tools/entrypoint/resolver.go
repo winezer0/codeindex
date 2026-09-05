@@ -2,6 +2,7 @@ package entrypoint
 
 import (
 	"context"
+	"slices"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -42,14 +43,16 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 		return nil, 0, false, err
 	}
 
-	provides, err := r.store.EdgesByKindContext(ctx, basetypes.EdgeProvides)
+	provideSeq, err := graph_store.ReadEdgesByKindStrict(ctx, r.store, basetypes.EdgeProvides)
 	if err != nil {
 		return nil, 0, false, wrapBackendError("entrypoint_provides", err)
 	}
-	annotated, err := r.store.EdgesByKindContext(ctx, basetypes.EdgeAnnotated)
+	provides := slices.Collect(provideSeq)
+	annotatedSeq, err := graph_store.ReadEdgesByKindStrict(ctx, r.store, basetypes.EdgeAnnotated)
 	if err != nil {
 		return nil, 0, false, wrapBackendError("entrypoint_annotations", err)
 	}
+	annotated := slices.Collect(annotatedSeq)
 	targetIDs := make([]string, 0, len(provides)+len(annotated))
 	for _, edge := range provides {
 		if edge != nil && edge.To != "" {

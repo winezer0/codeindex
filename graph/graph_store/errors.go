@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -39,6 +40,9 @@ var ErrEdgeOriginMissing = errors.New("edge origin is missing")
 
 // ErrConflictingBindingOwners identifies a binding with multiple structural owners.
 var ErrConflictingBindingOwners = errors.New("binding has conflicting owners")
+
+// ErrInvalidBindingOwnership identifies a malformed structural ownership edge.
+var ErrInvalidBindingOwnership = errors.New("binding ownership edge is invalid")
 
 // BindingOwnerConflictError describes every conflicting owner of a binding.
 type BindingOwnerConflictError struct {
@@ -226,7 +230,51 @@ func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge
 		}
 		nodeSet[node.ID] = node
 	}
-	return ValidateScopedEdgeEndpoints(nodeSet, edges)
+	if err := ValidateScopedEdgeEndpoints(nodeSet, edges); err != nil {
+		return err
+	}
+	return validateBindingOwnership(nodeSet, edges)
+}
+
+func validateBindingOwnership(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
+	owners := make(map[string]map[string]struct{})
+	for _, edge := range edges {
+		if edge == nil || (edge.Kind != basetypes.EdgeMemberOf && edge.Kind != basetypes.EdgeParamOf) {
+			continue
+		}
+		node := nodes[edge.From]
+		if node == nil || (node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindParam) {
+			continue
+		}
+		if edge.To == "" {
+			return fmt.Errorf("%w: binding=%q empty owner", ErrInvalidBindingOwnership, edge.From)
+		}
+		if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+			return fmt.Errorf("%w: binding=%q: %v", ErrInvalidBindingOwnership, edge.From, err)
+		}
+		if owners[edge.From] == nil {
+			owners[edge.From] = make(map[string]struct{})
+		}
+		owners[edge.From][edge.To] = struct{}{}
+	}
+	bindingIDs := make([]string, 0, len(owners))
+	for bindingID := range owners {
+		bindingIDs = append(bindingIDs, bindingID)
+	}
+	sort.Strings(bindingIDs)
+	for _, bindingID := range bindingIDs {
+		ownerSet := owners[bindingID]
+		if len(ownerSet) <= 1 {
+			continue
+		}
+		values := make([]string, 0, len(ownerSet))
+		for owner := range ownerSet {
+			values = append(values, owner)
+		}
+		sort.Strings(values)
+		return &BindingOwnerConflictError{BindingID: bindingID, Owners: values}
+	}
+	return nil
 }
 
 // BackendError preserves the backend operation and original cause.

@@ -122,7 +122,7 @@ func incomingEdgesByContract(ctx context.Context, g graph_store.ContextReader, n
 			ids = append(ids, n.ID)
 		}
 	}
-	edges, err := g.GetInEdgesByNodeIDsContext(ctx, ids)
+	edges, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, g, ids)
 	if err != nil {
 		return nil, err
 	}

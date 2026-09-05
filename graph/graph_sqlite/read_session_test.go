@@ -53,6 +53,25 @@ func TestContextReadSessionPushesDownNodeQuery(t *testing.T) {
 	})
 	require.NoError(t, err)
 }
+
+func TestContextReadSessionProvidesFileSubGraph(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "file-subgraph-session.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	nodes := []*basetypes.Node{{ID: "file", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go"}, {ID: "function", Kind: basetypes.KindFunction, Name: "run", FilePath: "main.go"}}
+	edges := []*basetypes.Edge{{From: "file", To: "function", Kind: basetypes.EdgeContains, Origin: basetypes.OriginASTResolved}}
+	require.NoError(t, store.AddBatchContext(context.Background(), nodes, edges))
+	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
+		fileReader, ok := reader.(graph_store.ContextFileSubGraphReader)
+		require.True(t, ok)
+		gotNodes, gotEdges, readErr := fileReader.GetFileSubGraphContext(context.Background(), "main.go")
+		require.NoError(t, readErr)
+		require.Len(t, gotNodes, 2)
+		require.Len(t, gotEdges, 1)
+		return nil
+	})
+	require.NoError(t, err)
+}
 func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "binding-session.sqlite"))
 	require.NoError(t, err)

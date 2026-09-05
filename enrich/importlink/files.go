@@ -3,6 +3,7 @@ package importlink
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -63,10 +64,12 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	oldKeys := make(map[*basetypes.Edge]basetypes.EdgeKey)
 	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
 		var err error
-		snapshot.edges, err = reader.EdgesByKindContext(ctx, basetypes.EdgeImports)
+		edges, readErr := graph_store.ReadEdgesByKindStrict(ctx, reader, basetypes.EdgeImports)
+		err = readErr
 		if err != nil {
 			return err
 		}
+		snapshot.edges = slices.Collect(edges)
 		ids := make([]string, 0, len(snapshot.edges))
 		seen := make(map[string]struct{}, len(snapshot.edges))
 		for _, edge := range snapshot.edges {

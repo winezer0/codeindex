@@ -1,5 +1,16 @@
 # codeindex — 代码关系索引引擎
 
+## CLI 语义分析开关
+
+命令行默认不启动语义分析 provider，可按需启用：
+
+- `--go-analysis`：启用 Go 编译器级类型分析。
+- `--enable-tstypes`：启用 Tree-sitter 类型分析。
+- `--enable-scip`：启用 SCIP 语义分析。
+- `--enable-lsp`：启用 LSP 语义分析。
+
+任意 provider 启用后，索引器会自动启用语义增强阶段。
+
 ## 一、项目概述
 
 `codeindex` 是一个高性能的代码关系索引引擎，将多种编程语言的源代码解析为语义图（Graph），用于代码审计、API

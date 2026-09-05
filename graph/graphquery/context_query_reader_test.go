@@ -94,7 +94,7 @@ func (r *contextOnlyReader) edgesFor(id string, incoming bool) []*basetypes.Edge
 func TestContextQueryEngineAcceptsReaderlessContextSource(t *testing.T) {
 	reader := &contextOnlyReader{
 		nodes: []*basetypes.Node{{ID: "source", Kind: basetypes.KindFunction}, {ID: "sink", Kind: basetypes.KindFunction}},
-		edges: []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}},
+		edges: []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved}},
 	}
 	engine, err := NewContextQueryEngine(context.Background(), reader)
 	if err != nil {

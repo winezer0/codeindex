@@ -2,15 +2,27 @@ package query
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 type summaryReaderOnly struct {
 	graph_store.ContextReader
+}
+
+type summarySubgraphReader struct {
+	graph_store.ContextReader
+	nodes []*basetypes.Node
+	edges []*basetypes.Edge
+}
+
+func (r summarySubgraphReader) GetFileSubGraphContext(context.Context, string) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	return r.nodes, r.edges, nil
 }
 
 func TestCallQueriesReportStableTruncation(t *testing.T) {
@@ -50,32 +62,33 @@ func TestCallPathsReportScanBudget(t *testing.T) {
 		t.Fatalf("result = %+v, want one-edge scan-budget truncation with source, target, and frontier nodes", result)
 	}
 }
-func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
+func TestFileSummaryRequiresSubGraphReader(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), testNodes(), testEdges())
-	fastService, err := NewService(graph)
+	service, err := NewService(summaryReaderOnly{ContextReader: graph})
 	if err != nil {
-		t.Fatalf("NewService fast path: %v", err)
-	}
-	fallbackService, err := NewService(summaryReaderOnly{ContextReader: graph})
-	if err != nil {
-		t.Fatalf("NewService fallback: %v", err)
+		t.Fatalf("NewService: %v", err)
 	}
 	request := toolscontract.FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3}
-	fast, err := fastService.GetFileSummary(context.Background(), request)
-	if err != nil {
-		t.Fatalf("GetFileSummary fast path: %v", err)
+	_, err = service.GetFileSummary(context.Background(), request)
+	if !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
+		t.Fatalf("GetFileSummary error = %v, want %v", err, graph_store.ErrContextReaderUnavailable)
 	}
-	fallback, err := fallbackService.GetFileSummary(context.Background(), request)
+}
+
+func TestFileSummaryRejectsMissingEdgeOrigin(t *testing.T) {
+	graph := graph_memory.New()
+	service, err := NewService(summarySubgraphReader{
+		ContextReader: graph,
+		edges:         []*basetypes.Edge{{From: "source", To: "target", Kind: basetypes.EdgeCalls}},
+	})
 	if err != nil {
-		t.Fatalf("GetFileSummary fallback: %v", err)
+		t.Fatalf("NewService: %v", err)
 	}
-	assertSummaryBudgetState(t, fast)
-	assertSummaryBudgetState(t, fallback)
-	assertStringSlice(t, nodeIDs(fast.Symbols), nodeIDs(fallback.Symbols))
-	assertStringSlice(t, edgeStrings("", fast.Imports), edgeStrings("", fallback.Imports))
-	assertStringSlice(t, edgeStrings("", fast.Calls), edgeStrings("", fallback.Calls))
-	assertStringSlice(t, edgeStrings("", fast.DataFlows), edgeStrings("", fallback.DataFlows))
+	_, err = service.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{FilePath: "main.go"})
+	if !errors.Is(err, graph_store.ErrEdgeOriginMissing) {
+		t.Fatalf("GetFileSummary error = %v, want %v", err, graph_store.ErrEdgeOriginMissing)
+	}
 }
 func assertSummaryBudgetState(t *testing.T, result toolscontract.FileSummaryResult) {
 	t.Helper()

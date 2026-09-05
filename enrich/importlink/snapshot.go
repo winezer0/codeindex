@@ -2,6 +2,7 @@ package importlink
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -25,10 +26,12 @@ func readImportSnapshot(ctx context.Context, g graph_store.ContextGraphWriter, f
 	var snapshot importReadSnapshot
 	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
 		var err error
-		snapshot.edges, err = reader.EdgesByKindContext(ctx, basetypes.EdgeImports)
+		edges, readErr := graph_store.ReadEdgesByKindStrict(ctx, reader, basetypes.EdgeImports)
+		err = readErr
 		if err != nil {
 			return err
 		}
+		snapshot.edges = slices.Collect(edges)
 		if files {
 			snapshot.files, err = reader.NodesByKindContext(ctx, basetypes.KindFile)
 			if err != nil {

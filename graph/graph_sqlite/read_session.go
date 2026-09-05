@@ -76,6 +76,8 @@ type readSessionReader struct {
 	closed   atomic.Bool
 }
 
+var _ graph_store.ContextFileSubGraphReader = (*readSessionReader)(nil)
+
 func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
 	if r.closed.Load() {
 		return nil, graph_store.ErrContextReadSessionClosed
@@ -86,6 +88,15 @@ func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
 	return context.WithValue(ctx, readTxContextKey{}, r.tx), nil
 }
 func (r *readSessionReader) close() { r.closed.Store(true) }
+
+// GetFileSubGraphContext reads a file subgraph from the bound transaction.
+func (r *readSessionReader) GetFileSubGraphContext(ctx context.Context, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return r.store.GetFileSubGraphContext(ctx, filePath)
+}
 func (r *readSessionReader) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {

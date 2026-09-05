@@ -147,12 +147,12 @@ func incrementalCandidateDependents(ctx context.Context, reader graph_store.Cont
 	if len(targetIDs) == 0 {
 		return result, nil
 	}
-	edges, err := reader.EdgesWithUnresolvedTargetContext(ctx)
+	edges, err := graph_store.ReadEdgesWithUnresolvedTargetStrict(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
 	seen := make(map[string]map[string]struct{})
-	for _, edge := range edges {
+	for edge := range edges {
 		if edge == nil || edge.SourceFile == "" {
 			continue
 		}
@@ -186,11 +186,11 @@ func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReade
 	}
 	result := make([]graph_store.ImportBinding, 0)
 	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeImports, basetypes.EdgeReExports} {
-		edges, err := reader.EdgesByKindContext(ctx, kind)
+		edges, err := graph_store.ReadEdgesByKindStrict(ctx, reader, kind)
 		if err != nil {
 			return nil, err
 		}
-		for _, edge := range edges {
+		for edge := range edges {
 			if edge == nil || edge.SourceFile == "" {
 				continue
 			}

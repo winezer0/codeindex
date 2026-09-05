@@ -50,7 +50,7 @@ func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID
 			allowed[edgeKey(edge.From, edge.To, edge.Kind)] = struct{}{}
 		}
 	}
-	edges, err := reader.GetOutEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, nodeID)
 	if err != nil {
 		return Result{}, err
 	}

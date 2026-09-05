@@ -254,8 +254,8 @@ func (r *SeedResolver) allNodes(ctx context.Context) ([]*basetypes.Node, error) 
 	return r.contextReader.AllNodesContext(ctx)
 }
 func (r *SeedResolver) getOutEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
-	return r.contextReader.GetOutEdgesContext(ctx, nodeID)
+	return graph_store.ReadOutEdgesStrict(ctx, r.contextReader, nodeID)
 }
 func (r *SeedResolver) getInEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
-	return r.contextReader.GetInEdgesContext(ctx, nodeID)
+	return graph_store.ReadInEdgesStrict(ctx, r.contextReader, nodeID)
 }

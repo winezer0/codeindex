@@ -39,11 +39,11 @@ func readNodesContaining(ctx context.Context, store graph_store.ContextReader, n
 	return nodes, wrapBackendError("find_nodes_containing", err)
 }
 func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	edges, err := store.GetInEdgesContext(ctx, id)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, store, id)
 	return edges, wrapBackendError("get_in_edges", err)
 }
 func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	edges, err := store.GetOutEdgesContext(ctx, id)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, store, id)
 	return edges, wrapBackendError("get_out_edges", err)
 }
 func readAllNodes(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
@@ -51,7 +51,7 @@ func readAllNodes(ctx context.Context, store graph_store.ContextReader) ([]*base
 	return nodes, wrapBackendError("all_nodes", err)
 }
 func readAllEdges(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Edge, error) {
-	edges, err := store.AllEdgesContext(ctx)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, store)
 	return edges, wrapBackendError("all_edges", err)
 }
 func readFileNodes(ctx context.Context, store graph_store.ContextReader, path string) ([]*basetypes.Node, error) {

@@ -31,7 +31,7 @@ func (p *RouteHandlerProjector) OutgoingContext(ctx context.Context, nodeID stri
 	if !IsRouteNode(node) {
 		return nil, nil
 	}
-	edges, err := p.reader.GetInEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (p *RouteHandlerProjector) IncomingContext(ctx context.Context, nodeID stri
 	if p == nil || p.reader == nil || !policy.IncludeRouteHandlers {
 		return nil, nil
 	}
-	edges, err := p.reader.GetOutEdgesContext(ctx, nodeID)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -149,11 +149,11 @@ func (p *DerivedProjector) OutgoingContext(ctx context.Context, nodeID string, p
 	if p == nil || p.reader == nil {
 		return nil, nil
 	}
-	outgoing, err := p.reader.GetOutEdgesContext(ctx, nodeID)
+	outgoing, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
-	incoming, err := p.reader.GetInEdgesContext(ctx, nodeID)
+	incoming, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -165,11 +165,11 @@ func (p *DerivedProjector) IncomingContext(ctx context.Context, nodeID string, p
 	if p == nil || p.reader == nil {
 		return nil, nil
 	}
-	incoming, err := p.reader.GetInEdgesContext(ctx, nodeID)
+	incoming, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}
-	outgoing, err := p.reader.GetOutEdgesContext(ctx, nodeID)
+	outgoing, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
 	if err != nil {
 		return nil, err
 	}

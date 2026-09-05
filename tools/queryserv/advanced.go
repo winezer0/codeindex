@@ -170,7 +170,7 @@ func (s *Service) entrypointReachability(ctx context.Context, nodes []*basetypes
 		batchSize := min(len(queue), 64)
 		batch := append([]string(nil), queue[:batchSize]...)
 		queue = queue[batchSize:]
-		outEdges, err := s.store.GetOutEdgesByNodeIDsContext(ctx, batch)
+		outEdges, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, s.store, batch)
 		if err != nil {
 			return nil, false, scannedEdges, err
 		}
@@ -182,7 +182,7 @@ func (s *Service) entrypointReachability(ctx context.Context, nodes []*basetypes
 		}
 		inEdges := make(map[string][]*basetypes.Edge)
 		if len(routeIDs) > 0 {
-			inEdges, err = s.store.GetInEdgesByNodeIDsContext(ctx, routeIDs)
+			inEdges, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, s.store, routeIDs)
 			if err != nil {
 				return nil, false, scannedEdges, err
 			}
