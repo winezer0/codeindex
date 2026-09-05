@@ -55,7 +55,7 @@ func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextEdgeReader, ids []
 	values, err := r.GetInEdgesByNodeIDsContext(ctx, ids)
 	return checkedEdgeMap(values, err)
 }
-func ReadAllNodesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Node, error) {
+func ReadAllNodesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
 }
 func ReadAllEdgesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Edge, error) {

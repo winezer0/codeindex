@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/fullvalueflow"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,7 +29,7 @@ func TestResolve(t *testing.T) {
 		{From: "endpoint", To: "foreign", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 	}
 	require.NoError(t, reader.AddBatchContext(ctx, nodes, edges))
-	result, err := fullvalueflow.Resolve(ctx, reader, []string{"endpoint"}, graphquery.Budget{MaxCandidates: 1, MaxEdges: 10})
+	result, err := fullvalueflow.Resolve(ctx, reader, []string{"endpoint"}, querypolicy.Budget{MaxCandidates: 1, MaxEdges: 10})
 	require.NoError(t, err)
 	require.Len(t, result.Candidates, 1)
 	require.Equal(t, "provider", result.Candidates[0].Node.ID)
@@ -41,16 +42,16 @@ func TestResolve(t *testing.T) {
 // TestResolveEmptyAndCancelled verifies empty and cancelled requests.
 func TestResolveEmptyAndCancelled(t *testing.T) {
 	reader := graph_memory.New()
-	result, err := fullvalueflow.Resolve(context.Background(), reader, nil, graphquery.Budget{})
+	result, err := fullvalueflow.Resolve(context.Background(), reader, nil, querypolicy.Budget{})
 	require.NoError(t, err)
 	require.Empty(t, result.Candidates)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = fullvalueflow.Resolve(ctx, reader, nil, graphquery.Budget{})
+	_, err = fullvalueflow.Resolve(ctx, reader, nil, querypolicy.Budget{})
 	require.ErrorIs(t, err, context.Canceled)
-	_, err = fullvalueflow.Resolve(nil, reader, nil, graphquery.Budget{})
+	_, err = fullvalueflow.Resolve(nil, reader, nil, querypolicy.Budget{})
 	require.ErrorIs(t, err, graph_store.ErrNilContext)
-	_, err = fullvalueflow.Resolve(context.Background(), nil, nil, graphquery.Budget{})
+	_, err = fullvalueflow.Resolve(context.Background(), nil, nil, querypolicy.Budget{})
 	require.ErrorIs(t, err, graph_store.ErrContextReaderUnavailable)
 }
 
@@ -67,7 +68,7 @@ func TestResolveEnforcesGlobalEdgeBudget(t *testing.T) {
 		{From: "second", To: "two", Kind: basetypes.EdgeProvides},
 	}
 	require.NoError(t, reader.AddBatchContext(ctx, nodes, edges))
-	result, err := fullvalueflow.Resolve(ctx, reader, []string{"one", "two"}, graphquery.Budget{MaxCandidates: 10, MaxEdges: 1})
+	result, err := fullvalueflow.Resolve(ctx, reader, []string{"one", "two"}, querypolicy.Budget{MaxCandidates: 10, MaxEdges: 1})
 	require.NoError(t, err)
 	require.Equal(t, 1, result.Truncation.ScannedEdges)
 	require.Equal(t, []string{graphquery.TruncationMaxEdges}, result.Truncation.Reasons)

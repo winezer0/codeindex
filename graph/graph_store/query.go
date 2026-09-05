@@ -54,3 +54,8 @@ type ContextStructuredQueryReader interface {
 	ContextNodeQueryReader
 	ContextEdgeQueryReader
 }
+
+// ContextStatsQueryReader pushes filtered aggregate statistics into a backend.
+type ContextStatsQueryReader interface {
+	StatsQueryContext(context.Context, NodeQuery) (GraphStats, error)
+}

@@ -1,4 +1,4 @@
-package graphquery
+package graphquery_test
 
 import (
 	"context"
@@ -10,6 +10,10 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/chain"
+	"github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -27,12 +31,12 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := test.store(t)
 			addCrossFileCallChain(store)
-			result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
+			result := mustRootQueryContext(t, mustComposedEngine(t, store), context.Background(), graphquery.QueryRequest{
 				Starts:  []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
-				Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
-				Policy: Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+				Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: querypolicy.DirectionBidirectional,
+				Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 
-					ReturnMode: ReturnShortestPair,
+					ReturnMode: querypolicy.ReturnShortestPair,
 				},
 			})
 			require.False(t, result.Truncated)
@@ -52,11 +56,11 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
-	result, err := mustQueryEngine(t, store).QueryBetweenSeeds(
+	result, err := mustComposedEngine(t, store).Seed.QueryBetween(
 		context.Background(),
-		[]SeedQuery{{QualName: "handlers.Handle", FilePath: "internal/handlers/handler.go"}},
-		[]SeedQuery{{QualName: "os/exec.Command", FilePath: "stdlib/os/exec.go"}},
-		Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+		[]graphquery.SeedQuery{{QualName: "handlers.Handle", FilePath: "internal/handlers/handler.go"}},
+		[]graphquery.SeedQuery{{QualName: "os/exec.Command", FilePath: "stdlib/os/exec.go"}},
+		querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	)
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)
@@ -75,15 +79,15 @@ func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
-	chains, err := mustChainQueryService(t, store, nil).QueryChains(
+	chains, err := mustRootChainService(t, store).QueryChains(
 		context.Background(),
-		QueryRequest{
+		graphquery.QueryRequest{
 			Starts:    []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
 			Targets:   []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")},
-			Direction: DirectionBidirectional,
-			Policy:    Policy{Budget: Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+			Direction: querypolicy.DirectionBidirectional,
+			Policy:    querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 		},
-		HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false},
+		graphquery.HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false},
 	)
 	require.NoError(t, err)
 	require.Len(t, chains, 1)
@@ -97,10 +101,10 @@ func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileDispatchChain(store)
-	result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
+	result := mustRootQueryContext(t, mustComposedEngine(t, store), context.Background(), graphquery.QueryRequest{
 		Starts:  []string{crossFileNodeID("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go")},
-		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: DirectionBidirectional,
-		Policy: Policy{Budget: Budget{MaxDepth: 5}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+		Targets: []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")}, Direction: querypolicy.DirectionBidirectional,
+		Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 5}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
 		},
 	})
@@ -115,6 +119,28 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	require.Empty(t, result.Paths[0].Edges[1].Vias)
 	require.Equal(t, "internal/handlers/handler.go", result.Paths[0].Edges[0].SourceFile)
 	require.Equal(t, "internal/services/shell_runner.go", result.Paths[0].Edges[2].SourceFile)
+}
+
+func mustComposedEngine(t testing.TB, reader graph_store.ContextQueryReader) *graphquery.QueryEngine {
+	t.Helper()
+	engine, err := compose.NewEngine(context.Background(), reader)
+	require.NoError(t, err)
+	return engine
+}
+
+func mustRootQueryContext(t testing.TB, engine *graphquery.QueryEngine, ctx context.Context, request graphquery.QueryRequest) graphquery.QueryResult {
+	t.Helper()
+	result, err := engine.Traverse.QueryContext(ctx, request)
+	require.NoError(t, err)
+	return result
+}
+
+func mustRootChainService(t testing.TB, reader graph_store.ContextQueryReader) *chain.Service {
+	t.Helper()
+	engine := mustComposedEngine(t, reader)
+	service, err := chain.NewService(context.Background(), reader, engine.Traverse, nil)
+	require.NoError(t, err)
+	return service
 }
 
 // newSQLiteTestStore creates a real SQLite-backed graph reader for integration tests.
@@ -198,7 +224,7 @@ func crossFileEdge(from, to, filePath string, line int) *basetypes.Edge {
 }
 
 // edgeKinds returns the ordered edge kinds in one query path.
-func edgeKinds(path Path) []basetypes.EdgeKind {
+func edgeKinds(path graphquery.Path) []basetypes.EdgeKind {
 	result := make([]basetypes.EdgeKind, 0, len(path.Edges))
 	for _, edge := range path.Edges {
 		result = append(result, edge.Kind)
@@ -207,7 +233,7 @@ func edgeKinds(path Path) []basetypes.EdgeKind {
 }
 
 // edgeFiles returns the ordered source files in one query path.
-func edgeFiles(path Path) []string {
+func edgeFiles(path graphquery.Path) []string {
 	result := make([]string, 0, len(path.Edges))
 	for _, edge := range path.Edges {
 		result = append(result, edge.SourceFile)

@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/graphstats"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -39,7 +40,7 @@ func TestQueryReportsBudgetTruncation(t *testing.T) {
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls},
 		{From: "a", To: "b", Kind: basetypes.EdgeReads},
 	}))
-	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: graphquery.Budget{MaxNodes: 1, MaxEdges: 1}})
+	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: querypolicy.Budget{MaxNodes: 1, MaxEdges: 1}})
 	require.NoError(t, err)
 	require.Equal(t, []string{graphquery.TruncationMaxNodes, graphquery.TruncationMaxEdges}, result.Truncation.Reasons)
 	require.Equal(t, 2, result.Truncation.ScannedNodes)
@@ -51,7 +52,7 @@ func TestQueryDoesNotTruncateAtExactBudget(t *testing.T) {
 	ctx := context.Background()
 	reader := graph_memory.New()
 	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{{ID: "a"}, {ID: "b"}}, []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}))
-	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: graphquery.Budget{MaxNodes: 2, MaxEdges: 1}})
+	result, err := graphstats.Query(ctx, reader, graphstats.Filter{Budget: querypolicy.Budget{MaxNodes: 2, MaxEdges: 1}})
 	require.NoError(t, err)
 	require.False(t, result.Truncation.Truncated)
 	require.Empty(t, result.Truncation.Reasons)

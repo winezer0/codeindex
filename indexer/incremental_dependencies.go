@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -126,7 +126,7 @@ func incrementalCandidateDependents(ctx context.Context, reader graph_store.Cont
 	}
 	targetIDs := make(map[string]string)
 	for _, path := range paths {
-		nodes, err := reader.GetFileNodesContext(ctx, path)
+		nodes, err := graph_store.ReadFileNodesStrict(ctx, reader, path)
 		if err != nil {
 			return nil, err
 		}
@@ -160,7 +160,7 @@ func incrementalCandidateDependents(ctx context.Context, reader graph_store.Cont
 		if err != nil {
 			return nil, err
 		}
-		for _, candidateID := range graphquery.CandidateNodeIDsFromEdge(edge) {
+		for _, candidateID := range traverse.CandidateNodeIDsFromEdge(edge) {
 			targetFile, ok := targetIDs[candidateID]
 			if !ok || source == targetFile {
 				continue

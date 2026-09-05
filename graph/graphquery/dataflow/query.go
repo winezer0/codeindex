@@ -7,8 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
-	codequery "github.com/winezer0/codeindex/tools/queryserv"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -21,7 +20,7 @@ type Result struct {
 }
 
 // OutEdges returns canonical and compatibility data-flow edges leaving nodeID.
-func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, budget graphquery.Budget) (Result, error) {
+func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, budget querypolicy.Budget) (Result, error) {
 	if ctx == nil {
 		return Result{}, graph_store.ErrNilContext
 	}
@@ -32,20 +31,16 @@ func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID
 	if !ok {
 		return Result{}, graph_store.ErrContextReaderUnavailable
 	}
-	service, err := codequery.NewService(fullReader)
-	if err != nil {
-		return Result{}, err
-	}
 	maxEdges := budget.MaxEdges
 	if maxEdges <= 0 {
 		maxEdges = defaultMaxEdges
 	}
-	contextResult, err := service.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{ID: nodeID, MaxEdges: maxEdges})
+	contextEdges, err := ContextEdges(ctx, fullReader, nodeID, maxEdges)
 	if err != nil {
 		return Result{}, fmt.Errorf("query data-flow context: %w", err)
 	}
-	allowed := make(map[string]struct{}, len(contextResult.DataFlows))
-	for _, edge := range contextResult.DataFlows {
+	allowed := make(map[string]struct{}, len(contextEdges))
+	for _, edge := range contextEdges {
 		if edge.From == nodeID {
 			allowed[edgeKey(edge.From, edge.To, edge.Kind)] = struct{}{}
 		}
@@ -71,6 +66,90 @@ func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID
 		result.Truncation.Reasons = []string{graphquery.TruncationMaxEdges}
 	}
 	return result, nil
+}
+
+// ContextEdges returns direct and compatibility data-flow edges discovered
+// from one symbol's local parameter, member, and definition context.
+func ContextEdges(ctx context.Context, reader graph_store.ContextReader, nodeID string, limit int) ([]*basetypes.Edge, error) {
+	if limit <= 0 {
+		limit = defaultMaxEdges
+	}
+	inEdges, err := graph_store.ReadInEdgesStrict(ctx, reader, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	outEdges, err := graph_store.ReadOutEdgesStrict(ctx, reader, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	result := collectContextDataflow(inEdges, outEdges, limit)
+	if len(result) >= limit {
+		return result, nil
+	}
+	for _, edge := range inEdges {
+		if edge == nil || (edge.Kind != basetypes.EdgeParamOf && edge.Kind != basetypes.EdgeMemberOf) {
+			continue
+		}
+		contextEdges, err := readContextDataflow(ctx, reader, edge.From, limit-len(result))
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, contextEdges...)
+		if len(result) >= limit {
+			return result[:limit], nil
+		}
+	}
+	for _, edge := range outEdges {
+		if edge == nil || edge.Kind != basetypes.EdgeDefines {
+			continue
+		}
+		contextEdges, err := readContextDataflow(ctx, reader, edge.To, limit-len(result))
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, contextEdges...)
+		if len(result) >= limit {
+			return result[:limit], nil
+		}
+	}
+	return result, nil
+}
+
+func readContextDataflow(ctx context.Context, reader graph_store.ContextReader, nodeID string, limit int) ([]*basetypes.Edge, error) {
+	inEdges, err := graph_store.ReadInEdgesStrict(ctx, reader, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	outEdges, err := graph_store.ReadOutEdgesStrict(ctx, reader, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	return collectContextDataflow(inEdges, outEdges, limit), nil
+}
+
+func collectContextDataflow(inEdges, outEdges []*basetypes.Edge, limit int) []*basetypes.Edge {
+	result := make([]*basetypes.Edge, 0, limit)
+	for _, edges := range [][]*basetypes.Edge{inEdges, outEdges} {
+		for _, edge := range edges {
+			if edge == nil || !isDataflowKind(edge.Kind) {
+				continue
+			}
+			result = append(result, edge)
+			if len(result) >= limit {
+				return result
+			}
+		}
+	}
+	return result
+}
+
+func isDataflowKind(kind basetypes.EdgeKind) bool {
+	switch kind {
+	case basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo:
+		return true
+	default:
+		return false
+	}
 }
 
 // edgeKey returns a collision-safe identity for an edge triple.

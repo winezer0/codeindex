@@ -11,7 +11,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/qualitybaseline"
@@ -142,10 +142,8 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Meta:        n.Meta,
 		})
 	}
-	edges, err := graphquery.AllEdgesContext(context.Background(), store, edgeFilterOptions(args))
-	if err != nil {
-		return fmt.Errorf("read graph edges: %w", err)
-	}
+	// Reuse the audited snapshot so invariants and JSON output describe the same graph.
+	edges := traverse.FilterEdges(allEdges, edgeFilterOptions(args))
 	out.Edges = make([]edgeOutput, 0, len(edges))
 	for _, e := range edges {
 		if e == nil {
@@ -178,9 +176,9 @@ func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 		Line: edge.Line, SourceCol: edge.SourceCol, Origin: edge.Origin, OriginScore: basetypes.OriginScore(edge.Origin),
 		SemanticSource:    edgeMetaString(edge, basetypes.MetaSemanticSource),
 		ResolverReason:    edgeMetaString(edge, basetypes.MetaResolverReason),
-		ResolutionState:   string(graphquery.ResolutionStateOf(edge)),
-		CandidateNodeIDs:  graphquery.ExplicitCandidateNodeIDsFromEdge(edge),
-		CandidateEvidence: graphquery.CandidateEvidenceFromEdge(edge),
+		ResolutionState:   string(traverse.ResolutionStateOf(edge)),
+		CandidateNodeIDs:  traverse.ExplicitCandidateNodeIDsFromEdge(edge),
+		CandidateEvidence: traverse.CandidateEvidenceFromEdge(edge),
 		BoundaryKind:      edge.BoundaryKind,
 		Speculative:       edge.Origin == basetypes.OriginSpeculative, CrossRepo: edge.CrossRepo,
 		Vias: append([]string(nil), edge.Vias...), ReturnUsage: edge.MetaReturnUsage(), Alias: edge.Alias, Meta: edge.Meta,

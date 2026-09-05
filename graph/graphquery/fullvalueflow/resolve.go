@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -57,7 +58,7 @@ type candidateInput struct {
 }
 
 // Resolve selects deterministic callable candidates related to endpoints.
-func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReader, endpointIDs []string, budget graphquery.Budget) (Result, error) {
+func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReader, endpointIDs []string, budget querypolicy.Budget) (Result, error) {
 	if ctx == nil {
 		return Result{}, graph_store.ErrNilContext
 	}
@@ -209,7 +210,7 @@ func finalize(scored map[string]*scoredCandidate, limit int) []Candidate {
 }
 
 // normalizeBudget applies conservative production defaults.
-func normalizeBudget(budget graphquery.Budget) graphquery.Budget {
+func normalizeBudget(budget querypolicy.Budget) querypolicy.Budget {
 	if budget.MaxCandidates <= 0 {
 		budget.MaxCandidates = 64
 	}

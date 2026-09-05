@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -50,14 +50,14 @@ func TestEngine_FlowBetween_UsesSharedConfidencePolicy(t *testing.T) {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginTextMatched})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: "C", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginASTResolved})
 	e := New(g)
-	strict, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, graphquery.ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}})
+	strict, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, querypolicy.ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}})
 	if err != nil {
 		t.Fatalf("strict flow: %v", err)
 	}
 	if len(strict) != 0 {
 		t.Fatalf("strict flow = %+v, want no path outside the Origin allowlist", strict)
 	}
-	allowed, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, graphquery.ConfidenceFilter{Origins: []string{basetypes.OriginTextMatched, basetypes.OriginASTResolved}})
+	allowed, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, querypolicy.ConfidenceFilter{Origins: []string{basetypes.OriginTextMatched, basetypes.OriginASTResolved}})
 	if err != nil {
 		t.Fatalf("origin-filtered flow: %v", err)
 	}

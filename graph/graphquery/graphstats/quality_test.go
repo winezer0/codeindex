@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -19,7 +19,7 @@ func TestEdgeQuality(t *testing.T) {
 	}
 	resolved, candidate, unresolved, virtualCount, total := edgeQuality(edges)
 	require.Equal(t, []int{1, 1, 1, 1, 3}, []int{resolved, candidate, unresolved, virtualCount, total})
-	require.Equal(t, string(graphquery.StateUnresolved), edgeState(nil))
+	require.Equal(t, string(querypolicy.StateUnresolved), edgeState(nil))
 }
 
 // TestDimensions verifies deterministic top dimensions and metadata helpers.

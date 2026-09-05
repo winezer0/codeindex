@@ -10,6 +10,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
@@ -128,11 +130,11 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 				require.NoError(t, err)
 				require.Len(t, persistedRoute, 1)
 				require.Equal(t, handler.ID, persistedRoute[0].From)
-				engine, err := graphquery.NewContextQueryEngine(ctx, store)
+				engine, err := querycompose.NewEngine(ctx, store)
 				require.NoError(t, err)
-				pathResult, err := engine.QueryContext(ctx, graphquery.QueryRequest{
-					Starts: []string{routeID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
-					Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+				pathResult, err := engine.Traverse.QueryContext(ctx, graphquery.QueryRequest{
+					Starts: []string{routeID}, Targets: []string{target.ID}, Direction: querypolicy.DirectionForward,
+					Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 						IncludeRouteHandlers: true,
 					},
 				})
@@ -356,11 +358,11 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 	require.NoError(t, err)
 	target := findCommandTarget(edges, fixture.language, fixture.targetNames)
 	require.NotNil(t, target, "handler calls did not contain a command execution target: %#v", edges)
-	engine, err := graphquery.NewContextQueryEngine(ctx, store)
+	engine, err := querycompose.NewEngine(ctx, store)
 	require.NoError(t, err)
-	flow, err := engine.QueryContext(ctx, graphquery.QueryRequest{
-		Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
-		Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
+	flow, err := engine.Traverse.QueryContext(ctx, graphquery.QueryRequest{
+		Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: querypolicy.DirectionForward,
+		Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls},
 			IncludeRouteHandlers: true,
 		},
 	})

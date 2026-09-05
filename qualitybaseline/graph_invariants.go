@@ -31,7 +31,7 @@ func ValidateGraphInvariantsContext(ctx context.Context, reader graph_store.Cont
 	if reader == nil {
 		return GraphInvariantReport{}, fmt.Errorf("graph snapshot reader is required")
 	}
-	nodes, err := reader.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, reader)
 	if err != nil {
 		return GraphInvariantReport{}, err
 	}

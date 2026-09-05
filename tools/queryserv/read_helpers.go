@@ -47,7 +47,7 @@ func readOutEdges(ctx context.Context, store graph_store.ContextReader, id strin
 	return edges, wrapBackendError("get_out_edges", err)
 }
 func readAllNodes(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
-	nodes, err := store.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, store)
 	return nodes, wrapBackendError("all_nodes", err)
 }
 func readAllEdges(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Edge, error) {
@@ -55,12 +55,19 @@ func readAllEdges(ctx context.Context, store graph_store.ContextReader) ([]*base
 	return edges, wrapBackendError("all_edges", err)
 }
 func readFileNodes(ctx context.Context, store graph_store.ContextReader, path string) ([]*basetypes.Node, error) {
-	nodes, err := store.GetFileNodesContext(ctx, path)
+	nodes, err := graph_store.ReadFileNodesStrict(ctx, store, path)
 	return nodes, wrapBackendError("get_file_nodes", err)
 }
 func readNodesByKind(ctx context.Context, store graph_store.ContextReader, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
-	nodes, err := store.NodesByKindContext(ctx, kind)
-	return nodes, wrapBackendError("nodes_by_kind", err)
+	seq, err := graph_store.ReadNodesByKindStrict(ctx, store, kind)
+	if err != nil {
+		return nil, wrapBackendError("nodes_by_kind", err)
+	}
+	nodes := make([]*basetypes.Node, 0)
+	for node := range seq {
+		nodes = append(nodes, node)
+	}
+	return nodes, nil
 }
 func readRepoPrefixValues(ctx context.Context, store graph_store.ContextReader) ([]string, error) {
 	if registry, ok := store.(graph_store.ScopeRegistry); ok {
@@ -78,7 +85,7 @@ func readRepoPrefixValues(ctx context.Context, store graph_store.ContextReader) 
 			return sortedStrings(seen), nil
 		}
 	}
-	nodes, err := store.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, store)
 	if err != nil {
 		return nil, wrapBackendError("repo_prefixes", err)
 	}

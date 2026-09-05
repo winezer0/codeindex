@@ -20,7 +20,7 @@ func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact,
 	for _, file := range affected {
 		paths[file] = struct{}{}
 	}
-	nodes, err := stage.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, stage)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func isResolvedRefTarget(targetID string) bool {
 	return basetypes.ToNodeFromID(targetID).IsResolved
 }
 func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, current, original graph_store.SidecarSnapshot, changed []string) (graph_store.SidecarSnapshot, error) {
-	nodes, err := stage.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, stage)
 	if err != nil {
 		return graph_store.SidecarSnapshot{}, err
 	}

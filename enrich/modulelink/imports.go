@@ -78,9 +78,13 @@ type moduleTargetKey struct {
 }
 
 func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[moduleTargetKey][]string, error) {
-	modules, err := g.NodesByKindContext(ctx, basetypes.KindModule)
+	modulesSeq, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindModule)
 	if err != nil {
 		return nil, err
+	}
+	modules := make([]*basetypes.Node, 0)
+	for node := range modulesSeq {
+		modules = append(modules, node)
 	}
 	return moduleTargetIndexFromNodes(modules)
 }

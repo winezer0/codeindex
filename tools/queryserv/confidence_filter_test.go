@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 )
 
@@ -15,7 +15,7 @@ func TestToGraphQueryConfidencePreservesUnknownSelectorsForDiagnostics(t *testin
 	if len(filter.Origins) != 1 || filter.Origins[0] != "unsupported" {
 		t.Fatalf("origins = %#v", filter.Origins)
 	}
-	if len(filter.States) != 1 || filter.States[0] != graphquery.ResolutionState("invalid") {
+	if len(filter.States) != 1 || filter.States[0] != querypolicy.ResolutionState("invalid") {
 		t.Fatalf("states = %#v", filter.States)
 	}
 }

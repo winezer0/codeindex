@@ -91,7 +91,7 @@ func (s *Store) GetRepoIndexStateContext(ctx context.Context, scopeID string) (g
 	if err := contextErr(ctx); err != nil {
 		return graph_store.RepoIndexState{ScopeID: scopeID}, false, err
 	}
-	row := s.db.QueryRowContext(ctx, `
+	row := s.readQueryer(ctx).QueryRowContext(ctx, `
 SELECT scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, analysis_contract_snapshot
   FROM repo_index_state WHERE scope_id = ?`, scopeID)
 	st := graph_store.RepoIndexState{ScopeID: scopeID}

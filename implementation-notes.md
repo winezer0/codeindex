@@ -2521,7 +2521,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Python, PHP, and Node launcher filenames remain file/module evidence. C# `Program.cs` is not classified as a module by
   filename alone because that would duplicate a normal `Main` method; top-level-statement detection requires a parser
   fact in a later change.
-- 2026-09-04: Added `graph/subgraph` as the authoritative bounded context-subgraph traversal package. It owns direction, edge filtering, depth/node budgets, truncation, and optional standard query projections over `ContextQueryReader`; projection edges remain query-only and are never persisted. `graphquery.QueryEngine` now exposes its canonical outgoing/incoming edge view so subgraph traversal reuses projection rules instead of duplicating them.
+- 2026-09-04: Added bounded context-subgraph traversal, now owned by `graph/graphquery/traverse`. It owns direction, edge filtering, depth/node budgets, truncation, and optional standard query projections over `ContextQueryReader`; projection edges remain query-only and are never persisted.
 # 2026-09-04 ContextQueryReader 查询能力下沉
 
 - 在 `graph/graphquery/dataflow` 中统一数据流邻边选择及兼容关系规则。
@@ -2533,8 +2533,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - `graph_store` 新增结构化持久化边查询能力，并为节点查询增加文件路径过滤；Memory 保留参考实现，SQLite 将 kind、scope、package、text 和分页下推到 SQL。
 - `batchquery` 要求后端提供对应结构化查询能力；缺失能力时明确返回错误，禁止静默退化为全图快照扫描。
-- `graphquery.Budget` 与 `graphquery.Truncation` 成为路径、关系、子图、数据流、完整值流候选和统计查询的统一边界；截断结果明确记录原因与扫描量，不表示不可达。
-- `subgraph.Request` 不再保留独立的 `MaxDepth`、`MaxNodes` 兼容字段；遍历直接消费 `Budget`，并实施全局边数和单节点扇出限制。
+- `policy.Budget` 与 `graphquery.Truncation` 成为路径、关系、子图、数据流、完整值流候选和统计查询的统一边界；截断结果明确记录原因与扫描量，不表示不可达。
+- `traverse.Request` 直接消费 `policy.Budget`，并实施全局边数和单节点扇出限制。
 - 子图深度边界通过未访问下一跳探测区分精确完成与真实截断；节点预算不返回端点缺失的边，边扫描量包含触发预算的哨兵边。
 - BFS 展开与深度边界探测共享同一个全局边扫描计数器；最多检查 `MaxEdges+1` 条边，并在哨兵同时证明存在下一跳时稳定返回 `max_edges`、`max_depth` 组合原因。
 # Structured query and truncation contract consolidation (2026-09-04)
@@ -2579,3 +2579,20 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Final graph validation rejects malformed or conflicting local/parameter ownership relations.
 - The direct edge-read gate validates its own package-import and shadowing cases before scanning production code, so a local variable named `graphquery` cannot bypass the rule.
 - Storage capability interfaces are maintained in one cohesive `graph_store/interfaces.go`; this keeps the package within the 15-file production limit without changing its public contracts or dependency direction.
+
+## 2026-09-05 Query policy and package decomposition
+
+- Query profile, projection, and path/edge defaults are centralized in `graphquery`; `graphquery/policy` owns profile-to-edge and projection selection defaults, while adapters only translate DTOs.
+- `graphquery/traverse` owns bounded context traversal; persisted-only and projected traversal use the shared graph-query projection contract.
+- `graphquery/dataflow` owns context data-flow expansion and no longer depends upward on `tools/queryserv`, preserving the dependency direction from tools to graph capabilities.
+- `graphquery/source` owns bounded filesystem source-span reads, while the root package retains only the `SourceProvider` contract used by hydration.
+- `graphquery/chainrender` owns pure text, Markdown, and JSON chain serialization; rendering no longer occupies the query root package and no compatibility wrapper was retained.
+
+## 2026-09-05 Graph query responsibility split
+
+- `graphquery/policy` is the sole owner of query defaults, profiles, edge selection, projection decisions, confidence states, and budgets.
+- `graphquery/traverse` owns both the general path/relation engine and the independent bounded BFS; the former `graphtraverse` package no longer exists.
+- `graphquery/callpath`, `graphquery/seed`, and `graphquery/chain` own call-branch expansion, seed resolution/querying, and hydrated chain querying respectively.
+- The root `graphquery.QueryEngine` is an interface aggregate only. It exposes `Traverse`, `CallPath`, and `Seed` components and retains no compatibility forwarding methods.
+- `graphquery/compose` performs standard production wiring without introducing an import cycle into the root contract package.
+- `traverse.FilterAllEdgesContext` is the sole high-level full-edge filtering entry; `graph_store.ReadAllEdgesStrict` remains the sole low-level persisted-edge read. The old ambiguous `AllEdgesContext` name was removed without a compatibility wrapper.

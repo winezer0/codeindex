@@ -10,7 +10,7 @@ import (
 
 func repositoryProjection(ctx context.Context, source *graph_memory.Graph, workspaceID, repoPrefix string) (*graph_memory.Graph, error) {
 	projection := graph_memory.New()
-	nodes, err := source.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, source)
 	if err != nil {
 		return nil, err
 	}

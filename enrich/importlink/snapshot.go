@@ -33,16 +33,20 @@ func readImportSnapshot(ctx context.Context, g graph_store.ContextGraphWriter, f
 		}
 		snapshot.edges = slices.Collect(edges)
 		if files {
-			snapshot.files, err = reader.NodesByKindContext(ctx, basetypes.KindFile)
+			fileNodes, readErr := graph_store.ReadNodesByKindStrict(ctx, reader, basetypes.KindFile)
+			err = readErr
 			if err != nil {
 				return err
 			}
+			snapshot.files = slices.Collect(fileNodes)
 		}
 		if modules {
-			snapshot.modules, err = reader.NodesByKindContext(ctx, basetypes.KindModule)
+			moduleNodes, readErr := graph_store.ReadNodesByKindStrict(ctx, reader, basetypes.KindModule)
+			err = readErr
 			if err != nil {
 				return err
 			}
+			snapshot.modules = slices.Collect(moduleNodes)
 		}
 		if callers {
 			ids := make([]string, 0, len(snapshot.edges))

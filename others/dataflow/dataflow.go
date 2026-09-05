@@ -23,7 +23,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -92,11 +92,11 @@ func IsDataflowKind(k basetypes.EdgeKind) bool {
 // maxDepth/maxPaths传0自动填充默认安全阈值
 // FlowBetweenContext is the context-aware, error-returning flow query API.
 func (e *Engine) FlowBetweenContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int) ([]Path, error) {
-	return e.FlowBetweenWithConfidenceContext(ctx, sourceID, sinkID, maxDepth, maxPaths, graphquery.ConfidenceFilter{})
+	return e.FlowBetweenWithConfidenceContext(ctx, sourceID, sinkID, maxDepth, maxPaths, querypolicy.ConfidenceFilter{})
 }
 
 // FlowBetweenWithConfidenceContext applies the shared Origin-based query policy.
-func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, confidence graphquery.ConfidenceFilter) ([]Path, error) {
+func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, confidence querypolicy.ConfidenceFilter) ([]Path, error) {
 	result, err := e.FindPathsContext(ctx, Query{
 		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID},
 		MaxDepth: maxDepth, Limit: maxPaths, Confidence: confidence,
@@ -174,11 +174,11 @@ func (e *Engine) ResolveCandidatesContext(ctx context.Context, p TaintPattern, l
 		if len(out) >= limit {
 			break
 		}
-		nodes, err := e.g.NodesByKindContext(ctx, k)
+		nodeSeq, err := graph_store.ReadNodesByKindStrict(ctx, e.g, k)
 		if err != nil {
 			return nil, err
 		}
-		for _, n := range nodes {
+		for n := range nodeSeq {
 			if n == nil {
 				continue
 			}
@@ -214,11 +214,11 @@ type TaintFinding struct {
 // 返回最多limit组结果，按最优路径长度、置信度排序
 // TaintPathsContext is the context-aware, error-returning taint query API.
 func (e *Engine) TaintPathsContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int) ([]TaintFinding, error) {
-	return e.TaintPathsWithConfidenceContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, graphquery.ConfidenceFilter{})
+	return e.TaintPathsWithConfidenceContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, querypolicy.ConfidenceFilter{})
 }
 
 // TaintPathsWithConfidenceContext applies the shared Origin-based query policy.
-func (e *Engine) TaintPathsWithConfidenceContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, confidence graphquery.ConfidenceFilter) ([]TaintFinding, error) {
+func (e *Engine) TaintPathsWithConfidenceContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, confidence querypolicy.ConfidenceFilter) ([]TaintFinding, error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}

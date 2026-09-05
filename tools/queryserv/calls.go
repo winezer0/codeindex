@@ -6,6 +6,8 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -20,7 +22,7 @@ type callSearch struct {
 	ctx                      context.Context
 	budget                   queryBudget
 	filter                   toolscontract.ScopeFilter
-	confidence               graphquery.ConfidenceFilter
+	confidence               querypolicy.ConfidenceFilter
 	includeDynamicCandidates bool
 	stats                    queryStats
 	seen                     map[string]bool
@@ -70,7 +72,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
 	}, nil
 }
-func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence graphquery.ConfidenceFilter, includeDynamicCandidates bool) *callSearch {
+func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence querypolicy.ConfidenceFilter, includeDynamicCandidates bool) *callSearch {
 	return &callSearch{
 		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence, includeDynamicCandidates: includeDynamicCandidates,
 		seen:  map[string]bool{rootID: true},
@@ -173,13 +175,13 @@ func (s *callSearch) edgeAllowed(edge *basetypes.Edge) bool {
 			return false
 		}
 	}
-	return graphquery.ConfidenceAllows(edge, s.confidence)
+	return traverse.ConfidenceAllows(edge, s.confidence)
 }
 func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, reverse bool) ([]*basetypes.Edge, error) {
 	if !s.includeDynamicCandidates || edge == nil || !repoutils.IsUnresolvedTarget(edge.To) {
 		return []*basetypes.Edge{edge}, nil
 	}
-	ids := graphquery.ExplicitCandidateNodeIDsFromEdge(edge)
+	ids := traverse.ExplicitCandidateNodeIDsFromEdge(edge)
 	if len(ids) == 0 {
 		return []*basetypes.Edge{edge}, nil
 	}
@@ -202,7 +204,7 @@ func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, r
 		clone := *edge
 		clone.To = id
 		clone.Meta = cloneCallQueryMeta(edge.Meta)
-		clone.Meta[graphquery.QueryCandidateBranchMeta] = true
+		clone.Meta[traverse.QueryCandidateBranchMeta] = true
 		result = append(result, &clone)
 	}
 	if len(result) == 0 {
@@ -283,7 +285,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	if err != nil {
 		return toolscontract.CallPathResult{}, err
 	}
-	policy := graphquery.CallPathPolicy{Budget: graphquery.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
+	policy := graphquery.CallPathPolicy{Budget: querypolicy.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
 		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 	}
@@ -344,10 +346,10 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	return result, nil
 }
-func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
-	result := graphquery.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
+func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) querypolicy.ConfidenceFilter {
+	result := querypolicy.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
 	for _, state := range filter.States {
-		result.States = append(result.States, graphquery.ResolutionState(state))
+		result.States = append(result.States, querypolicy.ResolutionState(state))
 	}
 	return result
 }

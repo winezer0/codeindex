@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/dataflow"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,16 +24,16 @@ func TestOutEdges(t *testing.T) {
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls},
 	}
 	require.NoError(t, reader.AddBatchContext(ctx, nodes, edges))
-	result, err := dataflow.OutEdges(ctx, reader, "a", graphquery.Budget{MaxEdges: 10})
+	result, err := dataflow.OutEdges(ctx, reader, "a", querypolicy.Budget{MaxEdges: 10})
 	require.NoError(t, err)
 	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeValueFlow, basetypes.EdgeReads}, edgeKinds(result.Edges))
 }
 
 // TestOutEdgesRejectsInvalidInput verifies the public reader contract.
 func TestOutEdgesRejectsInvalidInput(t *testing.T) {
-	_, err := dataflow.OutEdges(nil, graph_memory.New(), "a", graphquery.Budget{})
+	_, err := dataflow.OutEdges(nil, graph_memory.New(), "a", querypolicy.Budget{})
 	require.ErrorIs(t, err, graph_store.ErrNilContext)
-	_, err = dataflow.OutEdges(context.Background(), nil, "a", graphquery.Budget{})
+	_, err = dataflow.OutEdges(context.Background(), nil, "a", querypolicy.Budget{})
 	require.ErrorIs(t, err, graph_store.ErrContextReaderUnavailable)
 }
 
@@ -43,7 +44,7 @@ func TestOutEdgesReportsBudgetTruncation(t *testing.T) {
 	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}}, []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeReads}, {From: "a", To: "c", Kind: basetypes.EdgeReturns},
 	}))
-	result, err := dataflow.OutEdges(ctx, reader, "a", graphquery.Budget{MaxEdges: 1})
+	result, err := dataflow.OutEdges(ctx, reader, "a", querypolicy.Budget{MaxEdges: 1})
 	require.NoError(t, err)
 	require.Len(t, result.Edges, 1)
 	require.Equal(t, []string{graphquery.TruncationMaxEdges}, result.Truncation.Reasons)

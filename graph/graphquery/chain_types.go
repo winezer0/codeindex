@@ -3,7 +3,6 @@ package graphquery
 import (
 	"context"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,29 +12,6 @@ type RawVulnerabilityResult struct {
 	Sources []SeedCandidate            `json:"sources,omitempty"`
 	Targets []SeedCandidate            `json:"targets,omitempty"`
 	Nodes   map[string]*basetypes.Node `json:"nodes,omitempty"`
-}
-
-// RawFromQueryResultContext converts a query result and captures its graph
-// nodes under the supplied request context.
-func RawFromQueryResultContext(ctx context.Context, result QueryResult, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
-	if err := contextError(ctx); err != nil {
-		return RawVulnerabilityResult{}, err
-	}
-	contextReader, err := graph_store.RequireContextQueryReader(reader)
-	if err != nil {
-		return RawVulnerabilityResult{}, err
-	}
-	nodes, err := collectResultNodesContext(ctx, contextReader, result)
-	if err != nil {
-		return RawVulnerabilityResult{}, err
-	}
-	return RawVulnerabilityResult{QueryResult: result, Nodes: nodes}, nil
-}
-
-// RawContext converts a query result and captures its graph nodes under the
-// supplied request context.
-func (r QueryResult) RawContext(ctx context.Context, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
-	return RawFromQueryResultContext(ctx, r, reader)
 }
 
 // SourceFile identifies a source file for a source provider.
@@ -137,20 +113,4 @@ type VulnerabilityChain struct {
 type HydrateOptions struct {
 	IncludeDefinitions bool
 	IncludeCallSites   bool
-}
-
-// PathHydrator expands graph IDs into node metadata and optional source snippets.
-type PathHydrator struct {
-	reader  graph_store.ContextQueryReader
-	source  SourceProvider
-	options HydrateOptions
-}
-
-// NewPathHydrator creates a hydrator whose graph reads honor request context.
-func NewPathHydrator(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
-	configured := HydrateOptions{IncludeDefinitions: true, IncludeCallSites: true}
-	if len(options) > 0 {
-		configured = options[0]
-	}
-	return &PathHydrator{reader: reader, source: source, options: configured}
 }

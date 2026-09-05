@@ -80,7 +80,7 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 }
 func graphNodesInScope(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	if repoPrefix == "" {
-		return g.AllNodesContext(ctx)
+		return graph_store.ReadAllNodesStrict(ctx, g)
 	}
 	return graph_store.ReadNodesByQueryStrict(ctx, g, graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}})
 }

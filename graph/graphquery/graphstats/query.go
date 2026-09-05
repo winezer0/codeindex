@@ -8,6 +8,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/batchquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,7 +19,7 @@ const queryLimit = 100000
 type Filter struct {
 	WorkspaceID, RepoPrefix, ProjectID, ScopeID string
 	Packages                                    []string
-	Budget                                      graphquery.Budget
+	Budget                                      querypolicy.Budget
 }
 
 // Result contains supplemental graph quality and health metrics.
@@ -32,7 +34,7 @@ type Result struct {
 
 // Query computes supplemental statistics directly from native graph values.
 func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader, filter Filter) (Result, error) {
-	budget := filter.Budget.WithDefaults(graphquery.Budget{MaxNodes: queryLimit, MaxEdges: queryLimit})
+	budget := filter.Budget.WithDefaults(querypolicy.Budget{MaxNodes: queryLimit, MaxEdges: queryLimit})
 	nodes, err := queryNodes(ctx, reader, filter, budget.MaxNodes+1)
 	if err != nil {
 		return Result{}, err
@@ -90,9 +92,9 @@ func edgeQuality(edges []*basetypes.Edge) (int, int, int, int, int) {
 		}
 		total++
 		switch edgeState(edge) {
-		case string(graphquery.StateResolved):
+		case string(querypolicy.StateResolved):
 			resolved++
-		case string(graphquery.StateCandidate):
+		case string(querypolicy.StateCandidate):
 			candidate++
 		default:
 			unresolved++
@@ -107,12 +109,12 @@ func edgeQuality(edges []*basetypes.Edge) (int, int, int, int, int) {
 // edgeState returns the canonical persisted or candidate resolution state.
 func edgeState(edge *basetypes.Edge) string {
 	if edge == nil {
-		return string(graphquery.StateUnresolved)
+		return string(querypolicy.StateUnresolved)
 	}
-	if candidateCount(edge) > 0 || len(graphquery.ExplicitCandidateNodeIDsFromEdge(edge)) > 0 || len(graphquery.CandidateEvidenceFromEdge(edge)) > 0 {
-		return string(graphquery.StateCandidate)
+	if candidateCount(edge) > 0 || len(traverse.ExplicitCandidateNodeIDsFromEdge(edge)) > 0 || len(traverse.CandidateEvidenceFromEdge(edge)) > 0 {
+		return string(querypolicy.StateCandidate)
 	}
-	return string(graphquery.ResolutionStateOf(edge))
+	return string(traverse.ResolutionStateOf(edge))
 }
 
 // candidateCount reads the normalized candidate count metadata.

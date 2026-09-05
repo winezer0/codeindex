@@ -10,7 +10,7 @@ import (
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -360,7 +360,7 @@ func normalizedRouteStrings(values []string) []string {
 	return result
 }
 func routeNodeAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, paths map[string]struct{}) bool {
-	if !graphquery.IsRouteNode(node) || !nodeMatchesScopeFilter(node, filter) {
+	if !traverse.IsRouteNode(node) || !nodeMatchesScopeFilter(node, filter) {
 		return false
 	}
 	_, exists := paths[filepath.ToSlash(node.FilePath)]

@@ -6,6 +6,8 @@ import (
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -107,21 +109,21 @@ app.get('/run', middleware, handler);
 			if test.multiHandler {
 				require.NotNil(t, providedRouteForHandler(t, nodes, edges, middleware.ID))
 			}
-			engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
+			engine, err := querycompose.NewEngine(t.Context(), graph)
 			require.NoError(t, err)
-			policy := graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4, MaxPaths: 10}, Profile: basetypes.FlowCall}
-			forward, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-				Starts: []string{route.ID}, Targets: []string{sink.ID}, Direction: graphquery.DirectionForward, Policy: policy,
+			policy := querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4, MaxPaths: 10}, Profile: basetypes.FlowCall}
+			forward, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+				Starts: []string{route.ID}, Targets: []string{sink.ID}, Direction: querypolicy.DirectionForward, Policy: policy,
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(forward.Paths, []string{route.ID, handler.ID, sink.ID}))
-			reverse, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-				Starts: []string{sink.ID}, Targets: []string{route.ID}, Direction: graphquery.DirectionReverse, Policy: policy,
+			reverse, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+				Starts: []string{sink.ID}, Targets: []string{route.ID}, Direction: querypolicy.DirectionReverse, Policy: policy,
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(reverse.Paths, []string{route.ID, handler.ID, sink.ID}))
-			callees, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-				Starts: []string{sink.ID}, Targets: []string{leaf.ID}, Direction: graphquery.DirectionForward, Policy: policy,
+			callees, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+				Starts: []string{sink.ID}, Targets: []string{leaf.ID}, Direction: querypolicy.DirectionForward, Policy: policy,
 			})
 			require.NoError(t, err)
 			path := findQueryPath(callees.Paths, []string{sink.ID, leaf.ID})
@@ -130,9 +132,9 @@ app.get('/run', middleware, handler);
 			require.Greater(t, path.Edges[0].Line, 0)
 			baseMethod := flowMethodByType(t, nodes, test.base, "process")
 			implMethod := flowMethodByType(t, nodes, test.impl, "process")
-			dispatch, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-				Starts: []string{baseMethod.ID}, Targets: []string{implMethod.ID}, Direction: graphquery.DirectionForward,
-				Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1, MaxPaths: 4}, Profile: basetypes.FlowCall},
+			dispatch, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+				Starts: []string{baseMethod.ID}, Targets: []string{implMethod.ID}, Direction: querypolicy.DirectionForward,
+				Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1, MaxPaths: 4}, Profile: basetypes.FlowCall},
 			})
 			require.NoError(t, err)
 			require.NotNil(t, findQueryPath(dispatch.Paths, []string{baseMethod.ID, implMethod.ID}))

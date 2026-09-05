@@ -117,7 +117,7 @@ func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraph
 func collectImportNodes(ctx context.Context, g graph_store.ContextGraphWriter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node
 	read := func(reader graph_store.ContextReader) error {
-		allNodes, err := reader.AllNodesContext(ctx)
+		allNodes, err := graph_store.ReadAllNodesStrict(ctx, reader)
 		if err != nil {
 			return err
 		}

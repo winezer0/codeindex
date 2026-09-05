@@ -10,6 +10,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/semantic/goanalysis"
 )
@@ -41,13 +43,13 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.NotNil(t, shellRun)
 	require.True(t, hasExactEdge(graph, shellRunner.ID, runner.ID, basetypes.EdgeImplements),
 		"goanalysis should add the implicit ShellRunner -> Runner edge")
-	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
+	engine, err := querycompose.NewEngine(t.Context(), graph)
 	require.NoError(t, err)
 	interfaceRun := findInterfaceMethod(graph)
 	require.NotEmpty(t, interfaceRun)
-	query, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-		Starts: []string{runWithInterface.ID}, Targets: []string{shellRun.ID}, Direction: graphquery.DirectionBidirectional,
-		Policy: graphquery.Policy{
+	query, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+		Starts: []string{runWithInterface.ID}, Targets: []string{shellRun.ID}, Direction: querypolicy.DirectionBidirectional,
+		Policy: querypolicy.Policy{
 			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
 		},
@@ -57,9 +59,9 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.Equal(t, []string{runWithInterface.ID, interfaceRun, shellRun.ID}, query.Paths[0].Nodes)
 	command := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
 	require.NotNil(t, command)
-	chain, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
-		Starts: []string{runWithInterface.ID}, Targets: []string{command.ID}, Direction: graphquery.DirectionBidirectional,
-		Policy: graphquery.Policy{
+	chain, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
+		Starts: []string{runWithInterface.ID}, Targets: []string{command.ID}, Direction: querypolicy.DirectionBidirectional,
+		Policy: querypolicy.Policy{
 			AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
 			IncludeMethodDispatch: true,
 		},

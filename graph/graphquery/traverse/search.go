@@ -1,0 +1,196 @@
+package traverse
+
+import (
+	"context"
+
+	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// NewEngine builds the complete default query engine under ctx.
+func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*Engine, error) {
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
+	contextReader, err := graph_store.RequireContextQueryReader(reader)
+	if err != nil {
+		return nil, err
+	}
+	route := newContextRouteHandlerProjector(contextReader)
+	dispatch, err := newContextMethodDispatchProjector(ctx, contextReader)
+	if err != nil {
+		return nil, err
+	}
+	return newEngine(contextReader, route, dispatch, newContextDerivedProjector(contextReader)), nil
+}
+
+// executeQuery performs a directional graph query using the context-aware reader.
+func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryResult {
+	if e == nil || e.view == nil {
+		return QueryResult{}
+	}
+	policy := querypolicy.Normalize(request.Policy)
+	var result QueryResult
+	switch request.Direction {
+	case DirectionReverse:
+		result = e.reverse(ctx, request.Starts, request.Targets, policy)
+	case DirectionBidirectional:
+		result = e.bidirectional(ctx, request.Starts, request.Targets, policy)
+	default:
+		result = e.forward(ctx, request.Starts, request.Targets, policy)
+	}
+	result.Diagnostics = append(policyDiagnostics(policy), result.Diagnostics...)
+	result.Stats.ExpandedEdgeKinds = len(expandedKinds(policy))
+	result.Stats.ProjectionInputs = e.projectionInputs
+	result.Stats.VisitedStates = result.Visited
+	for index := range result.Paths {
+		if result.Paths[index].Confidence <= 0 {
+			result.Paths[index].Confidence = pathConfidence(result.Paths[index])
+		}
+		if result.Paths[index].State == "" {
+			result.Paths[index].State = derivePathState(result.Paths[index])
+		}
+	}
+	if result.Truncated {
+		code := "truncated"
+		message := "query traversal was bounded"
+		switch {
+		case cancelled(ctx):
+			code, message = diagnosticCancelled, "query context was cancelled"
+		case result.Visited >= policy.Budget.MaxStates:
+			code, message = diagnosticStates, "query state budget was exhausted"
+		case len(result.Paths) >= policy.Budget.MaxPaths:
+			code, message = "path_budget", "query path budget was exhausted"
+		case result.Stats.MaxFanout > policy.Budget.MaxFanout:
+			code, message = diagnosticFanout, "query fan-out budget was exhausted"
+		}
+		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
+		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
+		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
+			Code: code, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+			Truncated: true, LowerBound: policy.Budget.MaxDepth + 1,
+		})
+	}
+	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
+		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
+			Code: "no_path", From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+		})
+	}
+	result.Truncation = Truncation{
+		Truncated: result.Truncated, Reasons: append([]string(nil), result.Stats.TruncationReasons...),
+		ScannedNodes: result.Visited, ScannedEdges: result.Stats.TraversedEdges, Depth: resultDepth(result),
+	}
+	return result
+}
+
+// resultDepth returns the deepest materialized path in the bounded result.
+func resultDepth(result QueryResult) int {
+	depth := 0
+	for _, path := range result.Paths {
+		if len(path.Edges) > depth {
+			depth = len(path.Edges)
+		}
+	}
+	return depth
+}
+func derivePathState(path Path) ResolutionState {
+	state := StateResolved
+	for _, edge := range path.Edges {
+		edgeState := ResolutionStateOf(edge)
+		if edgeState == StateCandidate {
+			return StateCandidate
+		}
+		if edgeState == StateUnresolved {
+			state = StateUnresolved
+		}
+	}
+	return state
+}
+func firstQueryID(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
+}
+func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
+	for _, existing := range gaps {
+		if existing.Code == gap.Code && existing.From == gap.From && existing.To == gap.To && existing.Kind == gap.Kind {
+			return gaps
+		}
+	}
+	return append(gaps, gap)
+}
+
+// QueryContext executes a directional graph query and propagates backend and
+// cancellation errors instead of turning them into an empty traversal.
+func (e *Engine) QueryContext(ctx context.Context, request QueryRequest) (QueryResult, error) {
+	result := e.executeQuery(ctx, request)
+	if result.Error != nil {
+		return result, result.Error
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	return result, nil
+}
+
+// OutgoingEdgesContext returns the canonical persisted and projected outgoing edge view.
+func (e *Engine) OutgoingEdgesContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if e == nil || e.view == nil {
+		return nil, nil
+	}
+	return e.view.OutgoingContext(ctx, nodeID, policy)
+}
+
+// IncomingEdgesContext returns the canonical persisted and projected incoming edge view.
+func (e *Engine) IncomingEdgesContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if e == nil || e.view == nil {
+		return nil, nil
+	}
+	return e.view.IncomingContext(ctx, nodeID, policy)
+}
+func expandedKinds(policy Policy) []basetypes.EdgeKind {
+	return ExpandedKinds(filterOptions(policy))
+}
+
+// Engine performs bounded traversal over a GraphView.
+type Engine struct {
+	view             *GraphView
+	projectionInputs int
+	analysisRevision analysiscontract.Revision
+}
+
+// AnalysisRevision returns the complete cache identity bound to this query
+// engine and its projection inputs.
+func (e *Engine) AnalysisRevision() analysiscontract.Revision {
+	if e == nil {
+		return analysiscontract.Revision{}
+	}
+	return e.analysisRevision
+}
+
+// View returns the canonical evidence view used by this traversal engine.
+func (e *Engine) View() *GraphView {
+	if e == nil {
+		return nil
+	}
+	return e.view
+}
+
+func newEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *Engine {
+	inputs := 0
+	revision := analysiscontract.Current(0)
+	for _, projector := range projectors {
+		if dispatch, ok := projector.(*MethodDispatchProjector); ok {
+			inputs += dispatch.InputCount()
+			revision = dispatch.AnalysisRevision()
+		}
+	}
+	return &Engine{
+		view:             newContextGraphView(reader, projectors...),
+		projectionInputs: inputs,
+		analysisRevision: revision,
+	}
+}

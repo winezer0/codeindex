@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/emm5317/routemap"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
@@ -21,7 +22,7 @@ func (idx *Indexer) enrichRouteMap(ctx context.Context, absRoot string, relPaths
 	if len(roots) == 0 {
 		return nil
 	}
-	nodes, err := idx.graph.AllNodesContext(ctx)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, idx.graph)
 	if err != nil {
 		return routeMapNonBlockingError(ctx, idx, "routemap graph snapshot failed", err)
 	}

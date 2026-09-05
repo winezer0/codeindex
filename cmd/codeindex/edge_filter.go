@@ -3,22 +3,23 @@ package main
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // edgeFilterOptions builds edge filter parameters for JSON output.
-func edgeFilterOptions(args cliArgs) graphquery.FilterOptions {
-	confidence := graphquery.ConfidenceFilter{Origins: splitCSV(args.origins)}
+func edgeFilterOptions(args cliArgs) traverse.FilterOptions {
+	confidence := querypolicy.ConfidenceFilter{Origins: splitCSV(args.origins)}
 	if args.onlyPrecise {
-		confidence.States = []graphquery.ResolutionState{graphquery.StateResolved}
+		confidence.States = []querypolicy.ResolutionState{querypolicy.StateResolved}
 		confidence.Origins = []string{
 			basetypes.OriginLSPResolved,
 			basetypes.OriginLSPDispatch,
 			basetypes.OriginASTResolved,
 		}
 	}
-	return graphquery.FilterOptions{Confidence: confidence}
+	return traverse.FilterOptions{Confidence: confidence}
 }
 
 // splitCSV splits comma-separated command-line arguments.

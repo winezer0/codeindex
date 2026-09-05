@@ -4,91 +4,16 @@ package graphquery
 import (
 	"context"
 
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
-
-// Direction controls the traversal orientation of a graph query.
-type Direction string
-
-const (
-	// DirectionForward follows edges from source nodes to reachable nodes.
-	DirectionForward Direction = "forward"
-	// DirectionReverse follows edges backwards from sink nodes to predecessor nodes.
-	DirectionReverse Direction = "reverse"
-	// DirectionBidirectional searches from sources and sinks until the frontiers meet.
-	DirectionBidirectional Direction = "bidirectional"
-)
-
-// ReturnMode controls how paths sharing the same endpoints are returned.
-type ReturnMode string
-
-const (
-	// ReturnBestPairs keeps one deterministic best path for every source/target pair.
-	ReturnBestPairs ReturnMode = "best_pairs"
-	// ReturnShortestPair keeps one shortest path for every source/target pair.
-	ReturnShortestPair ReturnMode = "shortest_pair"
-	// ReturnTopPaths returns multiple paths for each endpoint pair up to MaxPaths.
-	ReturnTopPaths ReturnMode = "top_paths"
-)
-
-// ResolutionState describes the query-time target shape of a relation.
-type ResolutionState string
-
-const (
-	// StateResolved identifies an edge with one resolved target.
-	StateResolved ResolutionState = "resolved"
-	// StateCandidate identifies a query-time candidate branch.
-	StateCandidate ResolutionState = "candidate"
-	// StateUnresolved identifies an edge whose target remains unresolved.
-	StateUnresolved ResolutionState = "unresolved"
-)
-
-// ResolutionStates returns every supported query target state.
-func ResolutionStates() []ResolutionState {
-	return []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
-}
-
-// IsResolutionState reports whether state belongs to the public query contract.
-func IsResolutionState(state ResolutionState) bool {
-	for _, known := range ResolutionStates() {
-		if state == known {
-			return true
-		}
-	}
-	return false
-}
-
-// ConfidenceFilter selects target shapes and evidence origins.
-type ConfidenceFilter struct {
-	Origins []string
-	States  []ResolutionState
-}
-
-// Policy controls edge filtering, projections, and traversal budgets.
-type Policy struct {
-	Budget                   Budget
-	Profile                  basetypes.FlowProfile
-	AllowedKinds             []basetypes.EdgeKind
-	AllowedFamilies          []basetypes.RelationFamily
-	AllowedLayers            []basetypes.RelationLayer
-	IncludeRouteHandlers     bool
-	IncludeMethodDispatch    bool
-	IncludeDynamicCandidates bool
-	Confidence               ConfidenceFilter
-	ReturnMode               ReturnMode
-	AllowFuzzySeeds          bool
-	MinSeedConfidence        float64
-	MaxSeedCandidates        int
-	// SeedRelations controls strict relation-site matching. Empty means calls.
-	SeedRelations []basetypes.EdgeKind
-}
 
 // QueryRequest describes a directional graph query.
 type QueryRequest struct {
 	Starts    []string
 	Targets   []string
-	Direction Direction
-	Policy    Policy
+	Direction querypolicy.Direction
+	Policy    querypolicy.Policy
 }
 
 // Path is an ordered source-to-target graph path.
@@ -96,7 +21,7 @@ type Path struct {
 	Nodes []string
 	Edges []*basetypes.Edge
 	// State is derived from target shape without changing persisted edge identity.
-	State ResolutionState
+	State querypolicy.ResolutionState
 	// RelationContexts preserves query-time provenance for every path edge.
 	RelationContexts []RelationContext
 	// Confidence is the effective path confidence when seed candidates are involved.
@@ -144,7 +69,7 @@ type RelationContext struct {
 	// CandidateEvidence preserves the resolver's auditable match evidence.
 	CandidateEvidence []basetypes.CandidateEvidence
 	// ResolutionState is derived from the persisted endpoint and candidate metadata.
-	ResolutionState  ResolutionState
+	ResolutionState  querypolicy.ResolutionState
 	Vias             []string
 	SourceFile       string
 	Line             int
@@ -173,6 +98,20 @@ type QueryStats struct {
 	ProjectionInputs  int
 	CandidateBranches int
 	TruncationReasons []string
+}
+
+// RelationQueryRequest describes bounded direct or transitive relation traversal.
+type RelationQueryRequest struct {
+	NodeID  string
+	Profile basetypes.FlowProfile
+	Budget  querypolicy.Budget
+	Reverse bool
+}
+
+// RelationQueryResult contains reached relation edges and truncation diagnostics.
+type RelationQueryResult struct {
+	Edges      []*basetypes.Edge
+	Truncation Truncation
 }
 
 // SeedQuery describes a source or sink symbol with optional caller context.
@@ -229,6 +168,26 @@ type SeedQueryResult struct {
 // ContextProjector adds non-persisted relations to a GraphView and preserves
 // backend and cancellation errors.
 type ContextProjector interface {
-	OutgoingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)
-	IncomingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)
+	OutgoingContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
+	IncomingContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
 }
+
+// Truncation describes bounded work without implying non-reachability.
+type Truncation struct {
+	Truncated    bool
+	Reasons      []string
+	ScannedNodes int
+	ScannedEdges int
+	Depth        int
+}
+
+// Reason constants provide stable truncation diagnostics across query types.
+const (
+	TruncationMaxNodes      = "max_nodes"
+	TruncationMaxEdges      = "max_edges"
+	TruncationMaxDepth      = "max_depth"
+	TruncationMaxFanout     = "max_fanout"
+	TruncationMaxPaths      = "max_paths"
+	TruncationMaxStates     = "max_states"
+	TruncationMaxCandidates = "max_candidates"
+)

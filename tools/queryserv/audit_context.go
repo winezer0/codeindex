@@ -5,6 +5,9 @@ import (
 	"path"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/callpath"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -137,7 +140,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		for _, sink := range sinks {
 			targetIDs = append(targetIDs, sink.ID)
 		}
-		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{Budget: graphquery.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
+		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
 		if err != nil {
 			return toolscontract.ReachableSinksResult{}, err
 		}
@@ -169,7 +172,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	}
 	return result, nil
 }
-func auditGraphConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
+func auditGraphConfidence(filter toolscontract.ConfidenceFilter) querypolicy.ConfidenceFilter {
 	return toGraphQueryConfidence(filter)
 }
 func potentialFindingsFromPaths(
@@ -193,7 +196,7 @@ func potentialFindingsFromPaths(
 		}
 		prefix.Edges = append(prefix.Edges, edgeInfo(edge))
 		prefix.Explanations = append(prefix.Explanations, edgeDescription(edge.Kind))
-		prefix.Confidence = minCallPathConfidence(prefix.Confidence, graphquery.EffectiveCallEdgeConfidence(edge))
+		prefix.Confidence = minCallPathConfidence(prefix.Confidence, callpath.EffectiveCallEdgeConfidence(edge))
 		findings = append(findings, toolscontract.PotentialSinkFinding{
 			Sink: potentialSinkInfo(edge), Path: prefix,
 		})
@@ -238,7 +241,7 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 		}
 	}
 	values := []string{target.ID, target.Name, target.Method, importedName}
-	for _, candidate := range graphquery.CandidateEvidenceFromEdge(edge) {
+	for _, candidate := range traverse.CandidateEvidenceFromEdge(edge) {
 		values = append(values, candidate.CandidateID, candidate.ImportPath, candidate.ImportedName)
 		if candidate.ImportPath != "" && candidate.ImportedName != "" {
 			values = append(values, candidate.ImportPath+"."+candidate.ImportedName, candidate.ImportPath+"/"+candidate.ImportedName)
@@ -268,7 +271,7 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 		ImportPath:   target.PkgName,
 		ImportedName: target.Name,
 		CallName:     target.Name,
-		Confidence:   graphquery.EffectiveCallEdgeConfidence(edge),
+		Confidence:   callpath.EffectiveCallEdgeConfidence(edge),
 		Reason:       basetypes.ResolverReasonCrossFileOrDynamic,
 	}
 	if edge.Meta != nil {
@@ -282,7 +285,7 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 		if value, ok := edge.Meta[basetypes.MetaResolverReason].(string); ok && value != "" {
 			info.Reason = value
 		}
-		info.Candidates = append(info.Candidates, graphquery.CandidateEvidenceFromEdge(edge)...)
+		info.Candidates = append(info.Candidates, traverse.CandidateEvidenceFromEdge(edge)...)
 	}
 	return info
 }

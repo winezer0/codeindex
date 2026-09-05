@@ -22,9 +22,9 @@ PathHydrator(graph_store.ContextQueryReader, SourceProvider)
     v
 VulnerabilityChain
     |
-    +--> RenderText
-    +--> RenderMarkdown
-    +--> RenderJSON
+    +--> graphquery/chainrender
+             |
+             +--> RenderText / RenderMarkdown / RenderJSON
 ```
 
 The graph reader remains a read-only graph abstraction. Source files are read by a separate `SourceProvider`; source
@@ -63,7 +63,7 @@ chains, err := NewPathHydrator(reader, sourceProvider).HydrateResult(ctx, raw)
 if err != nil {
     return err
 }
-markdown, err := RenderChains(chains, RenderMarkdown)
+markdown, err := chainrender.RenderChains(chains, chainrender.RenderMarkdown)
 if err != nil {
     return err
 }
@@ -96,7 +96,7 @@ type SourceProvider interface {
 }
 ```
 
-`FileSourceProvider` is rooted at one existing directory. It rejects paths outside the root, checks symlink escape where
+`graphquery/source.FileSourceProvider` is rooted at one existing directory. It rejects paths outside the root, checks symlink escape where
 the target exists, limits context lines and total returned lines, and reports unavailable files in the snippet object.
 
 ## Rendering contract
@@ -105,7 +105,7 @@ the target exists, limits context lines and total returned lines, and reports un
 - `RenderMarkdown`: endpoint summary, hop list, and `~~~text` source blocks.
 - `RenderJSON`: complete hydrated chain including raw path, snapshots, provenance, confidence, and snippets.
 
-Rendering is pure and does not access the graph or filesystem. The caller can therefore choose raw JSON, metadata-only
+The `graphquery/chainrender` package owns pure rendering and does not access the graph or filesystem. The caller can therefore choose raw JSON, metadata-only
 text, or source-rich Markdown after the same hydration step.
 
 ## Safety and compatibility decisions

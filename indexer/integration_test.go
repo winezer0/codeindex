@@ -9,6 +9,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -177,11 +179,11 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	require.NotNil(t, provide)
 	require.NotNil(t, FindContractEdge(g, basetypes.EdgeConsumes, consumer.ID))
 	require.NotNil(t, FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches))
-	engine, err := graphquery.NewContextQueryEngine(t.Context(), g)
+	engine, err := querycompose.NewEngine(t.Context(), g)
 	require.NoError(t, err)
-	flow, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
+	flow, err := engine.Traverse.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{provider.ID}, Targets: []string{provide.From},
-		Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1}, Profile: basetypes.FlowCall},
+		Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1}, Profile: basetypes.FlowCall},
 	})
 	require.NoError(t, err)
 	require.Len(t, flow.Paths, 1)

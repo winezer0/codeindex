@@ -8,6 +8,9 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/callpath"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/codeindex/tools/entrypoint"
 	"github.com/winezer0/codeindex/tools/fileops"
@@ -81,7 +84,7 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		fileService:        fileService,
 	}, nil
 }
-func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTracer, error) {
+func (s *Service) newCallPathTracer(ctx context.Context) (graphquery.CallPathQuery, error) {
 	s.callPathMu.Lock()
 	defer s.callPathMu.Unlock()
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
@@ -89,7 +92,7 @@ func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTr
 		return nil, wrapBackendError("analysis_revision", err)
 	}
 	if !s.queryReady || !s.queryRevision.Equal(revision) {
-		engine, buildErr := graphquery.NewContextQueryEngine(ctx, s.store)
+		engine, buildErr := querycompose.NewEngine(ctx, s.store)
 		if buildErr != nil {
 			return nil, buildErr
 		}
@@ -97,7 +100,7 @@ func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTr
 		s.queryRevision = revision
 		s.queryReady = true
 	}
-	return s.queryEngine.CallPathTracer(), nil
+	return s.queryEngine.CallPath, nil
 }
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 	if n == nil {
@@ -130,14 +133,14 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		Line:              e.Line,
 		Origin:            e.Origin,
 		Vias:              append([]string(nil), e.Vias...),
-		Confidence:        graphquery.EffectiveCallEdgeConfidence(e),
+		Confidence:        callpath.EffectiveCallEdgeConfidence(e),
 		ConfidenceSource:  toolscontract.ConfidenceSourceOriginPolicy,
 		SemanticSource:    edgeMetaString(e, basetypes.MetaSemanticSource),
 		ResolverReason:    edgeMetaString(e, basetypes.MetaResolverReason),
 		Speculative:       e.Origin == basetypes.OriginSpeculative,
-		ResolutionState:   string(graphquery.ResolutionStateOf(e)),
-		CandidateNodeIDs:  graphquery.ExplicitCandidateNodeIDsFromEdge(e),
-		CandidateEvidence: graphquery.CandidateEvidenceFromEdge(e),
+		ResolutionState:   string(traverse.ResolutionStateOf(e)),
+		CandidateNodeIDs:  traverse.ExplicitCandidateNodeIDsFromEdge(e),
+		CandidateEvidence: traverse.CandidateEvidenceFromEdge(e),
 		CandidateCount:    edgeMetaInt(e, basetypes.MetaCandidateCount),
 		DynamicMechanism:  edgeMetaString(e, basetypes.MetaDynamicMechanism),
 		DynamicExpression: edgeMetaString(e, basetypes.MetaDynamicExpression),

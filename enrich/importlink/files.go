@@ -88,10 +88,11 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if err != nil {
 			return err
 		}
-		modules, err := reader.NodesByKindContext(ctx, basetypes.KindModule)
+		moduleNodes, err := graph_store.ReadNodesByKindStrict(ctx, reader, basetypes.KindModule)
 		if err != nil {
 			return err
 		}
+		modules := slices.Collect(moduleNodes)
 		sort.SliceStable(modules, func(i, j int) bool { return modules[i].ID < modules[j].ID })
 		existingModules = make(map[string]*basetypes.Node)
 		for _, module := range modules {

@@ -64,7 +64,7 @@ func Resolve(input Input) (int, error) {
 	fileCount := 0
 	var err error
 	read := func(reader graph_store.ContextReader) error {
-		allNodes, err := reader.AllNodesContext(ctx)
+		allNodes, err := graph_store.ReadAllNodesStrict(ctx, reader)
 		if err != nil {
 			return err
 		}
@@ -145,7 +145,7 @@ func Resolve(input Input) (int, error) {
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
 func findFileNode(ctx context.Context, g graph_store.ContextReader, filePath string) (*basetypes.Node, error) {
-	allNodes, err := g.AllNodesContext(ctx)
+	allNodes, err := graph_store.ReadAllNodesStrict(ctx, g)
 	if err != nil {
 		return nil, err
 	}

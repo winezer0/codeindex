@@ -262,17 +262,19 @@ func readScopedNodes(ctx context.Context, store graph_store.ContextReader, kinds
 	var nodes []*basetypes.Node
 	if len(kinds) == 0 {
 		var err error
-		nodes, err = store.AllNodesContext(ctx)
+		nodes, err = graph_store.ReadAllNodesStrict(ctx, store)
 		if err != nil {
 			return nil, wrapBackendError("all_nodes", err)
 		}
 	} else {
 		for _, kind := range kinds {
-			kindNodes, err := store.NodesByKindContext(ctx, kind)
+			kindNodesSeq, err := graph_store.ReadNodesByKindStrict(ctx, store, kind)
 			if err != nil {
 				return nil, wrapBackendError("nodes_by_kind", err)
 			}
-			nodes = append(nodes, kindNodes...)
+			for node := range kindNodesSeq {
+				nodes = append(nodes, node)
+			}
 		}
 	}
 	nodes = filterNodesByScope(nodes, filter)

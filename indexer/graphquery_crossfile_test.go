@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -30,14 +32,14 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.NotNil(t, target)
 	require.Equal(t, basetypes.ModuleStandardLibrary, target.ModuleClass)
 	require.Equal(t, basetypes.ResolutionExternal, target.ResolutionState)
-	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
+	engine, err := querycompose.NewEngine(t.Context(), graph)
 	require.NoError(t, err)
-	result, err := engine.QueryContext(
+	result, err := engine.Traverse.QueryContext(
 		t.Context(), graphquery.QueryRequest{
-			Starts: []string{start.ID}, Targets: []string{middle.ID}, Direction: graphquery.DirectionBidirectional,
-			Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+			Starts: []string{start.ID}, Targets: []string{middle.ID}, Direction: querypolicy.DirectionBidirectional,
+			Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 
-				ReturnMode: graphquery.ReturnShortestPair,
+				ReturnMode: querypolicy.ReturnShortestPair,
 			},
 		},
 	)
@@ -65,14 +67,14 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	require.NotNil(t, target)
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	require.NotEqual(t, middle.FilePath, target.FilePath)
-	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
+	engine, err := querycompose.NewEngine(t.Context(), graph)
 	require.NoError(t, err)
-	result, err := engine.QueryContext(
+	result, err := engine.Traverse.QueryContext(
 		t.Context(), graphquery.QueryRequest{
-			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionBidirectional,
-			Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 4, MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: querypolicy.DirectionBidirectional,
+			Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4, MaxPaths: 10}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 
-				ReturnMode: graphquery.ReturnTopPaths,
+				ReturnMode: querypolicy.ReturnTopPaths,
 			},
 		},
 	)

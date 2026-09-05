@@ -167,6 +167,29 @@ func (r *readSessionReader) StatsContext(ctx context.Context) (graph_store.Graph
 	}
 	return r.store.StatsContext(ctx)
 }
+
+// StatsQueryContext returns filtered aggregate statistics within this snapshot.
+func (r *readSessionReader) StatsQueryContext(ctx context.Context, query graph_store.NodeQuery) (graph_store.GraphStats, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.GraphStats{}, err
+	}
+	return r.store.StatsQueryContext(ctx, query)
+}
+
+var _ graph_store.ContextStatsQueryReader = (*readSessionReader)(nil)
+
+// GetRepoIndexStateContext reads repository freshness within this snapshot.
+func (r *readSessionReader) GetRepoIndexStateContext(ctx context.Context, scopeID string) (graph_store.RepoIndexState, bool, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.RepoIndexState{}, false, err
+	}
+	return r.store.GetRepoIndexStateContext(ctx, scopeID)
+}
+
+var _ graph_store.RepoIndexStateReader = (*readSessionReader)(nil)
+
 func (r *readSessionReader) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {

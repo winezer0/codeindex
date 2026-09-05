@@ -3,6 +3,7 @@ package importlink
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -17,10 +18,11 @@ type fileIndex struct {
 }
 
 func buildFileIndex(ctx context.Context, g graph_store.ContextReader) (*fileIndex, error) {
-	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
+	seq, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
 	if err != nil {
 		return nil, err
 	}
+	nodes := slices.Collect(seq)
 	return buildFileIndexFromNodes(nodes), nil
 }
 func buildFileIndexFromNodes(nodes []*basetypes.Node) *fileIndex {

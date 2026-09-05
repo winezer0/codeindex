@@ -12,6 +12,8 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
@@ -114,14 +116,14 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 			{From: fn.ID, To: field.ID, Kind: basetypes.EdgeReads},
 			{From: testNode.ID, To: fn.ID, Kind: basetypes.EdgeTests},
 		}))
-	engine, err := graphquery.NewContextQueryEngine(ctx, store)
+	engine, err := querycompose.NewEngine(ctx, store)
 	require.NoError(t, err)
 	for _, request := range []graphquery.QueryRequest{
-		{Starts: []string{route.ID}, Targets: []string{handler.ID}, Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1}, IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}}},
-		{Starts: []string{fn.ID}, Targets: []string{field.ID}, Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
-		{Starts: []string{fn.ID}, Targets: []string{testNode.ID}, Policy: graphquery.Policy{Budget: graphquery.Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
+		{Starts: []string{route.ID}, Targets: []string{handler.ID}, Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1}, IncludeRouteHandlers: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}}},
+		{Starts: []string{fn.ID}, Targets: []string{field.ID}, Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
+		{Starts: []string{fn.ID}, Targets: []string{testNode.ID}, Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
 	} {
-		result, queryErr := engine.QueryContext(ctx, request)
+		result, queryErr := engine.Traverse.QueryContext(ctx, request)
 		require.NoError(t, queryErr)
 		require.Len(t, result.Paths, 1)
 	}

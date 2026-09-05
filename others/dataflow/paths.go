@@ -6,7 +6,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -19,7 +20,7 @@ type Query struct {
 	MaxDepth   int
 	Limit      int
 	ScanBudget int
-	Confidence graphquery.ConfidenceFilter
+	Confidence querypolicy.ConfidenceFilter
 }
 
 // QueryResult 返回路径证据、扫描量和截断状态。
@@ -210,16 +211,16 @@ func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) 
 
 // dataflowConfidenceAllows applies the same Origin/score/state policy as call
 // graph queries. Legacy edges without Origin are classified before filtering.
-func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter graphquery.ConfidenceFilter) bool {
+func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter querypolicy.ConfidenceFilter) bool {
 	if edge == nil {
 		return false
 	}
 	if edge.Origin == origin {
-		return graphquery.ConfidenceAllows(edge, filter)
+		return traverse.ConfidenceAllows(edge, filter)
 	}
 	copy := *edge
 	copy.Origin = origin
-	return graphquery.ConfidenceAllows(&copy, filter)
+	return traverse.ConfidenceAllows(&copy, filter)
 }
 func (s *pathSearch) scanEdge(edge *basetypes.Edge) bool {
 	if s.result.ScannedEdges >= s.query.ScanBudget {
