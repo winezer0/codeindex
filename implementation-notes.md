@@ -2577,3 +2577,5 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Production graph consumers use strict edge readers, with a workspace static check preventing direct storage edge reads outside backend and conformance packages.
 - File summaries require `ContextFileSubGraphReader`; the unbounded compatibility fallback was removed because both production backends implement the capability.
 - Final graph validation rejects malformed or conflicting local/parameter ownership relations.
+- The direct edge-read gate validates its own package-import and shadowing cases before scanning production code, so a local variable named `graphquery` cannot bypass the rule.
+- Storage capability interfaces are maintained in one cohesive `graph_store/interfaces.go`; this keeps the package within the 15-file production limit without changing its public contracts or dependency direction.
