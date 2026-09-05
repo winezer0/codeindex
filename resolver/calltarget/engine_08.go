@@ -311,16 +311,6 @@ func receiverEvidenceSource(e *basetypes.Edge) string {
 				return strings.TrimSpace(evidence)
 			}
 		}
-		if source, ok := e.Meta[basetypes.MetaReceiverTypeSource].(string); ok && strings.TrimSpace(source) != "" {
-			switch strings.TrimSpace(source) {
-			case basetypes.ReceiverEvidenceExplicitAnnotation:
-				return basetypes.ReceiverEvidenceExplicit
-			case basetypes.ReceiverEvidenceTypedBinding:
-				return basetypes.ReceiverEvidenceTyped
-			default:
-				return basetypes.ReceiverEvidenceNone
-			}
-		}
 	}
 	return basetypes.ReceiverEvidenceNone
 }

@@ -26,7 +26,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 		IsResolved: false,
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
@@ -63,7 +63,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 		IsResolved: false,
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
@@ -93,8 +93,8 @@ func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{
-		basetypes.MetaReceiverType:       "Runtime",
-		basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation,
+		basetypes.MetaReceiverType:     "Runtime",
+		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit,
 	}
 	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{
 		makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.kt", "common"),
@@ -438,7 +438,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation}
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), method},
 		[]*basetypes.Edge{callEdge},
@@ -519,8 +519,8 @@ func TestResolveMethodCall_StrongReceiverRejectsOwnerlessNameAncestry(t *testing
 	}.ToNodeID()
 	call := makeEdge(caller.ID, target, basetypes.EdgeCalls)
 	call.Meta = map[string]any{
-		basetypes.MetaReceiverType:       "Child",
-		basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation,
+		basetypes.MetaReceiverType:     "Child",
+		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit,
 	}
 	if err := store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, child, method},

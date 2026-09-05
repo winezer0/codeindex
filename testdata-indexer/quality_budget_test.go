@@ -93,7 +93,6 @@ func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge)
 	}
 	require.NotNil(t, edge.Meta, "weak-origin edge must carry meta for %s: %s", lang, weakOriginSample(edge))
 	require.LessOrEqual(t, basetypes.OriginScore(edge.Origin), 0.4, "low-confidence edge must not exceed score threshold for %s: %s", lang, weakOriginSample(edge))
-	require.NotContains(t, edge.Meta, basetypes.MetaSpeculative, "legacy speculative metadata must be normalized into origin for %s: %s", lang, weakOriginSample(edge))
 	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "weak-origin edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
 

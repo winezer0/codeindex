@@ -33,7 +33,6 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	stored.Vias = []string{"resolver.test"}
 	stored.Meta = map[string]any{
 		"reason":                     "exact",
-		basetypes.MetaSpeculative:    true,
 		basetypes.MetaResolverReason: "speculative_dispatch",
 		basetypes.MetaSemanticSource: "java-lsp",
 	}
@@ -52,8 +51,7 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	if got.TargetModuleClass != basetypes.ModuleStandardLibrary || got.ResolutionState != basetypes.ResolutionExternal ||
 		got.TargetRelation != basetypes.RelationExternalModule || got.ResolutionEvidence != basetypes.EvidenceExplicitImport || got.BoundaryKind != basetypes.BoundaryNative ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
-		got.Meta["reason"] != "exact" || got.Meta[basetypes.MetaSpeculative] != true ||
-		got.Meta[basetypes.MetaResolverReason] != "speculative_dispatch" || got.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
+		got.Meta["reason"] != "exact" || got.Meta[basetypes.MetaResolverReason] != "speculative_dispatch" || got.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
 		t.Fatalf("reopened edge attributes = %#v", got)
 	}
 }

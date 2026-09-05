@@ -78,7 +78,7 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", PkgName: "unsafe"}
 	db := &basetypes.Node{ID: "db", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", PkgName: "unsafe", StartLine: 12, Language: basetypes.LanguageGo}
 	open := &basetypes.Node{ID: "open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal}
-	query := &basetypes.Node{Kind: basetypes.KindMethod, Name: "QueryContext", PkgName: "unsafe", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaSpeculative: true}}
+	query := &basetypes.Node{Kind: basetypes.KindMethod, Name: "QueryContext", PkgName: "unsafe", Language: basetypes.LanguageGo, ResolutionState: basetypes.ResolutionMissing, Meta: map[string]any{basetypes.MetaSynthetic: true}}
 	query.ID = query.InitNodeID()
 	call := &basetypes.Edge{From: caller.ID, To: query.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 22, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaReceiver: "db"}}
 	g.AddBatchContext(context.Background(),

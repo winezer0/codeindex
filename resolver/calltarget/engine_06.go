@@ -196,8 +196,7 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return false
 	}
 	synthetic, _ := node.Meta[basetypes.MetaSynthetic].(bool)
-	speculative, _ := node.Meta[basetypes.MetaSpeculative].(bool)
-	return synthetic || speculative
+	return synthetic || node.ResolutionState == basetypes.ResolutionMissing
 }
 func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.Edge, receiver string) bool {
 	if binding == nil || binding.Kind != basetypes.EdgeReturnsTo || call == nil {

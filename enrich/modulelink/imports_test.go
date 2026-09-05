@@ -118,7 +118,6 @@ func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
 	assert.Equal(t, spec.Path, parsed.PkgName)
 	assert.Equal(t, spec.Version, parsed.Version)
 	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin)
-	assert.NotContains(t, edges[0].Meta, basetypes.MetaSpeculative)
 }
 func TestLinkModuleImportsIgnoresUnscopedModuleCandidate(t *testing.T) {
 	spec := manifest.Spec{Ecosystem: "go", Path: "gopkg.in/yaml.v3", Version: "v3.0.1"}

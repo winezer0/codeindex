@@ -409,7 +409,6 @@ func externalModuleMeta(state basetypes.ResolutionState) map[string]any {
 		basetypes.MetaSynthetic: true,
 	}
 	if state == basetypes.ResolutionMissing {
-		meta[basetypes.MetaSpeculative] = true
 		meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 	}
 	return meta

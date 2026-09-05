@@ -32,7 +32,6 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.Equal(t, basetypes.ResolutionMissing, edge.ResolutionState)
 	assert.Equal(t, basetypes.ResolutionMissing, graph_testutil.Node(t, context.Background(), store, edge.To).ResolutionState)
 	assert.Equal(t, basetypes.OriginSpeculative, edge.Origin)
-	assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
 
@@ -83,15 +82,15 @@ func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 // TestResolveExternalImportsClassifiesFallback 验证本地未命中和真实外部依赖分类，入参为测试上下文，返回值为空。
 func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 	tests := []struct {
-		name       string
-		importPath string
-		module     basetypes.ModuleClass
-		wantModule basetypes.ModuleClass
-		wantState  basetypes.ResolutionState
-		wantReason any
-		wantSpec   any
+		name        string
+		importPath  string
+		module      basetypes.ModuleClass
+		wantModule  basetypes.ModuleClass
+		wantState   basetypes.ResolutionState
+		wantReason  any
+		wantMissing bool
 	}{
-		{name: "local miss", importPath: "./missing", module: basetypes.ModuleLocalProject, wantModule: basetypes.ModuleLocalProject, wantState: basetypes.ResolutionMissing, wantReason: basetypes.ResolverReasonLocalMiss, wantSpec: true},
+		{name: "local miss", importPath: "./missing", module: basetypes.ModuleLocalProject, wantModule: basetypes.ModuleLocalProject, wantState: basetypes.ResolutionMissing, wantReason: basetypes.ResolverReasonLocalMiss, wantMissing: true},
 		{name: "external dependency", importPath: "external-sdk", wantModule: basetypes.ModuleDependency, wantState: basetypes.ResolutionExternal},
 	}
 	for _, test := range tests {
@@ -105,15 +104,14 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			assert.Equal(t, test.wantModule, edge.TargetModuleClass)
 			assert.Equal(t, test.wantState, edge.ResolutionState)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
-			assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
-			if test.wantSpec == true {
+			if test.wantMissing {
 				assert.Equal(t, basetypes.OriginSpeculative, edge.Origin)
 			}
 			node := graph_testutil.Node(t, context.Background(), store, edge.To)
 			assert.Equal(t, test.wantModule, node.ModuleClass)
 			assert.Equal(t, test.wantState, node.ResolutionState)
 			assert.Equal(t, test.wantReason, node.Meta[basetypes.MetaResolverReason])
-			assert.Equal(t, test.wantSpec, node.Meta[basetypes.MetaSpeculative])
+			assert.Equal(t, test.wantMissing, node.ResolutionState == basetypes.ResolutionMissing)
 		})
 	}
 }

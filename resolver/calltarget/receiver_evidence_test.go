@@ -6,13 +6,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func TestReceiverEvidenceSourcePrefersCanonicalValue(t *testing.T) {
+func TestReceiverEvidenceSourceReadsCanonicalValue(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
-		basetypes.MetaReceiverEvidence:   basetypes.ReceiverEvidenceNone,
-		basetypes.MetaReceiverTypeSource: basetypes.ReceiverEvidenceExplicitAnnotation,
+		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit,
 	}}
-	if got := receiverEvidenceSource(edge); got != basetypes.ReceiverEvidenceNone {
-		t.Fatalf("canonical evidence = %q, want none", got)
+	if got := receiverEvidenceSource(edge); got != basetypes.ReceiverEvidenceExplicit {
+		t.Fatalf("canonical evidence = %q, want explicit", got)
 	}
 }
 func TestReceiverEvidenceNoneDisablesConstraint(t *testing.T) {

@@ -13,7 +13,7 @@ func TestFilterEdgesDefaultIncludesEveryOrigin(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative},
-		{From: "a", To: "d", Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaSpeculative: true}},
+		{From: "a", To: "d", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative},
 	}
 	assert.Equal(t, edges, FilterEdges(edges, FilterOptions{}))
 }

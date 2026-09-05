@@ -248,7 +248,7 @@ func isResolvedCallEdge(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	if node := ctx.nodeByID[edge.To]; node != nil {
-		return node.Meta[basetypes.MetaSpeculative] != true
+		return node.ResolutionState != basetypes.ResolutionMissing
 	}
 	return basetypes.IsResolvedTarget(edge.To)
 }
