@@ -181,7 +181,7 @@
 
 | 来源节点 (From)        | 边类型 (Kind) | 文件位置         | 重写前 To            | 重写后 To                    | 参数位置 |
 |--------------------|------------|--------------|-------------------|---------------------------|------|
-| `file.go::FooFunc` | `arg_of`   | `file.go:15` | `fmt/bar.go::Baz` | `fmt/bar.go::Baz#param:0` | 0    |
+| `file.go::FooFunc` | `arg_of`   | `file.go:15` | `fmt/bar.go::Baz` | canonical `ToNode` parameter ID | 0    |
 
 **人工验证方法**：
 
