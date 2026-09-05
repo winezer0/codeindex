@@ -38,6 +38,47 @@ func TestListForFileEmpty(t *testing.T) {
 	require.Empty(t, result)
 }
 
+// TestListForFileInScope preserves distinct bindings and orders them by source occurrence.
+func TestListForFileInScope(t *testing.T) {
+	ctx := context.Background()
+	reader := graph_memory.New()
+	scopeID, err := scope.BuildScopeID("w", "r", "p")
+	require.NoError(t, err)
+	codeScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID}
+	base := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.ts", ImportPath: "pkg", StartLine: 2, StartCol: 8}
+	first := base
+	first.LocalName, first.ImportedName, first.BindingOrdinal = "localA", "exportedA", 0
+	second := base
+	second.LocalName, second.ImportedName, second.BindingOrdinal = "localB", "exportedB", 1
+	later := base
+	later.LocalName, later.ImportedName, later.StartLine = "localC", "exportedC", 5
+	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.ts", []graph_store.ImportBinding{later, second, first}))
+
+	result, err := importbinding.ListForFileInScope(ctx, reader, codeScope, `src\main.ts`)
+	require.NoError(t, err)
+	require.Equal(t, []graph_store.ImportBinding{first, second, later}, result)
+}
+
+// TestListForFileInScopeDoesNotMixProjects verifies identical file paths remain isolated by the complete scope.
+func TestListForFileInScopeDoesNotMixProjects(t *testing.T) {
+	ctx := context.Background()
+	reader := graph_memory.New()
+	firstID, err := scope.BuildScopeID("w", "r", "first")
+	require.NoError(t, err)
+	secondID, err := scope.BuildScopeID("w", "r", "second")
+	require.NoError(t, err)
+	firstScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID}
+	secondScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID}
+	first := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID, FilePath: "main.go", ImportPath: "first/pkg", LocalName: "pkg"}
+	second := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID, FilePath: "main.go", ImportPath: "second/pkg", LocalName: "pkg"}
+	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, firstScope, "main.go", []graph_store.ImportBinding{first}))
+	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, secondScope, "main.go", []graph_store.ImportBinding{second}))
+
+	result, err := importbinding.ListForFileInScope(ctx, reader, secondScope, "main.go")
+	require.NoError(t, err)
+	require.Equal(t, []graph_store.ImportBinding{second}, result)
+}
+
 // TestListForFileCancellation verifies reader failures are propagated.
 func TestListForFileCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

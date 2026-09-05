@@ -2560,3 +2560,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Go package enrichment stores the declared package name only in `DeclaredPackageName`; package bindings keep `ImportedName` empty.
 - Seed resolution no longer treats an import-path basename as a declared package name. Exact paths or explicitly supplied declared names are required.
 - Call-target filtering caches batch-local candidate intersections by location-independent unresolved SymbolKey plus caller, source file, language, receiver, arity, and candidate IDs. Import/scope adjudication remains outside the cache, so a hit cannot independently resolve a target.
+- Import-binding queries expose a scope-explicit entry point and order results by source position plus binding ordinal. Cross-scope deduplication uses the complete binding identity so distinct named bindings are not collapsed.
