@@ -1,4 +1,4 @@
-package subgraph_test
+package graphtraverse_test
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
-	"github.com/winezer0/codeindex/graph/graphquery/subgraph"
+	"github.com/winezer0/codeindex/graph/graphquery/graphtraverse"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -22,16 +22,16 @@ func TestTraverseContextDirections(t *testing.T) {
 	tests := []struct {
 		name      string
 		start     string
-		direction subgraph.TraversalDirection
+		direction graphtraverse.TraversalDirection
 		wantNodes []string
 	}{
-		{name: "forward", start: "a", direction: subgraph.DirectionForward, wantNodes: []string{"a", "b", "c"}},
-		{name: "backward", start: "c", direction: subgraph.DirectionBackward, wantNodes: []string{"a", "b", "c"}},
-		{name: "both", start: "b", direction: subgraph.DirectionBoth, wantNodes: []string{"a", "b", "c"}},
+		{name: "forward", start: "a", direction: graphtraverse.DirectionForward, wantNodes: []string{"a", "b", "c"}},
+		{name: "backward", start: "c", direction: graphtraverse.DirectionBackward, wantNodes: []string{"a", "b", "c"}},
+		{name: "both", start: "b", direction: graphtraverse.DirectionBoth, wantNodes: []string{"a", "b", "c"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+			result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{
 				StartID: test.start, Direction: test.direction, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: graphquery.Budget{MaxDepth: 3},
 			})
 			require.NoError(t, err)
@@ -47,7 +47,7 @@ func TestTraverseContextAppliesBoundsAndFilters(t *testing.T) {
 	nodes := append(testNodes(), &basetypes.Node{ID: "d", Kind: basetypes.KindFunction})
 	edges := append(testEdges(), &basetypes.Edge{From: "a", To: "d", Kind: basetypes.EdgeReads, Origin: basetypes.OriginSpeculative})
 	require.NoError(t, reader.AddBatchContext(context.Background(), nodes, edges))
-	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+	result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{
 		StartID: "a", EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: graphquery.Budget{MaxDepth: 3, MaxNodes: 2},
 		Confidence: graphConfidence(basetypes.OriginASTResolved),
 	})
@@ -78,7 +78,7 @@ func TestTraverseContextAppliesEdgeBounds(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{StartID: "a", Budget: test.budget})
+			result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{StartID: "a", Budget: test.budget})
 			require.NoError(t, err)
 			require.Equal(t, []string{"a", "b"}, sortedNodeIDs(result.Nodes))
 			require.Equal(t, []string{"a->b:calls"}, edgeKeys(result.Edges))
@@ -112,7 +112,7 @@ func TestTraverseContextDepthBoundary(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			reader := graph_memory.New()
 			require.NoError(t, reader.AddBatchContext(context.Background(), test.nodes, test.edges))
-			result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{StartID: "a", Budget: graphquery.Budget{MaxDepth: 1}})
+			result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{StartID: "a", Budget: graphquery.Budget{MaxDepth: 1}})
 			require.NoError(t, err)
 			require.Equal(t, test.truncation, result.Truncation)
 		})
@@ -123,7 +123,7 @@ func TestTraverseContextDepthBoundary(t *testing.T) {
 func TestTraverseContextSharesEdgeBudgetWithDepthProbe(t *testing.T) {
 	reader := graph_memory.New()
 	require.NoError(t, reader.AddBatchContext(context.Background(), testNodes(), testEdges()))
-	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+	result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{
 		StartID: "a", Budget: graphquery.Budget{MaxDepth: 1, MaxEdges: 1},
 	})
 	require.NoError(t, err)
@@ -141,7 +141,7 @@ func TestTraverseContextExactEdgeBudgetDoesNotTruncate(t *testing.T) {
 	nodes := []*basetypes.Node{{ID: "a"}, {ID: "b"}}
 	edges := []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}
 	require.NoError(t, reader.AddBatchContext(context.Background(), nodes, edges))
-	result, err := subgraph.TraverseContext(context.Background(), reader, subgraph.Request{
+	result, err := graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{
 		StartID: "a", Budget: graphquery.Budget{MaxDepth: 2, MaxEdges: 1},
 	})
 	require.NoError(t, err)
@@ -159,14 +159,14 @@ func TestTraverseContextProjectionMode(t *testing.T) {
 	require.NoError(t, reader.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{{
 		From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTResolved,
 	}}))
-	request := subgraph.Request{
+	request := graphtraverse.Request{
 		StartID: route.ID, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler}, Budget: graphquery.Budget{MaxDepth: 1},
 	}
-	persisted, err := subgraph.TraverseContext(context.Background(), reader, request)
+	persisted, err := graphtraverse.TraverseContext(context.Background(), reader, request)
 	require.NoError(t, err)
 	require.Empty(t, persisted.Edges)
-	request.ProjectionMode = subgraph.ProjectionStandard
-	projected, err := subgraph.TraverseContext(context.Background(), reader, request)
+	request.ProjectionMode = graphtraverse.ProjectionStandard
+	projected, err := graphtraverse.TraverseContext(context.Background(), reader, request)
 	require.NoError(t, err)
 	require.Equal(t, []string{"route->handler:route_to_handler"}, edgeKeys(projected.Edges))
 	require.Equal(t, []string{"handler", "route"}, sortedNodeIDs(projected.Nodes))
@@ -182,16 +182,16 @@ func TestTraverseContextReaderParity(t *testing.T) {
 	nodes, edges := testNodes(), testEdges()
 	require.NoError(t, memory.AddBatchContext(ctx, nodes, edges))
 	require.NoError(t, sqlite.AddBatchContext(ctx, nodes, edges))
-	request := subgraph.Request{StartID: "a", Direction: subgraph.DirectionForward, Budget: graphquery.Budget{MaxDepth: 3}}
-	memoryResult, err := subgraph.TraverseContext(ctx, memory, request)
+	request := graphtraverse.Request{StartID: "a", Direction: graphtraverse.DirectionForward, Budget: graphquery.Budget{MaxDepth: 3}}
+	memoryResult, err := graphtraverse.TraverseContext(ctx, memory, request)
 	require.NoError(t, err)
-	sqliteResult, err := subgraph.TraverseContext(ctx, sqlite, request)
+	sqliteResult, err := graphtraverse.TraverseContext(ctx, sqlite, request)
 	require.NoError(t, err)
 	require.Equal(t, resultSnapshot(memoryResult), resultSnapshot(sqliteResult))
 	request.Budget = graphquery.Budget{MaxDepth: 1, MaxEdges: 1}
-	memoryResult, err = subgraph.TraverseContext(ctx, memory, request)
+	memoryResult, err = graphtraverse.TraverseContext(ctx, memory, request)
 	require.NoError(t, err)
-	sqliteResult, err = subgraph.TraverseContext(ctx, sqlite, request)
+	sqliteResult, err = graphtraverse.TraverseContext(ctx, sqlite, request)
 	require.NoError(t, err)
 	require.Equal(t, resultSnapshot(memoryResult), resultSnapshot(sqliteResult))
 }
@@ -199,17 +199,17 @@ func TestTraverseContextReaderParity(t *testing.T) {
 // TestTraverseContextRejectsInvalidInput verifies context, reader, and mode validation.
 func TestTraverseContextRejectsInvalidInput(t *testing.T) {
 	reader := graph_memory.New()
-	_, err := subgraph.TraverseContext(nil, reader, subgraph.Request{})
+	_, err := graphtraverse.TraverseContext(nil, reader, graphtraverse.Request{})
 	require.ErrorIs(t, err, graph_store.ErrNilContext)
-	_, err = subgraph.TraverseContext(context.Background(), nil, subgraph.Request{})
+	_, err = graphtraverse.TraverseContext(context.Background(), nil, graphtraverse.Request{})
 	require.ErrorIs(t, err, graph_store.ErrContextReaderUnavailable)
-	_, err = subgraph.TraverseContext(context.Background(), reader, subgraph.Request{Direction: "sideways"})
+	_, err = graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{Direction: "sideways"})
 	require.ErrorContains(t, err, "unsupported direction")
-	_, err = subgraph.TraverseContext(context.Background(), reader, subgraph.Request{ProjectionMode: "custom"})
+	_, err = graphtraverse.TraverseContext(context.Background(), reader, graphtraverse.Request{ProjectionMode: "custom"})
 	require.ErrorContains(t, err, "unsupported projection mode")
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err = subgraph.TraverseContext(cancelled, reader, subgraph.Request{})
+	_, err = graphtraverse.TraverseContext(cancelled, reader, graphtraverse.Request{})
 	require.ErrorIs(t, err, context.Canceled)
 }
 
@@ -242,7 +242,7 @@ type snapshot struct {
 }
 
 // resultSnapshot normalizes a traversal result for backend comparison.
-func resultSnapshot(result subgraph.Result) snapshot {
+func resultSnapshot(result graphtraverse.Result) snapshot {
 	return snapshot{nodes: sortedNodeIDs(result.Nodes), edges: edgeKeys(result.Edges), truncation: result.Truncation}
 }
 

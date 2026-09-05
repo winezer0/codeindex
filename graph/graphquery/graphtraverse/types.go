@@ -1,4 +1,4 @@
-package subgraph
+package graphtraverse
 
 import (
 	"github.com/winezer0/codeindex/graph/graphquery"

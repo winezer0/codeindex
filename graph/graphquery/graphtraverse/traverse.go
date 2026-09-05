@@ -1,4 +1,4 @@
-package subgraph
+package graphtraverse
 
 import (
 	"context"
