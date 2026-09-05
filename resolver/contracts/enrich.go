@@ -3,7 +3,6 @@ package contracts
 
 import (
 	"context"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -52,7 +51,10 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 		if cat == "" {
 			continue
 		}
-		fnID := ownerID(e.From)
+		fnID, err := ownerID(ctx, g, e.From)
+		if err != nil {
+			return 0, err
+		}
 		if fnID == "" {
 			continue
 		}
@@ -108,12 +110,17 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 	}
 	return count, nil
 }
-func ownerID(localID string) string {
-	if idx := strings.Index(localID, "#local:"); idx > 0 {
-		return localID[:idx]
+
+// ownerID returns the owner represented by a local or parameter ownership edge.
+func ownerID(ctx context.Context, reader graph_store.ContextReader, bindingID string) (string, error) {
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, bindingID)
+	if err != nil {
+		return "", err
 	}
-	if idx := strings.Index(localID, "#param:"); idx > 0 {
-		return localID[:idx]
+	for _, edge := range edges {
+		if edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeParamOf {
+			return edge.To, nil
+		}
 	}
-	return ""
+	return "", nil
 }

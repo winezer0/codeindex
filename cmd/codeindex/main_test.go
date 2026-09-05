@@ -68,7 +68,7 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.In
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = prefix
 	idx, err := indexer.New(g, reg, cfg, nil)
@@ -254,7 +254,7 @@ func TestOutputSQLite(t *testing.T) {
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = "example.com/test"
 	idx, err := indexer.New(store, reg, cfg, nil)
@@ -284,7 +284,7 @@ func TestBuildConfig(t *testing.T) {
 	assert.False(t, cfg.EnableSCIP, "SCIP disabled by default")
 	assert.False(t, cfg.EnableTSTypes, "TypeScript types disabled by default")
 	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
-	assert.True(t, cfg.DisableSemanticEnrichment, "semantic enrichment disabled by default")
+	assert.False(t, cfg.SemanticEnrichmentEnabled, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
 }
 func TestBuildConfig_IncludeTestFiles(t *testing.T) {
@@ -326,7 +326,7 @@ func TestBuildConfig_DisableFlags(t *testing.T) {
 	assert.True(t, cfg.EnableSCIP)
 	assert.True(t, cfg.EnableTSTypes)
 	assert.True(t, cfg.CrashIsolation)
-	assert.False(t, cfg.DisableSemanticEnrichment)
+	assert.True(t, cfg.SemanticEnrichmentEnabled)
 	assert.NotNil(t, cfg.Progress)
 }
 func TestParseFlagsSemanticProviders(t *testing.T) {

@@ -39,8 +39,7 @@
   `none` values. Parser call producers stamp the canonical value, non-concrete and known interface receivers are demoted
   to `none`, and resolver matching accepts only explicit/typed evidence for concrete receivers. Interface calls may
   resolve to the interface declaration only; they never constrain implementation dispatch. Missing evidence remains
-  `none`. The former `receiver_type_source` key and detailed values remain read-compatible for persisted graphs but are
-  no longer written.
+  `none`. The former `receiver_type_source` key and detailed values are no longer read or written.
 
 - 2026-08-24: Large-scale real-project labelling, real index batch evaluation, CI gates, and long-term monitoring are
   explicitly deferred. This round freezes the label schema and local evaluation APIs only; those follow-up tasks must
@@ -337,10 +336,10 @@
 
 ## Semantic provider switch consolidation
 
-- `DisableSemanticEnrichment` now skips semantic manager creation and provider registration, not only `EnrichAll`.
+- `SemanticEnrichmentEnabled` controls semantic manager creation, provider registration, and `EnrichAll`.
 - `EnableLSP` and `EnableSCIP` are mapped before manager creation by removing their provider configurations. This avoids
   health checks and external tool probes for disabled capabilities.
-- The negative total switch is kept for zero-value compatibility with existing `IndexConfig` literals.
+- The former negative compatibility switch is not retained.
 
 ## Identity scope injection
 
@@ -908,15 +907,15 @@
   candidates before external materialization. Existing relative and C/C++ local-source matching uses the same index.
 - Structured `MetaImportPath` takes precedence over the display target for package-symbol imports such as Kotlin
   `alpha.execute`; this preserves exact alias resolution without treating the symbol suffix as a directory.
-- A local-looking import that has no unique workspace file is materialized with `SourceMiss`, `MetaSpeculative=true`,
+- A local-looking import that has no unique workspace file is materialized with `SourceMiss`, `OriginSpeculative`,
   and `ResolverReasonLocalMiss`. Ordinary package imports retain dependency or standard-library classification.
 
 ## 2026-07-26 low-confidence synthetic fallback
 
 - Added `DynamicFallback=0.40` to the resolver confidence model. It is restricted to unresolved dynamic placeholders and
   does not alter builtin, standard-library, exact local, or receiver-aware resolution.
-- Dynamic synthetic edges and newly materialized nodes now carry `MetaSynthetic=true`, `MetaSpeculative=true`, and
-  `ResolverReasonCrossFileOrDynamic` with `OriginASTInferred`.
+- Dynamic synthetic edges and newly materialized nodes carry `MetaSynthetic=true`,
+  `ResolverReasonCrossFileOrDynamic`, and their authoritative speculative Origin.
 - Local-miss module nodes mirror the edge's `ResolverReasonLocalMiss` metadata, while ordinary dependency and
   standard-library module nodes remain non-speculative.
 
@@ -2177,8 +2176,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
   fallback.
 - Removed provider-name heuristics from `OriginForEdgeEvidence`. `semantic_source` remains provider provenance only;
   semantic providers must persist an authoritative `Origin` explicitly.
-- Unresolved parser edges and resolver-generated synthetic edges now carry `MetaSpeculative=true` and a non-empty
-  `resolver_reason`. Exact retargeting clears stale speculative markers and promotes a resolved fallback to
+- Unresolved parser edges and resolver-generated synthetic edges carry `OriginSpeculative` and a non-empty
+  `resolver_reason`. Exact retargeting promotes a resolved fallback to
   `OriginASTInferred`.
 - Added `ResolverReasonSpeculativeDispatch` for resolver-created dynamic dispatch candidates. Candidate evidence remains
   metadata and does not upgrade Origin by itself.
@@ -2561,3 +2560,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Seed resolution no longer treats an import-path basename as a declared package name. Exact paths or explicitly supplied declared names are required.
 - Call-target filtering caches batch-local candidate intersections by location-independent unresolved SymbolKey plus caller, source file, language, receiver, arity, and candidate IDs. Import/scope adjudication remains outside the cache, so a hit cannot independently resolve a target.
 - Import-binding queries expose a scope-explicit entry point and order results by source position plus binding ordinal. Cross-scope deduplication uses the complete binding identity so distinct named bindings are not collapsed.
+
+## 2026-09-05 Legacy contract removal
+
+- Local and parameter ownership is read only from `EdgeMemberOf` and `EdgeParamOf`; resolver and CFG refinement no longer parse owner information from legacy binding IDs.
+- `ScopeRepairStats` is the sole scope-repair result contract; its redundant aggregate field was removed.
+- Semantic enrichment uses the positive `SemanticEnrichmentEnabled` switch without retaining the negative compatibility field.
+- Stored edges are normalized with a non-empty Origin before queries; dataflow consumers no longer infer a second fallback Origin.
+- `EdgeReads` and `EdgeReturns` remain valid direct-flow relations; the query helper now uses semantic naming rather than compatibility terminology.

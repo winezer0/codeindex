@@ -10,6 +10,16 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+var (
+	testHandleParamID = queryBindingID(basetypes.KindParam, "input", 3)
+	testRunParamID    = queryBindingID(basetypes.KindParam, "cmd", 10)
+	testHandleLocalID = queryBindingID(basetypes.KindLocal, "tmp", 4)
+)
+
+func queryBindingID(kind basetypes.NodeKind, name string, line int) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: "main.go", StartLine: line, IsResolved: true}.ToNodeID()
+}
+
 func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 	svc := newTestService(t)
 	got, err := svc.CodeindexStatus(context.Background())
@@ -108,7 +118,7 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	}
 	assertStringSlice(t, nodeIDs(ctx.Callees), []string{"main.go::RunCommand"})
 	assertStringSlice(t, edgeStrings(ctx.Node.ID, ctx.DataFlows), []string{
-		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
+		testHandleParamID + "-value_flow-" + testHandleLocalID,
 	})
 }
 func TestCallsAndTraceCallPath(t *testing.T) {
@@ -484,11 +494,11 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		t.Fatalf("summary symbols = %d, want 6", len(summary.Symbols))
 	}
 	assertStringSlice(t, nodeIDs(summary.Symbols), []string{
+		testHandleLocalID,
+		testRunParamID,
+		testHandleParamID,
 		"main.go::Handle",
-		"main.go::Handle#local:tmp@+1",
-		"main.go::Handle#param:input",
 		"main.go::RunCommand",
-		"main.go::RunCommand#param:cmd",
 		"main.go::Safe",
 	})
 	assertStringSlice(t, edgeStrings("", summary.Calls), []string{
@@ -496,12 +506,12 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
 	assertStringSlice(t, edgeStrings("", summary.DataFlows), []string{
-		"main.go::Handle#local:tmp@+1-arg_of-main.go::RunCommand#param:cmd",
-		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
+		testHandleLocalID + "-arg_of-" + testRunParamID,
+		testHandleParamID + "-value_flow-" + testHandleLocalID,
 	})
 	flow, err := svc.FlowBetween(context.Background(), toolscontract.FlowBetweenRequest{
-		SourceID: "main.go::Handle#param:input",
-		SinkID:   "main.go::RunCommand#param:cmd",
+		SourceID: testHandleParamID,
+		SinkID:   testRunParamID,
 	})
 	if err != nil {
 		t.Fatalf("FlowBetween: %v", err)
@@ -510,13 +520,13 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		t.Fatalf("flow paths = %d, want 1", len(flow.Paths))
 	}
 	assertStringSlice(t, flow.Paths[0].IDs, []string{
-		"main.go::Handle#param:input",
-		"main.go::Handle#local:tmp@+1",
-		"main.go::RunCommand#param:cmd",
+		testHandleParamID,
+		testHandleLocalID,
+		testRunParamID,
 	})
 	paths, err := svc.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
-		SourceIDs: []string{"main.go::Handle#param:input", "main.go::Handle#param:input"},
-		TargetIDs: []string{"main.go::RunCommand#param:cmd"},
+		SourceIDs: []string{testHandleParamID, testHandleParamID},
+		TargetIDs: []string{testRunParamID},
 	})
 	if err != nil {
 		t.Fatalf("FindDataflowPaths: %v", err)
@@ -525,9 +535,9 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		t.Fatalf("dataflow paths = %+v, want one complete bounded path", paths)
 	}
 	assertStringSlice(t, paths.Paths[0].IDs, []string{
-		"main.go::Handle#param:input",
-		"main.go::Handle#local:tmp@+1",
-		"main.go::RunCommand#param:cmd",
+		testHandleParamID,
+		testHandleLocalID,
+		testRunParamID,
 	})
 }
 func TestServiceValidationErrors(t *testing.T) {
@@ -590,9 +600,9 @@ func testNodes() []*basetypes.Node {
 		node("main.go", basetypes.KindFile, "main.go", "main.go", 1),
 		node("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
 		node("main.go::RunCommand", basetypes.KindFunction, "RunCommand", "main.go", 10),
-		node("main.go::Handle#param:input", basetypes.KindParam, "input", "main.go", 3),
-		node("main.go::RunCommand#param:cmd", basetypes.KindParam, "cmd", "main.go", 10),
-		node("main.go::Handle#local:tmp@+1", basetypes.KindLocal, "tmp", "main.go", 4),
+		node(testHandleParamID, basetypes.KindParam, "input", "main.go", 3),
+		node(testRunParamID, basetypes.KindParam, "cmd", "main.go", 10),
+		node(testHandleLocalID, basetypes.KindLocal, "tmp", "main.go", 4),
 		node("std::os/exec::Command", basetypes.KindFunction, "Command", "stdlib.go", 1),
 		node("main.go::Safe", basetypes.KindFunction, "Safe", "main.go", 20),
 	}
@@ -603,10 +613,10 @@ func testEdges() []*basetypes.Edge {
 		edge("main.go", "main.go::RunCommand", basetypes.EdgeDefines, 10),
 		edge("main.go::Handle", "main.go::RunCommand", basetypes.EdgeCalls, 5),
 		edge("main.go::RunCommand", "std::os/exec::Command", basetypes.EdgeCalls, 12),
-		edge("main.go::Handle#param:input", "main.go::Handle", basetypes.EdgeParamOf, 3),
-		edge("main.go::RunCommand#param:cmd", "main.go::RunCommand", basetypes.EdgeParamOf, 10),
-		edge("main.go::Handle#param:input", "main.go::Handle#local:tmp@+1", basetypes.EdgeValueFlow, 4),
-		edge("main.go::Handle#local:tmp@+1", "main.go::RunCommand#param:cmd", basetypes.EdgeArgOf, 5),
+		edge(testHandleParamID, "main.go::Handle", basetypes.EdgeParamOf, 3),
+		edge(testRunParamID, "main.go::RunCommand", basetypes.EdgeParamOf, 10),
+		edge(testHandleParamID, testHandleLocalID, basetypes.EdgeValueFlow, 4),
+		edge(testHandleLocalID, testRunParamID, basetypes.EdgeArgOf, 5),
 	}
 }
 func node(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {

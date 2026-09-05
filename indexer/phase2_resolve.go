@@ -29,7 +29,7 @@ type Phase3Report struct {
 }
 
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
-	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
+	return idx.semanticMgr != nil && idx.config.SemanticEnrichmentEnabled
 }
 
 // Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.

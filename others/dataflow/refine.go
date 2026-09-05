@@ -2,7 +2,6 @@ package dataflow
 
 import (
 	"context"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	cfg2 "github.com/winezer0/codeindex/others/dataflow/cfg"
@@ -103,28 +102,21 @@ func (r *Refiner) refinePathsContext(ctx context.Context, paths []Path) (bool, e
 // refineStep 校验单条数据流跳转，返回精细化标记；返回空字符串代表超出校验范围：
 // 两端变量不属于同一函数、语言不支持CFG分析、无法定位两端变量对应的CFG语句
 func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string, error) {
-	fromOwner, fromName, ok := splitBindingID(step.From)
+	fromName, ok := bindingName(step.From)
 	if !ok {
 		return "", nil
 	}
-	toOwner, toName, ok := splitBindingID(step.To)
+	toName, ok := bindingName(step.To)
 	if !ok || fromName == "" || toName == "" {
 		return "", nil
 	}
-	// 统一格式下 owner 为空，通过 EdgeMemberOf 查找所有者
-	if fromOwner == "" {
-		var err error
-		fromOwner, err = ownerByEdgeMemberOf(ctx, r.g, step.From)
-		if err != nil {
-			return "", err
-		}
+	fromOwner, err := ownerByEdgeMemberOf(ctx, r.g, step.From)
+	if err != nil {
+		return "", err
 	}
-	if toOwner == "" {
-		var err error
-		toOwner, err = ownerByEdgeMemberOf(ctx, r.g, step.To)
-		if err != nil {
-			return "", err
-		}
+	toOwner, err := ownerByEdgeMemberOf(ctx, r.g, step.To)
+	if err != nil {
+		return "", err
 	}
 	if fromOwner == "" || toOwner == "" || fromOwner != toOwner {
 		return "", nil
@@ -257,7 +249,7 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 	r.order = append(r.order, key)
 }
 
-// ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
+// ownerByEdgeMemberOf returns the owner represented by a structural ownership edge.
 func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id string) (string, error) {
 	edges, err := g.GetOutEdgesContext(ctx, id)
 	if err != nil {
@@ -271,29 +263,11 @@ func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id st
 	return "", nil
 }
 
-// splitBindingID 从绑定节点ID中提取变量名。
-// 统一格式 `UNRS::[local]::[name]::...` 或 `UNRS::[param]::[name]::...` 直接取 Name；
-// 旧格式 `owner#local:name` 仍兼容存量数据。
-// 返回值 owner 仅对旧格式有效（嵌入在 ID 中），统一格式下需通过 GetOutEdges 查找。
-func splitBindingID(id string) (owner, name string, ok bool) {
+// bindingName returns the local or parameter name encoded by a canonical ToNode ID.
+func bindingName(id string) (name string, ok bool) {
 	tn := basetypes.ToNodeFromID(id)
 	if tn.NodeKind == basetypes.KindLocal || tn.NodeKind == basetypes.KindParam {
-		return "", tn.Name, true
+		return tn.Name, true
 	}
-	// 旧格式兼容
-	if i := strings.Index(id, "#local:"); i > 0 {
-		return id[:i], trimBindingSuffix(id[i+len("#local:"):]), true
-	}
-	if i := strings.Index(id, "#param:"); i > 0 {
-		return id[:i], trimBindingSuffix(id[i+len("#param:"):]), true
-	}
-	return "", "", false
-}
-
-// trimBindingSuffix 剔除绑定ID变量名后的@位置/偏移后缀，提取纯净变量名用于CFG匹配
-func trimBindingSuffix(rest string) string {
-	if j := strings.IndexByte(rest, '@'); j >= 0 {
-		return rest[:j]
-	}
-	return rest
+	return "", false
 }

@@ -12,7 +12,7 @@ import (
 
 func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		DisableSemanticEnrichment: true,
+		SemanticEnrichmentEnabled: false,
 		CrashIsolation:            false,
 	})
 	require.NoError(t, idx.Close())
@@ -23,7 +23,7 @@ func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 }
 func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		DisableSemanticEnrichment: true,
+		SemanticEnrichmentEnabled: false,
 		CrashIsolation:            false,
 	})
 	defer func() { require.NoError(t, idx.Close()) }()
@@ -34,7 +34,7 @@ func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
 }
 func TestIndexerIndexCtxPreservesPrecontextErrors(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		DisableSemanticEnrichment: true,
+		SemanticEnrichmentEnabled: false,
 		CrashIsolation:            false,
 	})
 	defer func() { require.NoError(t, idx.Close()) }()

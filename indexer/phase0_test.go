@@ -18,7 +18,7 @@ import (
 func newTestIndexer(t *testing.T) *Indexer {
 	t.Helper()
 	cfg := DefaultConfig()
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()

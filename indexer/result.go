@@ -12,8 +12,7 @@ import (
 )
 
 // ScopeRepairStats classifies parser output normalized at the indexer graph
-// boundary. The aggregate count remains available as ScopeRepairCount for
-// compatibility with existing consumers.
+// boundary.
 type ScopeRepairStats struct {
 	Nodes   int `json:"nodes,omitempty"`
 	Edges   int `json:"edges,omitempty"`
@@ -185,9 +184,7 @@ type IndexResult struct {
 	DeletedFileCount int `json:"deleted_file_count,omitempty"`
 	// ContextContractRebuilt indicates that stale identity metadata triggered a full repository rebuild.
 	ContextContractRebuilt bool `json:"context_contract_rebuilt,omitempty"`
-	// ScopeRepairCount counts parser results normalized at the indexer graph boundary.
-	ScopeRepairCount int `json:"scope_repair_count,omitempty"`
-	// ScopeRepairStats classifies the same repairs for migration observability.
+	// ScopeRepairStats classifies repairs for graph-boundary observability.
 	ScopeRepairStats ScopeRepairStats `json:"scope_repairs,omitempty"`
 	// DurationMs is the duration of this indexing operation in milliseconds.
 	DurationMs int64 `json:"duration_ms"`

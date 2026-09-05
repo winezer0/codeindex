@@ -261,6 +261,7 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Helper()
 	t.Run("AddGetNode", func(t *testing.T) { testAddGetNode(t, factory) })
 	t.Run("AddGetEdge", func(t *testing.T) { testAddGetEdge(t, factory) })
+	t.Run("EdgeOriginNormalized", func(t *testing.T) { testEdgeOriginNormalized(t, factory) })
 	t.Run("AddNodeIdempotent", func(t *testing.T) { testAddNodeIdempotent(t, factory) })
 	t.Run("AddEdgeIdempotent", func(t *testing.T) { testAddEdgeIdempotent(t, factory) })
 	t.Run("AddEdgeLineDisambiguates", func(t *testing.T) { testAddEdgeLineDisambiguates(t, factory) })
@@ -385,6 +386,21 @@ func testAddGetEdge(t *testing.T, factory Factory) {
 	in := readInEdges(s, "b")
 	if len(in) != 1 || in[0].From != "a" {
 		t.Fatalf("GetInEdges(b) = %+v, want one edge from a", in)
+	}
+}
+
+func testEdgeOriginNormalized(t *testing.T, factory Factory) {
+	t.Helper()
+	s := newConformanceStore(t, factory)
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	edge := mkEdge("a", "b", basetypes.EdgeCalls)
+	edge.Origin = ""
+	s.AddEdgeContext(conformanceContext, edge)
+	got := readOutEdges(s, "a")
+	want := basetypes.OriginForEdgeEvidence(basetypes.EdgeCalls, 0)
+	if len(got) != 1 || got[0].Origin != want {
+		t.Fatalf("normalized Origin = %#v, want %q", got, want)
 	}
 }
 func testAddNodeIdempotent(t *testing.T, factory Factory) {

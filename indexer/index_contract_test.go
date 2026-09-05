@@ -62,7 +62,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: repoPrefix, WorkspaceID: "workspace", ProjectID: ".", ScopeID: scopeID})
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
-	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", DisableSemanticEnrichment: true}, nil)
+	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", SemanticEnrichmentEnabled: false}, nil)
 	require.NoError(t, err)
 	defer idx.Close()
 	result, err := idx.IndexCtx(t.Context(), root)

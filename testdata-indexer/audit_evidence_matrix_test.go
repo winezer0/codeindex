@@ -79,7 +79,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	registry.RegisterAll()
 	config := indexer.DefaultConfig()
 	config.CrashIsolation = false
-	config.DisableSemanticEnrichment = true
+	config.SemanticEnrichmentEnabled = false
 	config.EnableLSP = false
 	config.EnableSCIP = false
 	config.MaxWorkers = 1

@@ -162,7 +162,7 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		if edge == nil || !IsDataflowKind(edge.Kind) || visited[edge.To] {
 			continue
 		}
-		origin := edgeOrigin(edge)
+		origin := edge.Origin
 		if !dataflowConfidenceAllows(edge, origin, s.query.Confidence) {
 			continue
 		}
@@ -200,7 +200,7 @@ func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) 
 		if edge == nil || !IsDataflowKind(edge.Kind) || visited[edge.To] {
 			continue
 		}
-		origin := edgeOrigin(edge)
+		origin := edge.Origin
 		if dataflowConfidenceAllows(edge, origin, s.query.Confidence) {
 			s.depthBound = true
 			return

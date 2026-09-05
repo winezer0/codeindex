@@ -123,7 +123,7 @@ func New(
 	idx.logPhase("new.crash_pool", phaseStart)
 	phaseStart = time.Now()
 	// Semantic manager — two-phase initialization
-	if !cfg.DisableSemanticEnrichment {
+	if cfg.SemanticEnrichmentEnabled {
 		idx.semanticMgr = semmgr.NewManager(semanticConfigFor(cfg), logger)
 		idx.semanticMgr.RegisterBuiltinProviders()
 	}

@@ -14,7 +14,7 @@ func newTestdataIndexerConfig() indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	cfg.EnableSCIP = false
 	cfg.MaxWorkers = 1
 	cfg.RepoPrefix = ""

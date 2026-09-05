@@ -86,14 +86,17 @@ func makeUnresolvedBareName(name string) string {
 func makeUnresolvedNamed(kind basetypes.NodeKind, name string) string {
 	return basetypes.ToNode{NodeKind: kind, Name: name}.ToNodeID()
 }
+func makeResolvedBinding(kind basetypes.NodeKind, name, file string, line int) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: file, StartLine: line, IsResolved: true}.ToNodeID()
+}
 func TestBindBareName_Basic(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
 	g.AddNodeContext(context.Background(), makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
-	paramID := owner + "#param:req"
+	paramID := makeResolvedBinding(basetypes.KindParam, "req", "pkg/foo.go", 1)
 	g.AddNodeContext(context.Background(), makeTestNode(paramID, basetypes.KindParam, "req", "pkg/foo.go"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
-	callerID := owner + "#local:call@+5"
+	callerID := makeResolvedBinding(basetypes.KindLocal, "call", "pkg/foo.go", 5)
 	g.AddNodeContext(context.Background(), makeTestNode(callerID, basetypes.KindLocal, "call", "pkg/foo.go"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: callerID, To: owner, Kind: basetypes.EdgeMemberOf})
 	edge := &basetypes.Edge{From: callerID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
@@ -110,10 +113,10 @@ func TestBindBareName_ParamFallback(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
 	g.AddNodeContext(context.Background(), makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
-	paramID := owner + "#param:req"
+	paramID := makeResolvedBinding(basetypes.KindParam, "req", "pkg/foo.go", 1)
 	g.AddNodeContext(context.Background(), makeTestNode(paramID, basetypes.KindParam, "req", "pkg/foo.go"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
-	localID := owner + "#local:call@+5"
+	localID := makeResolvedBinding(basetypes.KindLocal, "call", "pkg/foo.go", 5)
 	g.AddNodeContext(context.Background(), makeTestNode(localID, basetypes.KindLocal, "call", "pkg/foo.go"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf})
 	edge := &basetypes.Edge{From: localID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
@@ -769,7 +772,7 @@ func TestBindBareName_RewritesTypedUnresolvedTarget(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
 	g.AddNodeContext(context.Background(), makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
-	paramID := owner + "#param:req"
+	paramID := makeResolvedBinding(basetypes.KindParam, "req", "pkg/foo.go", 1)
 	g.AddNodeContext(context.Background(), makeTestNode(paramID, basetypes.KindParam, "req", "pkg/foo.go"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
 	edge := &basetypes.Edge{From: owner, To: makeUnresolvedNamed(basetypes.KindLocal, "req"), Kind: basetypes.EdgeReads}

@@ -104,14 +104,6 @@ func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID,
 	return result.Paths, err
 }
 
-// edgeOrigin 读取边Origin来源标识；兼容旧版无Origin字段图数据，通过元数据自动推算默认来源分层
-func edgeOrigin(e *basetypes.Edge) string {
-	if e.Origin != "" {
-		return e.Origin
-	}
-	return basetypes.OriginForEdgeEvidence(e.Kind, 0)
-}
-
 // rankPaths 原地排序路径，优先级规则：
 // 1. 无pruned无效跳转的合法路径 > 存在无效跳转路径
 // 2. 同验证状态下，跳数越少越靠前

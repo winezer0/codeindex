@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/tsmgr"
 )
 
-// TestSemanticConfigFor ?? IndexConfig ??? Provider ??????
+// TestSemanticConfigFor verifies IndexConfig provider projections.
 func TestSemanticConfigFor(t *testing.T) {
 	cases := []struct {
 		name             string
@@ -39,12 +39,17 @@ func TestSemanticConfigFor(t *testing.T) {
 	}
 }
 
-// TestNew_SkipsSemanticManagerWhenDisabled ??????????????????
+// TestNew_SkipsSemanticManagerWhenDisabled verifies the positive master switch.
 func TestNew_SkipsSemanticManagerWhenDisabled(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	idx, err := New(graph_memory.New(), tsmgr.NewRegistry(), cfg, nil)
 	require.NoError(t, err)
 	require.Nil(t, idx.SemanticMgr())
 	require.NoError(t, idx.Close())
+}
+
+// TestDefaultConfigEnablesSemanticEnrichment verifies the public default contract.
+func TestDefaultConfigEnablesSemanticEnrichment(t *testing.T) {
+	require.True(t, DefaultConfig().SemanticEnrichmentEnabled)
 }

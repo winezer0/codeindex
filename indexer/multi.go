@@ -453,7 +453,6 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 			combined.UnresolvedDataflowEvidence = append(combined.UnresolvedDataflowEvidence, repoResult.UnresolvedDataflowEvidence[:remaining]...)
 		}
 		combined.ContextContractRebuilt = combined.ContextContractRebuilt || repoResult.ContextContractRebuilt
-		combined.ScopeRepairCount += repoResult.ScopeRepairCount
 		combined.ScopeRepairStats.Add(repoResult.ScopeRepairStats)
 		combined.Resolution.Merge(repoResult.Resolution)
 	}

@@ -217,7 +217,6 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	}
 	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
-			res.ScopeRepairCount += repairs.Total()
 			res.ScopeRepairStats.Add(repairs)
 		})
 	}

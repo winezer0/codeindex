@@ -60,7 +60,7 @@ func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID
 			continue
 		}
 		_, canonical := allowed[edgeKey(edge.From, edge.To, edge.Kind)]
-		if canonical || compatibilityKind(edge.Kind) {
+		if canonical || directFlowKind(edge.Kind) {
 			filtered = append(filtered, edge)
 		}
 	}
@@ -78,7 +78,7 @@ func edgeKey(from, to string, kind basetypes.EdgeKind) string {
 	return from + "\x00" + to + "\x00" + string(kind)
 }
 
-// compatibilityKind reports legacy direct-flow relations exposed to consumers.
-func compatibilityKind(kind basetypes.EdgeKind) bool {
+// directFlowKind reports semantic direct-flow relations exposed to consumers.
+func directFlowKind(kind basetypes.EdgeKind) bool {
 	return kind == basetypes.EdgeReads || kind == basetypes.EdgeReturns
 }

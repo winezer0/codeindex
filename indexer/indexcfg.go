@@ -70,9 +70,8 @@ type IndexConfig struct {
 	EnableGoAnalysis bool
 	// RouteMapMode selects project-level Go route extraction: off, auto, or force.
 	RouteMapMode string
-	// DisableSemanticEnrichment controls whether to disable the overall Phase 2 semantic enrichment flow.
-	// This field is a backward-compatible negative master switch; when on, semanticMgr.EnrichAll is not called and no completion log is emitted.
-	DisableSemanticEnrichment bool
+	// SemanticEnrichmentEnabled controls the overall Phase 2 semantic enrichment flow.
+	SemanticEnrichmentEnabled bool
 	// EnableSCIP controls whether to enable SCIP semantic indexing-assisted parsing.
 	EnableSCIP bool
 	// HTTPClientAliases is a list of custom HTTP client function aliases.
@@ -110,7 +109,7 @@ func DefaultConfig() IndexConfig {
 		EnableLSP:                 true,
 		EnableGoAnalysis:          true,
 		RouteMapMode:              "auto",
-		DisableSemanticEnrichment: false,
+		SemanticEnrichmentEnabled: true,
 		EnableSCIP:                true,
 	}
 }

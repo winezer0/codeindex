@@ -80,7 +80,7 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	backend := NewRepoFixture().SetGoMod("example.com/backend").AddGoFiles(map[string]string{
 		"api/service.go": "package api\n\nfunc Process() {}\n",
 	})
@@ -135,7 +135,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	backend := NewRepoFixture().SetGoMod("example.com/backend").AddGoFiles(map[string]string{
 		"main.go": "package main\nimport \"net/http\"\nfunc handler(http.ResponseWriter, *http.Request) {}\nfunc other(http.ResponseWriter, *http.Request) {}\nfunc main() { http.HandleFunc(\"GET /api/health\", handler); http.HandleFunc(\"POST /api/health\", other) }\n",
 	})

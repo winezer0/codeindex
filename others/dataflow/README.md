@@ -191,8 +191,9 @@ refinePaths(paths)
 ├── 遍历每条路径的每个 EdgeStep
 │   ├── 仅处理 EdgeValueFlow（跳过 arg_of / returns_to）
 │   └── refineStep(step)
-│       ├── splitBindingID(from) → (owner, name)
-│       ├── splitBindingID(to) → (owner, name)
+│       ├── bindingName(from) → name
+│       ├── bindingName(to) → name
+│       ├── EdgeMemberOf / EdgeParamOf → owner
 │       ├── 统一格式下 owner 为空 → ownerByEdgeMemberOf() 查找
 │       ├── 检查 fromOwner == toOwner（同函数内）
 │       ├── entryFor(owner) → 获取/构建 CFG + ReachingDefinitions
@@ -210,21 +211,11 @@ refinePaths(paths)
 
 ### 4.3 Binding ID 格式
 
-当前 `splitBindingID()` 支持两种格式：
-
-**统一格式（主路径）**：通过 `basetypes.ParseUnifiedNodeID(id)` 解析
+`bindingName()` 只解析统一的 `ToNode` ID：
 
 - `UNRS::[local]::[name]::...` → KindLocal
 - `UNRS::[param]::[name]::...` → KindParam
-- 统一格式下 owner 不嵌入 ID，需通过 `GetOutEdges(EdgeMemberOf/EdgeParamOf)` 查找
-
-**旧格式（兼容存量数据）**：
-
-- `<owner>#local:<name>@+<offset>` → 局部变量
-- `<owner>#param:<name>` → Go 参数
-- `<owner>#param:<name>@<position>` → Python/TS/Rust/Java/C# 参数
-
-`trimBindingSuffix()` 去除 `@position` 后缀，提取纯净变量名用于 CFG 匹配。
+- owner 不嵌入 ID，通过 `EdgeMemberOf` 或 `EdgeParamOf` 查找。
 
 ### 4.4 CFG 构建与缓存
 
@@ -520,8 +511,9 @@ refinePaths(paths)
 ├── 遍历每条路径的每个 EdgeStep
 │   ├── 仅处理 EdgeValueFlow（跳过 arg_of / returns_to）
 │   └── refineStep(step)
-│       ├── splitBindingID(from) → (owner, name)
-│       ├── splitBindingID(to) → (owner, name)
+│       ├── bindingName(from) → name
+│       ├── bindingName(to) → name
+│       ├── EdgeMemberOf / EdgeParamOf → owner
 │       ├── 检查 fromOwner == toOwner（同函数内）
 │       ├── entryFor(owner) → 获取/构建 CFG
 │       ├── bindingDefStmt() → 定义语句锚定
@@ -536,13 +528,8 @@ refinePaths(paths)
 
 ### 4.3 Binding ID 格式
 
-```
-<owner>#local:<name>@+<offsetFromOwnerStartLine>   // 局部变量
-<owner>#param:<name>                                 // Go 参数
-<owner>#param:<name>@<position>                      // Python/TS/Rust/Java/C# 参数
-```
-
-`splitBindingID()` 解析这些格式，`trimBindingSuffix()` 去除 `@position` 后缀。
+Local and parameter nodes use canonical `ToNode` IDs. Their owners are
+represented only by `EdgeMemberOf` and `EdgeParamOf`.
 
 ### 4.4 CFG 构建与缓存
 
@@ -568,7 +555,7 @@ entryFor(ownerID)
 ```
 解析时: arg_of(caller, "UNRS::callee", arg_position=2)
                 ↓
-提升后: arg_of(caller#local:x, callee#param:arg2)
+提升后: arg_of(canonical-local-x, canonical-param-arg2)
 ```
 
 通过 `paramNodeAtPosition(g, calleeID, pos)` 查找 `EdgeParamOf` 边匹配参数位置。
@@ -578,7 +565,7 @@ entryFor(ownerID)
 ```
 解析时: returns_to("UNRS::caller", callee_ret, call_line=10)
                 ↓
-提升后: returns_to(callee#local:ret, callee_ret)
+提升后: returns_to(canonical-local-ret, callee_ret)
 ```
 
 通过 `findCallTarget(callerID, line, calleeText)` 匹配 `EdgeCalls` 边找到被调用者。

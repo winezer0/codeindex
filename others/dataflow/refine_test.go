@@ -27,6 +27,17 @@ const refineFixtureSrc = `func F(a int) int {
 }`
 const refineOwner = "main.go::F"
 
+var (
+	refineParamA = testBindingID(basetypes.KindParam, "a", 1)
+	refineLocalB = testBindingID(basetypes.KindLocal, "b", 2)
+	refineLocalC = testBindingID(basetypes.KindLocal, "c", 3)
+	refineLocalD = testBindingID(basetypes.KindLocal, "d", 5)
+)
+
+func testBindingID(kind basetypes.NodeKind, name string, line int) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: "main.go", StartLine: line, IsResolved: true}.ToNodeID()
+}
+
 // refineGraph wires the binding nodes and value_flow edges. The
 // b@+2 → d@+5 edge is deliberately stale: by line 5 the b binding
 // from line 2 has been overwritten, so the reaching-definitions
@@ -44,10 +55,14 @@ func refineGraph(t *testing.T) *graph_memory.Graph {
 			FilePath: "main.go", Language: "go", StartLine: line, EndLine: line,
 		})
 	}
-	add(refineOwner+"#param:a", basetypes.KindParam, "a", 1)
-	add(refineOwner+"#local:b@+2", basetypes.KindLocal, "b", 2)
-	add(refineOwner+"#local:c@+3", basetypes.KindLocal, "c", 3)
-	add(refineOwner+"#local:d@+5", basetypes.KindLocal, "d", 5)
+	add(refineParamA, basetypes.KindParam, "a", 1)
+	add(refineLocalB, basetypes.KindLocal, "b", 2)
+	add(refineLocalC, basetypes.KindLocal, "c", 3)
+	add(refineLocalD, basetypes.KindLocal, "d", 5)
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineParamA, To: refineOwner, Kind: basetypes.EdgeParamOf})
+	for _, localID := range []string{refineLocalB, refineLocalC, refineLocalD} {
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: localID, To: refineOwner, Kind: basetypes.EdgeMemberOf})
+	}
 	flow := func(from, to string, line int) {
 		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeValueFlow,
@@ -55,10 +70,10 @@ func refineGraph(t *testing.T) *graph_memory.Graph {
 		})
 	}
 	// True flows.
-	flow(refineOwner+"#param:a", refineOwner+"#local:b@+2", 2)
-	flow(refineOwner+"#local:b@+2", refineOwner+"#local:c@+3", 3)
+	flow(refineParamA, refineLocalB, 2)
+	flow(refineLocalB, refineLocalC, 3)
 	// Stale flow: b@+2 cannot reach d@+5 (b reassigned at line 4).
-	flow(refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 5)
+	flow(refineLocalB, refineLocalD, 5)
 	return g
 }
 func fixtureResolver(t *testing.T, calls *int) SourceResolver {
@@ -75,7 +90,7 @@ func fixtureResolver(t *testing.T, calls *int) SourceResolver {
 func TestRefinerConfirmsTrueFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
+	paths := mustFlow(t, e, refineParamA, refineLocalB, 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 1 {
 		t.Fatalf("expected one single-hop path, got %+v", paths)
 	}
@@ -87,7 +102,7 @@ func TestRefinerConfirmsTrueFlow(t *testing.T) {
 func TestRefinerConfirmsChainedFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:c@+3", 0, 0)
+	paths := mustFlow(t, e, refineLocalB, refineLocalC, 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -98,7 +113,7 @@ func TestRefinerConfirmsChainedFlow(t *testing.T) {
 func TestRefinerPrunesStaleFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
+	paths := mustFlow(t, e, refineLocalB, refineLocalD, 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -107,7 +122,7 @@ func TestRefinerPrunesStaleFlow(t *testing.T) {
 		t.Errorf("stale flow (b reassigned before d := b) should be pruned, got %q", step.Refined)
 	}
 	// Pruning must cost confidence relative to the unrefined run.
-	plain := mustFlow(t, New(g), refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
+	plain := mustFlow(t, New(g), refineLocalB, refineLocalD, 0, 0)
 	if !(paths[0].Confidence < plain[0].Confidence) {
 		t.Errorf("pruned path confidence %v must drop below unrefined %v",
 			paths[0].Confidence, plain[0].Confidence)
@@ -123,14 +138,14 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 		ID: "main.go::Sink", Kind: basetypes.KindFunction, Name: "Sink",
 		FilePath: "main.go", Language: "go", StartLine: 20, EndLine: 22,
 	})
-	for _, from := range []string{refineOwner + "#local:c@+3", refineOwner + "#local:d@+5"} {
+	for _, from := range []string{refineLocalC, refineLocalD} {
 		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: from, To: "main.go::Sink", Kind: basetypes.EdgeValueFlow,
 			SourceFile: "main.go", Origin: basetypes.OriginASTResolved,
 		})
 	}
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
+	paths := mustFlow(t, e, refineLocalB, "main.go::Sink", 0, 0)
 	if len(paths) != 2 {
 		t.Fatalf("expected two competing paths, got %+v", paths)
 	}
@@ -156,11 +171,13 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 		FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 4,
 	})
 	// Param ID with a positional disambiguator, as Python/TS/etc emit.
-	paramID := owner + "#param:a@0"
-	localID := owner + "#local:b@+2"
+	paramID := basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "a", FilePath: "shape.go", StartLine: 1, IsResolved: true}.ToNodeID()
+	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "b", FilePath: "shape.go", StartLine: 2, IsResolved: true}.ToNodeID()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "a", FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 1})
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "b", FilePath: "shape.go", Language: "go", StartLine: 2, EndLine: 2})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: localID, Kind: basetypes.EdgeValueFlow, SourceFile: "shape.go", Line: 2, Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf})
 	resolve := func(fn *basetypes.Node) (FuncSource, error) {
 		return FuncSource{Src: []byte("func F(a int) int {\n\tb := a\n\treturn b\n}"), StartLine: 1}, nil
 	}
@@ -186,16 +203,16 @@ func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 		FilePath: "main.go", Language: "go", StartLine: 20, EndLine: 22,
 	})
 	// Shorter pruned route: b@+2 → d@+5 → Sink (2 hops, first hop pruned).
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineOwner + "#local:d@+5", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineLocalD, To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 	// Longer confirmed route: b@+2 → c@+3 → Sink (2 hops) — but make it
 	// genuinely longer by routing through an extra confirmed local.
 	// c@+3 is live, so b→c is confirmed; c→Sink is out of scope
 	// (unmarked, not pruned). Add an intermediate to force length 3.
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go::Mid", Kind: basetypes.KindFunction, Name: "Mid", FilePath: "main.go", Language: "go", StartLine: 15, EndLine: 16})
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineOwner + "#local:c@+3", To: "main.go::Mid", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineLocalC, To: "main.go::Mid", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "main.go::Mid", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
+	paths := mustFlow(t, e, refineLocalB, "main.go::Sink", 0, 0)
 	if len(paths) < 2 {
 		t.Fatalf("expected at least two competing paths, got %+v", paths)
 	}
@@ -222,7 +239,7 @@ func TestRefinerCachesPerFunctionCFG(t *testing.T) {
 	calls := 0
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &calls), 0))
 	// Two hops inside the same function: a→b→c. One CFG build.
-	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:c@+3", 0, 0)
+	paths := mustFlow(t, e, refineParamA, refineLocalC, 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 2 {
 		t.Fatalf("expected one two-hop path, got %+v", paths)
 	}
@@ -236,7 +253,7 @@ func TestRefinerCachesPerFunctionCFG(t *testing.T) {
 	}
 }
 func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
-	// Function-level nodes (no #local:/#param: binding form) are out
+	// Function-level nodes are out
 	// of refinement scope and stay unmarked.
 	g := graph_memory.New()
 	for _, id := range []string{"A", "B"} {
@@ -262,7 +279,7 @@ func TestRefinerSurvivesResolverFailure(t *testing.T) {
 		return FuncSource{}, errors.New("disk gone")
 	}
 	e := New(g).WithRefiner(NewRefiner(g, failing, 0))
-	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
+	paths := mustFlow(t, e, refineParamA, refineLocalB, 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("paths must survive resolver failure, got %+v", paths)
 	}
@@ -270,28 +287,22 @@ func TestRefinerSurvivesResolverFailure(t *testing.T) {
 		t.Errorf("unresolvable source must leave hops unmarked, got %q", got)
 	}
 }
-func TestSplitBindingID(t *testing.T) {
+func TestBindingName(t *testing.T) {
 	cases := []struct {
-		id          string
-		owner, name string
-		ok          bool
+		id   string
+		name string
+		ok   bool
 	}{
-		{"f.go::F#local:x@+3", "f.go::F", "x", true},
-		{"f.go::F#param:in", "f.go::F", "in", true},
-		// Non-Go extractors (Python / TS / Rust / Java / C#) append a
-		// position disambiguator to param IDs; the suffix must be
-		// stripped so the bare name matches the CFG's def/use sets.
-		{"a.py::f#param:limit@0", "a.py::f", "limit", true},
-		{"a.ts::f#param:limit@2", "a.ts::f", "limit", true},
-		{"f.go::F", "", "", false},
-		{"UNRS::X", "", "", false},
-		{"", "", "", false},
+		{testBindingID(basetypes.KindLocal, "x", 3), "x", true},
+		{testBindingID(basetypes.KindParam, "in", 1), "in", true},
+		{"f.go::F", "", false},
+		{"UNRS::X", "", false},
+		{"", "", false},
 	}
 	for _, c := range cases {
-		owner, name, ok := splitBindingID(c.id)
-		if owner != c.owner || name != c.name || ok != c.ok {
-			t.Errorf("splitBindingID(%q) = (%q,%q,%v), want (%q,%q,%v)",
-				c.id, owner, name, ok, c.owner, c.name, c.ok)
+		name, ok := bindingName(c.id)
+		if name != c.name || ok != c.ok {
+			t.Errorf("bindingName(%q) = (%q,%v), want (%q,%v)", c.id, name, ok, c.name, c.ok)
 		}
 	}
 }

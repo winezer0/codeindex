@@ -46,7 +46,7 @@ func TestAuditNavigationQueries(t *testing.T) {
 				if err != nil {
 					t.Fatalf("FindSourceToSinkCandidates: %v", err)
 				}
-				if len(result.Candidates) != 1 || result.Candidates[0].Source.ID != "main.go::Handle#param:input" || result.Candidates[0].Sink.ID != "main.go::RunCommand#param:cmd" {
+				if len(result.Candidates) != 1 || result.Candidates[0].Source.ID != testHandleParamID || result.Candidates[0].Sink.ID != testRunParamID {
 					t.Fatalf("candidates = %+v", result)
 				}
 			},

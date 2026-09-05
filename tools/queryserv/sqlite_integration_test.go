@@ -87,7 +87,7 @@ func Sink(value string) {}
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	idx, err := indexer.New(store, registry, cfg, nil)
 	if err != nil {
 		t.Fatalf("New indexer: %v", err)
@@ -125,7 +125,7 @@ func main() { dispatch(reflect.ValueOf(Runner{})) }
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	idx, err := indexer.New(store, registry, cfg, nil)
 	if err != nil {
 		t.Fatalf("New indexer: %v", err)

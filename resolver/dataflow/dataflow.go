@@ -78,7 +78,11 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 		return nil
 	}
 	to := e.To
-	if strings.Contains(to, "#param:") {
+	target, err := graph_store.ReadNodeStrict(ctx, g, to)
+	if err != nil {
+		return err
+	}
+	if target != nil && target.Kind == basetypes.KindParam {
 		return nil
 	}
 	if repoutils.IsUnresolvedTarget(to) || basetypes.IsExternalEdge(e) {

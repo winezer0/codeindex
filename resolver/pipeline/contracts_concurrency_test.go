@@ -31,14 +31,18 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		},
 	}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler", FilePath: "handler.go"}
+	paramID := basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "body", FilePath: "handler.go", StartLine: 1, IsResolved: true}.ToNodeID()
+	param := &basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "body", FilePath: "handler.go"}
 	arg := &basetypes.Edge{
-		From: "handler#param:body", To: "handler#param:body", Kind: basetypes.EdgeArgOf,
+		From: paramID, To: paramID, Kind: basetypes.EdgeArgOf,
 		Meta: map[string]any{
 			basetypes.MetaSemanticCategory: "response_encode",
 			basetypes.MetaHelper:           "UserResponse",
 		},
 	}
-	g.AddBatchContext(context.Background(), []*basetypes.Node{contract, handler}, []*basetypes.Edge{arg})
+	g.AddBatchContext(context.Background(), []*basetypes.Node{contract, handler, param}, []*basetypes.Edge{
+		{From: paramID, To: handler.ID, Kind: basetypes.EdgeParamOf}, arg,
+	})
 	const workers = 8
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {

@@ -9,6 +9,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+var testParamID = basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "x", FilePath: "callee.go", StartLine: 1, IsResolved: true}.ToNodeID()
+
 func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -25,8 +27,8 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 			graph := argumentMaterializeGraph(test.meta, test.paramMeta, test.ownerMeta)
 			MaterializeParams(context.Background(), graph)
 			edges := graph_testutil.OutEdges(t, context.Background(), graph, "caller")
-			if len(edges) != 1 || edges[0].To != "callee#param:x" {
-				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
+			if len(edges) != 1 || edges[0].To != testParamID {
+				t.Fatalf("arg edge = %+v, want target %s", edges, testParamID)
 			}
 		})
 	}
@@ -37,10 +39,10 @@ func argumentMaterializeGraph(argMeta, paramMeta, ownerMeta map[string]any) *gra
 		[]*basetypes.Node{
 			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"},
 			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee", Meta: ownerMeta},
-			{ID: "callee#param:x", Kind: basetypes.KindParam, Name: "x", Meta: paramMeta},
+			{ID: testParamID, Kind: basetypes.KindParam, Name: "x", Meta: paramMeta},
 		},
 		[]*basetypes.Edge{
-			{From: "callee#param:x", To: "callee", Kind: basetypes.EdgeParamOf},
+			{From: testParamID, To: "callee", Kind: basetypes.EdgeParamOf},
 			{From: "caller", To: "callee", Kind: basetypes.EdgeArgOf, Meta: argMeta},
 		},
 	)

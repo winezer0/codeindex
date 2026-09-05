@@ -124,6 +124,7 @@ func (c *summaryCollector) collectFallbackEdges(
 		fileIDs = []string{filePath}
 	}
 	seenSources := make(map[string]bool, len(ids)+len(fileIDs))
+	allEdges := make([]*basetypes.Edge, 0)
 	for _, id := range append(append([]string(nil), fileIDs...), ids...) {
 		if seenSources[id] {
 			continue
@@ -139,11 +140,9 @@ func (c *summaryCollector) collectFallbackEdges(
 			c.err = err
 			return
 		}
-		c.collectEdges(edges, nodeIDs, boolSet(fileIDs))
-		if c.stats.truncationReason == truncationScanBudget {
-			return
-		}
+		allEdges = append(allEdges, edges...)
 	}
+	c.collectEdges(allEdges, nodeIDs, boolSet(fileIDs))
 }
 func (c *summaryCollector) scanEdge() bool {
 	if c.stats.scannedEdges >= c.budget.scanBudget {

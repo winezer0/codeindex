@@ -69,7 +69,7 @@ func (f *RepoFixture) Write(t *testing.T) string {
 // NewIndexerForTest creates an Indexer instance for testing.
 func NewIndexerForTest(t *testing.T, cfg indexer.IndexConfig) (*indexer.Indexer, *graph_memory.Graph) {
 	t.Helper()
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
@@ -101,7 +101,7 @@ func DefaultConfig() indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.DisableSemanticEnrichment = true
+	cfg.SemanticEnrichmentEnabled = false
 	cfg.CrashIsolation = false
 	return cfg
 }

@@ -59,26 +59,26 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		}},
 		{name: "dataflow paths", query: func(service *Service) (any, error) {
 			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
-				SourceIDs: []string{parityID("main.go::Handle#param:input")},
-				TargetIDs: []string{parityID("main.go::RunCommand#param:cmd")}, MaxDepth: 4, Limit: 4, ScanBudget: 20,
+				SourceIDs: []string{parityID(testHandleParamID)},
+				TargetIDs: []string{parityID(testRunParamID)}, MaxDepth: 4, Limit: 4, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow depth truncation", query: func(service *Service) (any, error) {
 			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
-				SourceIDs: []string{parityID("main.go::Handle#param:input")},
-				TargetIDs: []string{parityID("main.go::RunCommand#param:cmd")}, MaxDepth: 1, Limit: 4, ScanBudget: 20,
+				SourceIDs: []string{parityID(testHandleParamID)},
+				TargetIDs: []string{parityID(testRunParamID)}, MaxDepth: 1, Limit: 4, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow limit truncation", query: func(service *Service) (any, error) {
 			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
-				SourceIDs: []string{parityID("main.go::Handle#param:input")},
-				TargetIDs: []string{parityID("main.go::RunCommand#param:cmd")}, MaxDepth: 4, Limit: 1, ScanBudget: 20,
+				SourceIDs: []string{parityID(testHandleParamID)},
+				TargetIDs: []string{parityID(testRunParamID)}, MaxDepth: 4, Limit: 1, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow scan truncation", query: func(service *Service) (any, error) {
 			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
-				SourceIDs: []string{parityID("main.go::Handle#param:input")},
-				TargetIDs: []string{parityID("main.go::RunCommand#param:cmd")}, ScanBudget: 1,
+				SourceIDs: []string{parityID(testHandleParamID)},
+				TargetIDs: []string{parityID(testRunParamID)}, ScanBudget: 1,
 			})
 		}},
 	}
@@ -146,7 +146,7 @@ func parityEdges() []*basetypes.Edge {
 	edges := testEdges()
 	edges[len(edges)-1].Vias = []string{basetypes.ViaGRPCStub}
 	return append(edges, &basetypes.Edge{
-		From: "main.go::Handle#param:input", To: "main.go::RunCommand#param:cmd",
+		From: testHandleParamID, To: testRunParamID,
 		Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 6,
 		Origin: basetypes.OriginASTInferred, Vias: []string{basetypes.ViaGRPCStub},
 	})

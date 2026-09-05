@@ -318,7 +318,7 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Log
 	cfg.EnableLSP = args.enableLSP
 	cfg.EnableSCIP = args.enableSCIP
 	cfg.EnableTSTypes = args.enableTSTypes
-	cfg.DisableSemanticEnrichment = !args.enableTSTypes && !args.enableLSP && !args.enableSCIP
+	cfg.SemanticEnrichmentEnabled = args.enableTSTypes || args.enableLSP || args.enableSCIP
 	cfg.CrashIsolation = args.enableCrash
 	cfg.DisableValueFlow = args.disableValueFlow
 	cfg.ExcludeTests = !args.includeTestFiles

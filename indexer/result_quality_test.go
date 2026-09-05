@@ -1,11 +1,24 @@
 package indexer
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+func TestIndexResultUsesClassifiedScopeRepairsOnly(t *testing.T) {
+	data, err := json.Marshal(IndexResult{ScopeRepairStats: ScopeRepairStats{Nodes: 1, Edges: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded := string(data)
+	if !strings.Contains(encoded, `"scope_repairs":{"nodes":1,"edges":2}`) || strings.Contains(encoded, "scope_repair_count") {
+		t.Fatalf("scope repair JSON = %s", encoded)
+	}
+}
 
 func TestQualitySummaryAggregatesFileStageAndDiagnostics(t *testing.T) {
 	file := basetypes.NewFileQualitySummary("main.php", basetypes.LanguagePHP)
