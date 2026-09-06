@@ -257,6 +257,15 @@ func (r *readSessionReader) ListImportBindingsInScopeContext(ctx context.Context
 	}
 	return r.store.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 }
+
+// ListAllImportBindingsInScopeContext reads every binding from this read snapshot.
+func (r *readSessionReader) ListAllImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope) ([]graph_store.ImportBinding, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.ListAllImportBindingsInScopeContext(ctx, codeScope)
+}
 func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -352,3 +361,4 @@ var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
 var _ graph_store.ContextAnalysisContractValidator = (*readSessionReader)(nil)
 var _ graph_store.ScopedImportBindingReader = (*readSessionReader)(nil)
+var _ graph_store.ScopedImportBindingSnapshotReader = (*readSessionReader)(nil)

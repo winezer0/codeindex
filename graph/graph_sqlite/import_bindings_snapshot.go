@@ -21,7 +21,7 @@ func (s *Store) ListAllImportBindingsInScopeContext(ctx context.Context, codeSco
 	if _, err := s.requireRegisteredScopeContext(ctx, codeScope.ScopeID); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `
 SELECT `+importBindingColumns+` FROM import_bindings
 WHERE scope_id = ? AND project_id = ?
 ORDER BY file_path, start_line, start_col, binding_ordinal`, codeScope.ScopeID, codeScope.ProjectID)
