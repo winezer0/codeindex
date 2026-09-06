@@ -81,7 +81,12 @@ func TestImportedUnitQueries(t *testing.T) {
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "main.go", bindings))
 	units, err := importbinding.ListImportedUnitsForFile(ctx, reader, codeScope, "main.go")
 	require.NoError(t, err)
-	require.Equal(t, []importbinding.ImportedUnit{{TargetUnitID: "unit", CandidateUnitIDs: []string{"unit"}, ResolutionState: basetypes.ResolutionResolved, Bindings: bindings}}, units)
+	require.Len(t, units, 1)
+	require.NotEmpty(t, units[0].Identity)
+	require.Equal(t, "unit", units[0].TargetUnitID)
+	require.Equal(t, []string{"unit"}, units[0].CandidateUnitIDs)
+	require.Equal(t, 2, units[0].BindingCount)
+	require.Equal(t, bindings, units[0].Bindings)
 	nodes := []*basetypes.Node{{Kind: basetypes.KindFunction, Name: "b", Language: basetypes.LanguageGo, FilePath: "b.go", ProjectID: "p", ScopeID: scopeID, UnitID: "unit", StartLine: 2}, {Kind: basetypes.KindFunction, Name: "a", Language: basetypes.LanguageGo, FilePath: "a.go", ProjectID: "p", ScopeID: scopeID, UnitID: "unit", StartLine: 1}, {Kind: basetypes.KindFunction, Name: "other", Language: basetypes.LanguageGo, FilePath: "a.go", ProjectID: "p", ScopeID: scopeID, UnitID: "other"}}
 	for _, node := range nodes {
 		node.WorkspaceID = codeScope.WorkspaceID
@@ -92,6 +97,20 @@ func TestImportedUnitQueries(t *testing.T) {
 	symbols, err := importbinding.FindSymbolsInUnit(ctx, reader, codeScope, "unit")
 	require.NoError(t, err)
 	require.Equal(t, []*basetypes.Node{nodes[1], nodes[0]}, symbols)
+}
+
+// TestGroupBindingsByFileNormalizesCandidateIdentity verifies candidate sets are order independent.
+func TestGroupBindingsByFileNormalizesCandidateIdentity(t *testing.T) {
+	bindings := []graph_store.ImportBinding{
+		{FilePath: `src\main.go`, Language: basetypes.LanguageGo, ImportPath: "pkg", CandidateUnitIDs: []string{"b", "a"}, ResolutionState: basetypes.ResolutionAmbiguous},
+		{FilePath: "src/main.go", Language: basetypes.LanguageGo, ImportPath: "pkg", CandidateUnitIDs: []string{"a", "b"}, ResolutionState: basetypes.ResolutionAmbiguous},
+	}
+	files := importbinding.GroupBindingsByFile(bindings)
+	require.Len(t, files, 1)
+	require.Equal(t, "src/main.go", files[0].FilePath)
+	require.Len(t, files[0].Units, 1)
+	require.Equal(t, []string{"a", "b"}, files[0].Units[0].CandidateUnitIDs)
+	require.Equal(t, 2, files[0].Units[0].BindingCount)
 }
 
 // TestListForFileInScopeDoesNotMixProjects verifies identical file paths remain isolated by the complete scope.

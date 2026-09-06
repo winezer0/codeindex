@@ -207,6 +207,44 @@ CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, 
 CREATE INDEX IF NOT EXISTS import_bindings_by_target_unit ON import_bindings(scope_id, project_id, target_unit_id) WHERE target_unit_id <> '';
 CREATE INDEX IF NOT EXISTS import_bindings_by_file ON import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal);
 
+CREATE TABLE IF NOT EXISTS import_binding_unit_candidates (
+    scope_id         TEXT NOT NULL,
+    project_id       TEXT NOT NULL,
+    file_path        TEXT NOT NULL,
+    start_line       INTEGER NOT NULL,
+    start_col        INTEGER NOT NULL,
+    binding_ordinal  INTEGER NOT NULL,
+    unit_id          TEXT NOT NULL,
+    candidate_ordinal INTEGER NOT NULL,
+    PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col, binding_ordinal, unit_id),
+    FOREIGN KEY (scope_id, project_id, file_path, start_line, start_col, binding_ordinal)
+        REFERENCES import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal)
+        ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS import_binding_candidates_by_unit ON import_binding_unit_candidates(scope_id, project_id, unit_id, file_path);
+
+CREATE TRIGGER IF NOT EXISTS import_binding_candidates_after_insert
+AFTER INSERT ON import_bindings BEGIN
+    INSERT INTO import_binding_unit_candidates(scope_id, project_id, file_path, start_line, start_col, binding_ordinal, unit_id, candidate_ordinal)
+    SELECT NEW.scope_id, NEW.project_id, NEW.file_path, NEW.start_line, NEW.start_col, NEW.binding_ordinal, value, CAST(key AS INTEGER)
+    FROM json_each(NEW.candidate_unit_ids) WHERE value IS NOT NULL;
+END;
+CREATE TRIGGER IF NOT EXISTS import_binding_candidates_after_update
+AFTER UPDATE OF candidate_unit_ids ON import_bindings BEGIN
+    DELETE FROM import_binding_unit_candidates
+    WHERE scope_id=OLD.scope_id AND project_id=OLD.project_id AND file_path=OLD.file_path
+      AND start_line=OLD.start_line AND start_col=OLD.start_col AND binding_ordinal=OLD.binding_ordinal;
+    INSERT INTO import_binding_unit_candidates(scope_id, project_id, file_path, start_line, start_col, binding_ordinal, unit_id, candidate_ordinal)
+    SELECT NEW.scope_id, NEW.project_id, NEW.file_path, NEW.start_line, NEW.start_col, NEW.binding_ordinal, value, CAST(key AS INTEGER)
+    FROM json_each(NEW.candidate_unit_ids) WHERE value IS NOT NULL;
+END;
+CREATE TRIGGER IF NOT EXISTS import_binding_candidates_after_delete
+AFTER DELETE ON import_bindings BEGIN
+    DELETE FROM import_binding_unit_candidates
+    WHERE scope_id=OLD.scope_id AND project_id=OLD.project_id AND file_path=OLD.file_path
+      AND start_line=OLD.start_line AND start_col=OLD.start_col AND binding_ordinal=OLD.binding_ordinal;
+END;
+
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
 -- that resolved to a concrete target, recording the target + its provenance.
 -- Denormalized file_path + lang make "all reference

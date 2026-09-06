@@ -54,31 +54,38 @@ func (s *Store) ListImportBindingsPageInScopeContext(ctx context.Context, codeSc
 	if query.Limit <= 0 || query.Limit > 500 || query.Offset < 0 {
 		return graph_store.ImportBindingPage{}, fmt.Errorf("import binding page: invalid limit or offset")
 	}
-	where := ` WHERE scope_id=? AND project_id=?`
+	where := ` WHERE b.scope_id=? AND b.project_id=?`
 	args := []any{codeScope.ScopeID, codeScope.ProjectID}
 	if value := strings.TrimSpace(query.Language); value != "" {
-		where += ` AND language=?`
+		where += ` AND b.language=?`
 		args = append(args, value)
 	}
 	if value := strings.TrimSpace(query.ImportPath); value != "" {
-		where += ` AND import_path LIKE ? ESCAPE '\'`
+		where += ` AND b.import_path LIKE ? ESCAPE '\'`
 		args = append(args, "%"+escapeImportBindingLike(value)+"%")
 	}
-	if value := strings.TrimSpace(query.TargetUnitID); value != "" {
-		where += ` AND target_unit_id=?`
-		args = append(args, value)
+	if value := strings.TrimSpace(query.UnitID); value != "" {
+		where += ` AND (b.target_unit_id=? OR EXISTS (` +
+			`SELECT 1 FROM import_binding_unit_candidates c WHERE c.scope_id=b.scope_id AND c.project_id=b.project_id ` +
+			`AND c.file_path=b.file_path AND c.start_line=b.start_line AND c.start_col=b.start_col ` +
+			`AND c.binding_ordinal=b.binding_ordinal AND c.unit_id=?))`
+		args = append(args, value, value)
 	}
-	var total int
-	if err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM import_bindings`+where, args...).Scan(&total); err != nil {
+	var totalFiles, totalBindings int
+	if err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(DISTINCT b.file_path), COUNT(*) FROM import_bindings b`+where, args...).Scan(&totalFiles, &totalBindings); err != nil {
 		return graph_store.ImportBindingPage{}, backendErr("import_bindings_page_count", err)
 	}
 	pageArgs := append(append([]any(nil), args...), query.Limit, query.Offset)
-	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings`+where+` ORDER BY file_path,start_line,start_col,binding_ordinal LIMIT ? OFFSET ?`, pageArgs...)
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `WITH filtered AS (`+
+		`SELECT b.* FROM import_bindings b`+where+`), selected_files AS (`+
+		`SELECT file_path FROM filtered GROUP BY file_path ORDER BY file_path LIMIT ? OFFSET ?)`+
+		` SELECT b.* FROM filtered b JOIN selected_files f ON f.file_path=b.file_path`+
+		` ORDER BY b.file_path,b.start_line,b.start_col,b.binding_ordinal`, pageArgs...)
 	if err != nil {
 		return graph_store.ImportBindingPage{}, backendErr("import_bindings_page_query", err)
 	}
 	defer rows.Close()
-	items := make([]graph_store.ImportBinding, 0, query.Limit)
+	items := make([]graph_store.ImportBinding, 0)
 	for rows.Next() {
 		var binding graph_store.ImportBinding
 		if err := scanImportBinding(rows, &binding); err != nil {
@@ -86,7 +93,7 @@ func (s *Store) ListImportBindingsPageInScopeContext(ctx context.Context, codeSc
 		}
 		items = append(items, binding)
 	}
-	return graph_store.ImportBindingPage{Items: items, Total: total}, backendErr("import_bindings_page_rows", rows.Err())
+	return graph_store.ImportBindingPage{Items: items, TotalFiles: totalFiles, TotalBindings: totalBindings}, backendErr("import_bindings_page_rows", rows.Err())
 }
 
 func escapeImportBindingLike(value string) string {

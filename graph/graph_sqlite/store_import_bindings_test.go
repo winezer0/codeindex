@@ -132,21 +132,41 @@ func TestImportBindingsPageFiltersAndPaginatesInStorage(t *testing.T) {
 	codeScope := testImportScope("repo", ".")
 	rows := []graph_store.ImportBinding{
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "example/service", LocalName: "a", ImportedName: "a", TargetUnitID: "unit-a", ResolutionState: basetypes.ResolutionResolved, StartLine: 1},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "example/service", LocalName: "a2", ImportedName: "a2", TargetUnitID: "unit-a", ResolutionState: basetypes.ResolutionResolved, StartLine: 2},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "b.go", ImportPath: "example/service/sub", LocalName: "b", ImportedName: "b", TargetUnitID: "unit-b", ResolutionState: basetypes.ResolutionResolved, StartLine: 2},
-		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguagePython, FilePath: "c.py", ImportPath: "example/service", LocalName: "c", ImportedName: "c", TargetUnitID: "unit-c", ResolutionState: basetypes.ResolutionResolved, StartLine: 3},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguagePython, FilePath: "c.py", ImportPath: "example/service", LocalName: "c", ImportedName: "c", CandidateUnitIDs: []string{"unit-c", "unit-d"}, ResolutionState: basetypes.ResolutionAmbiguous, StartLine: 3},
 	}
-	for index := range rows {
-		require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, rows[index].FilePath, rows[index:index+1]))
-	}
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "a.go", rows[:2]))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "b.go", rows[2:3]))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "c.py", rows[3:]))
 	page, err := s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{Language: basetypes.LanguageGo, ImportPath: "service", Limit: 1, Offset: 1})
 	require.NoError(t, err)
-	require.Equal(t, 2, page.Total)
+	require.Equal(t, 2, page.TotalFiles)
+	require.Equal(t, 3, page.TotalBindings)
 	require.Len(t, page.Items, 1)
 	assert.Equal(t, "b.go", page.Items[0].FilePath)
-	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{TargetUnitID: "unit-c", Limit: 10})
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{UnitID: "unit-c", Limit: 10})
 	require.NoError(t, err)
-	require.Equal(t, 1, page.Total)
+	require.Equal(t, 1, page.TotalFiles)
+	require.Equal(t, 1, page.TotalBindings)
 	require.Equal(t, "c.py", page.Items[0].FilePath)
+	updated := page.Items[0]
+	updated.CandidateUnitIDs = []string{"unit-e", "unit-f"}
+	require.NoError(t, s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{updated}))
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{UnitID: "unit-c", Limit: 10})
+	require.NoError(t, err)
+	require.Zero(t, page.TotalBindings)
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{UnitID: "unit-f", Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, 1, page.TotalBindings)
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{Language: basetypes.LanguageGo, Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 2)
+	require.Equal(t, []string{"a", "a2"}, []string{page.Items[0].LocalName, page.Items[1].LocalName})
+	require.NoError(t, s.DeleteImportBindingsInScopeContext(context.Background(), codeScope, "c.py"))
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{UnitID: "unit-f", Limit: 10})
+	require.NoError(t, err)
+	require.Zero(t, page.TotalBindings)
 }
 func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	s := openConstValStore(t)

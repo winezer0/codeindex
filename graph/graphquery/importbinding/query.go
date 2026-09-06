@@ -3,6 +3,8 @@ package importbinding
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -16,9 +18,12 @@ import (
 
 // ImportedUnit groups one file's bindings by resolved or hinted code-unit identity.
 type ImportedUnit struct {
+	Identity         string
+	UnitHint         basetypes.CodeUnitHint
 	TargetUnitID     string
 	CandidateUnitIDs []string
 	ResolutionState  basetypes.ResolutionState
+	BindingCount     int
 	Bindings         []graph_store.ImportBinding
 }
 
@@ -107,6 +112,7 @@ func GroupBindingsByFile(bindings []graph_store.ImportBinding) []ImportedFile {
 	filePositions := make(map[string]int)
 	unitPositions := make(map[string]map[string]int)
 	for _, binding := range bindings {
+		binding.FilePath = canonicalPath(binding.FilePath)
 		filePosition, exists := filePositions[binding.FilePath]
 		if !exists {
 			filePosition = len(files)
@@ -114,14 +120,15 @@ func GroupBindingsByFile(bindings []graph_store.ImportBinding) []ImportedFile {
 			unitPositions[binding.FilePath] = make(map[string]int)
 			files = append(files, ImportedFile{FilePath: binding.FilePath})
 		}
-		key := importedUnitKey(binding)
+		key, candidates := importedUnitIdentity(binding)
 		unitPosition, exists := unitPositions[binding.FilePath][key]
 		if !exists {
 			unitPosition = len(files[filePosition].Units)
 			unitPositions[binding.FilePath][key] = unitPosition
-			files[filePosition].Units = append(files[filePosition].Units, ImportedUnit{TargetUnitID: binding.TargetUnitID, CandidateUnitIDs: append([]string(nil), binding.CandidateUnitIDs...), ResolutionState: binding.ResolutionState})
+			files[filePosition].Units = append(files[filePosition].Units, ImportedUnit{Identity: key, UnitHint: binding.UnitHint, TargetUnitID: binding.TargetUnitID, CandidateUnitIDs: candidates, ResolutionState: binding.ResolutionState})
 		}
 		files[filePosition].Units[unitPosition].Bindings = append(files[filePosition].Units[unitPosition].Bindings, binding)
+		files[filePosition].Units[unitPosition].BindingCount++
 	}
 	return files
 }
@@ -153,16 +160,33 @@ func FindSymbolsInUnit(ctx context.Context, reader graph_store.ContextNodeQueryR
 	return result, nil
 }
 
-// importedUnitKey returns the deterministic grouping identity for one binding.
-func importedUnitKey(binding graph_store.ImportBinding) string {
+// importedUnitIdentity returns the deterministic identity and normalized candidates for one binding.
+func importedUnitIdentity(binding graph_store.ImportBinding) (string, []string) {
 	state := fmt.Sprint(binding.ResolutionState)
+	candidates := sortedUniqueStrings(binding.CandidateUnitIDs)
+	var raw string
 	if binding.TargetUnitID != "" {
-		return strings.Join([]string{"target", binding.TargetUnitID, state}, "\x00")
+		raw = strings.Join([]string{"target", binding.TargetUnitID, state}, "\x00")
+	} else if len(candidates) > 0 {
+		raw = strings.Join([]string{"candidates", strings.Join(candidates, "\x00"), state}, "\x00")
+	} else {
+		raw = strings.Join([]string{"hint", binding.Language, binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, binding.UnitHint.LogicalPath, binding.ImportPath, state}, "\x00")
 	}
-	if len(binding.CandidateUnitIDs) > 0 {
-		return strings.Join([]string{"candidates", strings.Join(binding.CandidateUnitIDs, "\x00"), state}, "\x00")
+	digest := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(digest[:]), candidates
+}
+
+func sortedUniqueStrings(values []string) []string {
+	result := append([]string(nil), values...)
+	sort.Strings(result)
+	write := 0
+	for _, value := range result {
+		if write == 0 || result[write-1] != value {
+			result[write] = value
+			write++
+		}
 	}
-	return strings.Join([]string{"hint", binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, binding.UnitHint.LogicalPath, binding.ImportPath, state}, "\x00")
+	return result[:write]
 }
 
 // importBindingIdentity returns the complete cross-scope occurrence identity.

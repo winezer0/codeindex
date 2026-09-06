@@ -63,6 +63,33 @@ func TestImportBindingsRejectMissingIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestImportBindingPageUsesCompleteFilesAndCandidateFilter(t *testing.T) {
+	g := New()
+	codeScope := testImportScope("repo", "project")
+	first := []graph_store.ImportBinding{
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "pkg/a", LocalName: "a1", ImportedName: "a1", StartLine: 1},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "pkg/a", LocalName: "a2", ImportedName: "a2", StartLine: 2},
+	}
+	second := []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "b.go", ImportPath: "pkg/b", LocalName: "b", ImportedName: "b", CandidateUnitIDs: []string{"unit-b", "unit-c"}, ResolutionState: basetypes.ResolutionAmbiguous, StartLine: 1}}
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "a.go", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "b.go", second); err != nil {
+		t.Fatal(err)
+	}
+	page, err := g.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{Language: basetypes.LanguageGo, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.TotalFiles != 2 || page.TotalBindings != 3 || len(page.Items) != 2 || page.Items[0].FilePath != "a.go" || page.Items[1].FilePath != "a.go" {
+		t.Fatalf("page = %#v", page)
+	}
+	page, err = g.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{UnitID: "unit-c", Limit: 10})
+	if err != nil || page.TotalFiles != 1 || page.TotalBindings != 1 || len(page.Items) != 1 || page.Items[0].FilePath != "b.go" {
+		t.Fatalf("candidate page = %#v, err = %v", page, err)
+	}
+}
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	g := New()
 	firstID, err := scope.BuildScopeID("ws-a", "same", ".")

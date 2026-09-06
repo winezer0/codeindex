@@ -130,17 +130,18 @@ type ScopedImportBindingSnapshotReader interface {
 
 // ImportBindingPageQuery describes database-side import binding filtering and pagination.
 type ImportBindingPageQuery struct {
-	Language     string
-	ImportPath   string
-	TargetUnitID string
-	Limit        int
-	Offset       int
+	Language   string
+	ImportPath string
+	UnitID     string
+	Limit      int
+	Offset     int
 }
 
-// ImportBindingPage contains one stable page and its filtered total.
+// ImportBindingPage contains complete bindings for one stable file page.
 type ImportBindingPage struct {
-	Items []ImportBinding
-	Total int
+	Items         []ImportBinding
+	TotalFiles    int
+	TotalBindings int
 }
 
 // ScopedImportBindingPageReader reads a filtered page without loading the full scope.
