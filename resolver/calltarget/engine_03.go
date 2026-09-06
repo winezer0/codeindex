@@ -17,6 +17,12 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
 		return false, nil
 	}
+	// A bare method endpoint has no receiver evidence yet. Resolving it by
+	// matching a same-named package function (for example Get -> net/http.Get)
+	// loses the receiver chain and creates a false external target.
+	if tn.NodeKind == basetypes.KindMethod && tn.TypeName == "" {
+		return false, nil
+	}
 	language := tn.Language
 	if language == "" {
 		language = edgeLanguage(e)
@@ -81,6 +87,21 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	node, err := materializeBuiltinSymbolNode(ctx.context, r.graph, toNode, fallback)
 	if err != nil {
 		return false, err
+	}
+	if !isBuiltin {
+		// A standard-library symbol resolved by name is already an external
+		// boundary. Mark it before the external-call pass so that pass reuses
+		// this node instead of creating a second unclassified placeholder.
+		node.ModuleClass = basetypes.ModuleStandardLibrary
+		node.ResolutionState = basetypes.ResolutionExternal
+		node.DeclarationOrigin = basetypes.DeclarationSynthetic
+		node.Meta = syntheticNodeMeta(map[string]any{
+			basetypes.MetaExternalCall: true,
+			basetypes.MetaImportPath:   packageName,
+		})
+		node.InitNodeID()
+		e.TargetModuleClass = basetypes.ModuleStandardLibrary
+		e.ResolutionState = basetypes.ResolutionExternal
 	}
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err
