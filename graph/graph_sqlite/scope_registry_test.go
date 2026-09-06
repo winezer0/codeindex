@@ -21,9 +21,9 @@ func canonicalSQLiteTestNode(node *basetypes.Node) *basetypes.Node {
 }
 
 func TestValidateScopeIntegrityRejectsCandidateIndexMismatch(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "candidate-integrity.sqlite"))
+	databasePath := filepath.Join(t.TempDir(), "candidate-integrity.sqlite")
+	s, err := Open(databasePath)
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"}
 	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
 	require.NoError(t, err)
@@ -33,6 +33,9 @@ func TestValidateScopeIntegrityRejectsCandidateIndexMismatch(t *testing.T) {
 	_, err = s.db.Exec(`DELETE FROM import_binding_unit_candidates WHERE unit_id='unit-b'`)
 	require.NoError(t, err)
 	require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "candidate index is inconsistent")
+	require.NoError(t, s.Close())
+	_, err = Open(databasePath)
+	require.ErrorContains(t, err, "candidate index is inconsistent")
 }
 
 func TestImportBindingUnitFilterUsesBothIndexes(t *testing.T) {

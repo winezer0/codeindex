@@ -208,6 +208,10 @@ func open(path string, readOnly bool) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite prepare: %w", err)
 	}
+	if err := s.ValidateScopeIntegrityContext(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if readOnly {
 		if err := s.ValidateAnalysisContractContext(context.Background()); err != nil {
 			_ = db.Close()
