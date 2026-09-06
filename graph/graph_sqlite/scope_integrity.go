@@ -36,5 +36,31 @@ func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return backendErr("scope_integrity_rows", err)
 	}
+	if err := rows.Close(); err != nil {
+		return backendErr("scope_integrity_close", err)
+	}
+	return s.validateImportBindingCandidateIntegrity(ctx)
+}
+
+// validateImportBindingCandidateIntegrity verifies the indexed candidate sidecar matches its JSON source.
+func (s *Store) validateImportBindingCandidateIntegrity(ctx context.Context) error {
+	var unexpected, missing bool
+	err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM import_binding_unit_candidates c
+			WHERE NOT EXISTS(SELECT 1 FROM import_bindings b, json_each(b.candidate_unit_ids) j
+				WHERE b.scope_id=c.scope_id AND b.project_id=c.project_id AND b.file_path=c.file_path
+				AND b.start_line=c.start_line AND b.start_col=c.start_col AND b.binding_ordinal=c.binding_ordinal
+				AND j.value=c.unit_id AND CAST(j.key AS INTEGER)=c.candidate_ordinal)),
+		EXISTS(SELECT 1 FROM import_bindings b, json_each(b.candidate_unit_ids) j
+			WHERE j.value IS NOT NULL AND NOT EXISTS(SELECT 1 FROM import_binding_unit_candidates c
+				WHERE b.scope_id=c.scope_id AND b.project_id=c.project_id AND b.file_path=c.file_path
+				AND b.start_line=c.start_line AND b.start_col=c.start_col AND b.binding_ordinal=c.binding_ordinal
+				AND c.unit_id=j.value AND c.candidate_ordinal=CAST(j.key AS INTEGER)))`).Scan(&unexpected, &missing)
+	if err != nil {
+		return backendErr("import_binding_candidate_integrity", err)
+	}
+	if unexpected || missing {
+		return fmt.Errorf("import binding candidate index is inconsistent; rebuild required")
+	}
 	return nil
 }

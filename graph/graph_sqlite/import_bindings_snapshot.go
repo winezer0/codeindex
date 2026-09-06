@@ -2,6 +2,7 @@ package graph_sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
@@ -54,6 +55,30 @@ func (s *Store) ListImportBindingsPageInScopeContext(ctx context.Context, codeSc
 	if query.Limit <= 0 || query.Limit > 500 || query.Offset < 0 {
 		return graph_store.ImportBindingPage{}, fmt.Errorf("import binding page: invalid limit or offset")
 	}
+	if readTxFromContext(ctx) == nil {
+		tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return graph_store.ImportBindingPage{}, backendErr("import_bindings_page_begin", err)
+		}
+		bound := context.WithValue(ctx, readTxContextKey{}, tx)
+		page, pageErr := s.ListImportBindingsPageInScopeContext(bound, codeScope, query)
+		if pageErr != nil {
+			_ = tx.Rollback()
+			return graph_store.ImportBindingPage{}, pageErr
+		}
+		if err := tx.Commit(); err != nil {
+			return graph_store.ImportBindingPage{}, backendErr("import_bindings_page_commit", err)
+		}
+		return page, nil
+	}
+	return s.listImportBindingsPageInSnapshot(ctx, codeScope, query)
+}
+
+// listImportBindingsPageInSnapshot executes both page queries against the bound read transaction.
+func (s *Store) listImportBindingsPageInSnapshot(ctx context.Context, codeScope scope.CodeScope, query graph_store.ImportBindingPageQuery) (graph_store.ImportBindingPage, error) {
+	if _, err := s.requireRegisteredScopeContext(ctx, codeScope.ScopeID); err != nil {
+		return graph_store.ImportBindingPage{}, err
+	}
 	where := ` WHERE b.scope_id=? AND b.project_id=?`
 	args := []any{codeScope.ScopeID, codeScope.ProjectID}
 	if value := strings.TrimSpace(query.Language); value != "" {
@@ -64,20 +89,23 @@ func (s *Store) ListImportBindingsPageInScopeContext(ctx context.Context, codeSc
 		where += ` AND b.import_path LIKE ? ESCAPE '\'`
 		args = append(args, "%"+escapeImportBindingLike(value)+"%")
 	}
+	from := `import_bindings b`
 	if value := strings.TrimSpace(query.UnitID); value != "" {
-		where += ` AND (b.target_unit_id=? OR EXISTS (` +
-			`SELECT 1 FROM import_binding_unit_candidates c WHERE c.scope_id=b.scope_id AND c.project_id=b.project_id ` +
-			`AND c.file_path=b.file_path AND c.start_line=b.start_line AND c.start_col=b.start_col ` +
-			`AND c.binding_ordinal=b.binding_ordinal AND c.unit_id=?))`
-		args = append(args, value, value)
+		from = `import_bindings b JOIN (` +
+			`SELECT scope_id,project_id,file_path,start_line,start_col,binding_ordinal FROM import_bindings ` +
+			`WHERE scope_id=? AND project_id=? AND target_unit_id<>'' AND target_unit_id=? UNION ` +
+			`SELECT scope_id,project_id,file_path,start_line,start_col,binding_ordinal FROM import_binding_unit_candidates ` +
+			`WHERE scope_id=? AND project_id=? AND unit_id=?` +
+			`) matched USING(scope_id,project_id,file_path,start_line,start_col,binding_ordinal)`
+		args = append([]any{codeScope.ScopeID, codeScope.ProjectID, value, codeScope.ScopeID, codeScope.ProjectID, value}, args...)
 	}
 	var totalFiles, totalBindings int
-	if err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(DISTINCT b.file_path), COUNT(*) FROM import_bindings b`+where, args...).Scan(&totalFiles, &totalBindings); err != nil {
+	if err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT COUNT(DISTINCT b.file_path), COUNT(*) FROM `+from+where, args...).Scan(&totalFiles, &totalBindings); err != nil {
 		return graph_store.ImportBindingPage{}, backendErr("import_bindings_page_count", err)
 	}
 	pageArgs := append(append([]any(nil), args...), query.Limit, query.Offset)
 	rows, err := s.readQueryer(ctx).QueryContext(ctx, `WITH filtered AS (`+
-		`SELECT b.* FROM import_bindings b`+where+`), selected_files AS (`+
+		`SELECT b.* FROM `+from+where+`), selected_files AS (`+
 		`SELECT file_path FROM filtered GROUP BY file_path ORDER BY file_path LIMIT ? OFFSET ?)`+
 		` SELECT b.* FROM filtered b JOIN selected_files f ON f.file_path=b.file_path`+
 		` ORDER BY b.file_path,b.start_line,b.start_col,b.binding_ordinal`, pageArgs...)

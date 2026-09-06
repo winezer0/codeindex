@@ -29,8 +29,13 @@ type ImportedUnit struct {
 
 // ImportedFile groups one page of import bindings by source file and code unit.
 type ImportedFile struct {
-	FilePath string
-	Units    []ImportedUnit
+	Identity    string
+	WorkspaceID string
+	RepoPrefix  string
+	ProjectID   string
+	ScopeID     string
+	FilePath    string
+	Units       []ImportedUnit
 }
 
 // ListForFile returns deduplicated import bindings for every scope represented by filePath.
@@ -113,18 +118,19 @@ func GroupBindingsByFile(bindings []graph_store.ImportBinding) []ImportedFile {
 	unitPositions := make(map[string]map[string]int)
 	for _, binding := range bindings {
 		binding.FilePath = canonicalPath(binding.FilePath)
-		filePosition, exists := filePositions[binding.FilePath]
+		fileKey := strings.Join([]string{binding.WorkspaceID, binding.RepoPrefix, binding.ProjectID, binding.ScopeID, binding.FilePath}, "\x00")
+		filePosition, exists := filePositions[fileKey]
 		if !exists {
 			filePosition = len(files)
-			filePositions[binding.FilePath] = filePosition
-			unitPositions[binding.FilePath] = make(map[string]int)
-			files = append(files, ImportedFile{FilePath: binding.FilePath})
+			filePositions[fileKey] = filePosition
+			unitPositions[fileKey] = make(map[string]int)
+			files = append(files, ImportedFile{Identity: stableIdentity(fileKey), WorkspaceID: binding.WorkspaceID, RepoPrefix: binding.RepoPrefix, ProjectID: binding.ProjectID, ScopeID: binding.ScopeID, FilePath: binding.FilePath})
 		}
 		key, candidates := importedUnitIdentity(binding)
-		unitPosition, exists := unitPositions[binding.FilePath][key]
+		unitPosition, exists := unitPositions[fileKey][key]
 		if !exists {
 			unitPosition = len(files[filePosition].Units)
-			unitPositions[binding.FilePath][key] = unitPosition
+			unitPositions[fileKey][key] = unitPosition
 			files[filePosition].Units = append(files[filePosition].Units, ImportedUnit{Identity: key, UnitHint: binding.UnitHint, TargetUnitID: binding.TargetUnitID, CandidateUnitIDs: candidates, ResolutionState: binding.ResolutionState})
 		}
 		files[filePosition].Units[unitPosition].Bindings = append(files[filePosition].Units[unitPosition].Bindings, binding)
@@ -172,8 +178,13 @@ func importedUnitIdentity(binding graph_store.ImportBinding) (string, []string) 
 	} else {
 		raw = strings.Join([]string{"hint", binding.Language, binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, binding.UnitHint.LogicalPath, binding.ImportPath, state}, "\x00")
 	}
-	digest := sha256.Sum256([]byte(raw))
-	return hex.EncodeToString(digest[:]), candidates
+	return stableIdentity(raw), candidates
+}
+
+// stableIdentity returns an opaque JSON-safe identity for one canonical grouping key.
+func stableIdentity(value string) string {
+	digest := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(digest[:])
 }
 
 func sortedUniqueStrings(values []string) []string {

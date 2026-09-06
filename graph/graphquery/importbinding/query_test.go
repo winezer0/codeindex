@@ -113,6 +113,18 @@ func TestGroupBindingsByFileNormalizesCandidateIdentity(t *testing.T) {
 	require.Equal(t, 2, files[0].Units[0].BindingCount)
 }
 
+// TestGroupBindingsByFileIsolatesScopes verifies identical paths never merge across project scopes.
+func TestGroupBindingsByFileIsolatesScopes(t *testing.T) {
+	bindings := []graph_store.ImportBinding{
+		{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "a", ScopeID: "scope-a", FilePath: "main.go", Language: basetypes.LanguageGo, ImportPath: "pkg"},
+		{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "b", ScopeID: "scope-b", FilePath: "main.go", Language: basetypes.LanguageGo, ImportPath: "pkg"},
+	}
+	files := importbinding.GroupBindingsByFile(bindings)
+	require.Len(t, files, 2)
+	require.NotEqual(t, files[0].Identity, files[1].Identity)
+	require.Equal(t, []string{"scope-a", "scope-b"}, []string{files[0].ScopeID, files[1].ScopeID})
+}
+
 // TestListForFileInScopeDoesNotMixProjects verifies identical file paths remain isolated by the complete scope.
 func TestListForFileInScopeDoesNotMixProjects(t *testing.T) {
 	ctx := context.Background()

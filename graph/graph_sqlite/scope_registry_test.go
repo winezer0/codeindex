@@ -2,6 +2,8 @@ package graph_sqlite
 
 import (
 	"context"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -16,6 +18,46 @@ func canonicalSQLiteTestNode(node *basetypes.Node) *basetypes.Node {
 		node.InitNodeID()
 	}
 	return node
+}
+
+func TestValidateScopeIntegrityRejectsCandidateIndexMismatch(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "candidate-integrity.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"}
+	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+	require.NoError(t, err)
+	binding := graph_store.ImportBinding{ScopeID: codeScope.ScopeID, ProjectID: codeScope.ProjectID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, FilePath: "main.go", Language: basetypes.LanguageGo, ImportPath: "pkg", LocalName: "pkg", BindingKind: basetypes.ImportBindingKindPackage, CandidateUnitIDs: []string{"unit-a", "unit-b"}, ResolutionState: basetypes.ResolutionAmbiguous}
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, []graph_store.ImportBinding{binding}))
+	require.NoError(t, s.ValidateScopeIntegrityContext(context.Background()))
+	_, err = s.db.Exec(`DELETE FROM import_binding_unit_candidates WHERE unit_id='unit-b'`)
+	require.NoError(t, err)
+	require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "candidate index is inconsistent")
+}
+
+func TestImportBindingUnitFilterUsesBothIndexes(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "candidate-plan.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	rows, err := s.db.Query(`EXPLAIN QUERY PLAN SELECT b.* FROM import_bindings b JOIN (
+		SELECT scope_id,project_id,file_path,start_line,start_col,binding_ordinal FROM import_bindings
+		WHERE scope_id=? AND project_id=? AND target_unit_id<>'' AND target_unit_id=? UNION
+		SELECT scope_id,project_id,file_path,start_line,start_col,binding_ordinal FROM import_binding_unit_candidates
+		WHERE scope_id=? AND project_id=? AND unit_id=?
+	) matched USING(scope_id,project_id,file_path,start_line,start_col,binding_ordinal)`, "scope", "project", "unit", "scope", "project", "unit")
+	require.NoError(t, err)
+	defer rows.Close()
+	details := make([]string, 0)
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+		details = append(details, detail)
+	}
+	require.NoError(t, rows.Err())
+	plan := strings.Join(details, "\n")
+	require.Contains(t, plan, "import_bindings_by_target_unit")
+	require.Contains(t, plan, "import_binding_candidates_by_unit")
 }
 func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T) {
 	s, err := Open(":memory:")
