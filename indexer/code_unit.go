@@ -17,7 +17,16 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 		return
 	}
 	node.UnitKind = kind
-	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, logicalPath}, "\x00")
+	moduleID := codeUnitModuleID(node)
+	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
+}
+
+func codeUnitModuleID(node *basetypes.Node) string {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	moduleID, _ := node.Meta[basetypes.MetaModuleName].(string)
+	return strings.TrimSpace(moduleID)
 }
 
 func codeUnitCoordinates(node *basetypes.Node) (string, string) {

@@ -27,6 +27,7 @@ type ImportBinding struct {
 	DeclaredPackageName string
 	UnitHint            basetypes.CodeUnitHint
 	TargetUnitID        string
+	CandidateUnitIDs    []string
 	StartLine           int
 	StartCol            int
 	BindingOrdinal      int
@@ -68,6 +69,25 @@ func ValidateImportBinding(binding ImportBinding) error {
 	if binding.TargetUnitID != "" && binding.ResolutionState != basetypes.ResolutionResolved {
 		return fmt.Errorf("import binding: target unit ID requires resolved state")
 	}
+	seenCandidates := make(map[string]struct{}, len(binding.CandidateUnitIDs))
+	for _, candidate := range binding.CandidateUnitIDs {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			return fmt.Errorf("import binding: candidate unit ID is empty")
+		}
+		if _, exists := seenCandidates[candidate]; exists {
+			return fmt.Errorf("import binding: duplicate candidate unit ID %q", candidate)
+		}
+		seenCandidates[candidate] = struct{}{}
+	}
+	if binding.ResolutionState == basetypes.ResolutionAmbiguous && len(binding.CandidateUnitIDs) < 2 {
+		return fmt.Errorf("import binding: ambiguous state requires at least two candidate units")
+	}
+	if binding.TargetUnitID != "" && len(binding.CandidateUnitIDs) > 0 {
+		if _, exists := seenCandidates[binding.TargetUnitID]; !exists {
+			return fmt.Errorf("import binding: resolved target is missing from candidate units")
+		}
+	}
 	if !basetypes.IsImportBindingKind(binding.BindingKind) {
 		return fmt.Errorf("import binding: unsupported binding kind %q", binding.BindingKind)
 	}
@@ -106,4 +126,24 @@ type ScopedImportBindingReader interface {
 // for reverse-dependency and incremental invalidation analysis.
 type ScopedImportBindingSnapshotReader interface {
 	ListAllImportBindingsInScopeContext(context.Context, scope.CodeScope) ([]ImportBinding, error)
+}
+
+// ImportBindingPageQuery describes database-side import binding filtering and pagination.
+type ImportBindingPageQuery struct {
+	Language     string
+	ImportPath   string
+	TargetUnitID string
+	Limit        int
+	Offset       int
+}
+
+// ImportBindingPage contains one stable page and its filtered total.
+type ImportBindingPage struct {
+	Items []ImportBinding
+	Total int
+}
+
+// ScopedImportBindingPageReader reads a filtered page without loading the full scope.
+type ScopedImportBindingPageReader interface {
+	ListImportBindingsPageInScopeContext(context.Context, scope.CodeScope, ImportBindingPageQuery) (ImportBindingPage, error)
 }

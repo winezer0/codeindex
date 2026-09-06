@@ -266,6 +266,15 @@ func (r *readSessionReader) ListAllImportBindingsInScopeContext(ctx context.Cont
 	}
 	return r.store.ListAllImportBindingsInScopeContext(ctx, codeScope)
 }
+
+// ListImportBindingsPageInScopeContext reads a filtered import page from this snapshot.
+func (r *readSessionReader) ListImportBindingsPageInScopeContext(ctx context.Context, codeScope scope.CodeScope, query graph_store.ImportBindingPageQuery) (graph_store.ImportBindingPage, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.ImportBindingPage{}, err
+	}
+	return r.store.ListImportBindingsPageInScopeContext(ctx, codeScope, query)
+}
 func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
-	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ResolutionState: basetypes.ResolutionResolved}
+	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", CandidateUnitIDs: []string{"scope\x00project\x00go\x00package\x00lib"}, StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ResolutionState: basetypes.ResolutionResolved}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parser}))
 	semantic := parser
 	semantic.WorkspaceID = codeScope.WorkspaceID
@@ -31,6 +31,7 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	assert.Equal(t, parser.ExportedName, got.ExportedName)
 	assert.Equal(t, parser.UnitHint, got.UnitHint)
 	assert.Equal(t, parser.TargetUnitID, got.TargetUnitID)
+	assert.Equal(t, parser.CandidateUnitIDs, got.CandidateUnitIDs)
 	configured := semantic
 	configured.LocalName = "configured"
 	configured.ResolutionSource = basetypes.ImportBindingSourceUserConfig
@@ -124,6 +125,28 @@ func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Equal(t, 0, got[0].BindingOrdinal)
 	assert.Equal(t, 1, got[1].BindingOrdinal)
+}
+
+func TestImportBindingsPageFiltersAndPaginatesInStorage(t *testing.T) {
+	s := openConstValStore(t)
+	codeScope := testImportScope("repo", ".")
+	rows := []graph_store.ImportBinding{
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "example/service", LocalName: "a", ImportedName: "a", TargetUnitID: "unit-a", ResolutionState: basetypes.ResolutionResolved, StartLine: 1},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "b.go", ImportPath: "example/service/sub", LocalName: "b", ImportedName: "b", TargetUnitID: "unit-b", ResolutionState: basetypes.ResolutionResolved, StartLine: 2},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguagePython, FilePath: "c.py", ImportPath: "example/service", LocalName: "c", ImportedName: "c", TargetUnitID: "unit-c", ResolutionState: basetypes.ResolutionResolved, StartLine: 3},
+	}
+	for index := range rows {
+		require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, rows[index].FilePath, rows[index:index+1]))
+	}
+	page, err := s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{Language: basetypes.LanguageGo, ImportPath: "service", Limit: 1, Offset: 1})
+	require.NoError(t, err)
+	require.Equal(t, 2, page.Total)
+	require.Len(t, page.Items, 1)
+	assert.Equal(t, "b.go", page.Items[0].FilePath)
+	page, err = s.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{TargetUnitID: "unit-c", Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, 1, page.Total)
+	require.Equal(t, "c.py", page.Items[0].FilePath)
 }
 func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	s := openConstValStore(t)

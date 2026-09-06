@@ -1,4 +1,3 @@
-// Migrated declarations: callsite_index.go, candidate_meta.go, constructor_calls.go, lookup_indexes.go, method_set.go, receiver_scope.go, resolve_alias.go, resolve_from.go, resolve_name.go, resolve_receiver.go, resolve_reexports.go, resolver.go, synthetic_unresolved.go, type_relations.go.
 package calltarget
 
 import (
@@ -7,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -34,8 +34,54 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	if edge == nil {
 		return importedSymbol{}, false
 	}
-	imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]
-	return imported, ok
+	key := ctx.importBindingFileKeyForEdge(edge)
+	bindings := ctx.bindingsByLocal[key][name]
+	if binding, ok := selectImportBindingAt(bindings, edge.Line); ok {
+		imported := importedSymbolFromBinding(binding)
+		if edgeImport, exists := ctx.importAliasesByFile[key][name]; exists && edgeImport.importPath == imported.importPath && edgeImport.name == imported.name {
+			imported.targetFileID = edgeImport.targetFileID
+		}
+		return imported, true
+	}
+	imported, ok := ctx.importAliasesByFile[key][name]
+	return imported, ok && len(bindings) == 0
+}
+
+func selectImportBindingAt(bindings []graph_store.ImportBinding, line int) (graph_store.ImportBinding, bool) {
+	bestLine := -1
+	var best graph_store.ImportBinding
+	found := false
+	for _, binding := range bindings {
+		if binding.StartLine > line && line > 0 {
+			continue
+		}
+		priorityLine := binding.StartLine
+		if binding.ResolutionSource == basetypes.ImportBindingSourceUserConfig {
+			priorityLine = int(^uint(0) >> 1)
+		}
+		if priorityLine < bestLine {
+			continue
+		}
+		if found && priorityLine == bestLine && (best.ImportPath != binding.ImportPath || best.ImportedName != binding.ImportedName || best.TargetUnitID != binding.TargetUnitID) {
+			return graph_store.ImportBinding{}, false
+		}
+		best, bestLine, found = binding, priorityLine, true
+	}
+	return best, found
+}
+
+func importedSymbolFromBinding(binding graph_store.ImportBinding) importedSymbol {
+	moduleClass := binding.ModuleClass
+	if moduleClass == basetypes.ModuleUnknown {
+		moduleClass = basetypes.ModuleDependency
+		if strings.HasPrefix(binding.ImportPath, ".") || strings.HasPrefix(binding.ImportPath, "/") {
+			moduleClass = basetypes.ModuleLocalProject
+		}
+	}
+	return importedSymbol{localName: binding.LocalName, name: binding.ImportedName, importPath: binding.ImportPath,
+		declaredPackageName: binding.DeclaredPackageName, bindingKind: binding.BindingKind,
+		resolutionSource: binding.ResolutionSource, origin: binding.Origin, moduleClass: moduleClass,
+		resolutionState: binding.ResolutionState, targetUnitID: binding.TargetUnitID}
 }
 
 // sameFileCandidate returns the unique candidate in the same source file.
@@ -269,8 +315,7 @@ func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candi
 	return nil
 }
 
-// filterCandidatesByEdgeTargetKind preserves the parser's callable kind when
-// an import alias is resolved before the structured target path is considered.
+// filterCandidatesByEdgeTargetKind preserves the parser's callable kind when an import alias precedes target-path resolution.
 func filterCandidatesByEdgeTargetKind(edge *basetypes.Edge, candidates []*basetypes.Node) []*basetypes.Node {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return candidates

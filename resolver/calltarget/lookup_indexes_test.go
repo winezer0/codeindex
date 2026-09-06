@@ -171,6 +171,24 @@ func TestPersistedImportBindingsPreferUserConfiguration(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/configured", got.importPath)
 }
+
+func TestImportedSymbolForEdgeUsesNearestVisibleBinding(t *testing.T) {
+	key := importBindingFileKey{scopeID: "scope", filePath: "main.ts"}
+	ctx := &ResolverContext{bindingsByFile: make(map[importBindingFileKey][]graph_store.ImportBinding), bindingsByLocal: make(map[importBindingFileKey]map[string][]graph_store.ImportBinding), importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
+	ctx.addPersistedImportBindings([]graph_store.ImportBinding{
+		{BindingKind: basetypes.ImportBindingKindNamed, ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/first", LocalName: "shared", ImportedName: "first", StartLine: 2},
+		{BindingKind: basetypes.ImportBindingKindNamed, ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/second", LocalName: "shared", ImportedName: "second", StartLine: 8},
+	})
+	edge := &basetypes.Edge{SourceFile: "main.ts", Line: 6}
+	ctx.importAliasesByFile[key] = map[string]importedSymbol{"shared": {importPath: "wrong"}}
+	got, ok := ctx.importedSymbolForEdge(edge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/first", got.importPath)
+	edge.Line = 10
+	got, ok = ctx.importedSymbolForEdge(edge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/second", got.importPath)
+}
 func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID string) scope.CodeScope {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)

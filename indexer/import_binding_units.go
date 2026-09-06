@@ -3,6 +3,7 @@ package indexer
 import (
 	"context"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -20,6 +21,7 @@ func (idx *Indexer) persistImportBindingTargetUnits(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	unitIndex := newBindingUnitIndex(nodes)
 	scopes, err := incrementalScopes(ctx, idx)
 	if err != nil {
 		return err
@@ -31,14 +33,15 @@ func (idx *Indexer) persistImportBindingTargetUnits(ctx context.Context) error {
 		}
 		changed := make([]graph_store.ImportBinding, 0)
 		for _, binding := range bindings {
-			target, state := bindingTargetUnit(binding, nodes)
+			target, candidates, state := unitIndex.resolve(binding)
 			if target == "" && binding.TargetUnitID == "" && binding.ModuleClass != basetypes.ModuleLocalProject {
 				continue
 			}
-			if target == binding.TargetUnitID && state == binding.ResolutionState {
+			if target == binding.TargetUnitID && state == binding.ResolutionState && equalStrings(candidates, binding.CandidateUnitIDs) {
 				continue
 			}
 			binding.TargetUnitID = target
+			binding.CandidateUnitIDs = candidates
 			binding.ResolutionState = state
 			changed = append(changed, binding)
 		}
@@ -52,61 +55,110 @@ func (idx *Indexer) persistImportBindingTargetUnits(ctx context.Context) error {
 }
 
 func uniqueBindingTargetUnit(binding graph_store.ImportBinding, nodes []*basetypes.Node) string {
-	target, state := bindingTargetUnit(binding, nodes)
+	target, _, state := bindingTargetUnit(binding, nodes)
 	if state != basetypes.ResolutionResolved {
 		return ""
 	}
 	return target
 }
 
-func bindingTargetUnit(binding graph_store.ImportBinding, nodes []*basetypes.Node) (string, basetypes.ResolutionState) {
-	units := make(map[string]struct{})
+func bindingTargetUnit(binding graph_store.ImportBinding, nodes []*basetypes.Node) (string, []string, basetypes.ResolutionState) {
+	return newBindingUnitIndex(nodes).resolve(binding)
+}
+
+type bindingUnitIndex map[string]map[string]struct{}
+
+func newBindingUnitIndex(nodes []*basetypes.Node) bindingUnitIndex {
+	index := make(bindingUnitIndex)
 	for _, node := range nodes {
-		if !bindingTargetNodeMatches(binding, node) {
+		if node == nil || node.UnitID == "" {
 			continue
 		}
-		units[node.UnitID] = struct{}{}
-		if len(units) > 1 {
-			return "", basetypes.ResolutionAmbiguous
+		for _, coordinate := range nodeUnitCoordinates(node) {
+			index.add(node, coordinate, "")
+			if node.Name != "" {
+				index.add(node, coordinate, node.Name)
+			}
 		}
 	}
-	for unitID := range units {
-		return unitID, basetypes.ResolutionResolved
-	}
-	return "", basetypes.ResolutionUnresolved
+	return index
 }
 
-func bindingTargetNodeMatches(binding graph_store.ImportBinding, node *basetypes.Node) bool {
-	if node == nil || node.UnitID == "" || node.ScopeID != binding.ScopeID || node.ProjectID != binding.ProjectID || basetypes.CodeUnitLanguageFamily(node.Language) != basetypes.CodeUnitLanguageFamily(binding.Language) {
-		return false
+func (index bindingUnitIndex) add(node *basetypes.Node, coordinate, symbol string) {
+	for _, moduleID := range []string{"", codeUnitModuleID(node)} {
+		key := bindingUnitKey(node.ScopeID, node.ProjectID, node.Language, node.UnitKind, moduleID, coordinate, symbol)
+		if index[key] == nil {
+			index[key] = make(map[string]struct{})
+		}
+		index[key][node.UnitID] = struct{}{}
 	}
-	if binding.UnitHint.UnitKind != "" && node.UnitKind != binding.UnitHint.UnitKind {
-		return false
+}
+
+func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string, []string, basetypes.ResolutionState) {
+	logicalPath := bindingLogicalPath(binding)
+	if logicalPath == "" {
+		logicalPath = strings.TrimPrefix(path.Clean(binding.ImportPath), "./")
 	}
-	importPath := strings.TrimPrefix(path.Clean(binding.ImportPath), "./")
-	fileModule := strings.TrimPrefix(sourceModulePath(node.FilePath), "./")
+	symbol := ""
+	if importBindingTargetsSymbol(binding.BindingKind) && binding.ImportedName != "" && binding.ImportedName != "*" {
+		symbol = binding.ImportedName
+	}
+	key := bindingUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, logicalPath, symbol)
+	units := index[key]
+	if len(units) == 0 && strings.TrimSpace(binding.UnitHint.ModuleID) != "" {
+		key = bindingUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, "", logicalPath, symbol)
+		units = index[key]
+	}
+	candidates := make([]string, 0, len(units))
+	for unitID := range units {
+		candidates = append(candidates, unitID)
+	}
+	sort.Strings(candidates)
+	if len(candidates) == 1 {
+		return candidates[0], candidates, basetypes.ResolutionResolved
+	}
+	if len(candidates) > 1 {
+		return "", candidates, basetypes.ResolutionAmbiguous
+	}
+	return "", nil, basetypes.ResolutionUnresolved
+}
+
+func bindingUnitKey(scopeID, projectID, language, unitKind, moduleID, coordinate, symbol string) string {
+	return strings.Join([]string{scopeID, projectID, basetypes.CodeUnitLanguageFamily(language), unitKind, strings.TrimSpace(moduleID), path.Clean(coordinate), symbol}, "\x00")
+}
+
+func nodeUnitCoordinates(node *basetypes.Node) []string {
 	filePath := strings.TrimPrefix(path.Clean(node.FilePath), "./")
+	fileModule := strings.TrimPrefix(sourceModulePath(node.FilePath), "./")
 	dir := strings.TrimPrefix(path.Dir(node.FilePath), "./")
 	pkg := strings.ReplaceAll(strings.TrimSpace(node.PkgName), ".", "/")
-	logicalPath := bindingLogicalPath(binding)
-	if imported := strings.TrimSpace(binding.ImportedName); importBindingTargetsSymbol(binding.BindingKind) && imported != "" && imported != "*" && node.Name == imported {
-		if logicalPath != "" {
-			return bindingLogicalPathMatchesNode(binding, node, logicalPath, pkg, fileModule, dir)
+	seen := make(map[string]struct{})
+	coordinates := make([]string, 0, 5)
+	for _, coordinate := range []string{filePath, fileModule, dir, pkg} {
+		if coordinate == "" || coordinate == "." {
+			continue
 		}
-		return importPath == pkg+"/"+imported || strings.HasSuffix(importPath, "/"+pkg+"/"+imported)
+		if _, exists := seen[coordinate]; !exists {
+			seen[coordinate] = struct{}{}
+			coordinates = append(coordinates, coordinate)
+		}
 	}
-	if logicalPath != "" {
-		return logicalPath == filePath || bindingLogicalPathMatchesNode(binding, node, logicalPath, pkg, fileModule, dir)
+	if basetypes.CodeUnitLanguageFamily(node.Language) == basetypes.CodeUnitLanguageFamily(basetypes.LanguageJavaScript) && path.Base(fileModule) == "index" {
+		coordinates = append(coordinates, path.Dir(fileModule))
 	}
-	return importPath == filePath || importPath == fileModule || importPath == dir || strings.HasSuffix(importPath, "/"+filePath) || strings.HasSuffix(importPath, "/"+fileModule) || strings.HasSuffix(importPath, "/"+dir)
+	return coordinates
 }
 
-func bindingLogicalPathMatchesNode(binding graph_store.ImportBinding, node *basetypes.Node, logicalPath, pkg, fileModule, dir string) bool {
-	if logicalPath == pkg || logicalPath == fileModule || logicalPath == dir {
-		return true
+func equalStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
 	}
-	family := basetypes.CodeUnitLanguageFamily(binding.Language)
-	return family == basetypes.CodeUnitLanguageFamily(basetypes.LanguageJavaScript) && path.Base(fileModule) == "index" && path.Dir(fileModule) == logicalPath && node.UnitKind == basetypes.CodeUnitKindModule
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func bindingLogicalPath(binding graph_store.ImportBinding) string {

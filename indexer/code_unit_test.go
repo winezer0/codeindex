@@ -51,14 +51,17 @@ func TestBindingTargetUnitReportsAmbiguousAndUnresolved(t *testing.T) {
 	binding := graph_store.ImportBinding{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", ImportPath: "./service", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, LogicalPath: "service"}}
 	first := &basetypes.Node{Language: basetypes.LanguageJavaScript, ScopeID: "scope", ProjectID: ".", UnitID: "first", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.js"}
 	second := &basetypes.Node{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", UnitID: "second", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.ts"}
-	target, state := bindingTargetUnit(binding, []*basetypes.Node{first})
+	target, candidates, state := bindingTargetUnit(binding, []*basetypes.Node{first})
 	require.Equal(t, "first", target)
+	require.Equal(t, []string{"first"}, candidates)
 	require.Equal(t, basetypes.ResolutionResolved, state)
-	target, state = bindingTargetUnit(binding, []*basetypes.Node{first, second})
+	target, candidates, state = bindingTargetUnit(binding, []*basetypes.Node{first, second})
 	require.Empty(t, target)
+	require.Equal(t, []string{"first", "second"}, candidates)
 	require.Equal(t, basetypes.ResolutionAmbiguous, state)
-	target, state = bindingTargetUnit(binding, nil)
+	target, candidates, state = bindingTargetUnit(binding, nil)
 	require.Empty(t, target)
+	require.Empty(t, candidates)
 	require.Equal(t, basetypes.ResolutionUnresolved, state)
 }
 

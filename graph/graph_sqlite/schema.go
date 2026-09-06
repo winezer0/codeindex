@@ -189,6 +189,7 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     unit_hint_logical_path TEXT NOT NULL DEFAULT '',
     unit_hint_display_name TEXT NOT NULL DEFAULT '',
     target_unit_id        TEXT NOT NULL DEFAULT '',
+    candidate_unit_ids    TEXT NOT NULL DEFAULT '[]',
     start_line            INTEGER NOT NULL DEFAULT 0,
     start_col             INTEGER NOT NULL DEFAULT 0,
     binding_ordinal       INTEGER NOT NULL DEFAULT 0,
