@@ -76,6 +76,9 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("graph enrichment: %w", err)
 	}
+	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
+		return fmt.Errorf("persist import binding target units: %w", err)
+	}
 	return nil
 }
 
@@ -210,6 +213,9 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 		return fmt.Errorf("persist Go import bindings: %w", err)
 	} else {
 		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
+	}
+	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
+		return fmt.Errorf("persist import binding target units: %w", err)
 	}
 	return nil
 }

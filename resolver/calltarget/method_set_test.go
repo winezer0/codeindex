@@ -208,8 +208,15 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, targetFile, remoteClient, remoteMethod}, []*basetypes.Edge{imports, compose, call}))
-	mustResolveAll(t, New(store))
-	require.NotNil(t, findEdge(store, caller.ID, remoteMethod.ID, basetypes.EdgeCalls))
+	persistResolverTestImport(t, store, resolverTestImport{
+		filePath: "src/main.go", language: basetypes.LanguageGo,
+		importPath: "pkg/client", localName: "client",
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject,
+	})
+	resolver := New(store)
+	resolverContext := mustBuildResolverContext(t, ctx, store)
+	require.True(t, mustResolveEdge(t, resolver, resolverContext, call))
+	require.Equal(t, remoteMethod.ID, call.To)
 }
 func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
 	ctx := context.Background()

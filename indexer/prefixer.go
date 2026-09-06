@@ -148,6 +148,7 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID stri
 	node.WorkspaceID = repo.WorkspaceID
 	node.ProjectID = projectID
 	node.ScopeID = scopeID
+	applyCodeUnitIdentity(node)
 	removeNodeScopeMeta(&node.Meta)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {

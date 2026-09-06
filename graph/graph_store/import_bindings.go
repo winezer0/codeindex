@@ -19,10 +19,14 @@ type ImportBinding struct {
 	ProjectID           string
 	FilePath            string
 	Language            string
+	RawImportPath       string
 	ImportPath          string
 	LocalName           string
 	ImportedName        string
+	ExportedName        string
 	DeclaredPackageName string
+	UnitHint            basetypes.CodeUnitHint
+	TargetUnitID        string
 	StartLine           int
 	StartCol            int
 	BindingOrdinal      int
@@ -42,18 +46,40 @@ func ValidateImportBinding(binding ImportBinding) error {
 		{"scope ID", binding.ScopeID},
 		{"project ID", binding.ProjectID},
 		{"file path", binding.FilePath},
-		{"import path", binding.ImportPath},
-		{"local name", binding.LocalName},
+		{"language", binding.Language},
 	}
 	for _, field := range fields {
 		if strings.TrimSpace(field.value) == "" {
 			return fmt.Errorf("import binding: %s is required", field.name)
 		}
 	}
+	if binding.BindingKind != basetypes.ImportBindingKindDynamic && strings.TrimSpace(binding.ImportPath) == "" {
+		return fmt.Errorf("import binding: import path is required for %s", binding.BindingKind)
+	}
+	if binding.BindingKind == basetypes.ImportBindingKindDynamic && strings.TrimSpace(binding.ImportPath) == "" && strings.TrimSpace(binding.RawImportPath) == "" {
+		return fmt.Errorf("import binding: dynamic import requires raw import path")
+	}
+	if importBindingRequiresLocalName(binding.BindingKind) && strings.TrimSpace(binding.LocalName) == "" {
+		return fmt.Errorf("import binding: local name is required for %s", binding.BindingKind)
+	}
+	if binding.TargetUnitID != "" && (binding.ResolutionState == basetypes.ResolutionAmbiguous || binding.ResolutionState == basetypes.ResolutionUnresolved) {
+		return fmt.Errorf("import binding: unresolved or ambiguous binding cannot have target unit ID")
+	}
 	if !basetypes.IsImportBindingKind(binding.BindingKind) {
 		return fmt.Errorf("import binding: unsupported binding kind %q", binding.BindingKind)
 	}
 	return nil
+}
+
+func importBindingRequiresLocalName(kind string) bool {
+	switch kind {
+	case basetypes.ImportBindingKindPackage, basetypes.ImportBindingKindDefault,
+		basetypes.ImportBindingKindNamed, basetypes.ImportBindingKindNamespace,
+		basetypes.ImportBindingKindStaticMember:
+		return true
+	default:
+		return false
+	}
 }
 
 // ScopedImportBindingWriter persists bindings using the complete code scope.

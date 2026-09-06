@@ -164,34 +164,68 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 	if edge != nil && edge.Kind == basetypes.EdgeCalls && hasReceiverHint(edge) && !receiverTypeIsInterface(ctx, edge) {
 		return false
 	}
-	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
 	caller := request.Caller
+	if caller == nil {
+		caller = r.callerNode(ctx, edge)
+	}
+	if caller != nil {
+		bindingKey := importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}
+		var importedUnitCandidates []*basetypes.Node
+		var importedPathCandidates []*basetypes.Node
+		for _, binding := range ctx.bindingsByFile[bindingKey] {
+			if importBindingRequiresExplicitName(binding) {
+				continue
+			}
+			if binding.TargetUnitID != "" {
+				importedUnitCandidates = append(importedUnitCandidates, ctx.nodesByUnitAndName[binding.TargetUnitID+"\x00"+target]...)
+			}
+			if candidate := uniqueImportPathCandidate(ctx.nodesByName[target], binding.ImportPath); candidate != nil {
+				importedPathCandidates = append(importedPathCandidates, candidate)
+			}
+		}
+		importedUnitCandidates = filterCallCandidates(ctx, edge, importedUnitCandidates, languageHint(edge, caller))
+		importedUnitCandidates = filterCandidatesByEdgeTargetKind(edge, importedUnitCandidates)
+		if candidate := uniqueCallableCandidate(importedUnitCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
+			return resolveAliasCandidate(ctx, edge, candidate)
+		}
+		if candidate := uniqueCallableCandidate(importedPathCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
+			return resolveAliasCandidate(ctx, edge, candidate)
+		}
+	}
+	if caller != nil && caller.UnitID != "" {
+		unitCandidates := append([]*basetypes.Node(nil), ctx.nodesByUnitAndName[caller.UnitID+"\x00"+target]...)
+		unitCandidates = filterCallCandidates(ctx, edge, unitCandidates, languageHint(edge, caller))
+		unitCandidates = filterCandidatesByEdgeTargetKind(edge, unitCandidates)
+		if candidate := uniqueCallableCandidate(unitCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
+			return resolveAliasCandidate(ctx, edge, candidate)
+		}
+		if len(unitCandidates) > 1 {
+			return annotateCandidateEvidence(edge, unitCandidates, "code_unit", "resolve_by_name_code_unit_ambiguous", caller.UnitID, target)
+		}
+	}
+	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
 	candidates = filterCallCandidates(ctx, edge, candidates, languageHint(edge, caller))
 	if len(candidates) == 0 {
 		return false
 	}
-	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
-	callerRepo := request.Scope.PackageName
-	if candidate := firstCallable(candidates, func(node *basetypes.Node) bool {
-		return callerRepo != "" && pkgName(node) == callerRepo
-	}); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", "resolve_by_name_repository", "", target)
+	changed := annotateCandidateEvidence(edge, candidates, "name", "resolve_by_name_requires_code_unit", "", target)
+	if edge != nil && edge.Kind == basetypes.EdgeCalls {
+		return changed
 	}
-	callerFile := canonicalGraphPath(callerFilePath(caller, edge))
-	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFile]); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", "resolve_by_name_reachable_path", "", target)
-	}
-	if candidate, scoped := r.workspaceCandidate(request, candidates, true); scoped {
-		if candidate == nil {
-			return false
-		}
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_by_name_workspace", "", target)
-	}
-	candidate := firstCallable(candidates, func(*basetypes.Node) bool { return true })
-	if candidate == nil {
+	return false
+}
+
+func importBindingRequiresExplicitName(binding graph_store.ImportBinding) bool {
+	if binding.LocalName == "" {
 		return false
 	}
-	return annotateCandidateEvidence(edge, candidates, "name", "resolve_by_name_fallback", "", target)
+	switch binding.BindingKind {
+	case basetypes.ImportBindingKindInclude, basetypes.ImportBindingKindWildcard,
+		basetypes.ImportBindingKindSideEffect:
+		return false
+	default:
+		return true
+	}
 }
 
 // receiverCandidateScopeMatches checks exact package or scope evidence.
@@ -298,11 +332,24 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 
 // addPersistedImportBindings records structured bindings materialized by the indexer.
 func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.ImportBinding) {
+	if ctx.bindingsByFile == nil {
+		ctx.bindingsByFile = make(map[importBindingFileKey][]graph_store.ImportBinding)
+	}
+	if ctx.bindingsByLocal == nil {
+		ctx.bindingsByLocal = make(map[importBindingFileKey]map[string][]graph_store.ImportBinding)
+	}
 	for _, binding := range bindings {
+		key := importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}
+		ctx.bindingsByFile[key] = append(ctx.bindingsByFile[key], binding)
+		if binding.LocalName != "" {
+			if ctx.bindingsByLocal[key] == nil {
+				ctx.bindingsByLocal[key] = make(map[string][]graph_store.ImportBinding)
+			}
+			ctx.bindingsByLocal[key][binding.LocalName] = append(ctx.bindingsByLocal[key][binding.LocalName], binding)
+		}
 		if binding.LocalName == "" || binding.ImportPath == "" {
 			continue
 		}
-		key := importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}
 		aliases := ctx.importAliasesByFile[key]
 		if aliases == nil {
 			aliases = make(map[string]importedSymbol)
@@ -323,6 +370,7 @@ func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.Im
 			declaredPackageName: binding.DeclaredPackageName, bindingKind: binding.BindingKind,
 			resolutionSource: binding.ResolutionSource, origin: binding.Origin,
 			moduleClass: moduleClass, resolutionState: binding.ResolutionState,
+			targetUnitID: binding.TargetUnitID,
 		}
 	}
 }

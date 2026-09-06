@@ -206,6 +206,21 @@ func (ctx *ResolverContext) importBindingFileKeyForEdge(edge *basetypes.Edge) im
 			key.filePath = canonicalGraphPath(node.FilePath)
 		}
 	}
+	if key.scopeID == "" && key.filePath != "" {
+		var matched importBindingFileKey
+		for candidate := range ctx.importAliasesByFile {
+			if candidate.filePath != key.filePath {
+				continue
+			}
+			if matched.scopeID != "" && matched.scopeID != candidate.scopeID {
+				return key
+			}
+			matched = candidate
+		}
+		if matched.scopeID != "" {
+			return matched
+		}
+	}
 	return key
 }
 func uniqueMethodSetTypeNode(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {

@@ -99,25 +99,30 @@ func slicesEqual(left, right []string) bool {
 // TestBuildReachabilityIndexRecordsImportedSymbolAlias verifies that imported symbol aliases can restore original names.
 func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "main-file", Kind: basetypes.KindFile, FilePath: "main.ts"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
-	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+	importEdge := &basetypes.Edge{
+		From: "main-file",
 		Kind: basetypes.EdgeImports, SourceFile: "main.ts", Alias: "runService", To: "service-file",
 		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal,
 		Meta: map[string]any{
 			basetypes.MetaImportedName: "execute",
 			basetypes.MetaImportPath:   "external-sdk",
 		},
+	}
+	store.AddEdgeContext(context.Background(), importEdge)
+	persistResolverTestImport(t, store, resolverTestImport{
+		filePath: "main.ts", language: basetypes.LanguageTypeScript,
+		importPath: "external-sdk", localName: "runService", importedName: "execute",
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleDependency,
 	})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
-	got, ok := ctx.importedSymbol("main.ts", "runService")
+	got, ok := ctx.importedSymbolForEdge(importEdge, "runService")
 	assert.True(t, ok)
-	assert.Equal(t, importedSymbol{
-		localName: "runService", name: "execute", importPath: "external-sdk",
-		declaredPackageName: basetypes.ToNodeFromID("service-file").PkgName,
-		targetFileID:        "service-file", origin: basetypes.OriginASTResolved,
-		moduleClass:     basetypes.ModuleDependency,
-		resolutionState: basetypes.ResolutionExternal,
-	}, got)
+	assert.Equal(t, "runService", got.localName)
+	assert.Equal(t, "execute", got.name)
+	assert.Equal(t, "external-sdk", got.importPath)
+	assert.Equal(t, "service-file", got.targetFileID)
 	_, ok = ctx.importedSymbol("main.ts", "other")
 	assert.False(t, ok)
 }
@@ -134,8 +139,8 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 		fileB,
 	}, nil)
 	bindings := []graph_store.ImportBinding{
-		{BindingKind: basetypes.ImportBindingKindNamed, WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
-		{BindingKind: basetypes.ImportBindingKindNamed, WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared"},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared"},
 	}
 	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.ts", bindings[:1]); err != nil {
 		t.Fatal(err)
@@ -157,7 +162,7 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 // TestPersistedImportBindingsPreferUserConfiguration verifies first-write selection follows storage priority.
 func TestPersistedImportBindingsPreferUserConfiguration(t *testing.T) {
 	ctx := &ResolverContext{importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
-	user := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/configured", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceUserConfig}
+	user := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/configured", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceUserConfig}
 	parser := user
 	parser.ImportPath = "pkg/parser"
 	parser.ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
@@ -190,6 +195,11 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 		NodeKind: basetypes.KindType, Name: "Widget", Language: basetypes.LanguageTypeScript,
 	}, Kind: basetypes.EdgeInstantiates, Line: 3})
 	store.AddEdgeContext(context.Background(), call)
+	persistResolverTestImport(t, store, resolverTestImport{
+		filePath: `src\main.ts`, language: basetypes.LanguageTypeScript,
+		importPath: "pkg", localName: "Widget", importedName: "Widget",
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject,
+	})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	if !mustResolveEdge(t, New(store), ctx, call) {
 		t.Fatal("expected mixed-separator constructor import to resolve")

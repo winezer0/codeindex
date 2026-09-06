@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -194,6 +195,7 @@ func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *base
 func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, FilePath: filePath, PkgName: pkg,
+		UnitID: "test\x00" + pkg, UnitKind: basetypes.CodeUnitKindPackage,
 	}
 }
 
@@ -218,6 +220,28 @@ func unresolvedTestID(name string) string {
 }
 func newTestStore() *graph_memory.Graph {
 	return graph_memory.New()
+}
+
+type resolverTestImport struct {
+	filePath     string
+	language     string
+	importPath   string
+	localName    string
+	importedName string
+	bindingKind  string
+	moduleClass  basetypes.ModuleClass
+}
+
+func persistResolverTestImport(t *testing.T, store *graph_memory.Graph, input resolverTestImport) {
+	t.Helper()
+	codeScope := testResolverImportScope(t, "workspace", "repo", ".")
+	binding := graph_store.ImportBinding{
+		WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
+		FilePath: input.filePath, Language: input.language, ImportPath: input.importPath,
+		LocalName: input.localName, ImportedName: input.importedName, BindingKind: input.bindingKind,
+		ModuleClass: input.moduleClass, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
+	}
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, input.filePath, []graph_store.ImportBinding{binding}))
 }
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
@@ -253,11 +277,8 @@ func TestResolveByName_SamePackage(t *testing.T) {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
 	resolved := findCallEdge(store, "fn_caller")
-	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
-		t.Fatal("same-package name match must remain an unresolved candidate")
-	}
-	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
-		t.Fatal("same-package candidate evidence missing")
+	if resolved == nil || resolved.To != "fn_a" {
+		t.Fatalf("same-package target = %v, want fn_a", resolved)
 	}
 }
 func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
@@ -297,11 +318,11 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
 	resolved := findCallEdge(store, "fn_caller")
-	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
-		t.Fatal("name-only match must remain unresolved")
+	if resolved == nil || resolved.To != "fn_target" {
+		t.Fatalf("exact target = %v, want fn_target", resolved)
 	}
-	if resolved.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonAmbiguousFallback {
-		t.Fatalf("candidate edge lost resolver reason: %v", resolved.Meta)
+	if resolved.Meta[basetypes.MetaResolverReason] != "import_alias" {
+		t.Fatalf("resolved edge reason = %v", resolved.Meta)
 	}
 }
 
@@ -458,11 +479,8 @@ func TestLayeredConfidence(t *testing.T) {
 	r := New(store)
 	mustResolveAll(t, r)
 	resolved := findCallEdge(store, "fn_caller")
-	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
-		t.Fatal("same-package match must remain unresolved")
-	}
-	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
-		t.Fatal("same-package candidate evidence missing")
+	if resolved == nil || resolved.To != "fn_same" {
+		t.Fatalf("same-package target = %v, want fn_same", resolved)
 	}
 }
 func TestResolveContext_IndexBuilt(t *testing.T) {

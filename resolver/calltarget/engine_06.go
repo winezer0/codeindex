@@ -140,8 +140,21 @@ func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
 		return
 	}
 	key := ctx.importBindingFileKeyForEdge(edge)
+	targetNode := ctx.nodeByID[edge.To]
+	if targetNode != nil && targetNode.UnitID != "" {
+		bindings := ctx.bindingsByFile[key]
+		for i := range bindings {
+			if canonicalGraphPath(bindings[i].ImportPath) == canonicalGraphPath(importPath) {
+				bindings[i].TargetUnitID = targetNode.UnitID
+			}
+		}
+		ctx.bindingsByFile[key] = bindings
+	}
 	if binding, ok := ctx.importAliasesByFile[key][alias]; ok {
 		binding.targetFileID = edge.To
+		if targetNode != nil {
+			binding.targetUnitID = targetNode.UnitID
+		}
 		ctx.importAliasesByFile[key][alias] = binding
 	}
 }
@@ -261,6 +274,10 @@ type ResolverContext struct {
 	depModuleIndex       map[string][]depModuleEntry
 	reachableDirsByFile  map[string]map[string]struct{}
 	importAliasesByFile  map[importBindingFileKey]map[string]importedSymbol
+	bindingsByFile       map[importBindingFileKey][]graph_store.ImportBinding
+	bindingsByLocal      map[importBindingFileKey]map[string][]graph_store.ImportBinding
+	nodesByUnitAndName   map[string][]*basetypes.Node
+	filesByUnit          map[string][]*basetypes.Node
 	reexportsByFile      map[string][]*basetypes.Edge
 	persistedImportFiles map[importBindingFileKey]struct{}
 	workspaceRepos       map[string]map[string]struct{}

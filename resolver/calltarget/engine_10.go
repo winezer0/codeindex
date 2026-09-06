@@ -34,18 +34,8 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	if edge == nil {
 		return importedSymbol{}, false
 	}
-	if imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]; ok {
-		if fallback, found := ctx.importedSymbolFromImportEdges(edge, name); found {
-			if imported.targetFileID == "" {
-				imported.targetFileID = fallback.targetFileID
-			}
-			if imported.importPath == "" {
-				imported.importPath = fallback.importPath
-			}
-		}
-		return imported, true
-	}
-	return ctx.importedSymbolFromImportEdges(edge, name)
+	imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]
+	return imported, ok
 }
 
 // sameFileCandidate returns the unique candidate in the same source file.

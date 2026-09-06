@@ -58,7 +58,7 @@ func Use(w Wrapper) {
 	}
 	require.True(t, resolved, "parser -> SQLite -> resolver should resolve the promoted method")
 }
-func TestGoParserSQLiteResolverPromotesCrossPackageEmbeddedMethod(t *testing.T) {
+func TestGoParserSQLiteResolverRequiresImportBindingsForCrossPackageEmbedding(t *testing.T) {
 	ctx := context.Background()
 	clientSource := []byte(`package client
 type Client struct{}
@@ -92,32 +92,7 @@ func Use(w Wrapper) {
 	clientID := findTypeID(clientResult.Nodes, "Client")
 	require.NotEmpty(t, wrapperID)
 	require.NotEmpty(t, clientID)
-	require.Contains(t, resolverContext.methodSetParents[wrapperID], methodSetRelation{targetID: clientID})
-	_, err = New(store).ResolveAllResult(ctx)
-	require.NoError(t, err)
-	var promotedTarget string
-	for _, node := range clientResult.Nodes {
-		if node != nil && node.Kind == basetypes.KindMethod && node.Name == "Ping" && node.TypeName == "Client" {
-			promotedTarget = node.ID
-			break
-		}
-	}
-	require.NotEmpty(t, promotedTarget)
-	edges, err := store.GetOutEdgesContext(ctx, findFunctionID(appResult.Nodes, "Use"))
-	require.NoError(t, err)
-	var resolved bool
-	for _, edge := range edges {
-		if edge != nil && edge.Kind == basetypes.EdgeCalls && edge.To == promotedTarget {
-			resolved = true
-			break
-		}
-	}
-	if !resolved {
-		for _, edge := range edges {
-			t.Logf("edge: %+v", edge)
-		}
-	}
-	require.True(t, resolved, "cross-package parser -> SQLite -> resolver should resolve the promoted method")
+	require.NotContains(t, resolverContext.methodSetParents[wrapperID], methodSetRelation{targetID: clientID})
 }
 func findFunctionID(nodes []*basetypes.Node, name string) string {
 	for _, node := range nodes {

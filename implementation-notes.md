@@ -2596,3 +2596,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The root `graphquery.QueryEngine` is an interface aggregate only. It exposes `Traverse`, `CallPath`, and `Seed` components and retains no compatibility forwarding methods.
 - `graphquery/compose` performs standard production wiring without introducing an import cycle into the root contract package.
 - `traverse.FilterAllEdgesContext` is the sole high-level full-edge filtering entry; `graph_store.ReadAllEdgesStrict` remains the sole low-level persisted-edge read. The old ambiguous `AllEdgesContext` name was removed without a compatibility wrapper.
+- SQLite schema version 3 persists node `UnitID/UnitKind` and complete import-binding fields (`raw_import_path`, `exported_name`, `target_unit_id`). Existing databases are rejected and must be rebuilt; no migration or compatibility path exists.
+- Import-binding persistence stores all four `CodeUnitHint` components as dedicated columns so parser hints survive memory/SQLite/API round trips.
+- Resolver contexts preload one import-binding snapshot per project scope and never query bindings at individual call sites. Same-unit name resolution uses `UnitID`; package-name, repository-name, directory, and global-name deterministic fallbacks no longer confirm a target.

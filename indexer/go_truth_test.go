@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -190,13 +191,25 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 		callsite = append(callsite, edge)
 	}
 	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_testutil.OutEdges(t, context.Background(), graph, from.ID)))
-	require.Equal(t, to.ID, callsite[0].To, "call=%#v imports=%v", callsite[0], truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath))
+	bindings := truthImportBindingSummaries(t, graph, from)
+	require.Equal(t, to.ID, callsite[0].To, "call=%#v imports=%v bindings=%v caller_unit=%q", callsite[0], truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath), bindings, from.UnitID)
 	require.Equal(t, expected.origin, callsite[0].Origin)
 	require.False(t, basetypes.IsExternalEdge(callsite[0]))
 	for _, forbidden := range expected.forbidden {
 		wrong := requireTruthNode(t, graph, forbidden)
 		requireNoTruthTarget(t, graph, from.ID, wrong.ID, expected.kind, expected.line)
 	}
+}
+
+func truthImportBindingSummaries(t *testing.T, graph graph_store.Store, from *basetypes.Node) []graph_store.ImportBinding {
+	t.Helper()
+	reader, ok := graph.(graph_store.ScopedImportBindingReader)
+	if !ok || from == nil || from.ScopeID == "" {
+		return nil
+	}
+	bindings, err := reader.ListImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: from.WorkspaceID, RepoPrefix: from.RepoPrefix, ProjectID: from.ProjectID, ScopeID: from.ScopeID}, from.FilePath)
+	require.NoError(t, err)
+	return bindings
 }
 
 // truthImportSummaries generates import binding diagnostic information for the calling file.

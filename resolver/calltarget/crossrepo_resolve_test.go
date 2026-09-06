@@ -44,7 +44,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	})
 	count := mustResolveAll(t, r)
 	if count < 1 {
-		t.Fatalf("expected at least 1 resolution, got %d", count)
+		t.Fatalf("expected unresolved candidate materialization, got %d", count)
 	}
 	resolved := findUnresolvedEdgeInGraph(g, "repo_b/pkg.Caller")
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {

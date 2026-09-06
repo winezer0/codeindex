@@ -418,7 +418,7 @@ func (s *Store) prepare() error {
 	}
 	const nodeCols = lookupNodeCols
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -508,7 +508,7 @@ func scanNode(scanner interface {
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
 		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.BoundaryKind,
-		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
+		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob,
 	)
 	if err != nil {
@@ -628,7 +628,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
 		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.BoundaryKind,
-		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
+		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
 		sig, vis, doc, metaBlob,
 	)
 	return err

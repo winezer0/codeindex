@@ -143,6 +143,44 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 	if err != nil {
 		return err
 	}
+	loadedBindingScopes := make(map[string]struct{})
+	if snapshotReader, ok := g.(graph_store.ScopedImportBindingSnapshotReader); ok {
+		if registry, supportsScopes := g.(graph_store.ScopeRegistry); supportsScopes {
+			scopes, scopeErr := registry.ListScopesContext(ctx.context, scope.ScopeFilter{})
+			if scopeErr != nil {
+				return scopeErr
+			}
+			for _, codeScope := range scopes {
+				bindings, loadErr := snapshotReader.ListAllImportBindingsInScopeContext(ctx.context, codeScope)
+				if loadErr != nil {
+					return loadErr
+				}
+				loadedBindingScopes[codeScope.ScopeID] = struct{}{}
+				ctx.addPersistedImportBindings(bindings)
+				for _, binding := range bindings {
+					ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
+				}
+			}
+		}
+		for _, node := range ctx.nodeByID {
+			if node == nil || node.ScopeID == "" {
+				continue
+			}
+			if _, loaded := loadedBindingScopes[node.ScopeID]; loaded {
+				continue
+			}
+			codeScope := scope.CodeScope{WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, ScopeID: node.ScopeID}
+			bindings, loadErr := snapshotReader.ListAllImportBindingsInScopeContext(ctx.context, codeScope)
+			if loadErr != nil {
+				return loadErr
+			}
+			loadedBindingScopes[node.ScopeID] = struct{}{}
+			ctx.addPersistedImportBindings(bindings)
+			for _, binding := range bindings {
+				ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
+			}
+		}
+	}
 	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
@@ -154,7 +192,17 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 		if !ok {
 			continue
 		}
-		bindings, err := reader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: n.WorkspaceID, RepoPrefix: n.RepoPrefix, ProjectID: n.ProjectID, ScopeID: n.ScopeID}, n.FilePath)
+		codeScope := scope.CodeScope{WorkspaceID: n.WorkspaceID, RepoPrefix: n.RepoPrefix, ProjectID: n.ProjectID, ScopeID: n.ScopeID}
+		var bindings []graph_store.ImportBinding
+		if snapshotReader, supportsSnapshot := g.(graph_store.ScopedImportBindingSnapshotReader); supportsSnapshot {
+			if _, loaded := loadedBindingScopes[n.ScopeID]; loaded {
+				continue
+			}
+			loadedBindingScopes[n.ScopeID] = struct{}{}
+			bindings, err = snapshotReader.ListAllImportBindingsInScopeContext(ctx.context, codeScope)
+		} else {
+			bindings, err = reader.ListImportBindingsInScopeContext(ctx.context, codeScope, n.FilePath)
+		}
 		if err != nil {
 			return err
 		}

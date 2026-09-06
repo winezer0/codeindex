@@ -31,6 +31,7 @@ type importedSymbol struct {
 	importPath          string
 	declaredPackageName string
 	targetFileID        string
+	targetUnitID        string
 	bindingKind         string
 	resolutionSource    string
 	origin              string

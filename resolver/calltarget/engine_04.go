@@ -5,9 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,50 +15,10 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 		return
 	}
 	key := ctx.importBindingFileKeyForEdge(edge)
-	if _, persisted := ctx.persistedImportFiles[key]; persisted {
-		ctx.attachPersistedImportTarget(edge)
-	}
-	if edge.Meta == nil && edge.Alias == "" {
+	if _, persisted := ctx.persistedImportFiles[key]; !persisted {
 		return
 	}
-	var importPath string
-	if edge.Meta != nil {
-		importPath, _ = edge.Meta[basetypes.MetaImportPath].(string)
-		if importPath == "" {
-			importPath, _ = edge.Meta[basetypes.MetaPath].(string)
-		}
-	}
-	if importPath == "" {
-		importPath = basetypes.ToNodeFromID(edge.To).PkgName
-	}
-	alias := edge.Alias
-	if alias == "" {
-		// Go's default package alias is the final import-path component. Keep
-		// this binding so a local package named like a standard package (for
-		// example ./handler/unsafe) is not classified by alias alone.
-		alias = lastPathComp(canonicalGraphPath(importPath))
-	}
-	if alias == "" {
-		return
-	}
-	var importedName string
-	if edge.Meta != nil {
-		importedName, _ = edge.Meta[basetypes.MetaImportedName].(string)
-	}
-	if importedName == "" {
-		importedName = alias
-	}
-	aliases := ctx.importAliasesByFile[key]
-	if aliases == nil {
-		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[key] = aliases
-	}
-	aliases[alias] = importedSymbol{
-		localName: alias, name: importedName, importPath: importPath,
-		declaredPackageName: basetypes.ToNodeFromID(edge.To).PkgName,
-		targetFileID:        edge.To, origin: edge.Origin,
-		moduleClass: edge.TargetModuleClass, resolutionState: edge.ResolutionState,
-	}
+	ctx.attachPersistedImportTarget(edge)
 }
 func exactReExportTargetFile(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
 	if ctx == nil || edge == nil {
@@ -129,24 +87,14 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 			return nil
 		}
 	}
-	scopedReader, ok := r.graph.(graph_store.ScopedImportBindingReader)
-	if !ok {
-		return nil
-	}
-	caller, err := graph_store.ReadNodeStrict(ctx.context, r.graph, edge.From)
-	if err != nil {
-		return err
-	}
+	caller := r.callerNode(ctx, edge)
 	if caller == nil || caller.FilePath == "" {
 		return nil
 	}
 	if caller.ScopeID == "" {
 		return nil
 	}
-	bindings, err := scopedReader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: caller.WorkspaceID, RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID}, caller.FilePath)
-	if err != nil {
-		return err
-	}
+	bindings := ctx.bindingsByFile[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}]
 	for _, binding := range bindings {
 		if containsString(aliases, binding.LocalName) && binding.ImportPath != "" {
 			target.PkgName = binding.ImportPath
@@ -249,6 +197,20 @@ func (ctx *ResolverContext) promotedMethodDepth(edge *basetypes.Edge, receiverTy
 // resolveImportedSymbol resolves an alias symbol by the import edge's exact target file or structured import path.
 func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
 	targetFile := ctx.nodeByID[imported.targetFileID]
+	if imported.targetUnitID != "" {
+		unitCandidates := ctx.nodesByUnitAndName[imported.targetUnitID+"\x00"+imported.name]
+		if isTypeReferenceEdge(edge.Kind) {
+			if candidate := uniqueTypeCandidate(unitCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
+				return resolveAliasCandidate(ctx, edge, candidate)
+			}
+		} else {
+			candidates := filterCallCandidates(ctx, edge, unitCandidates, languageHint(edge, r.callerNode(ctx, edge)))
+			candidates = filterCandidatesByEdgeTargetKind(edge, candidates)
+			if candidate := uniqueCallableCandidate(candidates, func(*basetypes.Node) bool { return true }); candidate != nil {
+				return resolveAliasCandidate(ctx, edge, candidate)
+			}
+		}
+	}
 	if isTypeReferenceEdge(edge.Kind) {
 		candidates := typeCandidates(ctx.nodesByName[imported.name])
 		if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
@@ -289,44 +251,6 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	return false
 }
 
-// importedSymbolFromImportEdges recovers exact alias metadata when a backend has not persisted its binding side table.
-func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, alias string) (importedSymbol, bool) {
-	if ctx == nil || edge == nil || alias == "" {
-		return importedSymbol{}, false
-	}
-	wantKey := ctx.importBindingFileKeyForEdge(edge)
-	for _, candidate := range ctx.edges {
-		if candidate == nil || candidate.Kind != basetypes.EdgeImports ||
-			canonicalGraphPath(candidate.SourceFile) != wantKey.filePath ||
-			ctx.importBindingFileKeyForEdge(candidate).scopeID != wantKey.scopeID {
-			continue
-		}
-		importPath := ""
-		if candidate.Meta != nil {
-			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
-			if importPath == "" {
-				importPath, _ = candidate.Meta[basetypes.MetaPath].(string)
-			}
-		}
-		if importPath == "" {
-			importPath = basetypes.ToNodeFromID(candidate.To).PkgName
-		}
-		candidateAlias := candidate.Alias
-		if candidateAlias == "" {
-			candidateAlias = lastPathComp(canonicalGraphPath(importPath))
-		}
-		if candidateAlias != alias || importPath == "" {
-			continue
-		}
-		return importedSymbol{
-			localName: candidateAlias, name: importName(candidate, candidateAlias),
-			importPath: importPath, declaredPackageName: basetypes.ToNodeFromID(candidate.To).PkgName,
-			targetFileID: candidate.To, origin: candidate.Origin,
-			moduleClass: candidate.TargetModuleClass, resolutionState: candidate.ResolutionState,
-		}, true
-	}
-	return importedSymbol{}, false
-}
 func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
 		return false

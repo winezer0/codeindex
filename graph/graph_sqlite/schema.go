@@ -63,6 +63,8 @@ CREATE TABLE IF NOT EXISTS nodes (
     boundary_kind      INTEGER NOT NULL DEFAULT 0,
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
+    unit_id       TEXT NOT NULL DEFAULT '',
+    unit_kind     TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',
     project_id    TEXT NOT NULL DEFAULT '.',
     scope_id      TEXT NOT NULL DEFAULT '',
@@ -78,6 +80,7 @@ CREATE TABLE IF NOT EXISTS nodes (
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
+CREATE INDEX IF NOT EXISTS nodes_by_unit_name ON nodes(scope_id, project_id, language, unit_id, name) WHERE unit_id <> '';
 CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix <> '';
 
 CREATE TABLE IF NOT EXISTS code_scopes (
@@ -175,10 +178,17 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     project_id            TEXT NOT NULL,
     file_path             TEXT NOT NULL,
     language              TEXT NOT NULL,
+    raw_import_path       TEXT NOT NULL DEFAULT '',
     import_path           TEXT NOT NULL,
     local_name            TEXT NOT NULL DEFAULT '',
     imported_name         TEXT NOT NULL DEFAULT '',
+    exported_name         TEXT NOT NULL DEFAULT '',
     declared_package_name TEXT NOT NULL DEFAULT '',
+    unit_hint_kind        TEXT NOT NULL DEFAULT '',
+    unit_hint_module_id   TEXT NOT NULL DEFAULT '',
+    unit_hint_logical_path TEXT NOT NULL DEFAULT '',
+    unit_hint_display_name TEXT NOT NULL DEFAULT '',
+    target_unit_id        TEXT NOT NULL DEFAULT '',
     start_line            INTEGER NOT NULL DEFAULT 0,
     start_col             INTEGER NOT NULL DEFAULT 0,
     binding_ordinal       INTEGER NOT NULL DEFAULT 0,
@@ -192,6 +202,7 @@ CREATE TABLE IF NOT EXISTS import_bindings (
 CREATE INDEX IF NOT EXISTS import_bindings_by_scope ON import_bindings(scope_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_local ON import_bindings(scope_id, project_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, project_id, import_path);
+CREATE INDEX IF NOT EXISTS import_bindings_by_target_unit ON import_bindings(scope_id, project_id, target_unit_id) WHERE target_unit_id <> '';
 CREATE INDEX IF NOT EXISTS import_bindings_by_file ON import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal);
 
 -- ref_facts is the resolved-reference sidecar: one row per reference edge

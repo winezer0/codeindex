@@ -298,6 +298,10 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		depModuleIndex:       make(map[string][]depModuleEntry),
 		reachableDirsByFile:  make(map[string]map[string]struct{}),
 		importAliasesByFile:  make(map[importBindingFileKey]map[string]importedSymbol),
+		bindingsByFile:       make(map[importBindingFileKey][]graph_store.ImportBinding),
+		bindingsByLocal:      make(map[importBindingFileKey]map[string][]graph_store.ImportBinding),
+		nodesByUnitAndName:   make(map[string][]*basetypes.Node),
+		filesByUnit:          make(map[string][]*basetypes.Node),
 		reexportsByFile:      make(map[string][]*basetypes.Edge),
 		persistedImportFiles: make(map[importBindingFileKey]struct{}),
 		workspaceRepos:       make(map[string]map[string]struct{}),
@@ -338,11 +342,13 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		ctx.nodeByID[n.ID] = n
 		if n.Name != "" {
 			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
+			if n.UnitID != "" {
+				key := n.UnitID + "\x00" + n.Name
+				ctx.nodesByUnitAndName[key] = append(ctx.nodesByUnitAndName[key], n)
+			}
 		}
-	}
-	for _, edge := range edges {
-		if edge != nil && edge.Kind == basetypes.EdgeImports {
-			ctx.addImportAlias(edge)
+		if n.Kind == basetypes.KindFile && n.UnitID != "" {
+			ctx.filesByUnit[n.UnitID] = append(ctx.filesByUnit[n.UnitID], n)
 		}
 	}
 	fileNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindFile)
