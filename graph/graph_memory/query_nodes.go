@@ -80,6 +80,7 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 	if !matchesString(node.WorkspaceID, query.WorkspaceIDs) ||
 		!matchesString(node.ProjectID, query.ProjectIDs) ||
 		!matchesString(node.ScopeID, query.ScopeIDs) ||
+		!matchesExactString(node.UnitID, query.UnitIDs) ||
 		!matchesExactString(normalizeQueryPath(node.FilePath), normalizeQueryPaths(query.FilePaths)) {
 		return false
 	}

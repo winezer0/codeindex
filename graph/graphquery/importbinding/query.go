@@ -22,6 +22,12 @@ type ImportedUnit struct {
 	Bindings         []graph_store.ImportBinding
 }
 
+// ImportedFile groups one page of import bindings by source file and code unit.
+type ImportedFile struct {
+	FilePath string
+	Units    []ImportedUnit
+}
+
 // ListForFile returns deduplicated import bindings for every scope represented by filePath.
 func ListForFile(ctx context.Context, reader interface {
 	graph_store.ContextStructuredQueryReader
@@ -88,19 +94,36 @@ func ListImportedUnitsForFile(ctx context.Context, reader graph_store.ScopedImpo
 	if err != nil {
 		return nil, err
 	}
-	groups := make([]ImportedUnit, 0)
-	positions := make(map[string]int)
-	for _, binding := range bindings {
-		key := importedUnitKey(binding)
-		position, exists := positions[key]
-		if !exists {
-			position = len(groups)
-			positions[key] = position
-			groups = append(groups, ImportedUnit{TargetUnitID: binding.TargetUnitID, CandidateUnitIDs: append([]string(nil), binding.CandidateUnitIDs...), ResolutionState: binding.ResolutionState})
-		}
-		groups[position].Bindings = append(groups[position].Bindings, binding)
+	files := GroupBindingsByFile(bindings)
+	if len(files) == 0 {
+		return nil, nil
 	}
-	return groups, nil
+	return files[0].Units, nil
+}
+
+// GroupBindingsByFile provides the canonical file and code-unit grouping policy.
+func GroupBindingsByFile(bindings []graph_store.ImportBinding) []ImportedFile {
+	files := make([]ImportedFile, 0)
+	filePositions := make(map[string]int)
+	unitPositions := make(map[string]map[string]int)
+	for _, binding := range bindings {
+		filePosition, exists := filePositions[binding.FilePath]
+		if !exists {
+			filePosition = len(files)
+			filePositions[binding.FilePath] = filePosition
+			unitPositions[binding.FilePath] = make(map[string]int)
+			files = append(files, ImportedFile{FilePath: binding.FilePath})
+		}
+		key := importedUnitKey(binding)
+		unitPosition, exists := unitPositions[binding.FilePath][key]
+		if !exists {
+			unitPosition = len(files[filePosition].Units)
+			unitPositions[binding.FilePath][key] = unitPosition
+			files[filePosition].Units = append(files[filePosition].Units, ImportedUnit{TargetUnitID: binding.TargetUnitID, CandidateUnitIDs: append([]string(nil), binding.CandidateUnitIDs...), ResolutionState: binding.ResolutionState})
+		}
+		files[filePosition].Units[unitPosition].Bindings = append(files[filePosition].Units[unitPosition].Bindings, binding)
+	}
+	return files
 }
 
 // FindSymbolsInUnit returns all nodes owned by one code unit inside a scope.
@@ -108,13 +131,13 @@ func FindSymbolsInUnit(ctx context.Context, reader graph_store.ContextNodeQueryR
 	if strings.TrimSpace(codeScope.ScopeID) == "" || strings.TrimSpace(unitID) == "" {
 		return nil, nil
 	}
-	nodes, err := reader.QueryNodesContext(ctx, graph_store.NodeQuery{ScopeIDs: []string{codeScope.ScopeID}, ProjectIDs: []string{codeScope.ProjectID}})
+	nodes, err := reader.QueryNodesContext(ctx, graph_store.NodeQuery{ScopeIDs: []string{codeScope.ScopeID}, ProjectIDs: []string{codeScope.ProjectID}, UnitIDs: []string{unitID}})
 	if err != nil {
 		return nil, err
 	}
 	result := make([]*basetypes.Node, 0)
 	for _, node := range nodes {
-		if node != nil && node.UnitID == unitID {
+		if node != nil {
 			result = append(result, node)
 		}
 	}
@@ -132,13 +155,14 @@ func FindSymbolsInUnit(ctx context.Context, reader graph_store.ContextNodeQueryR
 
 // importedUnitKey returns the deterministic grouping identity for one binding.
 func importedUnitKey(binding graph_store.ImportBinding) string {
+	state := fmt.Sprint(binding.ResolutionState)
 	if binding.TargetUnitID != "" {
-		return "target\x00" + binding.TargetUnitID
+		return strings.Join([]string{"target", binding.TargetUnitID, state}, "\x00")
 	}
 	if len(binding.CandidateUnitIDs) > 0 {
-		return "candidates\x00" + strings.Join(binding.CandidateUnitIDs, "\x00")
+		return strings.Join([]string{"candidates", strings.Join(binding.CandidateUnitIDs, "\x00"), state}, "\x00")
 	}
-	return strings.Join([]string{"hint", binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, binding.UnitHint.LogicalPath, binding.ImportPath}, "\x00")
+	return strings.Join([]string{"hint", binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, binding.UnitHint.LogicalPath, binding.ImportPath, state}, "\x00")
 }
 
 // importBindingIdentity returns the complete cross-scope occurrence identity.

@@ -2609,4 +2609,5 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Module-specific lookup falls back only to nodes that genuinely lack module metadata; nodes from another authoritative module never enter the empty-module bucket.
 - Import binding visibility uses line, column, and ordinal while user configuration remains authoritative. Equal-position conflicting facts stay unresolved.
 - `graphquery/importbinding` owns file-to-unit grouping and scoped unit-symbol lookup so consumers do not reproduce binding aggregation rules.
+- `NodeQuery.UnitIDs` is the sole structured unit filter. SQLite schema v5 adds `nodes_by_scope_unit`, so scoped symbol lookup no longer materializes every project node.
 - Language-family CodeUnit rules implement one internal resolver interface; project-wide linking remains an indexer responsibility and parser extraction remains file-local.

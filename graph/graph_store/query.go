@@ -17,6 +17,7 @@ type NodeQuery struct {
 	WorkspaceIDs []string
 	ProjectIDs   []string
 	ScopeIDs     []string
+	UnitIDs      []string
 	FilePaths    []string
 	Limit        int
 	Offset       int

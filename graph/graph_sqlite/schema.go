@@ -81,6 +81,7 @@ CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
 CREATE INDEX IF NOT EXISTS nodes_by_unit_name ON nodes(scope_id, project_id, language, unit_id, name) WHERE unit_id <> '';
+CREATE INDEX IF NOT EXISTS nodes_by_scope_unit ON nodes(scope_id, project_id, unit_id) WHERE unit_id <> '';
 CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix <> '';
 
 CREATE TABLE IF NOT EXISTS code_scopes (

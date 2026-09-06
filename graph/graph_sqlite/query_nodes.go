@@ -44,6 +44,10 @@ func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	appendStringInFilter(&parts, &args, "workspace_id", query.WorkspaceIDs)
 	appendStringInFilter(&parts, &args, "project_id", query.ProjectIDs)
 	appendStringInFilter(&parts, &args, "scope_id", query.ScopeIDs)
+	if len(query.UnitIDs) > 0 {
+		parts = append(parts, "unit_id <> ''")
+	}
+	appendExactStringInFilter(&parts, &args, "unit_id", query.UnitIDs)
 	if len(query.FilePaths) > 0 {
 		paths := make([]string, 0, len(query.FilePaths)*2)
 		for _, path := range query.FilePaths {
