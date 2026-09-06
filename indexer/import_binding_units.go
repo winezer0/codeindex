@@ -85,13 +85,12 @@ func newBindingUnitIndex(nodes []*basetypes.Node) bindingUnitIndex {
 }
 
 func (index bindingUnitIndex) add(node *basetypes.Node, coordinate, symbol string) {
-	for _, moduleID := range []string{"", codeUnitModuleID(node)} {
-		key := bindingUnitKey(node.ScopeID, node.ProjectID, node.Language, node.UnitKind, moduleID, coordinate, symbol)
-		if index[key] == nil {
-			index[key] = make(map[string]struct{})
-		}
-		index[key][node.UnitID] = struct{}{}
+	moduleID := codeUnitModuleID(node)
+	key := bindingUnitKey(node.ScopeID, node.ProjectID, node.Language, node.UnitKind, moduleID, coordinate, symbol)
+	if index[key] == nil {
+		index[key] = make(map[string]struct{})
 	}
+	index[key][node.UnitID] = struct{}{}
 }
 
 func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string, []string, basetypes.ResolutionState) {

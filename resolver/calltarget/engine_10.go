@@ -36,7 +36,7 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	}
 	key := ctx.importBindingFileKeyForEdge(edge)
 	bindings := ctx.bindingsByLocal[key][name]
-	if binding, ok := selectImportBindingAt(bindings, edge.Line); ok {
+	if binding, ok := selectImportBindingAt(bindings, edge.Line, edge.SourceCol); ok {
 		imported := importedSymbolFromBinding(binding)
 		if edgeImport, exists := ctx.importAliasesByFile[key][name]; exists && edgeImport.importPath == imported.importPath && edgeImport.name == imported.name {
 			imported.targetFileID = edgeImport.targetFileID
@@ -45,29 +45,6 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	}
 	imported, ok := ctx.importAliasesByFile[key][name]
 	return imported, ok && len(bindings) == 0
-}
-
-func selectImportBindingAt(bindings []graph_store.ImportBinding, line int) (graph_store.ImportBinding, bool) {
-	bestLine := -1
-	var best graph_store.ImportBinding
-	found := false
-	for _, binding := range bindings {
-		if binding.StartLine > line && line > 0 {
-			continue
-		}
-		priorityLine := binding.StartLine
-		if binding.ResolutionSource == basetypes.ImportBindingSourceUserConfig {
-			priorityLine = int(^uint(0) >> 1)
-		}
-		if priorityLine < bestLine {
-			continue
-		}
-		if found && priorityLine == bestLine && (best.ImportPath != binding.ImportPath || best.ImportedName != binding.ImportedName || best.TargetUnitID != binding.TargetUnitID) {
-			return graph_store.ImportBinding{}, false
-		}
-		best, bestLine, found = binding, priorityLine, true
-	}
-	return best, found
 }
 
 func importedSymbolFromBinding(binding graph_store.ImportBinding) importedSymbol {

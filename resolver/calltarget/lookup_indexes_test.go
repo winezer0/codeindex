@@ -189,6 +189,22 @@ func TestImportedSymbolForEdgeUsesNearestVisibleBinding(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/second", got.importPath)
 }
+
+func TestImportedSymbolForEdgeUsesNearestVisibleColumn(t *testing.T) {
+	ctx := &ResolverContext{bindingsByFile: make(map[importBindingFileKey][]graph_store.ImportBinding), bindingsByLocal: make(map[importBindingFileKey]map[string][]graph_store.ImportBinding), importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
+	ctx.addPersistedImportBindings([]graph_store.ImportBinding{
+		{BindingKind: basetypes.ImportBindingKindNamed, FilePath: "main.ts", ImportPath: "pkg/first", LocalName: "shared", ImportedName: "first", StartLine: 2, StartCol: 3},
+		{BindingKind: basetypes.ImportBindingKindNamed, FilePath: "main.ts", ImportPath: "pkg/second", LocalName: "shared", ImportedName: "second", StartLine: 2, StartCol: 12},
+	})
+	edge := &basetypes.Edge{SourceFile: "main.ts", Line: 2, SourceCol: 8}
+	got, ok := ctx.importedSymbolForEdge(edge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/first", got.importPath)
+	edge.SourceCol = 20
+	got, ok = ctx.importedSymbolForEdge(edge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/second", got.importPath)
+}
 func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID string) scope.CodeScope {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)

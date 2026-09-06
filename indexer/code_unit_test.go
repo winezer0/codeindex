@@ -65,6 +65,23 @@ func TestBindingTargetUnitReportsAmbiguousAndUnresolved(t *testing.T) {
 	require.Equal(t, basetypes.ResolutionUnresolved, state)
 }
 
+// TestBindingTargetUnitDoesNotCrossAuthoritativeModules verifies module fallback only considers nodes without module metadata.
+func TestBindingTargetUnitDoesNotCrossAuthoritativeModules(t *testing.T) {
+	binding := graph_store.ImportBinding{Language: basetypes.LanguageGo, ScopeID: "scope", ProjectID: ".", BindingKind: basetypes.ImportBindingKindPackage, UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "example.com/wanted", LogicalPath: "service"}}
+	wrong := &basetypes.Node{Language: basetypes.LanguageGo, ScopeID: "scope", ProjectID: ".", UnitID: "wrong", UnitKind: basetypes.CodeUnitKindPackage, FilePath: "service/a.go", Meta: map[string]any{basetypes.MetaModuleName: "example.com/other"}}
+	target, candidates, state := bindingTargetUnit(binding, []*basetypes.Node{wrong})
+	require.Empty(t, target)
+	require.Empty(t, candidates)
+	require.Equal(t, basetypes.ResolutionUnresolved, state)
+	withoutModule := *wrong
+	withoutModule.UnitID = "fallback"
+	withoutModule.Meta = nil
+	target, candidates, state = bindingTargetUnit(binding, []*basetypes.Node{wrong, &withoutModule})
+	require.Equal(t, "fallback", target)
+	require.Equal(t, []string{"fallback"}, candidates)
+	require.Equal(t, basetypes.ResolutionResolved, state)
+}
+
 // TestBindingTargetUnitHandlesConventionalModuleRoots verifies Rust crate paths and JavaScript index modules.
 func TestBindingTargetUnitHandlesConventionalModuleRoots(t *testing.T) {
 	tests := []struct {

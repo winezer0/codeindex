@@ -2603,3 +2603,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Code-unit identities use interoperability families for Java/Kotlin, JavaScript/TypeScript, and C/C++; Rust crate roots/modules, Python packages/modules, and C/C++ headers/translation units are classified separately.
 - Resolver import constraints carry `TargetUnitID` end to end. Import-path and same-directory confirmation helpers were removed; imported symbols resolve only through a target unit or an exact resolved target file.
 - Import-binding snapshots load only scopes represented by the active resolver graph, rather than every registered database scope.
+
+## 2026-09-06 Import code-unit hardening
+
+- Module-specific lookup falls back only to nodes that genuinely lack module metadata; nodes from another authoritative module never enter the empty-module bucket.
+- Import binding visibility uses line, column, and ordinal while user configuration remains authoritative. Equal-position conflicting facts stay unresolved.
+- `graphquery/importbinding` owns file-to-unit grouping and scoped unit-symbol lookup so consumers do not reproduce binding aggregation rules.
+- Language-family CodeUnit rules implement one internal resolver interface; project-wide linking remains an indexer responsibility and parser extraction remains file-local.

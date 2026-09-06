@@ -9,6 +9,65 @@ import (
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
+// selectImportBindingAt returns the highest-priority binding visible at a source position.
+func selectImportBindingAt(bindings []graph_store.ImportBinding, line, column int) (graph_store.ImportBinding, bool) {
+	var best graph_store.ImportBinding
+	found := false
+	for _, binding := range bindings {
+		if !importBindingVisibleAt(binding, line, column) {
+			continue
+		}
+		comparison := compareImportBindingPriority(binding, best)
+		if found && comparison < 0 {
+			continue
+		}
+		if found && comparison == 0 && importBindingsConflict(best, binding) {
+			return graph_store.ImportBinding{}, false
+		}
+		best, found = binding, true
+	}
+	return best, found
+}
+
+// importBindingVisibleAt reports whether a binding precedes a source position.
+func importBindingVisibleAt(binding graph_store.ImportBinding, line, column int) bool {
+	if binding.ResolutionSource == basetypes.ImportBindingSourceUserConfig || line <= 0 {
+		return true
+	}
+	if binding.StartLine != line {
+		return binding.StartLine < line
+	}
+	return column <= 0 || binding.StartCol <= column
+}
+
+// compareImportBindingPriority orders configuration and source occurrence precedence.
+func compareImportBindingPriority(left, right graph_store.ImportBinding) int {
+	leftConfigured := left.ResolutionSource == basetypes.ImportBindingSourceUserConfig
+	rightConfigured := right.ResolutionSource == basetypes.ImportBindingSourceUserConfig
+	if leftConfigured != rightConfigured {
+		if leftConfigured {
+			return 1
+		}
+		return -1
+	}
+	leftPosition := [3]int{left.StartLine, left.StartCol, left.BindingOrdinal}
+	rightPosition := [3]int{right.StartLine, right.StartCol, right.BindingOrdinal}
+	for index := range leftPosition {
+		if leftPosition[index] > rightPosition[index] {
+			return 1
+		}
+		if leftPosition[index] < rightPosition[index] {
+			return -1
+		}
+	}
+	return 0
+}
+
+// importBindingsConflict reports whether equal-position bindings identify different targets.
+func importBindingsConflict(left, right graph_store.ImportBinding) bool {
+	return left.ImportPath != right.ImportPath || left.ImportedName != right.ImportedName || left.TargetUnitID != right.TargetUnitID
+}
+
 // resolveUnresolvedMethodCandidates records catalog candidates when a method
 // call has a name and arity but its receiver type is not known yet.
 func (r *Resolver) resolveUnresolvedMethodCandidates(ctx *ResolverContext, edge *basetypes.Edge, methodName string) (bool, error) {
