@@ -230,16 +230,23 @@ type resolverTestImport struct {
 	importedName string
 	bindingKind  string
 	moduleClass  basetypes.ModuleClass
+	targetUnitID string
 }
 
 func persistResolverTestImport(t *testing.T, store *graph_memory.Graph, input resolverTestImport) {
 	t.Helper()
 	codeScope := testResolverImportScope(t, "workspace", "repo", ".")
+	fileNode := canonicalScopedNode(&basetypes.Node{Kind: basetypes.KindFile, Name: input.filePath, FilePath: input.filePath, Language: input.language, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	require.NoError(t, store.AddNodeContext(context.Background(), fileNode))
 	binding := graph_store.ImportBinding{
 		WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 		FilePath: input.filePath, Language: input.language, ImportPath: input.importPath,
 		LocalName: input.localName, ImportedName: input.importedName, BindingKind: input.bindingKind,
-		ModuleClass: input.moduleClass, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
+		ModuleClass: input.moduleClass, TargetUnitID: input.targetUnitID,
+		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
+	}
+	if input.targetUnitID != "" {
+		binding.ResolutionState = basetypes.ResolutionResolved
 	}
 	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, input.filePath, []graph_store.ImportBinding{binding}))
 }

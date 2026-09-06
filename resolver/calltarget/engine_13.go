@@ -334,15 +334,6 @@ func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.N
 		return canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(targetFile.FilePath)
 	})
 }
-func uniqueTypeCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
-	if targetFile == nil || targetFile.FilePath == "" {
-		return nil
-	}
-	targetDir := path.Dir(canonicalGraphPath(targetFile.FilePath))
-	return uniqueTypeCandidate(candidates, func(candidate *basetypes.Node) bool {
-		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
-	})
-}
 func typeCandidatesMatching(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
 	filtered := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range typeCandidates(candidates) {

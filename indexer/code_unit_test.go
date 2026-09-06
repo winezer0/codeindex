@@ -20,7 +20,101 @@ func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 
 // TestUniqueBindingTargetUnitUsesJavaNamespaceHint verifies class paths resolve to their namespace unit.
 func TestUniqueBindingTargetUnitUsesJavaNamespaceHint(t *testing.T) {
-	node := &basetypes.Node{Name: "List", Language: basetypes.LanguageJava, PkgName: "java.util", ScopeID: "scope", ProjectID: ".", UnitID: "java-util"}
+	node := &basetypes.Node{Name: "List", Language: basetypes.LanguageJava, PkgName: "java.util", ScopeID: "scope", ProjectID: ".", UnitID: "java-util", UnitKind: basetypes.CodeUnitKindNamespace}
 	binding := graph_store.ImportBinding{Language: basetypes.LanguageJava, ScopeID: "scope", ProjectID: ".", ImportPath: "java/util/List", ImportedName: "List", BindingKind: basetypes.ImportBindingKindNamed, UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindNamespace, LogicalPath: "java/util"}}
 	require.Equal(t, "java-util", uniqueBindingTargetUnit(binding, []*basetypes.Node{node}))
+}
+
+// TestCodeUnitCoordinatesCoversLanguageSpecificRoots verifies package, module, crate, and header ownership rules.
+func TestCodeUnitCoordinatesCoversLanguageSpecificRoots(t *testing.T) {
+	tests := []struct {
+		name, language, filePath, kind, logicalPath string
+	}{
+		{name: "python package", language: basetypes.LanguagePython, filePath: "pkg/__init__.py", kind: basetypes.CodeUnitKindPackage, logicalPath: "pkg"},
+		{name: "python module", language: basetypes.LanguagePython, filePath: "pkg/service.py", kind: basetypes.CodeUnitKindModule, logicalPath: "pkg/service"},
+		{name: "rust crate", language: basetypes.LanguageRust, filePath: "src/lib.rs", kind: basetypes.CodeUnitKindCrate, logicalPath: "src"},
+		{name: "rust module", language: basetypes.LanguageRust, filePath: "src/api/mod.rs", kind: basetypes.CodeUnitKindModule, logicalPath: "src/api"},
+		{name: "c header", language: basetypes.LanguageC, filePath: "include/api.h", kind: basetypes.CodeUnitKindHeader, logicalPath: "include/api"},
+		{name: "cpp translation unit", language: basetypes.LanguageCpp, filePath: "src/api.cpp", kind: basetypes.CodeUnitKindModule, logicalPath: "src/api"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			kind, logicalPath := codeUnitCoordinates(&basetypes.Node{Language: test.language, FilePath: test.filePath})
+			require.Equal(t, test.kind, kind)
+			require.Equal(t, test.logicalPath, logicalPath)
+		})
+	}
+}
+
+// TestBindingTargetUnitReportsAmbiguousAndUnresolved verifies stale target IDs can be cleared deterministically.
+func TestBindingTargetUnitReportsAmbiguousAndUnresolved(t *testing.T) {
+	binding := graph_store.ImportBinding{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", ImportPath: "./service", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, LogicalPath: "service"}}
+	first := &basetypes.Node{Language: basetypes.LanguageJavaScript, ScopeID: "scope", ProjectID: ".", UnitID: "first", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.js"}
+	second := &basetypes.Node{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", UnitID: "second", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.ts"}
+	target, state := bindingTargetUnit(binding, []*basetypes.Node{first})
+	require.Equal(t, "first", target)
+	require.Equal(t, basetypes.ResolutionResolved, state)
+	target, state = bindingTargetUnit(binding, []*basetypes.Node{first, second})
+	require.Empty(t, target)
+	require.Equal(t, basetypes.ResolutionAmbiguous, state)
+	target, state = bindingTargetUnit(binding, nil)
+	require.Empty(t, target)
+	require.Equal(t, basetypes.ResolutionUnresolved, state)
+}
+
+// TestBindingTargetUnitHandlesConventionalModuleRoots verifies Rust crate paths and JavaScript index modules.
+func TestBindingTargetUnitHandlesConventionalModuleRoots(t *testing.T) {
+	tests := []struct {
+		name    string
+		binding graph_store.ImportBinding
+		node    *basetypes.Node
+	}{
+		{name: "rust crate module", binding: graph_store.ImportBinding{Language: basetypes.LanguageRust, ScopeID: "scope", ProjectID: ".", FilePath: "src/main.rs", BindingKind: basetypes.ImportBindingKindNamed, ImportedName: "run", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, LogicalPath: "crate/service"}}, node: &basetypes.Node{Name: "run", Language: basetypes.LanguageRust, ScopeID: "scope", ProjectID: ".", UnitID: "rust-service", UnitKind: basetypes.CodeUnitKindModule, FilePath: "src/service.rs"}},
+		{name: "typescript directory index", binding: graph_store.ImportBinding{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", FilePath: "src/main.ts", ImportPath: "./service", BindingKind: basetypes.ImportBindingKindNamed, ImportedName: "run", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, LogicalPath: "service"}}, node: &basetypes.Node{Name: "run", Language: basetypes.LanguageJavaScript, ScopeID: "scope", ProjectID: ".", UnitID: "service-index", UnitKind: basetypes.CodeUnitKindModule, FilePath: "src/service/index.js"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.node.UnitID, uniqueBindingTargetUnit(test.binding, []*basetypes.Node{test.node}))
+		})
+	}
+}
+
+// TestInteroperableLanguagesShareCodeUnitIdentity verifies language families do not split one physical unit.
+func TestInteroperableLanguagesShareCodeUnitIdentity(t *testing.T) {
+	tests := []struct {
+		name, leftLanguage, rightLanguage, filePath, pkgName string
+	}{
+		{name: "javascript typescript", leftLanguage: basetypes.LanguageJavaScript, rightLanguage: basetypes.LanguageTypeScript, filePath: "src/service.ts"},
+		{name: "java kotlin", leftLanguage: basetypes.LanguageJava, rightLanguage: basetypes.LanguageKotlin, filePath: "src/Service.kt", pkgName: "app.service"},
+		{name: "c cpp header", leftLanguage: basetypes.LanguageC, rightLanguage: basetypes.LanguageCpp, filePath: "include/service.h"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			left := &basetypes.Node{Language: test.leftLanguage, FilePath: test.filePath, PkgName: test.pkgName, ScopeID: "scope", ProjectID: "."}
+			right := &basetypes.Node{Language: test.rightLanguage, FilePath: test.filePath, PkgName: test.pkgName, ScopeID: "scope", ProjectID: "."}
+			applyCodeUnitIdentity(left)
+			applyCodeUnitIdentity(right)
+			require.Equal(t, left.UnitID, right.UnitID)
+		})
+	}
+}
+
+// TestBindingLogicalPathResolvesRelativeImports verifies caller-relative module hints become project paths.
+func TestBindingLogicalPathResolvesRelativeImports(t *testing.T) {
+	tests := []struct {
+		name, language, filePath, importPath, logicalPath, want string
+	}{
+		{name: "javascript sibling", language: basetypes.LanguageJavaScript, filePath: "src/main.js", importPath: "./service", logicalPath: "service", want: "src/service"},
+		{name: "python parent", language: basetypes.LanguagePython, filePath: "pkg/sub/main.py", importPath: "..service", logicalPath: "../service", want: "pkg/service"},
+		{name: "go module prefix", language: basetypes.LanguageGo, filePath: "cmd/main.go", importPath: "example.com/app/internal/service", logicalPath: "example.com/app/internal/service", want: "internal/service"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			binding := graph_store.ImportBinding{Language: test.language, FilePath: test.filePath, ImportPath: test.importPath, UnitHint: basetypes.CodeUnitHint{LogicalPath: test.logicalPath}}
+			if test.name == "go module prefix" {
+				binding.UnitHint.ModuleID = "example.com/app"
+			}
+			require.Equal(t, test.want, bindingLogicalPath(binding))
+		})
+	}
 }

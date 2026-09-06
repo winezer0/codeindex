@@ -134,30 +134,6 @@ func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
 	}
 	return false
 }
-func uniqueImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
-	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
-	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
-		candidatePath := canonicalGraphPath(candidate.FilePath)
-		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
-	})
-	if len(fileExact) == 1 {
-		return fileExact[0]
-	}
-	if len(fileExact) > 1 {
-		return nil
-	}
-	exact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
-		candidatePath := canonicalGraphPath(candidate.FilePath)
-		return candidateMatchesImportPath(candidatePath, candidate.RepoPrefix, importPath)
-	})
-	if len(exact) == 1 {
-		return exact[0]
-	}
-	if len(exact) > 1 {
-		return nil
-	}
-	return nil
-}
 
 // resolveUnresolvedFromEdges resolves the From endpoint in dataflow edges that is still a placeholder.
 func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error) {

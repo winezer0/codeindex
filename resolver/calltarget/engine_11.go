@@ -258,7 +258,7 @@ func importedSymbolFromRequest(request resolution.Request) (importedSymbol, bool
 	return importedSymbol{
 		localName: request.Import.LocalName, name: request.Import.ImportedName,
 		importPath: request.Import.ImportPath, declaredPackageName: request.Import.DeclaredPackageName,
-		targetFileID: request.Import.TargetFileID, bindingKind: request.Import.BindingKind,
+		targetFileID: request.Import.TargetFileID, targetUnitID: request.Import.TargetUnitID, bindingKind: request.Import.BindingKind,
 		resolutionSource: request.Import.ResolutionSource, origin: request.Import.Origin,
 		moduleClass: request.Import.ModuleClass, resolutionState: request.Import.ResolutionState,
 	}, true

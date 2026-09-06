@@ -274,7 +274,13 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if importedName == "" {
 			importedName = binding.LocalName
 		}
-		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: "", DeclaredPackageName: importedName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
+		hint := basetypes.ImportCodeUnitHint(basetypes.LanguageGo, binding.ImportPath, "", basetypes.ImportBindingKindPackage)
+		parserContext, contextErr := idx.buildParserContext(binding.FilePath, basetypes.LanguageGo)
+		if contextErr != nil {
+			return fmt.Errorf("build Go import binding context: %w", contextErr)
+		}
+		hint.ModuleID = parserContext.ImportModuleID(binding.ImportPath)
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, RawImportPath: binding.ImportPath, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: "", DeclaredPackageName: importedName, UnitHint: hint, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
 	}
 	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }

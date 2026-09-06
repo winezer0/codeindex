@@ -27,9 +27,7 @@ func TestSeedResolverUsesImportAliasForCallExpression(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
-	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql", ImportedName: "sql",
-	}}))
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("handler.go", "sql", "sql", "")}))
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "sql.DB.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go",
 	}, SeedResolvePolicy{AllowFuzzy: true})
@@ -80,9 +78,7 @@ func TestSeedResolverResolvesCanonicalUnresolvedCallWithCallerImport(t *testing.
 		NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo,
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
-	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
-	}}))
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("handler.go", "db", "db", "")}))
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		NodeID: unresolved.ToNodeID(), Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go",
 	}, SeedResolvePolicy{})
@@ -135,9 +131,7 @@ func TestSeedResolverUsesDeclaredPackageName(t *testing.T) {
 	method.QualName = "sql.DB.QueryContext"
 	method.InitNodeID()
 	graph.AddNodeContext(context.Background(), method)
-	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql", ImportedName: "", DeclaredPackageName: "sql",
-	}}))
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("handler.go", "sql", "", "sql")}))
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "sql.DB.QueryContext", FilePath: "handler.go", WorkspaceID: seedScope().WorkspaceID, RepoPrefix: "repo", ProjectID: "app", ScopeID: seedScope().ScopeID,
 	}, SeedResolvePolicy{AllowFuzzy: true})
@@ -164,9 +158,7 @@ func TestSeedResolverFiltersExactCallSiteAfterContextResolution(t *testing.T) {
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 44})
-	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
-	}}))
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("handler.go", "db", "db", "")}))
 	resolver := NewSeedResolver(graph)
 	candidates, err := resolver.Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go", Line: 31,
@@ -199,9 +191,7 @@ func TestSeedResolverKeepsContextFieldsIndependentFromExactLocation(t *testing.T
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
-	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
-	}}))
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("handler.go", "db", "db", "")}))
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go", Line: 31,
 	}, SeedResolvePolicy{AllowFuzzy: true})
@@ -254,6 +244,16 @@ func seedScope() scope.CodeScope {
 		panic(err)
 	}
 	return scope.CodeScope{WorkspaceID: "seed-workspace", RepoPrefix: "repo", ProjectID: "app", ScopeID: scopeID}
+}
+
+func seedTestImportBinding(filePath, localName, importedName, declaredPackageName string) graph_store.ImportBinding {
+	return graph_store.ImportBinding{
+		BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo,
+		RepoPrefix: "repo", ProjectID: "app", FilePath: filePath,
+		RawImportPath: "database/sql", ImportPath: "database/sql", LocalName: localName,
+		ImportedName: importedName, DeclaredPackageName: declaredPackageName,
+		UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "database/sql", importedName, basetypes.ImportBindingKindNamed),
+	}
 }
 func seedCallEdge(from, to, filePath, origin string) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, SourceFile: filePath, Origin: origin}

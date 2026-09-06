@@ -179,17 +179,13 @@ func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbo
 	return found, foundCount == 1
 }
 func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Node, imported importedSymbol) *basetypes.Node {
+	if imported.targetUnitID != "" {
+		if candidate := uniqueTypeCandidate(candidates, func(node *basetypes.Node) bool { return node.UnitID == imported.targetUnitID }); candidate != nil {
+			return candidate
+		}
+	}
 	targetFile := ctx.nodeByID[imported.targetFileID]
 	if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
-		return candidate
-	}
-	if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
-		return candidate
-	}
-	if imported.importPath == "" {
-		return nil
-	}
-	if candidate := uniqueStrictImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
 		return candidate
 	}
 	return nil

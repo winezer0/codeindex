@@ -62,8 +62,11 @@ func ValidateImportBinding(binding ImportBinding) error {
 	if importBindingRequiresLocalName(binding.BindingKind) && strings.TrimSpace(binding.LocalName) == "" {
 		return fmt.Errorf("import binding: local name is required for %s", binding.BindingKind)
 	}
-	if binding.TargetUnitID != "" && (binding.ResolutionState == basetypes.ResolutionAmbiguous || binding.ResolutionState == basetypes.ResolutionUnresolved) {
-		return fmt.Errorf("import binding: unresolved or ambiguous binding cannot have target unit ID")
+	if binding.UnitHint.UnitKind != "" && !basetypes.IsCodeUnitKind(binding.UnitHint.UnitKind) {
+		return fmt.Errorf("import binding: unsupported unit hint kind %q", binding.UnitHint.UnitKind)
+	}
+	if binding.TargetUnitID != "" && binding.ResolutionState != basetypes.ResolutionResolved {
+		return fmt.Errorf("import binding: target unit ID requires resolved state")
 	}
 	if !basetypes.IsImportBindingKind(binding.BindingKind) {
 		return fmt.Errorf("import binding: unsupported binding kind %q", binding.BindingKind)

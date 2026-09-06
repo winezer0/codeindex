@@ -14,7 +14,7 @@ import (
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
-	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic}
+	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ResolutionState: basetypes.ResolutionResolved}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parser}))
 	semantic := parser
 	semantic.WorkspaceID = codeScope.WorkspaceID

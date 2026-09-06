@@ -298,18 +298,6 @@ func isTypeReferenceEdge(kind basetypes.EdgeKind) bool {
 	}
 }
 
-// uniqueCandidateInDirectory resolves package-qualified symbols when the
-// import edge points to one representative file in a multi-file package.
-func uniqueCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
-	if targetFile == nil || targetFile.FilePath == "" {
-		return nil
-	}
-	targetDir := path.Dir(canonicalGraphPath(targetFile.FilePath))
-	return uniqueCallableCandidate(candidates, func(candidate *basetypes.Node) bool {
-		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
-	})
-}
-
 // callableCandidates returns callable candidates satisfying the constraint.
 func callableCandidates(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
 	matched := make([]*basetypes.Node, 0, len(candidates))

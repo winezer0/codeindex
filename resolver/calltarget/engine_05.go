@@ -112,7 +112,8 @@ func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution
 		request.Import = &resolution.ImportConstraint{
 			LocalName: imported.localName, ImportedName: imported.name, ImportPath: imported.importPath,
 			DeclaredPackageName: imported.declaredPackageName, TargetFileID: imported.targetFileID,
-			BindingKind: imported.bindingKind, ResolutionSource: imported.resolutionSource,
+			TargetUnitID: imported.targetUnitID,
+			BindingKind:  imported.bindingKind, ResolutionSource: imported.resolutionSource,
 			Origin: imported.origin, ModuleClass: imported.moduleClass, ResolutionState: imported.resolutionState,
 		}
 		if request.Import.LocalName == "" {
@@ -171,7 +172,6 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 	if caller != nil {
 		bindingKey := importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}
 		var importedUnitCandidates []*basetypes.Node
-		var importedPathCandidates []*basetypes.Node
 		for _, binding := range ctx.bindingsByFile[bindingKey] {
 			if importBindingRequiresExplicitName(binding) {
 				continue
@@ -179,16 +179,10 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 			if binding.TargetUnitID != "" {
 				importedUnitCandidates = append(importedUnitCandidates, ctx.nodesByUnitAndName[binding.TargetUnitID+"\x00"+target]...)
 			}
-			if candidate := uniqueImportPathCandidate(ctx.nodesByName[target], binding.ImportPath); candidate != nil {
-				importedPathCandidates = append(importedPathCandidates, candidate)
-			}
 		}
 		importedUnitCandidates = filterCallCandidates(ctx, edge, importedUnitCandidates, languageHint(edge, caller))
 		importedUnitCandidates = filterCandidatesByEdgeTargetKind(edge, importedUnitCandidates)
 		if candidate := uniqueCallableCandidate(importedUnitCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate)
-		}
-		if candidate := uniqueCallableCandidate(importedPathCandidates, func(*basetypes.Node) bool { return true }); candidate != nil {
 			return resolveAliasCandidate(ctx, edge, candidate)
 		}
 	}
@@ -213,19 +207,6 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 		return changed
 	}
 	return false
-}
-
-func importBindingRequiresExplicitName(binding graph_store.ImportBinding) bool {
-	if binding.LocalName == "" {
-		return false
-	}
-	switch binding.BindingKind {
-	case basetypes.ImportBindingKindInclude, basetypes.ImportBindingKindWildcard,
-		basetypes.ImportBindingKindSideEffect:
-		return false
-	default:
-		return true
-	}
 }
 
 // receiverCandidateScopeMatches checks exact package or scope evidence.
@@ -404,21 +385,4 @@ func sortResolverContext(ctx *ResolverContext) {
 			return resolverEdgeKey(ctx.callsBySite[site][i]) < resolverEdgeKey(ctx.callsBySite[site][j])
 		})
 	}
-}
-func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
-	if target.Method != "" || builtinKind == basetypes.KindMethod {
-		return basetypes.KindMethod
-	}
-	switch builtinKind {
-	case basetypes.KindType:
-		return basetypes.KindType
-	case basetypes.KindConstant:
-		return basetypes.KindConstant
-	case basetypes.KindFunction:
-		return basetypes.KindFunction
-	}
-	if edgeKind == basetypes.EdgeCalls {
-		return basetypes.KindFunction
-	}
-	return basetypes.KindFunction
 }

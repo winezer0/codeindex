@@ -21,9 +21,7 @@ func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	store.AddNodeContext(context.Background(), caller)
 	store.AddNodeContext(context.Background(), method)
-	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "pkg/handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
-	}}))
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{seedTestImportBinding("pkg/handler.go", "db", "db", "")}))
 	candidates, err := NewSeedResolver(store).Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: caller.ID, FilePath: "pkg/handler.go",
 	}, SeedResolvePolicy{AllowFuzzy: true})

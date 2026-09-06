@@ -172,13 +172,15 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	caller := dynamicDispatchTestNode(codeScope, basetypes.KindFunction, "handler", "src/main.ts", "")
 	first := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
 	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
+	first.UnitID = "typescript-module-a"
+	second.UnitID = "typescript-module-b"
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
 	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
 	basetypes.StampDynamicCallFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamespace, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./a", ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamespace, UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./a", "*", basetypes.ImportBindingKindNamespace), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
@@ -210,13 +212,15 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 	caller := dynamicDispatchTestNode(codeScope, basetypes.KindFunction, "handler", "src/main.ts", "")
 	first := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
 	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
+	first.UnitID = "typescript-contracts"
+	second.UnitID = "typescript-contracts"
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
 	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
 	basetypes.StampDynamicCallFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "service", ReceiverType: basetypes.TypeEvidence{Name: "AService", Level: basetypes.TypeEvidenceDeclared}})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamed, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./contracts", ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamed, UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./contracts", "Service", basetypes.ImportBindingKindNamed), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {

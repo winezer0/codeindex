@@ -4,10 +4,114 @@ package calltarget
 import (
 	"path"
 	"strings"
+	"time"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
+func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
+	metrics := ResolutionMetrics{ResolutionDuration: duration, CandidateSources: make(map[string]int)}
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		metrics.Edges++
+		switch edge.ResolutionState {
+		case basetypes.ResolutionResolved:
+			metrics.Resolved++
+		case basetypes.ResolutionAmbiguous:
+			metrics.Ambiguous++
+		case basetypes.ResolutionUnresolved:
+			metrics.Unresolved++
+		case basetypes.ResolutionMissing:
+			metrics.Missing++
+		case basetypes.ResolutionExternal:
+			metrics.External++
+		}
+		if edge.ResolutionEvidence&basetypes.EvidenceReceiverType != 0 {
+			metrics.ReceiverEvidenceEdges++
+		}
+		if edge.ResolutionEvidence&(basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding) != 0 {
+			metrics.ImportEvidenceEdges++
+		}
+		if edge.ResolutionEvidence&basetypes.EvidenceWorkspaceIndex != 0 {
+			metrics.WorkspaceEvidenceEdges++
+		}
+		if basetypes.IsDynamicCallEdge(edge) {
+			metrics.DynamicEdges++
+		}
+		status, _ := edge.Meta[basetypes.MetaCandidateStatus].(string)
+		switch status {
+		case basetypes.CandidateStatusConflict:
+			metrics.CandidateConflictEdges++
+		case basetypes.CandidateStatusTruncated:
+			metrics.CandidateTruncatedEdges++
+		}
+		ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		if len(ids) == 0 {
+			if basetypes.IsDynamicCallEdge(edge) && status == basetypes.CandidateStatusTruncated {
+				metrics.DynamicTruncatedEdges++
+			}
+			continue
+		}
+		metrics.CandidateEdges++
+		metrics.CandidateCount += len(ids)
+		if len(ids) > metrics.MaxCandidates {
+			metrics.MaxCandidates = len(ids)
+		}
+		metadataBytes := candidateMetadataSize(edge)
+		metrics.CandidateMetadataBytes += metadataBytes
+		if metadataBytes > metrics.MaxCandidateMetadataBytes {
+			metrics.MaxCandidateMetadataBytes = metadataBytes
+		}
+		source, _ := edge.Meta[basetypes.MetaCandidateSource].(string)
+		if source == "" {
+			source = "unspecified"
+		}
+		metrics.CandidateSources[source]++
+		if basetypes.IsDynamicCallEdge(edge) {
+			metrics.DynamicCandidateEdges++
+		}
+		if strings.HasPrefix(source, "crossrepo_") {
+			metrics.CrossRepoCandidateEdges++
+		}
+	}
+	return metrics
+}
+
+func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
+	if target.Method != "" || builtinKind == basetypes.KindMethod {
+		return basetypes.KindMethod
+	}
+	switch builtinKind {
+	case basetypes.KindType:
+		return basetypes.KindType
+	case basetypes.KindConstant:
+		return basetypes.KindConstant
+	case basetypes.KindFunction:
+		return basetypes.KindFunction
+	}
+	if edgeKind == basetypes.EdgeCalls {
+		return basetypes.KindFunction
+	}
+	return basetypes.KindFunction
+}
+
+func importBindingRequiresExplicitName(binding graph_store.ImportBinding) bool {
+	if binding.LocalName == "" {
+		return false
+	}
+	switch binding.BindingKind {
+	case basetypes.ImportBindingKindInclude, basetypes.ImportBindingKindWildcard,
+		basetypes.ImportBindingKindSideEffect:
+		return false
+	default:
+		return true
+	}
+}
 
 // addImportAlias records the mapping from file-level import aliases to original symbol names.
 func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
@@ -216,14 +320,8 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
 			return resolveAliasCandidate(ctx, edge, candidate)
 		}
-		if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate)
-		}
 		if basetypes.IsExternalModuleClass(imported.moduleClass) || imported.importPath == "" {
 			return false
-		}
-		if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate)
 		}
 		if r.resolveReExportedSymbol(ctx, newResolutionRequest(ctx, edge), imported) {
 			return true
@@ -235,14 +333,8 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	if candidate := uniqueCandidateInFile(candidates, targetFile); candidate != nil {
 		return resolveAliasCandidate(ctx, edge, candidate)
 	}
-	if candidate := uniqueCandidateInDirectory(candidates, targetFile); candidate != nil {
-		return resolveAliasCandidate(ctx, edge, candidate)
-	}
 	if basetypes.IsExternalModuleClass(imported.moduleClass) || imported.importPath == "" {
 		return false
-	}
-	if candidate := uniqueImportPathCandidate(candidates, imported.importPath); candidate != nil {
-		return resolveAliasCandidate(ctx, edge, candidate)
 	}
 	if r.resolveReExportedSymbol(ctx, newResolutionRequest(ctx, edge), imported) {
 		return true

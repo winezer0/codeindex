@@ -109,8 +109,8 @@ func helper() {}
 		}
 	}
 	require.NotNil(t, call, "main call edge must be retained")
-	assert.True(t, basetypes.IsUnresolvedTarget(call.To), "name-only cross-file call must remain unresolved")
-	assert.NotNil(t, call.Meta[basetypes.MetaCandidateEvidence])
+	assert.Equal(t, helperNodes[0].ID, call.To, "same-package cross-file call must resolve through the shared code unit")
+	assert.Equal(t, basetypes.OriginASTResolved, call.Origin)
 	assert.False(t, basetypes.IsExternalEdge(call))
 }
 

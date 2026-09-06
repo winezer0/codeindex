@@ -3,10 +3,8 @@ package calltarget
 
 import (
 	"context"
-	"path"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -55,26 +53,6 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
 	decision.Source = reason
 	return decision.Apply(e).Changed
-}
-func uniqueStrictImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
-	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
-	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
-		candidatePath := canonicalGraphPath(candidate.FilePath)
-		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
-	})
-	if len(fileExact) == 1 {
-		return fileExact[0]
-	}
-	if len(fileExact) > 1 {
-		return nil
-	}
-	directoryExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
-		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
-	})
-	if len(directoryExact) == 1 {
-		return directoryExact[0]
-	}
-	return nil
 }
 func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
 	candidates := typeRelationCandidates(ctx.nodesByName[targetName], e.Kind)

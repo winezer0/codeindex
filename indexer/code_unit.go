@@ -17,7 +17,7 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 		return
 	}
 	node.UnitKind = kind
-	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, node.Language, kind, logicalPath}, "\x00")
+	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, logicalPath}, "\x00")
 }
 
 func codeUnitCoordinates(node *basetypes.Node) (string, string) {
@@ -32,10 +32,25 @@ func codeUnitCoordinates(node *basetypes.Node) (string, string) {
 		}
 		return basetypes.CodeUnitKindNamespace, path.Dir(filePath)
 	case basetypes.LanguageRust:
-		return basetypes.CodeUnitKindCrate, sourceModulePath(filePath)
+		base := path.Base(filePath)
+		if base == "lib.rs" || base == "main.rs" {
+			return basetypes.CodeUnitKindCrate, path.Dir(filePath)
+		}
+		if base == "mod.rs" {
+			return basetypes.CodeUnitKindModule, path.Dir(filePath)
+		}
+		return basetypes.CodeUnitKindModule, sourceModulePath(filePath)
 	case basetypes.LanguageC, basetypes.LanguageCpp:
-		return basetypes.CodeUnitKindHeader, sourceModulePath(filePath)
+		switch strings.ToLower(path.Ext(filePath)) {
+		case ".h", ".hh", ".hpp", ".hxx":
+			return basetypes.CodeUnitKindHeader, sourceModulePath(filePath)
+		default:
+			return basetypes.CodeUnitKindModule, sourceModulePath(filePath)
+		}
 	case basetypes.LanguagePython, basetypes.LanguageJavaScript, basetypes.LanguageTypeScript:
+		if strings.EqualFold(node.Language, basetypes.LanguagePython) && path.Base(filePath) == "__init__.py" {
+			return basetypes.CodeUnitKindPackage, path.Dir(filePath)
+		}
 		return basetypes.CodeUnitKindModule, sourceModulePath(filePath)
 	default:
 		if pkgName != "" {

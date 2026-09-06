@@ -2599,3 +2599,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite schema version 3 persists node `UnitID/UnitKind` and complete import-binding fields (`raw_import_path`, `exported_name`, `target_unit_id`). Existing databases are rejected and must be rebuilt; no migration or compatibility path exists.
 - Import-binding persistence stores all four `CodeUnitHint` components as dedicated columns so parser hints survive memory/SQLite/API round trips.
 - Resolver contexts preload one import-binding snapshot per project scope and never query bindings at individual call sites. Same-unit name resolution uses `UnitID`; package-name, repository-name, directory, and global-name deterministic fallbacks no longer confirm a target.
+- `TargetUnitID` reconciliation clears stale targets and records unresolved or ambiguous states when a formerly unique unit no longer matches.
+- Code-unit identities use interoperability families for Java/Kotlin, JavaScript/TypeScript, and C/C++; Rust crate roots/modules, Python packages/modules, and C/C++ headers/translation units are classified separately.
+- Resolver import constraints carry `TargetUnitID` end to end. Import-path and same-directory confirmation helpers were removed; imported symbols resolve only through a target unit or an exact resolved target file.
+- Import-binding snapshots load only scopes represented by the active resolver graph, rather than every registered database scope.

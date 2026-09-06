@@ -3,8 +3,6 @@ package calltarget
 
 import (
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -145,23 +143,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 	}
 	loadedBindingScopes := make(map[string]struct{})
 	if snapshotReader, ok := g.(graph_store.ScopedImportBindingSnapshotReader); ok {
-		if registry, supportsScopes := g.(graph_store.ScopeRegistry); supportsScopes {
-			scopes, scopeErr := registry.ListScopesContext(ctx.context, scope.ScopeFilter{})
-			if scopeErr != nil {
-				return scopeErr
-			}
-			for _, codeScope := range scopes {
-				bindings, loadErr := snapshotReader.ListAllImportBindingsInScopeContext(ctx.context, codeScope)
-				if loadErr != nil {
-					return loadErr
-				}
-				loadedBindingScopes[codeScope.ScopeID] = struct{}{}
-				ctx.addPersistedImportBindings(bindings)
-				for _, binding := range bindings {
-					ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
-				}
-			}
-		}
 		for _, node := range ctx.nodeByID {
 			if node == nil || node.ScopeID == "" {
 				continue
@@ -354,77 +335,6 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		return false, nil
 	}
 	return true, nil
-}
-
-// SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
-func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
-	metrics := ResolutionMetrics{ResolutionDuration: duration, CandidateSources: make(map[string]int)}
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls {
-			continue
-		}
-		metrics.Edges++
-		switch edge.ResolutionState {
-		case basetypes.ResolutionResolved:
-			metrics.Resolved++
-		case basetypes.ResolutionAmbiguous:
-			metrics.Ambiguous++
-		case basetypes.ResolutionUnresolved:
-			metrics.Unresolved++
-		case basetypes.ResolutionMissing:
-			metrics.Missing++
-		case basetypes.ResolutionExternal:
-			metrics.External++
-		}
-		if edge.ResolutionEvidence&basetypes.EvidenceReceiverType != 0 {
-			metrics.ReceiverEvidenceEdges++
-		}
-		if edge.ResolutionEvidence&(basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding) != 0 {
-			metrics.ImportEvidenceEdges++
-		}
-		if edge.ResolutionEvidence&basetypes.EvidenceWorkspaceIndex != 0 {
-			metrics.WorkspaceEvidenceEdges++
-		}
-		if basetypes.IsDynamicCallEdge(edge) {
-			metrics.DynamicEdges++
-		}
-		status, _ := edge.Meta[basetypes.MetaCandidateStatus].(string)
-		switch status {
-		case basetypes.CandidateStatusConflict:
-			metrics.CandidateConflictEdges++
-		case basetypes.CandidateStatusTruncated:
-			metrics.CandidateTruncatedEdges++
-		}
-		ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-		if len(ids) == 0 {
-			if basetypes.IsDynamicCallEdge(edge) && status == basetypes.CandidateStatusTruncated {
-				metrics.DynamicTruncatedEdges++
-			}
-			continue
-		}
-		metrics.CandidateEdges++
-		metrics.CandidateCount += len(ids)
-		if len(ids) > metrics.MaxCandidates {
-			metrics.MaxCandidates = len(ids)
-		}
-		metadataBytes := candidateMetadataSize(edge)
-		metrics.CandidateMetadataBytes += metadataBytes
-		if metadataBytes > metrics.MaxCandidateMetadataBytes {
-			metrics.MaxCandidateMetadataBytes = metadataBytes
-		}
-		source, _ := edge.Meta[basetypes.MetaCandidateSource].(string)
-		if source == "" {
-			source = "unspecified"
-		}
-		metrics.CandidateSources[source]++
-		if basetypes.IsDynamicCallEdge(edge) {
-			metrics.DynamicCandidateEdges++
-		}
-		if strings.HasPrefix(source, "crossrepo_") {
-			metrics.CrossRepoCandidateEdges++
-		}
-	}
-	return metrics
 }
 
 // isCallableCandidate reports whether a node can be selected as a call target.

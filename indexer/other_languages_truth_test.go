@@ -25,7 +25,7 @@ int main() { return run(); }
 			expected: truthRelation{
 				name: "C main calls alpha run", from: truthNode{fileSuffix: "main.c", name: "main", kind: basetypes.KindFunction},
 				to: truthNode{fileSuffix: "alpha/run.h", name: "run", kind: basetypes.KindFunction}, kind: basetypes.EdgeCalls,
-				line: 2, boundary: true,
+				line: 2, origin: basetypes.OriginASTResolved,
 				forbidden: []truthNode{{fileSuffix: "beta/run.h", name: "run", kind: basetypes.KindFunction}},
 			},
 		},
@@ -149,7 +149,7 @@ fn main() { alpha::run(); }
 			expected: truthRelation{
 				name: "Rust main calls alpha run", from: truthNode{fileSuffix: "main.rs", name: "main", kind: basetypes.KindFunction},
 				to: truthNode{fileSuffix: "alpha.rs", name: "run", kind: basetypes.KindFunction}, kind: basetypes.EdgeCalls,
-				line: 2, boundary: true,
+				line: 2, origin: basetypes.OriginASTResolved,
 				forbidden: []truthNode{{fileSuffix: "beta.rs", name: "run", kind: basetypes.KindFunction}},
 			},
 		},
@@ -166,7 +166,7 @@ int main() { return execute(); }
 			expected: truthRelation{
 				name: "C nested include calls lib execute", from: truthNode{fileSuffix: "src/main.c", name: "main", kind: basetypes.KindFunction},
 				to: truthNode{fileSuffix: "lib/service.h", name: "execute", kind: basetypes.KindFunction}, kind: basetypes.EdgeCalls,
-				line: 2, boundary: true,
+				line: 2, origin: basetypes.OriginASTResolved,
 				forbidden: []truthNode{{fileSuffix: "other/service.h", name: "execute", kind: basetypes.KindFunction}},
 			},
 		},

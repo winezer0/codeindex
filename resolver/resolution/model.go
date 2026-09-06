@@ -34,6 +34,7 @@ type ImportConstraint struct {
 	ImportPath          string
 	DeclaredPackageName string
 	TargetFileID        string
+	TargetUnitID        string
 	BindingKind         string
 	ResolutionSource    string
 	Origin              string

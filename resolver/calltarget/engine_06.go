@@ -321,31 +321,6 @@ func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes
 	return resolveAliasCandidate(ctx, edge, matched)
 }
 
-// uniqueImportPathCandidate accepts only exact module-file or module-directory matches.
-func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
-	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
-	fileExact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
-		candidatePath := canonicalGraphPath(candidate.FilePath)
-		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
-	})
-	if len(fileExact) == 1 {
-		return fileExact[0]
-	}
-	if len(fileExact) > 1 {
-		return nil
-	}
-	exact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
-		candidatePath := canonicalGraphPath(candidate.FilePath)
-		return candidateMatchesImportPath(candidatePath, candidate.RepoPrefix, importPath)
-	})
-	if len(exact) == 1 {
-		return exact[0]
-	}
-	if len(exact) > 1 {
-		return nil
-	}
-	return nil
-}
 func collectReExportedCandidates(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol, visited map[string]struct{}, candidates map[string]reexportCandidate) {
 	for _, reexport := range ctx.reexportsByFile[imported.targetFileID] {
 		if !reexportMatchesName(reexport, imported.name) {
