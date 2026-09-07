@@ -266,11 +266,9 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if !apiParamTypesCompatible(spec.paramTypes, edgeArgTypes(edge)) {
 		return false, nil
 	}
-	qualName := basetypes.BuildCanonicalQualName(spec.language, spec.packagePath, spec.receiverType, spec.name, basetypes.KindMethod)
 	node := &basetypes.Node{
 		Kind:              basetypes.KindMethod,
 		Name:              spec.name,
-		QualName:          qualName,
 		PkgName:           spec.packagePath,
 		TypeName:          spec.receiverType,
 		Language:          spec.language,
@@ -308,7 +306,6 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
 		Name:       spec.name,
-		QualName:   qualName,
 		PkgName:    spec.packagePath,
 		TypeName:   spec.receiverType,
 		Language:   spec.language,

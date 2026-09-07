@@ -94,6 +94,9 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if node == nil {
 		return nil
 	}
+	if err := ValidateExternalNodeQualName(node); err != nil {
+		return err
+	}
 	if node.ID == "" {
 		return fmt.Errorf("%w: empty ID", ErrNodeIdentityInvalid)
 	}
@@ -110,24 +113,26 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if parsed.ScopeID != node.ScopeID {
 		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
 	}
-	if externalNodeRequiresQualName(node) && node.QualName == "" {
-		return fmt.Errorf("%w: kind=%q package=%q name=%q", ErrPersistedExternalQualName, node.Kind, node.PkgName, node.Name)
-	}
 	if !persistedNodeFieldsMatch(parsed, node) {
 		return fmt.Errorf("%w: id=%q node=%+v parsed=%+v", ErrPersistedNodeFields, node.ID, *node, parsed)
 	}
 	return nil
 }
+
+// ValidateExternalNodeQualName rejects a derivable external identity without
+// requiring the graph to use scoped canonical IDs.
+func ValidateExternalNodeQualName(node *basetypes.Node) error {
+	if !externalNodeRequiresQualName(node) || node.QualName != "" {
+		return nil
+	}
+	return fmt.Errorf("%w: kind=%q package=%q name=%q", ErrPersistedExternalQualName, node.Kind, node.PkgName, node.Name)
+}
+
 func externalNodeRequiresQualName(node *basetypes.Node) bool {
 	if node == nil || node.DeclarationOrigin != basetypes.DeclarationSynthetic || node.ResolutionState != basetypes.ResolutionExternal || node.PkgName == "" || node.Name == "" {
 		return false
 	}
-	switch node.Kind {
-	case basetypes.KindModule, basetypes.KindFunction, basetypes.KindMethod:
-		return true
-	default:
-		return false
-	}
+	return node.Kind != ""
 }
 func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
 	// These ToNode-only extensions cannot identify a persisted Node independently.

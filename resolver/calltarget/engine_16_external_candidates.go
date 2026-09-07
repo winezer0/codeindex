@@ -109,7 +109,6 @@ func (r *Resolver) materializeExternalFunctionCandidate(ctx *ResolverContext, ed
 	}
 	toNode := basetypes.ToNode{
 		NodeKind: function.Kind, Name: function.Name, PkgName: function.PackagePath,
-		QualName: basetypes.BuildCanonicalQualName(function.Language, function.PackagePath, "", function.Name, function.Kind),
 		Language: function.Language, ArgCount: function.ArgCount, IsResolved: true,
 	}
 	if fallback != nil {
@@ -283,8 +282,7 @@ func (r *Resolver) materializeExternalMethodCandidate(ctx *ResolverContext, edge
 	}
 	node := &basetypes.Node{
 		Kind: basetypes.KindMethod, Name: spec.name,
-		QualName: basetypes.BuildCanonicalQualName(spec.language, spec.packagePath, spec.receiverType, spec.name, basetypes.KindMethod),
-		PkgName:  spec.packagePath, TypeName: spec.receiverType, Language: spec.language,
+		PkgName: spec.packagePath, TypeName: spec.receiverType, Language: spec.language,
 		ModuleClass: spec.moduleClass, ResolutionState: basetypes.ResolutionExternal,
 		DeclarationOrigin: basetypes.DeclarationSynthetic,
 		Meta:              syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true, basetypes.MetaCandidate: true}),
@@ -299,7 +297,7 @@ func (r *Resolver) materializeExternalMethodCandidate(ctx *ResolverContext, edge
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 		return nil, err
 	}
-	toNode := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: spec.name, QualName: node.QualName, PkgName: spec.packagePath, TypeName: spec.receiverType, Language: spec.language, ScopeID: node.ScopeID, ArgCount: spec.argCount, IsResolved: true}
+	toNode := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: spec.name, PkgName: spec.packagePath, TypeName: spec.receiverType, Language: spec.language, ScopeID: node.ScopeID, ArgCount: spec.argCount, IsResolved: true}
 	persisted, err := graph_store.MaterializeExternalNode(toNode)
 	if err != nil {
 		return nil, err

@@ -72,6 +72,11 @@ func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.No
 	})
 }
 func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
+	for i, node := range nodes {
+		if err := graph_store.ValidateExternalNodeQualName(node); err != nil {
+			return fmt.Errorf("node %d: %w", i, err)
+		}
+	}
 	active := s.scopedMode.Load()
 	if !active {
 		for _, node := range nodes {

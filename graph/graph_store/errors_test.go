@@ -258,3 +258,17 @@ func TestValidatePersistedNodeRejectsMissingExternalQualName(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrPersistedExternalQualName)
 	}
 }
+
+func TestValidateExternalNodeQualNameCoversUnscopedTypes(t *testing.T) {
+	node := &basetypes.Node{
+		ID: "legacy-type", Kind: basetypes.KindType, Name: "Settings", PkgName: "Newtonsoft.Json",
+		ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic,
+	}
+	if err := ValidateExternalNodeQualName(node); !errors.Is(err, ErrPersistedExternalQualName) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedExternalQualName)
+	}
+	node.QualName = "Newtonsoft.Json.Settings"
+	if err := ValidateExternalNodeQualName(node); err != nil {
+		t.Fatalf("qualified external type rejected: %v", err)
+	}
+}

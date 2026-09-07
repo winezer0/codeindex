@@ -2676,5 +2676,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Existing explicit qualified names are preserved. Missing names are derived through the parser's language-aware builder, including owner types for methods and complete import paths for modules.
 - Parser contract revision 9 and resolver rule revision 6 require rebuilding indexes created before this identity correction.
 - `basetypes.CanonicalExternalTarget` is the repository-wide normalization boundary, and `MaterializeExternalNode` applies it for codeindex writes; explicit catalog values remain authoritative.
-- Memory and SQLite writes reject external synthetic function, method, and module nodes when package and name are present but `QualName` is absent, and existing field-to-ID validation rejects mismatched values.
+- Memory and SQLite writes reject every external synthetic node with package and name but no `QualName`, including unscoped writes; scoped canonical writes additionally reject any field-to-ID mismatch.
+- Resolver materializers no longer precompute the same qualified name locally; the shared external materialization boundary owns fallback completion.
 - The easy/go parity test scans the complete generated node set and rejects any external synthetic node with sufficient identity fields but no qualified name.
