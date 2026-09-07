@@ -9,6 +9,175 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+type countingQueryReader struct {
+	*graph_memory.Graph
+	allNodes, allEdges  int
+	dispatchInputs      int
+	candidateInputs     int
+	nodeBatch           int
+	outSingle, inSingle int
+	outBatch, inBatch   int
+	outBatchSizes       []int
+}
+
+func (r *countingQueryReader) CandidateEdgesByTargetIDsContext(ctx context.Context, ids []string) ([]*basetypes.Edge, error) {
+	r.candidateInputs++
+	return r.Graph.CandidateEdgesByTargetIDsContext(ctx, ids)
+}
+
+func (r *countingQueryReader) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	r.nodeBatch++
+	return r.Graph.GetNodesByIDsContext(ctx, ids)
+}
+
+func (r *countingQueryReader) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	r.dispatchInputs++
+	return r.Graph.MethodDispatchInputsContext(ctx)
+}
+
+func (r *countingQueryReader) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	r.allNodes++
+	return r.Graph.AllNodesContext(ctx)
+}
+
+func (r *countingQueryReader) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	r.allEdges++
+	return r.Graph.AllEdgesContext(ctx)
+}
+
+func (r *countingQueryReader) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	r.outSingle++
+	return r.Graph.GetOutEdgesContext(ctx, id)
+}
+
+func (r *countingQueryReader) GetInEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	r.inSingle++
+	return r.Graph.GetInEdgesContext(ctx, id)
+}
+
+func (r *countingQueryReader) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	r.outBatch++
+	r.outBatchSizes = append(r.outBatchSizes, len(ids))
+	return r.Graph.GetOutEdgesByNodeIDsContext(ctx, ids)
+}
+
+func (r *countingQueryReader) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	r.inBatch++
+	return r.Graph.GetInEdgesByNodeIDsContext(ctx, ids)
+}
+
+func TestMethodDispatchProjectionBuildsLazilyOnce(t *testing.T) {
+	ctx := context.Background()
+	reader := &countingQueryReader{Graph: graph_memory.New()}
+	for _, node := range []*basetypes.Node{
+		{ID: "iface", Kind: basetypes.KindType, Name: "Iface"},
+		{ID: "iface.Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Iface"},
+		{ID: "impl", Kind: basetypes.KindType, Name: "Impl"},
+		{ID: "impl.Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Impl"},
+	} {
+		if err := reader.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "iface.Run", To: "iface", Kind: basetypes.EdgeMemberOf},
+		{From: "impl", To: "iface", Kind: basetypes.EdgeImplements},
+		{From: "impl.Run", To: "impl", Kind: basetypes.EdgeMemberOf},
+	} {
+		if err := reader.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	engine := mustEngine(t, reader)
+	if reader.allNodes != 0 || reader.allEdges != 0 {
+		t.Fatalf("constructor read projection snapshot: nodes=%d edges=%d", reader.allNodes, reader.allEdges)
+	}
+	persisted := QueryRequest{Starts: []string{"iface.Run"}, Policy: Policy{
+		Projection: ProjectionPersistedOnly, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8},
+	}}
+	if _, err := engine.QueryContext(ctx, persisted); err != nil {
+		t.Fatal(err)
+	}
+	if reader.allNodes != 0 || reader.allEdges != 0 {
+		t.Fatalf("persisted query built dispatch: nodes=%d edges=%d", reader.allNodes, reader.allEdges)
+	}
+	dispatch := QueryRequest{Starts: []string{"iface.Run"}, Targets: []string{"impl.Run"}, Policy: Policy{
+		Profile: basetypes.FlowCall, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8},
+	}}
+	for range 2 {
+		result, err := engine.QueryContext(ctx, dispatch)
+		if err != nil || len(result.Paths) != 1 {
+			t.Fatalf("dispatch result=%+v err=%v", result, err)
+		}
+	}
+	if reader.dispatchInputs != 1 || reader.allNodes != 0 || reader.allEdges != 0 {
+		t.Fatalf("dispatch reads: focused=%d nodes=%d edges=%d", reader.dispatchInputs, reader.allNodes, reader.allEdges)
+	}
+}
+
+func TestTraversalReadsEachFrontierInBatch(t *testing.T) {
+	ctx := context.Background()
+	reader := &countingQueryReader{Graph: graph_memory.New()}
+	for _, id := range []string{"a", "b", "a.next", "b.next"} {
+		if err := reader.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "a", To: "a.next", Kind: basetypes.EdgeCalls},
+		{From: "b", To: "b.next", Kind: basetypes.EdgeCalls},
+	} {
+		if err := reader.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, reader).QueryContext(ctx, QueryRequest{
+		Starts: []string{"a", "b"}, Targets: []string{"a.next", "b.next"},
+		Policy: Policy{Projection: ProjectionPersistedOnly, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8}},
+	})
+	if err != nil || len(result.Paths) != 2 {
+		t.Fatalf("batch traversal result=%+v err=%v", result, err)
+	}
+	if reader.outSingle != 0 || reader.inSingle != 0 || reader.outBatch != 2 {
+		t.Fatalf("adjacency reads: out-single=%d in-single=%d out-batch=%d in-batch=%d", reader.outSingle, reader.inSingle, reader.outBatch, reader.inBatch)
+	}
+}
+
+func TestCandidateProjectionBatchesFrontierLookups(t *testing.T) {
+	ctx := context.Background()
+	reader := &countingQueryReader{Graph: graph_memory.New()}
+	candidateA := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "RunA", IsResolved: true}).ToNodeID()
+	candidateB := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "RunB", IsResolved: true}).ToNodeID()
+	unresolvedA := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "A", Method: "A", IsResolved: false}).ToNodeID()
+	unresolvedB := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "B", Method: "B", IsResolved: false}).ToNodeID()
+	for _, id := range []string{"a", "b", candidateA, candidateB} {
+		if err := reader.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "a", To: unresolvedA, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidateA}}},
+		{From: "b", To: unresolvedB, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidateB}}},
+	} {
+		if err := reader.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	view := NewGraphView(reader)
+	policy := Policy{IncludeDynamicCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
+	outgoing, err := view.OutgoingContextBatch(ctx, []string{"a", "b"}, policy)
+	if err != nil || len(outgoing["a"]) != 1 || len(outgoing["b"]) != 1 || reader.nodeBatch != 1 {
+		t.Fatalf("outgoing=%v node-batches=%d err=%v", outgoing, reader.nodeBatch, err)
+	}
+	incoming, err := view.IncomingContextBatch(ctx, []string{candidateA, candidateB}, policy)
+	if err != nil || len(incoming[candidateA]) != 1 || len(incoming[candidateB]) != 1 {
+		t.Fatalf("incoming=%v err=%v", incoming, err)
+	}
+	if reader.candidateInputs != 1 || reader.allEdges != 0 || reader.nodeBatch != 2 {
+		t.Fatalf("incoming candidate reads: candidates=%d all-edges=%d node-batches=%d", reader.candidateInputs, reader.allEdges, reader.nodeBatch)
+	}
+}
+
 func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	graph := graph_memory.New()
 	route := &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: "http"}}
@@ -347,6 +516,52 @@ func TestMethodDispatchIndexBindsProjectionRevision(t *testing.T) {
 	}
 	if !projector.AnalysisRevision().Equal(analysiscontract.Current(want)) {
 		t.Fatalf("analysis revision = %#v, want current contract at projection %d", projector.AnalysisRevision(), want)
+	}
+}
+func TestMethodDispatchProjectionRefreshesAfterGraphMutation(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "iface-type", Kind: basetypes.KindType, Name: "Iface"},
+		{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Iface"},
+	} {
+		graph.AddNodeContext(ctx, node)
+	}
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
+	engine := mustEngine(t, graph)
+	request := QueryRequest{
+		Starts: []string{"iface-method"}, Targets: []string{"impl-method"},
+		Policy: Policy{Profile: basetypes.FlowCall, Budget: Budget{MaxDepth: 1}},
+	}
+	result, err := engine.QueryContext(ctx, request)
+	if err != nil || len(result.Paths) != 0 {
+		t.Fatalf("path before mutation = %+v, error = %v", result.Paths, err)
+	}
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "impl-type", Kind: basetypes.KindType, Name: "Impl"})
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Impl"})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
+	result, err = engine.QueryContext(ctx, request)
+	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeMethodDispatchTo {
+		t.Fatalf("path after mutation = %+v, error = %v", result.Paths, err)
+	}
+}
+
+func TestQueryStatsReportActualEdgeWork(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"route"}, Targets: []string{"handler"},
+		Policy: Policy{Profile: basetypes.FlowCall, Budget: Budget{MaxDepth: 1}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Stats.ReadEdges == 0 || result.Stats.EvaluatedEdges == 0 || result.Stats.MaterializedEdges == 0 || result.Stats.TraversedEdges != 1 {
+		t.Fatalf("query stats = %+v, want non-zero actual work and one traversed edge", result.Stats)
 	}
 }
 func TestDispatchProjectionLeavesFanoutToTraversal(t *testing.T) {

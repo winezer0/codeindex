@@ -98,6 +98,9 @@ type QueryStats struct {
 	ProjectionEdges   int
 	ProjectionInputs  int
 	CandidateBranches int
+	ReadEdges         int
+	EvaluatedEdges    int
+	MaterializedEdges int
 	TruncationReasons []string
 }
 
@@ -127,6 +130,7 @@ type NodeScope struct {
 type RelationQueryResult struct {
 	Edges      []*basetypes.Edge
 	Truncation Truncation
+	Stats      QueryStats
 }
 
 // SeedQuery describes a source or sink symbol with optional caller context.
@@ -185,6 +189,8 @@ type SeedQueryResult struct {
 type ContextProjector interface {
 	OutgoingContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
 	IncomingContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
+	OutgoingContextBatch(context.Context, []string, querypolicy.Policy) (map[string][]*basetypes.Edge, error)
+	IncomingContextBatch(context.Context, []string, querypolicy.Policy) (map[string][]*basetypes.Edge, error)
 }
 
 // Truncation describes bounded work without implying non-reachability.

@@ -44,6 +44,41 @@ func BenchmarkQueryRelationSelectors(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkQueryRelationsBatchedFrontiers(b *testing.B) {
+	engine := newEngine(benchmarkQueryGraph())
+	request := RelationQueryRequest{NodeID: "node-0", Profile: basetypes.FlowCall, Budget: Budget{MaxDepth: 10, MaxEdges: 10000}}
+	b.ReportAllocs()
+	for b.Loop() {
+		result, err := engine.QueryRelations(context.Background(), request)
+		if err != nil || len(result.Edges) == 0 {
+			b.Fatalf("QueryRelations result=%+v err=%v", result, err)
+		}
+	}
+}
+
+func BenchmarkCandidateFrontierProjection(b *testing.B) {
+	graph := graph_memory.New()
+	starts := make([]string, 0, 256)
+	for index := range 256 {
+		start := fmt.Sprintf("caller-%d", index)
+		candidate := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: fmt.Sprintf("Run%d", index), IsResolved: true}).ToNodeID()
+		unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", StartLine: index + 1, IsResolved: false}).ToNodeID()
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: start, Kind: basetypes.KindFunction})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: candidate, Kind: basetypes.KindMethod})
+		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: start, To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidate}}})
+		starts = append(starts, start)
+	}
+	view := NewGraphView(graph)
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
+	b.ReportAllocs()
+	for b.Loop() {
+		result, err := view.OutgoingContextBatch(context.Background(), starts, policy)
+		if err != nil || len(result) != len(starts) {
+			b.Fatalf("candidate frontier size=%d err=%v", len(result), err)
+		}
+	}
+}
 func benchmarkQueryGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for layer := 0; layer < 10; layer++ {

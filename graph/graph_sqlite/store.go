@@ -231,7 +231,7 @@ func open(path string, readOnly bool) (*Store, error) {
 func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
 		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
-		"constant_values", "import_bindings", "ref_facts",
+		"constant_values", "import_bindings", "ref_facts", "edge_candidate_targets",
 		"node_search_fts", "codeindex_meta",
 	} {
 		var name string
@@ -241,29 +241,31 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, contract := range map[string][]string{
-		"nodes":            {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
-		"edges":            {"from_id", "to_id", "kind", "file_path"},
-		"code_scopes":      {"scope_id", "workspace_id", "repo_prefix", "project_id"},
-		"codeindex_meta":   {"id", "schema_version", "identity_version", "search_index_version"},
-		"file_mtimes":      {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
-		"repo_index_state": {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
-		"constant_values":  {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
-		"import_bindings":  {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
-		"ref_facts":        {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
+		"nodes":                  {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
+		"edges":                  {"from_id", "to_id", "kind", "file_path"},
+		"code_scopes":            {"scope_id", "workspace_id", "repo_prefix", "project_id"},
+		"codeindex_meta":         {"id", "schema_version", "identity_version", "search_index_version"},
+		"edge_candidate_targets": {"edge_id", "target_id", "candidate_ordinal"},
+		"file_mtimes":            {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
+		"repo_index_state":       {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
+		"constant_values":        {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
+		"import_bindings":        {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
+		"ref_facts":              {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
 	} {
 		if err := requireTableColumns(db, table, contract); err != nil {
 			return err
 		}
 	}
 	for table, primaryKey := range map[string][]string{
-		"codeindex_meta":   {"id"},
-		"nodes":            {"id"},
-		"code_scopes":      {"scope_id"},
-		"file_mtimes":      {"scope_id", "file_path"},
-		"repo_index_state": {"scope_id"},
-		"constant_values":  {"scope_id", "node_id"},
-		"import_bindings":  {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
-		"ref_facts":        {"scope_id", "from_id", "to_id", "kind", "line"},
+		"codeindex_meta":         {"id"},
+		"nodes":                  {"id"},
+		"code_scopes":            {"scope_id"},
+		"file_mtimes":            {"scope_id", "file_path"},
+		"repo_index_state":       {"scope_id"},
+		"constant_values":        {"scope_id", "node_id"},
+		"import_bindings":        {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
+		"ref_facts":              {"scope_id", "from_id", "to_id", "kind", "line"},
+		"edge_candidate_targets": {"edge_id", "target_id"},
 	} {
 		if err := requireTablePrimaryKey(db, table, primaryKey); err != nil {
 			return err

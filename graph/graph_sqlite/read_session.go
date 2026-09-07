@@ -365,9 +365,25 @@ func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*bas
 	}
 	return r.store.ProjectionInputsContext(ctx)
 }
+func (r *readSessionReader) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return r.store.MethodDispatchInputsContext(ctx)
+}
+func (r *readSessionReader) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs []string) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.CandidateEdgesByTargetIDsContext(ctx, targetIDs)
+}
 
 var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
+var _ graph_store.ContextMethodDispatchReader = (*readSessionReader)(nil)
+var _ graph_store.ContextCandidateEdgeReader = (*readSessionReader)(nil)
 var _ graph_store.ContextAnalysisContractValidator = (*readSessionReader)(nil)
 var _ graph_store.ScopedImportBindingReader = (*readSessionReader)(nil)
 var _ graph_store.ScopedImportBindingSnapshotReader = (*readSessionReader)(nil)

@@ -308,7 +308,7 @@ func TestRegistryCallDispatchesStatusWithEmptyPayload(t *testing.T) {
 	if !ok {
 		t.Fatalf("result type = %T, want toolscontract.StatusResult", result)
 	}
-	if !status.Ready || status.NodeCount != 2 || status.EdgeCount != 1 {
+	if !status.Ready || status.NodeCount != 3 || status.EdgeCount != 2 {
 		t.Fatalf("status = %+v, want ready graph counts", status)
 	}
 }
@@ -346,9 +346,11 @@ func newTestRegistry(t *testing.T) *Registry {
 		[]*basetypes.Node{
 			testNode("main.go", basetypes.KindFile, "main.go", "main.go", 1),
 			testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
+			testNode("main.go::Caller", basetypes.KindFunction, "Caller", "main.go", 8),
 		},
 		[]*basetypes.Edge{
 			testEdge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
+			testEdge("main.go::Caller", "main.go::Handle", basetypes.EdgeCalls, 9),
 		},
 	)
 	service, err := queryserv.NewService(g)

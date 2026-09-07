@@ -1,6 +1,125 @@
 package traverse
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type queryWorkStats struct {
+	readEdges, evaluatedEdges, materializedEdges int
+}
+
+type queryWorkStatsKey struct{}
+
+func withQueryWorkStats(ctx context.Context) (context.Context, *queryWorkStats) {
+	stats := &queryWorkStats{}
+	return context.WithValue(ctx, queryWorkStatsKey{}, stats), stats
+}
+
+func recordQueryWork(ctx context.Context, read, evaluated, materialized int) {
+	if stats, ok := ctx.Value(queryWorkStatsKey{}).(*queryWorkStats); ok {
+		stats.readEdges += read
+		stats.evaluatedEdges += evaluated
+		stats.materializedEdges += materialized
+	}
+}
+
+func edgeMapSize(values map[string][]*basetypes.Edge) int {
+	total := 0
+	for _, edges := range values {
+		total += len(edges)
+	}
+	return total
+}
+
+func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQueryReader, nodeIDs []string, edgesByNode map[string][]*basetypes.Edge, policy Policy) (map[string][]*basetypes.Edge, error) {
+	if reader == nil || !candidateExpansionEnabled(policy) {
+		return edgesByNode, nil
+	}
+	all, err := incomingCandidateEdges(ctx, reader, nodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	maxCandidates := policy.Budget.MaxCandidates
+	if maxCandidates <= 0 {
+		maxCandidates = 8
+	}
+	wanted := make(map[string]struct{}, len(nodeIDs))
+	for _, nodeID := range nodeIDs {
+		if nodeID != "" {
+			wanted[nodeID] = struct{}{}
+		}
+	}
+	projections := collectIncomingCandidates(ctx, all, wanted, maxCandidates)
+	if err := ctx.Err(); err != nil || len(projections) == 0 {
+		return edgesByNode, err
+	}
+	nodes, err := reader.GetNodesByIDsContext(ctx, nodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, nodeID := range nodeIDs {
+		if nodes[nodeID] == nil {
+			continue
+		}
+		for _, projection := range projections[nodeID] {
+			clone := *projection.edge
+			clone.To = projection.id
+			clone.Meta = CloneQueryMeta(projection.edge.Meta)
+			clone.Meta[QueryCandidateBranchMeta] = true
+			recordQueryWork(ctx, 0, 1, 0)
+			if Evaluate(&clone, filterOptions(policy)).Allowed {
+				edgesByNode[nodeID] = append(edgesByNode[nodeID], &clone)
+				recordQueryWork(ctx, 0, 0, 1)
+			}
+		}
+	}
+	return edgesByNode, nil
+}
+
+func incomingCandidateEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeIDs []string) ([]*basetypes.Edge, error) {
+	if candidateReader, ok := reader.(graph_store.ContextCandidateEdgeReader); ok {
+		return candidateReader.CandidateEdgesByTargetIDsContext(ctx, nodeIDs)
+	}
+	return graph_store.ReadAllEdgesStrict(ctx, reader)
+}
+
+func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wanted map[string]struct{}, limit int) map[string][]incomingCandidateProjection {
+	result := make(map[string][]incomingCandidateProjection)
+	for _, edge := range edges {
+		if ctx.Err() != nil {
+			break
+		}
+		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		candidateIDs := CandidateNodeIDsFromEdge(edge)
+		if len(candidateIDs) > limit {
+			candidateIDs = candidateIDs[:limit]
+		}
+		for _, candidateID := range candidateIDs {
+			if _, exists := wanted[candidateID]; exists {
+				result[candidateID] = append(result[candidateID], incomingCandidateProjection{edge: edge, id: candidateID})
+				break
+			}
+		}
+	}
+	return result
+}
+
+type incomingCandidateProjection struct {
+	edge *basetypes.Edge
+	id   string
+}
+
+func candidateExpansionEnabled(policy Policy) bool {
+	if !policy.IncludeDynamicCandidates {
+		return false
+	}
+	return len(policy.Confidence.States) == 0 || ContainsResolutionState(policy.Confidence.States, StateCandidate)
+}
 
 // CandidateNodeIDs returns stable candidate IDs and applies endpoint fallback.
 func CandidateNodeIDs(edge *basetypes.Edge, reverse bool) []string {

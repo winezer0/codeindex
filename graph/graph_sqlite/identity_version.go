@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 )
 
-const databaseSchemaVersion = 6
+const databaseSchemaVersion = 7
 
 // ensureDatabaseMetadata initializes and validates the singleton database metadata row.
 func ensureDatabaseMetadata(db *sql.DB, fresh bool) error {

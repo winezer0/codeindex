@@ -18,6 +18,11 @@ type MethodDispatchProjector struct {
 	inputCount       int
 	contextReader    graph_store.ContextProjectionReader
 }
+
+func (p *MethodDispatchProjector) Applies(policy Policy) bool {
+	return p != nil && policy.IncludeMethodDispatch && policyAllowsProjection(policy, basetypes.EdgeMethodDispatchTo)
+}
+
 type methodDispatchTypeTarget struct {
 	id    string
 	name  string
@@ -82,24 +87,44 @@ func (p *MethodDispatchProjector) InputCount() int {
 
 // OutgoingContext returns abstract-method-to-target edges.
 func (p *MethodDispatchProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if p == nil || !policy.IncludeMethodDispatch {
-		return nil, nil
-	}
-	if err := contextError(ctx); err != nil {
-		return nil, err
-	}
-	return p.edgesFor(nodeID, p.forward, policy.Budget.MaxFanout), nil
+	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
 }
 
 // IncomingContext returns target-to-abstract-method edges in original edge direction.
 func (p *MethodDispatchProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.IncomingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+// OutgoingContextBatch returns abstract-method-to-target edges for one frontier.
+func (p *MethodDispatchProjector) OutgoingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if p == nil || !policy.IncludeMethodDispatch {
-		return nil, nil
+		return result, nil
 	}
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.reverseEdgesFor(nodeID, policy.Budget.MaxFanout), nil
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = p.edgesFor(nodeID, p.forward, policy.Budget.MaxFanout)
+	}
+	return result, nil
+}
+
+// IncomingContextBatch returns target-to-abstract-method edges for one frontier.
+func (p *MethodDispatchProjector) IncomingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
+	if p == nil || !policy.IncludeMethodDispatch {
+		return result, nil
+	}
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = p.reverseEdgesFor(nodeID, policy.Budget.MaxFanout)
+	}
+	return result, nil
 }
 func (p *MethodDispatchProjector) edgesFor(nodeID string, index map[string][]string, maxFanout int) []*basetypes.Edge {
 	from := nodeID
@@ -143,7 +168,12 @@ func buildMethodDispatchIndexContext(ctx context.Context, p *MethodDispatchProje
 		edges []*basetypes.Edge
 		err   error
 	)
-	if snapshotReader, ok := reader.(graph_store.ContextProjectionSnapshotReader); ok {
+	if dispatchReader, ok := reader.(graph_store.ContextMethodDispatchReader); ok {
+		nodes, edges, err = dispatchReader.MethodDispatchInputsContext(ctx)
+		if err != nil {
+			return err
+		}
+	} else if snapshotReader, ok := reader.(graph_store.ContextProjectionSnapshotReader); ok {
 		nodes, edges, err = snapshotReader.ProjectionInputsContext(ctx)
 		if err != nil {
 			return err
@@ -159,6 +189,7 @@ func buildMethodDispatchIndexContext(ctx context.Context, p *MethodDispatchProje
 		}
 	}
 	p.inputCount = len(nodes) + len(edges)
+	recordQueryWork(ctx, len(edges), 0, 0)
 	nodesByID := nodesByID(nodes)
 	if len(nodesByID) == 0 && len(edges) > 0 {
 		nodesByID, err = reader.GetNodesByIDsContext(ctx, methodDispatchNodeIDs(edges))

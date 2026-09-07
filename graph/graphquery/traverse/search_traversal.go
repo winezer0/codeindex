@@ -2,245 +2,59 @@ package traverse
 
 import (
 	"context"
-
-	"github.com/winezer0/parser/basetypes"
+	"sort"
 )
 
-type traversalState struct {
-	node  string
-	path  Path
-	depth int
+func (e *Engine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
+	return selectReturnedPaths(e.enumerateForward(ctx, starts, targets, policy), policy)
 }
 
-func (e *Engine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
-	if policy.ReturnMode == ReturnTopPaths {
-		return e.enumerateForward(ctx, starts, targets, policy)
-	}
-	result := QueryResult{}
-	for _, start := range uniqueStrings(starts) {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
-		partPolicy := policy
-		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-		if partPolicy.Budget.MaxStates <= 0 {
-			result.Truncated = true
-			break
-		}
-		part := e.forwardRoot(ctx, start, targets, partPolicy)
-		result = mergePathResults(result, part, policy)
-	}
-	return result
-}
-func (e *Engine) forwardRoot(ctx context.Context, start string, targets []string, policy Policy) QueryResult {
-	targetSet := stringSet(targets)
-	queue := initialStates([]string{start})
-	visited := make(map[string]struct{}, len(queue))
-	result := QueryResult{}
-	for len(queue) > 0 && len(result.Paths) < policy.Budget.MaxPaths && result.Visited < policy.Budget.MaxStates {
-		if cancelled(ctx) {
-			result.Truncated = true
-			break
-		}
-		state := queue[0]
-		queue = queue[1:]
-		if _, seen := visited[state.node]; seen {
-			continue
-		}
-		visited[state.node] = struct{}{}
-		result.Visited++
-		if state.depth >= policy.Budget.MaxDepth {
-			result.Truncated = true
-			if shouldRecord(state, targetSet, []string{start}) {
-				result.Paths = append(result.Paths, state.path)
-				result.Reachable = append(result.Reachable, state.node)
-			}
-			continue
-		}
-		edges, err := e.view.OutgoingContext(ctx, state.node, policy)
-		if err != nil {
-			result.Error = err
-			return result
-		}
-		observeEdges(&result, edges)
-		if len(edges) > policy.Budget.MaxFanout {
-			edges = edges[:policy.Budget.MaxFanout]
-			result.Truncated = true
-		}
-		if len(targetSet) > 0 && shouldRecord(state, targetSet, []string{start}) {
-			result.Paths = append(result.Paths, state.path)
-			result.Reachable = append(result.Reachable, state.node)
-			continue
-		}
-		if len(targetSet) == 0 && len(edges) == 0 && shouldRecord(state, targetSet, []string{start}) {
-			result.Paths = append(result.Paths, state.path)
-			result.Reachable = append(result.Reachable, state.node)
-		}
-		for _, edge := range edges {
-			queue = append(queue, traversalState{
-				node:  edge.To,
-				path:  extendPath(state.path, edge, edge.To),
-				depth: state.depth + 1,
-			})
-		}
-	}
-	if len(queue) > 0 {
-		result.Truncated = true
-	}
-	return result
-}
 func (e *Engine) reverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
-	if policy.ReturnMode == ReturnTopPaths {
-		return e.enumerateReverse(ctx, sinks, sources, policy)
-	}
-	result := QueryResult{}
-	for _, sink := range uniqueStrings(sinks) {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
-		partPolicy := policy
-		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-		if partPolicy.Budget.MaxStates <= 0 {
-			result.Truncated = true
-			break
-		}
-		part := e.reverseRoot(ctx, sink, sources, partPolicy)
-		result = mergePathResults(result, part, policy)
-	}
-	return result
+	return selectReturnedPaths(e.enumerateReverse(ctx, sinks, sources, policy), policy)
 }
-func (e *Engine) reverseRoot(ctx context.Context, sink string, sources []string, policy Policy) QueryResult {
-	targetSet := stringSet(sources)
-	queue := initialStates([]string{sink})
-	visited := make(map[string]struct{}, len(queue))
-	result := QueryResult{}
-	for len(queue) > 0 && len(result.Paths) < policy.Budget.MaxPaths && result.Visited < policy.Budget.MaxStates {
-		if cancelled(ctx) {
-			result.Truncated = true
-			break
-		}
-		state := queue[0]
-		queue = queue[1:]
-		if _, seen := visited[state.node]; seen {
-			continue
-		}
-		visited[state.node] = struct{}{}
-		result.Visited++
-		if state.depth >= policy.Budget.MaxDepth {
-			result.Truncated = true
-			if shouldRecord(state, targetSet, []string{sink}) {
-				path := reversePath(state.path)
-				result.Paths = append(result.Paths, path)
-				result.Reachable = append(result.Reachable, state.node)
-			}
-			continue
-		}
-		edges, err := e.view.IncomingContext(ctx, state.node, policy)
-		if err != nil {
-			result.Error = err
-			return result
-		}
-		observeEdges(&result, edges)
-		if len(edges) > policy.Budget.MaxFanout {
-			edges = edges[:policy.Budget.MaxFanout]
-			result.Truncated = true
-		}
-		if len(targetSet) > 0 && shouldRecord(state, targetSet, []string{sink}) {
-			result.Paths = append(result.Paths, reversePath(state.path))
-			result.Reachable = append(result.Reachable, state.node)
-			continue
-		}
-		if len(targetSet) == 0 && len(edges) == 0 && shouldRecord(state, targetSet, []string{sink}) {
-			result.Paths = append(result.Paths, reversePath(state.path))
-			result.Reachable = append(result.Reachable, state.node)
-		}
-		for _, edge := range edges {
-			queue = append(queue, traversalState{
-				node:  edge.From,
-				path:  extendPath(state.path, edge, edge.From),
-				depth: state.depth + 1,
-			})
-		}
-	}
-	if len(queue) > 0 {
-		result.Truncated = true
-	}
-	return result
-}
+
 func (e *Engine) bidirectional(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	if len(starts) == 0 || len(targets) == 0 {
 		return QueryResult{}
 	}
-	if policy.ReturnMode == ReturnTopPaths {
-		return e.enumerateBetween(ctx, starts, targets, policy)
+	return selectReturnedPaths(e.enumerateBetween(ctx, starts, targets, policy), policy)
+}
+
+func selectReturnedPaths(result QueryResult, policy Policy) QueryResult {
+	if policy.ReturnMode == ReturnTopPaths || len(result.Paths) < 2 {
+		return result
 	}
-	result := QueryResult{}
-	seen := make(map[string]struct{})
-	for _, start := range uniqueStrings(starts) {
-		for _, target := range uniqueStrings(targets) {
-			if len(result.Paths) >= policy.Budget.MaxPaths {
-				result.Truncated = true
-				return result
-			}
-			pair := e.bidirectionalPair(ctx, start, target, policy)
-			if pair.Error != nil {
-				result.Error = pair.Error
-				return result
-			}
-			result.Visited += pair.Visited
-			result.Stats = mergeQueryStats(result.Stats, pair.Stats)
-			result.Truncated = result.Truncated || pair.Truncated
-			for _, path := range pair.Paths {
-				key := pathKey(path)
-				if _, exists := seen[key]; exists {
-					continue
-				}
-				seen[key] = struct{}{}
-				result.Paths = append(result.Paths, path)
-				result.Reachable = append(result.Reachable, target)
-			}
+	selected := make(map[string]Path)
+	for _, path := range result.Paths {
+		key := endpointPairKey(path)
+		current, exists := selected[key]
+		if !exists || betterQueryPath(path, current, policy.ReturnMode) {
+			selected[key] = path
+		}
+	}
+	result.Paths = result.Paths[:0]
+	result.Reachable = result.Reachable[:0]
+	for _, path := range selected {
+		result.Paths = append(result.Paths, path)
+	}
+	sort.SliceStable(result.Paths, func(i, j int) bool {
+		return pathKey(result.Paths[i]) < pathKey(result.Paths[j])
+	})
+	for _, path := range result.Paths {
+		if len(path.Nodes) > 0 {
+			result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
 		}
 	}
 	return result
 }
-func (e *Engine) bidirectionalPair(ctx context.Context, start, target string, policy Policy) QueryResult {
-	left := e.forwardMap(ctx, []string{start}, policy)
-	right := e.reverseMap(ctx, []string{target}, policy)
-	result := QueryResult{Visited: left.visited + right.visited, Truncation: Truncation{Truncated: left.truncated || right.truncated}}
-	if left.err != nil {
-		result.Error = left.err
-		return result
+
+func endpointPairKey(path Path) string {
+	if len(path.Nodes) == 0 {
+		return ""
 	}
-	if right.err != nil {
-		result.Error = right.err
-		return result
-	}
-	result.Stats = mergeQueryStats(left.stats, right.stats)
-	var best *Path
-	for meet, leftPath := range left.paths {
-		rightPath, ok := right.paths[meet]
-		if !ok {
-			continue
-		}
-		path := combinePaths(leftPath, rightPath)
-		if len(path.Edges) > policy.Budget.MaxDepth {
-			result.Truncated = true
-			continue
-		}
-		if best == nil || betterQueryPath(path, *best, policy.ReturnMode) {
-			candidate := path
-			best = &candidate
-		}
-	}
-	if best != nil {
-		result.Paths = append(result.Paths, *best)
-	}
-	return result
+	return path.Nodes[0] + "\x00" + path.Nodes[len(path.Nodes)-1]
 }
+
 func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 	if mode == ReturnShortestPair {
 		if len(candidate.Edges) != len(current.Edges) {
@@ -249,76 +63,4 @@ func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 		return pathKey(candidate) < pathKey(current)
 	}
 	return betterPath(candidate, current)
-}
-
-type traversalMap struct {
-	paths     map[string]Path
-	visited   int
-	truncated bool
-	stats     QueryStats
-	err       error
-}
-
-func (e *Engine) forwardMap(ctx context.Context, starts []string, policy Policy) traversalMap {
-	return e.buildMap(ctx, starts, policy, false)
-}
-func (e *Engine) reverseMap(ctx context.Context, targets []string, policy Policy) traversalMap {
-	return e.buildMap(ctx, targets, policy, true)
-}
-func (e *Engine) buildMap(ctx context.Context, roots []string, policy Policy, reverse bool) traversalMap {
-	result := traversalMap{paths: make(map[string]Path)}
-	queue := initialStates(roots)
-	for len(queue) > 0 && result.visited < policy.Budget.MaxStates {
-		if cancelled(ctx) {
-			result.truncated = true
-			break
-		}
-		state := queue[0]
-		queue = queue[1:]
-		if _, exists := result.paths[state.node]; exists {
-			continue
-		}
-		result.paths[state.node] = state.path
-		result.visited++
-		if state.depth >= policy.Budget.MaxDepth {
-			result.truncated = true
-			continue
-		}
-		var edges []*basetypes.Edge
-		var err error
-		if reverse {
-			edges, err = e.view.IncomingContext(ctx, state.node, policy)
-		} else {
-			edges, err = e.view.OutgoingContext(ctx, state.node, policy)
-		}
-		if err != nil {
-			result.err = err
-			return result
-		}
-		remainingEdges := policy.Budget.MaxEdges - result.stats.TraversedEdges
-		if remainingEdges <= 0 {
-			result.truncated = true
-			break
-		}
-		if len(edges) > remainingEdges {
-			edges = edges[:remainingEdges]
-			result.truncated = true
-		}
-		observeStats(&result.stats, edges)
-		if len(edges) > policy.Budget.MaxFanout {
-			edges = edges[:policy.Budget.MaxFanout]
-			result.truncated = true
-		}
-		for _, edge := range edges {
-			node := edge.To
-			if reverse {
-				node = edge.From
-			}
-			queue = append(queue, traversalState{node: node, path: extendPath(state.path, edge, node), depth: state.depth + 1})
-		}
-	}
-	if len(queue) > 0 {
-		result.truncated = true
-	}
-	return result
 }

@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"sync"
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -18,11 +19,15 @@ func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*Eng
 	if err != nil {
 		return nil, err
 	}
-	route := newContextRouteHandlerProjector(contextReader)
-	dispatch, err := newContextMethodDispatchProjector(ctx, contextReader)
-	if err != nil {
-		return nil, err
+	revision := analysiscontract.Current(0)
+	if readerWithRevision, ok := contextReader.(graph_store.ContextProjectionRevisionReader); ok {
+		revision, err = graph_store.CurrentAnalysisRevision(ctx, readerWithRevision)
+		if err != nil {
+			return nil, err
+		}
 	}
+	route := newContextRouteHandlerProjector(contextReader)
+	dispatch := newLazyMethodDispatchProjector(contextReader, revision)
 	return newEngine(contextReader, route, dispatch, newContextDerivedProjector(contextReader)), nil
 }
 
@@ -31,7 +36,11 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	if e == nil || e.view == nil {
 		return QueryResult{}
 	}
+	ctx, work := withQueryWorkStats(ctx)
 	policy := querypolicy.Normalize(request.Policy)
+	if err := e.refreshProjectionRevision(ctx, policy); err != nil {
+		return QueryResult{Error: err}
+	}
 	var result QueryResult
 	switch request.Direction {
 	case DirectionReverse:
@@ -43,8 +52,10 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	}
 	result.Diagnostics = append(policyDiagnostics(policy), result.Diagnostics...)
 	result.Stats.ExpandedEdgeKinds = len(expandedKinds(policy))
-	result.Stats.ProjectionInputs = e.projectionInputs
-	result.Stats.VisitedStates = result.Visited
+	result.Stats.ProjectionInputs = e.currentProjectionInputs()
+	result.Stats.ReadEdges = work.readEdges
+	result.Stats.EvaluatedEdges = work.evaluatedEdges
+	result.Stats.MaterializedEdges = work.materializedEdges
 	for index := range result.Paths {
 		if result.Paths[index].Confidence <= 0 {
 			result.Paths[index].Confidence = pathConfidence(result.Paths[index])
@@ -61,7 +72,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 			code, message = diagnosticCancelled, "query context was cancelled"
 		case result.Stats.TraversedEdges >= policy.Budget.MaxEdges:
 			code, message = TruncationMaxEdges, "query edge budget was exhausted"
-		case result.Visited >= policy.Budget.MaxStates:
+		case result.Stats.VisitedStates >= policy.Budget.MaxStates:
 			code, message = diagnosticStates, "query state budget was exhausted"
 		case len(result.Paths) >= policy.Budget.MaxPaths:
 			code, message = "path_budget", "query path budget was exhausted"
@@ -160,8 +171,116 @@ func expandedKinds(policy Policy) []basetypes.EdgeKind {
 // Engine performs bounded traversal over a GraphView.
 type Engine struct {
 	view             *GraphView
-	projectionInputs int
 	analysisRevision analysiscontract.Revision
+}
+
+type projectionMetadata interface {
+	InputCount() int
+	AnalysisRevision() analysiscontract.Revision
+}
+
+type lazyMethodDispatchProjector struct {
+	reader    graph_store.ContextQueryReader
+	revision  analysiscontract.Revision
+	mu        sync.Mutex
+	projector *MethodDispatchProjector
+}
+
+func newLazyMethodDispatchProjector(reader graph_store.ContextQueryReader, revision analysiscontract.Revision) *lazyMethodDispatchProjector {
+	return &lazyMethodDispatchProjector{reader: reader, revision: revision}
+}
+
+func (p *lazyMethodDispatchProjector) Applies(policy Policy) bool {
+	return p != nil && policy.IncludeMethodDispatch && policyAllowsProjection(policy, basetypes.EdgeMethodDispatchTo)
+}
+
+func (p *lazyMethodDispatchProjector) ensure(ctx context.Context) (*MethodDispatchProjector, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.projector != nil {
+		return p.projector, nil
+	}
+	projector, err := newContextMethodDispatchProjector(ctx, p.reader)
+	if err != nil {
+		return nil, err
+	}
+	p.projector = projector
+	return projector, nil
+}
+
+func (p *lazyMethodDispatchProjector) refresh(ctx context.Context) error {
+	reader, ok := p.reader.(graph_store.ContextProjectionRevisionReader)
+	if !ok {
+		return nil
+	}
+	projection, err := reader.ProjectionRevisionContext(ctx)
+	if err != nil {
+		return err
+	}
+	revision := analysiscontract.Current(projection)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.revision.Equal(revision) {
+		p.revision = revision
+		p.projector = nil
+	}
+	return nil
+}
+
+func (p *lazyMethodDispatchProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+func (p *lazyMethodDispatchProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.IncomingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+func (p *lazyMethodDispatchProjector) OutgoingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	if p == nil || !policy.IncludeMethodDispatch {
+		return make(map[string][]*basetypes.Edge, len(nodeIDs)), nil
+	}
+	projector, err := p.ensure(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return projector.OutgoingContextBatch(ctx, nodeIDs, policy)
+}
+
+func (p *lazyMethodDispatchProjector) IncomingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	if p == nil || !policy.IncludeMethodDispatch {
+		return make(map[string][]*basetypes.Edge, len(nodeIDs)), nil
+	}
+	projector, err := p.ensure(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return projector.IncomingContextBatch(ctx, nodeIDs, policy)
+}
+
+func (p *lazyMethodDispatchProjector) InputCount() int {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.projector == nil {
+		return 0
+	}
+	return p.projector.InputCount()
+}
+
+func (p *lazyMethodDispatchProjector) AnalysisRevision() analysiscontract.Revision {
+	if p == nil {
+		return analysiscontract.Revision{}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.projector != nil {
+		return p.projector.AnalysisRevision()
+	}
+	return p.revision
 }
 
 // AnalysisRevision returns the complete cache identity bound to this query
@@ -169,6 +288,13 @@ type Engine struct {
 func (e *Engine) AnalysisRevision() analysiscontract.Revision {
 	if e == nil {
 		return analysiscontract.Revision{}
+	}
+	if e.view != nil {
+		for _, projector := range e.view.projectors {
+			if metadata, ok := projector.(projectionMetadata); ok {
+				return metadata.AnalysisRevision()
+			}
+		}
 	}
 	return e.analysisRevision
 }
@@ -182,17 +308,39 @@ func (e *Engine) View() *GraphView {
 }
 
 func newEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *Engine {
-	inputs := 0
 	revision := analysiscontract.Current(0)
 	for _, projector := range projectors {
-		if dispatch, ok := projector.(*MethodDispatchProjector); ok {
-			inputs += dispatch.InputCount()
-			revision = dispatch.AnalysisRevision()
+		if metadata, ok := projector.(projectionMetadata); ok {
+			revision = metadata.AnalysisRevision()
 		}
 	}
 	return &Engine{
 		view:             newContextGraphView(reader, projectors...),
-		projectionInputs: inputs,
 		analysisRevision: revision,
 	}
+}
+
+func (e *Engine) currentProjectionInputs() int {
+	if e == nil || e.view == nil {
+		return 0
+	}
+	inputs := 0
+	for _, projector := range e.view.projectors {
+		if metadata, ok := projector.(projectionMetadata); ok {
+			inputs += metadata.InputCount()
+		}
+	}
+	return inputs
+}
+
+func (e *Engine) refreshProjectionRevision(ctx context.Context, policy Policy) error {
+	if e == nil || e.view == nil {
+		return nil
+	}
+	for _, projector := range e.view.projectors {
+		if lazy, ok := projector.(*lazyMethodDispatchProjector); ok && lazy.Applies(policy) {
+			return lazy.refresh(ctx)
+		}
+	}
+	return nil
 }

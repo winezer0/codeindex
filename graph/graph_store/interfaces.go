@@ -108,6 +108,18 @@ type ContextProjectionSnapshotReader interface {
 	ProjectionInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
 }
 
+// ContextMethodDispatchReader reads the minimal atomic snapshot required to
+// derive interface and virtual-method dispatch edges.
+type ContextMethodDispatchReader interface {
+	MethodDispatchInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
+}
+
+// ContextCandidateEdgeReader reads unresolved edges that carry explicit
+// candidate targets without materializing unrelated graph edges.
+type ContextCandidateEdgeReader interface {
+	CandidateEdgesByTargetIDsContext(context.Context, []string) ([]*basetypes.Edge, error)
+}
+
 // ContextProjectionRevisionReader exposes the projection mutation revision.
 type ContextProjectionRevisionReader interface {
 	ProjectionRevisionContext(context.Context) (uint64, error)

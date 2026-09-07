@@ -8,6 +8,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
+	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/indexer"
 	queryserv "github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
@@ -103,6 +106,23 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 	if sourceID != easyGoRouteID || sinkID != easyGoCommandID {
 		t.Fatalf("source=%q sink=%q, want supplied node IDs", sourceID, sinkID)
 	}
+	engine, err := querycompose.NewEngine(context.Background(), store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct, err := engine.Traverse.QueryContext(context.Background(), graphquery.QueryRequest{
+		Starts: []string{sourceID}, Targets: []string{sinkID}, Direction: querypolicy.DirectionForward,
+		Policy: querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: 8, MaxPaths: 4}},
+	})
+	if err != nil || len(direct.Paths) == 0 {
+		t.Fatalf("QueryContext result=%+v err=%v", direct, err)
+	}
+	relations, err := engine.Traverse.QueryRelations(context.Background(), graphquery.RelationQueryRequest{
+		NodeID: sourceID, Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: 8},
+	})
+	if err != nil || !relationsReach(relations.Edges, sinkID) {
+		t.Fatalf("QueryRelations result=%+v err=%v", relations, err)
+	}
 	service, err := queryserv.NewService(store)
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +145,15 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 		t.Fatalf("edge kinds = %v, want route_to_handler followed by calls", kinds)
 	}
 	return kinds
+}
+
+func relationsReach(edges []*basetypes.Edge, targetID string) bool {
+	for _, edge := range edges {
+		if edge != nil && edge.To == targetID {
+			return true
+		}
+	}
+	return false
 }
 
 func equalEdgeKinds(left, right []basetypes.EdgeKind) bool {

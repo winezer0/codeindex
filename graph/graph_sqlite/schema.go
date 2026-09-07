@@ -124,6 +124,37 @@ CREATE INDEX IF NOT EXISTS edges_by_to   ON edges(to_id, kind);
 -- its own predicate.
 CREATE INDEX IF NOT EXISTS edges_by_kind ON edges(kind);
 
+CREATE TABLE IF NOT EXISTS edge_candidate_targets (
+    edge_id           INTEGER NOT NULL,
+    target_id         TEXT NOT NULL,
+    candidate_ordinal INTEGER NOT NULL,
+    PRIMARY KEY (edge_id, target_id),
+    FOREIGN KEY (edge_id) REFERENCES edges(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS edge_candidates_by_target ON edge_candidate_targets(target_id, edge_id);
+
+CREATE TRIGGER IF NOT EXISTS edge_candidates_after_insert
+AFTER INSERT ON edges BEGIN
+    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
+    SELECT NEW.id, value, CAST(key AS INTEGER) FROM json_each(NEW.meta, '$.candidate_ids') WHERE value IS NOT NULL;
+    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
+    SELECT NEW.id, json_extract(value, '$.candidate_id'), CAST(key AS INTEGER)
+    FROM json_each(NEW.meta, '$.candidate_evidence') WHERE json_extract(value, '$.candidate_id') IS NOT NULL;
+END;
+CREATE TRIGGER IF NOT EXISTS edge_candidates_after_update
+AFTER UPDATE OF meta ON edges BEGIN
+    DELETE FROM edge_candidate_targets WHERE edge_id=OLD.id;
+    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
+    SELECT NEW.id, value, CAST(key AS INTEGER) FROM json_each(NEW.meta, '$.candidate_ids') WHERE value IS NOT NULL;
+    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
+    SELECT NEW.id, json_extract(value, '$.candidate_id'), CAST(key AS INTEGER)
+    FROM json_each(NEW.meta, '$.candidate_evidence') WHERE json_extract(value, '$.candidate_id') IS NOT NULL;
+END;
+CREATE TRIGGER IF NOT EXISTS edge_candidates_after_delete
+AFTER DELETE ON edges BEGIN
+    DELETE FROM edge_candidate_targets WHERE edge_id=OLD.id;
+END;
+
 CREATE TABLE IF NOT EXISTS file_mtimes (
     scope_id    TEXT NOT NULL,
     repo_prefix TEXT NOT NULL DEFAULT '',

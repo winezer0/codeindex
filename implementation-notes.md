@@ -2650,3 +2650,22 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `graphquery/policy.Normalize` is the single authority that admits query-time projection edges into explicit edge-kind filters.
 - `FlowCall`, `FlowGraph`, and `FlowTaint` retain `route_to_handler` and `method_dispatch_to` whenever their projections are enabled, including when callers provide a narrower persisted-edge selection.
 - `ProjectionPersistedOnly` remains the explicit opt-out and does not add projection kinds.
+
+# 2026-09-07 Batched query traversal
+
+- `GraphView` reads each traversal frontier through batch adjacency APIs and invokes every projection provider once per frontier. Single-node APIs delegate to the same batch implementation.
+- Method-dispatch indexes are built lazily on the first policy that enables method dispatch and are reused by later queries on the same engine. Persisted-only, route-only, and other non-dispatch queries do not load a full projection snapshot.
+- Engine construction still captures a lightweight analysis revision. After lazy dispatch construction, the engine exposes the revision that actually produced the cached projection.
+- Memory and SQLite dispatch benchmarks separate engine construction, cold projection construction, and cached query costs; SQLite fixtures register the current analysis contract.
+- `QueryRelations` batches both adjacency and scope-node reads per depth, so caller/callee traversal uses the same frontier-oriented graph view as `QueryContext`.
+- Memory and SQLite expose one atomic method-dispatch snapshot containing only method/type nodes and `member_of`, `implements`, and `extends` edges. SQLite avoids decoding unrelated graph rows.
+- Reverse dynamic-candidate projection reads only unresolved candidate-bearing edges when the backend supports that focused capability; all candidate node validation is batched once per frontier.
+- Dispatch caches remain engine-local and revision-bound. Cross-engine global sharing was rejected because a revision number alone does not identify a store or read snapshot and would risk cross-repository contamination and unbounded cache retention.
+
+# 2026-09-07 Unified bounded query execution
+
+- All `ReturnMode` values enumerate paths through the same batched traversal core; return modes only select the final paths per endpoint pair.
+- Frontier reads are capped at 256 roots and further constrained by remaining state and edge budgets. Exhausted budgets stop before another backend read.
+- SQLite schema version 7 maintains `edge_candidate_targets` through edge insert, metadata update, and delete triggers. Reverse candidate traversal performs an indexed target lookup instead of scanning all edges, and open-time integrity validation requires the sidecar to match candidate JSON.
+- Projectors declare policy applicability before any projection read. Method-dispatch revision checks and cache construction run only for policies that can consume dispatch edges; a changed revision invalidates a long-lived engine cache before reuse.
+- Query statistics distinguish backend edges read, edges evaluated by policy, query-time edges materialized, and edges actually traversed. These counters describe work rather than persisted graph size.

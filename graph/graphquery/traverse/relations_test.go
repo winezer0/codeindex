@@ -100,3 +100,22 @@ func TestQueryRelationsEnforcesScopeBeforeTraversal(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, result.Edges)
 }
+
+func TestQueryRelationsReadsFrontiersInBatch(t *testing.T) {
+	ctx := context.Background()
+	reader := &countingQueryReader{Graph: graph_memory.New()}
+	for _, id := range []string{"root", "left", "right", "left.leaf", "right.leaf"} {
+		require.NoError(t, reader.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}))
+	}
+	require.NoError(t, reader.AddBatchContext(ctx, nil, []*basetypes.Edge{
+		{From: "root", To: "left", Kind: basetypes.EdgeCalls},
+		{From: "root", To: "right", Kind: basetypes.EdgeCalls},
+		{From: "left", To: "left.leaf", Kind: basetypes.EdgeCalls},
+		{From: "right", To: "right.leaf", Kind: basetypes.EdgeCalls},
+	}))
+	result, err := mustEngine(t, reader).QueryRelations(ctx, RelationQueryRequest{NodeID: "root", Budget: Budget{MaxDepth: 2}})
+	require.NoError(t, err)
+	require.Len(t, result.Edges, 4)
+	require.Zero(t, reader.outSingle)
+	require.Contains(t, reader.outBatchSizes, 2)
+}

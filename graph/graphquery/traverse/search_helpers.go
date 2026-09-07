@@ -64,28 +64,6 @@ func cancelled(ctx context.Context) bool {
 		return false
 	}
 }
-func initialStates(nodes []string) []traversalState {
-	states := make([]traversalState, 0, len(nodes))
-	seen := make(map[string]struct{}, len(nodes))
-	for _, node := range nodes {
-		if node == "" {
-			continue
-		}
-		if _, exists := seen[node]; exists {
-			continue
-		}
-		seen[node] = struct{}{}
-		states = append(states, traversalState{node: node, path: Path{Nodes: []string{node}}})
-	}
-	return states
-}
-func shouldRecord(state traversalState, targets map[string]struct{}, roots []string) bool {
-	if len(targets) > 0 {
-		_, ok := targets[state.node]
-		return ok && state.depth > 0
-	}
-	return state.depth > 0 && !containsString(roots, state.node)
-}
 func betterPath(candidate, current Path) bool {
 	if len(candidate.Edges) != len(current.Edges) {
 		return len(candidate.Edges) < len(current.Edges)
@@ -204,6 +182,9 @@ func mergeQueryStats(left, right QueryStats) QueryStats {
 	left.UnresolvedEdges += right.UnresolvedEdges
 	left.ProjectionEdges += right.ProjectionEdges
 	left.CandidateBranches += right.CandidateBranches
+	left.ReadEdges += right.ReadEdges
+	left.EvaluatedEdges += right.EvaluatedEdges
+	left.MaterializedEdges += right.MaterializedEdges
 	if right.MaxFanout > left.MaxFanout {
 		left.MaxFanout = right.MaxFanout
 	}

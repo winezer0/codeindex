@@ -39,7 +39,32 @@ func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {
 	if err := rows.Close(); err != nil {
 		return backendErr("scope_integrity_close", err)
 	}
-	return s.validateImportBindingCandidateIntegrity(ctx)
+	if err := s.validateImportBindingCandidateIntegrity(ctx); err != nil {
+		return err
+	}
+	return s.validateEdgeCandidateIntegrity(ctx)
+}
+
+func (s *Store) validateEdgeCandidateIntegrity(ctx context.Context) error {
+	var inconsistent bool
+	err := s.readQueryer(ctx).QueryRowContext(ctx, `WITH expected(edge_id, target_id) AS (
+		SELECT e.id, j.value FROM edges e, json_each(e.meta, '$.candidate_ids') j WHERE j.value IS NOT NULL
+		UNION
+		SELECT e.id, json_extract(j.value, '$.candidate_id') FROM edges e, json_each(e.meta, '$.candidate_evidence') j
+		WHERE json_extract(j.value, '$.candidate_id') IS NOT NULL
+	)
+	SELECT EXISTS(
+		SELECT edge_id, target_id FROM edge_candidate_targets EXCEPT SELECT edge_id, target_id FROM expected
+	) OR EXISTS(
+		SELECT edge_id, target_id FROM expected EXCEPT SELECT edge_id, target_id FROM edge_candidate_targets
+	)`).Scan(&inconsistent)
+	if err != nil {
+		return backendErr("edge_candidate_integrity", err)
+	}
+	if inconsistent {
+		return fmt.Errorf("edge candidate index is inconsistent; rebuild required")
+	}
+	return nil
 }
 
 // validateImportBindingCandidateIntegrity verifies the indexed candidate sidecar matches its JSON source.

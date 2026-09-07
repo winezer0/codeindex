@@ -16,133 +16,188 @@ type pathState struct {
 
 // enumerateForward returns multiple source-to-target or source-to-leaf paths.
 func (e *Engine) enumerateForward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
-	result := QueryResult{}
-	for _, start := range uniqueStrings(starts) {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
-		partPolicy := policy
-		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-		if partPolicy.Budget.MaxStates <= 0 {
-			result.Truncated = true
-			break
-		}
-		part := e.enumerateRoot(ctx, start, stringSet(targets), false, partPolicy)
-		result = mergePathResults(result, part, policy)
-	}
-	return result
+	return e.enumerateRoots(ctx, starts, stringSet(targets), false, policy)
 }
 
 // enumerateReverse returns multiple source-to-sink paths while starting from sinks.
 func (e *Engine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
-	result := QueryResult{}
-	for _, sink := range uniqueStrings(sinks) {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
-		partPolicy := policy
-		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-		if partPolicy.Budget.MaxStates <= 0 {
-			result.Truncated = true
-			break
-		}
-		part := e.enumerateRoot(ctx, sink, stringSet(sources), true, partPolicy)
-		result = mergePathResults(result, part, policy)
-	}
-	return result
+	return e.enumerateRoots(ctx, sinks, stringSet(sources), true, policy)
 }
 
 // enumerateBetween returns multiple paths for every requested source/sink pair.
 func (e *Engine) enumerateBetween(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
-	result := QueryResult{}
-	targetSet := stringSet(targets)
-	for _, start := range uniqueStrings(starts) {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			return result
-		}
-		partPolicy := policy
-		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-		if partPolicy.Budget.MaxStates <= 0 {
-			result.Truncated = true
-			return result
-		}
-		part := e.enumerateRoot(ctx, start, targetSet, false, partPolicy)
-		result = mergePathResults(result, part, policy)
-	}
-	return result
+	return e.enumerateRoots(ctx, starts, stringSet(targets), false, policy)
 }
-func (e *Engine) enumerateRoot(ctx context.Context, root string, targets map[string]struct{}, reverse bool, policy Policy) QueryResult {
+
+func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map[string]struct{}, reverse bool, policy Policy) QueryResult {
 	result := QueryResult{}
-	if root == "" {
+	frontier := initialPathStates(roots)
+	if len(frontier) == 0 {
 		return result
 	}
-	queue := []pathState{{node: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}}}
-	for len(queue) > 0 && result.Visited < policy.Budget.MaxStates {
+	processedStates := 0
+	discovered := stringSet(roots)
+	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
 			break
 		}
-		state := queue[0]
-		queue = queue[1:]
-		result.Visited++
-		edges, err := e.traversalEdges(ctx, state.node, reverse, policy)
-		if err != nil {
-			result.Error = err
-			return result
-		}
+		remainingStates := policy.Budget.MaxStates - processedStates
 		remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
-		if remainingEdges <= 0 {
+		if remainingStates <= 0 || remainingEdges <= 0 {
 			result.Truncated = true
 			break
 		}
-		if len(edges) > remainingEdges {
-			edges = edges[:remainingEdges]
+		current := frontier
+		frontier = nil
+		if len(current) > remainingStates {
+			current = current[:remainingStates]
 			result.Truncated = true
 		}
-		observeEdges(&result, edges)
-		if state.depth >= policy.Budget.MaxDepth {
-			result.Truncated = true
-			e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy)
-			continue
+		batchSize := traversalBatchSize(len(current), remainingStates, remainingEdges)
+		if batchSize < len(current) {
+			frontier = append(frontier, current[batchSize:]...)
+			current = current[:batchSize]
 		}
-		if len(edges) > policy.Budget.MaxFanout {
-			edges = edges[:policy.Budget.MaxFanout]
-			result.Truncated = true
-		}
-		if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy) {
-			continue
-		}
-		for _, edge := range edges {
-			next := edge.To
-			if reverse {
-				next = edge.From
+		expandableIDs := expandablePathStateNodeIDs(current, targets)
+		edgesByNode := make(map[string][]*basetypes.Edge, len(expandableIDs))
+		if len(expandableIDs) > 0 {
+			var err error
+			edgesByNode, err = e.traversalEdgesBatch(ctx, expandableIDs, reverse, policy)
+			if err != nil {
+				result.Error = err
+				return result
 			}
-			if _, exists := state.seen[next]; exists {
+		}
+		stop := false
+		for _, state := range current {
+			processedStates++
+			edges := edgesByNode[state.node]
+			remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
+			if remainingEdges <= 0 {
+				result.Truncated = true
+				stop = true
+				break
+			}
+			if len(edges) > remainingEdges {
+				edges = edges[:remainingEdges]
+				result.Truncated = true
+			}
+			observeEdges(&result, edges)
+			if state.depth >= policy.Budget.MaxDepth {
+				result.Truncated = true
+				e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy)
 				continue
 			}
-			seen := cloneStringSet(state.seen)
-			seen[next] = struct{}{}
-			queue = append(queue, pathState{
-				node: next, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1,
-			})
+			if len(edges) > policy.Budget.MaxFanout {
+				edges = edges[:policy.Budget.MaxFanout]
+				result.Truncated = true
+			}
+			for _, edge := range edges {
+				if edge != nil {
+					discovered[edge.From] = struct{}{}
+					discovered[edge.To] = struct{}{}
+				}
+			}
+			if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy) {
+				continue
+			}
+			frontier = append(frontier, nextPathStates(state, edges, reverse)...)
+			if len(result.Paths) >= policy.Budget.MaxPaths {
+				result.Truncated = result.Truncated || len(frontier) > 0
+				stop = true
+				break
+			}
+		}
+		if stop {
+			break
 		}
 	}
-	if len(queue) > 0 {
+	if len(frontier) > 0 {
 		result.Truncated = true
+	}
+	result.Visited = len(discovered)
+	result.Stats.VisitedStates = result.Visited
+	return result
+}
+
+func traversalBatchSize(frontier, remainingStates, remainingEdges int) int {
+	if frontier <= 0 || remainingStates <= 0 || remainingEdges <= 0 {
+		return 0
+	}
+	size := frontier
+	for _, limit := range []int{256, remainingStates, remainingEdges} {
+		if limit > 0 && size > limit {
+			size = limit
+		}
+	}
+	if size < 1 && frontier > 0 {
+		return 1
+	}
+	return size
+}
+
+func initialPathStates(roots []string) []pathState {
+	unique := uniqueStrings(roots)
+	result := make([]pathState, 0, len(unique))
+	for _, root := range unique {
+		if root != "" {
+			result = append(result, pathState{node: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}})
+		}
 	}
 	return result
 }
-func (e *Engine) traversalEdges(ctx context.Context, nodeID string, reverse bool, policy Policy) ([]*basetypes.Edge, error) {
-	if reverse {
-		return e.view.IncomingContext(ctx, nodeID, policy)
+
+func pathStateNodeIDs(states []pathState) []string {
+	result := make([]string, 0, len(states))
+	seen := make(map[string]struct{}, len(states))
+	for _, state := range states {
+		if _, ok := seen[state.node]; !ok {
+			seen[state.node] = struct{}{}
+			result = append(result, state.node)
+		}
 	}
-	return e.view.OutgoingContext(ctx, nodeID, policy)
+	return result
+}
+
+func expandablePathStateNodeIDs(states []pathState, targets map[string]struct{}) []string {
+	if len(targets) != 1 {
+		return pathStateNodeIDs(states)
+	}
+	result := make([]pathState, 0, len(states))
+	for _, state := range states {
+		if state.depth > 0 {
+			if _, terminal := targets[state.node]; terminal {
+				continue
+			}
+		}
+		result = append(result, state)
+	}
+	return pathStateNodeIDs(result)
+}
+
+func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool) []pathState {
+	result := make([]pathState, 0, len(edges))
+	for _, edge := range edges {
+		next := edge.To
+		if reverse {
+			next = edge.From
+		}
+		if _, exists := state.seen[next]; exists {
+			continue
+		}
+		seen := cloneStringSet(state.seen)
+		seen[next] = struct{}{}
+		result = append(result, pathState{node: next, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1})
+	}
+	return result
+}
+
+func (e *Engine) traversalEdgesBatch(ctx context.Context, nodeIDs []string, reverse bool, policy Policy) (map[string][]*basetypes.Edge, error) {
+	if reverse {
+		return e.view.IncomingContextBatch(ctx, nodeIDs, policy)
+	}
+	return e.view.OutgoingContextBatch(ctx, nodeIDs, policy)
 }
 func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool, policy Policy) bool {
 	if len(targets) > 0 {

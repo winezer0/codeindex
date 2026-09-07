@@ -129,6 +129,81 @@ func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	return edges, nil
 }
 
+// MethodDispatchInputsContext reads only method-dispatch facts from one memory snapshot.
+func (g *Graph) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
+	}
+	g.lockAllRead()
+	defer g.unlockAllRead()
+	var nodes []*basetypes.Node
+	var edges []*basetypes.Edge
+	for _, shard := range g.shards {
+		for _, node := range shard.nodes {
+			if node != nil && (node.Kind == basetypes.KindMethod || node.Kind == basetypes.KindType || node.Kind == basetypes.KindInterface) {
+				nodes = append(nodes, node)
+			}
+		}
+		for _, adjacent := range shard.outEdges {
+			for _, edge := range adjacent {
+				if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeImplements || edge.Kind == basetypes.EdgeExtends) {
+					edges = append(edges, edge)
+				}
+			}
+		}
+	}
+	return nodes, edges, contextErr(ctx)
+}
+
+// CandidateEdgesByTargetIDsContext returns unresolved edges indexed by explicit candidates.
+func (g *Graph) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs []string) ([]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	wanted := make(map[string]struct{}, len(targetIDs))
+	for _, id := range targetIDs {
+		if id != "" {
+			wanted[id] = struct{}{}
+		}
+	}
+	all := g.allEdges()
+	result := make([]*basetypes.Edge, 0)
+	for _, edge := range all {
+		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		for _, id := range candidateTargetIDs(edge.Meta) {
+			if _, exists := wanted[id]; exists {
+				result = append(result, edge)
+				break
+			}
+		}
+	}
+	return result, contextErr(ctx)
+}
+
+func candidateTargetIDs(meta map[string]any) []string {
+	result := make([]string, 0)
+	if values, ok := meta[basetypes.MetaCandidateIDs].([]string); ok {
+		result = append(result, values...)
+	}
+	switch values := meta[basetypes.MetaCandidateEvidence].(type) {
+	case []basetypes.CandidateEvidence:
+		for _, value := range values {
+			result = append(result, value.CandidateID)
+		}
+	case []any:
+		for _, value := range values {
+			if item, ok := value.(map[string]any); ok {
+				if id, ok := item["candidate_id"].(string); ok {
+					result = append(result, id)
+				}
+			}
+		}
+	}
+	return result
+}
+
 // StatsContext returns graph statistics while honoring cancellation at the
 // snapshot boundary. The in-memory aggregation itself is synchronous.
 func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {

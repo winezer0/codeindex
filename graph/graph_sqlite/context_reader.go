@@ -16,6 +16,8 @@ var _ graph_store.ContextStructuredQueryReader = (*Store)(nil)
 var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextReadSessionProvider = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
+var _ graph_store.ContextMethodDispatchReader = (*Store)(nil)
+var _ graph_store.ContextCandidateEdgeReader = (*Store)(nil)
 
 // GetNodeContext reads one node with a context-aware SQLite query.
 func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
@@ -123,6 +125,77 @@ func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node,
 	}
 	committed = true
 	return nodes, edges, nil
+}
+
+// MethodDispatchInputsContext reads the minimal dispatch facts in one transaction.
+func (s *Store) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
+	}
+	if tx := readTxFromContext(ctx); tx != nil {
+		return methodDispatchInputsContext(ctx, tx)
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, nil, backendErr("method_dispatch_begin", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+	nodes, edges, err := methodDispatchInputsContext(ctx, tx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, backendErr("method_dispatch_commit", err)
+	}
+	committed = true
+	return nodes, edges, nil
+}
+
+func methodDispatchInputsContext(ctx context.Context, queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	nodes, err := queryNodesRowsContext(ctx, queryer,
+		`SELECT `+lookupNodeCols+` FROM nodes WHERE kind IN (?, ?, ?)`,
+		string(basetypes.KindMethod), string(basetypes.KindType), string(basetypes.KindInterface))
+	if err != nil {
+		return nil, nil, err
+	}
+	edges, err := queryEdgesRowsContext(ctx, queryer,
+		`SELECT `+lookupEdgeCols+` FROM edges WHERE kind IN (?, ?, ?)`,
+		string(basetypes.EdgeMemberOf), string(basetypes.EdgeImplements), string(basetypes.EdgeExtends))
+	return nodes, edges, err
+}
+
+// CandidateEdgesByTargetIDsContext uses the candidate sidecar for reverse lookup.
+func (s *Store) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs []string) ([]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	ids := uniqueIDs(targetIDs)
+	result := make([]*basetypes.Edge, 0)
+	seen := make(map[basetypes.EdgeKey]struct{})
+	for start := 0; start < len(ids); start += lookupChunkSize {
+		end := min(start+lookupChunkSize, len(ids))
+		args := stringArgs(ids[start:end])
+		query := `SELECT ` + qualifiedEdgeColumns() + ` FROM edges e JOIN edge_candidate_targets c ON c.edge_id=e.id WHERE c.target_id IN (` + placeholders(len(args)) + `)`
+		edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), query, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, edge := range edges {
+			key := basetypes.EdgeKeyOf(edge)
+			if _, exists := seen[key]; !exists {
+				seen[key] = struct{}{}
+				result = append(result, edge)
+			}
+		}
+	}
+	return result, nil
 }
 
 // AllNodesContext scans all nodes with a context-aware SQLite query.

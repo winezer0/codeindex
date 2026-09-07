@@ -437,30 +437,30 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 			t.Fatalf("TraceCallPath(%d) = %+v, err=%v", i, result, traceErr)
 		}
 	}
-	if graph.nodeSnapshots != 1 || graph.edgeSnapshots != 1 {
-		t.Fatalf("projection snapshots = nodes:%d edges:%d, want one cached build", graph.nodeSnapshots, graph.edgeSnapshots)
+	if graph.dispatchSnapshots != 1 || graph.nodeSnapshots != 0 || graph.edgeSnapshots != 0 {
+		t.Fatalf("projection snapshots = dispatch:%d nodes:%d edges:%d, want one focused build", graph.dispatchSnapshots, graph.nodeSnapshots, graph.edgeSnapshots)
 	}
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "new-method", Kind: basetypes.KindMethod, Name: "Run"})
 	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after projection revision: %v", err)
 	}
-	if graph.nodeSnapshots != 2 || graph.edgeSnapshots != 2 {
-		t.Fatalf("projection snapshots after revision = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	if graph.dispatchSnapshots != 2 {
+		t.Fatalf("projection snapshots after revision = %d, want rebuild", graph.dispatchSnapshots)
 	}
 	evidence := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
 	graph.AddEdgeContext(context.Background(), evidence)
 	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after evidence edge: %v", err)
 	}
-	if graph.nodeSnapshots != 3 || graph.edgeSnapshots != 3 {
-		t.Fatalf("projection snapshots after evidence edge = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	if graph.dispatchSnapshots != 3 {
+		t.Fatalf("projection snapshots after evidence edge = %d, want rebuild", graph.dispatchSnapshots)
 	}
 	graph.SetEdgeProvenanceContext(context.Background(), evidence, basetypes.OriginASTResolved)
 	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after evidence provenance: %v", err)
 	}
-	if graph.nodeSnapshots != 4 || graph.edgeSnapshots != 4 {
-		t.Fatalf("projection snapshots after provenance = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	if graph.dispatchSnapshots != 4 {
+		t.Fatalf("projection snapshots after provenance = %d, want rebuild", graph.dispatchSnapshots)
 	}
 }
 func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
@@ -495,8 +495,14 @@ func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 
 type dispatchCountingGraph struct {
 	*graph_memory.Graph
-	nodeSnapshots int
-	edgeSnapshots int
+	nodeSnapshots     int
+	edgeSnapshots     int
+	dispatchSnapshots int
+}
+
+func (g *dispatchCountingGraph) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	g.dispatchSnapshots++
+	return g.Graph.MethodDispatchInputsContext(ctx)
 }
 
 func (g *dispatchCountingGraph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {

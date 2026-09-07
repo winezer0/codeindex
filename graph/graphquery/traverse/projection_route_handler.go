@@ -12,6 +12,10 @@ type RouteHandlerProjector struct {
 	reader graph_store.ContextGraphReader
 }
 
+func (p *RouteHandlerProjector) Applies(policy Policy) bool {
+	return p != nil && policy.IncludeRouteHandlers && policyAllowsProjection(policy, basetypes.EdgeRouteToHandler)
+}
+
 // newContextRouteHandlerProjector creates a route-handler projector over the strict reader.
 func newContextRouteHandlerProjector(reader graph_store.ContextQueryReader) *RouteHandlerProjector {
 	return &RouteHandlerProjector{reader: reader}
@@ -24,35 +28,58 @@ func NewRouteHandlerProjector(reader graph_store.ContextQueryReader) *RouteHandl
 
 // OutgoingContext derives route-to-handler edges with context propagation.
 func (p *RouteHandlerProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+// OutgoingContextBatch derives route-to-handler edges for one frontier.
+func (p *RouteHandlerProjector) OutgoingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if p == nil || p.reader == nil || !policy.IncludeRouteHandlers {
-		return nil, nil
+		return result, nil
 	}
-	var node *basetypes.Node
-	var err error
-	node, err = p.reader.GetNodeContext(ctx, nodeID)
+	nodes, err := p.reader.GetNodesByIDsContext(ctx, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	if !IsRouteNode(node) {
-		return nil, nil
+	routeIDs := make([]string, 0, len(nodeIDs))
+	for _, nodeID := range nodeIDs {
+		if IsRouteNode(nodes[nodeID]) {
+			routeIDs = append(routeIDs, nodeID)
+		}
 	}
-	edges, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
+	edges, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, p.reader, routeIDs)
 	if err != nil {
 		return nil, err
 	}
-	return projectRouteEdges(edges, nodeID), nil
+	recordQueryWork(ctx, edgeMapSize(edges), 0, 0)
+	for _, nodeID := range routeIDs {
+		result[nodeID] = projectRouteEdges(edges[nodeID], nodeID)
+	}
+	return result, nil
 }
 
 // IncomingContext derives handler-to-route edges with context propagation.
 func (p *RouteHandlerProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.IncomingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+// IncomingContextBatch derives handler-to-route lookup edges for one frontier.
+func (p *RouteHandlerProjector) IncomingContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if p == nil || p.reader == nil || !policy.IncludeRouteHandlers {
-		return nil, nil
+		return result, nil
 	}
-	edges, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
+	edges, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, p.reader, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	return projectRouteEdges(edges, nodeID), nil
+	recordQueryWork(ctx, edgeMapSize(edges), 0, 0)
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = projectRouteEdges(edges[nodeID], nodeID)
+	}
+	return result, nil
 }
 func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
@@ -144,6 +171,10 @@ type DerivedProjector struct {
 	reader graph_store.ContextQueryReader
 }
 
+func (p *DerivedProjector) Applies(policy Policy) bool {
+	return p != nil && policyAllowsProjection(policy, basetypes.EdgeAccessesField, basetypes.EdgeCoveredBy)
+}
+
 // newContextDerivedProjector creates a projector over authoritative facts.
 func newContextDerivedProjector(reader graph_store.ContextQueryReader) *DerivedProjector {
 	return &DerivedProjector{reader: reader}
@@ -151,34 +182,56 @@ func newContextDerivedProjector(reader graph_store.ContextQueryReader) *DerivedP
 
 // OutgoingContext returns derived edges starting at nodeID.
 func (p *DerivedProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+// OutgoingContextBatch returns derived edges starting at one frontier.
+func (p *DerivedProjector) OutgoingContextBatch(ctx context.Context, nodeIDs []string, _ Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if p == nil || p.reader == nil {
-		return nil, nil
+		return result, nil
 	}
-	outgoing, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
+	outgoing, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, p.reader, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	incoming, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
+	incoming, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, p.reader, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	return p.project(ctx, outgoing, incoming), nil
+	recordQueryWork(ctx, edgeMapSize(outgoing)+edgeMapSize(incoming), 0, 0)
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = p.project(ctx, outgoing[nodeID], incoming[nodeID])
+	}
+	return result, nil
 }
 
 // IncomingContext returns derived edges ending at nodeID.
 func (p *DerivedProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	result, err := p.IncomingContextBatch(ctx, []string{nodeID}, policy)
+	return result[nodeID], err
+}
+
+// IncomingContextBatch returns derived edges ending at one frontier.
+func (p *DerivedProjector) IncomingContextBatch(ctx context.Context, nodeIDs []string, _ Policy) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
 	if p == nil || p.reader == nil {
-		return nil, nil
+		return result, nil
 	}
-	incoming, err := graph_store.ReadInEdgesStrict(ctx, p.reader, nodeID)
+	incoming, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, p.reader, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	outgoing, err := graph_store.ReadOutEdgesStrict(ctx, p.reader, nodeID)
+	outgoing, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, p.reader, nodeIDs)
 	if err != nil {
 		return nil, err
 	}
-	return p.project(ctx, incoming, outgoing), nil
+	recordQueryWork(ctx, edgeMapSize(incoming)+edgeMapSize(outgoing), 0, 0)
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = p.project(ctx, incoming[nodeID], outgoing[nodeID])
+	}
+	return result, nil
 }
 func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*basetypes.Edge) []*basetypes.Edge {
 	result := make([]*basetypes.Edge, 0)
