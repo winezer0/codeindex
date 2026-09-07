@@ -156,7 +156,7 @@ func readScopedTextNodes(ctx context.Context, store graph_store.ContextReader, t
 		if !nodeMatchesScopeFilter(node, filter) {
 			continue
 		}
-		if needle != "" && !strings.Contains(strings.ToLower(node.Name), needle) && !strings.Contains(strings.ToLower(node.QualName), needle) {
+		if needle != "" && !strings.Contains(strings.ToLower(node.ID), needle) {
 			continue
 		}
 		filtered = append(filtered, node)

@@ -25,7 +25,7 @@ package graph_sqlite
 //     version are rejected and must be rebuilt.
 //
 //   - Secondary indexes mirror the in-memory store's hot lookup paths:
-//     nodes_by_name      -- exact name lookup and NodeQuery name filtering
+//     nodes_by_name      -- exact name lookup
 //     nodes_by_kind      -- stats (group-by-kind)
 //     nodes_by_file      -- GetFileNodes, EvictFile
 //     nodes_by_repo      -- NodeQuery repository filtering, RepoStats, EvictRepo

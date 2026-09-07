@@ -54,7 +54,7 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 	}
 	if query.Text != "" {
 		text := strings.ToLower(query.Text)
-		if !strings.Contains(strings.ToLower(node.Name), text) && !strings.Contains(strings.ToLower(node.QualName), text) {
+		if !strings.Contains(strings.ToLower(node.ID), text) {
 			return false
 		}
 	}

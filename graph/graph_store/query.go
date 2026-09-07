@@ -9,7 +9,7 @@ import (
 // NodeQuery describes a storage-level node search. Empty filters are ignored;
 // Limit zero means no limit and Offset is clamped to zero by implementations.
 type NodeQuery struct {
-	Text         string
+	Text         string // Case-insensitive fuzzy match against node ID.
 	Kinds        []string
 	Languages    []string
 	Packages     []string

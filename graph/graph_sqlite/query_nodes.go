@@ -35,8 +35,8 @@ func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	args := make([]any, 0)
 	if query.Text != "" {
 		pattern := "%" + escapeLikePattern(query.Text) + "%"
-		parts = append(parts, `(LOWER(name) LIKE ? ESCAPE '\' OR LOWER(qual_name) LIKE ? ESCAPE '\')`)
-		args = append(args, strings.ToLower(pattern), strings.ToLower(pattern))
+		parts = append(parts, `LOWER(id) LIKE ? ESCAPE '\'`)
+		args = append(args, strings.ToLower(pattern))
 	}
 	appendStringInFilter(&parts, &args, "kind", query.Kinds)
 	appendStringInFilter(&parts, &args, "language", query.Languages)
