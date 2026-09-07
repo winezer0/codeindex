@@ -85,6 +85,15 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 	}, nil
 }
 func (s *Service) newCallPathTracer(ctx context.Context) (graphquery.CallPathQuery, error) {
+	engine, err := s.graphQueryEngine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return engine.CallPath, nil
+}
+
+// graphQueryEngine returns the revision-scoped canonical graph-query engine.
+func (s *Service) graphQueryEngine(ctx context.Context) (*graphquery.QueryEngine, error) {
 	s.callPathMu.Lock()
 	defer s.callPathMu.Unlock()
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
@@ -100,7 +109,7 @@ func (s *Service) newCallPathTracer(ctx context.Context) (graphquery.CallPathQue
 		s.queryRevision = revision
 		s.queryReady = true
 	}
-	return s.queryEngine.CallPath, nil
+	return s.queryEngine, nil
 }
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 	if n == nil {

@@ -16,7 +16,7 @@ func ForProfile(profile basetypes.FlowProfile) Selection {
 	if profile != "" {
 		selection.AllowedKinds = basetypes.FlowKinds(profile)
 	}
-	if profile == basetypes.FlowCall || profile == basetypes.FlowTaint {
+	if profile == basetypes.FlowCall || profile == basetypes.FlowGraph || profile == basetypes.FlowTaint {
 		selection.IncludeRouteHandlers = true
 		selection.IncludeMethodDispatch = true
 	}

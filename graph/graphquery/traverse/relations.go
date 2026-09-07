@@ -2,7 +2,6 @@ package traverse
 
 import (
 	"context"
-	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
@@ -43,7 +42,13 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 	if profile == "" {
 		profile = basetypes.FlowCall
 	}
-	policy := querypolicy.Normalize(Policy{Profile: profile})
+	policy := querypolicy.Normalize(Policy{
+		Profile:                  profile,
+		Budget:                   request.Budget,
+		AllowedKinds:             append([]basetypes.EdgeKind(nil), request.AllowedKinds...),
+		Confidence:               request.Confidence,
+		IncludeDynamicCandidates: request.IncludeDynamicCandidates,
+	})
 	visited := map[string]struct{}{request.NodeID: {}}
 	frontier := []string{request.NodeID}
 	result := RelationQueryResult{Edges: make([]*basetypes.Edge, 0, minRelationInt(maxEdges, maxDepth*2))}
@@ -113,22 +118,6 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 	if reason != "" {
 		result.Truncation.Reasons = []string{reason}
 	}
-	sort.SliceStable(result.Edges, func(i, j int) bool {
-		left, right := result.Edges[i], result.Edges[j]
-		if left.From != right.From {
-			return left.From < right.From
-		}
-		if left.To != right.To {
-			return left.To < right.To
-		}
-		if left.Kind != right.Kind {
-			return left.Kind < right.Kind
-		}
-		if left.SourceFile != right.SourceFile {
-			return left.SourceFile < right.SourceFile
-		}
-		return left.Line < right.Line
-	})
 	return result, nil
 }
 

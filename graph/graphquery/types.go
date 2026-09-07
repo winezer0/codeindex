@@ -102,10 +102,13 @@ type QueryStats struct {
 
 // RelationQueryRequest describes bounded direct or transitive relation traversal.
 type RelationQueryRequest struct {
-	NodeID  string
-	Profile basetypes.FlowProfile
-	Budget  querypolicy.Budget
-	Reverse bool
+	NodeID                   string
+	Profile                  basetypes.FlowProfile
+	Budget                   querypolicy.Budget
+	AllowedKinds             []basetypes.EdgeKind
+	Confidence               querypolicy.ConfidenceFilter
+	IncludeDynamicCandidates bool
+	Reverse                  bool
 }
 
 // RelationQueryResult contains reached relation edges and truncation diagnostics.

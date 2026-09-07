@@ -10,6 +10,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func callEdgeKey(edge *basetypes.Edge) string {
+	if edge == nil {
+		return ""
+	}
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
+}
+
 type summaryCollector struct {
 	ctx    context.Context
 	err    error

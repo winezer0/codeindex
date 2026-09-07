@@ -100,8 +100,8 @@ func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAuditContext: %v", err)
 	}
-	if !auditResult.Truncated || auditResult.Callees != nil || len(auditResult.Uncertainties) != 1 {
-		t.Fatalf("context = %+v, want shared-budget truncation before callees", auditResult)
+	if !auditResult.Truncated || auditResult.Callees == nil || len(auditResult.Uncertainties) != 1 {
+		t.Fatalf("context = %+v, want shared-budget truncation after canonical call queries", auditResult)
 	}
 	candidates, err := svc.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"put"}, SinkPatterns: []string{"cmd"}, ScanBudget: 90})
 	if err != nil {

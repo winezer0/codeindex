@@ -35,7 +35,7 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 	}{
 		{name: "scan budget", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 1}, wantReason: truncationScanBudget, wantNodes: 2, wantEdges: 1},
 		{name: "result limit", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 1}, wantReason: truncationLimit, wantNodes: 2, wantEdges: 2},
-		{name: "maximum depth", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: truncationMaxDepth, wantNodes: 2, wantEdges: 2},
+		{name: "maximum depth", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: truncationMaxDepth, wantNodes: 2, wantEdges: 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

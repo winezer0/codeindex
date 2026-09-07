@@ -2632,3 +2632,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Duplicate candidates are merged by rank; stronger later evidence replaces weaker match details while retaining non-empty identity fields. This prevents pass order from deciding the auditable evidence.
 - Go receiver resolution consumes parser-provided type flow for standard-library fields, factory results, and method returns. The `Command -> Cmd -> CombinedOutput` and `Request -> URL -> Query -> Values -> Get` chains now resolve only from catalogued facts.
 - Language-family CodeUnit rules implement one internal resolver interface; project-wide linking remains an indexer responsibility and parser extraction remains file-local.
+# 2026-09-07 Unified graph-query traversal
+
+- `graphquery.QueryContext` remains the canonical two-ended path traversal, while `QueryRelations` is its graph-view-backed one-ended relation traversal. Both share profile, projection, confidence, dynamic-candidate, and budget policy.
+- Query-service caller/callee lookup no longer owns a separate BFS. It delegates to `QueryRelations`, preserving projected route and method-dispatch edges in forward and reverse searches.
+- `FlowGraph` admits call and value nodes/edges without applying the `FlowTaint` data-evidence reporting condition.

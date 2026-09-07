@@ -3,54 +3,20 @@ package query
 import (
 	"context"
 	"errors"
-	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
-	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
-type callStep struct {
-	id    string
-	depth int
-}
-type callSearch struct {
-	service                  *Service
-	ctx                      context.Context
-	budget                   queryBudget
-	filter                   toolscontract.ScopeFilter
-	confidence               querypolicy.ConfidenceFilter
-	includeDynamicCandidates bool
-	stats                    queryStats
-	seen                     map[string]bool
-	depthBound               bool
-	boundaries               []toolscontract.PotentialSinkInfo
-	err                      error
-}
-
-// FindCallers 查询目标符号的调用者。
-//
-// 入参：
-//   - req：目标符号、遍历深度、结果限制和扫描预算。
-//
-// 返回值：
-//   - toolscontract.CallQueryResult：根节点、调用者节点、调用边和截断状态。
-//   - error：目标符号无法解析时返回错误。
+// FindCallers returns callers reachable through the canonical call-flow profile.
 func (s *Service) FindCallers(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, true)
 }
 
-// FindCallees 查询目标符号调用的下游符号。
-//
-// 入参：
-//   - req：目标符号、遍历深度、结果限制和扫描预算。
-//
-// 返回值：
-//   - toolscontract.CallQueryResult：根节点、被调用节点、调用边和截断状态。
-//   - error：目标符号无法解析时返回错误。
+// FindCallees returns callees reachable through the canonical call-flow profile.
 func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, false)
 }
@@ -60,215 +26,76 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter, toGraphQueryConfidence(req.Confidence), req.IncludeDynamicCandidates)
-	nodes, edges := search.walk(root.ID, reverse)
-	if search.err != nil {
-		return toolscontract.CallQueryResult{}, search.err
+	budget := normalizeBudget(req.Limit, req.Depth, req.ScanBudget)
+	engine, err := s.graphQueryEngine(ctx)
+	if err != nil {
+		return toolscontract.CallQueryResult{}, err
+	}
+	queried, err := engine.Traverse.QueryRelations(ctx, graphquery.RelationQueryRequest{
+		NodeID: root.ID, Profile: basetypes.FlowCall, Reverse: reverse,
+		Budget:     querypolicy.Budget{MaxDepth: budget.maxDepth, MaxEdges: budget.scanBudget, MaxCandidates: 8},
+		Confidence: toGraphQueryConfidence(req.Confidence), IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+	})
+	if err != nil {
+		return toolscontract.CallQueryResult{}, err
+	}
+	nodes, edges, boundaries, limited, err := s.mapCallRelations(ctx, root.ID, queried.Edges, filter, reverse, budget.limit)
+	if err != nil {
+		return toolscontract.CallQueryResult{}, err
+	}
+	reason := lastTruncationReason(queried.Truncation.Reasons)
+	if reason == graphquery.TruncationMaxEdges {
+		reason = truncationScanBudget
+	}
+	if limited {
+		reason = truncationLimit
 	}
 	return toolscontract.CallQueryResult{
 		Root: nodeInfo(root), Nodes: nodes, Edges: edges,
-		Boundaries:   search.boundaries,
-		ScannedNodes: search.stats.scannedNodes, ScannedEdges: search.stats.scannedEdges,
-		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
+		Boundaries: boundaries, ScannedNodes: 1 + len(nodes), ScannedEdges: queried.Truncation.ScannedEdges,
+		Truncated: queried.Truncation.Truncated || limited, TruncationReason: reason,
 	}, nil
 }
-func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence querypolicy.ConfidenceFilter, includeDynamicCandidates bool) *callSearch {
-	return &callSearch{
-		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence, includeDynamicCandidates: includeDynamicCandidates,
-		seen:  map[string]bool{rootID: true},
-		stats: queryStats{scannedNodes: 1},
-	}
-}
-func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo) {
-	queue := []callStep{{id: rootID}}
-	nodes := make([]toolscontract.NodeInfo, 0, s.budget.limit)
-	edges := make([]toolscontract.EdgeInfo, 0, s.budget.limit)
-	for len(queue) > 0 && !s.stats.truncated {
-		cur := queue[0]
-		queue = queue[1:]
-		if cur.depth >= s.budget.maxDepth {
-			s.scanDepthBoundary(cur.id, reverse)
+
+func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations []*basetypes.Edge, filter toolscontract.ScopeFilter, reverse bool, limit int) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo, []toolscontract.PotentialSinkInfo, bool, error) {
+	nodes := make([]toolscontract.NodeInfo, 0, limit)
+	edges := make([]toolscontract.EdgeInfo, 0, limit)
+	boundaries := make([]toolscontract.PotentialSinkInfo, 0)
+	seen := map[string]struct{}{rootID: {}}
+	for _, edge := range relations {
+		if !reverse && isUnresolvedCallBoundary(edge) {
+			boundaries = append(boundaries, potentialSinkInfo(edge))
 			continue
 		}
-		for _, edge := range s.adjacent(cur.id, reverse) {
-			if !s.scan(edge) {
-				break
-			}
-			if !s.edgeAllowed(edge) {
-				if !reverse && isUnresolvedCallBoundary(edge) {
-					s.boundaries = append(s.boundaries, potentialSinkInfo(edge))
-				}
-				continue
-			}
-			callEdges, err := s.expandDynamicEdge(edge, cur.id, reverse)
-			if err != nil {
-				s.err = err
-				break
-			}
-			for _, candidateEdge := range callEdges {
-				nextID, ok := nextCallNode(candidateEdge, reverse)
-				if !ok || s.seen[nextID] {
-					continue
-				}
-				if len(nodes) >= s.budget.limit {
-					s.stats.truncate(truncationLimit)
-					break
-				}
-				node, err := readNode(s.ctx, s.service.store, nextID)
-				if err != nil {
-					s.err = err
-					break
-				}
-				if node == nil {
-					if !reverse && repoutils.IsUnresolvedTarget(candidateEdge.To) {
-						s.boundaries = append(s.boundaries, potentialSinkInfo(candidateEdge))
-					}
-					continue
-				}
-				if !nodeMatchesScopeFilter(node, s.filter) {
-					s.seen[nextID] = true
-					continue
-				}
-				s.seen[nextID] = true
-				s.stats.scannedNodes++
-				nodes = append(nodes, nodeInfo(node))
-				edges = append(edges, edgeInfo(candidateEdge))
-				queue = append(queue, callStep{id: nextID, depth: cur.depth + 1})
-			}
+		nextID := edge.To
+		if reverse {
+			nextID = edge.From
 		}
+		if _, exists := seen[nextID]; exists {
+			continue
+		}
+		node, err := readNode(ctx, s.store, nextID)
+		if err != nil {
+			return nil, nil, nil, false, err
+		}
+		if node == nil || !nodeMatchesScopeFilter(node, filter) {
+			continue
+		}
+		if len(nodes) >= limit {
+			return nodes, edges, boundaries, true, nil
+		}
+		seen[nextID] = struct{}{}
+		nodes = append(nodes, nodeInfo(node))
+		edges = append(edges, edgeInfo(edge))
 	}
-	s.finish()
-	return nodes, edges
+	return nodes, edges, boundaries, false, nil
 }
+
 func isUnresolvedCallBoundary(edge *basetypes.Edge) bool {
 	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
 }
-func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
-	for _, edge := range s.adjacent(id, reverse) {
-		if !s.scan(edge) {
-			return
-		}
-		if !s.edgeAllowed(edge) {
-			continue
-		}
-		nextID, ok := nextCallNode(edge, reverse)
-		if ok && !s.seen[nextID] {
-			node, err := readNode(s.ctx, s.service.store, nextID)
-			if err != nil {
-				s.err = err
-				return
-			}
-			if !nodeMatchesScopeFilter(node, s.filter) {
-				continue
-			}
-			s.depthBound = true
-			return
-		}
-	}
-}
-func (s *callSearch) edgeAllowed(edge *basetypes.Edge) bool {
-	if edge == nil {
-		return false
-	}
-	if !s.includeDynamicCandidates && edge.Meta != nil {
-		if basetypes.DynamicCallFactFromEdge(edge).IsDynamic() || edge.Meta[basetypes.MetaDynShape] != nil {
-			return false
-		}
-	}
-	return traverse.ConfidenceAllows(edge, s.confidence)
-}
-func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, reverse bool) ([]*basetypes.Edge, error) {
-	if !s.includeDynamicCandidates || edge == nil || !repoutils.IsUnresolvedTarget(edge.To) {
-		return []*basetypes.Edge{edge}, nil
-	}
-	ids := traverse.ExplicitCandidateNodeIDsFromEdge(edge)
-	if len(ids) == 0 {
-		return []*basetypes.Edge{edge}, nil
-	}
-	if len(ids) > 8 {
-		ids = ids[:8]
-	}
-	nodes := make(map[string]*basetypes.Node, len(ids))
-	for _, id := range ids {
-		node, err := readNode(s.ctx, s.service.store, id)
-		if err != nil {
-			return nil, err
-		}
-		nodes[id] = node
-	}
-	result := make([]*basetypes.Edge, 0, len(ids))
-	for _, id := range ids {
-		if nodes[id] == nil || (reverse && id != currentID) {
-			continue
-		}
-		clone := *edge
-		clone.To = id
-		clone.Meta = cloneCallQueryMeta(edge.Meta)
-		clone.Meta[traverse.QueryCandidateBranchMeta] = true
-		result = append(result, &clone)
-	}
-	if len(result) == 0 {
-		return []*basetypes.Edge{edge}, nil
-	}
-	return result, nil
-}
-func cloneCallQueryMeta(meta map[string]any) map[string]any {
-	clone := make(map[string]any, len(meta)+1)
-	for key, value := range meta {
-		clone[key] = value
-	}
-	return clone
-}
-func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
-	var edges []*basetypes.Edge
-	if reverse {
-		var err error
-		edges, err = readInEdges(s.ctx, s.service.store, id)
-		if err != nil {
-			s.err = err
-		}
-	} else {
-		var err error
-		edges, err = readOutEdges(s.ctx, s.service.store, id)
-		if err != nil {
-			s.err = err
-		}
-	}
-	sort.SliceStable(edges, func(i, j int) bool { return callEdgeKey(edges[i]) < callEdgeKey(edges[j]) })
-	return edges
-}
-func (s *callSearch) scan(edge *basetypes.Edge) bool {
-	if s.stats.scannedEdges >= s.budget.scanBudget {
-		s.stats.truncate(truncationScanBudget)
-		return false
-	}
-	s.stats.scannedEdges++
-	return true
-}
-func nextCallNode(edge *basetypes.Edge, reverse bool) (string, bool) {
-	if edge == nil || edge.Kind != basetypes.EdgeCalls {
-		return "", false
-	}
-	if reverse {
-		return edge.From, true
-	}
-	return edge.To, true
-}
-func callEdgeKey(edge *basetypes.Edge) string {
-	if edge == nil {
-		return ""
-	}
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
-}
 
-// TraceCallPath 查询两个符号之间的有界调用路径。
-//
-// 入参：
-//   - req：起点、终点、最大深度、路径数量限制和扫描预算。
-//
-// 返回值：
-//   - toolscontract.CallPathResult：调用路径、扫描量和截断状态。
-//   - error：起点或终点无法解析时返回错误。
+// TraceCallPath returns bounded call paths between two symbols.
 func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathRequest) (toolscontract.CallPathResult, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	source, err := s.resolveNodeWithFilter(ctx, req.Source, filter)
@@ -377,16 +204,4 @@ func cloneIntPointer(value *int) *int {
 	}
 	copy := *value
 	return &copy
-}
-func (s *callSearch) finish() {
-	if s.depthBound {
-		s.stats.truncate(truncationMaxDepth)
-	}
-}
-func (s *callSearch) trackNode(id string) {
-	if s.seen[id] {
-		return
-	}
-	s.seen[id] = true
-	s.stats.scannedNodes++
 }

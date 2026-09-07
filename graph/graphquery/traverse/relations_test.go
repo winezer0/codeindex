@@ -21,10 +21,10 @@ func TestQueryRelationsUsesCanonicalCallTraversal(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, result.Truncation.Truncated)
 	require.Len(t, result.Edges, 2)
-	require.Equal(t, "middle", result.Edges[0].From)
-	require.Equal(t, "sink", result.Edges[0].To)
-	require.Equal(t, "source", result.Edges[1].From)
-	require.Equal(t, "middle", result.Edges[1].To)
+	require.Equal(t, "source", result.Edges[0].From)
+	require.Equal(t, "middle", result.Edges[0].To)
+	require.Equal(t, "middle", result.Edges[1].From)
+	require.Equal(t, "sink", result.Edges[1].To)
 }
 func TestQueryRelationsReversePreservesEdgeDirection(t *testing.T) {
 	graph := graph_memory.New()
@@ -40,6 +40,31 @@ func TestQueryRelationsReversePreservesEdgeDirection(t *testing.T) {
 	require.Equal(t, "sink", result.Edges[0].To)
 	require.Equal(t, "source", result.Edges[1].From)
 	require.Equal(t, "middle", result.Edges[1].To)
+}
+
+func TestQueryRelationsProjectsRouteInBothDirections(t *testing.T) {
+	graph := graph_memory.New()
+	route := &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{
+		basetypes.MetaContractType: basetypes.ContractHTTP,
+		basetypes.MetaRole:         string(basetypes.ContractRoleProvider),
+	}}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction}
+	require.NoError(t, graph.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{{
+		From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTResolved,
+	}}))
+	engine := mustEngine(t, graph)
+	forward, err := engine.QueryRelations(context.Background(), RelationQueryRequest{NodeID: route.ID, Profile: basetypes.FlowCall})
+	require.NoError(t, err)
+	require.Len(t, forward.Edges, 1)
+	require.Equal(t, "route", forward.Edges[0].From)
+	require.Equal(t, "handler", forward.Edges[0].To)
+	require.Equal(t, basetypes.EdgeRouteToHandler, forward.Edges[0].Kind)
+	reverse, err := engine.QueryRelations(context.Background(), RelationQueryRequest{NodeID: handler.ID, Profile: basetypes.FlowCall, Reverse: true})
+	require.NoError(t, err)
+	require.Len(t, reverse.Edges, 1)
+	require.Equal(t, "route", reverse.Edges[0].From)
+	require.Equal(t, "handler", reverse.Edges[0].To)
+	require.Equal(t, basetypes.EdgeRouteToHandler, reverse.Edges[0].Kind)
 }
 func TestQueryRelationsPreservesCancellationAndBudget(t *testing.T) {
 	graph := graph_memory.New()
