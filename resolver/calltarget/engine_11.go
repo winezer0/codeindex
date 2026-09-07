@@ -100,20 +100,6 @@ func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *bas
 	}
 	return node.Name == targetName || simpleTypeName(node.TypeName) == targetName, nil
 }
-func composedTypeName(ctx *ResolverContext, typeID string, typedAs *basetypes.Edge) string {
-	if ctx == nil || typedAs == nil {
-		return ""
-	}
-	for _, edge := range ctx.outEdgesByNode[typeID] {
-		if edge == nil || edge.Kind != basetypes.EdgeComposes {
-			continue
-		}
-		if target := resolveCompositionTargetNode(ctx, edge); target != nil {
-			return typeNameFromNode(target)
-		}
-	}
-	return ""
-}
 
 // resolveImplicitReceiverCall resolves implicit this method calls through the owning type of the call source method.
 func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {

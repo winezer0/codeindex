@@ -1,3 +1,8 @@
+## 2026-09-07 Go parameter type resolution
+
+- Call-target resolution consumes direct named-type `typed_as` targets for Go parameters.
+- The former `pointer` plus `composes` fallback was removed because pointer shape is metadata, not a semantic type-composition relation.
+
 ## 2026-09-07 Builtin and standard-library resolution evidence
 
 - `basetypes` evidence and `resolver/resolution` decisions remain the sole promotion protocol; call-target resolution does not introduce a parallel confidence score.

@@ -192,11 +192,6 @@ func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string
 		if typeName == "" {
 			continue
 		}
-		if typeName == "pointer" {
-			if composed := composedTypeName(ctx, edge.To, edge); composed != "" {
-				return composed
-			}
-		}
 		return typeName
 	}
 	return ""
