@@ -33,7 +33,7 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 }
 func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, moduleClass basetypes.ModuleClass, fallback *basetypes.Node) (*basetypes.Node, error) {
 	normalizeExternalPersistenceTarget(&toNode)
-	node, err := graph_store.MaterializeResolvedNode(toNode)
+	node, err := graph_store.MaterializeExternalNode(toNode)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +62,7 @@ func normalizeExternalPersistenceTarget(toNode *basetypes.ToNode) {
 	if toNode.NodeKind == basetypes.KindMethod && toNode.Name == "" {
 		toNode.Name = toNode.Method
 	}
+	*toNode = basetypes.CanonicalExternalTarget(*toNode)
 	toNode.Method = ""
 	toNode.ImportType = ""
 	toNode.Alias = ""

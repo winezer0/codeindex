@@ -20,7 +20,7 @@ import (
 
 const (
 	easyGoRouteID   = "NODE::[contract]::[http::ANY::/exec]::[main.go]::[8]::[0]::[QualName:http::ANY::/exec]::[ScopeID:s_IDHK7CUN62GM]::[TypeName:provider]::[Language:go]"
-	easyGoCommandID = "NODE::[function]::[Command]::[]::[0]::[0]::[PkgName:os/exec]::[ScopeID:s_IDHK7CUN62GM]::[Language:go]::[ArgCount:3]"
+	easyGoCommandID = "NODE::[function]::[Command]::[]::[0]::[0]::[QualName:os/exec.Command]::[PkgName:os/exec]::[ScopeID:s_IDHK7CUN62GM]::[Language:go]::[ArgCount:3]"
 )
 
 type easyGoStore struct {
@@ -92,6 +92,7 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 		t.Fatal(err)
 	}
 	var sourceID, sinkID string
+	var missingExternalQualNames []string
 	for _, node := range nodes {
 		if node.QualName == "http::ANY::/exec" {
 			sourceID = node.ID
@@ -99,6 +100,13 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 		if node.Name == "Command" && node.PkgName == "os/exec" {
 			sinkID = node.ID
 		}
+		if node.DeclarationOrigin == basetypes.DeclarationSynthetic && node.ResolutionState == basetypes.ResolutionExternal &&
+			node.PkgName != "" && node.Name != "" && node.QualName == "" {
+			missingExternalQualNames = append(missingExternalQualNames, node.ID)
+		}
+	}
+	if len(missingExternalQualNames) != 0 {
+		t.Fatalf("external nodes missing qualified names: %v", missingExternalQualNames)
 	}
 	if sourceID == "" || sinkID == "" {
 		t.Fatalf("source=%q sink=%q, want exact easy/go nodes", sourceID, sinkID)

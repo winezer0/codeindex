@@ -50,3 +50,14 @@ func TestParseImportTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestExternalModuleNodeUsesImportPathAsQualName(t *testing.T) {
+	edge := &basetypes.Edge{To: basetypes.ToNode{Language: basetypes.LanguageGo}.ToNodeID()}
+	node := externalModuleNode(edge, "net/http")
+	if node.QualName != "net/http" {
+		t.Fatalf("QualName = %q, want net/http", node.QualName)
+	}
+	if parsed := basetypes.ToNodeFromID(node.ID); parsed.QualName != node.QualName {
+		t.Fatalf("ID qualified name = %q, node = %q", parsed.QualName, node.QualName)
+	}
+}

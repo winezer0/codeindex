@@ -2669,3 +2669,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite schema version 7 maintains `edge_candidate_targets` through edge insert, metadata update, and delete triggers. Reverse candidate traversal performs an indexed target lookup instead of scanning all edges, and open-time integrity validation requires the sidecar to match candidate JSON.
 - Projectors declare policy applicability before any projection read. Method-dispatch revision checks and cache construction run only for policies that can consume dispatch edges; a changed revision invalidates a long-lived engine cache before reuse.
 - Query statistics distinguish backend edges read, edges evaluated by policy, query-time edges materialized, and edges actually traversed. These counters describe work rather than persisted graph size.
+
+# 2026-09-07 External-node qualified identity
+
+- External modules, resolved calls, and catalog candidates fill `QualName` before canonical ID generation; persisted node fields and edge targets therefore share one identity.
+- Existing explicit qualified names are preserved. Missing names are derived through the parser's language-aware builder, including owner types for methods and complete import paths for modules.
+- Parser contract revision 9 and resolver rule revision 6 require rebuilding indexes created before this identity correction.
+- `basetypes.CanonicalExternalTarget` is the repository-wide normalization boundary, and `MaterializeExternalNode` applies it for codeindex writes; explicit catalog values remain authoritative.
+- Memory and SQLite writes reject external synthetic function, method, and module nodes when package and name are present but `QualName` is absent, and existing field-to-ID validation rejects mismatched values.
+- The easy/go parity test scans the complete generated node set and rejects any external synthetic node with sufficient identity fields but no qualified name.

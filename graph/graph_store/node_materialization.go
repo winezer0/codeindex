@@ -20,3 +20,8 @@ func MaterializeResolvedNode(target basetypes.ToNode) (*basetypes.Node, error) {
 	}
 	return node, nil
 }
+
+// MaterializeExternalNode canonicalizes and materializes a resolved external target.
+func MaterializeExternalNode(target basetypes.ToNode) (*basetypes.Node, error) {
+	return MaterializeResolvedNode(basetypes.CanonicalExternalTarget(target))
+}

@@ -42,6 +42,15 @@ func TestResolveAllKeepsNameOnlyStandardFunctionsAsCandidates(t *testing.T) {
 			if got.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusActive {
 				t.Fatalf("candidate status = %v", got.Meta[basetypes.MetaCandidateStatus])
 			}
+			for _, id := range ids {
+				node, err := store.GetNodeContext(context.Background(), id)
+				if err != nil || node == nil || node.QualName == "" {
+					t.Fatalf("candidate node %q has no qualified name: node=%#v err=%v", id, node, err)
+				}
+				if parsed := basetypes.ToNodeFromID(node.ID); parsed.QualName != node.QualName {
+					t.Fatalf("candidate ID qualified name = %q, node = %q", parsed.QualName, node.QualName)
+				}
+			}
 		})
 	}
 }

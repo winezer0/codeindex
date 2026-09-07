@@ -247,3 +247,14 @@ func TestValidatePersistedEdgesRejectsQueryCandidateBranch(t *testing.T) {
 		t.Fatalf("error = %v, want %v", err, ErrProjectionEdgePersistence)
 	}
 }
+
+func TestValidatePersistedNodeRejectsMissingExternalQualName(t *testing.T) {
+	node := &basetypes.Node{
+		Kind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo,
+		ScopeID: "scope-a", ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic,
+	}
+	node.InitNodeID()
+	if err := ValidatePersistedNode(node); !errors.Is(err, ErrPersistedExternalQualName) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedExternalQualName)
+	}
+}

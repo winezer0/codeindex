@@ -41,6 +41,21 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 		t.Fatalf("persisted provenance = %#v", got)
 	}
 }
+
+func TestNormalizeExternalPersistenceTargetAddsQualNameBeforeID(t *testing.T) {
+	target := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http",
+		TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
+	}
+	normalizeExternalPersistenceTarget(&target)
+	if target.QualName != "net/http.ResponseWriter.Write" {
+		t.Fatalf("QualName = %q", target.QualName)
+	}
+	parsed := basetypes.ToNodeFromID(target.ToNodeID())
+	if parsed.QualName != target.QualName {
+		t.Fatalf("ID qualified name = %q, target = %q", parsed.QualName, target.QualName)
+	}
+}
 func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)

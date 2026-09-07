@@ -32,3 +32,18 @@ func TestMaterializeResolvedNodeRejectsUnresolvedTarget(t *testing.T) {
 	_, err := graph_store.MaterializeResolvedNode(basetypes.ToNode{NodeKind: basetypes.KindFunction})
 	require.ErrorIs(t, err, graph_store.ErrMaterializeUnresolvedTarget)
 }
+
+func TestMaterializeExternalNodeCompletesQualifiedIdentity(t *testing.T) {
+	node, err := graph_store.MaterializeExternalNode(basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http",
+		TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "net/http.ResponseWriter.Write", node.QualName)
+	require.Equal(t, node.QualName, basetypes.ToNodeFromID(node.ID).QualName)
+
+	explicit := basetypes.CanonicalExternalTarget(basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "run", PkgName: "pkg", QualName: "catalog.run",
+	})
+	require.Equal(t, "catalog.run", explicit.QualName)
+}

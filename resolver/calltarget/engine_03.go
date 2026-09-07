@@ -187,7 +187,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		return true, nil
 	}
 	e.Origin = basetypes.OriginASTResolved
-	node, err := graph_store.MaterializeResolvedNode(toNode)
+	node, err := graph_store.MaterializeExternalNode(toNode)
 	if err != nil {
 		return false, err
 	}

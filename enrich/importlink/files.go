@@ -351,6 +351,7 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 	if toNode.Name == "" {
 		toNode.Name = importPath
 	}
+	toNode = basetypes.CanonicalExternalTarget(toNode)
 	// ImportType is parser-only identity; persisted module Nodes do not carry
 	// it, so the edge target must use the same canonical ID as the Node.
 	toNode.ImportType = ""
@@ -393,6 +394,7 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 		ID:         nodeID,
 		Kind:       basetypes.KindModule,
 		Name:       toNode.Name,
+		QualName:   toNode.QualName,
 		PkgName:    importPath,
 		Language:   toNode.Language,
 		ScopeID:    toNode.ScopeID,

@@ -422,8 +422,11 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 		TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
-	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 0 {
-		t.Fatalf("expected no edge redirect for an already canonical target, got %d", got)
+	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
+		t.Fatalf("expected one redirect to add the qualified identity, got %d", got)
+	}
+	if parsed := basetypes.ToNodeFromID(edge.To); parsed.QualName != "os/exec.Command" {
+		t.Fatalf("qualified target = %q", parsed.QualName)
 	}
 	if edge.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
@@ -554,7 +557,7 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	}
 	canonicalToID := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http",
-		TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
+		QualName: "net/http.ResponseWriter.Write", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
 	}.ToNodeID()
 	if edge.To != canonicalToID {
 		t.Fatalf("structured stdlib receiver target = %s, want %s", edge.To, canonicalToID)
@@ -625,6 +628,7 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 	want := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
 		Name:       "Write",
+		QualName:   "net/http.ResponseWriter.Write",
 		PkgName:    "net/http",
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,

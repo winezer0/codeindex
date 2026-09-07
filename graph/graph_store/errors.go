@@ -31,6 +31,10 @@ var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
+// ErrPersistedExternalQualName identifies an external synthetic node whose
+// structured identity is sufficient to derive a qualified name but lacks one.
+var ErrPersistedExternalQualName = errors.New("persisted external node qualified name is missing")
+
 // ErrPersistedEdgeEndpoint identifies an edge endpoint that is not canonical
 // for a scoped graph write.
 var ErrPersistedEdgeEndpoint = errors.New("persisted edge endpoint is not canonical")
@@ -106,10 +110,24 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if parsed.ScopeID != node.ScopeID {
 		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
 	}
+	if externalNodeRequiresQualName(node) && node.QualName == "" {
+		return fmt.Errorf("%w: kind=%q package=%q name=%q", ErrPersistedExternalQualName, node.Kind, node.PkgName, node.Name)
+	}
 	if !persistedNodeFieldsMatch(parsed, node) {
 		return fmt.Errorf("%w: id=%q node=%+v parsed=%+v", ErrPersistedNodeFields, node.ID, *node, parsed)
 	}
 	return nil
+}
+func externalNodeRequiresQualName(node *basetypes.Node) bool {
+	if node == nil || node.DeclarationOrigin != basetypes.DeclarationSynthetic || node.ResolutionState != basetypes.ResolutionExternal || node.PkgName == "" || node.Name == "" {
+		return false
+	}
+	switch node.Kind {
+	case basetypes.KindModule, basetypes.KindFunction, basetypes.KindMethod:
+		return true
+	default:
+		return false
+	}
 }
 func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
 	// These ToNode-only extensions cannot identify a persisted Node independently.
