@@ -108,6 +108,13 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		if e.Kind == basetypes.EdgeCalls && !hasReceiverHint(e) && r.resolveImplicitReceiverCall(ctx, e, targetName) {
 			return true, nil
 		}
+		if e.Kind == basetypes.EdgeCalls && tn.NodeKind != basetypes.KindMethod && tn.PkgName == "" && exactImportPath(e) == "" {
+			if recorded, err := r.resolveUnresolvedFunctionCandidates(ctx, e, targetName); err != nil {
+				return false, err
+			} else if recorded {
+				return true, nil
+			}
+		}
 		if e.Kind == basetypes.EdgeCalls {
 			if recorded, err := r.resolveUnresolvedMethodCandidates(ctx, e, targetName); err != nil {
 				return false, err

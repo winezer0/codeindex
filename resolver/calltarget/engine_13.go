@@ -79,7 +79,7 @@ func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, no
 	return node.Language, nil
 }
 
-// applyResolvedDecision writes exact-target classification and clears stale candidate projections.
+// applyResolvedDecision writes exact-target classification and clears stale candidate metadata.
 func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
 	if edge == nil || target == nil {
 		return false

@@ -174,12 +174,15 @@ func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {
 		return nil
 	}
 	return map[string]any{
-		basetypes.MetaCandidateCount:    edge.Meta[basetypes.MetaCandidateCount],
-		basetypes.MetaCandidateIDs:      append([]string(nil), candidateIDsFromEdge(edge)...),
-		basetypes.MetaCandidateSource:   edge.Meta[basetypes.MetaCandidateSource],
-		basetypes.MetaCandidateEvidence: edge.Meta[basetypes.MetaCandidateEvidence],
-		basetypes.MetaCandidateStatus:   edge.Meta[basetypes.MetaCandidateStatus],
-		basetypes.MetaResolverReason:    edge.Meta[basetypes.MetaResolverReason],
+		basetypes.MetaCandidateCount:     edge.Meta[basetypes.MetaCandidateCount],
+		basetypes.MetaCandidateTotal:     edge.Meta[basetypes.MetaCandidateTotal],
+		basetypes.MetaCandidateLimit:     edge.Meta[basetypes.MetaCandidateLimit],
+		basetypes.MetaCandidateTruncated: edge.Meta[basetypes.MetaCandidateTruncated],
+		basetypes.MetaCandidateIDs:       append([]string(nil), candidateIDsFromEdge(edge)...),
+		basetypes.MetaCandidateSource:    edge.Meta[basetypes.MetaCandidateSource],
+		basetypes.MetaCandidateEvidence:  edge.Meta[basetypes.MetaCandidateEvidence],
+		basetypes.MetaCandidateStatus:    edge.Meta[basetypes.MetaCandidateStatus],
+		basetypes.MetaResolverReason:     edge.Meta[basetypes.MetaResolverReason],
 	}
 }
 func parseImportTarget(target string) (string, bool) {

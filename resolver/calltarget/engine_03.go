@@ -10,17 +10,13 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
-	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
 		return false, nil
 	}
-	// A bare method endpoint has no receiver evidence yet. Resolving it by
-	// matching a same-named package function (for example Get -> net/http.Get)
-	// loses the receiver chain and creates a false external target.
-	if tn.NodeKind == basetypes.KindMethod && tn.TypeName == "" {
+	if tn.NodeKind == basetypes.KindMethod {
 		return false, nil
 	}
 	language := tn.Language
@@ -34,17 +30,9 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			return false, err
 		}
 	}
-	builtinKind, isBuiltin := builtin.Lookup(language, targetName)
-	layer := basetypes.SystemLayerBuiltin
-	packageName := ""
-	if !isBuiltin {
-		standard, found := stdlib.LookupFunctionByName(language, targetName)
-		if !found {
-			return false, nil
-		}
-		builtinKind = standard.Kind
-		layer = basetypes.SystemLayerStdlib
-		packageName = standard.PackagePath
+	builtinKind, found := builtin.Lookup(language, targetName)
+	if !found {
+		return false, nil
 	}
 	if language == "" {
 		return false, nil
@@ -53,8 +41,8 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		NodeKind:    builtinTargetNodeKind(e.Kind, builtinKind, tn),
 		Name:        targetName,
 		QualName:    tn.QualName,
-		PkgName:     packageName,
-		SystemLayer: layer,
+		PkgName:     "",
+		SystemLayer: basetypes.SystemLayerBuiltin,
 		TypeName:    tn.TypeName,
 		Method:      tn.Method,
 		Language:    language,
@@ -62,7 +50,7 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		ArgCount:    tn.ArgCount,
 		IsResolved:  true,
 	}
-	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, layer, packageName, targetName, tn.TypeName) {
+	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, basetypes.SystemLayerBuiltin, "", targetName, tn.TypeName) {
 		return true, nil
 	}
 	fallback := ctx.nodeByID[e.From]
@@ -87,21 +75,6 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	node, err := materializeBuiltinSymbolNode(ctx.context, r.graph, toNode, fallback)
 	if err != nil {
 		return false, err
-	}
-	if !isBuiltin {
-		// A standard-library symbol resolved by name is already an external
-		// boundary. Mark it before the external-call pass so that pass reuses
-		// this node instead of creating a second unclassified placeholder.
-		node.ModuleClass = basetypes.ModuleStandardLibrary
-		node.ResolutionState = basetypes.ResolutionExternal
-		node.DeclarationOrigin = basetypes.DeclarationSynthetic
-		node.Meta = syntheticNodeMeta(map[string]any{
-			basetypes.MetaExternalCall: true,
-			basetypes.MetaImportPath:   packageName,
-		})
-		node.InitNodeID()
-		e.TargetModuleClass = basetypes.ModuleStandardLibrary
-		e.ResolutionState = basetypes.ResolutionExternal
 	}
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err

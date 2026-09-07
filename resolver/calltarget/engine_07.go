@@ -57,7 +57,8 @@ func applyResolvedRelationDecision(edge *basetypes.Edge, target *basetypes.Node,
 	}
 	for _, key := range []string{
 		basetypes.MetaCandidateCount, basetypes.MetaCandidateIDs, basetypes.MetaCandidateSource,
-		basetypes.MetaCandidateEvidence, basetypes.MetaCandidateStatus,
+		basetypes.MetaCandidateEvidence, basetypes.MetaCandidateStatus, basetypes.MetaCandidateTotal,
+		basetypes.MetaCandidateLimit, basetypes.MetaCandidateTruncated,
 	} {
 		delete(edge.Meta, key)
 	}

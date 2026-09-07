@@ -44,13 +44,21 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 	}
 	inputs := make([]resolution.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
-		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: matchType, Reason: reason, ImportPath: importPath, ImportedName: importedName})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Rank: structuralCandidateRank(e, candidate, importPath), MatchType: matchType, Reason: reason, ImportPath: importPath, ImportedName: importedName})
+	}
+	return annotateRankedCandidateEvidence(e, inputs, reason)
+}
+
+// annotateRankedCandidateEvidence records ordered call candidates without confirming a target.
+func annotateRankedCandidateEvidence(e *basetypes.Edge, inputs []resolution.Candidate, reason string) bool {
+	if e == nil || e.Kind != basetypes.EdgeCalls {
+		return false
 	}
 	origin := e.Origin
 	if origin == "" {
 		origin = basetypes.OriginTextMatched
 	}
-	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
+	decision := resolution.BoundedCandidateDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
 	decision.Source = reason
 	return decision.Apply(e).Changed
 }

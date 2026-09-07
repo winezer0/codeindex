@@ -155,11 +155,14 @@ func candidateMetadataSize(edge *basetypes.Edge) int {
 		return 0
 	}
 	value := map[string]any{
-		basetypes.MetaCandidateCount:    edge.Meta[basetypes.MetaCandidateCount],
-		basetypes.MetaCandidateIDs:      edge.Meta[basetypes.MetaCandidateIDs],
-		basetypes.MetaCandidateSource:   edge.Meta[basetypes.MetaCandidateSource],
-		basetypes.MetaCandidateEvidence: edge.Meta[basetypes.MetaCandidateEvidence],
-		basetypes.MetaCandidateStatus:   edge.Meta[basetypes.MetaCandidateStatus],
+		basetypes.MetaCandidateCount:     edge.Meta[basetypes.MetaCandidateCount],
+		basetypes.MetaCandidateTotal:     edge.Meta[basetypes.MetaCandidateTotal],
+		basetypes.MetaCandidateLimit:     edge.Meta[basetypes.MetaCandidateLimit],
+		basetypes.MetaCandidateTruncated: edge.Meta[basetypes.MetaCandidateTruncated],
+		basetypes.MetaCandidateIDs:       edge.Meta[basetypes.MetaCandidateIDs],
+		basetypes.MetaCandidateSource:    edge.Meta[basetypes.MetaCandidateSource],
+		basetypes.MetaCandidateEvidence:  edge.Meta[basetypes.MetaCandidateEvidence],
+		basetypes.MetaCandidateStatus:    edge.Meta[basetypes.MetaCandidateStatus],
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {

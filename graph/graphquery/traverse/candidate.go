@@ -96,6 +96,12 @@ func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
 	}
 	result := basetypes.CandidateEvidence{}
 	result.CandidateID, _ = mapValue["candidate_id"].(string)
+	if rank, ok := mapValue["rank"].(float64); ok {
+		result.Rank = int(rank)
+	}
+	if rank, ok := mapValue["rank"].(int); ok {
+		result.Rank = rank
+	}
 	result.MatchType, _ = mapValue["match_type"].(string)
 	result.Reason, _ = mapValue["reason"].(string)
 	result.ImportPath, _ = mapValue["import_path"].(string)

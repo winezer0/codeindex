@@ -36,6 +36,64 @@ func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 	}
 }
 
+// TestCandidateDecisionPersistsRuntimeRankOrder verifies relevance before stable ID fallback.
+func TestCandidateDecisionPersistsRuntimeRankOrder(t *testing.T) {
+	edge := callEdge()
+	decision := CandidateDecision([]Candidate{
+		{Node: callableNode("alphabetical-first"), Rank: 10},
+		{Node: callableNode("ranked-first"), Rank: 30},
+	}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "ranked")
+	decision.Apply(edge)
+	ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	if !ok || !reflect.DeepEqual(ids, []string{"ranked-first", "alphabetical-first"}) {
+		t.Fatalf("ranked candidate IDs = %#v", edge.Meta[basetypes.MetaCandidateIDs])
+	}
+}
+
+// TestCandidateDecisionMergesStrongerDuplicateEvidence verifies rank replacement across providers.
+func TestCandidateDecisionMergesStrongerDuplicateEvidence(t *testing.T) {
+	edge := callEdge()
+	node := callableNode("same")
+	CandidateDecision([]Candidate{{Node: node, Rank: 10, MatchType: "name", Reason: "weak"}}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "weak").Apply(edge)
+	CandidateDecision([]Candidate{{Node: node, Rank: 30, MatchType: "typed", Reason: "strong"}}, basetypes.EvidenceReceiverType, basetypes.OriginASTInferred, "strong").Apply(edge)
+	evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence)
+	if !ok || len(evidence) != 1 || evidence[0].Rank != 30 || evidence[0].MatchType != "typed" || evidence[0].Reason != "strong" {
+		t.Fatalf("merged candidate evidence = %#v", edge.Meta[basetypes.MetaCandidateEvidence])
+	}
+}
+
+// TestBoundedCandidateDecisionDiscardsOverLimit verifies over-limit candidates are left for AI analysis.
+func TestBoundedCandidateDecisionDiscardsOverLimit(t *testing.T) {
+	edge := callEdge()
+	candidates := make([]Candidate, 0, DefaultCandidateLimit+1)
+	for index := 0; index <= DefaultCandidateLimit; index++ {
+		candidates = append(candidates, Candidate{Node: callableNode(string(rune('a' + index))), Rank: index})
+	}
+	BoundedCandidateDecision(candidates, DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, "bounded").Apply(edge)
+	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	if len(ids) != 0 || edge.Meta[basetypes.MetaCandidateCount] != 0 || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit+1 ||
+		edge.Meta[basetypes.MetaCandidateLimit] != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTruncated] != true ||
+		edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusTruncated ||
+		edge.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCandidateLimitExceeded {
+		t.Fatalf("bounded metadata = %#v", edge.Meta)
+	}
+}
+
+// TestBoundedCandidateDecisionKeepsAllCandidatesWithinLimit verifies no Top-K projection is applied.
+func TestBoundedCandidateDecisionKeepsAllCandidatesWithinLimit(t *testing.T) {
+	edge := callEdge()
+	candidates := make([]Candidate, 0, DefaultCandidateLimit)
+	for index := 0; index < DefaultCandidateLimit; index++ {
+		candidates = append(candidates, Candidate{Node: callableNode(string(rune('a' + index))), Rank: index})
+	}
+	BoundedCandidateDecision(candidates, DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, "bounded").Apply(edge)
+	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	if len(ids) != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit ||
+		edge.Meta[basetypes.MetaCandidateLimit] != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTruncated] != nil {
+		t.Fatalf("bounded metadata = %#v", edge.Meta)
+	}
+}
+
 // TestResolvedDecisionClearsCandidates verifies exact decisions replace candidate state atomically.
 func TestResolvedDecisionClearsCandidates(t *testing.T) {
 	edge := callEdge()
@@ -52,7 +110,8 @@ func TestResolvedDecisionClearsCandidates(t *testing.T) {
 	}
 	for _, key := range []string{
 		basetypes.MetaCandidateIDs, basetypes.MetaCandidateCount, basetypes.MetaCandidateEvidence,
-		basetypes.MetaCandidateSource, basetypes.MetaCandidateStatus,
+		basetypes.MetaCandidateSource, basetypes.MetaCandidateStatus, basetypes.MetaCandidateTotal,
+		basetypes.MetaCandidateLimit, basetypes.MetaCandidateTruncated,
 	} {
 		if _, exists := edge.Meta[key]; exists {
 			t.Fatalf("stale candidate key %q remains", key)
@@ -120,8 +179,9 @@ func TestTruncatedCandidateDecisionClearsStaleProjection(t *testing.T) {
 	if result := decision.Apply(edge); !result.Changed {
 		t.Fatal("truncated decision did not change edge")
 	}
-	if len(ExistingCandidateIDs(edge)) != 0 || edge.Meta[basetypes.MetaCandidateCount] != 41 ||
-		edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusTruncated {
+	if len(ExistingCandidateIDs(edge)) != 0 || edge.Meta[basetypes.MetaCandidateCount] != 0 ||
+		edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusTruncated ||
+		edge.Meta[basetypes.MetaCandidateTotal] != 41 || edge.Meta[basetypes.MetaCandidateTruncated] != true || edge.Meta[basetypes.MetaCandidateLimit] != nil {
 		t.Fatalf("truncated metadata = %#v", edge.Meta)
 	}
 	if repeated := decision.Apply(edge); repeated.Changed {

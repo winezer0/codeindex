@@ -1,13 +1,137 @@
 package calltarget
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
+const maxCatalogFunctionCandidates = resolution.DefaultCandidateLimit
+
+type rankedFunctionSpec struct {
+	function stdlib.Function
+	rank     int
+}
+
+// resolveUnresolvedFunctionCandidates records bounded catalog candidates for an unqualified function call.
+func (r *Resolver) resolveUnresolvedFunctionCandidates(ctx *ResolverContext, edge *basetypes.Edge, functionName string) (bool, error) {
+	if r == nil || ctx == nil || edge == nil || edge.Kind != basetypes.EdgeCalls || functionName == "" {
+		return false, nil
+	}
+	specs := rankFunctionCandidates(edge, stdlib.FindFunctionCandidatesByName(edgeLanguage(edge), functionName))
+	if len(specs) == 0 {
+		return false, nil
+	}
+	inputs := make([]resolution.Candidate, 0, len(specs))
+	for _, spec := range specs {
+		node, err := r.materializeExternalFunctionCandidate(ctx, edge, spec.function)
+		if err != nil {
+			return false, err
+		}
+		if node != nil {
+			inputs = append(inputs, resolution.Candidate{Node: node, Rank: spec.rank, MatchType: basetypes.CandidateMatchFunctionNameArity, Reason: basetypes.ResolverReasonAPIFunctionNameArity})
+		}
+	}
+	if len(inputs) == 0 {
+		return false, nil
+	}
+	return annotateRankedCandidateEvidence(edge, inputs, basetypes.ResolverReasonAPIFunctionNameArity), nil
+}
+
+// rankFunctionCandidates filters incompatible arities and orders stronger call-shape matches first.
+func rankFunctionCandidates(edge *basetypes.Edge, candidates []stdlib.FunctionCandidate) []rankedFunctionSpec {
+	result := make([]rankedFunctionSpec, 0, len(candidates))
+	for _, candidate := range candidates {
+		function := candidate.Function
+		if !apiArityCompatible(function.ArgCount, edge.ArgCount) {
+			continue
+		}
+		rank := 10
+		if function.ArgCount != nil && edge.ArgCount != nil {
+			rank += 20
+			if function.ArgCount.IsExact() && edge.ArgCount.IsExact() && function.ArgCount.String() == edge.ArgCount.String() {
+				rank += 10
+			}
+		}
+		result = append(result, rankedFunctionSpec{function: function, rank: rank})
+	}
+	sort.SliceStable(result, func(i, j int) bool {
+		if result[i].rank != result[j].rank {
+			return result[i].rank > result[j].rank
+		}
+		return result[i].function.PackagePath < result[j].function.PackagePath
+	})
+	return result
+}
+
+// structuralCandidateRank orders candidates by call-site evidence without changing confidence.
+func structuralCandidateRank(edge *basetypes.Edge, candidate *basetypes.Node, importPath string) int {
+	if edge == nil || candidate == nil {
+		return 0
+	}
+	rank := 0
+	if language := edgeLanguage(edge); language != "" && candidate.Language == language {
+		rank += 10
+	}
+	expectedPath := strings.TrimSpace(importPath)
+	if expectedPath == "" {
+		expectedPath = exactImportPath(edge)
+	}
+	if expectedPath != "" && candidate.PkgName == expectedPath {
+		rank += 100
+	}
+	if receiver := simpleTypeName(edgeReceiverType(edge)); receiver != "" && receiver == simpleTypeName(candidate.TypeName) {
+		rank += 80
+	}
+	if edge.ArgCount != nil && candidate.ArgCount != nil && candidate.ArgCount.Intersects(*edge.ArgCount) {
+		rank += 20
+	}
+	return rank
+}
+
+// materializeExternalFunctionCandidate persists a candidate node without confirming the call edge.
+func (r *Resolver) materializeExternalFunctionCandidate(ctx *ResolverContext, edge *basetypes.Edge, function stdlib.Function) (*basetypes.Node, error) {
+	if r == nil || r.graph == nil || ctx == nil || edge == nil || function.PackagePath == "" || function.Name == "" {
+		return nil, nil
+	}
+	fallback := ctx.nodeByID[edge.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, edge.From)
+		if err != nil {
+			return nil, err
+		}
+	}
+	toNode := basetypes.ToNode{
+		NodeKind: function.Kind, Name: function.Name, PkgName: function.PackagePath,
+		Language: function.Language, ArgCount: function.ArgCount, IsResolved: true,
+	}
+	if fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
+	persisted, err := graph_store.MaterializeResolvedNode(toNode)
+	if err != nil {
+		return nil, err
+	}
+	persisted.ModuleClass = basetypes.ModuleStandardLibrary
+	persisted.ResolutionState = basetypes.ResolutionExternal
+	persisted.DeclarationOrigin = basetypes.DeclarationSynthetic
+	persisted.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true, basetypes.MetaCandidate: true})
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
+		return nil, err
+	}
+	persisted.InitNodeID()
+	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
+		return nil, err
+	}
+	return persisted, nil
+}
 
 // selectImportBindingAt returns the highest-priority binding visible at a source position.
 func selectImportBindingAt(bindings []graph_store.ImportBinding, line, column int) (graph_store.ImportBinding, bool) {
@@ -91,9 +215,9 @@ func (r *Resolver) resolveUnresolvedMethodCandidates(ctx *ResolverContext, edge 
 	if len(candidates) == 0 {
 		return false, nil
 	}
-	matchType, reason := "method_name_arity", "resolve_api_method_name_arity"
+	matchType, reason := basetypes.CandidateMatchMethodNameArity, basetypes.ResolverReasonAPIMethodNameArity
 	if hasArgTypeEvidence(edge) {
-		matchType, reason = "method_name_arity_type", "resolve_api_method_name_arity_type"
+		matchType, reason = basetypes.CandidateMatchMethodNameArityArgTypes, basetypes.ResolverReasonAPIMethodNameArityArgTypes
 	}
 	changed := annotateCandidateEvidence(edge, candidates, matchType, reason, "", methodName)
 	return changed || len(candidates) > 0, nil
@@ -126,10 +250,12 @@ func lookupReceiverAPICandidates(edge *basetypes.Edge, methodName string) []reso
 		seen[key] = struct{}{}
 		result = append(result, resolverMethodSpec{language: language, packagePath: packagePath, receiverType: receiverType, name: name, argCount: argCount, paramTypes: append([]string(nil), paramTypes...), moduleClass: module, origin: origin})
 	}
-	for _, method := range stdlib.LookupReceiverMethodsByName(language, methodName) {
+	for _, candidate := range stdlib.FindReceiverMethodCandidatesByName(language, methodName) {
+		method := candidate.Method
 		add(method.Language, method.PackagePath, method.ReceiverType, method.Name, method.ArgCount, method.ParamTypes, basetypes.ModuleStandardLibrary, basetypes.OriginASTInferred)
 	}
-	for _, method := range externalapi.LookupReceiverMethodsByName(language, methodName) {
+	for _, candidate := range externalapi.FindReceiverMethodCandidatesByName(language, methodName) {
+		method := candidate.Method
 		add(method.Language, method.PackagePath, method.ReceiverType, method.Name, method.ArgCount, method.ParamTypes, basetypes.ModuleDependency, basetypes.OriginASTInferred)
 	}
 	return result

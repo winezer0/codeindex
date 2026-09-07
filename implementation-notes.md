@@ -1,3 +1,15 @@
+## 2026-09-07 Builtin and standard-library resolution evidence
+
+- `basetypes` evidence and `resolver/resolution` decisions remain the sole promotion protocol; call-target resolution does not introduce a parallel confidence score.
+- Intrinsic language builtins may resolve from the language builtin catalog. Standard-library symbols may not resolve from a global name-only lookup and instead require import, package-path, receiver, or equivalent structural evidence.
+- Member calls are excluded from global intrinsic-builtin resolution and continue through receiver-aware candidate resolution.
+- Cross-language policy tests cover Go, Python, and TypeScript name collisions so a catalog entry alone cannot upgrade an unresolved call.
+- Candidate evidence distinguishes compatible argument types from receiver-type evidence. Audit queries inspect all persisted candidates up to the shared limit; over-limit sets are delegated to later AI analysis.
+- The standard-library catalog no longer exposes a name-only function confirmation API; exact function lookup requires a package path, while name-only receiver lookup remains candidate discovery only.
+- The catalog now exposes an explicitly candidate-only function-name query. Call resolution uses it only after stronger local, import, builtin, and receiver paths fail, filters by language and arity, persists up to ten candidates, and discards over-limit sets without confirming the edge.
+- Resolver candidate rank orders query-time branches by exact import path, receiver type, language, and arity, then stable ID; it is never converted into graph confidence. Security hotspot or sink priority remains a query concern and does not influence target likelihood.
+- Candidate recall evaluation reports correct and incorrect resolved targets, candidate hits, missing candidates, and branch cost from labeled fixtures.
+
 - 2026-09-03: Added optional routemap v1.2.0 integration at indexer Phase 1.5. The adapter reuses Phase0's Go module
   index, maps project-level route facts into existing route events/contracts/handler edges, and supports full plus
   incremental staging. `RouteMapMode` defaults to `auto`; `force` enables enrichment for complete Go module scans, while
@@ -27,7 +39,7 @@
 - 2026-08-27: Unified Resolver runtime contracts and state transitions. `resolution.Request` now uses a
   graph-store-independent `ImportConstraint`; call-target candidates are callable-only, stable, monotonic,
   conflict-aware, and explicitly marked active, truncated, conflict, or unresolved. Exact decisions clear stale
-  candidate projections and return structured apply results.
+  candidate metadata and return structured apply results.
 - 2026-08-27: Resolver executions now return `RunResult` with per-run `ResolutionMetrics`. Shared last-run metrics were
   removed, same-instance execution is serialized, and resolver time is reported separately from total pipeline time.
   Index results expose both measurements.
@@ -2613,4 +2625,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Import binding pages use source files as the pagination unit and return every matching binding for each selected file. SQLite schema v6 maintains an indexed candidate-UnitID sidecar through insert/update triggers, so exact UnitID filtering covers resolved targets and ambiguous candidates without parsing JSON during reads.
 - Direct SQLite import-page calls create a read-only transaction, while read-session calls reuse their bound transaction; counts and rows therefore share one snapshot. UnitID matching joins a UNION of the target and candidate indexes, file grouping includes the complete scope identity, and scope integrity validation rejects candidate-sidecar drift.
 - SQLite open now runs scope and import-candidate integrity validation for writable and read-only databases, so a drifted candidate sidecar is rejected before production queries and requires an index rebuild.
+
+## 2026-09-07 P0-P1 candidate resolution
+
+- Candidate call evidence now persists all candidates up to ten entries. When more than ten possible candidates exist, all candidate branches are discarded and `candidate_total`, `candidate_limit`, and `candidate_truncated` direct the later AI analysis.
+- Duplicate candidates are merged by rank; stronger later evidence replaces weaker match details while retaining non-empty identity fields. This prevents pass order from deciding the auditable evidence.
+- Go receiver resolution consumes parser-provided type flow for standard-library fields, factory results, and method returns. The `Command -> Cmd -> CombinedOutput` and `Request -> URL -> Query -> Values -> Get` chains now resolve only from catalogued facts.
 - Language-family CodeUnit rules implement one internal resolver interface; project-wide linking remains an indexer responsibility and parser extraction remains file-local.

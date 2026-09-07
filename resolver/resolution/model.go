@@ -56,11 +56,15 @@ type Request struct {
 // Candidate carries one canonical target and the evidence that admitted it.
 type Candidate struct {
 	Node         *basetypes.Node
+	Rank         int
 	MatchType    string
 	Reason       string
 	ImportPath   string
 	ImportedName string
 }
+
+// DefaultCandidateLimit bounds the persisted candidate set used by resolver evidence.
+const DefaultCandidateLimit = 10
 
 // Decision is the single runtime output contract for resolved and unresolved candidate sets.
 type Decision struct {
@@ -72,6 +76,7 @@ type Decision struct {
 	Reason         string
 	Source         string
 	CandidateTotal int
+	CandidateLimit int
 	Truncated      bool
 	AllowExpansion bool
 }

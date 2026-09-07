@@ -112,7 +112,8 @@ func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 	}
 }
 
-func TestGetAuditContextExpandsDynamicCandidatesByDefault(t *testing.T) {
+// TestGetAuditContextExpandsActiveCandidatesByDefault verifies audit-oriented candidate recall.
+func TestGetAuditContextExpandsActiveCandidatesByDefault(t *testing.T) {
 	ctx := context.Background()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
 	graph := graph_memory.New()
@@ -122,8 +123,11 @@ func TestGetAuditContextExpandsDynamicCandidatesByDefault(t *testing.T) {
 	}, []*basetypes.Edge{{
 		From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
-			basetypes.MetaDynamicMechanism: string(basetypes.DynamicMechanismReflection),
-			basetypes.MetaCandidateIDs:     []string{"candidate"},
+			basetypes.MetaCandidateIDs:    []string{"candidate"},
+			basetypes.MetaCandidateStatus: basetypes.CandidateStatusActive,
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
+				CandidateID: "candidate", MatchType: basetypes.CandidateMatchMethodNameArity,
+			}},
 		},
 	}}); err != nil {
 		t.Fatal(err)
