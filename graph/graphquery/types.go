@@ -30,9 +30,10 @@ type Path struct {
 
 // QueryResult contains paths and traversal diagnostics.
 type QueryResult struct {
-	Paths     []Path
-	Reachable []string
-	Visited   int
+	Paths         []Path
+	BoundaryPaths []Path
+	Reachable     []string
+	Visited       int
 	Truncation
 	Diagnostics []QueryDiagnostic
 	Gaps        []QueryGap
@@ -109,6 +110,17 @@ type RelationQueryRequest struct {
 	Confidence               querypolicy.ConfidenceFilter
 	IncludeDynamicCandidates bool
 	Reverse                  bool
+	Scope                    NodeScope
+}
+
+// NodeScope restricts traversal to one graph identity scope.
+type NodeScope struct {
+	WorkspaceID string
+	RepoPrefix  string
+	ProjectID   string
+	ScopeID     string
+	Package     string
+	Language    string
 }
 
 // RelationQueryResult contains reached relation edges and truncation diagnostics.

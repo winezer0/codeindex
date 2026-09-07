@@ -81,3 +81,22 @@ func TestQueryRelationsPreservesCancellationAndBudget(t *testing.T) {
 	require.True(t, result.Truncation.Truncated)
 	require.Equal(t, Truncation{Truncated: true, Reasons: []string{TruncationMaxEdges}, ScannedNodes: 1, ScannedEdges: 1}, result.Truncation)
 }
+
+func TestQueryRelationsEnforcesScopeBeforeTraversal(t *testing.T) {
+	graph := graph_memory.New()
+	nodes := []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, WorkspaceID: "workspace-a"},
+		{ID: "outside", Kind: basetypes.KindFunction, WorkspaceID: "workspace-b"},
+		{ID: "hidden", Kind: basetypes.KindFunction, WorkspaceID: "workspace-a"},
+	}
+	edges := []*basetypes.Edge{
+		{From: "root", To: "outside", Kind: basetypes.EdgeCalls},
+		{From: "outside", To: "hidden", Kind: basetypes.EdgeCalls},
+	}
+	require.NoError(t, graph.AddBatchContext(context.Background(), nodes, edges))
+	result, err := mustEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{
+		NodeID: "root", Profile: basetypes.FlowCall, Budget: Budget{MaxDepth: 3}, Scope: NodeScope{WorkspaceID: "workspace-a"},
+	})
+	require.NoError(t, err)
+	require.Empty(t, result.Edges)
+}

@@ -6,7 +6,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 )
 
-type CallPathPolicy = graphquery.CallPathPolicy
 type CallPath = graphquery.CallPath
 type CallPathGap = graphquery.CallPathGap
 type EdgeRef = graphquery.EdgeRef
@@ -16,7 +15,6 @@ type MultiTargetCallPathResult = graphquery.MultiTargetCallPathResult
 type QueryStats = graphquery.QueryStats
 type Truncation = graphquery.Truncation
 type RelationContext = graphquery.RelationContext
-type CallPathView = graphquery.CallPathView
 type QueryRequest = graphquery.QueryRequest
 
 type Budget = querypolicy.Budget

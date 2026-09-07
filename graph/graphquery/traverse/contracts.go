@@ -14,6 +14,7 @@ type QueryDiagnostic = graphquery.QueryDiagnostic
 type QueryStats = graphquery.QueryStats
 type RelationQueryRequest = graphquery.RelationQueryRequest
 type RelationQueryResult = graphquery.RelationQueryResult
+type NodeScope = graphquery.NodeScope
 type ContextProjector = graphquery.ContextProjector
 type Truncation = graphquery.Truncation
 

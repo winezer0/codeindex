@@ -59,6 +59,8 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		switch {
 		case cancelled(ctx):
 			code, message = diagnosticCancelled, "query context was cancelled"
+		case result.Stats.TraversedEdges >= policy.Budget.MaxEdges:
+			code, message = TruncationMaxEdges, "query edge budget was exhausted"
 		case result.Visited >= policy.Budget.MaxStates:
 			code, message = diagnosticStates, "query state budget was exhausted"
 		case len(result.Paths) >= policy.Budget.MaxPaths:

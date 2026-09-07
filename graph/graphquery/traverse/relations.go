@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
@@ -49,6 +50,13 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 		Confidence:               request.Confidence,
 		IncludeDynamicCandidates: request.IncludeDynamicCandidates,
 	})
+	rootAllowed, err := e.relationNodeAllowed(ctx, request.NodeID, request.Scope)
+	if err != nil {
+		return RelationQueryResult{}, err
+	}
+	if !rootAllowed {
+		return RelationQueryResult{}, nil
+	}
 	visited := map[string]struct{}{request.NodeID: {}}
 	frontier := []string{request.NodeID}
 	result := RelationQueryResult{Edges: make([]*basetypes.Edge, 0, minRelationInt(maxEdges, maxDepth*2))}
@@ -73,6 +81,17 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 				if edge == nil {
 					continue
 				}
+				nextID := edge.From
+				if !request.Reverse {
+					nextID = edge.To
+				}
+				allowed, scopeErr := e.relationNodeAllowed(ctx, nextID, request.Scope)
+				if scopeErr != nil {
+					return RelationQueryResult{}, scopeErr
+				}
+				if !allowed {
+					continue
+				}
 				key := relationKey{from: edge.From, to: edge.To, kind: edge.Kind, file: edge.SourceFile, line: edge.Line}
 				if _, exists := seenEdges[key]; !exists {
 					seenEdges[key] = struct{}{}
@@ -81,10 +100,6 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 						result.Truncation.Truncated = true
 						break
 					}
-				}
-				nextID := edge.From
-				if !request.Reverse {
-					nextID = edge.To
 				}
 				if nextID != "" {
 					if _, exists := visited[nextID]; !exists {
@@ -119,6 +134,25 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 		result.Truncation.Reasons = []string{reason}
 	}
 	return result, nil
+}
+
+func (e *Engine) relationNodeAllowed(ctx context.Context, nodeID string, scope NodeScope) (bool, error) {
+	if nodeID == "" || scope == (NodeScope{}) || basetypes.IsUnresolvedTarget(nodeID) {
+		return true, nil
+	}
+	node, err := e.view.ContextReader().GetNodeContext(ctx, nodeID)
+	if err != nil {
+		return false, err
+	}
+	if node == nil {
+		return false, nil
+	}
+	return (scope.WorkspaceID == "" || node.WorkspaceID == scope.WorkspaceID) &&
+		(scope.RepoPrefix == "" || node.RepoPrefix == scope.RepoPrefix) &&
+		(scope.ProjectID == "" || node.ProjectID == scope.ProjectID) &&
+		(scope.ScopeID == "" || node.ScopeID == scope.ScopeID) &&
+		(scope.Package == "" || node.PkgName == scope.Package) &&
+		(scope.Language == "" || strings.EqualFold(node.Language, scope.Language)), nil
 }
 
 type relationKey struct {

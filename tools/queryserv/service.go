@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -84,12 +84,12 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		fileService:        fileService,
 	}, nil
 }
-func (s *Service) newCallPathTracer(ctx context.Context) (graphquery.CallPathQuery, error) {
+func (s *Service) newCallPathTracer(ctx context.Context) (*callpath.Tracer, error) {
 	engine, err := s.graphQueryEngine(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return engine.CallPath, nil
+	return callpath.NewTracer(engine.Traverse), nil
 }
 
 // graphQueryEngine returns the revision-scoped canonical graph-query engine.

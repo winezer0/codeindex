@@ -2637,3 +2637,16 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `graphquery.QueryContext` remains the canonical two-ended path traversal, while `QueryRelations` is its graph-view-backed one-ended relation traversal. Both share profile, projection, confidence, dynamic-candidate, and budget policy.
 - Query-service caller/callee lookup no longer owns a separate BFS. It delegates to `QueryRelations`, preserving projected route and method-dispatch edges in forward and reverse searches.
 - `FlowGraph` admits call and value nodes/edges without applying the `FlowTaint` data-evidence reporting condition.
+
+# 2026-09-07 Single traversal core
+
+- `QueryContext` is now the only two-ended and multi-target traversal algorithm. Its multi-target mode traverses each source once against a target set and retains unresolved boundary prefixes for downstream evidence enrichment.
+- `callpath.Tracer` only converts canonical query paths, boundaries, gaps, confidence, and statistics into call-path DTOs; it performs no adjacency reads or frontier expansion.
+- `QueryEngine.CallPath`, `CallPathQuery`, and `CallPathPolicy` were removed. Call-path requests use `querypolicy.Policy`, including evidence-output selection.
+- `RelationQueryRequest.NodeScope` applies workspace, repository, project, scope, package, and language boundaries before an adjacent node enters traversal.
+- Caller/callee mapping deduplicates nodes independently from edges, preserving distinct call sites between the same node pair.
+# Flow projection edge authority
+
+- `graphquery/policy.Normalize` is the single authority that admits query-time projection edges into explicit edge-kind filters.
+- `FlowCall`, `FlowGraph`, and `FlowTaint` retain `route_to_handler` and `method_dispatch_to` whenever their projections are enabled, including when callers provide a narrower persisted-edge selection.
+- `ProjectionPersistedOnly` remains the explicit opt-out and does not add projection kinds.

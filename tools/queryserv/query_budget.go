@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 

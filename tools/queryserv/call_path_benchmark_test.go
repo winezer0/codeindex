@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -77,8 +77,8 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 		wantNodes int
 		wantEdges int
 	}{
-		{name: "high_fanout_reachable", wantPaths: 1, wantNodes: 258, wantEdges: 257},
-		{name: "high_fanout_unreachable", wantPaths: 0, wantNodes: 258, wantEdges: 256},
+		{name: "high_fanout_reachable", wantPaths: 1, wantNodes: 102, wantEdges: 257},
+		{name: "high_fanout_unreachable", wantPaths: 0, wantNodes: 101, wantEdges: 256},
 		{name: "unbalanced_frontiers", wantPaths: 1, wantNodes: 3, wantEdges: 2},
 	}
 	for _, backend := range []string{"memory", "sqlite"} {

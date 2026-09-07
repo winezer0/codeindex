@@ -86,7 +86,7 @@ func run(parent context.Context, args cliArgs) (err error) {
 			err = fmt.Errorf("close sqlite store: %w", closeErr)
 		}
 	}()
-	service, err := query.NewServiceWithRoot(store, args.repoPath)
+	service, err := queryserv.NewServiceWithRoot(store, args.repoPath)
 	if err != nil {
 		return fmt.Errorf("create mcp service: %w", err)
 	}

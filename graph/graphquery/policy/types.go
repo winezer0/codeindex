@@ -82,6 +82,7 @@ type Policy struct {
 	IncludeRouteHandlers     bool
 	IncludeMethodDispatch    bool
 	IncludeDynamicCandidates bool
+	IncludeEvidenceEdges     bool
 	Confidence               ConfidenceFilter
 	ReturnMode               ReturnMode
 	AllowFuzzySeeds          bool
@@ -102,6 +103,7 @@ func Normalize(value Policy) Policy {
 	if value.Projection == ProjectionEnabled || value.Projection == ProjectionAuto {
 		value.IncludeRouteHandlers = value.IncludeRouteHandlers || defaults.IncludeRouteHandlers || value.Projection == ProjectionEnabled
 		value.IncludeMethodDispatch = value.IncludeMethodDispatch || defaults.IncludeMethodDispatch || value.Projection == ProjectionEnabled
+		value.AllowedKinds = includeProjectionKinds(value.AllowedKinds, value.IncludeRouteHandlers, value.IncludeMethodDispatch)
 	}
 	if value.Projection == ProjectionPersistedOnly {
 		value.IncludeRouteHandlers = false
@@ -111,7 +113,7 @@ func Normalize(value Policy) Policy {
 		value.ReturnMode = ReturnTopPaths
 	}
 	value.Budget = value.Budget.WithDefaults(Budget{
-		MaxDepth: 32, MaxPaths: DefaultMaxPaths, MaxFanout: 100,
+		MaxDepth: 32, MaxPaths: DefaultMaxPaths, MaxEdges: DefaultMaxEdges, MaxFanout: 100,
 		MaxStates: 10000, MaxCandidates: 8,
 	})
 	if value.ReturnMode != ReturnBestPairs && value.ReturnMode != ReturnShortestPair && value.ReturnMode != ReturnTopPaths {
@@ -121,6 +123,28 @@ func Normalize(value Policy) Policy {
 		value.SeedRelations = []basetypes.EdgeKind{basetypes.EdgeCalls}
 	}
 	return value
+}
+
+// includeProjectionKinds admits every projection edge enabled by the normalized policy.
+func includeProjectionKinds(kinds []basetypes.EdgeKind, routeHandlers, methodDispatch bool) []basetypes.EdgeKind {
+	result := append([]basetypes.EdgeKind(nil), kinds...)
+	seen := make(map[basetypes.EdgeKind]struct{}, len(result)+2)
+	for _, kind := range result {
+		seen[kind] = struct{}{}
+	}
+	appendKind := func(enabled bool, kind basetypes.EdgeKind) {
+		if !enabled {
+			return
+		}
+		if _, ok := seen[kind]; ok {
+			return
+		}
+		seen[kind] = struct{}{}
+		result = append(result, kind)
+	}
+	appendKind(routeHandlers, basetypes.EdgeRouteToHandler)
+	appendKind(methodDispatch, basetypes.EdgeMethodDispatchTo)
+	return result
 }
 
 // ForFlowProfile builds the canonical policy for a flow profile.

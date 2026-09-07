@@ -1,4 +1,4 @@
-package query_test
+package queryserv_test
 
 import (
 	"path/filepath"
@@ -34,7 +34,7 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 	if _, err := idx.IndexCtx(t.Context(), root); err != nil {
 		t.Fatalf("index fixture: %v", err)
 	}
-	service, err := query.NewService(store)
+	service, err := queryserv.NewService(store)
 	if err != nil {
 		t.Fatalf("new query service: %v", err)
 	}

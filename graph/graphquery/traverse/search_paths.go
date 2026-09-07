@@ -59,22 +59,21 @@ func (e *Engine) enumerateReverse(ctx context.Context, sinks, sources []string, 
 // enumerateBetween returns multiple paths for every requested source/sink pair.
 func (e *Engine) enumerateBetween(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	result := QueryResult{}
+	targetSet := stringSet(targets)
 	for _, start := range uniqueStrings(starts) {
-		for _, target := range uniqueStrings(targets) {
-			if len(result.Paths) >= policy.Budget.MaxPaths {
-				result.Truncated = true
-				return result
-			}
-			partPolicy := policy
-			partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
-			partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
-			if partPolicy.Budget.MaxStates <= 0 {
-				result.Truncated = true
-				return result
-			}
-			part := e.enumerateRoot(ctx, start, map[string]struct{}{target: {}}, false, partPolicy)
-			result = mergePathResults(result, part, policy)
+		if len(result.Paths) >= policy.Budget.MaxPaths {
+			result.Truncated = true
+			return result
 		}
+		partPolicy := policy
+		partPolicy.Budget.MaxPaths = policy.Budget.MaxPaths - len(result.Paths)
+		partPolicy.Budget.MaxStates = policy.Budget.MaxStates - result.Visited
+		if partPolicy.Budget.MaxStates <= 0 {
+			result.Truncated = true
+			return result
+		}
+		part := e.enumerateRoot(ctx, start, targetSet, false, partPolicy)
+		result = mergePathResults(result, part, policy)
 	}
 	return result
 }
@@ -96,6 +95,15 @@ func (e *Engine) enumerateRoot(ctx context.Context, root string, targets map[str
 		if err != nil {
 			result.Error = err
 			return result
+		}
+		remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
+		if remainingEdges <= 0 {
+			result.Truncated = true
+			break
+		}
+		if len(edges) > remainingEdges {
+			edges = edges[:remainingEdges]
+			result.Truncated = true
 		}
 		observeEdges(&result, edges)
 		if state.depth >= policy.Budget.MaxDepth {
@@ -142,6 +150,9 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 			return false
 		}
 		if _, ok := targets[state.node]; !ok {
+			if leaf && pathEndsAtUnresolved(state.path) {
+				result.BoundaryPaths = append(result.BoundaryPaths, state.path)
+			}
 			return false
 		}
 		if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
@@ -153,7 +164,7 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 		}
 		result.Paths = append(result.Paths, path)
 		result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
-		return true
+		return len(targets) == 1
 	}
 	if state.depth == 0 || !leaf {
 		return false
@@ -169,6 +180,14 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 	result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
 	return false
 }
+
+func pathEndsAtUnresolved(path Path) bool {
+	if len(path.Edges) == 0 {
+		return false
+	}
+	edge := path.Edges[len(path.Edges)-1]
+	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
+}
 func pathHasDataFlow(path Path) bool {
 	for _, edge := range path.Edges {
 		if edge != nil && basetypes.IsDataFlowKind(edge.Kind) {
@@ -180,6 +199,7 @@ func pathHasDataFlow(path Path) bool {
 func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 	result.Visited += part.Visited
 	result.Stats = mergeQueryStats(result.Stats, part.Stats)
+	result.BoundaryPaths = append(result.BoundaryPaths, part.BoundaryPaths...)
 	result.Truncated = result.Truncated || part.Truncated
 	if result.Error == nil {
 		result.Error = part.Error

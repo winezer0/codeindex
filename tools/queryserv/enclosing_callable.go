@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"

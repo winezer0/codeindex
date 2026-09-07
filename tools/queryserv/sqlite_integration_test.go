@@ -1,4 +1,4 @@
-package query_test
+package queryserv_test
 
 import (
 	"context"
@@ -133,7 +133,7 @@ func main() { dispatch(reflect.ValueOf(Runner{})) }
 	if _, err := idx.IndexCtx(t.Context(), root); err != nil {
 		t.Fatalf("IndexCtx: %v", err)
 	}
-	service, err := query.NewService(store)
+	service, err := queryserv.NewService(store)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -165,7 +165,7 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	source := singleNodeByName(t, store, "input")
 	local := singleNodeByName(t, store, "copied")
 	target := singleNodeByName(t, store, "value")
-	service, err := query.NewService(store)
+	service, err := queryserv.NewService(store)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -226,7 +226,7 @@ func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 }
 func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
-	service, err := query.NewService(store)
+	service, err := queryserv.NewService(store)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -251,7 +251,7 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	alpha := singleNodeByName(t, store, "Alpha")
 	beta := singleNodeByName(t, store, "Beta")
 	spy := &sqliteCapabilitySpy{ContextReader: store, store: store}
-	service, err := query.NewService(spy)
+	service, err := queryserv.NewService(spy)
 	if err != nil {
 		t.Fatalf("NewService spy: %v", err)
 	}

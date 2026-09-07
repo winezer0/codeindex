@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -194,6 +194,29 @@ func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 	}
 	if len(result.Nodes) != 0 || len(result.Edges) != 0 {
 		t.Fatalf("filtered callees = %+v, want no AST edges below threshold", result)
+	}
+}
+
+func TestFindCalleesPreservesMultipleEdgesToOneNode(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "source", Kind: basetypes.KindFunction, Name: "source"},
+		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
+	}, []*basetypes.Edge{
+		{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Line: 10},
+		{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Line: 20},
+	})
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "source", Depth: 1, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Nodes) != 1 || len(result.Edges) != 2 {
+		t.Fatalf("result = %+v, want one node with both call edges", result)
 	}
 }
 func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {

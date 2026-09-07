@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -140,7 +140,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		for _, sink := range sinks {
 			targetIDs = append(targetIDs, sink.ID)
 		}
-		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
+		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
 		if err != nil {
 			return toolscontract.ReachableSinksResult{}, err
 		}

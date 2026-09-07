@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -35,6 +35,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 		NodeID: root.ID, Profile: basetypes.FlowCall, Reverse: reverse,
 		Budget:     querypolicy.Budget{MaxDepth: budget.maxDepth, MaxEdges: budget.scanBudget, MaxCandidates: 8},
 		Confidence: toGraphQueryConfidence(req.Confidence), IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+		Scope: graphquery.NodeScope{WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID, Package: filter.Package, Language: filter.Language},
 	})
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
@@ -71,9 +72,6 @@ func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations
 		if reverse {
 			nextID = edge.From
 		}
-		if _, exists := seen[nextID]; exists {
-			continue
-		}
 		node, err := readNode(ctx, s.store, nextID)
 		if err != nil {
 			return nil, nil, nil, false, err
@@ -81,11 +79,13 @@ func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations
 		if node == nil || !nodeMatchesScopeFilter(node, filter) {
 			continue
 		}
-		if len(nodes) >= limit {
-			return nodes, edges, boundaries, true, nil
+		if _, exists := seen[nextID]; !exists {
+			if len(nodes) >= limit {
+				return nodes, edges, boundaries, true, nil
+			}
+			seen[nextID] = struct{}{}
+			nodes = append(nodes, nodeInfo(node))
 		}
-		seen[nextID] = struct{}{}
-		nodes = append(nodes, nodeInfo(node))
 		edges = append(edges, edgeInfo(edge))
 	}
 	return nodes, edges, boundaries, false, nil
@@ -112,7 +112,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	if err != nil {
 		return toolscontract.CallPathResult{}, err
 	}
-	policy := graphquery.CallPathPolicy{Budget: querypolicy.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
+	policy := querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
 		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 	}
@@ -132,6 +132,9 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	if len(traced.Stats.TruncationReasons) > 0 {
 		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
+		if result.TruncationReason == graphquery.TruncationMaxEdges {
+			result.TruncationReason = truncationScanBudget
+		}
 	}
 	for _, path := range traced.Paths {
 		matched, pathErr := nodeIDsMatchScope(ctx, s.store, path.Nodes, filter)

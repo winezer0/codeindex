@@ -295,6 +295,15 @@ func (e *Engine) buildMap(ctx context.Context, roots []string, policy Policy, re
 			result.err = err
 			return result
 		}
+		remainingEdges := policy.Budget.MaxEdges - result.stats.TraversedEdges
+		if remainingEdges <= 0 {
+			result.truncated = true
+			break
+		}
+		if len(edges) > remainingEdges {
+			edges = edges[:remainingEdges]
+			result.truncated = true
+		}
 		observeStats(&result.stats, edges)
 		if len(edges) > policy.Budget.MaxFanout {
 			edges = edges[:policy.Budget.MaxFanout]

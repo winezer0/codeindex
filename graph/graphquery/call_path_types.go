@@ -4,23 +4,9 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/analysiscontract"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
-
-// CallPathPolicy configures one bounded call-path query.
-type CallPathPolicy struct {
-	Budget                   querypolicy.Budget
-	Profile                  basetypes.FlowProfile
-	AllowedKinds             []basetypes.EdgeKind
-	AllowedLayers            []basetypes.RelationLayer
-	IncludeRouteHandlers     bool
-	IncludeMethodDispatch    bool
-	IncludeDynamicCandidates bool
-	Confidence               querypolicy.ConfidenceFilter
-	IncludeEvidenceEdges     bool
-}
 
 // CallPath is an ordered source-to-target path with edge evidence.
 type CallPath struct {
@@ -100,21 +86,6 @@ type TraversalQuery interface {
 	IncomingEdgesContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
 	QueryRelations(context.Context, RelationQueryRequest) (RelationQueryResult, error)
 	AnalysisRevision() analysiscontract.Revision
-}
-
-// CallPathQuery exposes call-path traversal to the composition root.
-type CallPathQuery interface {
-	Trace(context.Context, string, string, CallPathPolicy) (CallPathResult, error)
-	TraceToTargets(context.Context, string, []string, CallPathPolicy) (MultiTargetCallPathResult, error)
-}
-
-// CallPathView supplies canonical evidence adjacency to call-path traversal.
-type CallPathView interface {
-	OutgoingEvidenceContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
-	IncomingEvidenceContext(context.Context, string, querypolicy.Policy) ([]*basetypes.Edge, error)
-	OutgoingEvidenceContextBatch(context.Context, []string, querypolicy.Policy) (map[string][]*basetypes.Edge, error)
-	IncomingEvidenceContextBatch(context.Context, []string, querypolicy.Policy) (map[string][]*basetypes.Edge, error)
-	ContextReader() graph_store.ContextQueryReader
 }
 
 // SeedQueryService exposes seed resolution and seed-backed traversal.

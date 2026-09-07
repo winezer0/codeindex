@@ -1,4 +1,4 @@
-package query
+package queryserv
 
 import (
 	"context"
@@ -58,8 +58,8 @@ func TestCallPathsReportScanBudget(t *testing.T) {
 		t.Fatalf("TraceCallPath: %v", err)
 	}
 	if len(result.Paths) != 0 || !result.Truncated || result.TruncationReason != truncationScanBudget ||
-		result.ScannedNodes != 3 || result.ScannedEdges != 1 {
-		t.Fatalf("result = %+v, want one-edge scan-budget truncation with source, target, and frontier nodes", result)
+		result.ScannedNodes != 2 || result.ScannedEdges != 1 {
+		t.Fatalf("result = %+v, want canonical one-edge scan-budget truncation", result)
 	}
 }
 func TestFileSummaryRequiresSubGraphReader(t *testing.T) {
