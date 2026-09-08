@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -42,7 +43,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	if e == nil || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
 		return candidates
 	}
-	cacheKey := callCandidateCacheKey(e, candidates, lang, callArity, ok)
+	cacheKey := callCandidateCacheKey(ctx, e, candidates, lang, callArity, ok)
 	if ctx != nil && ctx.callCandidateCache != nil {
 		if cached, exists := ctx.callCandidateCache[cacheKey]; exists {
 			return append([]*basetypes.Node(nil), cached...)
@@ -51,6 +52,9 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	out := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
 		if !isCallableCandidate(candidate) {
+			continue
+		}
+		if callablePolicyDecision(ctx, e, candidate, lang).Compatibility == callablepolicy.Rejected {
 			continue
 		}
 		if !ok {
@@ -68,7 +72,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	return out
 }
 
-func callCandidateCacheKey(edge *basetypes.Edge, candidates []*basetypes.Node, language string, arity basetypes.ArityRange, hasArity bool) string {
+func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node, language string, arity basetypes.ArityRange, hasArity bool) string {
 	target := basetypes.ToNodeFromID(edge.To)
 	parts := []string{
 		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language,
@@ -76,7 +80,7 @@ func callCandidateCacheKey(edge *basetypes.Edge, candidates []*basetypes.Node, l
 	}
 	for _, candidate := range candidates {
 		if candidate != nil {
-			parts = append(parts, candidate.ID)
+			parts = append(parts, candidate.ID, callablePolicyCacheKey(ctx, edge, candidate, language))
 		}
 	}
 	return strings.Join(parts, "\x00")

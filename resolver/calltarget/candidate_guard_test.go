@@ -29,7 +29,7 @@ func TestCandidateNodeCannotBecomeResolvedCallTarget(t *testing.T) {
 	if queueResolverRetarget(ctx, edge, candidate.ID) {
 		t.Fatal("candidate node must not be used as a resolved call target")
 	}
-	if applyResolvedDecision(edge, candidate, basetypes.EvidenceHeuristic, basetypes.OriginASTInferred, "test") {
+	if applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceHeuristic, basetypes.OriginASTInferred, "test") {
 		t.Fatal("candidate node must not receive a resolved call decision")
 	}
 	if edge.To != "unresolved.Write" || edge.ResolutionState == basetypes.ResolutionResolved {

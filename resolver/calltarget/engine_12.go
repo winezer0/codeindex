@@ -86,7 +86,7 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	applyResolvedDecision(edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "import_alias")
+	applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "import_alias")
 	return edge.To == candidate.ID && edge.ResolutionState == basetypes.ResolutionResolved
 }
 
@@ -162,7 +162,7 @@ func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	applyResolvedDecision(edge, candidate, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "resolved_target")
+	applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, "resolved_target")
 	return edge.To == candidate.ID && edge.ResolutionState == basetypes.ResolutionResolved
 }
 func inheritSyntheticContext(ctx *ResolverContext, e *basetypes.Edge, tn *basetypes.ToNode, language *string) {

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
@@ -216,7 +217,7 @@ func (r *Resolver) resolveUnresolvedMethodCandidates(ctx *ResolverContext, edge 
 		return false, nil
 	}
 	matchType, reason := basetypes.CandidateMatchMethodNameArity, basetypes.ResolverReasonAPIMethodNameArity
-	if hasArgTypeEvidence(edge) {
+	if argumentcompat.HasEvidence(edge) {
 		matchType, reason = basetypes.CandidateMatchMethodNameArityArgTypes, basetypes.ResolverReasonAPIMethodNameArityArgTypes
 	}
 	changed := annotateCandidateEvidence(edge, candidates, matchType, reason, "", methodName)
@@ -237,7 +238,7 @@ func lookupReceiverAPICandidates(edge *basetypes.Edge, methodName string) []reso
 		if packagePath == "" || receiverType == "" || name == "" || !apiArityCompatible(argCount, receiverCallArgCount(edge)) {
 			return
 		}
-		if !apiParamTypesCompatible(paramTypes, edgeArgTypes(edge)) {
+		if !argumentcompat.Compatible(paramTypes, argumentcompat.EdgeTypes(edge)) {
 			return
 		}
 		if expected := exactImportPath(edge); expected != "" && packagePath != expected {

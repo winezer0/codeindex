@@ -110,7 +110,7 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType, origin, "implicit_receiver")
+		applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType, origin, "implicit_receiver")
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved
 	}
 	return false
@@ -346,7 +346,11 @@ func (ctx *ResolverContext) addTypeParent(child, parent string) {
 		parents = map[string]struct{}{}
 		ctx.typeParents[child] = parents
 	}
+	if _, exists := parents[parent]; exists {
+		return
+	}
 	parents[parent] = struct{}{}
+	clear(ctx.callCandidateCache)
 }
 func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
 	if node := ctx.nodeByID[to]; node != nil {

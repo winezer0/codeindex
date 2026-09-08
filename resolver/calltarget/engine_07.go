@@ -17,28 +17,31 @@ import (
 
 // ResolutionMetrics summarizes the bounded cost and outcomes of the latest ResolveAll run.
 type ResolutionMetrics struct {
-	Edges                     int            `json:"edges"`
-	Resolved                  int            `json:"resolved"`
-	Ambiguous                 int            `json:"ambiguous"`
-	Unresolved                int            `json:"unresolved"`
-	Missing                   int            `json:"missing"`
-	External                  int            `json:"external"`
-	CandidateEdges            int            `json:"candidate_edges"`
-	CandidateCount            int            `json:"candidate_count"`
-	MaxCandidates             int            `json:"max_candidates"`
-	CandidateMetadataBytes    int            `json:"candidate_metadata_bytes"`
-	MaxCandidateMetadataBytes int            `json:"max_candidate_metadata_bytes"`
-	CandidateSources          map[string]int `json:"candidate_sources,omitempty"`
-	CandidateConflictEdges    int            `json:"candidate_conflict_edges"`
-	CandidateTruncatedEdges   int            `json:"candidate_truncated_edges"`
-	ReceiverEvidenceEdges     int            `json:"receiver_evidence_edges"`
-	ImportEvidenceEdges       int            `json:"import_evidence_edges"`
-	WorkspaceEvidenceEdges    int            `json:"workspace_evidence_edges"`
-	DynamicEdges              int            `json:"dynamic_edges"`
-	DynamicCandidateEdges     int            `json:"dynamic_candidate_edges"`
-	DynamicTruncatedEdges     int            `json:"dynamic_truncated_edges"`
-	CrossRepoCandidateEdges   int            `json:"cross_repo_candidate_edges"`
-	ResolutionDuration        time.Duration  `json:"resolution_duration"`
+	Edges                       int            `json:"edges"`
+	Resolved                    int            `json:"resolved"`
+	Ambiguous                   int            `json:"ambiguous"`
+	Unresolved                  int            `json:"unresolved"`
+	Missing                     int            `json:"missing"`
+	External                    int            `json:"external"`
+	CandidateEdges              int            `json:"candidate_edges"`
+	CandidateCount              int            `json:"candidate_count"`
+	MaxCandidates               int            `json:"max_candidates"`
+	CandidateMetadataBytes      int            `json:"candidate_metadata_bytes"`
+	MaxCandidateMetadataBytes   int            `json:"max_candidate_metadata_bytes"`
+	CandidateSources            map[string]int `json:"candidate_sources,omitempty"`
+	CandidateConflictEdges      int            `json:"candidate_conflict_edges"`
+	CandidateTruncatedEdges     int            `json:"candidate_truncated_edges"`
+	ReceiverEvidenceEdges       int            `json:"receiver_evidence_edges"`
+	ImportEvidenceEdges         int            `json:"import_evidence_edges"`
+	WorkspaceEvidenceEdges      int            `json:"workspace_evidence_edges"`
+	DynamicEdges                int            `json:"dynamic_edges"`
+	DynamicCandidateEdges       int            `json:"dynamic_candidate_edges"`
+	DynamicTruncatedEdges       int            `json:"dynamic_truncated_edges"`
+	CrossRepoCandidateEdges     int            `json:"cross_repo_candidate_edges"`
+	CallablePolicyRejected      int            `json:"callable_policy_rejected"`
+	CallablePolicyIndeterminate int            `json:"callable_policy_indeterminate"`
+	CallablePolicyReasons       map[string]int `json:"callable_policy_reasons,omitempty"`
+	ResolutionDuration          time.Duration  `json:"resolution_duration"`
 }
 
 // applyResolvedRelationDecision updates a non-call relation without entering call-target adjudication.
@@ -191,6 +194,9 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 		return false
 	}
 	if basetypes.IsCandidateNode(ctx.nodeByID[newTo]) {
+		return false
+	}
+	if candidate := ctx.nodeByID[newTo]; !callablePolicyAllowsResolution(ctx, edge, candidate) {
 		return false
 	}
 	reindex, changed := graph_store.RetargetEdge(edge, newTo)

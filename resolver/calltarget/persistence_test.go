@@ -5,10 +5,49 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
+
+func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
+	ctx := context.Background()
+	memory := graph_memory.New()
+	sqlite, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "callable-attributes.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlite.Close() })
+	tests := []struct {
+		name string
+		add  func(*basetypes.Node) error
+		get  func(string) (*basetypes.Node, error)
+	}{
+		{name: "memory", add: func(node *basetypes.Node) error { return memory.AddNodeContext(ctx, node) }, get: func(id string) (*basetypes.Node, error) { return memory.GetNodeContext(ctx, id) }},
+		{name: "sqlite", add: func(node *basetypes.Node) error { return sqlite.AddNodeContext(ctx, node) }, get: func(id string) (*basetypes.Node, error) { return sqlite.GetNodeContext(ctx, id) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			node := &basetypes.Node{ID: "callable-" + tt.name, Kind: basetypes.KindMethod, Name: "Run", Meta: map[string]any{
+				basetypes.MetaVisibility: basetypes.VisibilityProtectedInternal,
+				basetypes.MetaIsStatic:   true, basetypes.MetaIsConstructor: false, basetypes.MetaIsExported: true,
+				basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree,
+				basetypes.MetaAccessRoot:  "app", basetypes.MetaAccessID: "workspace::repo::project",
+			}}
+			if err := tt.add(node); err != nil {
+				t.Fatal(err)
+			}
+			got, err := tt.get(node.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got == nil || got.Meta[basetypes.MetaVisibility] != basetypes.VisibilityProtectedInternal || got.Meta[basetypes.MetaIsStatic] != true || got.Meta[basetypes.MetaIsConstructor] != false || got.Meta[basetypes.MetaIsExported] != true || got.Meta[basetypes.MetaAccessScope] != basetypes.AccessScopeDirectorySubtree || got.Meta[basetypes.MetaAccessRoot] != "app" || got.Meta[basetypes.MetaAccessID] != "workspace::repo::project" {
+				t.Fatalf("persisted callable attributes = %#v", got)
+			}
+		})
+	}
+}
 
 func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 	ctx := context.Background()

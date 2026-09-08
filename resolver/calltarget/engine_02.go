@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -263,7 +264,7 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(edge)) {
 		return false, nil
 	}
-	if !apiParamTypesCompatible(spec.paramTypes, edgeArgTypes(edge)) {
+	if !argumentcompat.Compatible(spec.paramTypes, argumentcompat.EdgeTypes(edge)) {
 		return false, nil
 	}
 	node := &basetypes.Node{

@@ -80,11 +80,14 @@ func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, no
 }
 
 // applyResolvedDecision writes exact-target classification and clears stale candidate metadata.
-func applyResolvedDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
+func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
 	if edge == nil || target == nil {
 		return false
 	}
 	if basetypes.IsCandidateNode(target) {
+		return false
+	}
+	if !callablePolicyAllowsResolution(ctx, edge, target) {
 		return false
 	}
 	if edge.Kind != basetypes.EdgeCalls {
@@ -227,7 +230,7 @@ func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target 
 	if edge.To != target.ID {
 		return
 	}
-	applyResolvedDecision(edge, target, basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "type_relation")
+	applyResolvedDecision(ctx, edge, target, basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "type_relation")
 }
 func setInferredOrigin(edge *basetypes.Edge, reason string) {
 	if edge == nil {

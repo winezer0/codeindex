@@ -2684,3 +2684,27 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Memory and SQLite writes reject every external synthetic node with package and name but no `QualName`, including unscoped writes; scoped canonical writes additionally reject any field-to-ID mismatch.
 - Resolver materializers no longer precompute the same qualified name locally; the shared external materialization boundary owns fallback completion.
 - The easy/go parity test scans the complete generated node set and rejects any external synthetic node with sufficient identity fields but no qualified name.
+
+# 2026-09-08 Language-aware callable filtering
+
+- `resolver/callablepolicy` is the pure, runtime-only policy boundary for visibility, static dispatch, and constructor compatibility.
+- Policy results are `compatible`, `indeterminate`, or `rejected`; candidate filtering removes only proven conflicts, preserving incomplete cross-language facts.
+- Python underscore visibility remains advisory. Go private identifiers are evaluated at package scope, while class-oriented languages use owner, package, or unit boundaries according to the extracted modifier.
+- Candidate-cache keys include caller scope and candidate modifier facts. Final retarget and resolved-decision guards prevent indeterminate or rejected candidates from bypassing centralized filtering.
+- Package visibility uses canonical `UnitID` when available; internal visibility uses the project/module unit, protected visibility follows resolver type-parent facts, and Kotlin top-level private declarations use file identity.
+- JavaScript and TypeScript top-level declarations carry explicit export booleans, allowing proven cross-module export conflicts to be rejected without treating missing legacy facts as false.
+- Parser contract revision 10 and resolver rule revision 8 require rebuilding older indexes.
+- Callable-policy reason and match-type values are centralized protocol constants. Constraint aggregation gives every proven rejection priority over incomplete facts.
+- Final guards persist indeterminate candidates but never retain rejected candidates as active evidence. Resolution metrics report rejected and indeterminate callable-policy outcomes separately.
+## Callable-policy completion
+
+- Container-chain evaluation checks a callable's owning type before exact resolution, so a public member cannot bypass a restricted owner type.
+- Resolution metrics expose per-reason callable-policy outcomes in addition to aggregate rejected and indeterminate counts.
+- Argument-type compatibility now belongs to `resolver/argumentcompat`; `calltarget` depends on that one-way policy package and no longer owns duplicate catalog type normalization.
+- Callable reachability now uses composable access boundaries (`file`, `package`, `module`, `project`, and `directory_subtree`) independently from declaration visibility.
+- Go `internal` packages persist the parent-directory subtree and project identity on indexed nodes; nested `internal` paths use the nearest enclosing segment.
+- Existing C/C++ file linkage, Go package visibility, Kotlin/C#/Rust internal visibility, and script module exports are adapted through the same policy boundary model.
+- Protected access is language-aware: only Java accepts same-package access; C#, Kotlin, and PHP require owner/subtype evidence.
+- Callable candidate cache identity includes candidate language and file path so file-level visibility facts cannot reuse stale entries.
+- Cross-file visibility fixtures are owned by `vulndemo/others/callable-visibility` and cover Go, C, C++, Java, C#, Kotlin, PHP, Rust, and TypeScript indexing paths.
+- Rust private and C++ member visibility remain advisory until module ancestry, friendship, and access-path facts are represented in the graph; proven crate/file constraints are still enforced.

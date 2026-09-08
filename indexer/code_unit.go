@@ -19,6 +19,42 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 	node.UnitKind = kind
 	moduleID := codeUnitModuleID(node)
 	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
+	applyContainerAccessBoundary(node, logicalPath)
+}
+
+// applyContainerAccessBoundary stamps language-level container restrictions.
+func applyContainerAccessBoundary(node *basetypes.Node, logicalPath string) {
+	if node == nil || node.Language != basetypes.LanguageGo {
+		return
+	}
+	root, restricted := goInternalAccessRoot(logicalPath)
+	if !restricted {
+		return
+	}
+	if node.Meta == nil {
+		node.Meta = make(map[string]any)
+	}
+	node.Meta[basetypes.MetaAccessScope] = basetypes.AccessScopeDirectorySubtree
+	node.Meta[basetypes.MetaAccessRoot] = root
+	node.Meta[basetypes.MetaAccessID] = strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+}
+
+// goInternalAccessRoot returns the parent of the nearest enclosing internal segment.
+func goInternalAccessRoot(logicalPath string) (string, bool) {
+	parts := strings.Split(strings.Trim(path.Clean(logicalPath), "/"), "/")
+	internalIndex := -1
+	for index, part := range parts {
+		if part == "internal" {
+			internalIndex = index
+		}
+	}
+	if internalIndex < 0 {
+		return "", false
+	}
+	if internalIndex == 0 {
+		return ".", true
+	}
+	return path.Join(parts[:internalIndex]...), true
 }
 
 func codeUnitModuleID(node *basetypes.Node) string {

@@ -2,6 +2,8 @@ package indexer_test
 
 import (
 	"log/slog"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -94,6 +96,23 @@ func IndexFixture(t *testing.T, fixture *RepoFixture, cfg indexer.IndexConfig) (
 		t.Fatalf("IndexCtx failed: %v", err)
 	}
 	return g, idx, res
+}
+
+// IndexVulnDemoFixture indexes a repository fixture stored under vulndemo/others.
+func IndexVulnDemoFixture(t *testing.T, relativePath string, cfg indexer.IndexConfig) (*graph_memory.Graph, *indexer.Indexer, *indexer.IndexResult) {
+	t.Helper()
+	_, currentFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("failed to locate indexer fixture helper")
+	}
+	root := filepath.Join(filepath.Dir(currentFile), "..", "..", "vulndemo", "others", relativePath)
+	idx, graph := NewIndexerForTest(t, cfg)
+	t.Cleanup(func() { _ = idx.Close() })
+	result, err := idx.IndexCtx(t.Context(), root)
+	if err != nil {
+		t.Fatalf("IndexCtx failed: %v", err)
+	}
+	return graph, idx, result
 }
 
 // DefaultConfig returns a ready-to-use test configuration (with external dependencies disabled).

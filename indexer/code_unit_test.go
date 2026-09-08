@@ -18,6 +18,36 @@ func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 	require.Equal(t, basetypes.CodeUnitKindPackage, first.UnitKind)
 }
 
+// TestGoInternalAccessRoot verifies exact and nested internal path boundaries.
+func TestGoInternalAccessRoot(t *testing.T) {
+	tests := []struct {
+		path, root string
+		restricted bool
+	}{
+		{path: "service", restricted: false},
+		{path: "internal/service", root: ".", restricted: true},
+		{path: "app/internal/service", root: "app", restricted: true},
+		{path: "app/internal/feature/internal/service", root: "app/internal/feature", restricted: true},
+		{path: "app/internal_api/service", restricted: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			root, restricted := goInternalAccessRoot(tt.path)
+			require.Equal(t, tt.restricted, restricted)
+			require.Equal(t, tt.root, root)
+		})
+	}
+}
+
+// TestApplyCodeUnitIdentityStampsGoInternalBoundary verifies persisted node metadata.
+func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "app/internal/service/run.go", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
+	applyCodeUnitIdentity(node)
+	require.Equal(t, basetypes.AccessScopeDirectorySubtree, node.Meta[basetypes.MetaAccessScope])
+	require.Equal(t, "app", node.Meta[basetypes.MetaAccessRoot])
+	require.Equal(t, "workspace::repo::project", node.Meta[basetypes.MetaAccessID])
+}
+
 // TestUniqueBindingTargetUnitUsesJavaNamespaceHint verifies class paths resolve to their namespace unit.
 func TestUniqueBindingTargetUnitUsesJavaNamespaceHint(t *testing.T) {
 	node := &basetypes.Node{Name: "List", Language: basetypes.LanguageJava, PkgName: "java.util", ScopeID: "scope", ProjectID: ".", UnitID: "java-util", UnitKind: basetypes.CodeUnitKindNamespace}

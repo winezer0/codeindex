@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
 func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
-	metrics := ResolutionMetrics{ResolutionDuration: duration, CandidateSources: make(map[string]int)}
+	metrics := ResolutionMetrics{ResolutionDuration: duration, CandidateSources: make(map[string]int), CallablePolicyReasons: make(map[string]int)}
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
@@ -42,6 +43,18 @@ func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 		}
 		if basetypes.IsDynamicCallEdge(edge) {
 			metrics.DynamicEdges++
+		}
+		if reason, _ := edge.Meta[basetypes.MetaResolverReason].(string); callablepolicy.IsRejectedReason(reason) {
+			metrics.CallablePolicyRejected++
+			metrics.CallablePolicyReasons[reason]++
+		}
+		if evidence, _ := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence); hasCandidateMatchType(evidence, callablepolicy.MatchType) {
+			metrics.CallablePolicyIndeterminate++
+			for _, item := range evidence {
+				if item.MatchType == callablepolicy.MatchType && item.Reason != "" {
+					metrics.CallablePolicyReasons[item.Reason]++
+				}
+			}
 		}
 		status, _ := edge.Meta[basetypes.MetaCandidateStatus].(string)
 		switch status {
@@ -80,6 +93,15 @@ func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 		}
 	}
 	return metrics
+}
+
+func hasCandidateMatchType(evidence []basetypes.CandidateEvidence, matchType string) bool {
+	for _, item := range evidence {
+		if item.MatchType == matchType {
+			return true
+		}
+	}
+	return false
 }
 
 func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
@@ -216,7 +238,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
 			queueResolverRetarget(ctx, e, candidate.ID)
-			applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "interface_receiver")
+			applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, "interface_receiver")
 			return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 		}
 	}
@@ -245,7 +267,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		applyResolvedDecision(e, candidate, basetypes.EvidenceReceiverType, origin, "typed_receiver")
+		applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType, origin, "typed_receiver")
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 	}
 	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok {
