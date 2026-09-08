@@ -41,17 +41,19 @@ func evaluateAccess(call CallContext, candidate CallableFacts) Decision {
 }
 
 // evaluateAccessBoundary checks one normalized access boundary.
-func evaluateAccessBoundary(call CallContext, boundary AccessBoundary) Decision {
+func evaluateAccessBoundary(call CallContext, boundary basetypes.AccessBoundaryFact) Decision {
 	switch boundary.Scope {
-	case "", basetypes.AccessScopeUnrestricted:
+	case basetypes.AccessScopeUnrestricted:
 		return Decision{Compatibility: Compatible}
+	case "", basetypes.AccessScopeInvalid:
+		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 	case basetypes.AccessScopeFile:
 		return accessBoundaryMatch(call.CallerFile, boundary)
 	case basetypes.AccessScopePackage:
 		return accessBoundaryMatch(call.CallerPackage, boundary)
 	case basetypes.AccessScopeModule:
 		return accessBoundaryMatch(call.CallerModule, boundary)
-	case basetypes.AccessScopeProject:
+	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
 		return accessBoundaryMatch(call.CallerProject, boundary)
 	case basetypes.AccessScopeDirectorySubtree:
 		if call.CallerProject == "" || boundary.Identity == "" || call.CallerFile == "" || boundary.Root == "" {
@@ -67,7 +69,7 @@ func evaluateAccessBoundary(call CallContext, boundary AccessBoundary) Decision 
 }
 
 // accessBoundaryMatch compares an identity-based boundary.
-func accessBoundaryMatch(caller string, boundary AccessBoundary) Decision {
+func accessBoundaryMatch(caller string, boundary basetypes.AccessBoundaryFact) Decision {
 	if caller == "" || boundary.Identity == "" {
 		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 	}

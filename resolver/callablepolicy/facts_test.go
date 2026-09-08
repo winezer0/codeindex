@@ -1,10 +1,29 @@
 package callablepolicy
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+func normalizeAccessTestNode(node *basetypes.Node) {
+	basetypes.NormalizeDeclarationAccess(node)
+	boundaries := basetypes.AccessBoundaries(node)
+	for index := range boundaries {
+		switch boundaries[index].Scope {
+		case basetypes.AccessScopeFile:
+			boundaries[index].Identity = strings.ReplaceAll(node.FilePath, `\`, "/")
+		case basetypes.AccessScopePackage:
+			boundaries[index].Identity = Package(node)
+		case basetypes.AccessScopeModule:
+			boundaries[index].Identity = Module(node)
+		case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate, basetypes.AccessScopeDirectorySubtree:
+			boundaries[index].Identity = InternalUnit(node)
+		}
+	}
+	basetypes.SetAccessBoundaries(node, boundaries)
+}
 
 // TestFactsFromNodeNormalizesLanguageBoundaries verifies declaration fact adaptation.
 func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
@@ -16,7 +35,7 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 		{name: "c file private", language: basetypes.LanguageC, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
 		{name: "cpp file private", language: basetypes.LanguageCpp, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
 		{name: "kotlin file private", language: basetypes.LanguageKotlin, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
-		{name: "internal project", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeProject},
+		{name: "internal assembly", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeAssembly},
 		{name: "package visibility", language: basetypes.LanguageJava, visibility: basetypes.VisibilityPackage, scope: basetypes.AccessScopePackage},
 		{name: "typescript unexported", language: basetypes.LanguageTypeScript, visibility: basetypes.VisibilityPublic, exported: false, scope: basetypes.AccessScopeModule},
 		{name: "owned private", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityPrivate, owner: "Service"},
@@ -28,7 +47,7 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 				meta[basetypes.MetaIsExported] = test.exported
 			}
 			node := &basetypes.Node{Language: test.language, TypeName: test.owner, FilePath: `src\service.ext`, UnitID: "unit", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: meta}
-			basetypes.NormalizeDeclarationAccess(node)
+			normalizeAccessTestNode(node)
 			facts := FactsFromNode(node, nil)
 			if test.scope == "" {
 				if facts.Visibility != test.visibility || len(facts.AccessBoundaries) != 0 {
@@ -46,7 +65,7 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 // TestFactsFromNodeTreatsGoMethodsAsPackagePrivate verifies Go receiver methods use package access.
 func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, TypeName: "service", UnitID: "package", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-	basetypes.NormalizeDeclarationAccess(node)
+	normalizeAccessTestNode(node)
 	facts := FactsFromNode(node, nil)
 	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage {
 		t.Fatalf("FactsFromNode() = %#v", facts)
@@ -56,14 +75,13 @@ func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 // TestFactsFromNodeComposesGoPackageAndInternalBoundaries verifies independent declaration and container constraints.
 func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, Kind: basetypes.KindFunction, UnitID: "service", ProjectID: "project", FilePath: "app/internal/service/run.go", Meta: map[string]any{
-		basetypes.MetaVisibility:  basetypes.VisibilityPrivate,
-		basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree,
-		basetypes.MetaAccessRoot:  "app",
-		basetypes.MetaAccessID:    "project",
+		basetypes.MetaVisibility: basetypes.VisibilityPrivate,
 	}}
+	normalizeAccessTestNode(node)
+	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
 	facts := FactsFromNode(node, nil)
 	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 2 ||
-		facts.AccessBoundaries[0].Scope != basetypes.AccessScopeDirectorySubtree || facts.AccessBoundaries[1].Scope != basetypes.AccessScopePackage {
+		facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage || facts.AccessBoundaries[1].Scope != basetypes.AccessScopeDirectorySubtree {
 		t.Fatalf("FactsFromNode() = %#v", facts)
 	}
 	insideOtherPackage := CallContext{CallerPackage: "client", CallerProject: "project", CallerFile: "app/client/main.go"}
@@ -93,9 +111,9 @@ func TestFactsFromNodePreservesExplicitFacts(t *testing.T) {
 	node := &basetypes.Node{
 		Kind: basetypes.KindMethod, Language: basetypes.LanguageJava, TypeName: "Service", UnitID: "unit", FilePath: "src/service.java",
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic, basetypes.MetaIsStatic: true,
-			basetypes.MetaIsExported: true, basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree,
-			basetypes.MetaAccessRoot: `src\internal`, basetypes.MetaAccessID: "project"},
+			basetypes.MetaIsExported: true},
 	}
+	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: `src\internal`, Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
 	facts := FactsFromNode(node, owner)
 	if facts.Owner != "unit::::Service" || !facts.Static.Known || !facts.Static.Value || !facts.Constructor.Known || facts.Constructor.Value || !facts.ExplicitExport.Known {
 		t.Fatalf("FactsFromNode() = %#v", facts)

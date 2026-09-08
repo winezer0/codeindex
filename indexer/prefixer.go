@@ -184,10 +184,41 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 	if len(canonical) == 0 {
 		return
 	}
-	if node.Meta == nil {
-		node.Meta = make(map[string]any)
+	boundaries := basetypes.AccessBoundaries(node)
+	for index := range boundaries {
+		if supportsFriendIdentities(boundaries[index]) {
+			boundaries[index].FriendIdentities = appendUniqueIdentities(boundaries[index].FriendIdentities, canonical)
+		}
 	}
-	node.Meta[basetypes.MetaFriendUnits] = canonical
+	basetypes.SetAccessBoundaries(node, boundaries)
+}
+
+func appendUniqueIdentities(current, incoming []string) []string {
+	result := append([]string(nil), current...)
+	seen := make(map[string]struct{}, len(result)+len(incoming))
+	for _, identity := range result {
+		seen[identity] = struct{}{}
+	}
+	for _, identity := range incoming {
+		if _, exists := seen[identity]; exists {
+			continue
+		}
+		seen[identity] = struct{}{}
+		result = append(result, identity)
+	}
+	return result
+}
+
+func supportsFriendIdentities(boundary basetypes.AccessBoundaryFact) bool {
+	if boundary.Origin != basetypes.AccessBoundaryOriginDeclaration {
+		return false
+	}
+	switch boundary.Scope {
+	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
+		return true
+	default:
+		return false
+	}
 }
 func removeNodeScopeMeta(meta *map[string]any) {
 	if meta == nil || *meta == nil {

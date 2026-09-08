@@ -14,6 +14,20 @@ import (
 func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 	for _, node := range nodes {
 		basetypes.NormalizeDeclarationAccess(node)
+		boundaries := basetypes.AccessBoundaries(node)
+		for index := range boundaries {
+			switch boundaries[index].Scope {
+			case basetypes.AccessScopeFile:
+				boundaries[index].Identity = node.FilePath
+			case basetypes.AccessScopePackage:
+				boundaries[index].Identity = callablepolicy.Package(node)
+			case basetypes.AccessScopeModule:
+				boundaries[index].Identity = callablepolicy.Module(node)
+			case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate, basetypes.AccessScopeDirectorySubtree:
+				boundaries[index].Identity = callablepolicy.InternalUnit(node)
+			}
+		}
+		basetypes.SetAccessBoundaries(node, boundaries)
 	}
 }
 
@@ -213,9 +227,9 @@ func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 		{name: "c file private", language: basetypes.LanguageC, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
 		{name: "cpp file private", language: basetypes.LanguageCpp, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
 		{name: "kotlin top level private", language: basetypes.LanguageKotlin, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
-		{name: "kotlin internal", language: basetypes.LanguageKotlin, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeProject},
-		{name: "csharp internal", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeProject},
-		{name: "rust crate", language: basetypes.LanguageRust, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeProject},
+		{name: "kotlin internal", language: basetypes.LanguageKotlin, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeCompilationModule},
+		{name: "csharp internal", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeAssembly},
+		{name: "rust crate", language: basetypes.LanguageRust, visibility: basetypes.VisibilityInternal, scope: basetypes.AccessScopeCrate},
 		{name: "member private stays visibility", language: basetypes.LanguageCSharp, visibility: basetypes.VisibilityPrivate, owner: "Service"},
 	}
 	for _, tt := range tests {
@@ -293,8 +307,7 @@ func TestCallablePolicyCacheKeyIncludesScopeAndExportFacts(t *testing.T) {
 	second := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	candidate.FilePath = "service-v2.ts"
 	fourth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
-	candidate.Meta[basetypes.MetaAccessScope] = basetypes.AccessScopeProject
-	candidate.Meta[basetypes.MetaAccessID] = "project"
+	basetypes.AppendAccessBoundary(candidate, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "project", Origin: basetypes.AccessBoundaryOriginDeclaration})
 	fifth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	caller.UnitID = "service"
 	third := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
@@ -343,9 +356,12 @@ func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
 	candidate := &basetypes.Node{
 		ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageCSharp,
 		ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo",
-		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal, basetypes.MetaFriendUnits: []string{"workspace::repo::tests"}},
+		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal},
 	}
 	normalizeCallableAccessTest(candidate)
+	boundaries := basetypes.AccessBoundaries(candidate)
+	boundaries[0].FriendIdentities = []string{"workspace::repo::tests"}
+	basetypes.SetAccessBoundaries(candidate, boundaries)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 	if got := callablePolicyDecision(ctx, edge, candidate, basetypes.LanguageCSharp); got.Compatibility != callablepolicy.Compatible {

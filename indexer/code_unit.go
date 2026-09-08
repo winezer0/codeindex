@@ -19,40 +19,41 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 	node.UnitKind = kind
 	moduleID := codeUnitModuleID(node)
 	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
-	applyContainerAccessBoundary(node, logicalPath)
-	basetypes.FillDeclarationAccessIdentity(node)
+	resolveAccessBoundaries(node, logicalPath)
 }
 
-// applyContainerAccessBoundary stamps language-level container restrictions.
-func applyContainerAccessBoundary(node *basetypes.Node, logicalPath string) {
-	if node == nil {
-		return
+// resolveAccessBoundaries resolves parser facts and appends language-container constraints.
+func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) {
+	boundaries := basetypes.AccessBoundaries(node)
+	for index := range boundaries {
+		resolveAccessBoundary(node, logicalPath, &boundaries[index])
 	}
-	if node.Language == basetypes.LanguageRust {
-		applyRustModuleAccessBoundary(node, logicalPath)
-		return
+	if node.Language == basetypes.LanguageGo {
+		if root, restricted := goInternalAccessRoot(logicalPath); restricted {
+			boundaries = append(boundaries, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: root,
+				Identity: projectAccessIdentity(node), Origin: basetypes.AccessBoundaryOriginContainer})
+		}
 	}
-	if node.Language != basetypes.LanguageGo {
-		return
-	}
-	root, restricted := goInternalAccessRoot(logicalPath)
-	if !restricted {
-		return
-	}
-	if node.Meta == nil {
-		node.Meta = make(map[string]any)
-	}
-	node.Meta[basetypes.MetaAccessScope] = basetypes.AccessScopeDirectorySubtree
-	node.Meta[basetypes.MetaAccessRoot] = root
-	node.Meta[basetypes.MetaAccessID] = strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+	basetypes.SetAccessBoundaries(node, boundaries)
 }
 
-// applyRustModuleAccessBoundary resolves parser module markers to project-relative paths.
-func applyRustModuleAccessBoundary(node *basetypes.Node, logicalPath string) {
-	if node.Meta == nil || node.Meta[basetypes.MetaAccessScope] != basetypes.AccessScopeDirectorySubtree {
-		return
+func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *basetypes.AccessBoundaryFact) {
+	switch boundary.Scope {
+	case basetypes.AccessScopeFile:
+		boundary.Identity = cleanNodeFilePath(node)
+	case basetypes.AccessScopePackage, basetypes.AccessScopeModule:
+		boundary.Identity = node.UnitID
+	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
+		boundary.Identity = projectAccessIdentity(node)
+	case basetypes.AccessScopeDirectorySubtree:
+		boundary.Identity = projectAccessIdentity(node)
+		if node.Language == basetypes.LanguageRust {
+			boundary.Root = resolveRustAccessRoot(node, logicalPath, boundary.Root)
+		}
 	}
-	root, _ := node.Meta[basetypes.MetaAccessRoot].(string)
+}
+
+func resolveRustAccessRoot(node *basetypes.Node, logicalPath, root string) string {
 	current := logicalPath
 	if path.Base(cleanNodeFilePath(node)) == "mod.rs" {
 		current = path.Dir(cleanNodeFilePath(node))
@@ -71,8 +72,11 @@ func applyRustModuleAccessBoundary(node *basetypes.Node, logicalPath string) {
 	case strings.HasPrefix(root, basetypes.AccessRootParentPrefix):
 		root = path.Join(path.Dir(current), strings.TrimPrefix(root, basetypes.AccessRootParentPrefix))
 	}
-	node.Meta[basetypes.MetaAccessRoot] = root
-	node.Meta[basetypes.MetaAccessID] = strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+	return root
+}
+
+func projectAccessIdentity(node *basetypes.Node) string {
+	return strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
 }
 
 // goInternalAccessRoot returns the parent of the nearest enclosing internal segment.

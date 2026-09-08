@@ -43,9 +43,7 @@ func TestGoInternalAccessRoot(t *testing.T) {
 func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "app/internal/service/run.go", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
 	applyCodeUnitIdentity(node)
-	require.Equal(t, basetypes.AccessScopeDirectorySubtree, node.Meta[basetypes.MetaAccessScope])
-	require.Equal(t, "app", node.Meta[basetypes.MetaAccessRoot])
-	require.Equal(t, "workspace::repo::project", node.Meta[basetypes.MetaAccessID])
+	require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer}}, basetypes.AccessBoundaries(node))
 }
 
 // TestApplyCodeUnitIdentityResolvesRustModuleBoundaries verifies restricted Rust visibility roots.
@@ -59,20 +57,31 @@ func TestApplyCodeUnitIdentityResolvesRustModuleBoundaries(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree, basetypes.MetaAccessRoot: test.marker}}
+			node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
+			basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.marker, Origin: basetypes.AccessBoundaryOriginDeclaration})
 			applyCodeUnitIdentity(node)
-			require.Equal(t, test.want, node.Meta[basetypes.MetaAccessRoot])
-			require.Equal(t, "workspace::repo::project", node.Meta[basetypes.MetaAccessID])
+			require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.want, Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginDeclaration}}, basetypes.AccessBoundaries(node))
 		})
 	}
 }
 
 // TestApplyFriendProjectAccessCanonicalizesConfiguredUnits verifies language-neutral friend grants.
 func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
-	idx := &Indexer{config: IndexConfig{FriendProjects: map[string][]string{"service": {"tests", "tests", ""}}}}
-	node := &basetypes.Node{ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo"}
-	idx.applyFriendProjectAccess(node)
-	require.Equal(t, []string{"workspace::repo::tests"}, node.Meta[basetypes.MetaFriendUnits])
+	tests := []struct{ language, file string }{
+		{language: basetypes.LanguageCSharp, file: "service.cs"},
+		{language: basetypes.LanguageKotlin, file: "service.kt"},
+		{language: basetypes.LanguageRust, file: "service.rs"},
+	}
+	for _, test := range tests {
+		t.Run(test.language, func(t *testing.T) {
+			idx := &Indexer{config: IndexConfig{FriendProjects: map[string][]string{"service": {"tests", "tests", ""}}}}
+			node := &basetypes.Node{Language: test.language, FilePath: test.file, ScopeID: "scope", ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
+			basetypes.NormalizeDeclarationAccess(node)
+			applyCodeUnitIdentity(node)
+			idx.applyFriendProjectAccess(node)
+			require.Equal(t, []string{"workspace::repo::tests"}, basetypes.AccessBoundaries(node)[0].FriendIdentities)
+		})
+	}
 }
 
 // TestUniqueBindingTargetUnitUsesJavaNamespaceHint verifies class paths resolve to their namespace unit.

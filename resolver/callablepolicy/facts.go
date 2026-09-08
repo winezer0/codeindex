@@ -60,8 +60,7 @@ func DeclarationCacheKey(node *basetypes.Node) string {
 		nodeLanguage(node), Owner(node), Package(node), InternalUnit(node), Module(node), nodeFile(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaVisibility)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsStatic)),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaIsConstructor)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsExported)),
-		fmt.Sprint(nodeMeta(node, basetypes.MetaAccessScope)), fmt.Sprint(nodeMeta(node, basetypes.MetaAccessRoot)),
-		fmt.Sprint(nodeMeta(node, basetypes.MetaAccessID)), fmt.Sprint(nodeMeta(node, basetypes.MetaFriendUnits)),
+		fmt.Sprint(basetypes.AccessBoundaries(node)),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaFriendOwners)),
 	}, "\x00")
 }
@@ -119,85 +118,33 @@ func Module(node *basetypes.Node) string {
 }
 
 // accessFacts maps declaration modifiers to independent boundaries.
-func accessFacts(node *basetypes.Node, visibility string) (string, []AccessBoundary) {
+func accessFacts(node *basetypes.Node, visibility string) (string, []basetypes.AccessBoundaryFact) {
 	boundaries := explicitBoundaries(node)
-	if boundary, ok := declarationBoundary(node, visibility); ok && !containsBoundary(boundaries, boundary) {
-		boundaries = append(boundaries, boundary)
-	}
-	if len(boundaries) > 0 && boundaryCapturesVisibility(node, visibility, boundaries) {
+	if boundaryCapturesVisibility(visibility, boundaries) {
 		visibility = basetypes.VisibilityPublic
 	}
 	return visibility, boundaries
 }
 
-func declarationBoundary(node *basetypes.Node, visibility string) (AccessBoundary, bool) {
-	if node == nil {
-		return AccessBoundary{}, false
+func boundaryCapturesVisibility(visibility string, boundaries []basetypes.AccessBoundaryFact) bool {
+	if visibility != basetypes.VisibilityPackage && visibility != basetypes.VisibilityInternal && visibility != basetypes.VisibilityPrivate {
+		return false
 	}
-	switch visibility {
-	case basetypes.VisibilityPackage:
-		return AccessBoundary{Scope: basetypes.AccessScopePackage, Identity: Package(node)}, true
-	case basetypes.VisibilityInternal:
-		return AccessBoundary{Scope: basetypes.AccessScopeProject, Identity: InternalUnit(node), FriendIdentities: stringSliceMeta(node, basetypes.MetaFriendUnits)}, true
-	case basetypes.VisibilityPrivate:
-		scope := normalizedPrivateScope(node)
-		if scope == "" {
-			return AccessBoundary{}, false
-		}
-		identity := normalizePath(nodeFile(node))
-		if scope == basetypes.AccessScopePackage {
-			identity = Package(node)
-		}
-		return AccessBoundary{Scope: scope, Identity: identity}, true
-	default:
-		return AccessBoundary{}, false
-	}
-}
-
-func normalizedPrivateScope(node *basetypes.Node) string {
-	if node.Language == basetypes.LanguageGo {
-		return basetypes.AccessScopePackage
-	}
-	if Owner(node) != "" {
-		return ""
-	}
-	switch node.Language {
-	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageKotlin:
-		return basetypes.AccessScopeFile
-	default:
-		return ""
-	}
-}
-
-func containsBoundary(boundaries []AccessBoundary, target AccessBoundary) bool {
 	for _, boundary := range boundaries {
-		if boundary.Scope == target.Scope && boundary.Root == target.Root && boundary.Identity == target.Identity {
+		if boundary.Origin == basetypes.AccessBoundaryOriginDeclaration {
 			return true
 		}
 	}
 	return false
 }
 
-func boundaryCapturesVisibility(node *basetypes.Node, visibility string, boundaries []AccessBoundary) bool {
-	if visibility == basetypes.VisibilityPackage || visibility == basetypes.VisibilityInternal {
-		return true
+// explicitBoundaries reads indexer-resolved access boundaries.
+func explicitBoundaries(node *basetypes.Node) []basetypes.AccessBoundaryFact {
+	boundaries := basetypes.AccessBoundaries(node)
+	for index := range boundaries {
+		boundaries[index].Root = normalizePath(boundaries[index].Root)
 	}
-	if visibility != basetypes.VisibilityPrivate {
-		return false
-	}
-	return normalizedPrivateScope(node) != "" || (node != nil && node.Language == basetypes.LanguageRust && len(boundaries) > 0)
-}
-
-// explicitBoundaries reads an indexer-provided access boundary.
-func explicitBoundaries(node *basetypes.Node) []AccessBoundary {
-	scope, _ := nodeMeta(node, basetypes.MetaAccessScope).(string)
-	if scope == "" {
-		return nil
-	}
-	root, _ := nodeMeta(node, basetypes.MetaAccessRoot).(string)
-	identity, _ := nodeMeta(node, basetypes.MetaAccessID).(string)
-	return []AccessBoundary{{Scope: scope, Root: normalizePath(root), Identity: identity,
-		FriendIdentities: stringSliceMeta(node, basetypes.MetaFriendUnits)}}
+	return boundaries
 }
 
 // constructorFact returns an explicit or safely inferred constructor fact.

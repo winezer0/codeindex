@@ -1,6 +1,8 @@
 // Package callablepolicy evaluates language-specific callable constraints.
 package callablepolicy
 
+import "github.com/winezer0/parser/basetypes"
+
 // Compatibility is the result of evaluating one candidate.
 type Compatibility uint8
 
@@ -19,14 +21,6 @@ type OptionalBool struct {
 	Known bool
 }
 
-// AccessBoundary describes one independently required access constraint.
-type AccessBoundary struct {
-	Scope            string
-	Root             string
-	Identity         string
-	FriendIdentities []string
-}
-
 // CallableFacts contains normalized declaration facts used during filtering.
 type CallableFacts struct {
 	Language         string
@@ -40,7 +34,7 @@ type CallableFacts struct {
 	Constructor      OptionalBool
 	ExplicitExport   OptionalBool
 	FriendOwners     []string
-	AccessBoundaries []AccessBoundary
+	AccessBoundaries []basetypes.AccessBoundaryFact
 }
 
 // CallContext contains normalized call-site facts used during filtering.

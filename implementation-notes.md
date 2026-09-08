@@ -2772,6 +2772,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Protocol cleanup removed parser and query-layer aliases of `basetypes` constants. Persisted receiver evidence and synthetic-candidate sources now use authoritative `basetypes` constants directly.
 - Resolution metrics consume only the current callable-policy reason and count metadata. They no longer infer policy outcomes from legacy resolver reasons or candidate evidence.
 - Resolved callsite targets must correspond to a persisted, non-missing graph node; opaque target IDs are no longer accepted as a unit-graph compatibility path.
-- Parser finalization now stamps declaration access scopes across Go, Java, Kotlin, C#, C/C++, Rust, JavaScript, and TypeScript. The indexer fills stable package/module/project identities after code-unit assignment; Python naming remains advisory and member ownership remains a policy fact.
-- Callable policy composes explicit container boundaries with normalized declaration boundaries. This composition is required because one Go declaration can simultaneously be package-private and live under an `internal` directory subtree; it is current protocol behavior rather than historical-data compatibility.
-- Policy no longer interprets raw package/internal/file visibility as a standalone access decision. Missing normalized boundaries remain indeterminate, while owner/protected/friend semantics continue to use source-language modifiers.
+- Parser finalization emits ordered `AccessBoundaryFact` declaration constraints across Go, Java, Kotlin, C#, C/C++, Rust, JavaScript, and TypeScript without computing index identities.
+- The indexer is the sole authority that resolves file/package/module/project identities and appends independent container constraints such as Go `internal`; friend-project grants are embedded in the resolved project boundary.
+- Callable policy consumes resolved boundaries without rebuilding container constraints from visibility. Missing identities remain indeterminate, while owner/protected/C++ friend semantics continue to use source-language modifiers.
+- The former single-value `access_scope`, `access_root`, `access_id`, and `friend_units` metadata protocol was removed without a compatibility reader; indexes must be rebuilt.
+- Kotlin compilation modules, C# assemblies, and Rust crates have distinct boundary scopes even when their current canonical identity comes from the owning manifest project.
+- Callable policy directly consumes `basetypes.AccessBoundaryFact`; the duplicate resolver DTO and one-to-one conversion were removed.
+- Duplicate boundaries merge friend identities in stable insertion order. Configured friend projects apply to project, assembly, compilation-module, and crate declaration boundaries.
