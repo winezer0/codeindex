@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	resolverconcurrency "github.com/winezer0/codeindex/resolver/concurrency"
 	"github.com/winezer0/codeindex/resolver/quality"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -16,7 +17,7 @@ type (
 	Resolver                = calltarget.Resolver
 	ResolverContext         = calltarget.ResolverContext
 	RunResult               = calltarget.RunResult
-	ResolutionMetrics       = calltarget.ResolutionMetrics
+	ResolutionMetrics       = resolutionmetrics.Metrics
 	WorkspaceMembership     = calltarget.WorkspaceMembership
 	DynamicDispatchResolver = calltarget.DynamicDispatchResolver
 	ResolutionReport        = quality.ResolutionReport
@@ -36,12 +37,12 @@ func FilterCallCandidatesByArity(edge *basetypes.Edge, candidates []*basetypes.N
 
 // SummarizeResolutionMetrics summarizes already-loaded graph edges.
 func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
-	return calltarget.SummarizeResolutionMetrics(edges, duration)
+	return resolutionmetrics.Summarize(edges, duration)
 }
 
 // MeasureResolutionMetrics reads and summarizes the final graph state.
 func MeasureResolutionMetrics(ctx context.Context, graph graph_store.ContextReader, duration time.Duration) (ResolutionMetrics, error) {
-	return calltarget.MeasureResolutionMetrics(ctx, graph, duration)
+	return resolutionmetrics.Measure(ctx, graph, duration)
 }
 
 // BuildResolutionReport reads the graph and produces a quality report.

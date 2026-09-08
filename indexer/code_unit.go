@@ -24,7 +24,14 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 
 // applyContainerAccessBoundary stamps language-level container restrictions.
 func applyContainerAccessBoundary(node *basetypes.Node, logicalPath string) {
-	if node == nil || node.Language != basetypes.LanguageGo {
+	if node == nil {
+		return
+	}
+	if node.Language == basetypes.LanguageRust {
+		applyRustModuleAccessBoundary(node, logicalPath)
+		return
+	}
+	if node.Language != basetypes.LanguageGo {
 		return
 	}
 	root, restricted := goInternalAccessRoot(logicalPath)
@@ -35,6 +42,34 @@ func applyContainerAccessBoundary(node *basetypes.Node, logicalPath string) {
 		node.Meta = make(map[string]any)
 	}
 	node.Meta[basetypes.MetaAccessScope] = basetypes.AccessScopeDirectorySubtree
+	node.Meta[basetypes.MetaAccessRoot] = root
+	node.Meta[basetypes.MetaAccessID] = strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+}
+
+// applyRustModuleAccessBoundary resolves parser module markers to project-relative paths.
+func applyRustModuleAccessBoundary(node *basetypes.Node, logicalPath string) {
+	if node.Meta == nil || node.Meta[basetypes.MetaAccessScope] != basetypes.AccessScopeDirectorySubtree {
+		return
+	}
+	root, _ := node.Meta[basetypes.MetaAccessRoot].(string)
+	current := logicalPath
+	if path.Base(cleanNodeFilePath(node)) == "mod.rs" {
+		current = path.Dir(cleanNodeFilePath(node))
+	}
+	switch {
+	case root == basetypes.AccessRootCurrentModule:
+		root = current
+	case root == basetypes.AccessRootParentModule:
+		root = path.Dir(current)
+	case strings.HasPrefix(root, basetypes.AccessRootCratePrefix):
+		crateRelative := strings.TrimPrefix(root, basetypes.AccessRootCratePrefix)
+		first, _, _ := strings.Cut(strings.Trim(logicalPath, "/"), "/")
+		root = path.Join(first, crateRelative)
+	case strings.HasPrefix(root, basetypes.AccessRootCurrentPrefix):
+		root = path.Join(current, strings.TrimPrefix(root, basetypes.AccessRootCurrentPrefix))
+	case strings.HasPrefix(root, basetypes.AccessRootParentPrefix):
+		root = path.Join(path.Dir(current), strings.TrimPrefix(root, basetypes.AccessRootParentPrefix))
+	}
 	node.Meta[basetypes.MetaAccessRoot] = root
 	node.Meta[basetypes.MetaAccessID] = strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
 }

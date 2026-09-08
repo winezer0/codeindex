@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -44,6 +45,47 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 			}
 			if got == nil || got.Meta[basetypes.MetaVisibility] != basetypes.VisibilityProtectedInternal || got.Meta[basetypes.MetaIsStatic] != true || got.Meta[basetypes.MetaIsConstructor] != false || got.Meta[basetypes.MetaIsExported] != true || got.Meta[basetypes.MetaAccessScope] != basetypes.AccessScopeDirectorySubtree || got.Meta[basetypes.MetaAccessRoot] != "app" || got.Meta[basetypes.MetaAccessID] != "workspace::repo::project" {
 				t.Fatalf("persisted callable attributes = %#v", got)
+			}
+		})
+	}
+}
+
+// TestGoUnexportedMethodPolicyAcrossBackends verifies package visibility after graph round trips.
+func TestGoUnexportedMethodPolicyAcrossBackends(t *testing.T) {
+	ctx := context.Background()
+	memory := graph_memory.New()
+	sqlite, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "go-method-policy.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlite.Close() })
+	stores := []struct {
+		name string
+		add  func(*basetypes.Node) error
+		get  func(string) (*basetypes.Node, error)
+	}{
+		{name: "memory", add: func(node *basetypes.Node) error { return memory.AddNodeContext(ctx, node) }, get: func(id string) (*basetypes.Node, error) { return memory.GetNodeContext(ctx, id) }},
+		{name: "sqlite", add: func(node *basetypes.Node) error { return sqlite.AddNodeContext(ctx, node) }, get: func(id string) (*basetypes.Node, error) { return sqlite.GetNodeContext(ctx, id) }},
+	}
+	for _, store := range stores {
+		t.Run(store.name, func(t *testing.T) {
+			candidate := &basetypes.Node{ID: "candidate-" + store.name, Kind: basetypes.KindMethod, TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+			if err := store.add(candidate); err != nil {
+				t.Fatal(err)
+			}
+			persisted, err := store.get(candidate.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			facts := callablepolicy.FactsFromNode(persisted, nil)
+			for _, test := range []struct {
+				unit string
+				want callablepolicy.Compatibility
+			}{{unit: "service", want: callablepolicy.Compatible}, {unit: "client", want: callablepolicy.Rejected}} {
+				caller := &basetypes.Node{Language: basetypes.LanguageGo, UnitID: test.unit}
+				if got := callablepolicy.Evaluate(callablepolicy.ContextFromNodes(nil, caller, basetypes.LanguageGo, callablepolicy.OptionalBool{}), facts).Compatibility; got != test.want {
+					t.Fatalf("unit %q compatibility = %v, want %v", test.unit, got, test.want)
+				}
 			}
 		})
 	}

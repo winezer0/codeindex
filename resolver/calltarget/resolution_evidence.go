@@ -1,0 +1,389 @@
+// Resolution evidence, policy diagnostics, and duplicate-edge merging.
+package calltarget
+
+import (
+	"reflect"
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/resolver/callablepolicy"
+	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/codeindex/resolver/callresolution"
+	"github.com/winezer0/codeindex/resolver/candidatepipeline"
+	"github.com/winezer0/codeindex/resolver/passes"
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/externalapi"
+	"github.com/winezer0/parser/langmeta/stdlib"
+)
+
+// ResolutionMetrics preserves the calltarget API while metrics belong to resolutionmetrics.
+type ResolutionMetrics = resolutionmetrics.Metrics
+
+// applyCallableCandidateEvaluation persists non-active policy diagnostics and returns retained candidates.
+func applyCallableCandidateEvaluation(edge *basetypes.Edge, evaluation candidatepipeline.Evaluation) []*basetypes.Node {
+	if edge == nil {
+		return append([]*basetypes.Node(nil), evaluation.Retained...)
+	}
+	if edge.Meta == nil && len(evaluation.Rejected) == 0 && len(evaluation.Indeterminate) == 0 {
+		return append([]*basetypes.Node(nil), evaluation.Retained...)
+	}
+	if edge.Meta == nil {
+		edge.Meta = make(map[string]any)
+	}
+	setPolicyReasons(edge.Meta, basetypes.MetaCallablePolicyRejectedReasons, evaluation.Rejected)
+	setPolicyReasons(edge.Meta, basetypes.MetaCallablePolicyIndeterminateReasons, evaluation.Indeterminate)
+	setPolicyCount(edge.Meta, basetypes.MetaCallablePolicyRejectedCount, len(evaluation.Rejected))
+	setPolicyCount(edge.Meta, basetypes.MetaCallablePolicyIndeterminateCount, len(evaluation.Indeterminate))
+	if evaluation.Truncated {
+		decision := resolution.Decision{State: basetypes.ResolutionUnresolved, Evidence: basetypes.EvidenceHeuristic, Origin: basetypes.OriginTextMatched,
+			Reason: basetypes.ResolverReasonCandidateLimitExceeded, Source: callablepolicy.MatchType,
+			CandidateTotal: evaluation.Total, CandidateLimit: evaluation.Limit, Truncated: true}
+		decision.Apply(edge)
+		return nil
+	}
+	return append([]*basetypes.Node(nil), evaluation.Retained...)
+}
+
+// setPolicyCount writes a non-zero candidate outcome count.
+func setPolicyCount(meta map[string]any, key string, count int) {
+	if count == 0 {
+		delete(meta, key)
+		return
+	}
+	meta[key] = count
+}
+
+// setPolicyReasons writes stable unique policy reasons without creating active candidates.
+func setPolicyReasons(meta map[string]any, key string, outcomes []candidatepipeline.Outcome) {
+	reasons := make([]string, 0, len(outcomes))
+	seen := make(map[string]struct{}, len(outcomes))
+	for _, outcome := range outcomes {
+		if outcome.Reason == "" {
+			continue
+		}
+		if _, exists := seen[outcome.Reason]; exists {
+			continue
+		}
+		seen[outcome.Reason] = struct{}{}
+		reasons = append(reasons, outcome.Reason)
+	}
+	if len(reasons) == 0 {
+		delete(meta, key)
+		return
+	}
+	meta[key] = reasons
+}
+
+// applyResolvedRelationDecision updates a non-call relation without entering call-target adjudication.
+func applyResolvedRelationDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
+	beforeTo, beforeState := edge.To, edge.ResolutionState
+	beforeEvidence, beforeOrigin := edge.ResolutionEvidence, edge.Origin
+	beforeMeta := cloneCandidateMetadata(edge)
+	edge.To = target.ID
+	edge.ResolutionState = basetypes.ResolutionResolved
+	edge.ResolutionEvidence |= evidence
+	if origin != "" {
+		edge.Origin = origin
+	}
+	if edge.Meta == nil {
+		edge.Meta = make(map[string]any)
+	}
+	for _, key := range []string{
+		basetypes.MetaCandidateCount, basetypes.MetaCandidateIDs, basetypes.MetaCandidateSource,
+		basetypes.MetaCandidateEvidence, basetypes.MetaCandidateStatus, basetypes.MetaCandidateTotal,
+		basetypes.MetaCandidateLimit, basetypes.MetaCandidateTruncated,
+	} {
+		delete(edge.Meta, key)
+	}
+	edge.Meta[basetypes.MetaResolverReason] = reason
+	return beforeTo != edge.To || beforeState != edge.ResolutionState || beforeEvidence != edge.ResolutionEvidence ||
+		beforeOrigin != edge.Origin || !reflect.DeepEqual(beforeMeta, cloneCandidateMetadata(edge))
+}
+
+// clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
+func clearResolvedParserMeta(e *basetypes.Edge) bool {
+	if e == nil {
+		return false
+	}
+	changed := false
+	if e.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(e.To) {
+		e.Origin = basetypes.OriginASTInferred
+		changed = true
+	}
+	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
+		return changed
+	}
+	if (e.Origin == basetypes.OriginASTResolved || e.Origin == basetypes.OriginLSPResolved) &&
+		e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonCrossFileOrDynamic {
+		delete(e.Meta, basetypes.MetaResolverReason)
+		changed = true
+	}
+	return changed
+}
+func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candidates []*basetypes.Node) {
+	if edge == nil {
+		return
+	}
+	if edge.Meta == nil {
+		edge.Meta = map[string]any{}
+	}
+	edge.Meta[basetypes.MetaResolverReason] = reason
+	if len(candidates) == 0 {
+		return
+	}
+	ids := candidateIDs(candidates)
+	evidence := make([]basetypes.CandidateEvidence, 0, len(ids))
+	for _, id := range ids {
+		evidence = append(evidence, basetypes.CandidateEvidence{CandidateID: id, MatchType: "method_set", Reason: reason})
+	}
+	edge.ResolutionEvidence |= basetypes.EvidenceReceiverType | basetypes.EvidenceTypeInference
+	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
+	edge.Meta[basetypes.MetaCandidateIDs] = ids
+	edge.Meta[basetypes.MetaCandidateSource] = reason
+	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
+	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
+	edge.Meta[basetypes.MetaResolverReason] = reason
+}
+func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
+	if ctx == nil || e == nil {
+		return false
+	}
+	typeName := simpleTypeName(edgeReceiverType(e))
+	if typeName == "" {
+		return false
+	}
+	var interfaces []*basetypes.Node
+	for _, node := range ctx.nodesByName[typeName] {
+		if node != nil && node.Kind == basetypes.KindInterface {
+			interfaces = append(interfaces, node)
+		}
+	}
+	if len(interfaces) == 1 {
+		return true
+	}
+	for _, node := range interfaces {
+		if receiverNodeScopeMatches(ctx, e, node) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveUnresolvedFromEdges resolves the From endpoint in dataflow edges that is still a placeholder.
+func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error) {
+	if r == nil || r.graph == nil || ctx == nil {
+		return 0, nil
+	}
+	var edges []*basetypes.Edge
+	for _, e := range ctx.edges {
+		if !needsFromResolution(e) {
+			continue
+		}
+		edges = append(edges, e)
+	}
+	count := 0
+	for _, e := range edges {
+		resolved, err := r.resolveUnresolvedFromEdge(ctx, e)
+		if err != nil {
+			return count, err
+		}
+		if resolved {
+			count++
+		}
+	}
+	return count, nil
+}
+func reexportTargetName(edge *basetypes.Edge, fallback string) string {
+	if edge == nil {
+		return fallback
+	}
+	target := basetypes.ToNodeFromID(edge.To)
+	if edge.Meta != nil {
+		if name, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && strings.TrimSpace(name) != "" {
+			name = strings.TrimSpace(name)
+			if name != "*" {
+				return name
+			}
+		}
+	}
+	if target.Name == "*" {
+		if strings.TrimSpace(edge.Alias) != "" && edge.Alias != "*" {
+			return "*"
+		}
+		return fallback
+	}
+	if strings.TrimSpace(target.Name) != "" && target.Name != "*" {
+		return target.Name
+	}
+	return fallback
+}
+
+// queueResolverRetarget applies a canonical target and defers one atomic index update for the resolver batch.
+func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo string) bool {
+	if ctx == nil || edge == nil {
+		return false
+	}
+	if basetypes.IsCandidateNode(ctx.nodeByID[newTo]) {
+		return false
+	}
+	if candidate := ctx.nodeByID[newTo]; !callablePolicyAllowsResolution(ctx, edge, candidate) {
+		return false
+	}
+	reindex, changed := graph_store.RetargetEdge(edge, newTo)
+	if !changed {
+		return false
+	}
+	if basetypes.IsResolvedTarget(newTo) {
+		if edge.Origin == basetypes.OriginASTInferredFallback {
+			edge.Origin = basetypes.OriginASTInferred
+		}
+	}
+	ctx.pendingReindexes = append(ctx.pendingReindexes, reindex)
+	if ctx.retargetedEdges == nil {
+		ctx.retargetedEdges = make(map[*basetypes.Edge]struct{})
+	}
+	ctx.retargetedEdges[edge] = struct{}{}
+	return true
+}
+func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *basetypes.Edge) bool {
+	if e == nil {
+		return false
+	}
+	target, ok := repoutils.ParseUnresolvedTarget(e.To)
+	targetName := callresolution.ConstructorTarget(callresolution.ConstructorRequest{
+		EdgeKind: e.Kind, Unresolved: ok, Target: target,
+		Constructor: edgeHasBoolMeta(e, basetypes.MetaIsConstructor),
+	})
+	if targetName == "" {
+		return false
+	}
+	if r.hasResolvedInstantiationTarget(ctx, e, targetName) {
+		removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
+		return err == nil && removed
+	}
+	return r.replaceConstructorCallWithInstantiation(ctx, e, targetName)
+}
+func (r *Resolver) matchBuiltinCall(ctx *ResolverContext, edge *basetypes.Edge, language string, layer basetypes.SystemLayer, packageName, symbol, typeName string) bool {
+	filter, err := r.ensureCallFilter()
+	if err != nil || filter == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
+		return false
+	}
+	candidates := []string{strings.TrimSpace(symbol)}
+	if strings.TrimSpace(typeName) != "" && strings.TrimSpace(symbol) != "" {
+		candidates = append(candidates, strings.TrimSpace(typeName)+"."+strings.TrimSpace(symbol))
+	}
+	for _, candidate := range candidates {
+		if match, ok := filter.MatchCall(edge, callfilter.CallHint{Language: language, Layer: layer, Package: packageName, Symbol: candidate}); ok {
+			if ctx != nil {
+				key := basetypes.EdgeKeyOf(edge)
+				if _, exists := ctx.filteredKeys[key]; !exists {
+					ctx.filteredKeys[key] = struct{}{}
+					ctx.filteredCalls = append(ctx.filteredCalls, passes.FilteredCall{Key: key, Match: match})
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// receiverHasScopedAncestor checks a real type relation using canonical node IDs.
+func receiverHasScopedAncestor(ctx *ResolverContext, edge *basetypes.Edge, receiverType string, candidate *basetypes.Node) bool {
+	if ctx == nil || edge == nil || candidate == nil {
+		return false
+	}
+	owner := methodOwnerTypeNode(ctx, candidate)
+	if owner == nil {
+		// A strong receiver constraint may only use an actual owner node and
+		// persisted type-relation path. Name-only ancestry is insufficient.
+		return false
+	}
+	caller := ctx.nodeByID[edge.From]
+	roots := callresolution.FilterTypeNodes(ctx.nodesByName[simpleTypeName(receiverType)])
+	for _, root := range roots {
+		if !receiverCallerScopeAllows(caller, root) || receiverTypePackageMismatch(receiverType, root) {
+			continue
+		}
+		if scopedTypePathContains(ctx, root.ID, owner.ID, map[string]bool{}) {
+			return true
+		}
+	}
+	return false
+}
+
+// receiverLocalNode finds the local variable with the same name as the receiver within the call source function.
+func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, receiver string) *basetypes.Node {
+	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
+		return nil
+	}
+	var best *basetypes.Node
+	bestLine := -1
+	for _, edge := range ctx.inEdgesByNode[e.From] {
+		node := receiverMemberLocal(ctx, edge, receiver, e)
+		if node == nil {
+			continue
+		}
+		line := node.StartLine
+		if line <= 0 {
+			line = edge.Line
+		}
+		if best == nil || (line <= e.Line && line > bestLine) {
+			best = node
+			bestLine = line
+		}
+	}
+	return best
+}
+func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName string) (resolverMethodSpec, bool) {
+	if language == "" || packagePath == "" {
+		return resolverMethodSpec{}, false
+	}
+	if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
+		return resolverMethodSpec{
+			language: method.Language, packagePath: method.PackagePath,
+			receiverType: method.ReceiverType, name: method.Name,
+			argCount: method.ArgCount, paramTypes: method.ParamTypes, moduleClass: basetypes.ModuleStandardLibrary,
+			origin: basetypes.OriginASTResolved,
+		}, true
+	}
+	if method, ok := externalapi.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
+		return resolverMethodSpec{
+			language: method.Language, packagePath: method.PackagePath,
+			receiverType: method.ReceiverType, name: method.Name,
+			argCount: method.ArgCount, paramTypes: method.ParamTypes, moduleClass: basetypes.ModuleDependency,
+			origin: basetypes.OriginASTInferred,
+		}, true
+	}
+	return resolverMethodSpec{}, false
+}
+func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
+	if existing == nil || incoming == nil {
+		return
+	}
+	existing.Vias = basetypes.MergeVias(existing.Vias, incoming.Vias)
+	if basetypes.OriginScore(incoming.Origin) > basetypes.OriginScore(existing.Origin) {
+		existing.Origin = incoming.Origin
+	}
+	if len(incoming.Meta) == 0 {
+		return
+	}
+	if existing.Meta == nil {
+		existing.Meta = make(map[string]any, len(incoming.Meta))
+	}
+	for key, value := range incoming.Meta {
+		if key == basetypes.MetaCallablePolicyRejectedReasons || key == basetypes.MetaCallablePolicyIndeterminateReasons {
+			existing.Meta[key] = callablepolicy.MergeReasons(existing.Meta[key], value)
+			continue
+		}
+		if key == basetypes.MetaCallablePolicyRejectedCount || key == basetypes.MetaCallablePolicyIndeterminateCount {
+			existing.Meta[key] = callablepolicy.MetadataCount(existing.Meta[key]) + callablepolicy.MetadataCount(value)
+			continue
+		}
+		if _, exists := existing.Meta[key]; !exists {
+			existing.Meta[key] = value
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
+	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -19,7 +20,7 @@ func TestFilterCallCandidatesRejectsProvenVisibilityConflict(t *testing.T) {
 		ID: "api.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "API", Language: basetypes.LanguageCSharp,
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic},
 	}
-	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, callCandidateCache: make(map[string][]*basetypes.Node)}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, callCandidateCache: make(map[string]candidatepipeline.Evaluation)}
 	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.Run", Kind: basetypes.EdgeCalls}
 
 	got := filterCallCandidates(ctx, edge, []*basetypes.Node{privateMethod, publicMethod}, basetypes.LanguageCSharp)
@@ -148,7 +149,7 @@ func TestCallablePolicyCacheInvalidatesForNewSubtypeFact(t *testing.T) {
 	ctx := &ResolverContext{
 		nodeByID:           map[string]*basetypes.Node{caller.ID: caller},
 		typeParents:        make(map[string]map[string]struct{}),
-		callCandidateCache: make(map[string][]*basetypes.Node),
+		callCandidateCache: make(map[string]candidatepipeline.Evaluation),
 	}
 	if got := filterCallCandidates(ctx, edge, []*basetypes.Node{candidate}, basetypes.LanguageCSharp); len(got) != 0 {
 		t.Fatalf("non-subtype candidate retained: %#v", got)
@@ -205,16 +206,16 @@ func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			node := &basetypes.Node{Language: tt.language, TypeName: tt.owner, FilePath: "service.ext", UnitID: "unit", ProjectID: "project"}
-			visibility, boundaries := callableAccessFacts(node, tt.visibility)
+			node := &basetypes.Node{Language: tt.language, TypeName: tt.owner, FilePath: "service.ext", UnitID: "unit", ProjectID: "project", Meta: map[string]any{basetypes.MetaVisibility: tt.visibility}}
+			facts := callablepolicy.FactsFromNode(node, nil)
 			if tt.scope == "" {
-				if visibility != tt.visibility || len(boundaries) != 0 {
-					t.Fatalf("facts = %q %#v", visibility, boundaries)
+				if facts.Visibility != tt.visibility || len(facts.AccessBoundaries) != 0 {
+					t.Fatalf("facts = %#v", facts)
 				}
 				return
 			}
-			if visibility != basetypes.VisibilityPublic || len(boundaries) != 1 || boundaries[0].Scope != tt.scope {
-				t.Fatalf("facts = %q %#v, want public/%s", visibility, boundaries, tt.scope)
+			if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != tt.scope {
+				t.Fatalf("facts = %#v, want public/%s", facts, tt.scope)
 			}
 		})
 	}
@@ -285,6 +286,21 @@ func TestCallablePolicyCacheKeyIncludesScopeAndExportFacts(t *testing.T) {
 	}
 }
 
+// TestCallablePolicyCacheKeyIncludesOwnerFacts verifies container policy changes invalidate candidates.
+func TestCallablePolicyCacheKeyIncludesOwnerFacts(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", UnitID: "client"}
+	candidate := &basetypes.Node{ID: "method", Kind: basetypes.KindMethod, TypeName: "Service", UnitID: "service"}
+	owner := &basetypes.Node{ID: "owner", Kind: basetypes.KindType, Name: "Service", UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic}}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, nodesByName: map[string][]*basetypes.Node{"Service": {owner}}}
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+	first := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageGo)
+	owner.Meta[basetypes.MetaVisibility] = basetypes.VisibilityPrivate
+	second := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageGo)
+	if first == second {
+		t.Fatal("owner visibility did not invalidate policy cache key")
+	}
+}
+
 func TestCallablePolicyMetrics(t *testing.T) {
 	rejected := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{basetypes.MetaResolverReason: callablepolicy.ReasonConstructorConflict}}
 	indeterminate := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{
@@ -297,5 +313,76 @@ func TestCallablePolicyMetrics(t *testing.T) {
 	}
 	if metrics.CallablePolicyReasons[callablepolicy.ReasonConstructorConflict] != 1 {
 		t.Fatalf("policy reason metrics = %#v", metrics.CallablePolicyReasons)
+	}
+}
+
+// TestCallablePolicyFriendUnitAllowsInternalAccess verifies the shared friend-unit contract.
+func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", ProjectID: "tests", WorkspaceID: "workspace", RepoPrefix: "repo"}
+	candidate := &basetypes.Node{
+		ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageCSharp,
+		ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo",
+		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal, basetypes.MetaFriendUnits: []string{"workspace::repo::tests"}},
+	}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+	if got := callablePolicyDecision(ctx, edge, candidate, basetypes.LanguageCSharp); got.Compatibility != callablepolicy.Compatible {
+		t.Fatalf("callablePolicyDecision() = %#v", got)
+	}
+}
+
+// TestGoUnexportedMethodUsesPackageVisibility verifies receiver ownership does not narrow Go package access.
+func TestGoUnexportedMethodUsesPackageVisibility(t *testing.T) {
+	tests := []struct {
+		name, callerUnit, callerType string
+		want                         int
+	}{
+		{name: "same package function", callerUnit: "service", want: 1},
+		{name: "same package other type", callerUnit: "service", callerType: "Caller", want: 1},
+		{name: "cross package", callerUnit: "client"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, TypeName: test.callerType, Language: basetypes.LanguageGo, UnitID: test.callerUnit}
+			if test.callerType != "" {
+				caller.Kind = basetypes.KindMethod
+			}
+			candidate := &basetypes.Node{ID: "service.run", Kind: basetypes.KindMethod, Name: "run", TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
+			if got := len(filterCallCandidates(ctx, edge, []*basetypes.Node{candidate}, basetypes.LanguageGo)); got != test.want {
+				t.Fatalf("candidate count = %d, want %d", got, test.want)
+			}
+		})
+	}
+}
+
+// TestFilterCallCandidatesPersistsPolicyDiagnosticsAcrossCacheHits verifies complete evaluation caching.
+func TestFilterCallCandidatesPersistsPolicyDiagnosticsAcrossCacheHits(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, TypeName: "Caller", Language: basetypes.LanguageCSharp}
+	rejected := &basetypes.Node{ID: "private", Kind: basetypes.KindMethod, TypeName: "Other", Language: basetypes.LanguageCSharp, Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+	unknown := &basetypes.Node{ID: "unknown", Kind: basetypes.KindMethod, TypeName: "Base", Language: basetypes.LanguageCSharp, Meta: map[string]any{basetypes.MetaVisibility: "future_visibility"}}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, callCandidateCache: make(map[string]candidatepipeline.Evaluation)}
+	for iteration := 0; iteration < 2; iteration++ {
+		edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
+		if got := filterCallCandidates(ctx, edge, []*basetypes.Node{rejected, unknown}, basetypes.LanguageCSharp); len(got) != 1 || got[0] != unknown {
+			t.Fatalf("filtered candidates = %#v", got)
+		}
+		if len(edge.Meta[basetypes.MetaCallablePolicyRejectedReasons].([]string)) != 1 || len(edge.Meta[basetypes.MetaCallablePolicyIndeterminateReasons].([]string)) != 1 {
+			t.Fatalf("policy diagnostics = %#v", edge.Meta)
+		}
+	}
+}
+
+// TestMergeResolverEdgeEvidenceUnionsPolicyReasons verifies duplicate-edge diagnostics are lossless.
+func TestMergeResolverEdgeEvidenceUnionsPolicyReasons(t *testing.T) {
+	existing := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCallablePolicyRejectedReasons: []string{"a"}}}
+	incoming := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCallablePolicyRejectedReasons: []any{"a", "b"}, basetypes.MetaCallablePolicyIndeterminateReasons: []string{"c"}}}
+	mergeResolverEdgeEvidence(existing, incoming)
+	if got := existing.Meta[basetypes.MetaCallablePolicyRejectedReasons].([]string); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("rejected reasons = %#v", got)
+	}
+	if got := existing.Meta[basetypes.MetaCallablePolicyIndeterminateReasons].([]string); len(got) != 1 || got[0] != "c" {
+		t.Fatalf("indeterminate reasons = %#v", got)
 	}
 }

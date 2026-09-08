@@ -21,9 +21,10 @@ type OptionalBool struct {
 
 // AccessBoundary describes one independently required access constraint.
 type AccessBoundary struct {
-	Scope    string
-	Root     string
-	Identity string
+	Scope            string
+	Root             string
+	Identity         string
+	FriendIdentities []string
 }
 
 // CallableFacts contains normalized declaration facts used during filtering.
@@ -38,6 +39,7 @@ type CallableFacts struct {
 	Static           OptionalBool
 	Constructor      OptionalBool
 	ExplicitExport   OptionalBool
+	FriendOwners     []string
 	AccessBoundaries []AccessBoundary
 }
 

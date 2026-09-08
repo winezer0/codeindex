@@ -87,16 +87,20 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 }
 func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	edge := map[string]any{
-		"candidate_count":               2,
-		basetypes.MetaCandidateIDs:      []string{"candidate-a", "candidate-b"},
-		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate-a", MatchType: "method_name_arity"}},
-		basetypes.MetaCandidateStatus:   basetypes.CandidateStatusActive,
-		basetypes.MetaArgTypes:          []string{"string", ""},
-		"similarity":                    0.875,
-		"score":                         1.0, // integral float — must stay float64
-		"count":                         5,
-		"clone_tokens":                  128,
-		"synthesized_by":                "grpc", // Extra tail
+		"candidate_count":                                2,
+		basetypes.MetaCandidateIDs:                       []string{"candidate-a", "candidate-b"},
+		basetypes.MetaCandidateEvidence:                  []basetypes.CandidateEvidence{{CandidateID: "candidate-a", MatchType: "method_name_arity"}},
+		basetypes.MetaCandidateStatus:                    basetypes.CandidateStatusActive,
+		basetypes.MetaCallablePolicyRejectedReasons:      []string{"private_owner_conflict"},
+		basetypes.MetaCallablePolicyIndeterminateReasons: []string{"visibility_context_unknown"},
+		basetypes.MetaCallablePolicyRejectedCount:        2,
+		basetypes.MetaCallablePolicyIndeterminateCount:   1,
+		basetypes.MetaArgTypes:                           []string{"string", ""},
+		"similarity":                                     0.875,
+		"score":                                          1.0, // integral float — must stay float64
+		"count":                                          5,
+		"clone_tokens":                                   128,
+		"synthesized_by":                                 "grpc", // Extra tail
 	}
 	got := roundTrip(t, edge)
 	assertType[int](t, got, "candidate_count", 2)
@@ -104,9 +108,11 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[float64](t, got, "score", 1.0)
 	assertType[int](t, got, "count", 5)
 	assertType[int](t, got, "clone_tokens", 128)
+	assertType[int](t, got, basetypes.MetaCallablePolicyRejectedCount, 2)
+	assertType[int](t, got, basetypes.MetaCallablePolicyIndeterminateCount, 1)
 	assertType[string](t, got, "synthesized_by", "grpc")
 	assertType[string](t, got, basetypes.MetaCandidateStatus, basetypes.CandidateStatusActive)
-	for _, key := range []string{basetypes.MetaCandidateIDs, basetypes.MetaArgTypes} {
+	for _, key := range []string{basetypes.MetaCandidateIDs, basetypes.MetaArgTypes, basetypes.MetaCallablePolicyRejectedReasons, basetypes.MetaCallablePolicyIndeterminateReasons} {
 		if _, ok := got[key].([]string); !ok {
 			t.Errorf("%s: want []string, got %T", key, got[key])
 		}

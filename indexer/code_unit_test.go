@@ -48,6 +48,33 @@ func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
 	require.Equal(t, "workspace::repo::project", node.Meta[basetypes.MetaAccessID])
 }
 
+// TestApplyCodeUnitIdentityResolvesRustModuleBoundaries verifies restricted Rust visibility roots.
+func TestApplyCodeUnitIdentityResolvesRustModuleBoundaries(t *testing.T) {
+	tests := []struct{ name, marker, want string }{
+		{name: "current", marker: basetypes.AccessRootCurrentModule, want: "src/api/service"},
+		{name: "parent", marker: basetypes.AccessRootParentModule, want: "src/api"},
+		{name: "crate path", marker: basetypes.AccessRootCratePrefix + "api", want: "src/api"},
+		{name: "current path", marker: basetypes.AccessRootCurrentPrefix + "shared", want: "src/api/service/shared"},
+		{name: "parent path", marker: basetypes.AccessRootParentPrefix + "shared", want: "src/api/shared"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree, basetypes.MetaAccessRoot: test.marker}}
+			applyCodeUnitIdentity(node)
+			require.Equal(t, test.want, node.Meta[basetypes.MetaAccessRoot])
+			require.Equal(t, "workspace::repo::project", node.Meta[basetypes.MetaAccessID])
+		})
+	}
+}
+
+// TestApplyFriendProjectAccessCanonicalizesConfiguredUnits verifies language-neutral friend grants.
+func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
+	idx := &Indexer{config: IndexConfig{FriendProjects: map[string][]string{"service": {"tests", "tests", ""}}}}
+	node := &basetypes.Node{ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo"}
+	idx.applyFriendProjectAccess(node)
+	require.Equal(t, []string{"workspace::repo::tests"}, node.Meta[basetypes.MetaFriendUnits])
+}
+
 // TestUniqueBindingTargetUnitUsesJavaNamespaceHint verifies class paths resolve to their namespace unit.
 func TestUniqueBindingTargetUnitUsesJavaNamespaceHint(t *testing.T) {
 	node := &basetypes.Node{Name: "List", Language: basetypes.LanguageJava, PkgName: "java.util", ScopeID: "scope", ProjectID: ".", UnitID: "java-util", UnitKind: basetypes.CodeUnitKindNamespace}

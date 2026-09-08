@@ -76,6 +76,8 @@ type IndexConfig struct {
 	EnableSCIP bool
 	// HTTPClientAliases is a list of custom HTTP client function aliases.
 	HTTPClientAliases []string
+	// FriendProjects grants selected projects access to internal declarations in an owning project.
+	FriendProjects map[string][]string
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
 }

@@ -1,0 +1,103 @@
+package callresolution
+
+import "github.com/winezer0/parser/basetypes"
+
+// FactoryCallee describes the resolved callable that produced a receiver value.
+type FactoryCallee struct {
+	Language    string
+	PackagePath string
+	Name        string
+	ArgCount    *basetypes.ArityRange
+}
+
+// FactoryBindingFact describes one receiver assignment and its factory callee.
+type FactoryBindingFact struct {
+	Identity string
+	Line     int
+	Callee   FactoryCallee
+}
+
+// FactorySpec describes a catalog factory return contract.
+type FactorySpec struct {
+	Language    string
+	PackagePath string
+	ReturnType  string
+	ArgCount    *basetypes.ArityRange
+}
+
+// FactoryMethodSpec describes a method supported by a factory return type.
+type FactoryMethodSpec struct {
+	ArgCount *basetypes.ArityRange
+}
+
+// FactoryCatalog exposes the catalog facts required by factory receiver inference.
+type FactoryCatalog interface {
+	LookupFactory(language, packagePath, name string) (FactorySpec, bool)
+	LookupMethod(language, packagePath, receiverType, methodName string) (FactoryMethodSpec, bool)
+}
+
+// FactoryReceiverRequest contains one factory receiver inference query.
+type FactoryReceiverRequest struct {
+	Bindings   []FactoryBindingFact
+	MethodName string
+	CallArity  *basetypes.ArityRange
+	Catalog    FactoryCatalog
+}
+
+// FactoryReceiverResult identifies a catalog-confirmed receiver type.
+type FactoryReceiverResult struct {
+	ReceiverType string
+	PackagePath  string
+}
+
+// InferFactoryReceiver resolves a latest unique assignment through factory and method contracts.
+func InferFactoryReceiver(request FactoryReceiverRequest) FactoryReceiverResult {
+	binding, ok := selectFactoryBinding(request.Bindings)
+	if !ok || request.Catalog == nil || request.MethodName == "" {
+		return FactoryReceiverResult{}
+	}
+	callee := binding.Callee
+	if callee.Language == "" || callee.PackagePath == "" || callee.Name == "" {
+		return FactoryReceiverResult{}
+	}
+	factory, ok := request.Catalog.LookupFactory(callee.Language, callee.PackagePath, callee.Name)
+	if !ok || !arityCompatible(factory.ArgCount, callee.ArgCount) || factory.Language == "" || factory.PackagePath == "" || factory.ReturnType == "" {
+		return FactoryReceiverResult{}
+	}
+	method, ok := request.Catalog.LookupMethod(factory.Language, factory.PackagePath, factory.ReturnType, request.MethodName)
+	if !ok || !arityCompatible(method.ArgCount, request.CallArity) {
+		return FactoryReceiverResult{}
+	}
+	return FactoryReceiverResult{ReceiverType: factory.ReturnType, PackagePath: factory.PackagePath}
+}
+
+// selectFactoryBinding returns the latest assignment when all facts identify one target.
+func selectFactoryBinding(bindings []FactoryBindingFact) (FactoryBindingFact, bool) {
+	groups := make(map[string][]FactoryBindingFact)
+	for _, binding := range bindings {
+		if binding.Identity != "" {
+			groups[binding.Identity] = append(groups[binding.Identity], binding)
+		}
+	}
+	if len(groups) != 1 {
+		return FactoryBindingFact{}, false
+	}
+	var selected FactoryBindingFact
+	latestLine := -1
+	ambiguous := false
+	for _, group := range groups {
+		for _, binding := range group {
+			if binding.Line > latestLine {
+				selected, latestLine, ambiguous = binding, binding.Line, false
+			} else if binding.Line == latestLine {
+				ambiguous = true
+			}
+		}
+	}
+	return selected, selected.Identity != "" && !ambiguous
+}
+
+// arityCompatible treats missing arity as advisory and rejects only disjoint ranges.
+func arityCompatible(expected, actual *basetypes.ArityRange) bool {
+	return expected == nil || actual == nil || expected.Intersects(*actual)
+}

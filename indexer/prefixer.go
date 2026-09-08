@@ -149,12 +149,45 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID stri
 	node.ProjectID = projectID
 	node.ScopeID = scopeID
 	applyCodeUnitIdentity(node)
+	idx.applyFriendProjectAccess(node)
 	removeNodeScopeMeta(&node.Meta)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
 			node.TypeName = receiver
 		}
 	}
+}
+
+// applyFriendProjectAccess stamps canonical project identities from index configuration.
+func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
+	if idx == nil || node == nil || len(idx.config.FriendProjects) == 0 {
+		return
+	}
+	friends := idx.config.FriendProjects[node.ProjectID]
+	if len(friends) == 0 {
+		return
+	}
+	canonical := make([]string, 0, len(friends))
+	seen := make(map[string]struct{}, len(friends))
+	for _, projectID := range friends {
+		projectID = strings.TrimSpace(projectID)
+		if projectID == "" {
+			continue
+		}
+		identity := strings.Join([]string{node.WorkspaceID, node.RepoPrefix, projectID}, "::")
+		if _, ok := seen[identity]; ok {
+			continue
+		}
+		seen[identity] = struct{}{}
+		canonical = append(canonical, identity)
+	}
+	if len(canonical) == 0 {
+		return
+	}
+	if node.Meta == nil {
+		node.Meta = make(map[string]any)
+	}
+	node.Meta[basetypes.MetaFriendUnits] = canonical
 }
 func removeNodeScopeMeta(meta *map[string]any) {
 	if meta == nil || *meta == nil {

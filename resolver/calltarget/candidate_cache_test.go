@@ -3,11 +3,12 @@ package calltarget
 import (
 	"testing"
 
+	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestCallCandidateCacheUsesSymbolAndConstraints(t *testing.T) {
-	ctx := &ResolverContext{callCandidateCache: make(map[string][]*basetypes.Node)}
+	ctx := &ResolverContext{callCandidateCache: make(map[string]candidatepipeline.Evaluation)}
 	zero := basetypes.ExactArity(0)
 	one := basetypes.ExactArity(1)
 	candidates := []*basetypes.Node{

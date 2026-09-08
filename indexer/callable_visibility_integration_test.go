@@ -18,12 +18,16 @@ func TestGoVisibilityAcrossRealIndexedFiles(t *testing.T) {
 		caller := requireTruthNode(t, graph, truthNode{fileSuffix: "service/caller.go", name: "Caller", kind: basetypes.KindFunction})
 		target := requireTruthNode(t, graph, truthNode{fileSuffix: "service/target.go", name: "run", kind: basetypes.KindFunction})
 		requireCallTarget(t, graph_testutil.OutEdges(t, context.Background(), graph, caller.ID), target.ID, true)
+		method := requireTruthNode(t, graph, truthNode{fileSuffix: "service/target.go", name: "hidden", kind: basetypes.KindMethod})
+		requireCallTarget(t, graph_testutil.OutEdges(t, context.Background(), graph, caller.ID), method.ID, true)
 	})
 	t.Run("cross package private stays unresolved", func(t *testing.T) {
 		graph, _, _ := IndexVulnDemoFixture(t, "callable-visibility/go-cross-package", DefaultConfig())
 		caller := requireTruthNode(t, graph, truthNode{fileSuffix: "client/main.go", name: "Caller", kind: basetypes.KindFunction})
 		target := requireTruthNode(t, graph, truthNode{fileSuffix: "service/target.go", name: "run", kind: basetypes.KindFunction})
 		requireCallTarget(t, graph_testutil.OutEdges(t, context.Background(), graph, caller.ID), target.ID, false)
+		method := requireTruthNode(t, graph, truthNode{fileSuffix: "service/target.go", name: "hidden", kind: basetypes.KindMethod})
+		requireCallTarget(t, graph_testutil.OutEdges(t, context.Background(), graph, caller.ID), method.ID, false)
 	})
 }
 

@@ -173,9 +173,9 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	for _, candidate := range candidates {
 		reason := mechanism
 		if receiver != "" && typeName(candidate) == receiver {
-			reason = "receiver_type"
+			reason = basetypes.CandidateMatchReceiverType
 		}
-		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: "dynamic_dispatch", Reason: reason})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: basetypes.CandidateMatchDynamicDispatch, Reason: reason})
 	}
 	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
 	decision.Source = mechanism

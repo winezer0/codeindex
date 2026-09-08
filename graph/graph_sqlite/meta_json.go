@@ -93,7 +93,8 @@ var metaInt64Keys = map[string]bool{
 var metaStringSliceKeys = map[string]bool{
 	basetypes.MetaPathParamNames: true, basetypes.MetaQueryParams: true, basetypes.MetaStatusCodes: true,
 	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true,
-	basetypes.MetaCandidateIDs: true,
+	basetypes.MetaCandidateIDs:                  true,
+	basetypes.MetaCallablePolicyRejectedReasons: true, basetypes.MetaCallablePolicyIndeterminateReasons: true,
 }
 
 // metaMapSliceKeys are keys whose array value must be []map[string]any.

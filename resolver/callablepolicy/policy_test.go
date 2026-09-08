@@ -46,6 +46,7 @@ func TestEvaluateAccessBoundaries(t *testing.T) {
 	}{
 		{name: "same package", call: CallContext{CallerPackage: "pkg"}, boundary: AccessBoundary{Scope: basetypes.AccessScopePackage, Identity: "pkg"}, want: Compatible},
 		{name: "cross module", call: CallContext{CallerModule: "client"}, boundary: AccessBoundary{Scope: basetypes.AccessScopeModule, Identity: "service"}, want: Rejected},
+		{name: "friend project", call: CallContext{CallerProject: "tests"}, boundary: AccessBoundary{Scope: basetypes.AccessScopeProject, Identity: "service", FriendIdentities: []string{"tests"}}, want: Compatible},
 		{name: "same project subtree", call: CallContext{CallerProject: "project", CallerFile: "app/client/main.go"}, boundary: AccessBoundary{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Compatible},
 		{name: "sibling prefix rejected", call: CallContext{CallerProject: "project", CallerFile: "app2/main.go"}, boundary: AccessBoundary{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Rejected},
 		{name: "cross project rejected", call: CallContext{CallerProject: "other", CallerFile: "app/client/main.go"}, boundary: AccessBoundary{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Rejected},
@@ -114,7 +115,8 @@ func TestEvaluateBoundaryAndExportBranches(t *testing.T) {
 		{name: "php protected same namespace non subtype", call: CallContext{Language: basetypes.LanguagePHP, CallerPackage: "pkg", CallerSubtype: OptionalBool{Known: true}}, candidate: CallableFacts{Language: basetypes.LanguagePHP, Visibility: basetypes.VisibilityProtected, Owner: "A", Package: "pkg"}, want: Rejected},
 		{name: "protected non subtype", call: CallContext{CallerSubtype: OptionalBool{Known: true}}, candidate: CallableFacts{Visibility: basetypes.VisibilityProtected, Owner: "A"}, want: Rejected},
 		{name: "unknown visibility", candidate: CallableFacts{Visibility: "friend"}, want: Indeterminate},
-		{name: "cpp member visibility advisory", candidate: CallableFacts{Language: basetypes.LanguageCpp, Visibility: basetypes.VisibilityPrivate, Owner: "Service"}, want: Compatible},
+		{name: "cpp member unknown caller", candidate: CallableFacts{Language: basetypes.LanguageCpp, Visibility: basetypes.VisibilityPrivate, Owner: "Service"}, want: Indeterminate},
+		{name: "cpp member friend", call: CallContext{CallerOwner: "scope::Helper"}, candidate: CallableFacts{Language: basetypes.LanguageCpp, Visibility: basetypes.VisibilityPrivate, Owner: "scope::Service", FriendOwners: []string{"Helper"}}, want: Compatible},
 		{name: "cpp file private conflict", call: CallContext{CallerFile: "b.cpp"}, candidate: CallableFacts{Language: basetypes.LanguageCpp, Visibility: basetypes.VisibilityPrivate, File: "a.cpp"}, want: Rejected},
 		{name: "rust visibility advisory", candidate: CallableFacts{Language: basetypes.LanguageRust, Visibility: basetypes.VisibilityPrivate}, want: Compatible},
 		{name: "c file private same", call: CallContext{CallerFile: "a.c"}, candidate: CallableFacts{Language: basetypes.LanguageC, Visibility: basetypes.VisibilityPrivate, File: "a.c"}, want: Compatible},

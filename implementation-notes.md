@@ -2708,3 +2708,64 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Callable candidate cache identity includes candidate language and file path so file-level visibility facts cannot reuse stale entries.
 - Cross-file visibility fixtures are owned by `vulndemo/others/callable-visibility` and cover Go, C, C++, Java, C#, Kotlin, PHP, Rust, and TypeScript indexing paths.
 - Rust private and C++ member visibility remain advisory until module ancestry, friendship, and access-path facts are represented in the graph; proven crate/file constraints are still enforced.
+
+## 2026-09-08 Resolver candidate responsibility split and restricted-module refinement
+
+- Catalog lookup, arity/type filtering, de-duplication, and catalog-local ranking now belong to `resolver/catalogcandidate`; it depends only on parser catalogs and `resolver/argumentcompat`.
+- Structural candidate ranking now belongs to `resolver/candidaterank`; `calltarget` supplies normalized call facts and remains the orchestration/materialization boundary.
+- Package dependencies remain one-way: `calltarget` -> `catalogcandidate` / `candidaterank`; neither subpackage imports `calltarget` or graph storage.
+- Internal visibility accepts explicit friend-unit identities through the generic access-boundary model. `IndexConfig.FriendProjects` supplies canonical project grants for C# friend assemblies and Kotlin friend modules; absent grants remain strict same-project access.
+- Rust `pub(super)` and `pub(in crate::...)` are extracted as deferred module-root markers and converted by the indexer into project-scoped directory-subtree boundaries. Plain Rust private visibility remains advisory because the current graph does not yet represent enough `mod` ancestry to reject every cross-file candidate safely.
+- C++ anonymous-namespace functions are treated as file-private. Type friend declarations are extracted onto owner nodes; private-member policy accepts the owner and named friend types, rejects proven non-friends, and preserves unknown free-function callers as indeterminate.
+- Candidate-ranking tests use catalog fixtures and maintain over 80% coverage in both new packages. Existing cross-language truth tests remain the accuracy gate; visibility filtering must not reduce their 100% expected pass rate.
+
+## 2026-09-08 Resolver capability extraction continuation
+
+- `resolver/candidatepipeline` is the single ordered callable filtering boundary. Its `Evaluation` returns retained candidates, rejected outcomes with reasons, indeterminate outcomes with reasons, and truncation state; callers no longer need to reconstruct filtering diagnostics.
+- `resolver/importresolve` owns source-position import-binding precedence and conflict detection. Resolver orchestration no longer implements a second binding selector.
+- `resolver/syntheticresolve` owns construction of scoped external candidate nodes. It does not persist nodes or decide edges; `calltarget` remains the graph-mutation composition root.
+- The dependency direction is `calltarget -> candidatepipeline/importresolve/syntheticresolve`; extracted packages never import `calltarget`.
+
+## 2026-09-08 Read-only call-resolution boundary
+
+- `resolver/callresolution` owns read-only call-target decisions; its first complete capability is name resolution with imported-unit, current-unit, and global-name precedence.
+- The package defines a consumer-owned minimal `NameIndex` interface. `ResolverContext` adapts existing indexes without exposing graph mutation or the full resolver snapshot.
+- `callresolution` returns evidence and ambiguity as data. `calltarget` remains the composition root responsible for callable-policy injection, edge mutation, and candidate-evidence persistence.
+- Existing target-kind behavior is preserved: imported-unit and current-unit matches apply structural target filtering, while global-name matches retain the previous advisory behavior.
+- Name-resolution candidate match and reason values are centralized in `basetypes` because they are persisted protocol values rather than package-local implementation strings.
+- Receiver candidate ranking and unique selection now belong to the same read-only boundary. Exact scoped matches outrank Go promoted methods by embedding depth, which outrank language-confirmed inherited methods; equal best-ranked candidates remain unresolved.
+- `ReceiverFacts` is owned by `callresolution`. The `calltarget` adapter supplies scope, method-set, language, and ancestry facts while retaining all graph traversal and mutation responsibilities.
+- Factory-return receiver inference now belongs to `callresolution.InferFactoryReceiver`, including assignment identity, source-order selection, ambiguity rejection, factory return contracts, method existence, and arity compatibility.
+- `calltarget` converts graph assignments into `FactoryBindingFact` DTOs, adapts parser catalogs through `FactoryCatalog`, and applies the selected package path; the decision package does not depend on graph storage or parser catalog implementations.
+- Explicit and implicit receiver type precedence, type-relation reachability selection, and constructor-call classification now belong to `callresolution`; calltarget adapters lazily supply graph facts to preserve prior short-circuit behavior.
+- Imported-call tiering is centralized as exact path, reachable directory, repository, cross-repository workspace, workspace fallback, then unresolved candidate evidence.
+- Re-export recursion, renamed-symbol propagation, cycle prevention, candidate identity de-duplication, and final uniqueness are owned by `callresolution.ResolveReExport`; `calltarget` only translates persisted re-export edges and resolves direct-file facts.
+- Import-alias resolution now delegates code-unit precedence, file fallback, and ambiguity handling to `callresolution.ResolveScopedImport`; callable/type eligibility and canonical file matching are supplied as adapter facts.
+- Obsolete calltarget implementations for imported-path, reachable-directory, repository, and workspace candidate selection were removed after all callers migrated to the centralized imported-candidate decision.
+- Explicit receiver type precedence (`typed_as`, local constructor, then factory return) and implicit receiver selection now belong to `callresolution`; fact adapters remain lazy so lower-priority graph and catalog reads do not run after stronger evidence succeeds.
+- Type-relation target-kind filtering, deterministic ID ordering, reachable-directory preference, and unique global fallback now belong to `callresolution.ResolveTypeRelation`.
+- Constructor-call classification now consumes normalized unresolved-target facts through `ConstructorTarget`; constructor type selection reuses the authoritative type-relation decision instead of maintaining a second candidate algorithm.
+- Relation-target validation, imported-file cross-binding agreement, and value-flow type scope precedence now use the same read-only decision boundary.
+- Persisted match types and resolver reasons introduced or exposed by name, import, receiver, relation, and final-guard paths are centralized in `basetypes`; package-local enums remain local only when they are not serialized.
+- Dynamic-dispatch candidate match values use the same centralized protocol constants; resolver passes no longer persist local string literals for these values.
+- `callresolution` owns a minimal `NameBinding` DTO. `calltarget` converts graph-store import bindings at the boundary, so read-only name decisions no longer import the graph storage package.
+- `resolver/resolutionmetrics` owns resolution outcome, candidate-cost, dynamic-dispatch, cross-repository, and callable-policy reporting. The root resolver facade delegates directly to it; `calltarget` retains compatibility aliases only while orchestration callers migrate.
+- Callable-policy fact normalization now belongs to `resolver/callablepolicy`: declaration visibility, access boundaries, owner/package/module identities, constructor/static/export facts, call context, container-decision precedence, and cache identity are defined beside the policy that consumes them. `calltarget` supplies graph ancestry and applies decisions to edges.
+- External catalog discovery and ranking remain in `catalogcandidate`, synthetic node construction remains in `syntheticresolve`, and `calltarget` retains only candidate materialization and edge-evidence writes; moving those writes out would invert the graph-mutation boundary.
+- Bare-name exposure rules for persisted import bindings now belong to `importresolve`; `calltarget` no longer interprets binding kinds independently.
+- Callable/type target-kind filtering and scoped method-set namespace comparison now belong to `callresolution`. These are read-only candidate decisions; graph indexes remain adapter inputs in `calltarget`.
+- Public resolver-pass tests cover empty-graph behavior, pending-dataflow boundaries, setter behavior, and metric read failures. This raised calltarget coverage from 73.9% to 75.1%; non-empty orchestration branches remain the next coverage target.
+- Non-empty adapter tests now cover unique/ambiguous interface receivers, scoped receiver matching, local value/type lookup, imported callable-kind filtering, constructor-call replacement, receiver candidate evidence, and type-relation retargeting. `calltarget` coverage is now 77.0%.
+- All type-declaration filtering callers use `callresolution.FilterTypeNodes`; the duplicate calltarget selector was removed.
+- Dead private resolver branches superseded by `callresolution` decisions were removed after reference and coverage audits. Public pass, external-candidate, graph-adapter, ambiguity, and failure-path tests raise `calltarget` coverage to 80.3%.
+- The final `calltarget` layout has 15 handwritten production files, each at most 400 lines. Callable-policy application stays beside resolver context and ancestry facts; external function and method materialization stays in their respective graph-mutating candidate flows. No graph mutation was moved into read-only decision packages merely to reduce file count.
+- Go non-exported functions and receiver methods both map to a package access boundary. Receiver ownership must not narrow Go visibility to the declaring type.
+- Callable candidate caches store the complete `candidatepipeline.Evaluation`, including rejected, indeterminate, total, limit, and truncation facts. Filter diagnostics use dedicated `basetypes` metadata keys so rejected candidates never become active candidate IDs.
+- Method-set namespace matching includes workspace identity before repository and package fallback, preventing incomplete scope facts from crossing workspaces.
+- Catalog candidate plans enforce the persistence limit before synthetic graph nodes are materialized. Over-limit plans persist only bounded truncation metadata and create no candidate nodes.
+- Callable-policy diagnostics merge as stable reason unions and summed candidate counts when duplicate call edges converge. Re-evaluation replaces or removes stale diagnostics for the current edge.
+- Policy cache identity includes the owning type's complete declaration fingerprint, including visibility, access boundaries, exports, friend projects, and C++ friend owners.
+- Resolution metrics distinguish affected edges from rejected and indeterminate candidate totals; existing edge-count fields retain their original meaning.
+- `catalogcandidate.Materialize` is the injectable execution boundary for planned external candidates and guarantees zero adapter calls for truncated plans.
+- Real Go fixtures cover package-private methods through parser, indexer, resolver, memory graph, and SQLite persistence paths. Fixture calls use local receiver values so they exercise the supported receiver dataflow contract.
+- Numbered `engine_XX.go` files were renamed by dominant responsibility. The package remains at 15 production files without hiding graph mutation inside read-only decision packages.

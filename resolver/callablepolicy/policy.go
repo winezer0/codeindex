@@ -47,13 +47,13 @@ func evaluateAccessBoundary(call CallContext, boundary AccessBoundary) Decision 
 	case "", basetypes.AccessScopeUnrestricted:
 		return Decision{Compatibility: Compatible}
 	case basetypes.AccessScopeFile:
-		return accessBoundaryMatch(call.CallerFile, boundary.Identity)
+		return accessBoundaryMatch(call.CallerFile, boundary)
 	case basetypes.AccessScopePackage:
-		return accessBoundaryMatch(call.CallerPackage, boundary.Identity)
+		return accessBoundaryMatch(call.CallerPackage, boundary)
 	case basetypes.AccessScopeModule:
-		return accessBoundaryMatch(call.CallerModule, boundary.Identity)
+		return accessBoundaryMatch(call.CallerModule, boundary)
 	case basetypes.AccessScopeProject:
-		return accessBoundaryMatch(call.CallerProject, boundary.Identity)
+		return accessBoundaryMatch(call.CallerProject, boundary)
 	case basetypes.AccessScopeDirectorySubtree:
 		if call.CallerProject == "" || boundary.Identity == "" || call.CallerFile == "" || boundary.Root == "" {
 			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
@@ -68,14 +68,19 @@ func evaluateAccessBoundary(call CallContext, boundary AccessBoundary) Decision 
 }
 
 // accessBoundaryMatch compares an identity-based boundary.
-func accessBoundaryMatch(caller, candidate string) Decision {
-	if caller == "" || candidate == "" {
+func accessBoundaryMatch(caller string, boundary AccessBoundary) Decision {
+	if caller == "" || boundary.Identity == "" {
 		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 	}
-	if caller != candidate {
-		return Decision{Compatibility: Rejected, Reason: ReasonContainerAccessConflict}
+	if caller == boundary.Identity {
+		return Decision{Compatibility: Compatible}
 	}
-	return Decision{Compatibility: Compatible}
+	for _, friend := range boundary.FriendIdentities {
+		if caller == friend {
+			return Decision{Compatibility: Compatible}
+		}
+	}
+	return Decision{Compatibility: Rejected, Reason: ReasonContainerAccessConflict}
 }
 
 // pathWithinRoot checks slash-delimited path ancestry without prefix collisions.
@@ -123,12 +128,12 @@ func evaluateVisibility(call CallContext, candidate CallableFacts) Decision {
 	if normalizedLanguage(candidate.Language, call.Language) == basetypes.LanguagePython {
 		return Decision{Compatibility: Compatible}
 	}
-	if normalizedLanguage(candidate.Language, call.Language) == basetypes.LanguageCpp && candidate.Owner != "" {
-		return Decision{Compatibility: Compatible, Reason: ReasonModuleVisibilityAdvisory}
-	}
 	switch visibility {
 	case basetypes.VisibilityPrivate:
 		language := normalizedLanguage(candidate.Language, call.Language)
+		if language == basetypes.LanguageCpp && candidate.Owner != "" {
+			return cppPrivateAccess(call.CallerOwner, candidate.Owner, candidate.FriendOwners)
+		}
 		if (language == basetypes.LanguageC || language == basetypes.LanguageCpp) && candidate.Owner == "" {
 			return sameBoundary(call.CallerFile, candidate.File, ReasonFileVisibilityConflict)
 		}
@@ -156,6 +161,22 @@ func evaluateVisibility(call CallContext, candidate CallableFacts) Decision {
 	default:
 		return Decision{Compatibility: Indeterminate, Reason: ReasonVisibilityPolicyUnknown}
 	}
+}
+
+// cppPrivateAccess checks owning and explicitly friended C++ types.
+func cppPrivateAccess(caller, owner string, friends []string) Decision {
+	if caller == "" || owner == "" {
+		return Decision{Compatibility: Indeterminate, Reason: ReasonVisibilityContextUnknown}
+	}
+	if caller == owner {
+		return Decision{Compatibility: Compatible}
+	}
+	for _, friend := range friends {
+		if strings.HasSuffix(caller, "::"+friend) || caller == friend {
+			return Decision{Compatibility: Compatible}
+		}
+	}
+	return Decision{Compatibility: Rejected, Reason: ReasonPrivateOwnerConflict}
 }
 
 // evaluateProtected checks owner, subtype, and Java package access.
