@@ -227,7 +227,7 @@ func TestGraphViewExpandsPotentialCandidatesInBothDirections(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, incoming, 1)
 	require.Equal(t, candidateA, incoming[0].To)
-	require.True(t, incoming[0].Meta[QueryCandidateBranchMeta].(bool))
+	require.True(t, incoming[0].Meta[basetypes.MetaQueryCandidateBranch].(bool))
 }
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
 	graph := newQueryGraph()

@@ -70,6 +70,7 @@ func TestGoUnexportedMethodPolicyAcrossBackends(t *testing.T) {
 	for _, store := range stores {
 		t.Run(store.name, func(t *testing.T) {
 			candidate := &basetypes.Node{ID: "candidate-" + store.name, Kind: basetypes.KindMethod, TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+			basetypes.NormalizeDeclarationAccess(candidate)
 			if err := store.add(candidate); err != nil {
 				t.Fatal(err)
 			}

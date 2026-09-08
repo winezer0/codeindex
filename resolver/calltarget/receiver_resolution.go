@@ -76,7 +76,7 @@ func upgradeWeakOrigin(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	if edge.Kind == basetypes.EdgeArgOf && hasStrongCallsiteEvidence(ctx, edge) {
-		setInferredOrigin(edge, "arg_of_callsite")
+		setInferredOrigin(edge, basetypes.ResolverReasonArgOfCallsite)
 		return true
 	}
 	target := ctx.nodeByID[edge.To]
@@ -84,12 +84,12 @@ func upgradeWeakOrigin(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	if isBuiltinNode(target) || isSyntheticNode(target) {
-		setInferredOrigin(edge, "materialized_target")
+		setInferredOrigin(edge, basetypes.ResolverReasonMaterializedTarget)
 		return true
 	}
 	if edge.Kind == basetypes.EdgeCalls && concreteCallHasStructuralEvidence(ctx, edge, target) {
 		edge.Origin = basetypes.OriginASTResolved
-		setResolverReason(edge, "structural_target")
+		setResolverReason(edge, basetypes.ResolverReasonStructuralTarget)
 		return true
 	}
 	return false

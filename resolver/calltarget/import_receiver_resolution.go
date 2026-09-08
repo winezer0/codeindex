@@ -4,20 +4,13 @@ package calltarget
 import (
 	"path"
 	"strings"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/importresolve"
 	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
-
-// SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
-func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
-	return resolutionmetrics.Summarize(edges, duration)
-}
 
 func importBindingRequiresExplicitName(binding graph_store.ImportBinding) bool {
 	return importresolve.RequiresExplicitName(binding)

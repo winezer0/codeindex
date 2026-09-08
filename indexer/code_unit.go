@@ -20,6 +20,7 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 	moduleID := codeUnitModuleID(node)
 	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
 	applyContainerAccessBoundary(node, logicalPath)
+	basetypes.FillDeclarationAccessIdentity(node)
 }
 
 // applyContainerAccessBoundary stamps language-level container restrictions.

@@ -68,7 +68,7 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 			clone := *projection.edge
 			clone.To = projection.id
 			clone.Meta = CloneQueryMeta(projection.edge.Meta)
-			clone.Meta[QueryCandidateBranchMeta] = true
+			clone.Meta[basetypes.MetaQueryCandidateBranch] = true
 			recordQueryWork(ctx, 0, 1, 0)
 			if Evaluate(&clone, filterOptions(policy)).Allowed {
 				edgesByNode[nodeID] = append(edgesByNode[nodeID], &clone)

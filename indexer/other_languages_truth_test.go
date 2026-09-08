@@ -284,8 +284,8 @@ def main():
 			language: basetypes.LanguageRust,
 			files: map[string]string{
 				"invoke.rs": `fn invoke() { let worker: Alpha = todo!(); worker.run(); }`,
-				"alpha.rs":  `struct Alpha; impl Alpha { fn run(&self) {} }`,
-				"beta.rs":   `struct Beta; impl Beta { fn run(&self) {} }`,
+				"alpha.rs":  `pub struct Alpha; impl Alpha { pub fn run(&self) {} }`,
+				"beta.rs":   `pub struct Beta; impl Beta { pub fn run(&self) {} }`,
 			},
 			expected: truthRelation{
 				name: "Rust receiver calls Alpha.run", from: truthNode{fileSuffix: "invoke.rs", name: "invoke", kind: basetypes.KindFunction},

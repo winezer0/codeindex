@@ -10,7 +10,6 @@ import (
 func Evaluate(call CallContext, candidate CallableFacts) Decision {
 	decisions := []Decision{
 		evaluateDispatch(call, candidate),
-		evaluateExport(call, candidate),
 		evaluateAccess(call, candidate),
 		evaluateVisibility(call, candidate),
 	}
@@ -90,24 +89,6 @@ func pathWithinRoot(filePath, root string) bool {
 	return root == "." || filePath == root || strings.HasPrefix(filePath, root+"/")
 }
 
-// evaluateExport checks module export compatibility.
-func evaluateExport(call CallContext, candidate CallableFacts) Decision {
-	language := normalizedLanguage(candidate.Language, call.Language)
-	if language != basetypes.LanguageJavaScript && language != basetypes.LanguageTypeScript {
-		return Decision{Compatibility: Compatible}
-	}
-	if candidate.Owner != "" || !candidate.ExplicitExport.Known || candidate.ExplicitExport.Value {
-		return Decision{Compatibility: Compatible}
-	}
-	if call.CallerFile != "" && candidate.File != "" && call.CallerFile == candidate.File {
-		return Decision{Compatibility: Compatible}
-	}
-	if call.CallerModule != "" && candidate.Module != "" && call.CallerModule != candidate.Module {
-		return Decision{Compatibility: Rejected, Reason: ReasonModuleExportConflict}
-	}
-	return Decision{Compatibility: Indeterminate, Reason: ReasonModuleExportContextUnknown}
-}
-
 // evaluateDispatch checks static and constructor dispatch compatibility.
 func evaluateDispatch(call CallContext, candidate CallableFacts) Decision {
 	if call.StaticDispatch.Known && candidate.Static.Known && call.StaticDispatch.Value != candidate.Static.Value {
@@ -134,20 +115,9 @@ func evaluateVisibility(call CallContext, candidate CallableFacts) Decision {
 		if language == basetypes.LanguageCpp && candidate.Owner != "" {
 			return cppPrivateAccess(call.CallerOwner, candidate.Owner, candidate.FriendOwners)
 		}
-		if (language == basetypes.LanguageC || language == basetypes.LanguageCpp) && candidate.Owner == "" {
-			return sameBoundary(call.CallerFile, candidate.File, ReasonFileVisibilityConflict)
-		}
-		if language == basetypes.LanguageRust {
-			return Decision{Compatibility: Compatible, Reason: ReasonModuleVisibilityAdvisory}
-		}
-		if language == basetypes.LanguageKotlin && candidate.Owner == "" {
-			return sameBoundary(call.CallerFile, candidate.File, ReasonFileVisibilityConflict)
-		}
 		return sameBoundary(call.CallerOwner, candidate.Owner, ReasonPrivateOwnerConflict)
-	case basetypes.VisibilityPackage:
-		return sameBoundary(call.CallerPackage, candidate.Package, ReasonPackageVisibilityConflict)
-	case basetypes.VisibilityInternal:
-		return sameBoundary(call.CallerUnit, candidate.Unit, ReasonInternalVisibilityConflict)
+	case basetypes.VisibilityPackage, basetypes.VisibilityInternal:
+		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 	case basetypes.VisibilityProtected:
 		return evaluateProtected(call, candidate)
 	case basetypes.VisibilityProtectedInternal:

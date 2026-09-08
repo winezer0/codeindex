@@ -10,10 +10,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// QueryCandidateBranchMeta marks a transient candidate edge materialized only
-// for one query; it is never persisted.
-const QueryCandidateBranchMeta = basetypes.MetaQueryCandidateBranch
-
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
 	contextReader graph_store.ContextQueryReader
@@ -100,7 +96,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 				clone := *edge
 				clone.To = id
 				clone.Meta = CloneQueryMeta(edge.Meta)
-				clone.Meta[QueryCandidateBranchMeta] = true
+				clone.Meta[basetypes.MetaQueryCandidateBranch] = true
 				out = append(out, &clone)
 				materialized++
 			}

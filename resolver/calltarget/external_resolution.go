@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/catalogcandidate"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/codeindex/resolver/syntheticresolve"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -280,8 +281,8 @@ func dirMatchesImport(dir, importPath string) bool {
 
 // RunResult contains one resolver invocation outcome without shared mutable metrics.
 type RunResult struct {
-	Resolved int               `json:"resolved"`
-	Metrics  ResolutionMetrics `json:"metrics"`
+	Resolved int                       `json:"resolved"`
+	Metrics  resolutionmetrics.Metrics `json:"metrics"`
 }
 
 // ResolveSpeculativeDispatch preserves the existing resolver entry point while

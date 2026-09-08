@@ -13,14 +13,10 @@ import (
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
-// ResolutionMetrics preserves the calltarget API while metrics belong to resolutionmetrics.
-type ResolutionMetrics = resolutionmetrics.Metrics
 
 // applyCallableCandidateEvaluation persists non-active policy diagnostics and returns retained candidates.
 func applyCallableCandidateEvaluation(edge *basetypes.Edge, evaluation candidatepipeline.Evaluation) []*basetypes.Node {

@@ -13,10 +13,13 @@ func TestSummarize(t *testing.T) {
 	dynamic := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous,
 		ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex,
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "b"}, basetypes.MetaCandidateSource: "crossrepo_workspace",
-			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "a", MatchType: callablepolicy.MatchType, Reason: callablepolicy.ReasonVisibilityContextUnknown}}}}
+			basetypes.MetaCallablePolicyIndeterminateReasons: []string{callablepolicy.ReasonVisibilityContextUnknown},
+			basetypes.MetaCallablePolicyIndeterminateCount:   1}}
 	basetypes.StampDynamicCallFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	rejected := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved,
-		ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{basetypes.MetaResolverReason: callablepolicy.ReasonConstructorConflict}}
+		ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{
+			basetypes.MetaCallablePolicyRejectedReasons: []string{callablepolicy.ReasonConstructorConflict},
+			basetypes.MetaCallablePolicyRejectedCount:   1}}
 	truncated := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionMissing,
 		Meta: map[string]any{basetypes.MetaCandidateStatus: basetypes.CandidateStatusTruncated}}
 	basetypes.StampDynamicCallFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})

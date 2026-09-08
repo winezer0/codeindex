@@ -190,4 +190,3 @@ func cloneMeta(meta map[string]any) map[string]any {
 }
 
 // Ensure basetypes is referenced
-var _ = basetypes.KindContract

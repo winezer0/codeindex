@@ -2,18 +2,15 @@
 package calltarget
 
 import (
-	"context"
 	"path"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
-	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -267,10 +264,6 @@ func (r *Resolver) SetCallFilter(filter *callfilter.Filter) {
 	r.callFilterErr = nil
 }
 
-// MeasureResolutionMetrics summarizes the final persisted call-edge state.
-func MeasureResolutionMetrics(ctx context.Context, graph graph_store.ContextReader, duration time.Duration) (ResolutionMetrics, error) {
-	return resolutionmetrics.Measure(ctx, graph, duration)
-}
 func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -92,7 +93,7 @@ func TestPublicResolverBoundaryMethods(t *testing.T) {
 	if resolver.Graph() == nil {
 		t.Fatal("SetGraph(nil) replaced the active graph")
 	}
-	if _, err := MeasureResolutionMetrics(nil, graph_memory.New(), 0); err == nil {
-		t.Fatal("MeasureResolutionMetrics() accepted a failing reader")
+	if _, err := resolutionmetrics.Measure(nil, graph_memory.New(), 0); err == nil {
+		t.Fatal("resolutionmetrics.Measure() accepted a failing reader")
 	}
 }

@@ -288,4 +288,3 @@ func isJSExt(name string) bool {
 }
 
 // Ensure basetypes is used.
-var _ = basetypes.KindContract

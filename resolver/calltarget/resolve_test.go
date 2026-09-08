@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -70,7 +71,7 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous, ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "long"}}},
 		{Kind: basetypes.EdgeDefines, ResolutionState: basetypes.ResolutionResolved},
 	}
-	metrics := SummarizeResolutionMetrics(edges, time.Second)
+	metrics := resolutionmetrics.Summarize(edges, time.Second)
 	if metrics.Edges != 2 || metrics.Resolved != 1 || metrics.Ambiguous != 1 {
 		t.Fatalf("unexpected outcome metrics: %#v", metrics)
 	}
@@ -100,7 +101,7 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 	conflict := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{
 		basetypes.MetaCandidateStatus: basetypes.CandidateStatusConflict,
 	}}
-	metrics := SummarizeResolutionMetrics([]*basetypes.Edge{dynamic, truncated, crossRepo, conflict}, 0)
+	metrics := resolutionmetrics.Summarize([]*basetypes.Edge{dynamic, truncated, crossRepo, conflict}, 0)
 	if metrics.DynamicEdges != 2 || metrics.DynamicCandidateEdges != 1 || metrics.DynamicTruncatedEdges != 1 ||
 		metrics.CandidateTruncatedEdges != 1 || metrics.CandidateConflictEdges != 1 {
 		t.Fatalf("dynamic metrics = %#v", metrics)

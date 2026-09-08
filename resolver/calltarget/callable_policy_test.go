@@ -7,8 +7,15 @@ import (
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 )
+
+func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
+	for _, node := range nodes {
+		basetypes.NormalizeDeclarationAccess(node)
+	}
+}
 
 func TestFilterCallCandidatesRejectsProvenVisibilityConflict(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, TypeName: "Client", Language: basetypes.LanguageCSharp}
@@ -51,6 +58,7 @@ func TestResolveAllHonorsSameAndCrossPackageVisibility(t *testing.T) {
 			target := makeNode("target", basetypes.KindFunction, "PackageTarget", tt.targetPkg+"/target", tt.targetPkg)
 			target.Language = tt.language
 			target.Meta = map[string]any{basetypes.MetaVisibility: tt.visibility}
+			normalizeCallableAccessTest(target)
 			edge := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: target.Name, Language: tt.language, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
 			if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}); err != nil {
 				t.Fatal(err)
@@ -118,6 +126,11 @@ func TestFilterCallCandidatesPackageBoundaries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: tt.language, UnitID: tt.callerUnit}
 			candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: tt.language, UnitID: tt.candidateUnit, Meta: map[string]any{basetypes.MetaVisibility: tt.visibility}}
+			if tt.language == basetypes.LanguageKotlin || tt.language == basetypes.LanguageCSharp {
+				caller.ProjectID = tt.callerUnit
+				candidate.ProjectID = tt.candidateUnit
+			}
+			normalizeCallableAccessTest(candidate)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 			edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
 			if got := len(filterCallCandidates(ctx, edge, []*basetypes.Node{candidate}, tt.language)); got != tt.want {
@@ -179,9 +192,10 @@ func TestFilterCallCandidatesFileExportAndConstructor(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.caller.ID, tt.caller.Kind, tt.caller.Language = "caller", basetypes.KindFunction, tt.language
 			tt.candidate.ID, tt.candidate.Kind, tt.candidate.Name, tt.candidate.Language = "candidate", basetypes.KindMethod, "run", tt.language
-			if tt.language == basetypes.LanguageTypeScript {
+			if tt.language == basetypes.LanguageTypeScript || tt.language == basetypes.LanguageKotlin {
 				tt.candidate.Kind = basetypes.KindFunction
 			}
+			normalizeCallableAccessTest(tt.candidate)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{tt.caller.ID: tt.caller}, typeParents: make(map[string]map[string]struct{})}
 			edge := &basetypes.Edge{From: tt.caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls, Meta: tt.edgeMeta}
 			if got := len(filterCallCandidates(ctx, edge, []*basetypes.Node{tt.candidate}, tt.language)); got != tt.want {
@@ -207,6 +221,7 @@ func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			node := &basetypes.Node{Language: tt.language, TypeName: tt.owner, FilePath: "service.ext", UnitID: "unit", ProjectID: "project", Meta: map[string]any{basetypes.MetaVisibility: tt.visibility}}
+			normalizeCallableAccessTest(node)
 			facts := callablepolicy.FactsFromNode(node, nil)
 			if tt.scope == "" {
 				if facts.Visibility != tt.visibility || len(facts.AccessBoundaries) != 0 {
@@ -225,6 +240,7 @@ func TestCallablePolicyChecksOwnerTypeVisibility(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, UnitID: "client"}
 	method := &basetypes.Node{ID: "hidden.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "hidden", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic}}
 	owner := &basetypes.Node{ID: "hidden", Kind: basetypes.KindType, Name: "hidden", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+	normalizeCallableAccessTest(owner)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller, method.ID: method, owner.ID: owner}, nodesByName: map[string][]*basetypes.Node{"hidden": {owner}}}
 	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.Run", Kind: basetypes.EdgeCalls}
 	if got := filterCallCandidates(ctx, edge, []*basetypes.Node{method}, basetypes.LanguageGo); len(got) != 0 {
@@ -235,6 +251,7 @@ func TestCallablePolicyChecksOwnerTypeVisibility(t *testing.T) {
 func TestResolvedDecisionCannotBypassIndeterminatePolicy(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageKotlin, FilePath: "client.kt"}
 	candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageKotlin, Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+	normalizeCallableAccessTest(candidate)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller, candidate.ID: candidate}}
 	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
 
@@ -302,12 +319,16 @@ func TestCallablePolicyCacheKeyIncludesOwnerFacts(t *testing.T) {
 }
 
 func TestCallablePolicyMetrics(t *testing.T) {
-	rejected := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{basetypes.MetaResolverReason: callablepolicy.ReasonConstructorConflict}}
-	indeterminate := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{
-		basetypes.MetaCandidateIDs:      []string{"candidate"},
-		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: callablepolicy.MatchType}},
+	rejected := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{
+		basetypes.MetaCallablePolicyRejectedReasons: []string{callablepolicy.ReasonConstructorConflict},
+		basetypes.MetaCallablePolicyRejectedCount:   1,
 	}}
-	metrics := SummarizeResolutionMetrics([]*basetypes.Edge{rejected, indeterminate}, 0)
+	indeterminate := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{
+		basetypes.MetaCandidateIDs:                       []string{"candidate"},
+		basetypes.MetaCallablePolicyIndeterminateReasons: []string{callablepolicy.ReasonVisibilityContextUnknown},
+		basetypes.MetaCallablePolicyIndeterminateCount:   1,
+	}}
+	metrics := resolutionmetrics.Summarize([]*basetypes.Edge{rejected, indeterminate}, 0)
 	if metrics.CallablePolicyRejected != 1 || metrics.CallablePolicyIndeterminate != 1 {
 		t.Fatalf("policy metrics = %#v", metrics)
 	}
@@ -324,6 +345,7 @@ func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
 		ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo",
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal, basetypes.MetaFriendUnits: []string{"workspace::repo::tests"}},
 	}
+	normalizeCallableAccessTest(candidate)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 	if got := callablePolicyDecision(ctx, edge, candidate, basetypes.LanguageCSharp); got.Compatibility != callablepolicy.Compatible {
@@ -348,6 +370,7 @@ func TestGoUnexportedMethodUsesPackageVisibility(t *testing.T) {
 				caller.Kind = basetypes.KindMethod
 			}
 			candidate := &basetypes.Node{ID: "service.run", Kind: basetypes.KindMethod, Name: "run", TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+			normalizeCallableAccessTest(candidate)
 			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 			if got := len(filterCallCandidates(ctx, edge, []*basetypes.Node{candidate}, basetypes.LanguageGo)); got != test.want {

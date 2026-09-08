@@ -215,7 +215,7 @@ func TestResolveArgOfFromMemberBaseRewritesSource(t *testing.T) {
 	}
 }
 
-// TestSmallDecisionAdapters verifies deterministic import, arity, directory, and legacy receiver branches.
+// TestSmallDecisionAdapters verifies deterministic import, arity, and directory branches.
 func TestSmallDecisionAdapters(t *testing.T) {
 	importEdge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaImportedName: "Run"}}
 	if importName(importEdge, "fallback") != "Run" || importName(nil, "fallback") != "fallback" {
@@ -232,12 +232,6 @@ func TestSmallDecisionAdapters(t *testing.T) {
 	ctx := &ResolverContext{dirIndex: map[string][]*basetypes.Node{"src/api": {fileA}, "test/api": {fileB}}}
 	if got := ctx.findFilesByLastDirComp("api"); len(got) != 2 || got[0] != fileA || got[1] != fileB {
 		t.Fatalf("findFilesByLastDirComp() = %#v", got)
-	}
-	caller := &basetypes.Node{ID: "caller"}
-	method := &basetypes.Node{Kind: basetypes.KindMethod, TypeName: "Service"}
-	ctx.nodeByID = map[string]*basetypes.Node{caller.ID: caller}
-	if !uniqueWeakReceiverCandidate(ctx, []*basetypes.Node{method}, "Service", &basetypes.Edge{From: caller.ID}) {
-		t.Fatal("uniqueWeakReceiverCandidate() rejected one legacy method")
 	}
 }
 

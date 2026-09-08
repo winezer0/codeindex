@@ -28,6 +28,7 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 				meta[basetypes.MetaIsExported] = test.exported
 			}
 			node := &basetypes.Node{Language: test.language, TypeName: test.owner, FilePath: `src\service.ext`, UnitID: "unit", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: meta}
+			basetypes.NormalizeDeclarationAccess(node)
 			facts := FactsFromNode(node, nil)
 			if test.scope == "" {
 				if facts.Visibility != test.visibility || len(facts.AccessBoundaries) != 0 {
@@ -45,9 +46,29 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 // TestFactsFromNodeTreatsGoMethodsAsPackagePrivate verifies Go receiver methods use package access.
 func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, TypeName: "service", UnitID: "package", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+	basetypes.NormalizeDeclarationAccess(node)
 	facts := FactsFromNode(node, nil)
 	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage {
 		t.Fatalf("FactsFromNode() = %#v", facts)
+	}
+}
+
+// TestFactsFromNodeComposesGoPackageAndInternalBoundaries verifies independent declaration and container constraints.
+func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageGo, Kind: basetypes.KindFunction, UnitID: "service", ProjectID: "project", FilePath: "app/internal/service/run.go", Meta: map[string]any{
+		basetypes.MetaVisibility:  basetypes.VisibilityPrivate,
+		basetypes.MetaAccessScope: basetypes.AccessScopeDirectorySubtree,
+		basetypes.MetaAccessRoot:  "app",
+		basetypes.MetaAccessID:    "project",
+	}}
+	facts := FactsFromNode(node, nil)
+	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 2 ||
+		facts.AccessBoundaries[0].Scope != basetypes.AccessScopeDirectorySubtree || facts.AccessBoundaries[1].Scope != basetypes.AccessScopePackage {
+		t.Fatalf("FactsFromNode() = %#v", facts)
+	}
+	insideOtherPackage := CallContext{CallerPackage: "client", CallerProject: "project", CallerFile: "app/client/main.go"}
+	if got := Evaluate(insideOtherPackage, facts).Compatibility; got != Rejected {
+		t.Fatalf("cross-package internal access = %v, want rejected", got)
 	}
 }
 

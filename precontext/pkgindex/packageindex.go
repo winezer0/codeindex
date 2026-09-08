@@ -14,7 +14,6 @@ import (
 	"sync"
 
 	"github.com/winezer0/codeindex/pkg/excludes"
-	"github.com/winezer0/parser/basetypes"
 )
 
 // PackageMapping represents a single package-name-to-directory mapping.
@@ -364,4 +363,3 @@ func (idx *PackageIndex) PackageToDirs(pkg string) []string {
 }
 
 // Ensure basetypes is referenced.
-var _ = basetypes.LanguageGo

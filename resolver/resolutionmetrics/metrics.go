@@ -100,54 +100,24 @@ func classifyEvidence(metrics *Metrics, edge *basetypes.Edge) {
 	rejectedReasons := policyReasons(edge.Meta, basetypes.MetaCallablePolicyRejectedReasons)
 	if len(rejectedReasons) > 0 {
 		metrics.CallablePolicyRejected++
-		metrics.CallablePolicyRejectedCandidates += policyCount(edge.Meta, basetypes.MetaCallablePolicyRejectedCount, len(rejectedReasons))
+		metrics.CallablePolicyRejectedCandidates += policyCount(edge.Meta, basetypes.MetaCallablePolicyRejectedCount)
 		for _, reason := range rejectedReasons {
 			metrics.CallablePolicyReasons[reason]++
 		}
-	} else if reason, _ := edge.Meta[basetypes.MetaResolverReason].(string); callablepolicy.IsRejectedReason(reason) {
-		metrics.CallablePolicyRejected++
-		metrics.CallablePolicyRejectedCandidates++
-		metrics.CallablePolicyReasons[reason]++
 	}
 	indeterminateReasons := policyReasons(edge.Meta, basetypes.MetaCallablePolicyIndeterminateReasons)
 	if len(indeterminateReasons) > 0 {
 		metrics.CallablePolicyIndeterminate++
-		metrics.CallablePolicyIndeterminateCandidates += policyCount(edge.Meta, basetypes.MetaCallablePolicyIndeterminateCount, len(indeterminateReasons))
+		metrics.CallablePolicyIndeterminateCandidates += policyCount(edge.Meta, basetypes.MetaCallablePolicyIndeterminateCount)
 		for _, reason := range indeterminateReasons {
 			metrics.CallablePolicyReasons[reason]++
 		}
-		return
-	}
-	evidence, _ := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence)
-	if !hasCandidateMatchType(evidence, callablepolicy.MatchType) {
-		return
-	}
-	metrics.CallablePolicyIndeterminate++
-	metrics.CallablePolicyIndeterminateCandidates += countCandidateMatchType(evidence, callablepolicy.MatchType)
-	for _, item := range evidence {
-		if item.MatchType == callablepolicy.MatchType && item.Reason != "" {
-			metrics.CallablePolicyReasons[item.Reason]++
-		}
 	}
 }
 
-// policyCount returns a persisted candidate count or a conservative fallback.
-func policyCount(meta map[string]any, key string, fallback int) int {
-	if count := callablepolicy.MetadataCount(meta[key]); count > 0 {
-		return count
-	}
-	return fallback
-}
-
-// countCandidateMatchType counts candidate evidence entries with one match type.
-func countCandidateMatchType(evidence []basetypes.CandidateEvidence, matchType string) int {
-	count := 0
-	for _, item := range evidence {
-		if item.MatchType == matchType {
-			count++
-		}
-	}
-	return count
+// policyCount returns the persisted candidate count from the current protocol.
+func policyCount(meta map[string]any, key string) int {
+	return callablepolicy.MetadataCount(meta[key])
 }
 
 // policyReasons returns typed policy reasons from memory or JSON-shaped metadata.
@@ -225,14 +195,4 @@ func candidateMetadataSize(edge *basetypes.Edge) int {
 		return 0
 	}
 	return len(encoded)
-}
-
-// hasCandidateMatchType reports whether evidence contains the requested match type.
-func hasCandidateMatchType(evidence []basetypes.CandidateEvidence, matchType string) bool {
-	for _, item := range evidence {
-		if item.MatchType == matchType {
-			return true
-		}
-	}
-	return false
 }

@@ -121,31 +121,71 @@ func Module(node *basetypes.Node) string {
 // accessFacts maps declaration modifiers to independent boundaries.
 func accessFacts(node *basetypes.Node, visibility string) (string, []AccessBoundary) {
 	boundaries := explicitBoundaries(node)
-	owner := Owner(node)
-	if node != nil && owner == "" && (node.Language == basetypes.LanguageJavaScript || node.Language == basetypes.LanguageTypeScript) {
-		exported := optionalNodeBool(node, basetypes.MetaIsExported)
-		if exported.Known && !exported.Value {
-			boundaries = append(boundaries, AccessBoundary{Scope: basetypes.AccessScopeModule, Identity: Module(node)})
-		}
+	if boundary, ok := declarationBoundary(node, visibility); ok && !containsBoundary(boundaries, boundary) {
+		boundaries = append(boundaries, boundary)
+	}
+	if len(boundaries) > 0 && boundaryCapturesVisibility(node, visibility, boundaries) {
+		visibility = basetypes.VisibilityPublic
+	}
+	return visibility, boundaries
+}
+
+func declarationBoundary(node *basetypes.Node, visibility string) (AccessBoundary, bool) {
+	if node == nil {
+		return AccessBoundary{}, false
 	}
 	switch visibility {
 	case basetypes.VisibilityPackage:
-		boundaries = append(boundaries, AccessBoundary{Scope: basetypes.AccessScopePackage, Identity: Package(node)})
-		visibility = basetypes.VisibilityPublic
+		return AccessBoundary{Scope: basetypes.AccessScopePackage, Identity: Package(node)}, true
 	case basetypes.VisibilityInternal:
-		boundaries = append(boundaries, AccessBoundary{Scope: basetypes.AccessScopeProject, Identity: InternalUnit(node), FriendIdentities: stringSliceMeta(node, basetypes.MetaFriendUnits)})
-		visibility = basetypes.VisibilityPublic
+		return AccessBoundary{Scope: basetypes.AccessScopeProject, Identity: InternalUnit(node), FriendIdentities: stringSliceMeta(node, basetypes.MetaFriendUnits)}, true
 	case basetypes.VisibilityPrivate:
-		if scope := privateScope(node, owner); scope != "" {
-			identity := nodeFile(node)
-			if scope == basetypes.AccessScopePackage {
-				identity = Package(node)
-			}
-			boundaries = append(boundaries, AccessBoundary{Scope: scope, Identity: normalizePath(identity)})
-			visibility = basetypes.VisibilityPublic
+		scope := normalizedPrivateScope(node)
+		if scope == "" {
+			return AccessBoundary{}, false
+		}
+		identity := normalizePath(nodeFile(node))
+		if scope == basetypes.AccessScopePackage {
+			identity = Package(node)
+		}
+		return AccessBoundary{Scope: scope, Identity: identity}, true
+	default:
+		return AccessBoundary{}, false
+	}
+}
+
+func normalizedPrivateScope(node *basetypes.Node) string {
+	if node.Language == basetypes.LanguageGo {
+		return basetypes.AccessScopePackage
+	}
+	if Owner(node) != "" {
+		return ""
+	}
+	switch node.Language {
+	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageKotlin:
+		return basetypes.AccessScopeFile
+	default:
+		return ""
+	}
+}
+
+func containsBoundary(boundaries []AccessBoundary, target AccessBoundary) bool {
+	for _, boundary := range boundaries {
+		if boundary.Scope == target.Scope && boundary.Root == target.Root && boundary.Identity == target.Identity {
+			return true
 		}
 	}
-	return visibility, boundaries
+	return false
+}
+
+func boundaryCapturesVisibility(node *basetypes.Node, visibility string, boundaries []AccessBoundary) bool {
+	if visibility == basetypes.VisibilityPackage || visibility == basetypes.VisibilityInternal {
+		return true
+	}
+	if visibility != basetypes.VisibilityPrivate {
+		return false
+	}
+	return normalizedPrivateScope(node) != "" || (node != nil && node.Language == basetypes.LanguageRust && len(boundaries) > 0)
 }
 
 // explicitBoundaries reads an indexer-provided access boundary.
@@ -156,26 +196,8 @@ func explicitBoundaries(node *basetypes.Node) []AccessBoundary {
 	}
 	root, _ := nodeMeta(node, basetypes.MetaAccessRoot).(string)
 	identity, _ := nodeMeta(node, basetypes.MetaAccessID).(string)
-	return []AccessBoundary{{Scope: scope, Root: normalizePath(root), Identity: identity}}
-}
-
-// privateScope returns a top-level private declaration boundary.
-func privateScope(node *basetypes.Node, owner string) string {
-	if node == nil {
-		return ""
-	}
-	if node.Language == basetypes.LanguageGo {
-		return basetypes.AccessScopePackage
-	}
-	if owner != "" {
-		return ""
-	}
-	switch node.Language {
-	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageKotlin:
-		return basetypes.AccessScopeFile
-	default:
-		return ""
-	}
+	return []AccessBoundary{{Scope: scope, Root: normalizePath(root), Identity: identity,
+		FriendIdentities: stringSliceMeta(node, basetypes.MetaFriendUnits)}}
 }
 
 // constructorFact returns an explicit or safely inferred constructor fact.

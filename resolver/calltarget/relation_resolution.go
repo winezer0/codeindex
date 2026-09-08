@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/catalogcandidate"
 	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/codeindex/resolver/syntheticresolve"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -194,10 +195,17 @@ func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *baset
 		if !matches {
 			continue
 		}
-		// A canonical UNRS call target is only transient evidence. Keep legacy
-		// opaque IDs usable for unscoped resolver unit graphs; scoped graph
-		// writes still reject them at the persistence boundary.
 		if basetypes.IsCanonicalUnresolvedTarget(call.To) {
+			continue
+		}
+		target := ctx.nodeByID[call.To]
+		if target == nil {
+			target, err = graph_store.ReadNodeStrict(ctx.context, r.graph, call.To)
+			if err != nil {
+				return "", err
+			}
+		}
+		if target == nil || target.ResolutionState == basetypes.ResolutionMissing {
 			continue
 		}
 		return call.To, nil
@@ -256,7 +264,7 @@ func (r *Resolver) ResolveAllResult(ctx context.Context) (RunResult, error) {
 	if err != nil {
 		return result, err
 	}
-	result.Metrics, err = MeasureResolutionMetrics(ctx, r.graph, time.Since(started))
+	result.Metrics, err = resolutionmetrics.Measure(ctx, r.graph, time.Since(started))
 	return result, err
 }
 
@@ -301,7 +309,7 @@ func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, nam
 	if len(candidates) == 0 {
 		return
 	}
-	annotateCandidateMeta(edge, candidates, "synthetic_unresolved_candidates")
+	annotateCandidateMeta(edge, candidates, basetypes.CandidateSourceSyntheticUnresolved)
 }
 
 // resolveCompositionTargetNode resolves the new EdgeComposes target schema for all consumers.
@@ -323,24 +331,6 @@ func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *b
 	return methodSetTypeNode(ctx, edge, rawName, ctx.nodeByID[edge.From])
 }
 
-// uniqueWeakReceiverCandidate identifies a legacy unscoped single candidate.
-func uniqueWeakReceiverCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) bool {
-	if ctx == nil || edge == nil || receiverType == "" || qualifiedReceiverPackage(receiverType) != "" {
-		return false
-	}
-	caller := ctx.nodeByID[edge.From]
-	if caller == nil || caller.ScopeID != "" || pkgName(caller) != "" {
-		return false
-	}
-	count := 0
-	for _, candidate := range candidates {
-		if candidate != nil && candidate.Kind == basetypes.KindMethod &&
-			simpleTypeName(candidate.TypeName) == simpleTypeName(receiverType) {
-			count++
-		}
-	}
-	return count == 1
-}
 func receiverRelationScopeAllows(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false

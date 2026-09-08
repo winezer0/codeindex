@@ -61,4 +61,3 @@ func isUnresolvedTarget(to string) bool {
 }
 
 // Ensure basetypes is used.
-var _ = basetypes.EdgeCalls
