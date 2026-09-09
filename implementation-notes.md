@@ -2776,6 +2776,20 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The indexer is the sole authority that resolves file/package/module/project identities and appends independent container constraints such as Go `internal`; friend-project grants are embedded in the resolved project boundary.
 - Callable policy consumes resolved boundaries without rebuilding container constraints from visibility. Missing identities remain indeterminate, while owner/protected/C++ friend semantics continue to use source-language modifiers.
 - The former single-value `access_scope`, `access_root`, `access_id`, and `friend_units` metadata protocol was removed without a compatibility reader; indexes must be rebuilt.
-- Kotlin compilation modules, C# assemblies, and Rust crates have distinct boundary scopes even when their current canonical identity comes from the owning manifest project.
+- Kotlin compilation modules, C# assemblies, and Rust crates have distinct boundary scopes; only a dedicated build identity may complete the first two, while Rust uses the resolved crate code unit.
 - Callable policy directly consumes `basetypes.AccessBoundaryFact`; the duplicate resolver DTO and one-to-one conversion were removed.
-- Duplicate boundaries merge friend identities in stable insertion order. Configured friend projects apply to project, assembly, compilation-module, and crate declaration boundaries.
+- Duplicate boundaries merge grants by `(identity, origin)` and use deterministic ordering. Configured friend projects apply only when the target scope has a supported precise identity.
+- Access boundaries are now first-class `basetypes.Node` fields. Parser output is `parsed`, indexer output is `complete` or `incomplete`, and SQLite stores the typed JSON payload plus state; legacy `Meta` access-boundary decoding is removed.
+- Access grants carry declaration/configuration provenance and are sorted by `(origin, identity)`. Configuration grants never create a boundary and are rejected for file and directory-subtree scopes.
+- Assembly and Kotlin compilation-module identities are not inferred from namespace or project `UnitID`; absent build adapters leave the fact `incomplete`. Rust crate identity is derived from the crate root for both crate and nested module code units.
+- Direct graph writes with an omitted state normalize an empty boundary set to `complete` for already-materialized unrestricted nodes; parser `parsed` facts remain non-persistable until indexer finalization.
+- Unscoped parser-only fixture writes are the sole exception: graph stores materialize `parsed` state to `complete` because they have no production scope and no indexer persistence identity.
+- Language-specific identity and parser-marker handling now belongs to `indexer/language`; Graph Store only validates generic boundary facts. Isolated parser fixtures must invoke this adapter before persistence.
+
+## 2026-09-09 Access-boundary repair pass
+
+- Indexer identity finalization now preserves normalization failures as `incomplete`; a later unconditional `complete` assignment is no longer allowed to hide malformed roots or identities.
+- Resolver access evaluation scans all known facts before returning indeterminate, so a known rejection remains authoritative. Persisted invalid states and malformed subtree roots are rejected conservatively.
+- SQLite schema version is 8. Node contracts require `access_boundaries_json` and `access_boundary_state`; scan and insert both run the shared parser validator. Existing databases are intentionally rebuild-only during development.
+- Rust crate identity recognizes nested `crates/<name>/src` roots instead of collapsing every workspace to the first path segment.
+- The workspace test script uses repository-local fixed Go cache and temp directories to match sandbox reproducibility rules.

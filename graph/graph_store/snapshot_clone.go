@@ -10,6 +10,7 @@ func CloneNode(node *basetypes.Node) *basetypes.Node {
 	copy := *node
 	copy.ArgCount = cloneArity(node.ArgCount)
 	copy.Meta = CloneMeta(node.Meta)
+	copy.AccessBoundaries = basetypes.AccessBoundaries(node)
 	return &copy
 }
 

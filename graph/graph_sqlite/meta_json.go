@@ -9,6 +9,24 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func encodeAccessBoundaries(value []basetypes.AccessBoundaryFact) ([]byte, error) {
+	if len(value) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(value)
+}
+
+func decodeAccessBoundaries(value []byte) ([]basetypes.AccessBoundaryFact, error) {
+	if len(value) == 0 {
+		return nil, nil
+	}
+	var result []basetypes.AccessBoundaryFact
+	if err := json.Unmarshal(value, &result); err != nil {
+		return nil, fmt.Errorf("decode access boundaries: %w", err)
+	}
+	return result, nil
+}
+
 // Node / edge Meta is a map[string]any persisted in the `meta` column.
 // It is stored as JSON so the representation is deterministic, inspectable,
 // and free of a backend-specific binary type registry.

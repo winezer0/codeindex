@@ -4,26 +4,52 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/indexer/language"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // applyCodeUnitIdentity assigns one deterministic language-level unit to a node.
 func applyCodeUnitIdentity(node *basetypes.Node) {
-	if node == nil || node.ScopeID == "" || node.Language == "" {
+	if node == nil {
+		return
+	}
+	if node.ScopeID == "" || node.Language == "" {
+		materializeScopedBoundaryState(node)
 		return
 	}
 	kind, logicalPath := codeUnitCoordinates(node)
 	if logicalPath == "" {
+		materializeScopedBoundaryState(node)
 		return
 	}
 	node.UnitKind = kind
 	moduleID := codeUnitModuleID(node)
 	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
-	resolveAccessBoundaries(node, logicalPath)
+	if err := resolveAccessBoundaries(node, logicalPath); err != nil {
+		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+		return
+	}
+	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
+		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+	}
+}
+
+func materializeScopedBoundaryState(node *basetypes.Node) {
+	if node == nil || node.ScopeID == "" || node.AccessBoundaryState != basetypes.AccessBoundaryStateParsed {
+		return
+	}
+	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	for _, boundary := range basetypes.AccessBoundaries(node) {
+		if boundary.Scope != basetypes.AccessScopeUnrestricted && (boundary.Identity == "" || (boundary.Scope == basetypes.AccessScopeDirectorySubtree && boundary.Root == "")) {
+			node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+			return
+		}
+	}
 }
 
 // resolveAccessBoundaries resolves parser facts and appends language-container constraints.
-func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) {
+func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) error {
 	boundaries := basetypes.AccessBoundaries(node)
 	for index := range boundaries {
 		resolveAccessBoundary(node, logicalPath, &boundaries[index])
@@ -35,6 +61,7 @@ func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) {
 		}
 	}
 	basetypes.SetAccessBoundaries(node, boundaries)
+	return basetypes.NormalizeAccessBoundaries(node)
 }
 
 func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *basetypes.AccessBoundaryFact) {
@@ -43,40 +70,33 @@ func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *b
 		boundary.Identity = cleanNodeFilePath(node)
 	case basetypes.AccessScopePackage, basetypes.AccessScopeModule:
 		boundary.Identity = node.UnitID
-	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
+	case basetypes.AccessScopeProject:
 		boundary.Identity = projectAccessIdentity(node)
+	case basetypes.AccessScopeCrate:
+		boundary.Identity = language.ResolveRustCrateIdentity(node)
+	case basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly:
+		// Build-unit identities are supplied by language/build adapters; a namespace UnitID is not a substitute.
+		boundary.Identity = ""
 	case basetypes.AccessScopeDirectorySubtree:
 		boundary.Identity = projectAccessIdentity(node)
 		if node.Language == basetypes.LanguageRust {
-			boundary.Root = resolveRustAccessRoot(node, logicalPath, boundary.Root)
+			boundary.Root = language.ResolveRustAccessRoot(node, logicalPath, boundary.Root)
 		}
 	}
 }
 
-func resolveRustAccessRoot(node *basetypes.Node, logicalPath, root string) string {
-	current := logicalPath
-	if path.Base(cleanNodeFilePath(node)) == "mod.rs" {
-		current = path.Dir(cleanNodeFilePath(node))
+func projectAccessIdentity(node *basetypes.Node) string {
+	if node == nil || strings.TrimSpace(node.ProjectID) == "" {
+		return ""
 	}
-	switch {
-	case root == basetypes.AccessRootCurrentModule:
-		root = current
-	case root == basetypes.AccessRootParentModule:
-		root = path.Dir(current)
-	case strings.HasPrefix(root, basetypes.AccessRootCratePrefix):
-		crateRelative := strings.TrimPrefix(root, basetypes.AccessRootCratePrefix)
-		first, _, _ := strings.Cut(strings.Trim(logicalPath, "/"), "/")
-		root = path.Join(first, crateRelative)
-	case strings.HasPrefix(root, basetypes.AccessRootCurrentPrefix):
-		root = path.Join(current, strings.TrimPrefix(root, basetypes.AccessRootCurrentPrefix))
-	case strings.HasPrefix(root, basetypes.AccessRootParentPrefix):
-		root = path.Join(path.Dir(current), strings.TrimPrefix(root, basetypes.AccessRootParentPrefix))
-	}
-	return root
+	return buildProjectAccessIdentity(node.WorkspaceID, node.RepoPrefix, node.ProjectID)
 }
 
-func projectAccessIdentity(node *basetypes.Node) string {
-	return strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+func buildProjectAccessIdentity(workspaceID, repoPrefix, projectID string) string {
+	if strings.TrimSpace(projectID) == "" {
+		return ""
+	}
+	return strings.Join([]string{strings.TrimSpace(workspaceID), strings.TrimSpace(repoPrefix), strings.TrimSpace(projectID)}, "::")
 }
 
 // goInternalAccessRoot returns the parent of the nearest enclosing internal segment.
@@ -121,14 +141,14 @@ func (resolver codeUnitResolverFunc) resolve(node *basetypes.Node) (string, stri
 }
 
 // codeUnitResolverFor selects the language-family code-unit policy.
-func codeUnitResolverFor(language string) codeUnitResolver {
-	switch strings.ToLower(language) {
+func codeUnitResolverFor(languageName string) codeUnitResolver {
+	switch strings.ToLower(languageName) {
 	case basetypes.LanguageGo:
 		return codeUnitResolverFunc(resolveGoCodeUnit)
 	case basetypes.LanguageJava, basetypes.LanguageKotlin, basetypes.LanguageCSharp, basetypes.LanguagePHP:
 		return codeUnitResolverFunc(resolveNamespaceCodeUnit)
 	case basetypes.LanguageRust:
-		return codeUnitResolverFunc(resolveRustCodeUnit)
+		return codeUnitResolverFunc(language.ResolveRustCodeUnit)
 	case basetypes.LanguageC, basetypes.LanguageCpp:
 		return codeUnitResolverFunc(resolveCCodeUnit)
 	case basetypes.LanguagePython, basetypes.LanguageJavaScript, basetypes.LanguageTypeScript:
@@ -151,19 +171,6 @@ func resolveNamespaceCodeUnit(node *basetypes.Node) (string, string) {
 		return basetypes.CodeUnitKindNamespace, strings.ReplaceAll(pkgName, ".", "/")
 	}
 	return basetypes.CodeUnitKindNamespace, path.Dir(filePath)
-}
-
-// resolveRustCodeUnit maps crate roots and nested Rust modules.
-func resolveRustCodeUnit(node *basetypes.Node) (string, string) {
-	filePath := cleanNodeFilePath(node)
-	base := path.Base(filePath)
-	if base == "lib.rs" || base == "main.rs" {
-		return basetypes.CodeUnitKindCrate, path.Dir(filePath)
-	}
-	if base == "mod.rs" {
-		return basetypes.CodeUnitKindModule, path.Dir(filePath)
-	}
-	return basetypes.CodeUnitKindModule, sourceModulePath(filePath)
 }
 
 // resolveCCodeUnit distinguishes headers from translation units.

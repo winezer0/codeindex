@@ -28,6 +28,7 @@ func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 			}
 		}
 		basetypes.SetAccessBoundaries(node, boundaries)
+		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	}
 }
 
@@ -221,7 +222,8 @@ func TestFilterCallCandidatesFileExportAndConstructor(t *testing.T) {
 
 func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 	tests := []struct {
-		name, language, visibility, owner, scope string
+		name, language, visibility, owner string
+		scope                             basetypes.AccessBoundaryScope
 	}{
 		{name: "go package private", language: basetypes.LanguageGo, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopePackage},
 		{name: "c file private", language: basetypes.LanguageC, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
@@ -360,7 +362,7 @@ func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
 	}
 	normalizeCallableAccessTest(candidate)
 	boundaries := basetypes.AccessBoundaries(candidate)
-	boundaries[0].FriendIdentities = []string{"workspace::repo::tests"}
+	boundaries[0].Grants = []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}
 	basetypes.SetAccessBoundaries(candidate, boundaries)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}

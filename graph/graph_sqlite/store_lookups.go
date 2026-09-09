@@ -5,7 +5,7 @@ import "strings"
 // lookupNodeCols is the canonical node column list (and scan order) for
 // every node-shaped SELECT in the package. It must stay in sync with
 // scanNode. The promoted columns (signature/visibility/doc) precede meta.
-const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, arg_count, signature, visibility, doc, meta`
+const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, arg_count, signature, visibility, doc, meta, access_boundaries_json, access_boundary_state`
 const lookupEdgeCols = `from_id, to_id, kind, target_module_class, resolution_state, target_relation, resolution_evidence, boundary_kind, file_path, line, source_col, origin, cross_repo, vias, alias, arg_count, meta`
 
 // dedupeNonEmpty drops empties and duplicates, preserving first-seen order.

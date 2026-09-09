@@ -221,8 +221,18 @@ func detectGitRemote(ctx context.Context, absRoot string) (string, error) {
 		return "", nil
 	}
 	relative, err := filepath.Rel(gitRoot, resolvedRoot)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if err != nil {
 		return "", nil
+	}
+	if relative != "." && relative != "" {
+		// A package subdirectory inside a repository may still use its tracked
+		// repository remote, but arbitrary temp/untracked directories must fall
+		// back to their own basename.
+		trackedCmd := exec.CommandContext(ctx, "git", "-C", absRoot, "ls-files", "--", ".")
+		trackedOut, trackedErr := trackedCmd.Output()
+		if trackedErr != nil || strings.TrimSpace(string(trackedOut)) == "" {
+			return "", nil
+		}
 	}
 	cmd := exec.CommandContext(ctx, "git", "-C", absRoot, "remote", "get-url", "origin")
 	out, err := cmd.Output()

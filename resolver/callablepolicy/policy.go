@@ -27,6 +27,10 @@ func Evaluate(call CallContext, candidate CallableFacts) Decision {
 
 // evaluateAccess requires every declaration and container boundary to match.
 func evaluateAccess(call CallContext, candidate CallableFacts) Decision {
+	stateUnknown := candidate.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || candidate.AccessBoundaryState == basetypes.AccessBoundaryStateParsed || candidate.AccessBoundaryState == basetypes.AccessBoundaryStateIncomplete
+	if candidate.AccessBoundaryState != "" && candidate.AccessBoundaryState != basetypes.AccessBoundaryStateComplete && !stateUnknown {
+		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
+	}
 	result := Decision{Compatibility: Compatible}
 	for _, boundary := range candidate.AccessBoundaries {
 		decision := evaluateAccessBoundary(call, boundary)
@@ -36,6 +40,9 @@ func evaluateAccess(call CallContext, candidate CallableFacts) Decision {
 		if decision.Compatibility == Indeterminate {
 			result = decision
 		}
+	}
+	if stateUnknown && result.Compatibility == Compatible {
+		return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 	}
 	return result
 }
@@ -53,13 +60,24 @@ func evaluateAccessBoundary(call CallContext, boundary basetypes.AccessBoundaryF
 		return accessBoundaryMatch(call.CallerPackage, boundary)
 	case basetypes.AccessScopeModule:
 		return accessBoundaryMatch(call.CallerModule, boundary)
-	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
+	case basetypes.AccessScopeProject:
 		return accessBoundaryMatch(call.CallerProject, boundary)
+	case basetypes.AccessScopeCompilationModule:
+		return accessBoundaryMatch(call.CallerCompilationModule, boundary)
+	case basetypes.AccessScopeAssembly:
+		return accessBoundaryMatch(call.CallerAssembly, boundary)
+	case basetypes.AccessScopeCrate:
+		return accessBoundaryMatch(call.CallerCrate, boundary)
 	case basetypes.AccessScopeDirectorySubtree:
 		if call.CallerProject == "" || boundary.Identity == "" || call.CallerFile == "" || boundary.Root == "" {
 			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 		}
-		if call.CallerProject != boundary.Identity || !pathWithinRoot(call.CallerFile, boundary.Root) {
+		root, err := basetypes.NormalizeAccessBoundaryRoot(boundary.Root)
+		file, fileErr := basetypes.NormalizeAccessBoundaryRoot(call.CallerFile)
+		if err != nil || fileErr != nil || strings.HasPrefix(root, "@") {
+			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
+		}
+		if call.CallerProject != boundary.Identity || !pathWithinRoot(file, root) {
 			return Decision{Compatibility: Rejected, Reason: ReasonContainerAccessConflict}
 		}
 		return Decision{Compatibility: Compatible}
@@ -76,8 +94,8 @@ func accessBoundaryMatch(caller string, boundary basetypes.AccessBoundaryFact) D
 	if caller == boundary.Identity {
 		return Decision{Compatibility: Compatible}
 	}
-	for _, friend := range boundary.FriendIdentities {
-		if caller == friend {
+	for _, grant := range boundary.Grants {
+		if caller == grant.Identity {
 			return Decision{Compatibility: Compatible}
 		}
 	}
@@ -86,9 +104,10 @@ func accessBoundaryMatch(caller string, boundary basetypes.AccessBoundaryFact) D
 
 // pathWithinRoot checks slash-delimited path ancestry without prefix collisions.
 func pathWithinRoot(filePath, root string) bool {
-	filePath = strings.Trim(strings.ReplaceAll(filePath, "\\", "/"), "/")
-	root = strings.Trim(strings.ReplaceAll(root, "\\", "/"), "/")
-	return root == "." || filePath == root || strings.HasPrefix(filePath, root+"/")
+	if root == "." {
+		return true
+	}
+	return filePath == root || strings.HasPrefix(filePath, root+"/")
 }
 
 // evaluateDispatch checks static and constructor dispatch compatibility.
@@ -124,11 +143,11 @@ func evaluateVisibility(call CallContext, candidate CallableFacts) Decision {
 		return evaluateProtected(call, candidate)
 	case basetypes.VisibilityProtectedInternal:
 		protected := evaluateProtected(call, candidate)
-		internal := sameBoundary(call.CallerUnit, candidate.Unit, ReasonInternalVisibilityConflict)
+		internal := sameBoundary(firstNonEmpty(call.CallerAssembly, call.CallerUnit), firstNonEmpty(candidate.Assembly, candidate.Unit), ReasonInternalVisibilityConflict)
 		return combineAlternative(protected, internal)
 	case basetypes.VisibilityPrivateProtected:
 		protected := evaluateProtected(call, candidate)
-		internal := sameBoundary(call.CallerUnit, candidate.Unit, ReasonInternalVisibilityConflict)
+		internal := sameBoundary(firstNonEmpty(call.CallerAssembly, call.CallerUnit), firstNonEmpty(candidate.Assembly, candidate.Unit), ReasonInternalVisibilityConflict)
 		return combineRequired(protected, internal)
 	default:
 		return Decision{Compatibility: Indeterminate, Reason: ReasonVisibilityPolicyUnknown}
@@ -203,6 +222,15 @@ func sameBoundary(caller, candidate, conflictReason string) Decision {
 		return Decision{Compatibility: Rejected, Reason: conflictReason}
 	}
 	return Decision{Compatibility: Compatible}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
 
 // normalizedLanguage prefers declaration language over caller language.

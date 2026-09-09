@@ -23,32 +23,38 @@ type OptionalBool struct {
 
 // CallableFacts contains normalized declaration facts used during filtering.
 type CallableFacts struct {
-	Language         string
-	Visibility       string
-	Owner            string
-	Package          string
-	Unit             string
-	Module           string
-	File             string
-	Static           OptionalBool
-	Constructor      OptionalBool
-	ExplicitExport   OptionalBool
-	FriendOwners     []string
-	AccessBoundaries []basetypes.AccessBoundaryFact
+	Language            string
+	Visibility          string
+	Owner               string
+	Package             string
+	Unit                string
+	Module              string
+	Assembly            string
+	CompilationModule   string
+	File                string
+	Static              OptionalBool
+	Constructor         OptionalBool
+	ExplicitExport      OptionalBool
+	FriendOwners        []string
+	AccessBoundaries    []basetypes.AccessBoundaryFact
+	AccessBoundaryState basetypes.AccessBoundaryState
 }
 
 // CallContext contains normalized call-site facts used during filtering.
 type CallContext struct {
-	Language       string
-	CallerOwner    string
-	CallerPackage  string
-	CallerUnit     string
-	CallerModule   string
-	CallerFile     string
-	CallerProject  string
-	StaticDispatch OptionalBool
-	Constructor    OptionalBool
-	CallerSubtype  OptionalBool
+	Language                string
+	CallerOwner             string
+	CallerPackage           string
+	CallerUnit              string
+	CallerModule            string
+	CallerFile              string
+	CallerProject           string
+	CallerCompilationModule string
+	CallerAssembly          string
+	CallerCrate             string
+	StaticDispatch          OptionalBool
+	Constructor             OptionalBool
+	CallerSubtype           OptionalBool
 }
 
 // Decision describes one policy evaluation.

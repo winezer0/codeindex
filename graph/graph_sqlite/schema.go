@@ -74,7 +74,9 @@ CREATE TABLE IF NOT EXISTS nodes (
     signature     TEXT,
     visibility    TEXT,
     doc           TEXT,
-    meta          BLOB
+    meta          BLOB,
+    access_boundaries_json BLOB,
+    access_boundary_state TEXT NOT NULL DEFAULT 'unknown'
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);

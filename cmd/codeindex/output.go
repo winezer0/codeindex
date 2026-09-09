@@ -44,23 +44,25 @@ type indexSummary struct {
 
 // nodeOutput represents the node JSON output structure.
 type nodeOutput struct {
-	ID          string         `json:"id"`
-	Kind        string         `json:"kind"`
-	Name        string         `json:"name"`
-	QualName    string         `json:"qual_name,omitempty"`
-	FilePath    string         `json:"file_path"`
-	StartLine   int            `json:"start_line"`
-	StartCol    int            `json:"start_col,omitempty"`
-	EndLine     int            `json:"end_line,omitempty"`
-	EndCol      int            `json:"end_col,omitempty"`
-	Language    string         `json:"language"`
-	PkgName     string         `json:"pkg_name,omitempty"`
-	TypeName    string         `json:"type_name,omitempty"`
-	RepoPrefix  string         `json:"repo_prefix,omitempty"`
-	WorkspaceID string         `json:"workspace_id,omitempty"`
-	ProjectID   string         `json:"project_id,omitempty"`
-	ScopeID     string         `json:"scope_id,omitempty"`
-	Meta        map[string]any `json:"meta,omitempty"`
+	ID                  string                         `json:"id"`
+	Kind                string                         `json:"kind"`
+	Name                string                         `json:"name"`
+	QualName            string                         `json:"qual_name,omitempty"`
+	FilePath            string                         `json:"file_path"`
+	StartLine           int                            `json:"start_line"`
+	StartCol            int                            `json:"start_col,omitempty"`
+	EndLine             int                            `json:"end_line,omitempty"`
+	EndCol              int                            `json:"end_col,omitempty"`
+	Language            string                         `json:"language"`
+	PkgName             string                         `json:"pkg_name,omitempty"`
+	TypeName            string                         `json:"type_name,omitempty"`
+	RepoPrefix          string                         `json:"repo_prefix,omitempty"`
+	WorkspaceID         string                         `json:"workspace_id,omitempty"`
+	ProjectID           string                         `json:"project_id,omitempty"`
+	ScopeID             string                         `json:"scope_id,omitempty"`
+	AccessBoundaries    []basetypes.AccessBoundaryFact `json:"access_boundaries,omitempty"`
+	AccessBoundaryState basetypes.AccessBoundaryState  `json:"access_boundary_state,omitempty"`
+	Meta                map[string]any                 `json:"meta,omitempty"`
 }
 
 // edgeOutput represents the edge JSON output structure.
@@ -123,23 +125,25 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			continue
 		}
 		out.Nodes = append(out.Nodes, nodeOutput{
-			ID:          n.ID,
-			Kind:        string(n.Kind),
-			Name:        n.Name,
-			QualName:    n.QualName,
-			FilePath:    n.FilePath,
-			StartLine:   n.StartLine,
-			StartCol:    n.StartCol,
-			EndLine:     n.EndLine,
-			EndCol:      n.EndCol,
-			Language:    n.Language,
-			PkgName:     n.PkgName,
-			TypeName:    n.TypeName,
-			RepoPrefix:  n.RepoPrefix,
-			WorkspaceID: n.WorkspaceID,
-			ProjectID:   n.ProjectID,
-			ScopeID:     n.ScopeID,
-			Meta:        n.Meta,
+			ID:                  n.ID,
+			Kind:                string(n.Kind),
+			Name:                n.Name,
+			QualName:            n.QualName,
+			FilePath:            n.FilePath,
+			StartLine:           n.StartLine,
+			StartCol:            n.StartCol,
+			EndLine:             n.EndLine,
+			EndCol:              n.EndCol,
+			Language:            n.Language,
+			PkgName:             n.PkgName,
+			TypeName:            n.TypeName,
+			RepoPrefix:          n.RepoPrefix,
+			WorkspaceID:         n.WorkspaceID,
+			ProjectID:           n.ProjectID,
+			ScopeID:             n.ScopeID,
+			AccessBoundaries:    basetypes.AccessBoundaries(n),
+			AccessBoundaryState: n.AccessBoundaryState,
+			Meta:                n.Meta,
 		})
 	}
 	// Reuse the audited snapshot so invariants and JSON output describe the same graph.

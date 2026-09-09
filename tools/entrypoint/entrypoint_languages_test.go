@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	indexerlanguage "github.com/winezer0/codeindex/indexer/language"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 	clanguage "github.com/winezer0/parser/languages/c_lang"
@@ -114,6 +115,7 @@ func TestResolverFindsEntrypointsFromAllLocalExtractors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s extraction: %v", tc.name, err)
 		}
+		indexerlanguage.MaterializeParserBoundaryMarkers(result.Nodes)
 		if err := store.AddBatchContext(context.Background(), result.Nodes, result.Edges); err != nil {
 			t.Fatalf("%s persist: %v", tc.name, err)
 		}

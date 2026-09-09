@@ -26,6 +26,7 @@ func Use(w Wrapper) {
 	require.NoError(t, err)
 	result.NormalizeEdges()
 	result.DeduplicateEdges()
+	markIndexedTestNodes(result.Nodes)
 	var composeCount int
 	for _, edge := range result.Edges {
 		if edge != nil && edge.Kind == basetypes.EdgeComposes && edge.Meta[basetypes.MetaPromotesMethods] == true {
@@ -81,6 +82,8 @@ func Use(w Wrapper) {
 	clientResult.DeduplicateEdges()
 	appResult.NormalizeEdges()
 	appResult.DeduplicateEdges()
+	markIndexedTestNodes(clientResult.Nodes)
+	markIndexedTestNodes(appResult.Nodes)
 	store, err := graph_sqlite.Open(":memory:")
 	require.NoError(t, err)
 	defer store.Close()
@@ -93,6 +96,18 @@ func Use(w Wrapper) {
 	require.NotEmpty(t, wrapperID)
 	require.NotEmpty(t, clientID)
 	require.NotContains(t, resolverContext.methodSetParents[wrapperID], methodSetRelation{targetID: clientID})
+}
+
+func markIndexedTestNodes(nodes []*basetypes.Node) {
+	for _, node := range nodes {
+		if node != nil {
+			if len(basetypes.AccessBoundaries(node)) == 0 {
+				node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+			} else if node.AccessBoundaryState == "" {
+				node.AccessBoundaryState = basetypes.AccessBoundaryStateParsed
+			}
+		}
+	}
 }
 func findFunctionID(nodes []*basetypes.Node, name string) string {
 	for _, node := range nodes {

@@ -174,7 +174,7 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 		if projectID == "" {
 			continue
 		}
-		identity := strings.Join([]string{node.WorkspaceID, node.RepoPrefix, projectID}, "::")
+		identity := buildProjectAccessIdentity(node.WorkspaceID, node.RepoPrefix, projectID)
 		if _, ok := seen[identity]; ok {
 			continue
 		}
@@ -186,30 +186,28 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 	}
 	boundaries := basetypes.AccessBoundaries(node)
 	for index := range boundaries {
-		if supportsFriendIdentities(boundaries[index]) {
-			boundaries[index].FriendIdentities = appendUniqueIdentities(boundaries[index].FriendIdentities, canonical)
+		if supportsAccessGrants(boundaries[index]) {
+			for _, identity := range canonical {
+				boundaries[index].Grants = appendUniqueGrant(boundaries[index].Grants, basetypes.AccessGrant{Identity: identity, Origin: basetypes.AccessGrantOriginConfiguration})
+			}
 		}
 	}
 	basetypes.SetAccessBoundaries(node, boundaries)
+	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
+		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+	}
 }
 
-func appendUniqueIdentities(current, incoming []string) []string {
-	result := append([]string(nil), current...)
-	seen := make(map[string]struct{}, len(result)+len(incoming))
-	for _, identity := range result {
-		seen[identity] = struct{}{}
-	}
-	for _, identity := range incoming {
-		if _, exists := seen[identity]; exists {
-			continue
+func appendUniqueGrant(current []basetypes.AccessGrant, incoming basetypes.AccessGrant) []basetypes.AccessGrant {
+	for _, grant := range current {
+		if grant.Identity == incoming.Identity && grant.Origin == incoming.Origin {
+			return current
 		}
-		seen[identity] = struct{}{}
-		result = append(result, identity)
 	}
-	return result
+	return append(current, incoming)
 }
 
-func supportsFriendIdentities(boundary basetypes.AccessBoundaryFact) bool {
+func supportsAccessGrants(boundary basetypes.AccessBoundaryFact) bool {
 	if boundary.Origin != basetypes.AccessBoundaryOriginDeclaration {
 		return false
 	}

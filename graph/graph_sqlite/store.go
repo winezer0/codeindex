@@ -241,7 +241,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, contract := range map[string][]string{
-		"nodes":                  {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
+		"nodes":                  {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "access_boundaries_json", "access_boundary_state"},
 		"edges":                  {"from_id", "to_id", "kind", "file_path"},
 		"code_scopes":            {"scope_id", "workspace_id", "repo_prefix", "project_id"},
 		"codeindex_meta":         {"id", "schema_version", "identity_version", "search_index_version"},
@@ -424,7 +424,7 @@ func (s *Store) prepare() error {
 	}
 	const nodeCols = lookupNodeCols
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -509,13 +509,15 @@ func scanNode(scanner interface {
 		metaBlob      []byte
 		sig, vis, doc sql.NullString
 		argCount      sql.NullString
+		boundaryBlob  []byte
+		boundaryState sql.NullString
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
 		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.BoundaryKind,
 		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
-		&sig, &vis, &doc, &metaBlob,
+		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
 	)
 	if err != nil {
 		return nil, err
@@ -533,6 +535,32 @@ func scanNode(scanner interface {
 			return nil, derr
 		}
 		n.Meta = m
+	}
+	if len(boundaryBlob) > 0 {
+		boundaries, derr := decodeAccessBoundaries(boundaryBlob)
+		if derr != nil {
+			return nil, derr
+		}
+		n.AccessBoundaries = boundaries
+	} else {
+		n.AccessBoundaries = []basetypes.AccessBoundaryFact{}
+	}
+	if boundaryState.Valid {
+		n.AccessBoundaryState = basetypes.AccessBoundaryState(boundaryState.String)
+	} else {
+		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+	}
+	if n.AccessBoundaryState == "" {
+		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+	}
+	if n.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || n.AccessBoundaryState == basetypes.AccessBoundaryStateParsed {
+		return nil, fmt.Errorf("sqlite node access boundaries: state %q is not persistable", n.AccessBoundaryState)
+	}
+	if err := basetypes.NormalizeAccessBoundaries(&n); err != nil {
+		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
+	}
+	if err := basetypes.ValidateIndexedAccessBoundaries(&n); err != nil {
+		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
 	}
 	// Restore the promoted columns into Meta. They are authoritative for
 	// rows written after the promotion; a NULL column
@@ -621,6 +649,17 @@ func (s *Store) addNodeContext(ctx context.Context, n *basetypes.Node) error {
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
 	basetypes.NormalizeNodeLocation(n)
+	if n.AccessBoundaryState == "" {
+		// Direct graph callers construct already-indexed nodes; an empty boundary set is unrestricted.
+		n.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	}
+	graph_store.MaterializeUnscopedParserNode(n)
+	if err := basetypes.NormalizeAccessBoundaries(n); err != nil {
+		return err
+	}
+	if err := basetypes.ValidateIndexedAccessBoundaries(n); err != nil {
+		return err
+	}
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
 	metaBlob, err := encodeMeta(blobMeta)
 	if err != nil {
@@ -630,12 +669,16 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	if n.ArgCount != nil {
 		argCount = n.ArgCount.String()
 	}
+	boundaryBlob, err := encodeAccessBoundaries(n.AccessBoundaries)
+	if err != nil {
+		return err
+	}
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
 		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.BoundaryKind,
 		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
-		sig, vis, doc, metaBlob,
+		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessBoundaryState),
 	)
 	return err
 }

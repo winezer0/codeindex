@@ -46,7 +46,7 @@ func TestEvaluateAccessBoundaries(t *testing.T) {
 	}{
 		{name: "same package", call: CallContext{CallerPackage: "pkg"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopePackage, Identity: "pkg"}, want: Compatible},
 		{name: "cross module", call: CallContext{CallerModule: "client"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeModule, Identity: "service"}, want: Rejected},
-		{name: "friend project", call: CallContext{CallerProject: "tests"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "service", FriendIdentities: []string{"tests"}}, want: Compatible},
+		{name: "friend project", call: CallContext{CallerProject: "tests"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "service", Grants: []basetypes.AccessGrant{{Identity: "tests", Origin: basetypes.AccessGrantOriginDeclaration}}}, want: Compatible},
 		{name: "same project subtree", call: CallContext{CallerProject: "project", CallerFile: "app/client/main.go"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Compatible},
 		{name: "sibling prefix rejected", call: CallContext{CallerProject: "project", CallerFile: "app2/main.go"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Rejected},
 		{name: "cross project rejected", call: CallContext{CallerProject: "other", CallerFile: "app/client/main.go"}, boundary: basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Identity: "project", Root: "app"}, want: Rejected},

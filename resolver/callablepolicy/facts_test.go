@@ -23,13 +23,15 @@ func normalizeAccessTestNode(node *basetypes.Node) {
 		}
 	}
 	basetypes.SetAccessBoundaries(node, boundaries)
+	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 }
 
 // TestFactsFromNodeNormalizesLanguageBoundaries verifies declaration fact adaptation.
 func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 	tests := []struct {
-		name, language, visibility, owner, scope string
-		exported                                 any
+		name, language, visibility, owner string
+		scope                             basetypes.AccessBoundaryScope
+		exported                          any
 	}{
 		{name: "go package private", language: basetypes.LanguageGo, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopePackage},
 		{name: "c file private", language: basetypes.LanguageC, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},

@@ -9,13 +9,24 @@ import (
 
 // FactsFromNode converts indexed declaration facts into the policy model.
 func FactsFromNode(node, owner *basetypes.Node) CallableFacts {
+	if node == nil {
+		return CallableFacts{AccessBoundaryState: basetypes.AccessBoundaryStateUnknown}
+	}
 	visibility, _ := nodeMeta(node, basetypes.MetaVisibility).(string)
 	visibility, boundaries := accessFacts(node, visibility)
+	state := node.AccessBoundaryState
+	if state == "" {
+		// In-memory fixtures predate persisted state and represent materialized facts.
+		state = basetypes.AccessBoundaryStateComplete
+	}
+	if state != basetypes.AccessBoundaryStateComplete && state != basetypes.AccessBoundaryStateIncomplete && state != basetypes.AccessBoundaryStateParsed && state != basetypes.AccessBoundaryStateUnknown {
+		state = basetypes.AccessBoundaryStateUnknown
+	}
 	facts := CallableFacts{
 		Language: nodeLanguage(node), Visibility: visibility, Owner: Owner(node), Package: Package(node),
-		Unit: InternalUnit(node), Module: Module(node), File: normalizePath(nodeFile(node)),
+		Unit: InternalUnit(node), Module: Module(node), Assembly: assemblyIdentity(node), CompilationModule: compilationModuleIdentity(node), File: normalizePath(nodeFile(node)),
 		Static: optionalNodeBool(node, basetypes.MetaIsStatic), Constructor: constructorFact(node),
-		ExplicitExport: optionalNodeBool(node, basetypes.MetaIsExported), AccessBoundaries: boundaries,
+		ExplicitExport: optionalNodeBool(node, basetypes.MetaIsExported), AccessBoundaries: boundaries, AccessBoundaryState: state,
 	}
 	if owner != nil {
 		facts.FriendOwners = stringSliceMeta(owner, basetypes.MetaFriendOwners)
@@ -25,12 +36,54 @@ func FactsFromNode(node, owner *basetypes.Node) CallableFacts {
 
 // ContextFromNodes converts caller and callsite facts into the policy model.
 func ContextFromNodes(edge *basetypes.Edge, caller *basetypes.Node, language string, subtype OptionalBool) CallContext {
+	unit := InternalUnit(caller)
 	return CallContext{
 		Language: language, CallerOwner: Owner(caller), CallerPackage: Package(caller),
-		CallerUnit: InternalUnit(caller), CallerModule: Module(caller), CallerFile: normalizePath(nodeFile(caller)),
-		CallerProject: InternalUnit(caller), StaticDispatch: optionalEdgeBool(edge, basetypes.MetaIsStaticAccess),
-		Constructor: optionalEdgeBool(edge, basetypes.MetaIsConstructor), CallerSubtype: subtype,
+		CallerUnit: unit, CallerModule: Module(caller), CallerFile: normalizePath(nodeFile(caller)),
+		CallerProject: projectIdentity(caller), CallerCompilationModule: compilationModuleIdentity(caller), CallerAssembly: assemblyIdentity(caller), CallerCrate: crateIdentity(caller),
+		StaticDispatch: optionalEdgeBool(edge, basetypes.MetaIsStaticAccess),
+		Constructor:    optionalEdgeBool(edge, basetypes.MetaIsConstructor), CallerSubtype: subtype,
 	}
+}
+
+func projectIdentity(node *basetypes.Node) string {
+	if node == nil || node.ProjectID == "" {
+		return ""
+	}
+	return strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+}
+
+func compilationModuleIdentity(node *basetypes.Node) string {
+	if node == nil {
+		return ""
+	}
+	if value, ok := nodeMeta(node, basetypes.MetaModuleName).(string); ok && strings.TrimSpace(value) != "" {
+		return strings.TrimSpace(value)
+	}
+	if node.UnitKind == "" || node.UnitKind == basetypes.CodeUnitKindModule || node.UnitKind == basetypes.CodeUnitKindPackage || node.UnitKind == basetypes.CodeUnitKindNamespace {
+		return InternalUnit(node)
+	}
+	return ""
+}
+
+func assemblyIdentity(node *basetypes.Node) string {
+	if node == nil {
+		return ""
+	}
+	if value, ok := nodeMeta(node, "assembly_id").(string); ok && strings.TrimSpace(value) != "" {
+		return strings.TrimSpace(value)
+	}
+	if node.UnitKind == "" || node.UnitKind == basetypes.CodeUnitKindNamespace || node.UnitKind == basetypes.CodeUnitKindPackage {
+		return InternalUnit(node)
+	}
+	return ""
+}
+
+func crateIdentity(node *basetypes.Node) string {
+	if node != nil && node.UnitKind == basetypes.CodeUnitKindCrate {
+		return node.UnitID
+	}
+	return ""
 }
 
 // MergeDecisions preserves rejection priority across a container chain.
@@ -47,7 +100,7 @@ func MergeDecisions(left, right Decision) Decision {
 // CacheKey returns the identity of every policy input fact.
 func CacheKey(edge *basetypes.Edge, caller, candidate *basetypes.Node, language string, subtype OptionalBool) string {
 	return strings.Join([]string{
-		language, Owner(caller), Package(caller), InternalUnit(caller), Module(caller), nodeFile(caller),
+		language, Owner(caller), Package(caller), InternalUnit(caller), Module(caller), projectIdentity(caller), nodeFile(caller),
 		DeclarationCacheKey(candidate),
 		fmt.Sprint(edgeMeta(edge, basetypes.MetaIsStaticAccess)), fmt.Sprint(edgeMeta(edge, basetypes.MetaIsConstructor)),
 		fmt.Sprint(subtype.Known), fmt.Sprint(subtype.Value),
@@ -56,11 +109,14 @@ func CacheKey(edge *basetypes.Edge, caller, candidate *basetypes.Node, language 
 
 // DeclarationCacheKey returns every declaration fact that can affect policy evaluation.
 func DeclarationCacheKey(node *basetypes.Node) string {
+	if node == nil {
+		return ""
+	}
 	return strings.Join([]string{
 		nodeLanguage(node), Owner(node), Package(node), InternalUnit(node), Module(node), nodeFile(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaVisibility)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsStatic)),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaIsConstructor)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsExported)),
-		fmt.Sprint(basetypes.AccessBoundaries(node)),
+		basetypes.AccessBoundaryFingerprint(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaFriendOwners)),
 	}, "\x00")
 }
@@ -142,7 +198,11 @@ func boundaryCapturesVisibility(visibility string, boundaries []basetypes.Access
 func explicitBoundaries(node *basetypes.Node) []basetypes.AccessBoundaryFact {
 	boundaries := basetypes.AccessBoundaries(node)
 	for index := range boundaries {
-		boundaries[index].Root = normalizePath(boundaries[index].Root)
+		if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
+			if root, err := basetypes.NormalizeAccessBoundaryRoot(boundaries[index].Root); err == nil {
+				boundaries[index].Root = root
+			}
+		}
 	}
 	return boundaries
 }

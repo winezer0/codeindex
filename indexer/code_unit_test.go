@@ -44,6 +44,17 @@ func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "app/internal/service/run.go", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
 	applyCodeUnitIdentity(node)
 	require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer}}, basetypes.AccessBoundaries(node))
+	require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateComplete), node.AccessBoundaryState)
+}
+
+func TestApplyCodeUnitIdentityDoesNotProjectNamespaceToAssembly(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageCSharp, FilePath: "service.cs", PkgName: "Acme.Service", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
+	basetypes.NormalizeDeclarationAccess(node)
+	applyCodeUnitIdentity(node)
+	boundaries := basetypes.AccessBoundaries(node)
+	require.Len(t, boundaries, 1)
+	require.Empty(t, boundaries[0].Identity)
+	require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateIncomplete), node.AccessBoundaryState)
 }
 
 // TestApplyCodeUnitIdentityResolvesRustModuleBoundaries verifies restricted Rust visibility roots.
@@ -79,7 +90,7 @@ func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
 			basetypes.NormalizeDeclarationAccess(node)
 			applyCodeUnitIdentity(node)
 			idx.applyFriendProjectAccess(node)
-			require.Equal(t, []string{"workspace::repo::tests"}, basetypes.AccessBoundaries(node)[0].FriendIdentities)
+			require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, basetypes.AccessBoundaries(node)[0].Grants)
 		})
 	}
 }

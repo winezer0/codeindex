@@ -129,10 +129,11 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = receiverTypeMeta("VulnParent")
+	owner := makeNode("type_parent", basetypes.KindType, "VulnParent", "common/VulnParent.java", "common")
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
-			target,
+			target, owner,
 		},
 		[]*basetypes.Edge{callEdge},
 	)
