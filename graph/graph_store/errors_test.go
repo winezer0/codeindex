@@ -105,6 +105,17 @@ func TestMaterializeUnscopedParserNode(t *testing.T) {
 	}
 }
 
+func TestValidatePersistedNodeClassifiesAccessBoundaryErrors(t *testing.T) {
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: "scope-a"}
+	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, StartCol: node.StartCol, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
+	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	node.AccessBoundaries = []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessBoundaryOriginDeclaration}}
+	err := ValidatePersistedNode(node)
+	if !errors.Is(err, ErrPersistedAccessBoundary) || !errors.Is(err, basetypes.ErrAccessBoundaryIdentityIncomplete) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestValidatePersistedNodeRejectsToNodeOnlyAndIncompleteIdentity(t *testing.T) {
 	scopeID := "scope-a"
 	tests := []struct {

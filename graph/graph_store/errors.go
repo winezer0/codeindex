@@ -31,6 +31,9 @@ var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
+// ErrPersistedAccessBoundary identifies an invalid persisted access-boundary payload.
+var ErrPersistedAccessBoundary = errors.New("persisted access boundary is invalid")
+
 // ErrPersistedExternalQualName identifies an external synthetic node whose
 // structured identity is sufficient to derive a qualified name but lacks one.
 var ErrPersistedExternalQualName = errors.New("persisted external node qualified name is missing")
@@ -99,10 +102,10 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	}
 	MaterializeUnscopedParserNode(node)
 	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
-		return fmt.Errorf("access boundaries: %w", err)
+		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
 	}
 	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
-		return fmt.Errorf("access boundaries: %w", err)
+		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
 	}
 	if err := ValidateExternalNodeQualName(node); err != nil {
 		return err
