@@ -7,6 +7,7 @@ type Request struct {
 	WorkspaceID string
 	RepoPrefix  string
 	ProjectID   string
+	ProjectRoot string
 	Language    string
 	FilePath    string
 }

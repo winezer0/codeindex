@@ -14,6 +14,7 @@ type IndexContext struct {
 	RepoPrefix            string
 	ProjectID             string
 	ScopeID               string
+	ProjectRoot           string
 	BuildIdentityProvider buildidentity.Provider
 }
 
@@ -39,7 +40,7 @@ func (ctx IndexContext) ApplyNode(node *basetypes.Node) error {
 	identity := buildidentity.Identity{}
 	if ctx.BuildIdentityProvider != nil {
 		resolved, err := ctx.BuildIdentityProvider.Resolve(buildidentity.Request{
-			WorkspaceID: ctx.WorkspaceID, RepoPrefix: ctx.RepoPrefix, ProjectID: ctx.ProjectID,
+			WorkspaceID: ctx.WorkspaceID, RepoPrefix: ctx.RepoPrefix, ProjectID: ctx.ProjectID, ProjectRoot: ctx.ProjectRoot,
 			Language: node.Language, FilePath: node.FilePath,
 		})
 		if err != nil {

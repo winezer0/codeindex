@@ -2797,3 +2797,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Graph persistence wraps typed `basetypes` boundary errors with `ErrPersistedAccessBoundary`, allowing callers to classify storage failures without matching error text.
 - Resolver assembly and compilation-module facts now consume dedicated metadata identities only; namespace, package, and generic `UnitID` values no longer widen build-boundary access.
 - `indexer/buildidentity.Provider` is now injectable through `IndexConfig` and `IndexContext`; providers write only dedicated assembly/compilation metadata keys and never depend on Graph Store.
+- The baseline manifest provider resolves single-project C# `.csproj` assembly names and Kotlin Gradle/Maven module names, caches results, and rejects ambiguous multi-project or multi-target configurations conservatively.

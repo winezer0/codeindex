@@ -129,7 +129,11 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 		return nil, fmt.Errorf("indexer parser precontext is unavailable")
 	}
 	repo := idx.prectx.Repo
-	identity := IndexContext{WorkspaceID: repo.WorkspaceID, RepoPrefix: repo.RepoPrefix, ProjectID: projectID, ScopeID: scopeID, BuildIdentityProvider: idx.config.BuildIdentityProvider}
+	projectRoot := idx.rootPath
+	if projectID != "." && projectID != "" {
+		projectRoot = filepath.Join(idx.rootPath, filepath.FromSlash(projectID))
+	}
+	identity := IndexContext{WorkspaceID: repo.WorkspaceID, RepoPrefix: repo.RepoPrefix, ProjectID: projectID, ScopeID: scopeID, ProjectRoot: projectRoot, BuildIdentityProvider: idx.config.BuildIdentityProvider}
 	if err := identity.Validate(); err != nil {
 		return nil, err
 	}
