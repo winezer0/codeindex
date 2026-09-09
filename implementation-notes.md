@@ -2793,3 +2793,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite schema version is 8. Node contracts require `access_boundaries_json` and `access_boundary_state`; scan and insert both run the shared parser validator. Existing databases are intentionally rebuild-only during development.
 - Rust crate identity recognizes nested `crates/<name>/src` roots instead of collapsing every workspace to the first path segment.
 - The workspace test script uses repository-local fixed Go cache and temp directories to match sandbox reproducibility rules.
+- Scoped node rewriting now uses the explicit `indexer.IndexContext` for workspace, repository, project, and scope identity. Context validation occurs before node mutation, and invalid context errors are propagated instead of ignored.

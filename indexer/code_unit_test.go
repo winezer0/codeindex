@@ -18,6 +18,32 @@ func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 	require.Equal(t, basetypes.CodeUnitKindPackage, first.UnitKind)
 }
 
+func TestIndexContextAppliesCanonicalScope(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "service/run.go"}
+	context := IndexContext{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: "scope"}
+	if err := context.ApplyNode(node); err != nil {
+		t.Fatal(err)
+	}
+	if node.WorkspaceID != "workspace" || node.RepoPrefix != "repo" || node.ProjectID != "project" || node.ScopeID != "scope" {
+		t.Fatalf("scope fields = %+v", node)
+	}
+	if node.UnitKind != basetypes.CodeUnitKindPackage || node.UnitID == "" {
+		t.Fatalf("unit identity = kind %q id %q", node.UnitKind, node.UnitID)
+	}
+}
+
+func TestIndexContextRejectsIncompleteIdentity(t *testing.T) {
+	tests := []IndexContext{{ScopeID: "scope"}, {ProjectID: "project"}}
+	for _, context := range tests {
+		if err := context.ApplyNode(&basetypes.Node{}); err == nil {
+			t.Fatalf("context %+v was accepted", context)
+		}
+	}
+	if err := (IndexContext{ProjectID: "project", ScopeID: "scope"}).ApplyNode(nil); err == nil {
+		t.Fatal("nil node was accepted")
+	}
+}
+
 // TestGoInternalAccessRoot verifies exact and nested internal path boundaries.
 func TestGoInternalAccessRoot(t *testing.T) {
 	tests := []struct {

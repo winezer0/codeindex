@@ -21,7 +21,10 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 		return ScopeRepairStats{}, err
 	}
 	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID, scopeID)
-	idMap := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
+	idMap, err := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
+	if err != nil {
+		return ScopeRepairStats{}, err
+	}
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID, scopeID)
 	for index := range result.PendingDataflowFacts {
 		fact := &result.PendingDataflowFacts[index]
@@ -121,7 +124,15 @@ func (idx *Indexer) projectIDForRelPathLanguage(relPath, language string) string
 	}
 	return project.ID
 }
-func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scopeID string) map[string]string {
+func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scopeID string) (map[string]string, error) {
+	if idx == nil || idx.prectx == nil {
+		return nil, fmt.Errorf("indexer parser precontext is unavailable")
+	}
+	repo := idx.prectx.Repo
+	identity := IndexContext{WorkspaceID: repo.WorkspaceID, RepoPrefix: repo.RepoPrefix, ProjectID: projectID, ScopeID: scopeID}
+	if err := identity.Validate(); err != nil {
+		return nil, err
+	}
 	idMap := make(map[string]string, len(nodes))
 	for _, node := range nodes {
 		if node == nil {
@@ -129,7 +140,9 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 		}
 		oldID := node.ID
 		node.FilePath = scopedFilePath(node.FilePath)
-		idx.applyNodeScope(node, projectID, scopeID)
+		if err := idx.applyNodeScope(node, identity); err != nil {
+			return nil, err
+		}
 		node.InitNodeID()
 		if node.Meta != nil {
 			if _, ok := node.Meta[basetypes.MetaContractNodeID].(string); ok {
@@ -140,15 +153,12 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 			idMap[oldID] = node.ID
 		}
 	}
-	return idMap
+	return idMap, nil
 }
-func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID string) {
-	repo := idx.prectx.Repo
-	node.RepoPrefix = repo.RepoPrefix
-	node.WorkspaceID = repo.WorkspaceID
-	node.ProjectID = projectID
-	node.ScopeID = scopeID
-	applyCodeUnitIdentity(node)
+func (idx *Indexer) applyNodeScope(node *basetypes.Node, identity IndexContext) error {
+	if err := identity.ApplyNode(node); err != nil {
+		return err
+	}
 	idx.applyFriendProjectAccess(node)
 	removeNodeScopeMeta(&node.Meta)
 	if node.TypeName == "" && node.Meta != nil {
@@ -156,6 +166,7 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID stri
 			node.TypeName = receiver
 		}
 	}
+	return nil
 }
 
 // applyFriendProjectAccess stamps canonical project identities from index configuration.
