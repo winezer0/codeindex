@@ -122,6 +122,18 @@ func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
 	}
 	return idx.projects["."], true
 }
+
+// LookupID returns the project with the exact repository-relative identity.
+func (idx *Index) LookupID(projectID string) (Project, bool) {
+	if idx == nil {
+		return Project{}, false
+	}
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	project, ok := idx.projects[normalizeRel(projectID)]
+	return project, ok
+}
+
 func (idx *Index) addProjectLocked(root, path string) {
 	rel, err := scope.ProjectID(root, path)
 	if err != nil {
@@ -173,6 +185,10 @@ func hasProjectMarker(dir string) bool {
 		if err == nil && !info.IsDir() {
 			return true
 		}
+	}
+	projects, err := filepath.Glob(filepath.Join(dir, "*.csproj"))
+	if err == nil && len(projects) > 0 {
+		return true
 	}
 	return false
 }

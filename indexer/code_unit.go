@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/indexer/language"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -74,15 +75,25 @@ func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *b
 		boundary.Identity = projectAccessIdentity(node)
 	case basetypes.AccessScopeCrate:
 		boundary.Identity = language.ResolveRustCrateIdentity(node)
-	case basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly:
-		// Build-unit identities are supplied by language/build adapters; a namespace UnitID is not a substitute.
-		boundary.Identity = ""
+	case basetypes.AccessScopeCompilationModule:
+		boundary.Identity = buildIdentityMeta(node, basetypes.MetaCompilationID)
+	case basetypes.AccessScopeAssembly:
+		boundary.Identity = buildIdentityMeta(node, basetypes.MetaAssemblyID)
 	case basetypes.AccessScopeDirectorySubtree:
 		boundary.Identity = projectAccessIdentity(node)
 		if node.Language == basetypes.LanguageRust {
 			boundary.Root = language.ResolveRustAccessRoot(node, logicalPath, boundary.Root)
 		}
 	}
+}
+
+// buildIdentityMeta reads one explicit build-unit identity from node metadata.
+func buildIdentityMeta(node *basetypes.Node, key string) string {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	identity, _ := node.Meta[key].(string)
+	return strings.TrimSpace(identity)
 }
 
 func projectAccessIdentity(node *basetypes.Node) string {
@@ -93,10 +104,11 @@ func projectAccessIdentity(node *basetypes.Node) string {
 }
 
 func buildProjectAccessIdentity(workspaceID, repoPrefix, projectID string) string {
-	if strings.TrimSpace(projectID) == "" {
+	identity, err := scope.BuildProjectIdentity(workspaceID, repoPrefix, projectID)
+	if err != nil {
 		return ""
 	}
-	return strings.Join([]string{strings.TrimSpace(workspaceID), strings.TrimSpace(repoPrefix), strings.TrimSpace(projectID)}, "::")
+	return identity
 }
 
 // goInternalAccessRoot returns the parent of the nearest enclosing internal segment.

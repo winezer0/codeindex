@@ -2714,7 +2714,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Catalog lookup, arity/type filtering, de-duplication, and catalog-local ranking now belong to `resolver/catalogcandidate`; it depends only on parser catalogs and `resolver/argumentcompat`.
 - Structural candidate ranking now belongs to `resolver/candidaterank`; `calltarget` supplies normalized call facts and remains the orchestration/materialization boundary.
 - Package dependencies remain one-way: `calltarget` -> `catalogcandidate` / `candidaterank`; neither subpackage imports `calltarget` or graph storage.
-- Internal visibility accepts explicit friend-unit identities through the generic access-boundary model. `IndexConfig.FriendProjects` supplies canonical project grants for C# friend assemblies and Kotlin friend modules; absent grants remain strict same-project access.
+- Internal visibility accepts explicit friend-unit identities through the generic access-boundary model. `IndexConfig.FriendProjects` applies only to project boundaries; it no longer injects project identities into C# assemblies, Kotlin compilation modules, or Rust crates.
 - Rust `pub(super)` and `pub(in crate::...)` are extracted as deferred module-root markers and converted by the indexer into project-scoped directory-subtree boundaries. Plain Rust private visibility remains advisory because the current graph does not yet represent enough `mod` ancestry to reject every cross-file candidate safely.
 - C++ anonymous-namespace functions are treated as file-private. Type friend declarations are extracted onto owner nodes; private-member policy accepts the owner and named friend types, rejects proven non-friends, and preserves unknown free-function callers as indeterminate.
 - Candidate-ranking tests use catalog fixtures and maintain over 80% coverage in both new packages. Existing cross-language truth tests remain the accuracy gate; visibility filtering must not reduce their 100% expected pass rate.
@@ -2783,7 +2783,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Access grants carry declaration/configuration provenance and are sorted by `(origin, identity)`. Configuration grants never create a boundary and are rejected for file and directory-subtree scopes.
 - Assembly and Kotlin compilation-module identities are not inferred from namespace or project `UnitID`; absent build adapters leave the fact `incomplete`. Rust crate identity is derived from the crate root for both crate and nested module code units.
 - Direct graph writes with an omitted state normalize an empty boundary set to `complete` for already-materialized unrestricted nodes; parser `parsed` facts remain non-persistable until indexer finalization.
-- Unscoped parser-only fixture writes are the sole exception: graph stores materialize `parsed` state to `complete` because they have no production scope and no indexer persistence identity.
+- Unscoped parser-only fixtures use `graph_store/testutil.MaterializeParserAccessBoundaries`; production graph stores reject `parsed` state regardless of scope.
 - Language-specific identity and parser-marker handling now belongs to `indexer/language`; Graph Store only validates generic boundary facts. Isolated parser fixtures must invoke this adapter before persistence.
 
 ## 2026-09-09 Access-boundary repair pass
@@ -2797,5 +2797,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Graph persistence wraps typed `basetypes` boundary errors with `ErrPersistedAccessBoundary`, allowing callers to classify storage failures without matching error text.
 - Resolver assembly and compilation-module facts now consume dedicated metadata identities only; namespace, package, and generic `UnitID` values no longer widen build-boundary access.
 - `indexer/buildidentity.Provider` is now injectable through `IndexConfig` and `IndexContext`; providers write only dedicated assembly/compilation metadata keys and never depend on Graph Store.
-- The baseline manifest provider resolves single-project C# `.csproj` assembly names and Kotlin Gradle/Maven module names, caches results, and rejects ambiguous multi-project or multi-target configurations conservatively.
+- The manifest provider resolves project-indexed C# `.csproj` assembly names and Kotlin Gradle/Maven module names. Its file-sensitive cache key includes the workspace, repository, project, language, root, and source path.
 - `DefaultConfig` installs the manifest provider; callers may replace it with a workspace-specific provider when build metadata is supplied externally.
+- Scoped node rewrites use clone-then-commit. Provider or validation failure leaves every original node unchanged.
+- Project roots come from the Phase 0 project index instead of reconstructing paths from `ProjectID`.
+- Project access identities are constructed centrally by `scope.BuildProjectIdentity`; build providers validate canonical assembly and compilation identities against the same project tuple.
+- Manifest identities populate both dedicated node metadata and matching access-boundary identities. The earlier metadata-only path could leave a valid provider result in an `incomplete` boundary.
+- C# project discovery recognizes `.csproj` directories and preserves one assembly identity across target frameworks. Kotlin compilation identities include the source-set segment for `src/<source-set>/...` paths.
+- Missing, invalid, and ambiguous manifests are structured non-fatal outcomes that preserve nodes and edges, leave affected facts `incomplete`, and emit stable partial-quality diagnostics. Invalid canonical identities and provider execution failures remain hard errors.
+- Colocated C# projects are selected only when explicit `Compile Include` items prove unique source ownership; overlapping SDK default globs remain ambiguous.
+- C# `InternalsVisibleTo` project items become canonical assembly grants. Kotlin custom source directories and `associateWith` relations become canonical compilation identities and grants. Language/build parsing stays in `indexer/buildidentity`; the generic access layer consumes only identities.
+- Memory and SQLite share the same persisted-boundary normalizer: `complete` and structurally valid `incomplete` are accepted, while `parsed` is rejected.

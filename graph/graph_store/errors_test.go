@@ -85,26 +85,6 @@ func TestValidatePersistedNode(t *testing.T) {
 	}
 }
 
-func TestMaterializeUnscopedParserNode(t *testing.T) {
-	tests := []struct {
-		name  string
-		node  *basetypes.Node
-		state basetypes.AccessBoundaryState
-	}{
-		{name: "empty facts become complete", node: &basetypes.Node{AccessBoundaryState: basetypes.AccessBoundaryStateParsed}, state: basetypes.AccessBoundaryStateComplete},
-		{name: "missing identity remains incomplete", node: &basetypes.Node{AccessBoundaryState: basetypes.AccessBoundaryStateParsed, AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopePackage, Origin: basetypes.AccessBoundaryOriginDeclaration}}}, state: basetypes.AccessBoundaryStateIncomplete},
-		{name: "scoped parser facts remain parsed", node: &basetypes.Node{ScopeID: "scope", AccessBoundaryState: basetypes.AccessBoundaryStateParsed}, state: basetypes.AccessBoundaryStateParsed},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			MaterializeUnscopedParserNode(test.node)
-			if test.node.AccessBoundaryState != test.state {
-				t.Fatalf("state = %q, want %q", test.node.AccessBoundaryState, test.state)
-			}
-		})
-	}
-}
-
 func TestValidatePersistedNodeClassifiesAccessBoundaryErrors(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: "scope-a"}
 	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, StartCol: node.StartCol, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
@@ -113,6 +93,29 @@ func TestValidatePersistedNodeClassifiesAccessBoundaryErrors(t *testing.T) {
 	err := ValidatePersistedNode(node)
 	if !errors.Is(err, ErrPersistedAccessBoundary) || !errors.Is(err, basetypes.ErrAccessBoundaryIdentityIncomplete) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestNormalizePersistedAccessBoundariesRejectsParsedAndAllowsIncomplete(t *testing.T) {
+	tests := []struct {
+		name    string
+		node    *basetypes.Node
+		wantErr bool
+	}{
+		{name: "parsed", node: &basetypes.Node{AccessBoundaryState: basetypes.AccessBoundaryStateParsed}, wantErr: true},
+		{name: "incomplete", node: &basetypes.Node{AccessBoundaryState: basetypes.AccessBoundaryStateIncomplete, AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessBoundaryOriginDeclaration}}}},
+		{name: "empty unrestricted", node: &basetypes.Node{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := NormalizePersistedAccessBoundaries(test.node)
+			if test.wantErr && !errors.Is(err, basetypes.ErrAccessBoundaryStateInvalid) {
+				t.Fatalf("error = %v", err)
+			}
+			if !test.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
 

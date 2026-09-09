@@ -5,25 +5,32 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
 func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, error) {
+	repairs, _, err := idx.applyIdentityScopeWithResolutions(absRoot, relPath, result)
+	return repairs, err
+}
+
+func (idx *Indexer) applyIdentityScopeWithResolutions(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, []buildidentity.Resolution, error) {
 	if result == nil {
-		return ScopeRepairStats{}, nil
+		return ScopeRepairStats{}, nil, nil
 	}
 	projectID := idx.projectIDForRelPath(relPath)
 	scopeID, err := idx.scopeIDForProject(projectID)
 	if err != nil {
-		return ScopeRepairStats{}, err
+		return ScopeRepairStats{}, nil, err
 	}
 	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID, scopeID)
-	idMap, err := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
+	idMap, issues, err := idx.rewriteScopedNodesWithResolutions(result.Nodes, projectID, scopeID)
 	if err != nil {
-		return ScopeRepairStats{}, err
+		return ScopeRepairStats{}, nil, err
 	}
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID, scopeID)
 	for index := range result.PendingDataflowFacts {
@@ -41,7 +48,7 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 		}
 	}
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
-	return repairs, nil
+	return repairs, issues, nil
 }
 func dataflowFactIsExternal(fact *basetypes.DataflowFact) bool {
 	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.BoundaryKind != basetypes.BoundaryCode)
@@ -125,43 +132,81 @@ func (idx *Indexer) projectIDForRelPathLanguage(relPath, language string) string
 	return project.ID
 }
 func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scopeID string) (map[string]string, error) {
+	idMap, _, err := idx.rewriteScopedNodesWithResolutions(nodes, projectID, scopeID)
+	return idMap, err
+}
+
+func (idx *Indexer) rewriteScopedNodesWithResolutions(nodes []*basetypes.Node, projectID, scopeID string) (map[string]string, []buildidentity.Resolution, error) {
 	if idx == nil || idx.prectx == nil {
-		return nil, fmt.Errorf("indexer parser precontext is unavailable")
+		return nil, nil, fmt.Errorf("indexer parser precontext is unavailable")
 	}
 	repo := idx.prectx.Repo
-	projectRoot := idx.rootPath
-	if projectID != "." && projectID != "" {
-		projectRoot = filepath.Join(idx.rootPath, filepath.FromSlash(projectID))
-	}
-	identity := IndexContext{WorkspaceID: repo.WorkspaceID, RepoPrefix: repo.RepoPrefix, ProjectID: projectID, ScopeID: scopeID, ProjectRoot: projectRoot, BuildIdentityProvider: idx.config.BuildIdentityProvider}
+	projectRoot := idx.projectRootForID(projectID)
+	identity := IndexContext{WorkspaceID: repo.WorkspaceID, RepoPrefix: repo.RepoPrefix, ProjectID: projectID, ScopeID: scopeID, RepositoryRoot: idx.rootPath, ProjectRoot: projectRoot, BuildIdentityProvider: idx.config.BuildIdentityProvider}
 	if err := identity.Validate(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	prepared := make([]*basetypes.Node, len(nodes))
 	idMap := make(map[string]string, len(nodes))
-	for _, node := range nodes {
+	issues := make([]buildidentity.Resolution, 0, 1)
+	for index, node := range nodes {
 		if node == nil {
 			continue
 		}
 		oldID := node.ID
-		node.FilePath = scopedFilePath(node.FilePath)
-		if err := idx.applyNodeScope(node, identity); err != nil {
-			return nil, err
+		candidate := graph_store.CloneNode(node)
+		candidate.FilePath = scopedFilePath(candidate.FilePath)
+		resolution, err := idx.applyNodeScope(candidate, identity)
+		if err != nil {
+			return nil, nil, err
 		}
-		node.InitNodeID()
-		if node.Meta != nil {
-			if _, ok := node.Meta[basetypes.MetaContractNodeID].(string); ok {
-				node.Meta[basetypes.MetaContractNodeID] = node.ID
+		if resolution.Status != "" && resolution.Status != buildidentity.ResolutionResolved {
+			issues = appendResolutionIssue(issues, resolution)
+		}
+		candidate.InitNodeID()
+		if candidate.Meta != nil {
+			if _, ok := candidate.Meta[basetypes.MetaContractNodeID].(string); ok {
+				candidate.Meta[basetypes.MetaContractNodeID] = candidate.ID
 			}
 		}
+		prepared[index] = candidate
 		if oldID != "" {
-			idMap[oldID] = node.ID
+			idMap[oldID] = candidate.ID
 		}
 	}
-	return idMap, nil
+	for index, candidate := range prepared {
+		if candidate != nil {
+			*nodes[index] = *candidate
+		}
+	}
+	return idMap, issues, nil
 }
-func (idx *Indexer) applyNodeScope(node *basetypes.Node, identity IndexContext) error {
-	if err := identity.ApplyNode(node); err != nil {
-		return err
+
+func appendResolutionIssue(issues []buildidentity.Resolution, incoming buildidentity.Resolution) []buildidentity.Resolution {
+	for _, issue := range issues {
+		if issue.Status == incoming.Status && issue.Message == incoming.Message {
+			return issues
+		}
+	}
+	return append(issues, incoming)
+}
+
+// projectRootForID returns the Phase 0 root for an exact project identity.
+func (idx *Indexer) projectRootForID(projectID string) string {
+	if idx != nil && idx.prectx != nil && idx.prectx.ProjectIndex != nil {
+		if project, ok := idx.prectx.ProjectIndex.LookupID(projectID); ok && project.Root != "" {
+			return project.Root
+		}
+	}
+	if idx == nil {
+		return ""
+	}
+	return idx.rootPath
+}
+func (idx *Indexer) applyNodeScope(node *basetypes.Node, identity IndexContext) (buildidentity.Resolution, error) {
+	resolution, err := identity.ApplyNodeResolution(node)
+	if err != nil {
+		return buildidentity.Resolution{}, err
 	}
 	idx.applyFriendProjectAccess(node)
 	removeNodeScopeMeta(&node.Meta)
@@ -170,7 +215,7 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, identity IndexContext) 
 			node.TypeName = receiver
 		}
 	}
-	return nil
+	return resolution, nil
 }
 
 // applyFriendProjectAccess stamps canonical project identities from index configuration.
@@ -223,15 +268,7 @@ func appendUniqueGrant(current []basetypes.AccessGrant, incoming basetypes.Acces
 }
 
 func supportsAccessGrants(boundary basetypes.AccessBoundaryFact) bool {
-	if boundary.Origin != basetypes.AccessBoundaryOriginDeclaration {
-		return false
-	}
-	switch boundary.Scope {
-	case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate:
-		return true
-	default:
-		return false
-	}
+	return boundary.Origin == basetypes.AccessBoundaryOriginDeclaration && boundary.Scope == basetypes.AccessScopeProject
 }
 func removeNodeScopeMeta(meta *map[string]any) {
 	if meta == nil || *meta == nil {

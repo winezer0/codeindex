@@ -12,6 +12,8 @@ var ProjectMarkers = []string{
 	"pom.xml",        // Java / Kotlin (Maven)
 	"build.gradle",   // Gradle
 	"build.gradle.kts",
+	"settings.gradle", // Gradle multi-project root
+	"settings.gradle.kts",
 	"Gemfile",       // Ruby
 	"mix.exs",       // Elixir
 	"composer.json", // PHP

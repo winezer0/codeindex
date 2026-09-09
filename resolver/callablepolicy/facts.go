@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -50,7 +51,11 @@ func projectIdentity(node *basetypes.Node) string {
 	if node == nil || node.ProjectID == "" {
 		return ""
 	}
-	return strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+	identity, err := scope.BuildProjectIdentity(node.WorkspaceID, node.RepoPrefix, node.ProjectID)
+	if err != nil {
+		return ""
+	}
+	return identity
 }
 
 func compilationModuleIdentity(node *basetypes.Node) string {
@@ -151,7 +156,7 @@ func InternalUnit(node *basetypes.Node) string {
 		return ""
 	}
 	if node.ProjectID != "" {
-		return strings.Join([]string{node.WorkspaceID, node.RepoPrefix, node.ProjectID}, "::")
+		return projectIdentity(node)
 	}
 	if node.UnitID != "" {
 		return node.UnitID

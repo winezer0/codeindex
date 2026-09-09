@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -78,6 +80,54 @@ func TestProtectedVisibilityAcrossLanguageFixtures(t *testing.T) {
 			caller := requireTruthNode(t, graph, truthNode{fileSuffix: tt.callerFile, name: tt.callerName, kind: basetypes.KindMethod})
 			target := requireTruthNode(t, graph, truthNode{fileSuffix: tt.targetFile, name: tt.targetName, kind: basetypes.KindMethod})
 			requireCallTarget(t, graph_testutil.OutEdges(t, context.Background(), graph, caller.ID), target.ID, tt.wantTarget)
+		})
+	}
+}
+
+func TestBuildIdentityBoundariesAcrossMultiProjectFixtures(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-project build identity fixture in short mode")
+	}
+	cfg := DefaultConfig()
+	cfg.WorkspaceID = "workspace"
+	cfg.RepoPrefix = "repo"
+	csharpGraph, _, _ := IndexVulnDemoFixture(t, "build-identity-multi-project/csharp", cfg)
+	kotlinGraph, _, _ := IndexVulnDemoFixture(t, "build-identity-multi-project/kotlin", cfg)
+	graphs := map[string]graph_store.Store{"csharp": csharpGraph, "kotlin": kotlinGraph}
+	tests := []struct {
+		name, graph, file, symbol, projectID, metaKey, identity string
+		kind                                                    basetypes.NodeKind
+	}{
+		{name: "csharp service", graph: "csharp", file: "service/Service.cs", symbol: "Run", kind: basetypes.KindMethod, projectID: "service", metaKey: basetypes.MetaAssemblyID, identity: "workspace::repo|.::service::assembly::Acme.Service"},
+		{name: "csharp tests", graph: "csharp", file: "tests/Caller.cs", symbol: "Call", kind: basetypes.KindMethod, projectID: "tests", metaKey: basetypes.MetaAssemblyID, identity: "workspace::repo|.::tests::assembly::Acme.Tests"},
+		{name: "kotlin service", graph: "kotlin", file: "service/src/main/kotlin/Service.kt", symbol: "runService", kind: basetypes.KindFunction, projectID: "service", metaKey: basetypes.MetaCompilationID, identity: "workspace::repo|.::service::compilation::service-core:main"},
+		{name: "kotlin tests", graph: "kotlin", file: "tests/src/main/kotlin/Caller.kt", symbol: "callService", kind: basetypes.KindFunction, projectID: "tests", metaKey: basetypes.MetaCompilationID, identity: "workspace::repo|.::tests::compilation::service-tests:main"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			node := requireTruthNode(t, graphs[test.graph], truthNode{fileSuffix: test.file, name: test.symbol, kind: test.kind})
+			require.Equal(t, test.projectID, node.ProjectID)
+			require.Equal(t, test.identity, node.Meta[test.metaKey])
+			require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateComplete), node.AccessBoundaryState)
+			boundaries := basetypes.AccessBoundaries(node)
+			require.Len(t, boundaries, 1)
+			require.Equal(t, test.identity, boundaries[0].Identity)
+		})
+	}
+	pairs := []struct {
+		name, graph, callerFile, callerName, targetFile, targetName, language string
+		kind                                                                  basetypes.NodeKind
+	}{
+		{name: "csharp", graph: "csharp", callerFile: "tests/Caller.cs", callerName: "Call", targetFile: "service/Service.cs", targetName: "Run", language: basetypes.LanguageCSharp, kind: basetypes.KindMethod},
+		{name: "kotlin", graph: "kotlin", callerFile: "tests/src/main/kotlin/Caller.kt", callerName: "callService", targetFile: "service/src/main/kotlin/Service.kt", targetName: "runService", language: basetypes.LanguageKotlin, kind: basetypes.KindFunction},
+	}
+	for _, pair := range pairs {
+		t.Run(pair.name+" cross project rejected", func(t *testing.T) {
+			graph := graphs[pair.graph]
+			caller := requireTruthNode(t, graph, truthNode{fileSuffix: pair.callerFile, name: pair.callerName, kind: pair.kind})
+			target := requireTruthNode(t, graph, truthNode{fileSuffix: pair.targetFile, name: pair.targetName, kind: pair.kind})
+			decision := callablepolicy.Evaluate(callablepolicy.ContextFromNodes(nil, caller, pair.language, callablepolicy.OptionalBool{}), callablepolicy.FactsFromNode(target, nil))
+			require.Equal(t, callablepolicy.Rejected, decision.Compatibility)
 		})
 	}
 }

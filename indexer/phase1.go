@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -19,6 +21,7 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	idx.resetBuildIdentityProvider()
 	idx.phase1Stats.reset()
 	workers := workerCount(idx.config.MaxWorkers)
 	if workers > len(relPaths) {
@@ -210,11 +213,12 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	result.NormalizeEdges()
-	repairs, err := idx.applyIdentityScope(absRoot, relPath, result)
+	repairs, identityIssues, err := idx.applyIdentityScopeWithResolutions(absRoot, relPath, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
 	}
+	addBuildIdentityResolutionDiagnostics(&result.Quality, result.Nodes, identityIssues, relPath)
 	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
 			res.ScopeRepairStats.Add(repairs)
@@ -296,12 +300,61 @@ func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language strin
 	if result != nil {
 		quality = result.Quality
 	}
-	quality = failedFileQuality(relPath, language, quality, basetypes.DiagnosticExtractionFailed, err)
+	quality = failedFileQuality(relPath, language, quality, identityFailureDiagnostic(err), err)
 	idx.updateIndexResult(func() {
 		res.FailedFiles = append(res.FailedFiles, relPath)
 		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
 		res.Quality.AddFile(quality)
 	})
+}
+
+// addBuildIdentityDiagnostics records non-fatal missing build identities once per file.
+func addBuildIdentityResolutionDiagnostics(quality *basetypes.FileQualitySummary, nodes []*basetypes.Node, issues []buildidentity.Resolution, filePath string) {
+	if quality == nil {
+		return
+	}
+	for _, issue := range issues {
+		code := basetypes.DiagnosticBuildIdentityMissing
+		switch issue.Status {
+		case buildidentity.ResolutionAmbiguous:
+			code = basetypes.DiagnosticBuildIdentityAmbiguous
+		case buildidentity.ResolutionInvalid:
+			code = basetypes.DiagnosticBuildIdentityInvalid
+		}
+		quality.AddDiagnostic(basetypes.StageDiagnostic{Code: code, Message: issue.Message, FilePath: filePath})
+		quality.SetOverallStatus(basetypes.StageStatusPartial)
+	}
+	if len(issues) > 0 {
+		return
+	}
+	for _, node := range nodes {
+		if node == nil || node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete {
+			continue
+		}
+		for _, boundary := range basetypes.AccessBoundaries(node) {
+			if (boundary.Scope == basetypes.AccessScopeAssembly || boundary.Scope == basetypes.AccessScopeCompilationModule) && boundary.Identity == "" {
+				quality.AddDiagnostic(basetypes.StageDiagnostic{Code: basetypes.DiagnosticBuildIdentityMissing, Message: "build identity is unavailable for an access boundary", FilePath: filePath})
+				quality.SetOverallStatus(basetypes.StageStatusPartial)
+				return
+			}
+		}
+	}
+}
+
+func addBuildIdentityDiagnostics(quality *basetypes.FileQualitySummary, nodes []*basetypes.Node, filePath string) {
+	addBuildIdentityResolutionDiagnostics(quality, nodes, nil, filePath)
+}
+
+// identityFailureDiagnostic maps typed provider failures to stable quality codes.
+func identityFailureDiagnostic(err error) string {
+	switch {
+	case errors.Is(err, buildidentity.ErrManifestAmbiguous):
+		return basetypes.DiagnosticBuildIdentityAmbiguous
+	case errors.Is(err, buildidentity.ErrManifestInvalid), errors.Is(err, buildidentity.ErrIdentityInvalid):
+		return basetypes.DiagnosticBuildIdentityInvalid
+	default:
+		return basetypes.DiagnosticExtractionFailed
+	}
 }
 func failedFileQuality(relPath, language string, quality basetypes.FileQualitySummary, code string, err error) basetypes.FileQualitySummary {
 	if quality.FilePath == "" {

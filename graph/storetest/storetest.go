@@ -263,6 +263,7 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("AddGetEdge", func(t *testing.T) { testAddGetEdge(t, factory) })
 	t.Run("EdgeOriginNormalized", func(t *testing.T) { testEdgeOriginNormalized(t, factory) })
 	t.Run("AddNodeIdempotent", func(t *testing.T) { testAddNodeIdempotent(t, factory) })
+	t.Run("AccessBoundaryStateContract", func(t *testing.T) { testAccessBoundaryStateContract(t, factory) })
 	t.Run("AddEdgeIdempotent", func(t *testing.T) { testAddEdgeIdempotent(t, factory) })
 	t.Run("AddEdgeLineDisambiguates", func(t *testing.T) { testAddEdgeLineDisambiguates(t, factory) })
 	t.Run("AddBatch", func(t *testing.T) { testAddBatch(t, factory) })

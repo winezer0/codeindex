@@ -67,6 +67,20 @@ func TestLookupRelPathDistinguishesSameNamedProjects(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "tools/api", tools.ID)
 }
+
+func TestLookupIDReturnsDiscoveredProjectRoot(t *testing.T) {
+	root := t.TempDir()
+	writeProjectIndexFile(t, root, "services/api/api.csproj", `<Project />`)
+	writeProjectIndexFile(t, root, "services/api/Program.cs", "class Program {}")
+	idx := New()
+	if err := idx.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	project, ok := idx.LookupID("services/api")
+	if !ok || project.Root != filepath.Join(root, "services", "api") {
+		t.Fatalf("project = %+v, found=%v", project, ok)
+	}
+}
 func writeProjectIndexFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

@@ -79,6 +79,17 @@ func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	return "s_" + digestBase32(identityVersionPrefix+strconv.Itoa(IdentityVersion), workspaceID, repoPrefix, projectID, 12), nil
 }
 
+// BuildProjectIdentity returns the canonical access identity for one project.
+func BuildProjectIdentity(workspaceID, repoPrefix, projectID string) (string, error) {
+	if err := ValidateRepositoryScope(RepositoryScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix}); err != nil {
+		return "", err
+	}
+	if err := ValidateProjectID(projectID); err != nil {
+		return "", err
+	}
+	return strings.Join([]string{strings.TrimSpace(workspaceID), strings.TrimSpace(repoPrefix), strings.TrimSpace(projectID)}, "::"), nil
+}
+
 // ValidateCodeScope verifies the persisted identity tuple and its deterministic ScopeID.
 func ValidateCodeScope(value CodeScope) error {
 	if value.IdentityVersion == 0 {

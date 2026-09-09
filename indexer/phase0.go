@@ -14,6 +14,7 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 
 // Phase0PreScanContext scans the repository root while honoring cancellation.
 func (idx *Indexer) Phase0PreScanContext(ctx context.Context, absRoot string) {
+	idx.resetBuildIdentityProvider()
 	if absRoot == "" {
 		return
 	}

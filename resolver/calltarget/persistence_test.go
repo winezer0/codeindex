@@ -30,7 +30,7 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			node := &basetypes.Node{ID: "callable-" + tt.name, Kind: basetypes.KindMethod, Name: "Run", Meta: map[string]any{
+			node := &basetypes.Node{ID: "callable-" + tt.name, Kind: basetypes.KindMethod, Name: "Run", AccessBoundaryState: basetypes.AccessBoundaryStateComplete, Meta: map[string]any{
 				basetypes.MetaVisibility: basetypes.VisibilityProtectedInternal,
 				basetypes.MetaIsStatic:   true, basetypes.MetaIsConstructor: false, basetypes.MetaIsExported: true,
 			}}

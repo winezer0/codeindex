@@ -42,6 +42,21 @@ func TestScopeIDDeterministicAndDistinct(t *testing.T) {
 		t.Fatalf("scope ID changed after version constant consolidation: got %q, want %q", first, legacyInputID)
 	}
 }
+
+func TestBuildProjectIdentityValidatesAndNormalizesTuple(t *testing.T) {
+	identity, err := BuildProjectIdentity(" workspace ", " repo ", "services/api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != "workspace::repo::services/api" {
+		t.Fatalf("identity = %q", identity)
+	}
+	for _, input := range []CodeScope{{RepoPrefix: "repo", ProjectID: "."}, {WorkspaceID: "workspace", ProjectID: "."}, {WorkspaceID: "workspace", RepoPrefix: "repo"}} {
+		if _, err := BuildProjectIdentity(input.WorkspaceID, input.RepoPrefix, input.ProjectID); err == nil {
+			t.Fatalf("invalid tuple accepted: %+v", input)
+		}
+	}
+}
 func TestRepositoryFilePathRejectsOutsideRoot(t *testing.T) {
 	if _, err := RepositoryFilePath(`C:\repo`, `C:\other\main.go`); err == nil {
 		t.Fatal("expected outside path to be rejected")

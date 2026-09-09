@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -21,11 +22,11 @@ func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 
 func TestIndexContextAppliesCanonicalScope(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "service/run.go"}
-	context := IndexContext{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: "scope"}
+	context := testIndexContext(t, "project")
 	if err := context.ApplyNode(node); err != nil {
 		t.Fatal(err)
 	}
-	if node.WorkspaceID != "workspace" || node.RepoPrefix != "repo" || node.ProjectID != "project" || node.ScopeID != "scope" {
+	if node.WorkspaceID != "workspace" || node.RepoPrefix != "repo" || node.ProjectID != "project" || node.ScopeID != context.ScopeID {
 		t.Fatalf("scope fields = %+v", node)
 	}
 	if node.UnitKind != basetypes.CodeUnitKindPackage || node.UnitID == "" {
@@ -34,16 +35,57 @@ func TestIndexContextAppliesCanonicalScope(t *testing.T) {
 }
 
 func TestIndexContextAppliesBuildIdentityProvider(t *testing.T) {
-	node := &basetypes.Node{Language: basetypes.LanguageCSharp, FilePath: "service.cs"}
-	context := IndexContext{ProjectID: "project", ScopeID: "scope", BuildIdentityProvider: buildidentity.ProviderFunc(func(buildidentity.Request) (buildidentity.Identity, error) {
-		return buildidentity.Identity{AssemblyID: "assembly:service"}, nil
-	})}
+	node := &basetypes.Node{Language: basetypes.LanguageCSharp, FilePath: "service.cs", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
+	basetypes.NormalizeDeclarationAccess(node)
+	context := testIndexContext(t, "project")
+	context.BuildIdentityProvider = buildidentity.ProviderFunc(func(request buildidentity.Request) (buildidentity.Identity, error) {
+		assemblyID, err := buildidentity.BuildAssemblyID(request, "service")
+		if err != nil {
+			return buildidentity.Identity{}, err
+		}
+		return buildidentity.Identity{AssemblyID: assemblyID}, nil
+	})
 	if err := context.ApplyNode(node); err != nil {
 		t.Fatal(err)
 	}
-	if got := node.Meta[basetypes.MetaAssemblyID]; got != "assembly:service" {
+	if got := node.Meta[basetypes.MetaAssemblyID]; got != "workspace::repo::project::assembly::service" {
 		t.Fatalf("assembly identity = %v", got)
 	}
+	boundaries := basetypes.AccessBoundaries(node)
+	if len(boundaries) != 1 || boundaries[0].Identity != "workspace::repo::project::assembly::service" || node.AccessBoundaryState != basetypes.AccessBoundaryStateComplete {
+		t.Fatalf("materialized boundaries = %+v, state = %q", boundaries, node.AccessBoundaryState)
+	}
+}
+
+func TestIndexContextKeepsMissingManifestIdentityIncomplete(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageKotlin, FilePath: "src/main/kotlin/Service.kt", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
+	basetypes.NormalizeDeclarationAccess(node)
+	context := testIndexContext(t, "project")
+	context.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(buildidentity.Request) (buildidentity.Resolution, error) {
+		return buildidentity.Resolution{Status: buildidentity.ResolutionUnavailable, Message: "missing manifest"}, nil
+	})
+	if err := context.ApplyNode(node); err != nil {
+		t.Fatal(err)
+	}
+	if node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete || basetypes.AccessBoundaries(node)[0].Identity != "" {
+		t.Fatalf("boundaries = %+v, state = %q", basetypes.AccessBoundaries(node), node.AccessBoundaryState)
+	}
+}
+
+func TestIndexContextAppliesBuildIdentityFriends(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageCSharp, FilePath: "service.cs", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
+	basetypes.NormalizeDeclarationAccess(node)
+	context := testIndexContext(t, "service")
+	context.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(request buildidentity.Request) (buildidentity.Resolution, error) {
+		assemblyID, err := buildidentity.BuildAssemblyID(request, "Service")
+		return buildidentity.Resolution{Identity: buildidentity.Identity{AssemblyID: assemblyID}, FriendAssemblyIDs: []string{"workspace::repo::tests::assembly::Tests"}, Status: buildidentity.ResolutionResolved}, err
+	})
+	if err := context.ApplyNode(node); err != nil {
+		t.Fatal(err)
+	}
+	boundaries := basetypes.AccessBoundaries(node)
+	require.Len(t, boundaries, 1)
+	require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests::assembly::Tests", Origin: basetypes.AccessGrantOriginDeclaration}}, boundaries[0].Grants)
 }
 
 func TestDefaultConfigIncludesManifestIdentityProvider(t *testing.T) {
@@ -59,7 +101,7 @@ func TestIndexContextRejectsIncompleteIdentity(t *testing.T) {
 			t.Fatalf("context %+v was accepted", context)
 		}
 	}
-	if err := (IndexContext{ProjectID: "project", ScopeID: "scope"}).ApplyNode(nil); err == nil {
+	if err := testIndexContext(t, "project").ApplyNode(nil); err == nil {
 		t.Fatal("nil node was accepted")
 	}
 }
@@ -124,21 +166,35 @@ func TestApplyCodeUnitIdentityResolvesRustModuleBoundaries(t *testing.T) {
 
 // TestApplyFriendProjectAccessCanonicalizesConfiguredUnits verifies language-neutral friend grants.
 func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
-	tests := []struct{ language, file string }{
-		{language: basetypes.LanguageCSharp, file: "service.cs"},
-		{language: basetypes.LanguageKotlin, file: "service.kt"},
-		{language: basetypes.LanguageRust, file: "service.rs"},
+	tests := []struct {
+		name      string
+		scope     basetypes.AccessBoundaryScope
+		wantGrant bool
+	}{
+		{name: "project", scope: basetypes.AccessScopeProject, wantGrant: true},
+		{name: "assembly", scope: basetypes.AccessScopeAssembly},
+		{name: "compilation", scope: basetypes.AccessScopeCompilationModule},
+		{name: "crate", scope: basetypes.AccessScopeCrate},
 	}
 	for _, test := range tests {
-		t.Run(test.language, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			idx := &Indexer{config: IndexConfig{FriendProjects: map[string][]string{"service": {"tests", "tests", ""}}}}
-			node := &basetypes.Node{Language: test.language, FilePath: test.file, ScopeID: "scope", ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal}}
-			basetypes.NormalizeDeclarationAccess(node)
-			applyCodeUnitIdentity(node)
+			node := &basetypes.Node{ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo", AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: test.scope, Origin: basetypes.AccessBoundaryOriginDeclaration}}}
 			idx.applyFriendProjectAccess(node)
-			require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, basetypes.AccessBoundaries(node)[0].Grants)
+			if test.wantGrant {
+				require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, basetypes.AccessBoundaries(node)[0].Grants)
+			} else {
+				require.Empty(t, basetypes.AccessBoundaries(node)[0].Grants)
+			}
 		})
 	}
+}
+
+func testIndexContext(t *testing.T, projectID string) IndexContext {
+	t.Helper()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", projectID)
+	require.NoError(t, err)
+	return IndexContext{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: projectID, ScopeID: scopeID}
 }
 
 // TestUniqueBindingTargetUnitUsesJavaNamespaceHint verifies class paths resolve to their namespace unit.

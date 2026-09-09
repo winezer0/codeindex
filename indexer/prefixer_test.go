@@ -1,13 +1,63 @@
 package indexer
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/parser/basetypes"
 )
+
+func TestRewriteScopedNodesIsAtomicOnProviderFailure(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "service.csproj"), []byte(`<Project />`), 0o644))
+	expected := errors.New("identity failed")
+	calls := 0
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ProviderFunc(func(request buildidentity.Request) (buildidentity.Identity, error) {
+		calls++
+		if calls == 2 {
+			return buildidentity.Identity{}, expected
+		}
+		assemblyID, err := buildidentity.BuildAssemblyID(request, "service")
+		return buildidentity.Identity{AssemblyID: assemblyID}, err
+	})}}
+	idx.Phase0PreScan(root)
+	nodes := []*basetypes.Node{
+		{Kind: basetypes.KindFunction, Name: "First", FilePath: `src\first.cs`, Language: basetypes.LanguageCSharp},
+		{Kind: basetypes.KindFunction, Name: "Second", FilePath: `src\second.cs`, Language: basetypes.LanguageCSharp},
+	}
+	firstBefore := *nodes[0]
+	secondBefore := *nodes[1]
+	projectID := idx.projectIDForRelPath("src/first.cs")
+	scopeID, err := idx.scopeIDForProject(projectID)
+	require.NoError(t, err)
+	_, err = idx.rewriteScopedNodes(nodes, projectID, scopeID)
+	require.ErrorIs(t, err, expected)
+	require.Equal(t, firstBefore, *nodes[0])
+	require.Equal(t, secondBefore, *nodes[1])
+}
+
+func TestRewriteScopedNodesPreservesNodesForManifestIssue(t *testing.T) {
+	root := t.TempDir()
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ResolutionProviderFunc(func(buildidentity.Request) (buildidentity.Resolution, error) {
+		return buildidentity.Resolution{Status: buildidentity.ResolutionInvalid, Message: "invalid manifest"}, nil
+	})}}
+	idx.Phase0PreScan(root)
+	node := &basetypes.Node{Name: "Service", Kind: basetypes.KindType, Language: basetypes.LanguageCSharp, FilePath: "Service.cs"}
+	oldID := node.InitNodeID()
+	projectID := idx.projectIDForRelPath("Service.cs")
+	scopeID, err := idx.scopeIDForProject(projectID)
+	require.NoError(t, err)
+	idMap, issues, err := idx.rewriteScopedNodesWithResolutions([]*basetypes.Node{node}, projectID, scopeID)
+	require.NoError(t, err)
+	require.Equal(t, node.ID, idMap[oldID])
+	require.Equal(t, scopeID, node.ScopeID)
+	require.Len(t, issues, 1)
+	require.Equal(t, buildidentity.ResolutionInvalid, issues[0].Status)
+}
 
 func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	root := t.TempDir()

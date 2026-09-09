@@ -649,15 +649,7 @@ func (s *Store) addNodeContext(ctx context.Context, n *basetypes.Node) error {
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
 	basetypes.NormalizeNodeLocation(n)
-	if n.AccessBoundaryState == "" {
-		// Direct graph callers construct already-indexed nodes; an empty boundary set is unrestricted.
-		n.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	}
-	graph_store.MaterializeUnscopedParserNode(n)
-	if err := basetypes.NormalizeAccessBoundaries(n); err != nil {
-		return err
-	}
-	if err := basetypes.ValidateIndexedAccessBoundaries(n); err != nil {
+	if err := graph_store.NormalizePersistedAccessBoundaries(n); err != nil {
 		return err
 	}
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)

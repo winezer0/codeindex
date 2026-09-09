@@ -62,14 +62,7 @@ func registerNodeScope(g *Graph, ctx context.Context, node *basetypes.Node) erro
 func (g *Graph) validateNodesForWrite(nodes []*basetypes.Node) error {
 	for i, node := range nodes {
 		if node != nil {
-			if node.AccessBoundaryState == "" {
-				node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-			}
-			graph_store.MaterializeUnscopedParserNode(node)
-			if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
-				return fmt.Errorf("node %d: access boundaries: %w", i, err)
-			}
-			if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
+			if err := graph_store.NormalizePersistedAccessBoundaries(node); err != nil {
 				return fmt.Errorf("node %d: access boundaries: %w", i, err)
 			}
 			if err := graph_store.ValidatePersistedNode(node); err != nil && node.ScopeID != "" {

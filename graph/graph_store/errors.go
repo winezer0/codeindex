@@ -97,15 +97,8 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if node == nil {
 		return nil
 	}
-	if node.AccessBoundaryState == "" {
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	}
-	MaterializeUnscopedParserNode(node)
-	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
-		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
-	}
-	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
-		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
+	if err := NormalizePersistedAccessBoundaries(node); err != nil {
+		return err
 	}
 	if err := ValidateExternalNodeQualName(node); err != nil {
 		return err
@@ -132,19 +125,21 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	return nil
 }
 
-// MaterializeUnscopedParserNode converts generic parser facts for isolated graph fixtures.
-// Language-specific marker resolution belongs to the indexer language adapter.
-func MaterializeUnscopedParserNode(node *basetypes.Node) {
-	if node == nil || node.ScopeID != "" || node.AccessBoundaryState != basetypes.AccessBoundaryStateParsed {
-		return
+// NormalizePersistedAccessBoundaries normalizes and validates indexer-owned boundary facts.
+func NormalizePersistedAccessBoundaries(node *basetypes.Node) error {
+	if node == nil {
+		return nil
 	}
-	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	for _, boundary := range basetypes.AccessBoundaries(node) {
-		if boundary.Scope != basetypes.AccessScopeUnrestricted && (boundary.Identity == "" || (boundary.Scope == basetypes.AccessScopeDirectorySubtree && boundary.Root == "")) {
-			node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
-			return
-		}
+	if node.AccessBoundaryState == "" && len(node.AccessBoundaries) == 0 {
+		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	}
+	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
+		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
+	}
+	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
+		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
+	}
+	return nil
 }
 
 // ValidateExternalNodeQualName rejects a derivable external identity without
