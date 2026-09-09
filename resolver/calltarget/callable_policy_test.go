@@ -23,8 +23,12 @@ func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 				boundaries[index].Identity = callablepolicy.Package(node)
 			case basetypes.AccessScopeModule:
 				boundaries[index].Identity = callablepolicy.Module(node)
-			case basetypes.AccessScopeProject, basetypes.AccessScopeCompilationModule, basetypes.AccessScopeAssembly, basetypes.AccessScopeCrate, basetypes.AccessScopeDirectorySubtree:
+			case basetypes.AccessScopeProject, basetypes.AccessScopeCrate, basetypes.AccessScopeDirectorySubtree:
 				boundaries[index].Identity = callablepolicy.InternalUnit(node)
+			case basetypes.AccessScopeCompilationModule:
+				boundaries[index].Identity, _ = node.Meta[basetypes.MetaCompilationID].(string)
+			case basetypes.AccessScopeAssembly:
+				boundaries[index].Identity, _ = node.Meta[basetypes.MetaAssemblyID].(string)
 			}
 		}
 		basetypes.SetAccessBoundaries(node, boundaries)
@@ -139,11 +143,15 @@ func TestFilterCallCandidatesPackageBoundaries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: tt.language, UnitID: tt.callerUnit}
+			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: tt.language, UnitID: tt.callerUnit, Meta: map[string]any{}}
 			candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: tt.language, UnitID: tt.candidateUnit, Meta: map[string]any{basetypes.MetaVisibility: tt.visibility}}
-			if tt.language == basetypes.LanguageKotlin || tt.language == basetypes.LanguageCSharp {
-				caller.ProjectID = tt.callerUnit
-				candidate.ProjectID = tt.candidateUnit
+			if tt.language == basetypes.LanguageKotlin {
+				caller.Meta[basetypes.MetaCompilationID] = tt.callerUnit
+				candidate.Meta[basetypes.MetaCompilationID] = tt.candidateUnit
+			}
+			if tt.language == basetypes.LanguageCSharp {
+				caller.Meta[basetypes.MetaAssemblyID] = tt.callerUnit
+				candidate.Meta[basetypes.MetaAssemblyID] = tt.candidateUnit
 			}
 			normalizeCallableAccessTest(candidate)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
@@ -354,15 +362,16 @@ func TestCallablePolicyMetrics(t *testing.T) {
 
 // TestCallablePolicyFriendUnitAllowsInternalAccess verifies the shared friend-unit contract.
 func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
-	caller := &basetypes.Node{ID: "caller", ProjectID: "tests", WorkspaceID: "workspace", RepoPrefix: "repo"}
+	caller := &basetypes.Node{ID: "caller", ProjectID: "tests", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: map[string]any{basetypes.MetaAssemblyID: "assembly:tests"}}
 	candidate := &basetypes.Node{
 		ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageCSharp,
 		ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo",
-		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal},
+		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal, basetypes.MetaAssemblyID: "assembly:service"},
 	}
 	normalizeCallableAccessTest(candidate)
 	boundaries := basetypes.AccessBoundaries(candidate)
-	boundaries[0].Grants = []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}
+	boundaries[0].Identity = "assembly:service"
+	boundaries[0].Grants = []basetypes.AccessGrant{{Identity: "assembly:tests", Origin: basetypes.AccessGrantOriginConfiguration}}
 	basetypes.SetAccessBoundaries(candidate, boundaries)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}

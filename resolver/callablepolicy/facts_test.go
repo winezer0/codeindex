@@ -64,6 +64,24 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 	}
 }
 
+func TestFactsFromNodeDoesNotInferBuildIdentityFromNamespace(t *testing.T) {
+	node := &basetypes.Node{
+		Language: basetypes.LanguageCSharp, UnitID: "namespace-unit", UnitKind: basetypes.CodeUnitKindNamespace,
+		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal},
+	}
+	normalizeAccessTestNode(node)
+	facts := FactsFromNode(node, nil)
+	if facts.Assembly != "" {
+		t.Fatalf("assembly identity = %q, want empty without build metadata", facts.Assembly)
+	}
+	node.Meta[basetypes.MetaAssemblyID] = "workspace::repo::project::assembly::service"
+	node.Meta[basetypes.MetaCompilationID] = "workspace::repo::project::compilation::main"
+	facts = FactsFromNode(node, nil)
+	if facts.Assembly == "" || facts.CompilationModule == "" {
+		t.Fatalf("explicit build identities were not consumed: %#v", facts)
+	}
+}
+
 // TestFactsFromNodeTreatsGoMethodsAsPackagePrivate verifies Go receiver methods use package access.
 func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, TypeName: "service", UnitID: "package", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}

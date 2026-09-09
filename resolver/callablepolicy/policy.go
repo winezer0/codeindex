@@ -143,11 +143,11 @@ func evaluateVisibility(call CallContext, candidate CallableFacts) Decision {
 		return evaluateProtected(call, candidate)
 	case basetypes.VisibilityProtectedInternal:
 		protected := evaluateProtected(call, candidate)
-		internal := sameBoundary(firstNonEmpty(call.CallerAssembly, call.CallerUnit), firstNonEmpty(candidate.Assembly, candidate.Unit), ReasonInternalVisibilityConflict)
+		internal := sameBoundary(call.CallerAssembly, candidate.Assembly, ReasonInternalVisibilityConflict)
 		return combineAlternative(protected, internal)
 	case basetypes.VisibilityPrivateProtected:
 		protected := evaluateProtected(call, candidate)
-		internal := sameBoundary(firstNonEmpty(call.CallerAssembly, call.CallerUnit), firstNonEmpty(candidate.Assembly, candidate.Unit), ReasonInternalVisibilityConflict)
+		internal := sameBoundary(call.CallerAssembly, candidate.Assembly, ReasonInternalVisibilityConflict)
 		return combineRequired(protected, internal)
 	default:
 		return Decision{Compatibility: Indeterminate, Reason: ReasonVisibilityPolicyUnknown}
@@ -222,15 +222,6 @@ func sameBoundary(caller, candidate, conflictReason string) Decision {
 		return Decision{Compatibility: Rejected, Reason: conflictReason}
 	}
 	return Decision{Compatibility: Compatible}
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
 }
 
 // normalizedLanguage prefers declaration language over caller language.

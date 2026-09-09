@@ -2795,3 +2795,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The workspace test script uses repository-local fixed Go cache and temp directories to match sandbox reproducibility rules.
 - Scoped node rewriting now uses the explicit `indexer.IndexContext` for workspace, repository, project, and scope identity. Context validation occurs before node mutation, and invalid context errors are propagated instead of ignored.
 - Graph persistence wraps typed `basetypes` boundary errors with `ErrPersistedAccessBoundary`, allowing callers to classify storage failures without matching error text.
+- Resolver assembly and compilation-module facts now consume dedicated metadata identities only; namespace, package, and generic `UnitID` values no longer widen build-boundary access.

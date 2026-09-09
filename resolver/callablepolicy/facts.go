@@ -57,11 +57,8 @@ func compilationModuleIdentity(node *basetypes.Node) string {
 	if node == nil {
 		return ""
 	}
-	if value, ok := nodeMeta(node, basetypes.MetaModuleName).(string); ok && strings.TrimSpace(value) != "" {
+	if value, ok := nodeMeta(node, basetypes.MetaCompilationID).(string); ok && strings.TrimSpace(value) != "" {
 		return strings.TrimSpace(value)
-	}
-	if node.UnitKind == "" || node.UnitKind == basetypes.CodeUnitKindModule || node.UnitKind == basetypes.CodeUnitKindPackage || node.UnitKind == basetypes.CodeUnitKindNamespace {
-		return InternalUnit(node)
 	}
 	return ""
 }
@@ -70,11 +67,8 @@ func assemblyIdentity(node *basetypes.Node) string {
 	if node == nil {
 		return ""
 	}
-	if value, ok := nodeMeta(node, "assembly_id").(string); ok && strings.TrimSpace(value) != "" {
+	if value, ok := nodeMeta(node, basetypes.MetaAssemblyID).(string); ok && strings.TrimSpace(value) != "" {
 		return strings.TrimSpace(value)
-	}
-	if node.UnitKind == "" || node.UnitKind == basetypes.CodeUnitKindNamespace || node.UnitKind == basetypes.CodeUnitKindPackage {
-		return InternalUnit(node)
 	}
 	return ""
 }

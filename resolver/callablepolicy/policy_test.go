@@ -80,17 +80,17 @@ func TestEvaluateRejectedConstraintOutranksIndeterminate(t *testing.T) {
 }
 
 func TestEvaluateCSharpCompoundVisibility(t *testing.T) {
-	candidate := CallableFacts{Language: basetypes.LanguageCSharp, Owner: "Base", Unit: "assembly"}
+	candidate := CallableFacts{Language: basetypes.LanguageCSharp, Owner: "Base", Unit: "namespace", Assembly: "assembly"}
 	tests := []struct {
 		name       string
 		visibility string
 		call       CallContext
 		want       Compatibility
 	}{
-		{name: "protected internal same assembly", visibility: basetypes.VisibilityProtectedInternal, call: CallContext{CallerUnit: "assembly", CallerSubtype: OptionalBool{Known: true}}, want: Compatible},
-		{name: "protected internal subtype", visibility: basetypes.VisibilityProtectedInternal, call: CallContext{CallerUnit: "other", CallerSubtype: OptionalBool{Known: true, Value: true}}, want: Compatible},
-		{name: "private protected requires assembly", visibility: basetypes.VisibilityPrivateProtected, call: CallContext{CallerUnit: "other", CallerSubtype: OptionalBool{Known: true, Value: true}}, want: Rejected},
-		{name: "private protected requires subtype", visibility: basetypes.VisibilityPrivateProtected, call: CallContext{CallerUnit: "assembly", CallerSubtype: OptionalBool{Known: true}}, want: Rejected},
+		{name: "protected internal same assembly", visibility: basetypes.VisibilityProtectedInternal, call: CallContext{CallerAssembly: "assembly", CallerSubtype: OptionalBool{Known: true}}, want: Compatible},
+		{name: "protected internal subtype", visibility: basetypes.VisibilityProtectedInternal, call: CallContext{CallerAssembly: "other", CallerSubtype: OptionalBool{Known: true, Value: true}}, want: Compatible},
+		{name: "private protected requires assembly", visibility: basetypes.VisibilityPrivateProtected, call: CallContext{CallerAssembly: "other", CallerSubtype: OptionalBool{Known: true, Value: true}}, want: Rejected},
+		{name: "private protected requires subtype", visibility: basetypes.VisibilityPrivateProtected, call: CallContext{CallerAssembly: "assembly", CallerSubtype: OptionalBool{Known: true}}, want: Rejected},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
