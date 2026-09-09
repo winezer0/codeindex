@@ -3,6 +3,7 @@ package indexer
 import (
 	"runtime"
 
+	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
@@ -78,6 +79,8 @@ type IndexConfig struct {
 	HTTPClientAliases []string
 	// FriendProjects grants selected projects access to internal declarations in an owning project.
 	FriendProjects map[string][]string
+	// BuildIdentityProvider resolves explicit assembly and compilation-module identities.
+	BuildIdentityProvider buildidentity.Provider
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
 }

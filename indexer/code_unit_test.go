@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -29,6 +30,19 @@ func TestIndexContextAppliesCanonicalScope(t *testing.T) {
 	}
 	if node.UnitKind != basetypes.CodeUnitKindPackage || node.UnitID == "" {
 		t.Fatalf("unit identity = kind %q id %q", node.UnitKind, node.UnitID)
+	}
+}
+
+func TestIndexContextAppliesBuildIdentityProvider(t *testing.T) {
+	node := &basetypes.Node{Language: basetypes.LanguageCSharp, FilePath: "service.cs"}
+	context := IndexContext{ProjectID: "project", ScopeID: "scope", BuildIdentityProvider: buildidentity.ProviderFunc(func(buildidentity.Request) (buildidentity.Identity, error) {
+		return buildidentity.Identity{AssemblyID: "assembly:service"}, nil
+	})}
+	if err := context.ApplyNode(node); err != nil {
+		t.Fatal(err)
+	}
+	if got := node.Meta[basetypes.MetaAssemblyID]; got != "assembly:service" {
+		t.Fatalf("assembly identity = %v", got)
 	}
 }
 
