@@ -15,6 +15,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // Phase3Report summarizes resolver and contract work completed for one graph.
@@ -274,7 +275,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if importedName == "" {
 			importedName = binding.LocalName
 		}
-		hint := basetypes.ImportCodeUnitHint(basetypes.LanguageGo, binding.ImportPath, "", basetypes.ImportBindingKindPackage)
+		hint := langimports.ImportCodeUnitHint(basetypes.LanguageGo, binding.ImportPath, "", basetypes.ImportBindingKindPackage)
 		parserContext, contextErr := idx.buildParserContext(binding.FilePath, basetypes.LanguageGo)
 		if contextErr != nil {
 			return fmt.Errorf("build Go import binding context: %w", contextErr)

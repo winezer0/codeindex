@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *testing.T) {
@@ -180,7 +181,7 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./a", ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamespace, UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./a", "*", basetypes.ImportBindingKindNamespace), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./a", ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamespace, UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./a", "*", basetypes.ImportBindingKindNamespace), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
@@ -220,7 +221,7 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./contracts", ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamed, UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./contracts", "Service", basetypes.ImportBindingKindNamed), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, Language: basetypes.LanguageTypeScript, RawImportPath: "./contracts", ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindNamed, UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageTypeScript, "./contracts", "Service", basetypes.ImportBindingKindNamed), TargetUnitID: first.UnitID, ResolutionState: basetypes.ResolutionResolved, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {

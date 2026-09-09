@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // persistImportBindingTargetUnits resolves unique project-local code units after graph construction.
@@ -123,7 +124,7 @@ func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string
 }
 
 func bindingUnitKey(scopeID, projectID, language, unitKind, moduleID, coordinate, symbol string) string {
-	return strings.Join([]string{scopeID, projectID, basetypes.CodeUnitLanguageFamily(language), unitKind, strings.TrimSpace(moduleID), path.Clean(coordinate), symbol}, "\x00")
+	return strings.Join([]string{scopeID, projectID, langimports.CodeUnitLanguageFamily(language), unitKind, strings.TrimSpace(moduleID), path.Clean(coordinate), symbol}, "\x00")
 }
 
 func nodeUnitCoordinates(node *basetypes.Node) []string {
@@ -142,7 +143,7 @@ func nodeUnitCoordinates(node *basetypes.Node) []string {
 			coordinates = append(coordinates, coordinate)
 		}
 	}
-	if basetypes.CodeUnitLanguageFamily(node.Language) == basetypes.CodeUnitLanguageFamily(basetypes.LanguageJavaScript) && path.Base(fileModule) == "index" {
+	if langimports.CodeUnitLanguageFamily(node.Language) == langimports.CodeUnitLanguageFamily(basetypes.LanguageJavaScript) && path.Base(fileModule) == "index" {
 		coordinates = append(coordinates, path.Dir(fileModule))
 	}
 	return coordinates
@@ -165,7 +166,7 @@ func bindingLogicalPath(binding graph_store.ImportBinding) string {
 	if strings.EqualFold(binding.Language, basetypes.LanguageRust) {
 		logicalPath = rustBindingLogicalPath(binding.FilePath, logicalPath)
 	}
-	modulePath := basetypes.ImportCodeUnitHint(binding.Language, binding.UnitHint.ModuleID, "", binding.BindingKind).LogicalPath
+	modulePath := langimports.ImportCodeUnitHint(binding.Language, binding.UnitHint.ModuleID, "", binding.BindingKind).LogicalPath
 	if strings.EqualFold(binding.Language, basetypes.LanguageGo) && modulePath != "" && modulePath != "." {
 		if logicalPath == modulePath {
 			logicalPath = "."

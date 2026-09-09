@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // TestListForFile verifies scope inference, path normalization, and stable bindings.
@@ -22,11 +23,11 @@ func TestListForFile(t *testing.T) {
 	fileNode := &basetypes.Node{Kind: basetypes.KindFile, Name: "main.go", FilePath: `src\main.go`, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID}
 	fileNode.InitNodeID()
 	require.NoError(t, reader.AddBatchContext(ctx, []*basetypes.Node{fileNode}, nil))
-	binding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.go", RawImportPath: "fmt", ImportPath: "fmt", LocalName: "fmt", ImportedName: "fmt", UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "fmt", "fmt", basetypes.ImportBindingKindNamed)}
+	binding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.go", RawImportPath: "fmt", ImportPath: "fmt", LocalName: "fmt", ImportedName: "fmt", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "fmt", "fmt", basetypes.ImportBindingKindNamed)}
 	second := binding
 	second.ImportPath, second.LocalName, second.ImportedName = "bytes", "bytes", "bytes"
 	second.RawImportPath = "bytes"
-	second.UnitHint = basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "bytes", "bytes", basetypes.ImportBindingKindNamed)
+	second.UnitHint = langimports.ImportCodeUnitHint(basetypes.LanguageGo, "bytes", "bytes", basetypes.ImportBindingKindNamed)
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.go", []graph_store.ImportBinding{binding, second}))
 	result, err := importbinding.ListForFile(ctx, reader, `src\main.go`)
 	require.NoError(t, err)
@@ -47,7 +48,7 @@ func TestListForFileInScope(t *testing.T) {
 	scopeID, err := scope.BuildScopeID("w", "r", "p")
 	require.NoError(t, err)
 	codeScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID}
-	base := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.ts", RawImportPath: "pkg", ImportPath: "pkg", UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageTypeScript, "pkg", "", basetypes.ImportBindingKindNamed), StartLine: 2, StartCol: 8}
+	base := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: scopeID, FilePath: "src/main.ts", RawImportPath: "pkg", ImportPath: "pkg", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageTypeScript, "pkg", "", basetypes.ImportBindingKindNamed), StartLine: 2, StartCol: 8}
 	first := base
 	first.LocalName, first.ImportedName, first.BindingOrdinal = "localA", "exportedA", 0
 	second := base
@@ -135,8 +136,8 @@ func TestListForFileInScopeDoesNotMixProjects(t *testing.T) {
 	require.NoError(t, err)
 	firstScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID}
 	secondScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID}
-	first := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID, FilePath: "main.go", RawImportPath: "first/pkg", ImportPath: "first/pkg", LocalName: "pkg", UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "first/pkg", "", basetypes.ImportBindingKindPackage)}
-	second := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID, FilePath: "main.go", RawImportPath: "second/pkg", ImportPath: "second/pkg", LocalName: "pkg", UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "second/pkg", "", basetypes.ImportBindingKindPackage)}
+	first := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID, FilePath: "main.go", RawImportPath: "first/pkg", ImportPath: "first/pkg", LocalName: "pkg", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "first/pkg", "", basetypes.ImportBindingKindPackage)}
+	second := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID, FilePath: "main.go", RawImportPath: "second/pkg", ImportPath: "second/pkg", LocalName: "pkg", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "second/pkg", "", basetypes.ImportBindingKindPackage)}
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, firstScope, "main.go", []graph_store.ImportBinding{first}))
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, secondScope, "main.go", []graph_store.ImportBinding{second}))
 

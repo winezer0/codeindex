@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // ResolveRustCodeUnit maps a Rust file to its crate or module code unit.
@@ -33,7 +34,7 @@ func ResolveRustCrateIdentity(node *basetypes.Node) string {
 	if crateRoot == "" {
 		return ""
 	}
-	return strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), basetypes.CodeUnitKindCrate, rustModuleID(node), crateRoot}, "\x00")
+	return strings.Join([]string{node.ScopeID, node.ProjectID, langimports.CodeUnitLanguageFamily(node.Language), basetypes.CodeUnitKindCrate, rustModuleID(node), crateRoot}, "\x00")
 }
 
 // RustCrateRoot returns the workspace-relative source root for a Rust crate.

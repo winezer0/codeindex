@@ -2819,3 +2819,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Build-identity failure E2E tests run the complete Parser → Indexer → Memory/SQLite Graph path and assert retained nodes/edges, no failed file, partial quality, and one stable diagnostic.
 - Full workspace testing exposed parser fixtures that wrote `parsed` nodes directly to Graph Store. Those tests now use `graph_store/testutil.MaterializeParserNodes`, after language marker materialization where required; production persistence remains strict. The final Parser, Semantic, Codeindex, mgsast, and WebUI workspace run passes.
 - Memory and SQLite share the same persisted-boundary normalizer: `complete` and structurally valid `incomplete` are accepted, while `parsed` is rejected.
+
+## 2026-09-09 Parser langutils API migration follow-up
+
+- Codeindex now consumes `CodeUnitLanguageFamily`, `ImportCodeUnitHint`, and `NormalizeImportBindingFacts` from `parser/languages/langutils/imports`, matching the parser ownership boundary. No compatibility wrappers were added in `basetypes`; the workspace is developed and rebuilt together.

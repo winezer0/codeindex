@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // persistParserImportBindings materializes syntax-level import facts for every language.
@@ -18,7 +19,7 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 	if pc.Workspace.ScopeID == "" {
 		return fmt.Errorf("parser workspace scope_id is required for import bindings")
 	}
-	facts, err := basetypes.NormalizeImportBindingFacts(result.ImportBindingFacts)
+	facts, err := langimports.NormalizeImportBindingFacts(result.ImportBindingFacts)
 	if err != nil {
 		return fmt.Errorf("import binding facts for %s: %w", relPath, err)
 	}

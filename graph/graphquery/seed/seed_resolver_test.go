@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
@@ -252,7 +253,7 @@ func seedTestImportBinding(filePath, localName, importedName, declaredPackageNam
 		RepoPrefix: "repo", ProjectID: "app", FilePath: filePath,
 		RawImportPath: "database/sql", ImportPath: "database/sql", LocalName: localName,
 		ImportedName: importedName, DeclaredPackageName: declaredPackageName,
-		UnitHint: basetypes.ImportCodeUnitHint(basetypes.LanguageGo, "database/sql", importedName, basetypes.ImportBindingKindNamed),
+		UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "database/sql", importedName, basetypes.ImportBindingKindNamed),
 	}
 }
 func seedCallEdge(from, to, filePath, origin string) *basetypes.Edge {

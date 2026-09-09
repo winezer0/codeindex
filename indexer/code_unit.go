@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/language"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
 // applyCodeUnitIdentity assigns one deterministic language-level unit to a node.
@@ -25,7 +26,7 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 	}
 	node.UnitKind = kind
 	moduleID := codeUnitModuleID(node)
-	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, basetypes.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
+	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, langimports.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
 	if err := resolveAccessBoundaries(node, logicalPath); err != nil {
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
 		return
