@@ -163,6 +163,9 @@ func (idx *Indexer) rewriteScopedNodesWithResolutions(nodes []*basetypes.Node, p
 		if resolution.Status != "" && resolution.Status != buildidentity.ResolutionResolved {
 			issues = appendResolutionIssue(issues, resolution)
 		}
+		for _, issue := range resolution.Issues {
+			issues = appendResolutionIssue(issues, buildidentity.Resolution{Status: issue.Status, Message: issue.Message})
+		}
 		candidate.InitNodeID()
 		if candidate.Meta != nil {
 			if _, ok := candidate.Meta[basetypes.MetaContractNodeID].(string); ok {

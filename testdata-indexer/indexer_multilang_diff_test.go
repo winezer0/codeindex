@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	indexerlanguage "github.com/winezer0/codeindex/indexer/language"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
@@ -73,7 +74,9 @@ func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, langu
 		require.NoError(t, err)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
-		g.AddBatchContext(context.Background(), res.Nodes, res.Edges)
+		indexerlanguage.MaterializeParserBoundaryMarkers(res.Nodes)
+		graph_testutil.MaterializeParserNodes(res.Nodes)
+		require.NoError(t, g.AddBatchContext(context.Background(), res.Nodes, res.Edges))
 	}
 }
 func collectExtractorFiles(t *testing.T, root string, exts []string) []string {

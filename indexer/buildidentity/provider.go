@@ -48,8 +48,15 @@ type Resolution struct {
 	Identity
 	FriendAssemblyIDs          []string
 	FriendCompilationModuleIDs []string
+	Issues                     []Issue
 	Status                     ResolutionStatus
 	Message                    string
+}
+
+// Issue describes a non-fatal build-model gap alongside a resolved identity.
+type Issue struct {
+	Status  ResolutionStatus
+	Message string
 }
 
 // Provider resolves build identities without depending on the Indexer package.
@@ -101,6 +108,7 @@ func (resolution Resolution) Normalize() Resolution {
 	resolution.Message = strings.TrimSpace(resolution.Message)
 	resolution.FriendAssemblyIDs = normalizeIdentityList(resolution.FriendAssemblyIDs)
 	resolution.FriendCompilationModuleIDs = normalizeIdentityList(resolution.FriendCompilationModuleIDs)
+	resolution.Issues = normalizeIssues(resolution.Issues)
 	return resolution
 }
 
@@ -136,7 +144,27 @@ func (resolution Resolution) ValidateFor(request Request) error {
 			return fmt.Errorf("%w: friend compilation=%q", ErrIdentityInvalid, identity)
 		}
 	}
+	for _, issue := range resolution.Issues {
+		if issue.Status != ResolutionUnavailable && issue.Status != ResolutionAmbiguous && issue.Status != ResolutionInvalid {
+			return fmt.Errorf("%w: invalid issue status %q", ErrIdentityInvalid, issue.Status)
+		}
+	}
 	return nil
+}
+
+func normalizeIssues(values []Issue) []Issue {
+	result := make([]Issue, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, issue := range values {
+		issue.Message = strings.TrimSpace(issue.Message)
+		key := string(issue.Status) + "\x00" + issue.Message
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		result = append(result, issue)
+	}
+	return result
 }
 
 func normalizeIdentityList(values []string) []string {

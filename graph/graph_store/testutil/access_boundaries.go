@@ -15,3 +15,10 @@ func MaterializeParserAccessBoundaries(node *basetypes.Node) {
 		}
 	}
 }
+
+// MaterializeParserNodes prepares all nodes in an isolated parser fixture.
+func MaterializeParserNodes(nodes []*basetypes.Node) {
+	for _, node := range nodes {
+		MaterializeParserAccessBoundaries(node)
+	}
+}

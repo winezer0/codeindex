@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func resolveKotlinFriends(request Request, compilationID string) ([]string, error) {
+func resolveKotlinFriends(request Request, compilationID string, readFile func(string) ([]byte, error)) ([]string, error) {
 	if !strings.EqualFold(request.Language, "kotlin") || compilationID == "" {
 		return nil, nil
 	}
@@ -23,11 +23,14 @@ func resolveKotlinFriends(request Request, compilationID string) ([]string, erro
 	if len(paths) != 1 {
 		return nil, nil
 	}
-	data, err := os.ReadFile(paths[0])
+	data, err := readFile(paths[0])
 	if err != nil {
 		return nil, fmt.Errorf("%w: read %q: %v", ErrManifestInvalid, paths[0], err)
 	}
-	current := kotlinSourceSetFromManifest(request, data)
+	current, err := kotlinSourceSetFromManifest(request, data)
+	if err != nil {
+		return nil, err
+	}
 	if current == "" {
 		return nil, nil
 	}
@@ -43,6 +46,7 @@ func resolveKotlinFriends(request Request, compilationID string) ([]string, erro
 }
 
 func kotlinAssociateWithPairs(data []byte) [][2]string {
+	data = stripGradleComments(data)
 	patterns := []*regexp.Regexp{
 		regexp.MustCompile(`(?m)\b([A-Za-z][A-Za-z0-9_]*)\.associateWith\s*\(\s*([A-Za-z][A-Za-z0-9_]*)\s*\)`),
 		regexp.MustCompile(`(?s)getByName\s*\(\s*["']([^"']+)["']\s*\).*?associateWith\s*\(\s*getByName\s*\(\s*["']([^"']+)["']\s*\)\s*\)`),
@@ -58,7 +62,7 @@ func kotlinAssociateWithPairs(data []byte) [][2]string {
 	return pairs
 }
 
-func resolveCSharpFriends(request Request) ([]string, error) {
+func resolveCSharpFriends(request Request, readFile func(string) ([]byte, error)) ([]string, error) {
 	if !strings.EqualFold(request.Language, "csharp") || request.RepositoryRoot == "" {
 		return nil, nil
 	}
@@ -67,7 +71,7 @@ func resolveCSharpFriends(request Request) ([]string, error) {
 		return nil, fmt.Errorf("%w: scan csharp friends: %v", ErrManifestInvalid, err)
 	}
 	if len(paths) > 1 {
-		paths, err = selectCSharpProject(paths, request)
+		paths, err = selectCSharpProject(paths, request, readFile)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +79,7 @@ func resolveCSharpFriends(request Request) ([]string, error) {
 	if len(paths) != 1 {
 		return nil, nil
 	}
-	data, err := os.ReadFile(paths[0])
+	data, err := readFile(paths[0])
 	if err != nil {
 		return nil, fmt.Errorf("%w: read %q: %v", ErrManifestInvalid, paths[0], err)
 	}
@@ -83,7 +87,7 @@ func resolveCSharpFriends(request Request) ([]string, error) {
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
-	return resolveAssemblyNames(request, names)
+	return resolveAssemblyNames(request, names, readFile)
 }
 
 func parseInternalsVisibleTo(data []byte) ([]string, error) {
@@ -109,22 +113,29 @@ func parseInternalsVisibleTo(data []byte) ([]string, error) {
 	return names, nil
 }
 
-func resolveAssemblyNames(request Request, names []string) ([]string, error) {
+func resolveAssemblyNames(request Request, names []string, readFile func(string) ([]byte, error)) ([]string, error) {
 	wanted := make(map[string]struct{}, len(names))
 	for _, name := range names {
 		wanted[name] = struct{}{}
 	}
 	resolved := make(map[string]string, len(names))
+	invalidProjects := 0
 	err := filepath.WalkDir(request.RepositoryRoot, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".csproj") {
+		if walkErr != nil {
+			invalidProjects++
 			return nil
 		}
-		data, readErr := os.ReadFile(path)
+		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".csproj") {
+			return nil
+		}
+		data, readErr := readFile(path)
 		if readErr != nil {
+			invalidProjects++
 			return nil
 		}
 		name, parseErr := parseAssemblyName(data)
 		if parseErr != nil {
+			invalidProjects++
 			return nil
 		}
 		if name == "" {
@@ -149,6 +160,15 @@ func resolveAssemblyNames(request Request, names []string) ([]string, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	for name := range wanted {
+		if resolved[name] != "" {
+			continue
+		}
+		if invalidProjects > 0 {
+			return nil, fmt.Errorf("%w: friend assembly=%q could not be resolved because %d project manifest(s) were unreadable", ErrManifestInvalid, name, invalidProjects)
+		}
+		return nil, fmt.Errorf("%w: friend assembly=%q was not found", ErrManifestUnavailable, name)
 	}
 	identities := make([]string, 0, len(resolved))
 	for _, name := range names {

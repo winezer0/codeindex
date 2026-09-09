@@ -82,6 +82,7 @@ func indexerGoParseTestdata(t *testing.T, g graph_store.Store) {
 		require.True(t, ok)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(res.Nodes)
 		require.NoError(t, g.AddBatchContext(context.Background(), res.Nodes, res.Edges))
 	}
 }

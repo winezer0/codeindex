@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -119,6 +120,7 @@ func setup(root chi.Router) { root.Mount("/admin", admin.Router()) }`,
 	for filePath, source := range files {
 		result, err := parsergo.NewGoExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
 		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
 			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguageGo,
@@ -154,6 +156,7 @@ app.register(routes, { prefix: '/api' });`,
 	for filePath, source := range files {
 		result, err := parserjs.NewJavaScriptExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
 		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
 			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguageJavaScript,
@@ -190,6 +193,7 @@ app.use('/api', routes);`,
 	for filePath, source := range files {
 		result, err := parserjs.NewJavaScriptExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
 		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
 			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguageJavaScript,
@@ -229,6 +233,7 @@ app.include_router(router, prefix='/api')
 	for filePath, source := range files {
 		result, err := parserpy.NewPythonExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
 		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
 			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePython,
@@ -268,6 +273,7 @@ app.register_blueprint(bp, url_prefix='/api')
 	for filePath, source := range files {
 		result, err := parserpy.NewPythonExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
 		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
 			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePython,

@@ -25,3 +25,11 @@ func TestMaterializeParserAccessBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestMaterializeParserNodes(t *testing.T) {
+	nodes := []*basetypes.Node{{AccessBoundaryState: basetypes.AccessBoundaryStateParsed}, nil}
+	MaterializeParserNodes(nodes)
+	if nodes[0].AccessBoundaryState != basetypes.AccessBoundaryStateComplete {
+		t.Fatalf("state = %q", nodes[0].AccessBoundaryState)
+	}
+}

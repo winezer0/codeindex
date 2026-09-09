@@ -153,6 +153,27 @@ func TestManifestProviderSelectsColocatedCSharpProjectByCompileItem(t *testing.T
 	}
 }
 
+func TestCSharpCompileOwnershipPatterns(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		project string
+		file    string
+		want    bool
+	}{
+		{name: "windows glob", project: `<Project><ItemGroup><Compile Include="src\tests\**\*.cs" /></ItemGroup></Project>`, file: "src/tests/Feature.cs", want: true},
+		{name: "exclude", project: `<Project><ItemGroup><Compile Include="src/**/*.cs" Exclude="src/generated/**" /></ItemGroup></Project>`, file: "src/generated/Feature.cs"},
+		{name: "remove", project: `<Project><ItemGroup><Compile Include="src/**/*.cs" Remove="src/generated/**" /></ItemGroup></Project>`, file: "src/generated/Feature.cs"},
+		{name: "conditional", project: `<Project><ItemGroup Condition="'$(Mode)' == 'Tests'"><Compile Include="src/tests/**/*.cs" /></ItemGroup></Project>`, file: "src/tests/Feature.cs"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := csharpExplicitlyIncludes([]byte(test.project), test.file)
+			if err != nil || got != test.want {
+				t.Fatalf("included = %v, error = %v", got, err)
+			}
+		})
+	}
+}
+
 func TestManifestProviderResolvesCustomKotlinSourceSet(t *testing.T) {
 	root := t.TempDir()
 	content := `rootProject.name = "service"
@@ -179,6 +200,105 @@ test.associateWith(main)`
 	want := "workspace::repo::.::compilation::service:test"
 	if err != nil || len(resolution.FriendCompilationModuleIDs) != 1 || resolution.FriendCompilationModuleIDs[0] != want {
 		t.Fatalf("resolution = %+v, error = %v", resolution, err)
+	}
+}
+
+func TestManifestProviderIgnoresCommentedKotlinConfiguration(t *testing.T) {
+	root := t.TempDir()
+	content := `rootProject.name = "service"
+// val fake by creating { kotlin.srcDir("generated") }
+/* test.associateWith(main) */`
+	if err := os.WriteFile(filepath.Join(root, "build.gradle.kts"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := NewManifestProvider().Resolve(Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ProjectRoot: root, Language: "kotlin", FilePath: "generated/Feature.kt"})
+	if err != nil || resolution.CompilationModuleID != "workspace::repo::.::compilation::service" || len(resolution.FriendCompilationModuleIDs) != 0 {
+		t.Fatalf("resolution = %+v, error = %v", resolution, err)
+	}
+}
+
+func TestManifestProviderReportsConflictingKotlinSourceSets(t *testing.T) {
+	root := t.TempDir()
+	content := `rootProject.name = "service"
+val first by creating { kotlin.srcDir("generated") }
+val second by creating { kotlin.srcDir("generated") }`
+	if err := os.WriteFile(filepath.Join(root, "build.gradle.kts"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := NewManifestProvider().Resolve(Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ProjectRoot: root, Language: "kotlin", FilePath: "generated/Feature.kt"})
+	if err != nil || resolution.Status != ResolutionAmbiguous {
+		t.Fatalf("resolution = %+v, error = %v", resolution, err)
+	}
+}
+
+func TestManifestProviderReportsMissingFriendWithoutDroppingAssembly(t *testing.T) {
+	root := t.TempDir()
+	content := `<Project><PropertyGroup><AssemblyName>Service</AssemblyName></PropertyGroup><ItemGroup><InternalsVisibleTo Include="Missing.Tests" /></ItemGroup></Project>`
+	if err := os.WriteFile(filepath.Join(root, "Service.csproj"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	resolution, err := NewManifestProvider().Resolve(Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", RepositoryRoot: root, ProjectRoot: root, Language: "csharp", FilePath: "Service.cs"})
+	if err != nil || resolution.AssemblyID == "" || len(resolution.Issues) != 1 || resolution.Issues[0].Status != ResolutionUnavailable {
+		t.Fatalf("resolution = %+v, error = %v", resolution, err)
+	}
+}
+
+func TestManifestProviderCachesRepositoryFriendModelUntilReset(t *testing.T) {
+	root := t.TempDir()
+	service := filepath.Join(root, "service")
+	tests := filepath.Join(root, "tests")
+	if err := os.MkdirAll(service, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(tests, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	serviceXML := `<Project><PropertyGroup><AssemblyName>Service</AssemblyName></PropertyGroup><ItemGroup><InternalsVisibleTo Include="Tests" /></ItemGroup></Project>`
+	if err := os.WriteFile(filepath.Join(service, "Service.csproj"), []byte(serviceXML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	testProject := filepath.Join(tests, "Tests.csproj")
+	if err := os.WriteFile(testProject, []byte(`<Project><PropertyGroup><AssemblyName>Tests</AssemblyName></PropertyGroup></Project>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider := NewManifestProvider()
+	request := Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "service", RepositoryRoot: root, ProjectRoot: service, Language: "csharp", FilePath: "service/First.cs"}
+	first, err := provider.Resolve(request)
+	if err != nil || len(first.FriendAssemblyIDs) != 1 {
+		t.Fatalf("first = %+v, error = %v", first, err)
+	}
+	if err := os.Remove(testProject); err != nil {
+		t.Fatal(err)
+	}
+	request.FilePath = "service/Second.cs"
+	second, err := provider.Resolve(request)
+	if err != nil || len(second.FriendAssemblyIDs) != 1 {
+		t.Fatalf("cached = %+v, error = %v", second, err)
+	}
+	provider.Reset()
+	third, err := provider.Resolve(request)
+	if err != nil || len(third.FriendAssemblyIDs) != 0 || len(third.Issues) != 1 {
+		t.Fatalf("reset = %+v, error = %v", third, err)
+	}
+}
+
+func TestManifestProviderUsesAuthoritativeModelAndCachesResult(t *testing.T) {
+	calls := 0
+	model := ModelProviderFunc(func(request Request) (Resolution, bool, error) {
+		calls++
+		identity, err := BuildAssemblyID(request, "Model.Service")
+		return Resolution{Identity: Identity{AssemblyID: identity}, Status: ResolutionResolved}, true, err
+	})
+	provider := NewManifestProviderWithModels(model)
+	request := Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ProjectRoot: t.TempDir(), Language: "csharp", FilePath: "Service.cs"}
+	for range 2 {
+		resolution, err := provider.Resolve(request)
+		if err != nil || resolution.AssemblyID != "workspace::repo::.::assembly::Model.Service" {
+			t.Fatalf("resolution = %+v, error = %v", resolution, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("model calls = %d", calls)
 	}
 }
 

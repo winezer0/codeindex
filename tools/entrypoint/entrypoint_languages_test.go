@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	indexerlanguage "github.com/winezer0/codeindex/indexer/language"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -116,6 +117,7 @@ func TestResolverFindsEntrypointsFromAllLocalExtractors(t *testing.T) {
 			t.Fatalf("%s extraction: %v", tc.name, err)
 		}
 		indexerlanguage.MaterializeParserBoundaryMarkers(result.Nodes)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		if err := store.AddBatchContext(context.Background(), result.Nodes, result.Edges); err != nil {
 			t.Fatalf("%s persist: %v", tc.name, err)
 		}
@@ -165,6 +167,7 @@ func TestResolverIgnoresArbitraryMainInNonMainLanguages(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s extraction: %v", tc.file, err)
 		}
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		if err := store.AddBatchContext(context.Background(), result.Nodes, result.Edges); err != nil {
 			t.Fatalf("%s persist: %v", tc.file, err)
 		}

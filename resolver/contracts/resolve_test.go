@@ -93,6 +93,7 @@ func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
 	for filePath, source := range files {
 		result, err := parserphp.NewPHPExtractor().Extract(filePath, []byte(source), nil)
 		require.NoError(t, err)
+		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, store.AddBatchContext(ctx, result.Nodes, result.Edges))
 		for _, contract := range synthesis.ExtractFile(ctx, synthesis.Input{FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePHP, Nodes: result.Nodes, Edges: result.Edges}, nil) {
 			node := contractNode(contract.NodeID, contract.ID, contract.Role)
