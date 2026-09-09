@@ -17,8 +17,7 @@ func FactsFromNode(node, owner *basetypes.Node) CallableFacts {
 	visibility, boundaries := accessFacts(node, visibility)
 	state := node.AccessBoundaryState
 	if state == "" {
-		// In-memory fixtures predate persisted state and represent materialized facts.
-		state = basetypes.AccessBoundaryStateComplete
+		state = basetypes.AccessBoundaryStateUnknown
 	}
 	if state != basetypes.AccessBoundaryStateComplete && state != basetypes.AccessBoundaryStateIncomplete && state != basetypes.AccessBoundaryStateParsed && state != basetypes.AccessBoundaryStateUnknown {
 		state = basetypes.AccessBoundaryStateUnknown

@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -16,7 +17,7 @@ func TestRewriteScopedNodesIsAtomicOnProviderFailure(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "service.csproj"), []byte(`<Project />`), 0o644))
 	expected := errors.New("identity failed")
 	calls := 0
-	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ProviderFunc(func(request buildidentity.Request) (buildidentity.Identity, error) {
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ProviderFunc(func(_ context.Context, request buildidentity.Request) (buildidentity.Identity, error) {
 		calls++
 		if calls == 2 {
 			return buildidentity.Identity{}, expected
@@ -42,7 +43,7 @@ func TestRewriteScopedNodesIsAtomicOnProviderFailure(t *testing.T) {
 
 func TestRewriteScopedNodesPreservesNodesForManifestIssue(t *testing.T) {
 	root := t.TempDir()
-	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ResolutionProviderFunc(func(buildidentity.Request) (buildidentity.Resolution, error) {
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", config: IndexConfig{BuildIdentityProvider: buildidentity.ResolutionProviderFunc(func(context.Context, buildidentity.Request) (buildidentity.Resolution, error) {
 		return buildidentity.Resolution{Status: buildidentity.ResolutionInvalid, Message: "invalid manifest"}, nil
 	})}}
 	idx.Phase0PreScan(root)

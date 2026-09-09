@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -25,93 +24,6 @@ func (c *cancelDuringLayoutContext) Err() error {
 	}
 	c.remaining--
 	return nil
-}
-
-// ── parseGitRemote
-func TestParseGitRemote(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{
-			name:  "https github with .git",
-			input: "https://github.com/org/repo.git",
-			want:  "org/repo",
-		},
-		{
-			name:  "https github no .git",
-			input: "https://github.com/org/repo",
-			want:  "org/repo",
-		},
-		{
-			name:  "git@github scp style",
-			input: "git@github.com:org/repo.git",
-			want:  "org/repo",
-		},
-		{
-			name:  "git@github scp no .git",
-			input: "git@github.com:org/repo",
-			want:  "org/repo",
-		},
-		{
-			name:  "ssh:// protocol",
-			input: "ssh://git@github.com/org/repo.git",
-			want:  "org/repo",
-		},
-		{
-			name:  "git:// protocol",
-			input: "git://github.com/org/repo.git",
-			want:  "org/repo",
-		},
-		{
-			name:  "gitlab https",
-			input: "https://gitlab.com/my-group/my-project.git",
-			want:  "my-group/my-project",
-		},
-		{
-			name:  "self-hosted with port",
-			input: "ssh://git@git.internal.com:2222/team/repo.git",
-			want:  "team/repo",
-		},
-		{
-			name:  "nested org/team/repo",
-			input: "https://github.com/org/team/repo.git",
-			want:  "team/repo",
-		},
-		{
-			name:  "empty string",
-			input: "",
-			want:  "",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := parseGitRemote(tt.input)
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
-// ── detectGitRemote
-func TestDetectGitRemote(t *testing.T) {
-	// Create a temporary git repo
-	dir := t.TempDir()
-	require.NoError(t, exec.Command("git", "-C", dir, "init", "-b", "main").Run())
-	// No remote by default → returns empty
-	got, err := detectGitRemote(context.Background(), dir)
-	assert.NoError(t, err)
-	assert.Empty(t, got)
-	// Add remote
-	require.NoError(t, exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/org/repo.git").Run())
-	got, err = detectGitRemote(context.Background(), dir)
-	assert.NoError(t, err)
-	assert.Equal(t, "org/repo", got)
-	// Non-git directory → silent empty
-	nonGitDir := t.TempDir()
-	got, err = detectGitRemote(context.Background(), nonGitDir)
-	assert.NoError(t, err)
-	assert.Empty(t, got)
 }
 
 // ── detectGoModule
@@ -203,13 +115,9 @@ func TestDetectRepo_Priority(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "github.com/example/gomod-repo", got)
 }
-func TestDetectRepo_ManifestBeatsGitRemote(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not available")
-	}
+func TestDetectRepo_ManifestUsedWithGitMetadata(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, exec.Command("git", "-C", dir, "init", "-b", "main").Run())
-	require.NoError(t, exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/upstream/project.git").Run())
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".git"), 0755))
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.mod"),
 		[]byte("module internal.company/forked-project\ngo 1.21\n"),
@@ -362,15 +270,6 @@ func TestDetectLayoutHonorsCancellationDuringWorkspaceExpansion(t *testing.T) {
 	}
 }
 
-// ── parseGitRemote edge cases
-func TestParseGitRemote_MicrosoftLike(t *testing.T) {
-	// Azure DevOps uses https://dev.azure.com/org/project/_git/repo
-	// parseGitRemote takes the last two path segments
-	got := parseGitRemote("https://dev.azure.com/myorg/myproject/_git/myrepo.git")
-	// Last two segments are _git/myrepo (Azure DevOps URL special format)
-	assert.Equal(t, "_git/myrepo", got)
-}
-
 // ── Cargo name from package.json member
 func TestDetectCargoName_NoPackage(t *testing.T) {
 	dir := t.TempDir()
@@ -383,38 +282,12 @@ func TestDetectCargoName_NoPackage(t *testing.T) {
 	assert.Empty(t, detectCargoName(dir))
 }
 
-// ── Git remote sub-directory (-C)
-func TestDetectGitRemote_Subdir(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not available")
-	}
-	root := t.TempDir()
-	require.NoError(t, exec.Command("git", "-C", root, "init", "-b", "main").Run())
-	require.NoError(t, exec.Command("git", "-C", root, "remote", "add", "origin", "https://github.com/org/repo.git").Run())
-	// Create a subdirectory and detect from it
-	subDir := filepath.Join(root, "sub", "dir")
-	require.NoError(t, os.MkdirAll(subDir, 0755))
-	// Detect git remote from subdirectory (git -C supports parent directory lookup)
-	got, err := detectGitRemote(context.Background(), subDir)
-	assert.NoError(t, err)
-	// git -C sub/dir can also find the parent repo's remote
-	// Note: git -C actually only runs in that directory, doesn't walk up to find .git
-	// When run from subdir, git won't find root's remote
-	// This depends on whether git finds .git in a parent directory
-	assert.True(t, got == "" || got == "org/repo", "got: %q", got)
-}
-
-// ── Real-world integration test (requires git)
+// ── Real-world integration test
 func TestAutoDiscoverOnSelf(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not available")
-	}
 	// Auto-discover on this project itself, verify it doesn't crash
-	prefix, err := DetectRepo(context.Background(), ".")
+	prefix, err := DetectRepo(context.Background(), filepath.Join("..", ".."))
 	assert.NoError(t, err)
 	t.Logf("auto-discovered prefix for codeindex itself: %q", prefix)
-	// git remote returns org/repo (without host); go.mod returns full module path
-	// Since git remote has higher priority, result should be in org/repo form
 	assert.Contains(t, prefix, "/")
 	assert.NotEqual(t, ".", prefix)
 }
@@ -437,23 +310,6 @@ func TestDetectRepo_SkipNodeModules(t *testing.T) {
 	assert.Equal(t, "node_modules", prefix)
 	// While this is just a directory name, users typically don't index node_modules
 	// However, at the repo detection level this is correct — detection has no concept of "should not detect"
-}
-
-// ── SSH URL variants
-func TestParseGitRemote_SSHPortURL(t *testing.T) {
-	tests := []struct {
-		url  string
-		want string
-	}{
-		{"ssh://git@github.com:22/org/repo.git", "org/repo"},
-		{"ssh://git@bitbucket.org:7999/project/repo.git", "project/repo"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.url, func(t *testing.T) {
-			got := parseGitRemote(tt.url)
-			assert.Equal(t, tt.want, got)
-		})
-	}
 }
 
 // ── Ensure correct line handling in go.mod
@@ -615,12 +471,6 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 	assert.Equal(t, filepath.Base(dir)+"|.", res.Repos[0].RepoPrefix)
 }
 
-// ── Verify nolint compatibility: long-line URLs
-func TestParseGitRemote_LongGitHubURL(t *testing.T) {
-	got := parseGitRemote("https://github.com/very-long-org-name/very-long-repository-name-with-many-chars.git")
-	assert.Equal(t, "very-long-org-name/very-long-repository-name-with-many-chars", got)
-}
-
 // ── Ensure extglob special chars don't cause crash
 func TestDetectRepo_TildeDir(t *testing.T) {
 	// A path like ~/projects as input should not crash
@@ -628,11 +478,6 @@ func TestDetectRepo_TildeDir(t *testing.T) {
 	prefix, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, prefix)
-}
-func TestParseGitRemote_Empty(t *testing.T) {
-	assert.Equal(t, "", parseGitRemote(""))
-	assert.Equal(t, "", parseGitRemote("  "))
-	assert.Equal(t, "", parseGitRemote("\t\n"))
 }
 
 // ── Test: Ensure DetectMultiRepos results are stable

@@ -1,22 +1,24 @@
 package buildidentity
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
 
 func TestProviderFuncNormalizesIdentity(t *testing.T) {
 	expected := errors.New("provider failed")
-	provider := ProviderFunc(func(request Request) (Identity, error) {
+	provider := ProviderFunc(func(_ context.Context, request Request) (Identity, error) {
 		if request.Language != "csharp" || request.ProjectID != "service" {
 			t.Fatalf("request = %+v", request)
 		}
 		return Identity{AssemblyID: "  assembly  ", CompilationModuleID: " compilation "}, nil
 	})
-	identity, err := provider.Resolve(Request{Language: "csharp", ProjectID: "service"})
+	identity, err := provider.ResolveContext(context.Background(), Request{Language: "csharp", ProjectID: "service"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,10 +26,10 @@ func TestProviderFuncNormalizesIdentity(t *testing.T) {
 	if identity.AssemblyID != "assembly" || identity.CompilationModuleID != "compilation" {
 		t.Fatalf("identity = %+v", identity)
 	}
-	if _, err := ProviderFunc(func(Request) (Identity, error) { return Identity{}, expected }).Resolve(Request{}); !errors.Is(err, expected) {
+	if _, err := ProviderFunc(func(context.Context, Request) (Identity, error) { return Identity{}, expected }).ResolveContext(context.Background(), Request{}); !errors.Is(err, expected) {
 		t.Fatalf("error = %v", err)
 	}
-	identity, err = ProviderFunc(nil).Resolve(Request{})
+	identity, err = ProviderFunc(nil).ResolveContext(context.Background(), Request{})
 	if err != nil || identity.Identity != (Identity{}) || identity.Status != "" {
 		t.Fatalf("nil provider result = %+v, %v", identity, err)
 	}
@@ -282,26 +284,6 @@ func TestManifestProviderCachesRepositoryFriendModelUntilReset(t *testing.T) {
 	}
 }
 
-func TestManifestProviderUsesAuthoritativeModelAndCachesResult(t *testing.T) {
-	calls := 0
-	model := ModelProviderFunc(func(request Request) (Resolution, bool, error) {
-		calls++
-		identity, err := BuildAssemblyID(request, "Model.Service")
-		return Resolution{Identity: Identity{AssemblyID: identity}, Status: ResolutionResolved}, true, err
-	})
-	provider := NewManifestProviderWithModels(model)
-	request := Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ProjectRoot: t.TempDir(), Language: "csharp", FilePath: "Service.cs"}
-	for range 2 {
-		resolution, err := provider.Resolve(request)
-		if err != nil || resolution.AssemblyID != "workspace::repo::.::assembly::Model.Service" {
-			t.Fatalf("resolution = %+v, error = %v", resolution, err)
-		}
-	}
-	if calls != 1 {
-		t.Fatalf("model calls = %d", calls)
-	}
-}
-
 func TestManifestProviderIgnoresUnsupportedOrMissingProjects(t *testing.T) {
 	provider := NewManifestProvider()
 	identity, err := provider.Resolve(Request{ProjectRoot: t.TempDir(), Language: "go"})
@@ -396,5 +378,75 @@ func TestManifestProviderConcurrentResolve(t *testing.T) {
 	close(errorsFound)
 	for err := range errorsFound {
 		t.Error(err)
+	}
+}
+
+func TestManifestProviderResolveContextCancelsInflightWaiter(t *testing.T) {
+	root := t.TempDir()
+	projectPath := filepath.Join(root, "service.csproj")
+	if err := os.WriteFile(projectPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider := NewManifestProvider()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	provider.readFile = func(string) ([]byte, error) {
+		close(started)
+		<-release
+		return []byte(`<Project><PropertyGroup><AssemblyName>Service</AssemblyName></PropertyGroup></Project>`), nil
+	}
+	request := Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "service", ProjectRoot: root, Language: "csharp"}
+	done := make(chan error, 1)
+	go func() {
+		_, err := provider.ResolveContext(context.Background(), request)
+		done <- err
+	}()
+	<-started
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := provider.ResolveContext(canceled, request); !errors.Is(err, context.Canceled) {
+		t.Fatalf("waiter error = %v", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestManifestProviderResetRejectsStaleInflightResult(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "service.csproj"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider := NewManifestProvider()
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	calls := 0
+	provider.readFile = func(string) ([]byte, error) {
+		calls++
+		if calls == 1 {
+			close(firstStarted)
+			<-releaseFirst
+			return []byte(`<Project><PropertyGroup><AssemblyName>First</AssemblyName></PropertyGroup></Project>`), nil
+		}
+		return []byte(`<Project><PropertyGroup><AssemblyName>Second</AssemblyName></PropertyGroup></Project>`), nil
+	}
+	request := Request{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "service", ProjectRoot: root, Language: "csharp"}
+	firstDone := make(chan Resolution, 1)
+	go func() {
+		resolution, _ := provider.ResolveContext(context.Background(), request)
+		firstDone <- resolution
+	}()
+	<-firstStarted
+	provider.Reset()
+	second, err := provider.ResolveContext(context.Background(), request)
+	if err != nil || !strings.HasSuffix(second.AssemblyID, "::Second") {
+		t.Fatalf("second resolution = %+v, error = %v", second, err)
+	}
+	close(releaseFirst)
+	<-firstDone
+	cached, err := provider.ResolveContext(context.Background(), request)
+	if err != nil || cached.AssemblyID != second.AssemblyID || calls != 2 {
+		t.Fatalf("cached = %+v, calls=%d, error=%v", cached, calls, err)
 	}
 }

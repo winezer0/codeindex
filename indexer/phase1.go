@@ -213,7 +213,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	result.NormalizeEdges()
-	repairs, identityIssues, err := idx.applyIdentityScopeWithResolutions(absRoot, relPath, result)
+	repairs, identityIssues, err := idx.applyIdentityScopeWithResolutionsContext(ctx, absRoot, relPath, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
 		return

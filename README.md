@@ -332,9 +332,6 @@ type IndexConfig struct {
     // 排除规则
     ExcludePatterns   []string // Glob 排除模式
 
-    // 内容变换规则
-    TransformRules    []TransformRule
-
     // 多仓库支持
     RepoPrefix        string  // 多仓库模式下的仓库前缀
     WorkspaceID       string  // workspace 标识（硬边界）

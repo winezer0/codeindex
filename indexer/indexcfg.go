@@ -9,21 +9,6 @@ import (
 	"github.com/winezer0/parser/pipeline"
 )
 
-// TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
-type TransformRule struct {
-	// Name is the human-readable name of the rule, used only for logging.
-	Name string
-	// Glob is the glob pattern to match file paths (e.g. "**/*.proto").
-	Glob string
-	// Command is the external command to run (first element is the command name, rest are arguments).
-	// The command reads file content from stdin and writes transformed content to stdout.
-	Command []string
-	// Language, if non-empty, reclassifies files matching this rule as the specified language.
-	Language string
-	// TimeoutSeconds limits command runtime; 0 means use the default timeout (30 seconds).
-	TimeoutSeconds int
-}
-
 // IndexConfig is the configuration struct for the new indexer package (slim version).
 // Compared to the reference version, it trims clones, npm alias, workspace membership, and other config items.
 type IndexConfig struct {
@@ -39,8 +24,6 @@ type IndexConfig struct {
 	ExcludePatterns []string
 	// ExcludeTests controls whether conventional test source files are excluded from indexing.
 	ExcludeTests bool
-	// TransformRules is a list of content transform rules, applied in declared order.
-	TransformRules []TransformRule
 	// RepoPrefix is the canonical name-and-workspace-relative-realpath identity within WorkspaceID.
 	RepoPrefix string
 	// WorkspaceID is the hard-boundary slug of the graph, identifying the owning workspace.

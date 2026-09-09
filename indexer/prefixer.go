@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -14,11 +15,15 @@ import (
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
 func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, error) {
-	repairs, _, err := idx.applyIdentityScopeWithResolutions(absRoot, relPath, result)
+	repairs, _, err := idx.applyIdentityScopeWithResolutionsContext(context.Background(), absRoot, relPath, result)
 	return repairs, err
 }
 
 func (idx *Indexer) applyIdentityScopeWithResolutions(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, []buildidentity.Resolution, error) {
+	return idx.applyIdentityScopeWithResolutionsContext(context.Background(), absRoot, relPath, result)
+}
+
+func (idx *Indexer) applyIdentityScopeWithResolutionsContext(ctx context.Context, absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, []buildidentity.Resolution, error) {
 	if result == nil {
 		return ScopeRepairStats{}, nil, nil
 	}
@@ -28,7 +33,7 @@ func (idx *Indexer) applyIdentityScopeWithResolutions(absRoot, relPath string, r
 		return ScopeRepairStats{}, nil, err
 	}
 	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID, scopeID)
-	idMap, issues, err := idx.rewriteScopedNodesWithResolutions(result.Nodes, projectID, scopeID)
+	idMap, issues, err := idx.rewriteScopedNodesWithResolutionsContext(ctx, result.Nodes, projectID, scopeID)
 	if err != nil {
 		return ScopeRepairStats{}, nil, err
 	}
@@ -137,6 +142,10 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 }
 
 func (idx *Indexer) rewriteScopedNodesWithResolutions(nodes []*basetypes.Node, projectID, scopeID string) (map[string]string, []buildidentity.Resolution, error) {
+	return idx.rewriteScopedNodesWithResolutionsContext(context.Background(), nodes, projectID, scopeID)
+}
+
+func (idx *Indexer) rewriteScopedNodesWithResolutionsContext(ctx context.Context, nodes []*basetypes.Node, projectID, scopeID string) (map[string]string, []buildidentity.Resolution, error) {
 	if idx == nil || idx.prectx == nil {
 		return nil, nil, fmt.Errorf("indexer parser precontext is unavailable")
 	}
@@ -156,7 +165,7 @@ func (idx *Indexer) rewriteScopedNodesWithResolutions(nodes []*basetypes.Node, p
 		oldID := node.ID
 		candidate := graph_store.CloneNode(node)
 		candidate.FilePath = scopedFilePath(candidate.FilePath)
-		resolution, err := idx.applyNodeScope(candidate, identity)
+		resolution, err := idx.applyNodeScope(ctx, candidate, identity)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -206,8 +215,8 @@ func (idx *Indexer) projectRootForID(projectID string) string {
 	}
 	return idx.rootPath
 }
-func (idx *Indexer) applyNodeScope(node *basetypes.Node, identity IndexContext) (buildidentity.Resolution, error) {
-	resolution, err := identity.ApplyNodeResolution(node)
+func (idx *Indexer) applyNodeScope(ctx context.Context, node *basetypes.Node, identity IndexContext) (buildidentity.Resolution, error) {
+	resolution, err := identity.ApplyNodeResolution(ctx, node)
 	if err != nil {
 		return buildidentity.Resolution{}, err
 	}

@@ -3,20 +3,14 @@ package indexer
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/winezer0/codeindex/internal/logging"
 )
-
-// defaultTransformTimeout limits the default timeout for transform subprocesses.
-const defaultTransformTimeout = 30 * time.Second
 
 // contentTransform rewrites the raw bytes of a file before parsing (offsets may change).
 type contentTransform interface {
@@ -48,9 +42,8 @@ type transformPipeline struct {
 	logger     *slog.Logger
 }
 
-// newTransformPipeline builds the pipeline:
-// always-on BOM stripper, followed by each user-declared external command transform (in config order).
-func newTransformPipeline(rules []TransformRule, logger *slog.Logger) *transformPipeline {
+// newTransformPipeline builds the in-process source normalization pipeline.
+func newTransformPipeline(logger *slog.Logger) *transformPipeline {
 	if logger == nil {
 		logger = logging.Nop()
 	}
@@ -58,14 +51,6 @@ func newTransformPipeline(rules []TransformRule, logger *slog.Logger) *transform
 	// Offset-preserving pre-parse slot: blanks out parser-harming regions without shifting positions.
 	p.prePass = append(p.prePass, csharpPreprocBlankTransform{})
 	p.transforms = append(p.transforms, bomStripTransform{})
-	for _, r := range rules {
-		if len(r.Command) == 0 {
-			logger.Warn("indexer: transform rule has no command; ignored",
-				slog.String("name", r.Name))
-			continue
-		}
-		p.transforms = append(p.transforms, newCommandTransform(r))
-	}
 	return p
 }
 
@@ -199,64 +184,6 @@ func stripBOM(src []byte) []byte {
 	default:
 		return src
 	}
-}
-
-// --- User-pluggable: external command --------------------------------------------------
-// commandTransform pipes file content through an external program: content goes in via stdin, transformed content comes out via stdout.
-type commandTransform struct {
-	rname   string
-	glob    string
-	argv    []string
-	asLang  string
-	timeout time.Duration
-}
-
-func newCommandTransform(r TransformRule) *commandTransform {
-	timeout := defaultTransformTimeout
-	if r.TimeoutSeconds > 0 {
-		timeout = time.Duration(r.TimeoutSeconds) * time.Second
-	}
-	name := r.Name
-	if name == "" {
-		name = r.Command[0]
-	}
-	return &commandTransform{
-		rname:   name,
-		glob:    r.Glob,
-		argv:    append([]string(nil), r.Command...),
-		asLang:  r.Language,
-		timeout: timeout,
-	}
-}
-func (c *commandTransform) name() string       { return c.rname }
-func (c *commandTransform) asLanguage() string { return c.asLang }
-func (c *commandTransform) matches(path string) bool {
-	if c.glob == "" {
-		return true
-	}
-	matched, err := filepath.Match(c.glob, filepath.ToSlash(path))
-	if err != nil {
-		// Invalid glob pattern: fall back to suffix matching
-		return strings.HasSuffix(filepath.ToSlash(path), strings.TrimPrefix(c.glob, "*"))
-	}
-	return matched
-}
-func (c *commandTransform) apply(ctx context.Context, _ string, src []byte) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	// argv is operator-declared configuration, not user-derived input.
-	cmd := exec.CommandContext(ctx, c.argv[0], c.argv[1:]...) //nolint:gosec
-	cmd.Stdin = bytes.NewReader(src)
-	var out, errBuf bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errBuf
-	if err := cmd.Run(); err != nil {
-		if stderr := strings.TrimSpace(errBuf.String()); stderr != "" {
-			return nil, fmt.Errorf("%w: %s", err, stderr)
-		}
-		return nil, err
-	}
-	return out.Bytes(), nil
 }
 
 // --- Built-in pre-parse: C# conditional compilation directive blanking ------------------------------------

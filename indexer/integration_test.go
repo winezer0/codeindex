@@ -256,21 +256,3 @@ func main() {
 	// Still indexes successfully
 	assert.Equal(t, 1, res.FileCount)
 }
-
-// TestIndexCtx_TransformPipeline verifies the source code transform pipeline.
-func TestIndexCtx_TransformPipeline(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping indexer integration fixture in short mode")
-	}
-	cfg := DefaultConfig()
-	cfg.TransformRules = []indexer.TransformRule{
-		{Name: "test-transform", Glob: "*.go", Command: []string{"cat"}},
-	}
-	fixture := NewRepoFixture().
-		AddFile("main.go", `package main
-func main() {}
-`)
-	g, _, _ := IndexFixture(t, fixture, cfg)
-	// Should produce output normally after transform
-	AssertNodeExists(t, g, "main", basetypes.KindFunction)
-}

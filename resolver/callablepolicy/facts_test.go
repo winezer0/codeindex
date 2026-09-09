@@ -8,7 +8,6 @@ import (
 )
 
 func normalizeAccessTestNode(node *basetypes.Node) {
-	basetypes.NormalizeDeclarationAccess(node)
 	boundaries := basetypes.AccessBoundaries(node)
 	for index := range boundaries {
 		switch boundaries[index].Scope {
@@ -49,6 +48,7 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 				meta[basetypes.MetaIsExported] = test.exported
 			}
 			node := &basetypes.Node{Language: test.language, TypeName: test.owner, FilePath: `src\service.ext`, UnitID: "unit", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: meta}
+			appendDeclarationBoundary(node, test.scope)
 			normalizeAccessTestNode(node)
 			facts := FactsFromNode(node, nil)
 			if test.scope == "" {
@@ -69,7 +69,6 @@ func TestFactsFromNodeDoesNotInferBuildIdentityFromNamespace(t *testing.T) {
 		Language: basetypes.LanguageCSharp, UnitID: "namespace-unit", UnitKind: basetypes.CodeUnitKindNamespace,
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal},
 	}
-	normalizeAccessTestNode(node)
 	facts := FactsFromNode(node, nil)
 	if facts.Assembly != "" {
 		t.Fatalf("assembly identity = %q, want empty without build metadata", facts.Assembly)
@@ -85,6 +84,7 @@ func TestFactsFromNodeDoesNotInferBuildIdentityFromNamespace(t *testing.T) {
 // TestFactsFromNodeTreatsGoMethodsAsPackagePrivate verifies Go receiver methods use package access.
 func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, TypeName: "service", UnitID: "package", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
+	appendDeclarationBoundary(node, basetypes.AccessScopePackage)
 	normalizeAccessTestNode(node)
 	facts := FactsFromNode(node, nil)
 	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage {
@@ -97,6 +97,7 @@ func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, Kind: basetypes.KindFunction, UnitID: "service", ProjectID: "project", FilePath: "app/internal/service/run.go", Meta: map[string]any{
 		basetypes.MetaVisibility: basetypes.VisibilityPrivate,
 	}}
+	appendDeclarationBoundary(node, basetypes.AccessScopePackage)
 	normalizeAccessTestNode(node)
 	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
 	facts := FactsFromNode(node, nil)
@@ -108,6 +109,14 @@ func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	if got := Evaluate(insideOtherPackage, facts).Compatibility; got != Rejected {
 		t.Fatalf("cross-package internal access = %v, want rejected", got)
 	}
+}
+
+// appendDeclarationBoundary adds an explicit parser fact to a Resolver fixture.
+func appendDeclarationBoundary(node *basetypes.Node, scope basetypes.AccessBoundaryScope) {
+	if node == nil || scope == "" {
+		return
+	}
+	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
 }
 
 // TestMergeReasons verifies stable de-duplication across memory and JSON values.

@@ -74,9 +74,26 @@ func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, langu
 		require.NoError(t, err)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
-		indexerlanguage.MaterializeParserBoundaryMarkers(res.Nodes)
+		resolveRustDiffFixtureRoots(res.Nodes)
 		graph_testutil.MaterializeParserNodes(res.Nodes)
 		require.NoError(t, g.AddBatchContext(context.Background(), res.Nodes, res.Edges))
+	}
+}
+
+// resolveRustDiffFixtureRoots resolves parser markers for fixtures that intentionally bypass Indexer.
+func resolveRustDiffFixtureRoots(nodes []*basetypes.Node) {
+	for _, node := range nodes {
+		if node == nil || node.Language != basetypes.LanguageRust {
+			continue
+		}
+		_, logicalPath := indexerlanguage.ResolveRustCodeUnit(node)
+		boundaries := basetypes.AccessBoundaries(node)
+		for index := range boundaries {
+			if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
+				boundaries[index].Root = indexerlanguage.ResolveRustAccessRoot(node, logicalPath, boundaries[index].Root)
+			}
+		}
+		basetypes.SetAccessBoundaries(node, boundaries)
 	}
 }
 func collectExtractorFiles(t *testing.T, root string, exts []string) []string {

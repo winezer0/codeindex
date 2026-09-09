@@ -51,24 +51,6 @@ func TestResolveRustCrateIdentityUsesScopeAndModule(t *testing.T) {
 	}
 }
 
-func TestMaterializeParserBoundaryMarkersResolvesRustModuleRoots(t *testing.T) {
-	node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: `src\api\service.rs`, AccessBoundaries: []basetypes.AccessBoundaryFact{
-		{Scope: basetypes.AccessScopeDirectorySubtree, Root: basetypes.AccessRootCurrentModule, Origin: basetypes.AccessBoundaryOriginDeclaration},
-	}}
-	MaterializeParserBoundaryMarkers([]*basetypes.Node{node})
-	require.Equal(t, "src/api/service", node.AccessBoundaries[0].Root)
-}
-
-func TestMaterializeParserBoundaryMarkersSkipsNonRustAndScopedNodes(t *testing.T) {
-	nonRust := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "internal/service.go", AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: basetypes.AccessRootCurrentModule}}}
-	scoped := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: basetypes.AccessRootCurrentModule}}}
-	plain := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeModule, Identity: "unit"}}}
-	MaterializeParserBoundaryMarkers([]*basetypes.Node{nil, nonRust, scoped, plain})
-	require.Equal(t, basetypes.AccessRootCurrentModule, nonRust.AccessBoundaries[0].Root)
-	require.Equal(t, basetypes.AccessRootCurrentModule, scoped.AccessBoundaries[0].Root)
-	require.Equal(t, "unit", plain.AccessBoundaries[0].Identity)
-}
-
 func TestResolveRustAccessRootSupportsMarkers(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs"}
 	tests := map[string]string{

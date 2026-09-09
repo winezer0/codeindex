@@ -103,7 +103,7 @@ func New(
 	}
 	phaseStart := time.Now()
 	// Build transform pipeline
-	idx.transforms = newTransformPipeline(cfg.TransformRules, logger)
+	idx.transforms = newTransformPipeline(logger)
 	idx.logPhase("new.transform_pipeline", phaseStart)
 	phaseStart = time.Now()
 	// Crash isolation pool

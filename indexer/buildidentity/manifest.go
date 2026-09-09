@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 )
 
 // ErrManifestUnavailable identifies a project without a supported build manifest.
@@ -19,138 +18,6 @@ var ErrManifestAmbiguous = errors.New("build manifest is ambiguous")
 
 // ErrManifestInvalid identifies malformed build metadata.
 var ErrManifestInvalid = errors.New("build manifest is invalid")
-
-// ManifestProvider resolves C# assembly and Kotlin compilation identities from project manifests.
-type ManifestProvider struct {
-	mu          sync.Mutex
-	cache       map[string]manifestResolution
-	friendCache map[string]friendResolution
-	fileCache   map[string]fileResolution
-	models      []ModelProvider
-}
-
-type manifestResolution struct {
-	resolution Resolution
-}
-
-type friendResolution struct {
-	identities []string
-	err        error
-}
-
-type fileResolution struct {
-	data []byte
-	err  error
-}
-
-// NewManifestProvider creates a cached manifest-backed build identity provider.
-func NewManifestProvider() *ManifestProvider {
-	return &ManifestProvider{cache: make(map[string]manifestResolution), friendCache: make(map[string]friendResolution), fileCache: make(map[string]fileResolution)}
-}
-
-// NewManifestProviderWithModels creates a provider with authoritative build-model adapters.
-func NewManifestProviderWithModels(models ...ModelProvider) *ManifestProvider {
-	provider := NewManifestProvider()
-	provider.models = append([]ModelProvider(nil), models...)
-	return provider
-}
-
-// Reset discards identities cached for a previous Phase 0 project snapshot.
-func (provider *ManifestProvider) Reset() {
-	if provider == nil {
-		return
-	}
-	provider.mu.Lock()
-	provider.cache = make(map[string]manifestResolution)
-	provider.friendCache = make(map[string]friendResolution)
-	provider.fileCache = make(map[string]fileResolution)
-	provider.mu.Unlock()
-}
-
-// Resolve reads the supported manifest for the requested language and project.
-func (provider *ManifestProvider) Resolve(request Request) (Resolution, error) {
-	if provider == nil || request.ProjectRoot == "" {
-		return Resolution{}, nil
-	}
-	key := manifestCacheKey(request)
-	provider.mu.Lock()
-	defer provider.mu.Unlock()
-	if resolution, ok := provider.cache[key]; ok {
-		return resolution.resolution, nil
-	}
-	modelIssues := make([]Issue, 0, len(provider.models))
-	for _, model := range provider.models {
-		if model == nil {
-			continue
-		}
-		resolution, handled, err := model.ResolveModel(request)
-		if err != nil {
-			modelIssues = append(modelIssues, Issue{Status: ResolutionUnavailable, Message: err.Error()})
-			continue
-		}
-		if handled {
-			resolution.Issues = append(resolution.Issues, modelIssues...)
-			resolution = resolution.Normalize()
-			provider.cache[key] = manifestResolution{resolution: resolution}
-			return resolution, nil
-		}
-	}
-	identity, err := provider.resolveManifestIdentity(request)
-	resolution := manifestOutcome(identity, err)
-	resolution.Issues = append(resolution.Issues, modelIssues...)
-	if resolution.Status == ResolutionResolved {
-		friends, friendErr := provider.resolveCSharpFriendsCached(request, resolution.AssemblyID)
-		if friendErr != nil {
-			resolution.Issues = append(resolution.Issues, issueFromError(friendErr))
-		} else {
-			resolution.FriendAssemblyIDs = friends
-		}
-		compilationFriends, compilationErr := provider.resolveKotlinFriendsCached(request, resolution.CompilationModuleID)
-		if compilationErr != nil {
-			resolution.Issues = append(resolution.Issues, issueFromError(compilationErr))
-		} else {
-			resolution.FriendCompilationModuleIDs = compilationFriends
-		}
-	}
-	provider.cache[key] = manifestResolution{resolution: resolution}
-	return resolution, nil
-}
-
-func (provider *ManifestProvider) resolveCSharpFriendsCached(request Request, assemblyID string) ([]string, error) {
-	if assemblyID == "" {
-		return nil, nil
-	}
-	key := "csharp\x00" + assemblyID
-	if cached, ok := provider.friendCache[key]; ok {
-		return append([]string(nil), cached.identities...), cached.err
-	}
-	identities, err := resolveCSharpFriends(request, provider.readManifest)
-	provider.friendCache[key] = friendResolution{identities: append([]string(nil), identities...), err: err}
-	return identities, err
-}
-
-func (provider *ManifestProvider) resolveKotlinFriendsCached(request Request, compilationID string) ([]string, error) {
-	if compilationID == "" {
-		return nil, nil
-	}
-	key := "kotlin\x00" + compilationID
-	if cached, ok := provider.friendCache[key]; ok {
-		return append([]string(nil), cached.identities...), cached.err
-	}
-	identities, err := resolveKotlinFriends(request, compilationID, provider.readManifest)
-	provider.friendCache[key] = friendResolution{identities: append([]string(nil), identities...), err: err}
-	return identities, err
-}
-
-func (provider *ManifestProvider) readManifest(path string) ([]byte, error) {
-	path = filepath.Clean(path)
-	if cached, ok := provider.fileCache[path]; ok {
-		return append([]byte(nil), cached.data...), cached.err
-	}
-	data, err := os.ReadFile(path)
-	provider.fileCache[path] = fileResolution{data: append([]byte(nil), data...), err: err}
-	return data, err
-}
 
 func issueFromError(err error) Issue {
 	outcome := manifestOutcome(Identity{}, err)
@@ -175,18 +42,18 @@ func manifestOutcome(identity Identity, err error) Resolution {
 	return Resolution{Status: status, Message: err.Error()}
 }
 
-func (provider *ManifestProvider) resolveManifestIdentity(request Request) (Identity, error) {
+func (provider *ManifestProvider) resolveManifestIdentity(request Request, generation uint64) (Identity, error) {
 	switch strings.ToLower(request.Language) {
 	case "csharp":
-		return provider.resolveCSharpAssembly(request)
+		return provider.resolveCSharpAssembly(request, generation)
 	case "kotlin":
-		return provider.resolveKotlinCompilation(request)
+		return provider.resolveKotlinCompilation(request, generation)
 	default:
 		return Identity{}, nil
 	}
 }
 
-func (provider *ManifestProvider) resolveCSharpAssembly(request Request) (Identity, error) {
+func (provider *ManifestProvider) resolveCSharpAssembly(request Request, generation uint64) (Identity, error) {
 	paths, err := filepath.Glob(filepath.Join(request.ProjectRoot, "*.csproj"))
 	if err != nil {
 		return Identity{}, fmt.Errorf("%w: scan csharp projects: %v", ErrManifestInvalid, err)
@@ -195,12 +62,12 @@ func (provider *ManifestProvider) resolveCSharpAssembly(request Request) (Identi
 		return Identity{}, fmt.Errorf("%w: project=%q language=csharp", ErrManifestUnavailable, request.ProjectRoot)
 	}
 	if len(paths) > 1 {
-		paths, err = selectCSharpProject(paths, request, provider.readManifest)
+		paths, err = selectCSharpProject(paths, request, func(path string) ([]byte, error) { return provider.readManifestAt(generation, path) })
 		if err != nil {
 			return Identity{}, err
 		}
 	}
-	data, err := provider.readManifest(paths[0])
+	data, err := provider.readManifestAt(generation, paths[0])
 	if err != nil {
 		return Identity{}, fmt.Errorf("%w: read %q: %v", ErrManifestInvalid, paths[0], err)
 	}
@@ -227,7 +94,7 @@ func projectRelativeFile(request Request) string {
 	return filePath
 }
 
-func (provider *ManifestProvider) resolveKotlinCompilation(request Request) (Identity, error) {
+func (provider *ManifestProvider) resolveKotlinCompilation(request Request, generation uint64) (Identity, error) {
 	paths := make([]string, 0, 3)
 	for _, name := range []string{"build.gradle.kts", "build.gradle", "pom.xml"} {
 		candidate := filepath.Join(request.ProjectRoot, name)
@@ -241,7 +108,7 @@ func (provider *ManifestProvider) resolveKotlinCompilation(request Request) (Ide
 	if len(paths) > 1 {
 		return Identity{}, fmt.Errorf("%w: project=%q", ErrManifestAmbiguous, request.ProjectRoot)
 	}
-	data, err := provider.readManifest(paths[0])
+	data, err := provider.readManifestAt(generation, paths[0])
 	if err != nil {
 		return Identity{}, fmt.Errorf("%w: read %q: %v", ErrManifestInvalid, paths[0], err)
 	}

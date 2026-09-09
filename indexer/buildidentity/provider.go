@@ -1,6 +1,7 @@
 package buildidentity
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -61,7 +62,7 @@ type Issue struct {
 
 // Provider resolves build identities without depending on the Indexer package.
 type Provider interface {
-	Resolve(Request) (Resolution, error)
+	ResolveContext(context.Context, Request) (Resolution, error)
 }
 
 // CacheResetter clears provider state before a new Phase 0 context is consumed.
@@ -70,14 +71,14 @@ type CacheResetter interface {
 }
 
 // ProviderFunc adapts an identity function to the Provider interface.
-type ProviderFunc func(Request) (Identity, error)
+type ProviderFunc func(context.Context, Request) (Identity, error)
 
 // Resolve invokes the adapted provider function.
-func (fn ProviderFunc) Resolve(request Request) (Resolution, error) {
+func (fn ProviderFunc) ResolveContext(ctx context.Context, request Request) (Resolution, error) {
 	if fn == nil {
 		return Resolution{}, nil
 	}
-	identity, err := fn(request)
+	identity, err := fn(ctx, request)
 	if identity == (Identity{}) {
 		return Resolution{}, err
 	}
@@ -85,14 +86,14 @@ func (fn ProviderFunc) Resolve(request Request) (Resolution, error) {
 }
 
 // ResolutionProviderFunc adapts a structured resolution function to Provider.
-type ResolutionProviderFunc func(Request) (Resolution, error)
+type ResolutionProviderFunc func(context.Context, Request) (Resolution, error)
 
 // Resolve invokes the structured resolution function.
-func (fn ResolutionProviderFunc) Resolve(request Request) (Resolution, error) {
+func (fn ResolutionProviderFunc) ResolveContext(ctx context.Context, request Request) (Resolution, error) {
 	if fn == nil {
 		return Resolution{}, nil
 	}
-	return fn(request)
+	return fn(ctx, request)
 }
 
 // Normalize trims identity values before they are persisted as node metadata.

@@ -74,22 +74,6 @@ func ResolveRustAccessRoot(node *basetypes.Node, logicalPath, root string) strin
 	}
 }
 
-// MaterializeParserBoundaryMarkers resolves Rust markers in isolated parser fixtures.
-func MaterializeParserBoundaryMarkers(nodes []*basetypes.Node) {
-	for _, node := range nodes {
-		if node == nil || node.ScopeID != "" || node.Language != basetypes.LanguageRust {
-			continue
-		}
-		logicalPath := rustSourceModulePath(rustFilePath(node))
-		for index := range node.AccessBoundaries {
-			boundary := &node.AccessBoundaries[index]
-			if boundary.Scope == basetypes.AccessScopeDirectorySubtree {
-				boundary.Root = ResolveRustAccessRoot(node, logicalPath, boundary.Root)
-			}
-		}
-	}
-}
-
 func rustFilePath(node *basetypes.Node) string {
 	if node == nil {
 		return ""

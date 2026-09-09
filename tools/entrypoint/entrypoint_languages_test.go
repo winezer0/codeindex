@@ -116,7 +116,7 @@ func TestResolverFindsEntrypointsFromAllLocalExtractors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s extraction: %v", tc.name, err)
 		}
-		indexerlanguage.MaterializeParserBoundaryMarkers(result.Nodes)
+		resolveRustFixtureRoots(result.Nodes)
 		graph_testutil.MaterializeParserNodes(result.Nodes)
 		if err := store.AddBatchContext(context.Background(), result.Nodes, result.Edges); err != nil {
 			t.Fatalf("%s persist: %v", tc.name, err)
@@ -143,6 +143,23 @@ func TestResolverFindsEntrypointsFromAllLocalExtractors(t *testing.T) {
 		if finding.Category != tc.category || !containsString(finding.Kinds, tc.kind) {
 			t.Errorf("%s finding = category %q, kinds %v; want category %q, kind %q", tc.file, finding.Category, finding.Kinds, tc.category, tc.kind)
 		}
+	}
+}
+
+// resolveRustFixtureRoots resolves parser markers for fixtures that intentionally bypass Indexer.
+func resolveRustFixtureRoots(nodes []*basetypes.Node) {
+	for _, node := range nodes {
+		if node == nil || node.Language != basetypes.LanguageRust {
+			continue
+		}
+		_, logicalPath := indexerlanguage.ResolveRustCodeUnit(node)
+		boundaries := basetypes.AccessBoundaries(node)
+		for index := range boundaries {
+			if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
+				boundaries[index].Root = indexerlanguage.ResolveRustAccessRoot(node, logicalPath, boundaries[index].Root)
+			}
+		}
+		basetypes.SetAccessBoundaries(node, boundaries)
 	}
 }
 

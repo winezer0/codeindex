@@ -130,6 +130,9 @@ func NormalizePersistedAccessBoundaries(node *basetypes.Node) error {
 	if node == nil {
 		return nil
 	}
+	// Nodes without declaration or container restrictions have a complete,
+	// empty access contract. This is canonical materialization, not a fallback
+	// for partially parsed boundary facts.
 	if node.AccessBoundaryState == "" && len(node.AccessBoundaries) == 0 {
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	}

@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/winezer0/codeindex/indexer/buildidentity"
@@ -46,12 +47,12 @@ func (ctx IndexContext) Validate() error {
 
 // ApplyNode assigns canonical scope fields and resolves code-unit metadata.
 func (ctx IndexContext) ApplyNode(node *basetypes.Node) error {
-	_, err := ctx.ApplyNodeResolution(node)
+	_, err := ctx.ApplyNodeResolution(context.Background(), node)
 	return err
 }
 
 // ApplyNodeResolution assigns scope fields and returns non-fatal identity diagnostics.
-func (ctx IndexContext) ApplyNodeResolution(node *basetypes.Node) (buildidentity.Resolution, error) {
+func (ctx IndexContext) ApplyNodeResolution(runCtx context.Context, node *basetypes.Node) (buildidentity.Resolution, error) {
 	if node == nil {
 		return buildidentity.Resolution{}, fmt.Errorf("index context node is nil")
 	}
@@ -60,7 +61,7 @@ func (ctx IndexContext) ApplyNodeResolution(node *basetypes.Node) (buildidentity
 	}
 	resolution := buildidentity.Resolution{}
 	if ctx.BuildIdentityProvider != nil {
-		resolved, err := ctx.BuildIdentityProvider.Resolve(buildidentity.Request{
+		resolved, err := ctx.BuildIdentityProvider.ResolveContext(runCtx, buildidentity.Request{
 			WorkspaceID: ctx.WorkspaceID, RepoPrefix: ctx.RepoPrefix, ProjectID: ctx.ProjectID, RepositoryRoot: ctx.RepositoryRoot, ProjectRoot: ctx.ProjectRoot,
 			Language: node.Language, FilePath: node.FilePath,
 		})

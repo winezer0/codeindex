@@ -4,8 +4,7 @@
 //  1. go.mod module path (standard identifier for Go projects)
 //  2. package.json name field (npm project package name)
 //  3. Cargo.toml package.name field (Rust project package name)
-//  4. Git remote origin URL
-//  5. Directory name (fallback, uses the last segment of the absolute path)
+//  4. Directory name (fallback, uses the last segment of the absolute path)
 //
 // Multi-repo mode: when the root is a package manager workspace,
 // DetectMultiRepos expands it into multiple RepoConfig entries,
@@ -17,7 +16,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -44,7 +42,7 @@ type DetectResult struct {
 }
 
 // DetectRepo detects the raw logical repository name for a single repository.
-// Detection order: go.mod → package.json → Cargo.toml → git remote → dirname.
+// Detection order: go.mod → package.json → Cargo.toml → dirname.
 func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -76,18 +74,7 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	// 4. Git remote origin URL
-	prefix, err := detectGitRemote(ctx, absRoot)
-	if err != nil {
-		return "", err
-	}
-	if cancelErr := ctx.Err(); cancelErr != nil {
-		return "", cancelErr
-	}
-	if prefix != "" {
-		return prefix, nil
-	}
-	// 5. Fallback: directory name
+	// 4. Fallback: directory name
 	return filepath.Base(absRoot), nil
 }
 
@@ -204,104 +191,6 @@ func deriveMemberPrefix(ctx context.Context, m workspace.WorkspaceMember, absPat
 }
 
 // --- Detection source implementations ----------------------------------------
-// detectGitRemote runs "git remote get-url origin" and parses the result into a repoPrefix.
-// Returns empty string silently if git is unavailable or the directory is not a git repository.
-func detectGitRemote(ctx context.Context, absRoot string) (string, error) {
-	rootCmd := exec.CommandContext(ctx, "git", "-C", absRoot, "rev-parse", "--show-toplevel")
-	rootOut, err := rootCmd.Output()
-	if err != nil {
-		return "", nil
-	}
-	gitRoot, err := filepath.Abs(strings.TrimSpace(string(rootOut)))
-	if err != nil {
-		return "", nil
-	}
-	resolvedRoot, err := filepath.Abs(absRoot)
-	if err != nil {
-		return "", nil
-	}
-	relative, err := filepath.Rel(gitRoot, resolvedRoot)
-	if err != nil {
-		return "", nil
-	}
-	if relative != "." && relative != "" {
-		// A package subdirectory inside a repository may still use its tracked
-		// repository remote, but arbitrary temp/untracked directories must fall
-		// back to their own basename.
-		trackedCmd := exec.CommandContext(ctx, "git", "-C", absRoot, "ls-files", "--", ".")
-		trackedOut, trackedErr := trackedCmd.Output()
-		if trackedErr != nil || strings.TrimSpace(string(trackedOut)) == "" {
-			return "", nil
-		}
-	}
-	cmd := exec.CommandContext(ctx, "git", "-C", absRoot, "remote", "get-url", "origin")
-	out, err := cmd.Output()
-	if err != nil {
-		return "", nil // silent fallback
-	}
-	raw := strings.TrimSpace(string(out))
-	if raw == "" {
-		return "", nil
-	}
-	return parseGitRemote(raw), nil
-}
-
-// parseGitRemote parses a git remote URL into the org/repo form.
-// Supported URL formats:
-//
-//	https://github.com/org/repo.git        → org/repo
-//	git@github.com:org/repo.git             → org/repo
-//	ssh://git@github.com/org/repo.git       → org/repo
-//	ssh://git@github.com:22/org/repo.git    → org/repo
-func parseGitRemote(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return ""
-	}
-	// Remove trailing .git
-	raw = strings.TrimSuffix(raw, ".git")
-	// 1. Standard URL protocol formats: ssh:// http:// https:// git:// git+ssh://
-	for _, prefix := range []string{"git+ssh://", "git+https://", "ssh://", "https://", "http://", "git://"} {
-		if strings.HasPrefix(raw, prefix) {
-			rest := raw[len(prefix):]
-			// Remove user@ part
-			if atIdx := strings.Index(rest, "@"); atIdx >= 0 {
-				rest = rest[atIdx+1:]
-			}
-			// Remove host:port part (up to the first /)
-			if slashIdx := strings.Index(rest, "/"); slashIdx >= 0 {
-				rest = rest[slashIdx+1:]
-				// Take the last two path segments
-				parts := strings.Split(rest, "/")
-				if len(parts) >= 2 {
-					return strings.Join(parts[len(parts)-2:], "/")
-				}
-				return rest
-			}
-			return rest
-		}
-	}
-	// 2. SCP-style git@github.com:org/repo
-	if colonIdx := strings.Index(raw, ":"); colonIdx >= 0 {
-		// Replace : with / and remove user@ part
-		scp := raw[:colonIdx] + "/" + raw[colonIdx+1:]
-		if atIdx := strings.Index(scp, "@"); atIdx >= 0 {
-			scp = scp[atIdx+1:]
-		}
-		parts := strings.Split(scp, "/")
-		if len(parts) >= 2 {
-			return strings.Join(parts[len(parts)-2:], "/")
-		}
-		return scp
-	}
-	// 3. Bare path (rare)
-	parts := strings.Split(raw, "/")
-	if len(parts) >= 2 {
-		return strings.Join(parts[len(parts)-2:], "/")
-	}
-	return raw
-}
-
 // detectGoModule extracts the module path from go.mod.
 func detectGoModule(absRoot string) string {
 	data, err := os.ReadFile(filepath.Join(absRoot, "go.mod"))
