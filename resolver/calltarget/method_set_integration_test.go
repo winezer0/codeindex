@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func TestGoParserSQLiteResolverPromotesEmbeddedMethod(t *testing.T) {
@@ -101,7 +102,7 @@ func Use(w Wrapper) {
 func markIndexedTestNodes(nodes []*basetypes.Node) {
 	for _, node := range nodes {
 		if node != nil {
-			if len(basetypes.AccessBoundaries(node)) == 0 {
+			if len(callable.AccessBoundaries(node)) == 0 {
 				node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 			} else if node.AccessBoundaryState == "" {
 				node.AccessBoundaryState = basetypes.AccessBoundaryStateParsed

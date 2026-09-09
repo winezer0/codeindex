@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // IndexContext carries the canonical scope used while materializing indexed nodes.
@@ -95,7 +96,7 @@ func (ctx IndexContext) ApplyNodeResolution(runCtx context.Context, node *basety
 }
 
 func applyBuildIdentityGrants(node *basetypes.Node, resolution buildidentity.Resolution) {
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	for index := range boundaries {
 		var identities []string
 		switch boundaries[index].Scope {
@@ -108,5 +109,5 @@ func applyBuildIdentityGrants(node *basetypes.Node, resolution buildidentity.Res
 			boundaries[index].Grants = appendUniqueGrant(boundaries[index].Grants, basetypes.AccessGrant{Identity: identity, Origin: basetypes.AccessGrantOriginDeclaration})
 		}
 	}
-	basetypes.SetAccessBoundaries(node, boundaries)
+	callable.SetAccessBoundaries(node, boundaries)
 }

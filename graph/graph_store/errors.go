@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // ErrBackendUnavailable identifies a graph backend that cannot serve an operation.
@@ -136,10 +137,10 @@ func NormalizePersistedAccessBoundaries(node *basetypes.Node) error {
 	if node.AccessBoundaryState == "" && len(node.AccessBoundaries) == 0 {
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	}
-	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
+	if err := callable.NormalizeAccessBoundaries(node); err != nil {
 		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
 	}
-	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
+	if err := callable.ValidateIndexedAccessBoundaries(node); err != nil {
 		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
 	}
 	return nil

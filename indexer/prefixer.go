@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
@@ -256,7 +257,7 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 	if len(canonical) == 0 {
 		return
 	}
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	for index := range boundaries {
 		if supportsAccessGrants(boundaries[index]) {
 			for _, identity := range canonical {
@@ -264,8 +265,8 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 			}
 		}
 	}
-	basetypes.SetAccessBoundaries(node, boundaries)
-	if err := basetypes.NormalizeAccessBoundaries(node); err != nil {
+	callable.SetAccessBoundaries(node, boundaries)
+	if err := callable.NormalizeAccessBoundaries(node); err != nil {
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
 	}
 }

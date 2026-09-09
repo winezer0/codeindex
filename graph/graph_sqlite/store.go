@@ -31,6 +31,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 	_ "modernc.org/sqlite"
 )
 
@@ -556,10 +557,10 @@ func scanNode(scanner interface {
 	if n.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || n.AccessBoundaryState == basetypes.AccessBoundaryStateParsed {
 		return nil, fmt.Errorf("sqlite node access boundaries: state %q is not persistable", n.AccessBoundaryState)
 	}
-	if err := basetypes.NormalizeAccessBoundaries(&n); err != nil {
+	if err := callable.NormalizeAccessBoundaries(&n); err != nil {
 		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
 	}
-	if err := basetypes.ValidateIndexedAccessBoundaries(&n); err != nil {
+	if err := callable.ValidateIndexedAccessBoundaries(&n); err != nil {
 		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
 	}
 	// Restore the promoted columns into Meta. They are authoritative for

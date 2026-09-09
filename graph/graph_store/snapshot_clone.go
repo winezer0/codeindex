@@ -1,6 +1,9 @@
 package graph_store
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
+)
 
 // CloneNode returns an independent copy of a graph node.
 func CloneNode(node *basetypes.Node) *basetypes.Node {
@@ -10,7 +13,7 @@ func CloneNode(node *basetypes.Node) *basetypes.Node {
 	copy := *node
 	copy.ArgCount = cloneArity(node.ArgCount)
 	copy.Meta = CloneMeta(node.Meta)
-	copy.AccessBoundaries = basetypes.AccessBoundaries(node)
+	copy.AccessBoundaries = callable.AccessBoundaries(node)
 	return &copy
 }
 

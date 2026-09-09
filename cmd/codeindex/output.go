@@ -17,6 +17,7 @@ import (
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // indexOutput represents the top-level structure of JSON output.
@@ -141,7 +142,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			WorkspaceID:         n.WorkspaceID,
 			ProjectID:           n.ProjectID,
 			ScopeID:             n.ScopeID,
-			AccessBoundaries:    basetypes.AccessBoundaries(n),
+			AccessBoundaries:    callable.AccessBoundaries(n),
 			AccessBoundaryState: n.AccessBoundaryState,
 			Meta:                n.Meta,
 		})

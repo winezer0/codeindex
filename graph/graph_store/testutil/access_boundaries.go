@@ -1,6 +1,9 @@
 package testutil
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
+)
 
 // MaterializeParserAccessBoundaries prepares isolated parser fixtures without invoking the Indexer.
 func MaterializeParserAccessBoundaries(node *basetypes.Node) {
@@ -8,7 +11,7 @@ func MaterializeParserAccessBoundaries(node *basetypes.Node) {
 		return
 	}
 	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	for _, boundary := range basetypes.AccessBoundaries(node) {
+	for _, boundary := range callable.AccessBoundaries(node) {
 		if boundary.Scope != basetypes.AccessScopeUnrestricted && (boundary.Identity == "" || (boundary.Scope == basetypes.AccessScopeDirectorySubtree && boundary.Root == "")) {
 			node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
 			return

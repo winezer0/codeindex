@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func TestValidateNodeIdentity(t *testing.T) {
@@ -91,7 +92,7 @@ func TestValidatePersistedNodeClassifiesAccessBoundaryErrors(t *testing.T) {
 	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	node.AccessBoundaries = []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessBoundaryOriginDeclaration}}
 	err := ValidatePersistedNode(node)
-	if !errors.Is(err, ErrPersistedAccessBoundary) || !errors.Is(err, basetypes.ErrAccessBoundaryIdentityIncomplete) {
+	if !errors.Is(err, ErrPersistedAccessBoundary) || !errors.Is(err, callable.ErrAccessBoundaryIdentityIncomplete) {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -109,7 +110,7 @@ func TestNormalizePersistedAccessBoundariesRejectsParsedAndAllowsIncomplete(t *t
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			err := NormalizePersistedAccessBoundaries(test.node)
-			if test.wantErr && !errors.Is(err, basetypes.ErrAccessBoundaryStateInvalid) {
+			if test.wantErr && !errors.Is(err, callable.ErrAccessBoundaryStateInvalid) {
 				t.Fatalf("error = %v", err)
 			}
 			if !test.wantErr && err != nil {

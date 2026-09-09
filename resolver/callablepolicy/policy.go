@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // Evaluate applies conservative language policy to one callable candidate.
@@ -72,8 +73,8 @@ func evaluateAccessBoundary(call CallContext, boundary basetypes.AccessBoundaryF
 		if call.CallerProject == "" || boundary.Identity == "" || call.CallerFile == "" || boundary.Root == "" {
 			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 		}
-		root, err := basetypes.NormalizeAccessBoundaryRoot(boundary.Root)
-		file, fileErr := basetypes.NormalizeAccessBoundaryRoot(call.CallerFile)
+		root, err := callable.NormalizeAccessBoundaryRoot(boundary.Root)
+		file, fileErr := callable.NormalizeAccessBoundaryRoot(call.CallerFile)
 		if err != nil || fileErr != nil || strings.HasPrefix(root, "@") {
 			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 		}

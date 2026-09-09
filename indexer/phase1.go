@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
@@ -331,7 +332,7 @@ func addBuildIdentityResolutionDiagnostics(quality *basetypes.FileQualitySummary
 		if node == nil || node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete {
 			continue
 		}
-		for _, boundary := range basetypes.AccessBoundaries(node) {
+		for _, boundary := range callable.AccessBoundaries(node) {
 			if (boundary.Scope == basetypes.AccessScopeAssembly || boundary.Scope == basetypes.AccessScopeCompilationModule) && boundary.Identity == "" {
 				quality.AddDiagnostic(basetypes.StageDiagnostic{Code: basetypes.DiagnosticBuildIdentityMissing, Message: "build identity is unavailable for an access boundary", FilePath: filePath})
 				quality.SetOverallStatus(basetypes.StageStatusPartial)

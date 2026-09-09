@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // callablePolicyDecision supplies graph ancestry and evaluates callable policy.
@@ -34,7 +35,7 @@ func callablePolicyDecision(ctx *ResolverContext, edge *basetypes.Edge, candidat
 }
 
 func candidatePublicWithoutBoundary(candidate *basetypes.Node) bool {
-	if candidate == nil || len(basetypes.AccessBoundaries(candidate)) != 0 || candidate.Meta == nil {
+	if candidate == nil || len(callable.AccessBoundaries(candidate)) != 0 || candidate.Meta == nil {
 		return false
 	}
 	visibility, _ := candidate.Meta[basetypes.MetaVisibility].(string)

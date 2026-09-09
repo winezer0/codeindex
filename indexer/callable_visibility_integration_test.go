@@ -9,6 +9,7 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func TestGoVisibilityAcrossRealIndexedFiles(t *testing.T) {
@@ -109,7 +110,7 @@ func TestBuildIdentityBoundariesAcrossMultiProjectFixtures(t *testing.T) {
 			require.Equal(t, test.projectID, node.ProjectID)
 			require.Equal(t, test.identity, node.Meta[test.metaKey])
 			require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateComplete), node.AccessBoundaryState)
-			boundaries := basetypes.AccessBoundaries(node)
+			boundaries := callable.AccessBoundaries(node)
 			require.Len(t, boundaries, 1)
 			require.Equal(t, test.identity, boundaries[0].Identity)
 		})

@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func normalizeAccessTestNode(node *basetypes.Node) {
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	for index := range boundaries {
 		switch boundaries[index].Scope {
 		case basetypes.AccessScopeFile:
@@ -21,7 +22,7 @@ func normalizeAccessTestNode(node *basetypes.Node) {
 			boundaries[index].Identity = InternalUnit(node)
 		}
 	}
-	basetypes.SetAccessBoundaries(node, boundaries)
+	callable.SetAccessBoundaries(node, boundaries)
 	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 }
 
@@ -99,7 +100,7 @@ func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	}}
 	appendDeclarationBoundary(node, basetypes.AccessScopePackage)
 	normalizeAccessTestNode(node)
-	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
+	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
 	facts := FactsFromNode(node, nil)
 	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 2 ||
 		facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage || facts.AccessBoundaries[1].Scope != basetypes.AccessScopeDirectorySubtree {
@@ -116,7 +117,7 @@ func appendDeclarationBoundary(node *basetypes.Node, scope basetypes.AccessBound
 	if node == nil || scope == "" {
 		return
 	}
-	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
 }
 
 // TestMergeReasons verifies stable de-duplication across memory and JSON values.
@@ -142,7 +143,7 @@ func TestFactsFromNodePreservesExplicitFacts(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic, basetypes.MetaIsStatic: true,
 			basetypes.MetaIsExported: true},
 	}
-	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: `src\internal`, Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
+	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: `src\internal`, Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
 	facts := FactsFromNode(node, owner)
 	if facts.Owner != "unit::::Service" || !facts.Static.Known || !facts.Static.Value || !facts.Constructor.Known || facts.Constructor.Value || !facts.ExplicitExport.Known {
 		t.Fatalf("FactsFromNode() = %#v", facts)

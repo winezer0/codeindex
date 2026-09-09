@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/language"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
@@ -32,7 +33,7 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 		return
 	}
 	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	if err := basetypes.ValidateIndexedAccessBoundaries(node); err != nil {
+	if err := callable.ValidateIndexedAccessBoundaries(node); err != nil {
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
 	}
 }
@@ -42,7 +43,7 @@ func materializeScopedBoundaryState(node *basetypes.Node) {
 		return
 	}
 	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	for _, boundary := range basetypes.AccessBoundaries(node) {
+	for _, boundary := range callable.AccessBoundaries(node) {
 		if boundary.Scope != basetypes.AccessScopeUnrestricted && (boundary.Identity == "" || (boundary.Scope == basetypes.AccessScopeDirectorySubtree && boundary.Root == "")) {
 			node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
 			return
@@ -52,7 +53,7 @@ func materializeScopedBoundaryState(node *basetypes.Node) {
 
 // resolveAccessBoundaries resolves parser facts and appends language-container constraints.
 func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) error {
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	for index := range boundaries {
 		resolveAccessBoundary(node, logicalPath, &boundaries[index])
 	}
@@ -62,8 +63,8 @@ func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) error {
 				Identity: projectAccessIdentity(node), Origin: basetypes.AccessBoundaryOriginContainer})
 		}
 	}
-	basetypes.SetAccessBoundaries(node, boundaries)
-	return basetypes.NormalizeAccessBoundaries(node)
+	callable.SetAccessBoundaries(node, boundaries)
+	return callable.NormalizeAccessBoundaries(node)
 }
 
 func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *basetypes.AccessBoundaryFact) {

@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory verifies Go package display names do not define unit identity.
@@ -45,7 +46,7 @@ func TestIndexContextDoesNotInferDeclarationAccess(t *testing.T) {
 	if err := testIndexContext(t, "project").ApplyNode(node); err != nil {
 		t.Fatal(err)
 	}
-	require.Empty(t, basetypes.AccessBoundaries(node))
+	require.Empty(t, callable.AccessBoundaries(node))
 	require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateComplete), node.AccessBoundaryState)
 }
 
@@ -65,7 +66,7 @@ func TestIndexContextAppliesBuildIdentityProvider(t *testing.T) {
 	if got := node.Meta[basetypes.MetaAssemblyID]; got != "workspace::repo::project::assembly::service" {
 		t.Fatalf("assembly identity = %v", got)
 	}
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	if len(boundaries) != 1 || boundaries[0].Identity != "workspace::repo::project::assembly::service" || node.AccessBoundaryState != basetypes.AccessBoundaryStateComplete {
 		t.Fatalf("materialized boundaries = %+v, state = %q", boundaries, node.AccessBoundaryState)
 	}
@@ -80,8 +81,8 @@ func TestIndexContextKeepsMissingManifestIdentityIncomplete(t *testing.T) {
 	if err := context.ApplyNode(node); err != nil {
 		t.Fatal(err)
 	}
-	if node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete || basetypes.AccessBoundaries(node)[0].Identity != "" {
-		t.Fatalf("boundaries = %+v, state = %q", basetypes.AccessBoundaries(node), node.AccessBoundaryState)
+	if node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete || callable.AccessBoundaries(node)[0].Identity != "" {
+		t.Fatalf("boundaries = %+v, state = %q", callable.AccessBoundaries(node), node.AccessBoundaryState)
 	}
 }
 
@@ -95,7 +96,7 @@ func TestIndexContextAppliesBuildIdentityFriends(t *testing.T) {
 	if err := context.ApplyNode(node); err != nil {
 		t.Fatal(err)
 	}
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	require.Len(t, boundaries, 1)
 	require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests::assembly::Tests", Origin: basetypes.AccessGrantOriginDeclaration}}, boundaries[0].Grants)
 }
@@ -143,7 +144,7 @@ func TestGoInternalAccessRoot(t *testing.T) {
 func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "app/internal/service/run.go", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
 	applyCodeUnitIdentity(node)
-	require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer}}, basetypes.AccessBoundaries(node))
+	require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer}}, callable.AccessBoundaries(node))
 	require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateComplete), node.AccessBoundaryState)
 }
 
@@ -152,7 +153,7 @@ func TestApplyCodeUnitIdentityDoesNotProjectNamespaceToAssembly(t *testing.T) {
 	node.PkgName, node.ScopeID, node.ProjectID = "Acme.Service", "scope", "project"
 	node.WorkspaceID, node.RepoPrefix = "workspace", "repo"
 	applyCodeUnitIdentity(node)
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	require.Len(t, boundaries, 1)
 	require.Empty(t, boundaries[0].Identity)
 	require.Equal(t, basetypes.AccessBoundaryState(basetypes.AccessBoundaryStateIncomplete), node.AccessBoundaryState)
@@ -170,9 +171,9 @@ func TestApplyCodeUnitIdentityResolvesRustModuleBoundaries(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
-			basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.marker, Origin: basetypes.AccessBoundaryOriginDeclaration})
+			callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.marker, Origin: basetypes.AccessBoundaryOriginDeclaration})
 			applyCodeUnitIdentity(node)
-			require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.want, Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginDeclaration}}, basetypes.AccessBoundaries(node))
+			require.Equal(t, []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.want, Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginDeclaration}}, callable.AccessBoundaries(node))
 		})
 	}
 }
@@ -195,9 +196,9 @@ func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
 			node := &basetypes.Node{ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo", AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: test.scope, Origin: basetypes.AccessBoundaryOriginDeclaration}}}
 			idx.applyFriendProjectAccess(node)
 			if test.wantGrant {
-				require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, basetypes.AccessBoundaries(node)[0].Grants)
+				require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, callable.AccessBoundaries(node)[0].Grants)
 			} else {
-				require.Empty(t, basetypes.AccessBoundaries(node)[0].Grants)
+				require.Empty(t, callable.AccessBoundaries(node)[0].Grants)
 			}
 		})
 	}

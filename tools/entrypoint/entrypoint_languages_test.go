@@ -17,6 +17,7 @@ import (
 	"github.com/winezer0/parser/languages/java"
 	"github.com/winezer0/parser/languages/javascript"
 	"github.com/winezer0/parser/languages/kotlin"
+	"github.com/winezer0/parser/languages/langutils/callable"
 	"github.com/winezer0/parser/languages/php"
 	"github.com/winezer0/parser/languages/python"
 	"github.com/winezer0/parser/languages/rust"
@@ -153,13 +154,13 @@ func resolveRustFixtureRoots(nodes []*basetypes.Node) {
 			continue
 		}
 		_, logicalPath := indexerlanguage.ResolveRustCodeUnit(node)
-		boundaries := basetypes.AccessBoundaries(node)
+		boundaries := callable.AccessBoundaries(node)
 		for index := range boundaries {
 			if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
 				boundaries[index].Root = indexerlanguage.ResolveRustAccessRoot(node, logicalPath, boundaries[index].Root)
 			}
 		}
-		basetypes.SetAccessBoundaries(node, boundaries)
+		callable.SetAccessBoundaries(node, boundaries)
 	}
 }
 

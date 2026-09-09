@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 // FactsFromNode converts indexed declaration facts into the policy model.
@@ -114,7 +115,7 @@ func DeclarationCacheKey(node *basetypes.Node) string {
 		nodeLanguage(node), Owner(node), Package(node), InternalUnit(node), Module(node), nodeFile(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaVisibility)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsStatic)),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaIsConstructor)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsExported)),
-		basetypes.AccessBoundaryFingerprint(node),
+		callable.AccessBoundaryFingerprint(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaFriendOwners)),
 	}, "\x00")
 }
@@ -194,10 +195,10 @@ func boundaryCapturesVisibility(visibility string, boundaries []basetypes.Access
 
 // explicitBoundaries reads indexer-resolved access boundaries.
 func explicitBoundaries(node *basetypes.Node) []basetypes.AccessBoundaryFact {
-	boundaries := basetypes.AccessBoundaries(node)
+	boundaries := callable.AccessBoundaries(node)
 	for index := range boundaries {
 		if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
-			if root, err := basetypes.NormalizeAccessBoundaryRoot(boundaries[index].Root); err == nil {
+			if root, err := callable.NormalizeAccessBoundaryRoot(boundaries[index].Root); err == nil {
 				boundaries[index].Root = root
 			}
 		}

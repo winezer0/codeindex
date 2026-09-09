@@ -10,6 +10,7 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
@@ -34,7 +35,7 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 				basetypes.MetaVisibility: basetypes.VisibilityProtectedInternal,
 				basetypes.MetaIsStatic:   true, basetypes.MetaIsConstructor: false, basetypes.MetaIsExported: true,
 			}}
-			basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer})
+			callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer})
 			if err := tt.add(node); err != nil {
 				t.Fatal(err)
 			}
@@ -42,7 +43,7 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			boundaries := basetypes.AccessBoundaries(got)
+			boundaries := callable.AccessBoundaries(got)
 			if got == nil || got.Meta[basetypes.MetaVisibility] != basetypes.VisibilityProtectedInternal || got.Meta[basetypes.MetaIsStatic] != true || got.Meta[basetypes.MetaIsConstructor] != false || got.Meta[basetypes.MetaIsExported] != true || len(boundaries) != 1 || boundaries[0].Root != "app" || boundaries[0].Identity != "workspace::repo::project" {
 				t.Fatalf("persisted callable attributes = %#v", got)
 			}

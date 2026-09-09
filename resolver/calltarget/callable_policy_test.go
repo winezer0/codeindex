@@ -9,11 +9,12 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/langutils/callable"
 )
 
 func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 	for _, node := range nodes {
-		boundaries := basetypes.AccessBoundaries(node)
+		boundaries := callable.AccessBoundaries(node)
 		for index := range boundaries {
 			switch boundaries[index].Scope {
 			case basetypes.AccessScopeFile:
@@ -30,7 +31,7 @@ func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 				boundaries[index].Identity, _ = node.Meta[basetypes.MetaAssemblyID].(string)
 			}
 		}
-		basetypes.SetAccessBoundaries(node, boundaries)
+		callable.SetAccessBoundaries(node, boundaries)
 		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
 	}
 }
@@ -324,7 +325,7 @@ func TestCallablePolicyCacheKeyIncludesScopeAndExportFacts(t *testing.T) {
 	second := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	candidate.FilePath = "service-v2.ts"
 	fourth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
-	basetypes.AppendAccessBoundary(candidate, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "project", Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessBoundary(candidate, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "project", Origin: basetypes.AccessBoundaryOriginDeclaration})
 	fifth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	caller.UnitID = "service"
 	third := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
@@ -377,10 +378,10 @@ func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
 	}
 	appendCallableBoundary(candidate, basetypes.AccessScopeAssembly)
 	normalizeCallableAccessTest(candidate)
-	boundaries := basetypes.AccessBoundaries(candidate)
+	boundaries := callable.AccessBoundaries(candidate)
 	boundaries[0].Identity = "assembly:service"
 	boundaries[0].Grants = []basetypes.AccessGrant{{Identity: "assembly:tests", Origin: basetypes.AccessGrantOriginConfiguration}}
-	basetypes.SetAccessBoundaries(candidate, boundaries)
+	callable.SetAccessBoundaries(candidate, boundaries)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 	if got := callablePolicyDecision(ctx, edge, candidate, basetypes.LanguageCSharp); got.Compatibility != callablepolicy.Compatible {
@@ -421,7 +422,7 @@ func appendCallableBoundary(node *basetypes.Node, scope basetypes.AccessBoundary
 	if node == nil || scope == "" {
 		return
 	}
-	basetypes.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
 }
 
 // TestFilterCallCandidatesPersistsPolicyDiagnosticsAcrossCacheHits verifies complete evaluation caching.
