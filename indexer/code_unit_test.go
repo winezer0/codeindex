@@ -46,6 +46,12 @@ func TestIndexContextAppliesBuildIdentityProvider(t *testing.T) {
 	}
 }
 
+func TestDefaultConfigIncludesManifestIdentityProvider(t *testing.T) {
+	if DefaultConfig().BuildIdentityProvider == nil {
+		t.Fatal("default config has no build identity provider")
+	}
+}
+
 func TestIndexContextRejectsIncompleteIdentity(t *testing.T) {
 	tests := []IndexContext{{ScopeID: "scope"}, {ProjectID: "project"}}
 	for _, context := range tests {

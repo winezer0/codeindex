@@ -116,6 +116,7 @@ func DefaultConfig() IndexConfig {
 		RouteMapMode:              "auto",
 		SemanticEnrichmentEnabled: true,
 		EnableSCIP:                true,
+		BuildIdentityProvider:     buildidentity.NewManifestProvider(),
 	}
 }
 
