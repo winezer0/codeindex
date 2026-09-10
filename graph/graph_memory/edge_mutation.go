@@ -24,6 +24,12 @@ func (g *Graph) applyEdgeMutation(mutation basetypes.EdgeMutation) error {
 	for _, item := range stored {
 		g.removeMutationEdgeLocked(item)
 	}
+	if len(stored) == len(upserts) {
+		for index, item := range stored {
+			*item.edge = *upserts[index]
+			upserts[index] = item.edge
+		}
+	}
 	for _, edge := range upserts {
 		g.upsertMutationEdgeLocked(edge)
 	}
