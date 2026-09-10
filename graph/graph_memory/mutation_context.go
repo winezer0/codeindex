@@ -138,28 +138,22 @@ func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if err := g.validateEdgeEndpoints(nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
-	g.reindexEdgeByKey(e, oldKey)
-	return mutationContext(ctx)
+	return g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{e},
+	})
 }
 func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	for _, update := range batch {
-		if err := g.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
-			return err
-		}
-	}
-	edges := make([]*basetypes.Edge, 0, len(batch))
-	for _, update := range batch {
-		edges = append(edges, update.Edge)
-	}
-	if err := g.validateEdgeEndpoints(nil, edges); err != nil {
+	normalized, err := graph_store.NormalizeEdgeReindexes(batch)
+	if err != nil {
 		return err
 	}
-	if err := g.reindexEdges(batch); err != nil {
+	if err := g.ApplyEdgeMutationContext(ctx, graph_store.EdgeMutationFromReindexes(normalized)); err != nil {
 		return err
 	}
+	graph_store.CommitReindexOriginals(normalized)
 	return nil
 }
 func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
@@ -177,6 +171,7 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	}
 	return changed, mutationContext(ctx)
 }
+
 // RemoveEdgeContext removes every matching endpoint-and-kind relation.
 func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -203,6 +198,23 @@ func (g *Graph) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 		}
 	}
 	return removed, mutationContext(ctx)
+}
+
+// ApplyEdgeMutationContext validates and atomically applies exact removals and edge upserts.
+func (g *Graph) ApplyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) error {
+	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := g.validateEdgesForWrite(mutation.UpsertEdges); err != nil {
+		return err
+	}
+	if err := g.validateEdgeEndpoints(nil, mutation.UpsertEdges); err != nil {
+		return err
+	}
+	if err := g.applyEdgeMutation(mutation); err != nil {
+		return err
+	}
+	return mutationContext(ctx)
 }
 func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {

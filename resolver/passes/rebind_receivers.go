@@ -87,7 +87,7 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.ContextGraphWrit
 		if !ok || canonicalID == "" || canonicalID == toStr {
 			continue
 		}
-		reindex, changed := graph_store.RetargetEdge(e, canonicalID)
+		reindex, changed := graph_store.PrepareRetargetEdge(e, canonicalID)
 		if changed {
 			batch = append(batch, reindex)
 		}

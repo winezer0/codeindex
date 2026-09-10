@@ -257,8 +257,8 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 		return false
 	}
 	if r.hasResolvedInstantiationTarget(ctx, e, targetName) {
-		removed, err := r.graph.RemoveEdgesByKeyContext(ctx.context, []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)})
-		return err == nil && removed == 1
+		err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)}})
+		return err == nil
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, targetName)
 }

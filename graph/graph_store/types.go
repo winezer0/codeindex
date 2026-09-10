@@ -56,8 +56,9 @@ type SidecarSnapshot struct {
 // Edge: points to the modified graph edge instance whose index must be rebound by the storage layer.
 // OldKey: the complete original edge identity captured before the edge was modified.
 type EdgeReindex struct {
-	Edge   *basetypes.Edge    // The changed graph edge object
-	OldKey *basetypes.EdgeKey // Exact original identity captured before mutation; required
+	Edge     *basetypes.Edge    // The independent replacement edge
+	OldKey   *basetypes.EdgeKey // Exact original identity captured before mutation; required
+	Original *basetypes.Edge    // Optional caller object updated only after a successful write
 }
 
 // EdgeProvenanceUpdate is the edge-origin-tier update data carrier, used for batch-updating edge provenance information.

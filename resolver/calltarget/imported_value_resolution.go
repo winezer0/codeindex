@@ -91,11 +91,13 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	if origin != "" {
 		clone.Origin = origin
 	}
-	removed, err := g.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{oldKey})
-	if err != nil || removed != 1 {
+	if err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{&clone},
+	}); err != nil {
 		return false
 	}
-	return g.AddEdgeContext(ctx, &clone) == nil
+	*e = clone
+	return true
 }
 
 // receiverMemberLocal checks whether the member_of inbound edge points to the specified receiver local variable.

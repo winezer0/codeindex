@@ -1,5 +1,36 @@
 package graph_memory
 
+import "github.com/winezer0/parser/basetypes"
+
+// lockEdgeMutationWrite locks only shards touched by one edge mutation.
+func (g *Graph) lockEdgeMutationWrite(mutation basetypes.EdgeMutation) func() {
+	g.snapshotMu.RLock()
+	var affected [numShards]bool
+	for _, key := range mutation.RemoveKeys {
+		affected[shardIdx(key.From)] = true
+		affected[shardIdx(key.To)] = true
+	}
+	for _, edge := range mutation.UpsertEdges {
+		if edge != nil {
+			affected[shardIdx(edge.From)] = true
+			affected[shardIdx(edge.To)] = true
+		}
+	}
+	for index, required := range affected {
+		if required {
+			g.shards[index].mu.Lock()
+		}
+	}
+	return func() {
+		for index := len(affected) - 1; index >= 0; index-- {
+			if affected[index] {
+				g.shards[index].mu.Unlock()
+			}
+		}
+		g.snapshotMu.RUnlock()
+	}
+}
+
 // lockTwoWrite locks two shards in ascending shard-index order to avoid deadlocks.
 // When both IDs map to the same shard only one lock is acquired; returns an unlock
 // closure the caller can defer.

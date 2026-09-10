@@ -16,17 +16,38 @@ type ResolvedTargetWriter interface {
 
 // NewEdgeReindex captures the complete edge identity before the caller mutates the edge.
 func NewEdgeReindex(edge *basetypes.Edge, oldKey basetypes.EdgeKey) EdgeReindex {
-	return EdgeReindex{Edge: edge, OldKey: &oldKey}
+	return EdgeReindex{Edge: edge, OldKey: &oldKey, Original: edge}
 }
 
-// RetargetEdge modifies the edge target and returns a storage reindex description; returns false when the target is unchanged.
+// RetargetEdge updates a resolver working edge and captures its previous identity.
 func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	if edge == nil || newTo == "" || edge.To == newTo {
 		return EdgeReindex{}, false
 	}
 	oldKey := basetypes.EdgeKeyOf(edge)
 	edge.To = newTo
-	return EdgeReindex{Edge: edge, OldKey: &oldKey}, true
+	return EdgeReindex{Edge: edge, OldKey: &oldKey, Original: edge}, true
+}
+
+// PrepareRetargetEdge builds an independent target replacement without mutating the source edge.
+func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
+	if edge == nil || newTo == "" || edge.To == newTo {
+		return EdgeReindex{}, false
+	}
+	oldKey := basetypes.EdgeKeyOf(edge)
+	replacement := basetypes.CloneEdge(edge)
+	replacement.To = newTo
+	return EdgeReindex{Edge: replacement, OldKey: &oldKey, Original: edge}, true
+}
+
+// RetargetEdgeWithOrigin builds an independent target and provenance replacement.
+func RetargetEdgeWithOrigin(edge *basetypes.Edge, newTo, origin string) (EdgeReindex, bool) {
+	reindex, changed := PrepareRetargetEdge(edge, newTo)
+	if !changed {
+		return EdgeReindex{}, false
+	}
+	reindex.Edge.Origin = origin
+	return reindex, true
 }
 
 // RewriteEdgeTarget atomically expresses single-edge target modification and storage reindexing.
@@ -34,15 +55,14 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 	if edge == nil {
 		return false, nil
 	}
-	oldTo := edge.To
-	reindex, changed := RetargetEdge(edge, newTo)
+	reindex, changed := PrepareRetargetEdge(edge, newTo)
 	if !changed || store == nil {
 		return false, nil
 	}
 	if err := store.ReindexEdgesContext(ctx, []EdgeReindex{reindex}); err != nil {
-		edge.To = oldTo
 		return false, err
 	}
+	*edge = *basetypes.CloneEdge(reindex.Edge)
 	return true, nil
 }
 

@@ -124,12 +124,15 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 		return nil
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
-	removed, err := g.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{oldKey})
-	if err != nil || removed != 1 {
+	replacement := *e
+	replacement.From = resolvedCallee
+	if err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{&replacement},
+	}); err != nil {
 		return err
 	}
-	e.From = resolvedCallee
-	return g.AddEdgeContext(ctx, e)
+	*e = replacement
+	return nil
 }
 
 // findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.

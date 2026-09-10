@@ -268,6 +268,7 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("AddEdgeLineDisambiguates", func(t *testing.T) { testAddEdgeLineDisambiguates(t, factory) })
 	t.Run("AddBatch", func(t *testing.T) { testAddBatch(t, factory) })
 	t.Run("RemoveEdge", func(t *testing.T) { testRemoveEdge(t, factory) })
+	t.Run("ApplyEdgeMutation", func(t *testing.T) { testApplyEdgeMutation(t, factory) })
 	t.Run("EvictFile", func(t *testing.T) { testEvictFile(t, factory) })
 	t.Run("EvictFile_NoNodes", func(t *testing.T) { testEvictFileNoNodes(t, factory) })
 	t.Run("EvictRepo", func(t *testing.T) { testEvictRepo(t, factory) })
@@ -487,6 +488,51 @@ func testRemoveEdge(t *testing.T, factory Factory) {
 	removed, err = s.RemoveEdgeContext(conformanceContext, "a", "b", basetypes.EdgeCalls)
 	if err != nil || removed {
 		t.Fatalf("RemoveEdge returned true for missing edge")
+	}
+}
+
+// testApplyEdgeMutation verifies replacement and pre-write rollback semantics.
+func testApplyEdgeMutation(t *testing.T, factory Factory) {
+	t.Helper()
+	s := newConformanceStore(t, factory)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		s.AddNodeContext(conformanceContext, mkNode(id, id, "x.go", basetypes.KindFunction))
+	}
+	old := mkEdge("a", "b", basetypes.EdgeCalls)
+	sibling := mkEdge("a", "b", basetypes.EdgeCalls)
+	sibling.Line++
+	s.AddEdgeContext(conformanceContext, old)
+	s.AddEdgeContext(conformanceContext, sibling)
+	replacement := mkEdge("c", "d", basetypes.EdgeReferences)
+	replacement.Line = old.Line
+	err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(old)}, UpsertEdges: []*basetypes.Edge{replacement},
+	})
+	if err != nil {
+		t.Fatalf("ApplyEdgeMutationContext: %v", err)
+	}
+	if edges := readOutEdges(s, "a"); len(edges) != 1 || basetypes.EdgeKeyOf(edges[0]) != basetypes.EdgeKeyOf(sibling) {
+		t.Fatalf("source edges after replacement = %#v", edges)
+	}
+	if edges := readOutEdges(s, "c"); len(edges) != 1 || basetypes.EdgeKeyOf(edges[0]) != basetypes.EdgeKeyOf(replacement) {
+		t.Fatalf("replacement edges = %#v", edges)
+	}
+	replacement.Origin = "caller-mutated"
+	replacement.Meta = map[string]any{"caller": "mutated"}
+	stored := readOutEdges(s, "c")[0]
+	if stored.Origin == replacement.Origin || stored.Meta["caller"] != nil {
+		t.Fatalf("stored edge aliases mutation input: %#v", stored)
+	}
+	missing := basetypes.EdgeKey{From: "missing", To: "d", Kind: basetypes.EdgeCalls}
+	err = s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(sibling), missing},
+		UpsertEdges: []*basetypes.Edge{mkEdge("a", "d", basetypes.EdgeCalls)},
+	})
+	if err == nil {
+		t.Fatal("ApplyEdgeMutationContext accepted a missing removal key")
+	}
+	if edges := readOutEdges(s, "a"); len(edges) != 1 || basetypes.EdgeKeyOf(edges[0]) != basetypes.EdgeKeyOf(sibling) {
+		t.Fatalf("failed mutation changed source edges: %#v", edges)
 	}
 }
 func testEvictFile(t *testing.T, factory Factory) {

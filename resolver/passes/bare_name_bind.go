@@ -63,10 +63,10 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 			return 0, err
 		}
 		for e := range edges {
-			if oldKey, changed, err := tryBindBareName(ctx, e, owned, g); err != nil {
+			if reindex, changed, err := tryBindBareName(ctx, e, owned, g); err != nil {
 				return 0, err
 			} else if changed {
-				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
+				batch = append(batch, reindex)
 			}
 		}
 	}
@@ -77,38 +77,35 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 	}
 	return len(batch), nil
 }
-func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (basetypes.EdgeKey, bool, error) {
+func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (graph_store.EdgeReindex, bool, error) {
 	if e == nil {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	targetNode := basetypes.ToNodeFromID(e.To)
 	if targetNode.IsResolved || targetNode.Name == "" {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	if !isScopeReferenceTargetKind(targetNode.NodeKind) {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	name := targetNode.Name
 	ownerID, err := enclosingFunction(ctx, e.From, g)
 	if err != nil {
-		return basetypes.EdgeKey{}, false, err
+		return graph_store.EdgeReindex{}, false, err
 	}
 	if ownerID == "" {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	candidates := owned[ownerID]
 	if len(candidates) == 0 {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	chosen := pickInScopeBinding(candidates, name, e.Line)
 	if chosen == "" || chosen == e.To {
-		return basetypes.EdgeKey{}, false, nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
-	oldKey := basetypes.EdgeKeyOf(e)
-	if _, changed := graph_store.RetargetEdge(e, chosen); !changed {
-		return basetypes.EdgeKey{}, false, nil
-	}
-	return oldKey, true, nil
+	reindex, changed := graph_store.PrepareRetargetEdge(e, chosen)
+	return reindex, changed, nil
 }
 func isScopeReferenceTargetKind(kind basetypes.NodeKind) bool {
 	return kind == "" || kind == basetypes.KindLocal || kind == basetypes.KindParam

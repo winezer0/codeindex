@@ -39,9 +39,8 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWrite
 		resolvedPath := filepath.ToSlash(filepath.Join(dir, relPath))
 		n := findFileNodeInNodes(snapshot.files, resolvedPath)
 		if n != nil {
-			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-			e.To = n.ID
-			e.Origin = basetypes.OriginASTResolved
+			reindex, _ := graph_store.RetargetEdgeWithOrigin(e, n.ID, basetypes.OriginASTResolved)
+			batch = append(batch, reindex)
 			resolved++
 		}
 	}
@@ -75,9 +74,8 @@ func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (i
 		}
 		mod := findModuleForEdge(snapshot.modules, pkgPath, e)
 		if mod != nil {
-			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-			e.To = mod.ID
-			e.Origin = basetypes.OriginASTResolved
+			reindex, _ := graph_store.RetargetEdgeWithOrigin(e, mod.ID, basetypes.OriginASTResolved)
+			batch = append(batch, reindex)
 			resolved++
 		}
 	}
@@ -109,9 +107,8 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.ContextGraphWrit
 		name := strings.TrimPrefix(importPath, "workspace:")
 		for _, n := range snapshot.modules {
 			if n != nil && n.Name == name {
-				batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-				e.To = n.ID
-				e.Origin = basetypes.OriginASTResolved
+				reindex, _ := graph_store.RetargetEdgeWithOrigin(e, n.ID, basetypes.OriginASTResolved)
+				batch = append(batch, reindex)
 				resolved++
 				break
 			}
@@ -153,9 +150,8 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.ContextGra
 		if dir, ok := idx.Resolve(callerDir, importPath); ok {
 			n := findFileNodeInDir(snapshot.files, dir)
 			if n != nil {
-				batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-				e.To = n.ID
-				e.Origin = basetypes.OriginASTResolved
+				reindex, _ := graph_store.RetargetEdgeWithOrigin(e, n.ID, basetypes.OriginASTResolved)
+				batch = append(batch, reindex)
 				resolved++
 			}
 		}
@@ -190,9 +186,8 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.ContextGraphWrite
 		}
 		mod := findModuleForEdge(snapshot.modules, importPath, e)
 		if mod != nil {
-			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-			e.To = mod.ID
-			e.Origin = basetypes.OriginASTResolved
+			reindex, _ := graph_store.RetargetEdgeWithOrigin(e, mod.ID, basetypes.OriginASTResolved)
+			batch = append(batch, reindex)
 			resolved++
 		}
 	}

@@ -204,25 +204,23 @@ func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
-	return s.projectionMutation("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
+	return s.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{e},
+	})
 }
 func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	for _, update := range batch {
-		if err := s.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
-			return err
-		}
-	}
-	edges := make([]*basetypes.Edge, 0, len(batch))
-	for _, update := range batch {
-		edges = append(edges, update.Edge)
-	}
-	if err := s.validateEdgeEndpointsContext(ctx, nil, edges); err != nil {
+	normalized, err := graph_store.NormalizeEdgeReindexes(batch)
+	if err != nil {
 		return err
 	}
-	return s.projectionMutation("reindex_edges", s.reindexEdgesContext(ctx, batch))
+	if err := s.ApplyEdgeMutationContext(ctx, graph_store.EdgeMutationFromReindexes(normalized)); err != nil {
+		return err
+	}
+	graph_store.CommitReindexOriginals(normalized)
+	return nil
 }
 func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -246,6 +244,7 @@ func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	}
 	return changed, err
 }
+
 // RemoveEdgeContext removes every matching endpoint-and-kind relation.
 func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
@@ -268,6 +267,20 @@ func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 		s.projectionRev.Add(1)
 	}
 	return removed, err
+}
+
+// ApplyEdgeMutationContext validates and atomically applies exact removals and edge upserts.
+func (s *Store) ApplyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) error {
+	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := s.validateEdgesForWrite(mutation.UpsertEdges); err != nil {
+		return err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, mutation.UpsertEdges); err != nil {
+		return err
+	}
+	return s.projectionMutation("apply_edge_mutation", s.applyEdgeMutationContext(ctx, mutation))
 }
 func (s *Store) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {

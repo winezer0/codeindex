@@ -33,9 +33,8 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 			continue
 		}
 		if file := findImportFile(files, e, importPath); file != nil {
-			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
-			e.To = file.ID
-			e.Origin = basetypes.OriginASTResolved
+			reindex, _ := graph_store.RetargetEdgeWithOrigin(e, file.ID, basetypes.OriginASTResolved)
+			batch = append(batch, reindex)
 			resolved++
 			continue
 		}

@@ -67,6 +67,28 @@ func TestRetargetEdgeNoOp(t *testing.T) {
 	}
 }
 
+func TestPrepareRetargetEdgeDoesNotMutateSource(t *testing.T) {
+	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls}
+	reindex, changed := graph_store.PrepareRetargetEdge(edge, "new")
+	require.True(t, changed)
+	require.Equal(t, "old", edge.To)
+	require.Equal(t, "new", reindex.Edge.To)
+	require.Same(t, edge, reindex.Original)
+}
+
+func TestNormalizeEdgeReindexesCoalescesWorkingEdgeChain(t *testing.T) {
+	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls}
+	first, changed := graph_store.RetargetEdge(edge, "middle")
+	require.True(t, changed)
+	second, changed := graph_store.RetargetEdge(edge, "new")
+	require.True(t, changed)
+	normalized, err := graph_store.NormalizeEdgeReindexes([]graph_store.EdgeReindex{first, second})
+	require.NoError(t, err)
+	require.Len(t, normalized, 1)
+	require.Equal(t, "old", normalized[0].OldKey.To)
+	require.Equal(t, "new", normalized[0].Edge.To)
+}
+
 // TestRewriteEdgeTargetUsesTransactionalBatch verifies that single-edge rewrites use the backend batch contract.
 func TestRewriteEdgeTargetUsesTransactionalBatch(t *testing.T) {
 	store := &rewriteTrackingStore{Graph: graph_memory.New()}
