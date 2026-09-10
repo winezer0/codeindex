@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 func TestValidateNodeIdentity(t *testing.T) {

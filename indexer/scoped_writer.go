@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
+	"github.com/winezer0/parser/modelutils/edgemutation"
 )
 
 // scopedWriter is the CodeIndex write boundary for post-parser enrichment.
@@ -86,6 +87,44 @@ func (w *scopedWriter) AddEdgeContext(ctx context.Context, edge *basetypes.Edge)
 		return err
 	}
 	return w.ContextGraphWriter.AddEdgeContext(ctx, edge)
+}
+
+// ApplyEdgeMutationContext normalizes every new edge before crossing the scoped write boundary.
+func (w *scopedWriter) ApplyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) (basetypes.EdgeMutationResult, error) {
+	prepared, err := edgemutation.Prepare(mutation)
+	if err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	for _, edge := range edgemutation.NewEdges(prepared) {
+		if err := normalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
+			return basetypes.EdgeMutationResult{}, err
+		}
+	}
+	if err := edgemutation.Validate(prepared); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	return w.ContextGraphWriter.ApplyEdgeMutationContext(ctx, prepared)
+}
+
+// ReindexEdgeByKeyContext adapts the legacy single-edge API to an explicit replacement.
+func (w *scopedWriter) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, edge *basetypes.Edge) error {
+	_, err := w.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: oldKey, New: edge}},
+	})
+	return err
+}
+
+// ReindexEdgesContext adapts the legacy batch API to explicit replacements.
+func (w *scopedWriter) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
+	normalized, err := graph_store.NormalizeEdgeReindexes(batch)
+	if err != nil {
+		return err
+	}
+	if _, err := w.ApplyEdgeMutationContext(ctx, graph_store.EdgeMutationFromReindexes(normalized)); err != nil {
+		return err
+	}
+	graph_store.CommitReindexOriginals(normalized)
+	return nil
 }
 
 // AcquireResolution preserves the optional coordination capability required

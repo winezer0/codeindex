@@ -98,6 +98,22 @@ func TestRepoMemoryEstimate_IdempotentAddDoesNotDoubleCount(t *testing.T) {
 		t.Errorf("expected 1 edge after duplicate AddEdge, got %d", est.EdgeCount)
 	}
 }
+
+func TestRepoMemoryEstimate_OverwriteRefreshesEdgeBytes(t *testing.T) {
+	g := New()
+	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
+	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
+	first := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a", Line: 10}
+	last := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a", Line: 10, Meta: map[string]any{"detail": "expanded"}}
+	g.AddEdgeContext(context.Background(), first)
+	g.AddEdgeContext(context.Background(), last)
+	est := g.RepoMemoryEstimate("r")
+	if est.EdgeCount != 1 || est.EdgeBytes != estimate.EdgeBytes(last) {
+		t.Fatalf("overwrite estimate = %#v, want one edge with %d bytes", est, estimate.EdgeBytes(last))
+	}
+}
 func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}

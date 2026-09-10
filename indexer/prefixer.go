@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.

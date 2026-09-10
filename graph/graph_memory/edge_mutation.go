@@ -1,9 +1,12 @@
 package graph_memory
 
 import (
+	"context"
 	"fmt"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/edgemutation"
 )
 
 type storedMutationEdge struct {
@@ -13,40 +16,81 @@ type storedMutationEdge struct {
 }
 
 // applyEdgeMutation validates all old keys before atomically updating affected shards.
-func (g *Graph) applyEdgeMutation(mutation basetypes.EdgeMutation) error {
-	upserts := cloneMutationEdges(mutation.UpsertEdges)
-	unlock := g.lockEdgeMutationWrite(mutation)
-	defer unlock()
-	stored, err := g.prepareMutationRemovalsLocked(mutation.RemoveKeys)
+func (g *Graph) applyEdgeMutation(ctx context.Context, mutation basetypes.EdgeMutation) (basetypes.EdgeMutationResult, error) {
+	prepared, err := edgemutation.Prepare(mutation)
 	if err != nil {
-		return err
+		return basetypes.EdgeMutationResult{}, err
+	}
+	if err := mutationContext(ctx); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	unlock := g.lockEdgeMutationWrite(prepared)
+	defer unlock()
+	if err := mutationContext(ctx); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	if err := g.validateMutationEndpointsLocked(edgemutation.NewEdges(prepared)); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	oldKeys := edgemutation.OldKeys(prepared)
+	stored, err := g.prepareMutationRemovalsLocked(oldKeys)
+	if err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	upsertExisting := make([]bool, len(prepared.UpsertEdges))
+	for index, edge := range prepared.UpsertEdges {
+		upsertExisting[index] = g.edgeExistsLocked(basetypes.EdgeKeyOf(edge))
 	}
 	for _, item := range stored {
 		g.removeMutationEdgeLocked(item)
 	}
-	if len(stored) == len(upserts) {
-		for index, item := range stored {
-			*item.edge = *upserts[index]
-			upserts[index] = item.edge
-		}
+	result := basetypes.EdgeMutationResult{Removed: len(prepared.RemoveKeys), Updated: len(prepared.Replacements)}
+	for index, replacement := range prepared.Replacements {
+		*stored[index].edge = *replacement.New
+		g.upsertMutationEdgeLocked(stored[index].edge)
 	}
-	for _, edge := range upserts {
+	counted := make(map[basetypes.EdgeKey]struct{}, len(prepared.UpsertEdges))
+	for index, edge := range prepared.UpsertEdges {
+		key := basetypes.EdgeKeyOf(edge)
+		if _, duplicate := counted[key]; !duplicate {
+			counted[key] = struct{}{}
+			if upsertExisting[index] {
+				result.Updated++
+			} else {
+				result.Added++
+			}
+		}
 		g.upsertMutationEdgeLocked(edge)
 	}
-	if len(stored)+len(mutation.UpsertEdges) > 0 {
+	if len(stored)+len(prepared.UpsertEdges) > 0 {
 		g.edgeMutGen.Add(1)
 		g.edgeIdentityRevisions.Add(1)
 	}
-	return nil
+	return result, nil
 }
 
-// cloneMutationEdges isolates graph rows from caller-owned edge objects.
-func cloneMutationEdges(edges []*basetypes.Edge) []*basetypes.Edge {
-	cloned := make([]*basetypes.Edge, len(edges))
-	for index, edge := range edges {
-		cloned[index] = basetypes.CloneEdge(edge)
+func (g *Graph) validateMutationEndpointsLocked(edges []*basetypes.Edge) error {
+	if !g.scopedMode() {
+		return nil
 	}
-	return cloned
+	nodes := make(map[string]*basetypes.Node, len(edges)*2)
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		for _, id := range []string{edge.From, edge.To} {
+			if node := g.shardFor(id).nodes[id]; node != nil {
+				nodes[id] = node
+			}
+		}
+	}
+	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+}
+
+func (g *Graph) edgeExistsLocked(key basetypes.EdgeKey) bool {
+	shard := g.shardFor(key.From)
+	position, exists := shard.outEdgeIdx[key.From][basetypes.HashEdgeKey(key)]
+	return exists && position < len(shard.outEdges[key.From])
 }
 
 // prepareMutationRemovalsLocked resolves all old identities without changing storage.
@@ -92,9 +136,18 @@ func (g *Graph) removeMutationEdgeLocked(item storedMutationEdge) {
 func (g *Graph) upsertMutationEdgeLocked(edge *basetypes.Edge) {
 	fromShard := g.shardFor(edge.From)
 	toShard := g.shardFor(edge.To)
+	key := basetypes.EdgeKeyOf(edge)
+	existing := g.mutationEdgeLocked(key)
 	inserted, _ := addEdgeToBucket(fromShard.outEdges, fromShard.outEdgeKeys, fromShard.outEdgeIdx, edge.From, edge)
 	addEdgeToBucket(toShard.inEdges, toShard.inEdgeKeys, toShard.inEdgeIdx, edge.To, edge)
+	repo := g.nodeRepoLocked(edge.From)
 	if inserted {
-		fromShard.repoEdgeAdd(g.nodeRepoLocked(edge.From), edge)
+		fromShard.repoEdgeAdd(repo, edge)
+	} else if existing != nil {
+		fromShard.repoEdgeReplace(repo, existing, edge)
 	}
+}
+
+func (g *Graph) mutationEdgeLocked(key basetypes.EdgeKey) *basetypes.Edge {
+	return mutationEdgeFromShardLocked(g.shardFor(key.From), key)
 }

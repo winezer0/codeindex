@@ -31,7 +31,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 	_ "modernc.org/sqlite"
 )
 
@@ -464,7 +464,15 @@ func (s *Store) prepare() error {
 	edgeInsertSQL := fmt.Sprintf(
 		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			 ON CONFLICT(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) DO UPDATE SET
-			 vias = excluded.vias
+			 target_module_class = excluded.target_module_class,
+			 resolution_state = excluded.resolution_state,
+			 target_relation = excluded.target_relation,
+			 resolution_evidence = excluded.resolution_evidence,
+			 boundary_kind = excluded.boundary_kind,
+			 origin = excluded.origin,
+			 cross_repo = excluded.cross_repo,
+			 vias = excluded.vias,
+			 meta = excluded.meta
 		 RETURNING vias`,
 		edgeInsertCols,
 	)

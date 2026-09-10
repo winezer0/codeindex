@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // ErrBackendUnavailable identifies a graph backend that cannot serve an operation.

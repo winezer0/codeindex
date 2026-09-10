@@ -17,7 +17,7 @@ import (
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // indexOutput represents the top-level structure of JSON output.

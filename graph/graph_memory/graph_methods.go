@@ -157,17 +157,22 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		// write is bookkeeping only and charges neither (mirrors
 		// AddEdge's behaviour).
 		for _, e := range outEdgesByShard[i] {
+			existing := mutationEdgeFromShardLocked(s, basetypes.EdgeKeyOf(e))
 			inserted, originChanged := addEdgeToBucket(s.outEdges, s.outEdgeKeys, s.outEdgeIdx, e.From, e)
 			if originChanged {
 				identityRevisions++
 			}
-			if inserted {
+			if inserted || existing != nil {
 				edgeMutations++
-				var srcRepo string
-				if src, ok := s.nodes[e.From]; ok && src != nil {
-					srcRepo = src.RepoPrefix
-				}
+			}
+			var srcRepo string
+			if src, ok := s.nodes[e.From]; ok && src != nil {
+				srcRepo = src.RepoPrefix
+			}
+			if inserted {
 				s.repoEdgeAdd(srcRepo, e)
+			} else if existing != nil {
+				s.repoEdgeReplace(srcRepo, existing, e)
 			}
 		}
 		for _, e := range inEdgesByShard[i] {
@@ -198,6 +203,7 @@ func (g *Graph) addEdge(e *basetypes.Edge) {
 	defer unlock()
 	sFrom := g.shardFor(e.From)
 	sTo := g.shardFor(e.To)
+	existing := g.mutationEdgeLocked(basetypes.EdgeKeyOf(e))
 	// Only charge the source-repo counter on a brand-new insert.
 	// Idempotent re-adds (same edgeKey) replace the slot in place and
 	// would otherwise double-count. addEdgeToBucket reports inserted ==
@@ -212,14 +218,30 @@ func (g *Graph) addEdge(e *basetypes.Edge) {
 		// the old identity is retired, a new one created.
 		g.edgeIdentityRevisions.Add(1)
 	}
-	if inserted {
+	if inserted || existing != nil {
 		g.edgeMutGen.Add(1)
-		var srcRepo string
-		if src, ok := sFrom.nodes[e.From]; ok && src != nil {
-			srcRepo = src.RepoPrefix
-		}
-		sFrom.repoEdgeAdd(srcRepo, e)
 	}
+	var srcRepo string
+	if src, ok := sFrom.nodes[e.From]; ok && src != nil {
+		srcRepo = src.RepoPrefix
+	}
+	if inserted {
+		sFrom.repoEdgeAdd(srcRepo, e)
+	} else if existing != nil {
+		sFrom.repoEdgeReplace(srcRepo, existing, e)
+	}
+}
+
+func mutationEdgeFromShardLocked(shard *shard, key basetypes.EdgeKey) *basetypes.Edge {
+	if shard == nil {
+		return nil
+	}
+	positions := shard.outEdgeIdx[key.From]
+	position, exists := positions[basetypes.HashEdgeKey(key)]
+	if !exists || position >= len(shard.outEdges[key.From]) {
+		return nil
+	}
+	return shard.outEdges[key.From][position]
 }
 
 // shardFor returns the shard instance responsible for the given node / edge ID.

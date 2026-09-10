@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 func TestGoParserSQLiteResolverPromotesEmbeddedMethod(t *testing.T) {

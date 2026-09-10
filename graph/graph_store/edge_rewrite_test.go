@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 type failingReindexStore struct {
@@ -91,11 +92,11 @@ func TestNormalizeEdgeReindexesCoalescesWorkingEdgeChain(t *testing.T) {
 
 func TestNormalizeEdgeReindexesRejectsConflictingReplacements(t *testing.T) {
 	first := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls}
-	second := basetypes.CloneEdge(first)
+	second := graphcopy.CloneEdge(first)
 	oldKey := basetypes.EdgeKeyOf(first)
-	firstReplacement := basetypes.CloneEdge(first)
+	firstReplacement := graphcopy.CloneEdge(first)
 	firstReplacement.To = "target-a"
-	secondReplacement := basetypes.CloneEdge(second)
+	secondReplacement := graphcopy.CloneEdge(second)
 	secondReplacement.To = "target-b"
 	_, err := graph_store.NormalizeEdgeReindexes([]graph_store.EdgeReindex{
 		{Edge: firstReplacement, OldKey: &oldKey, Original: first},

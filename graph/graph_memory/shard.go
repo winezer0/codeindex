@@ -182,3 +182,17 @@ func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
 		delete(s.repoEdgeCount, repoPrefix)
 	}
 }
+
+// repoEdgeReplace refreshes memory bytes for an in-place logical edge overwrite.
+func (s *shard) repoEdgeReplace(repoPrefix string, oldEdge, newEdge *basetypes.Edge) {
+	if repoPrefix == "" || oldEdge == nil || newEdge == nil {
+		return
+	}
+	oldBytes := estimate.EdgeBytes(oldEdge)
+	if current := s.repoEdgeBytes[repoPrefix]; current >= oldBytes {
+		s.repoEdgeBytes[repoPrefix] = current - oldBytes
+	} else {
+		s.repoEdgeBytes[repoPrefix] = 0
+	}
+	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(newEdge)
+}

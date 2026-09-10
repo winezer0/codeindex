@@ -92,3 +92,27 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, legacy)
 }
+
+func TestScopedWriterNormalizesReplacementWithoutMutatingCaller(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	writer := &scopedWriter{ContextGraphWriter: graph, repoPrefix: "repo", workspaceID: "workspace"}
+	source := &basetypes.Node{Kind: basetypes.KindFunction, Name: "source", FilePath: "a.go", Language: basetypes.LanguageGo}
+	target := &basetypes.Node{Kind: basetypes.KindFunction, Name: "target", FilePath: "a.go", Language: basetypes.LanguageGo}
+	require.NoError(t, writer.AddNodeContext(ctx, source))
+	require.NoError(t, writer.AddNodeContext(ctx, target))
+	old := &basetypes.Edge{From: source.ID, To: target.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1}
+	require.NoError(t, writer.AddEdgeContext(ctx, old))
+	replacement := &basetypes.Edge{From: source.ID, To: target.ID, Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1}
+	result, err := writer.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(old), New: replacement}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, result.Updated)
+	require.Nil(t, replacement.Meta)
+	edges, err := graph.GetOutEdgesContext(ctx, source.ID)
+	require.NoError(t, err)
+	require.Len(t, edges, 1)
+	require.Equal(t, "repo", edges[0].Meta[basetypes.MetaRepoPrefix])
+	require.Equal(t, "workspace", edges[0].Meta[basetypes.MetaWorkspaceID])
+}

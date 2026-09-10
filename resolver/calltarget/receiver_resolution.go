@@ -112,8 +112,8 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		BoundaryKind:       e.BoundaryKind,
 		Origin:             basetypes.OriginASTResolved,
 	}
-	if err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)}, UpsertEdges: []*basetypes.Edge{replacement},
+	if _, err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(e), New: replacement}},
 	}); err != nil {
 		return false
 	}

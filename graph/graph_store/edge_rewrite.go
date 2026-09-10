@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 // ResolvedTargetWriter is the optional backend capability for making a
@@ -35,7 +36,7 @@ func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool)
 		return EdgeReindex{}, false
 	}
 	oldKey := basetypes.EdgeKeyOf(edge)
-	replacement := basetypes.CloneEdge(edge)
+	replacement := graphcopy.CloneEdge(edge)
 	replacement.To = newTo
 	return EdgeReindex{Edge: replacement, OldKey: &oldKey, Original: edge}, true
 }
@@ -62,7 +63,7 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 	if err := store.ReindexEdgesContext(ctx, []EdgeReindex{reindex}); err != nil {
 		return false, err
 	}
-	*edge = *basetypes.CloneEdge(reindex.Edge)
+	*edge = *graphcopy.CloneEdge(reindex.Edge)
 	return true, nil
 }
 

@@ -15,7 +15,7 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 	indexerlanguage "github.com/winezer0/codeindex/indexer/language"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 	"github.com/winezer0/parser/tsmgr"
 )
 

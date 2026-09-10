@@ -14,7 +14,7 @@ import (
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.

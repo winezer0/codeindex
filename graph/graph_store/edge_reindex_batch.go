@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 // NormalizeEdgeReindexes coalesces repeated updates of one working edge before strict validation.
@@ -40,12 +41,10 @@ func NormalizeEdgeReindexes(batch []EdgeReindex) ([]EdgeReindex, error) {
 // EdgeMutationFromReindexes converts a normalized replacement batch to the strict mutation DTO.
 func EdgeMutationFromReindexes(batch []EdgeReindex) basetypes.EdgeMutation {
 	mutation := basetypes.EdgeMutation{
-		RemoveKeys:  make([]basetypes.EdgeKey, 0, len(batch)),
-		UpsertEdges: make([]*basetypes.Edge, 0, len(batch)),
+		Replacements: make([]basetypes.EdgeReplacement, 0, len(batch)),
 	}
 	for _, update := range batch {
-		mutation.RemoveKeys = append(mutation.RemoveKeys, *update.OldKey)
-		mutation.UpsertEdges = append(mutation.UpsertEdges, update.Edge)
+		mutation.Replacements = append(mutation.Replacements, basetypes.EdgeReplacement{OldKey: *update.OldKey, New: update.Edge})
 	}
 	return mutation
 }
@@ -54,7 +53,7 @@ func EdgeMutationFromReindexes(batch []EdgeReindex) basetypes.EdgeMutation {
 func CommitReindexOriginals(batch []EdgeReindex) {
 	for _, update := range batch {
 		if update.Original != nil && update.Edge != nil && update.Original != update.Edge {
-			*update.Original = *basetypes.CloneEdge(update.Edge)
+			*update.Original = *graphcopy.CloneEdge(update.Edge)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
+	"github.com/winezer0/parser/modelutils/edgemutation"
 )
 
 func mutationContext(ctx context.Context) error {
@@ -204,9 +205,8 @@ func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
-	return s.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{e},
-	})
+	_, err := s.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{Replacements: []basetypes.EdgeReplacement{{OldKey: oldKey, New: e}}})
+	return err
 }
 func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
@@ -216,7 +216,7 @@ func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	if err != nil {
 		return err
 	}
-	if err := s.ApplyEdgeMutationContext(ctx, graph_store.EdgeMutationFromReindexes(normalized)); err != nil {
+	if _, err := s.ApplyEdgeMutationContext(ctx, graph_store.EdgeMutationFromReindexes(normalized)); err != nil {
 		return err
 	}
 	graph_store.CommitReindexOriginals(normalized)
@@ -270,17 +270,25 @@ func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 }
 
 // ApplyEdgeMutationContext validates and atomically applies exact removals and edge upserts.
-func (s *Store) ApplyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) error {
+// ApplyEdgeMutationContext atomically applies replacements, removals, and upserts.
+func (s *Store) ApplyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) (basetypes.EdgeMutationResult, error) {
 	if err := mutationContext(ctx); err != nil {
-		return err
+		return basetypes.EdgeMutationResult{}, err
 	}
-	if err := s.validateEdgesForWrite(mutation.UpsertEdges); err != nil {
-		return err
+	edges := edgemutation.NewEdges(mutation)
+	if err := s.validateEdgesForWrite(edges); err != nil {
+		return basetypes.EdgeMutationResult{}, err
 	}
-	if err := s.validateEdgeEndpointsContext(ctx, nil, mutation.UpsertEdges); err != nil {
-		return err
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := s.validateEdgeEndpointsContext(ctx, nil, edges); err != nil {
+		return basetypes.EdgeMutationResult{}, err
 	}
-	return s.projectionMutation("apply_edge_mutation", s.applyEdgeMutationContext(ctx, mutation))
+	result, err := s.applyEdgeMutationContext(ctx, mutation)
+	if err = backendErr("apply_edge_mutation", err); err == nil && result != (basetypes.EdgeMutationResult{}) {
+		s.projectionRev.Add(1)
+	}
+	return result, err
 }
 func (s *Store) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {

@@ -91,8 +91,8 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	if origin != "" {
 		clone.Origin = origin
 	}
-	if err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{&clone},
+	if _, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: oldKey, New: &clone}},
 	}); err != nil {
 		return false
 	}

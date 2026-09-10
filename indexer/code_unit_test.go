@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory verifies Go package display names do not define unit identity.

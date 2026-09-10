@@ -13,6 +13,7 @@ package storetest
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"sort"
 	"sync"
 	"testing"
@@ -505,11 +506,14 @@ func testApplyEdgeMutation(t *testing.T, factory Factory) {
 	s.AddEdgeContext(conformanceContext, sibling)
 	replacement := mkEdge("c", "d", basetypes.EdgeReferences)
 	replacement.Line = old.Line
-	err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(old)}, UpsertEdges: []*basetypes.Edge{replacement},
+	result, err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(old), New: replacement}},
 	})
 	if err != nil {
 		t.Fatalf("ApplyEdgeMutationContext: %v", err)
+	}
+	if result.Updated != 1 || result.Added != 0 || result.Removed != 0 {
+		t.Fatalf("mutation result = %#v", result)
 	}
 	if edges := readOutEdges(s, "a"); len(edges) != 1 || basetypes.EdgeKeyOf(edges[0]) != basetypes.EdgeKeyOf(sibling) {
 		t.Fatalf("source edges after replacement = %#v", edges)
@@ -523,8 +527,99 @@ func testApplyEdgeMutation(t *testing.T, factory Factory) {
 	if stored.Origin == replacement.Origin || stored.Meta["caller"] != nil {
 		t.Fatalf("stored edge aliases mutation input: %#v", stored)
 	}
+	collision := mkEdge("c", "d", basetypes.EdgeReferences)
+	collision.Origin = "collision"
+	collision.Vias = []string{"collision"}
+	collisionOld := mkEdge("b", "a", basetypes.EdgeCalls)
+	if err := s.AddEdgeContext(conformanceContext, collisionOld); err != nil {
+		t.Fatal(err)
+	}
+	if collisionResult, err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(collisionOld), New: collision}},
+	}); err != nil || collisionResult.Updated != 1 {
+		t.Fatalf("converging replacement result = %#v, %v", collisionResult, err)
+	}
+	stored = readOutEdges(s, "c")[0]
+	if stored.Origin != "collision" || len(stored.Vias) != 1 || stored.Vias[0] != "collision" {
+		t.Fatalf("converging replacement was not deterministic: %#v", stored)
+	}
+	duplicate := mkEdge("c", "a", basetypes.EdgeCalls)
+	duplicate.Origin = "first"
+	duplicate.Meta = map[string]any{"winner": "first"}
+	last := mkEdge("c", "a", basetypes.EdgeCalls)
+	last.Origin = "last"
+	last.Meta = map[string]any{"winner": "last"}
+	duplicateResult, err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		UpsertEdges: []*basetypes.Edge{duplicate, last},
+	})
+	if err != nil || duplicateResult.Added != 1 || duplicateResult.Updated != 0 {
+		t.Fatalf("duplicate upsert result = %#v, %v", duplicateResult, err)
+	}
+	foundLast := false
+	for _, edge := range readOutEdges(s, "c") {
+		if basetypes.EdgeKeyOf(edge) == basetypes.EdgeKeyOf(last) && (edge.Origin != "last" || edge.Meta["winner"] != "last") {
+			t.Fatalf("duplicate upsert did not use last write: %#v", edge)
+		}
+		if basetypes.EdgeKeyOf(edge) == basetypes.EdgeKeyOf(last) {
+			foundLast = true
+		}
+	}
+	if !foundLast {
+		t.Fatal("duplicate upsert edge was not persisted")
+	}
+	absentOld := mkEdge("b", "d", basetypes.EdgeReferences)
+	if err := s.AddEdgeContext(conformanceContext, absentOld); err != nil {
+		t.Fatal(err)
+	}
+	absentDestination := mkEdge("d", "b", basetypes.EdgeImplements)
+	absentDestination.Origin = "replacement"
+	absentDestination.Vias = []string{"replacement"}
+	absentUpsert := mkEdge("d", "b", basetypes.EdgeImplements)
+	absentUpsert.Origin = "upsert"
+	absentUpsert.Vias = []string{"upsert"}
+	absentResult, err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(absentOld), New: absentDestination}},
+		UpsertEdges:  []*basetypes.Edge{absentUpsert},
+	})
+	if err != nil || absentResult != (basetypes.EdgeMutationResult{Added: 1, Updated: 1}) {
+		t.Fatalf("absent snapshot result = %#v, %v", absentResult, err)
+	}
+	stored = readOutEdges(s, "d")[0]
+	if stored.Origin != "upsert" || !reflect.DeepEqual(stored.Vias, []string{"replacement", "upsert"}) {
+		t.Fatalf("absent snapshot final edge = %#v", stored)
+	}
+	existingOld := mkEdge("d", "a", basetypes.EdgeReferences)
+	if err := s.AddEdgeContext(conformanceContext, existingOld); err != nil {
+		t.Fatal(err)
+	}
+	existingReplacement := mkEdge("c", "d", basetypes.EdgeReferences)
+	existingReplacement.Origin = "replacement"
+	existingReplacement.Vias = []string{"replacement"}
+	existingUpsert := mkEdge("c", "d", basetypes.EdgeReferences)
+	existingUpsert.Origin = "upsert"
+	existingUpsert.Vias = []string{"upsert"}
+	existingResult, err := s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(existingOld), New: existingReplacement}},
+		UpsertEdges:  []*basetypes.Edge{existingUpsert},
+	})
+	if err != nil || existingResult != (basetypes.EdgeMutationResult{Updated: 2}) {
+		t.Fatalf("existing snapshot result = %#v, %v", existingResult, err)
+	}
+	stored = nil
+	for _, edge := range readOutEdges(s, "c") {
+		if basetypes.EdgeKeyOf(edge) == basetypes.EdgeKeyOf(existingUpsert) {
+			stored = edge
+			break
+		}
+	}
+	if stored == nil {
+		t.Fatal("existing snapshot destination was not persisted")
+	}
+	if stored.Origin != "upsert" || !reflect.DeepEqual(stored.Vias, []string{"collision", "replacement", "upsert"}) {
+		t.Fatalf("existing snapshot final edge = %#v", stored)
+	}
 	missing := basetypes.EdgeKey{From: "missing", To: "d", Kind: basetypes.EdgeCalls}
-	err = s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
+	_, err = s.ApplyEdgeMutationContext(conformanceContext, basetypes.EdgeMutation{
 		RemoveKeys:  []basetypes.EdgeKey{basetypes.EdgeKeyOf(sibling), missing},
 		UpsertEdges: []*basetypes.Edge{mkEdge("a", "d", basetypes.EdgeCalls)},
 	})

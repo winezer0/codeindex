@@ -12,6 +12,27 @@ import (
 
 var _ graph_store.MutationWriter = (*Graph)(nil)
 
+type cancelOnThirdCheckContext struct {
+	context.Context
+	checks int
+	done   chan struct{}
+}
+
+func (c *cancelOnThirdCheckContext) Err() error {
+	c.checks++
+	if c.checks >= 3 {
+		if c.checks == 3 {
+			close(c.done)
+		}
+		return context.Canceled
+	}
+	return nil
+}
+
+func (c *cancelOnThirdCheckContext) Done() <-chan struct{} {
+	return c.done
+}
+
 func TestMutationWriterHonorsCancellation(t *testing.T) {
 	g := New()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -21,6 +42,20 @@ func TestMutationWriterHonorsCancellation(t *testing.T) {
 	}
 	if got := graph_testutil.NodeCount(t, context.Background(), g); got != 0 {
 		t.Fatalf("cancelled mutation inserted %d nodes", got)
+	}
+}
+
+func TestApplyEdgeMutationContextChecksCancellationAfterLock(t *testing.T) {
+	g := New()
+	ctx := &cancelOnThirdCheckContext{Context: context.Background(), done: make(chan struct{})}
+	result, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		UpsertEdges: []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}},
+	})
+	if !errors.Is(err, context.Canceled) || result != (basetypes.EdgeMutationResult{}) {
+		t.Fatalf("result, error = %#v, %v, want zero result and context.Canceled", result, err)
+	}
+	if edges, readErr := g.GetOutEdgesContext(context.Background(), "a"); readErr != nil || len(edges) != 0 {
+		t.Fatalf("cancelled mutation edges, error = %#v, %v", edges, readErr)
 	}
 }
 func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {

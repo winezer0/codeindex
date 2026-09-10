@@ -10,6 +10,12 @@ func (g *Graph) lockEdgeMutationWrite(mutation basetypes.EdgeMutation) func() {
 		affected[shardIdx(key.From)] = true
 		affected[shardIdx(key.To)] = true
 	}
+	for _, replacement := range mutation.Replacements {
+		for _, key := range []basetypes.EdgeKey{replacement.OldKey, basetypes.EdgeKeyOf(replacement.New)} {
+			affected[shardIdx(key.From)] = true
+			affected[shardIdx(key.To)] = true
+		}
+	}
 	for _, edge := range mutation.UpsertEdges {
 		if edge != nil {
 			affected[shardIdx(edge.From)] = true

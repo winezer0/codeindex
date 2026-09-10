@@ -126,8 +126,8 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	oldKey := basetypes.EdgeKeyOf(e)
 	replacement := *e
 	replacement.From = resolvedCallee
-	if err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
-		RemoveKeys: []basetypes.EdgeKey{oldKey}, UpsertEdges: []*basetypes.Edge{&replacement},
+	if _, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
+		Replacements: []basetypes.EdgeReplacement{{OldKey: oldKey, New: &replacement}},
 	}); err != nil {
 		return err
 	}

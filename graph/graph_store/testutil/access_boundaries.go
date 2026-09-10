@@ -2,7 +2,7 @@ package testutil
 
 import (
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages/langutils/callable"
+	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // MaterializeParserAccessBoundaries prepares isolated parser fixtures without invoking the Indexer.

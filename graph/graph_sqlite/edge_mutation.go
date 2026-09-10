@@ -2,64 +2,93 @@ package graph_sqlite
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/edgemutation"
 )
 
+const selectEdgeIdentitySQL = `SELECT 1 FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`
+
 // applyEdgeMutationContext applies one strict edge mutation in a SQLite transaction.
-func (s *Store) applyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) error {
+func (s *Store) applyEdgeMutationContext(ctx context.Context, mutation basetypes.EdgeMutation) (basetypes.EdgeMutationResult, error) {
 	if err := contextErr(ctx); err != nil {
-		return err
+		return basetypes.EdgeMutationResult{}, err
 	}
-	seen := make(map[basetypes.EdgeKey]struct{}, len(mutation.RemoveKeys))
-	for _, key := range mutation.RemoveKeys {
-		if _, duplicate := seen[key]; duplicate {
-			return fmt.Errorf("edge mutation contains duplicate removal key for %q", key.From)
-		}
-		seen[key] = struct{}{}
+	prepared, err := edgemutation.Prepare(mutation)
+	if err != nil {
+		return basetypes.EdgeMutationResult{}, err
 	}
-	upserts := cloneMutationEdges(mutation.UpsertEdges)
-	for _, edge := range upserts {
-		if edge == nil {
-			return fmt.Errorf("edge mutation contains nil upsert")
-		}
+	if err := contextErr(ctx); err != nil {
+		return basetypes.EdgeMutationResult{}, err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return basetypes.EdgeMutationResult{}, err
 	}
 	defer tx.Rollback()
+	oldKeys := edgemutation.OldKeys(prepared)
+	for _, key := range oldKeys {
+		exists, queryErr := edgeIdentityExists(ctx, tx, key)
+		if queryErr != nil {
+			return basetypes.EdgeMutationResult{}, queryErr
+		}
+		if !exists {
+			return basetypes.EdgeMutationResult{}, fmt.Errorf("edge mutation old key not found for %q", key.From)
+		}
+	}
+	result := basetypes.EdgeMutationResult{Removed: len(prepared.RemoveKeys), Updated: len(prepared.Replacements)}
+	counted := make(map[basetypes.EdgeKey]struct{}, len(prepared.UpsertEdges))
+	for _, edge := range prepared.UpsertEdges {
+		key := basetypes.EdgeKeyOf(edge)
+		if _, duplicate := counted[key]; duplicate {
+			continue
+		}
+		counted[key] = struct{}{}
+		exists, queryErr := edgeIdentityExists(ctx, tx, key)
+		if queryErr != nil {
+			return basetypes.EdgeMutationResult{}, queryErr
+		}
+		if exists {
+			result.Updated++
+		} else {
+			result.Added++
+		}
+	}
 	deleteStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
-	for _, key := range mutation.RemoveKeys {
-		result, err := deleteStmt.ExecContext(ctx, key.From, key.To, string(key.Kind), key.FilePath, key.Line, key.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity)
-		if err != nil {
-			return err
-		}
-		removed, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if removed != 1 {
-			return fmt.Errorf("edge mutation removal key not found for %q", key.From)
+	for _, key := range oldKeys {
+		if _, err := deleteStmt.ExecContext(ctx, edgeKeyArgs(key)...); err != nil {
+			return basetypes.EdgeMutationResult{}, err
 		}
 	}
 	insertStmt := tx.Stmt(s.stmtInsertEdge)
-	for _, edge := range upserts {
-		if err := s.insertEdgeLocked(ctx, insertStmt, tx, edge); err != nil {
-			return err
+	for _, replacement := range prepared.Replacements {
+		if err := s.insertEdgeLocked(ctx, insertStmt, tx, replacement.New); err != nil {
+			return basetypes.EdgeMutationResult{}, err
 		}
 	}
-	return tx.Commit()
+	for _, edge := range prepared.UpsertEdges {
+		if err := s.insertEdgeLocked(ctx, insertStmt, tx, edge); err != nil {
+			return basetypes.EdgeMutationResult{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	return result, nil
 }
 
-// cloneMutationEdges isolates persisted rows from caller-owned edge objects.
-func cloneMutationEdges(edges []*basetypes.Edge) []*basetypes.Edge {
-	cloned := make([]*basetypes.Edge, len(edges))
-	for index, edge := range edges {
-		cloned[index] = basetypes.CloneEdge(edge)
+func edgeIdentityExists(ctx context.Context, tx *sql.Tx, key basetypes.EdgeKey) (bool, error) {
+	var marker int
+	err := tx.QueryRowContext(ctx, selectEdgeIdentitySQL, edgeKeyArgs(key)...).Scan(&marker)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
 	}
-	return cloned
+	return err == nil, err
+}
+
+func edgeKeyArgs(key basetypes.EdgeKey) []any {
+	return []any{key.From, key.To, string(key.Kind), key.FilePath, key.Line, key.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity}
 }

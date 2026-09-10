@@ -12,9 +12,9 @@ package graph_sqlite
 //
 //   - edges has a synthetic INTEGER PRIMARY KEY plus a UNIQUE
 //     constraint over (from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) -- the
-//     logical edge key the in-memory store uses for dedup. INSERT OR
-//     IGNORE on that constraint matches the in-memory "second AddEdge
-//     for the same key is a no-op" semantics.
+//     logical edge key the in-memory store uses for dedup. Conflict updates
+//     use the final write's mutable attributes and merge provenance channels,
+//     matching the in-memory overwrite semantics.
 //
 //   - meta is a JSON document (see meta_json.go). nil / empty Meta is
 //     stored as NULL. Universal, hot-read node keys are promoted to
