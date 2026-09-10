@@ -177,6 +177,7 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	}
 	return changed, mutationContext(ctx)
 }
+// RemoveEdgeContext removes every matching endpoint-and-kind relation.
 func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
 	if err := mutationContext(ctx); err != nil {
 		return false, err

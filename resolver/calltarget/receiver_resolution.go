@@ -99,8 +99,8 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 	if candidate == nil {
 		return false
 	}
-	removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
-	if err != nil || !removed {
+	removed, err := r.graph.RemoveEdgesByKeyContext(ctx.context, []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)})
+	if err != nil || removed != 1 {
 		return false
 	}
 	if err := r.graph.AddEdgeContext(ctx.context, &basetypes.Edge{

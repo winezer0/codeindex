@@ -292,7 +292,7 @@ func hasExactImportEvidence(edge *basetypes.Edge) bool {
 // through require/import aliases and need the same exact-file binding rules.
 func isTypeReferenceEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
-	case basetypes.EdgeInstantiates, basetypes.EdgeTypedAs, basetypes.EdgeExtends, basetypes.EdgeImplements:
+	case basetypes.EdgeInstantiates, basetypes.EdgeTypedAs, basetypes.EdgeTypeCandidate, basetypes.EdgeExtends, basetypes.EdgeImplements:
 		return true
 	default:
 		return false

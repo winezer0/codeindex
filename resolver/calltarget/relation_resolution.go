@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/catalogcandidate"
@@ -233,17 +234,21 @@ func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string
 	return found
 }
 
-// localTypedAsType reads the type name from the local variable's typed_as edge.
+// localTypedAsType reads the strongest available declared or inferred local type.
 func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
+	candidates := make([]basetypes.TypeCandidate, 0)
 	for _, edge := range ctx.outEdgesByNode[localID] {
-		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
+		if edge == nil || (edge.Kind != basetypes.EdgeTypedAs && edge.Kind != basetypes.EdgeTypeCandidate) {
 			continue
 		}
-		typeName := typeNameFromEdgeTarget(ctx, edge.To)
-		if typeName == "" {
-			continue
-		}
-		return typeName
+		candidates = append(candidates, typecandidate.CandidateFromEdge(localID, edge, basetypes.TypeCandidateReceiver))
+	}
+	resolution := typecandidate.ResolveCandidateSet(candidates, nil)
+	selected, ok := typecandidate.SelectUniqueEffectiveType(resolution, func(candidate typecandidate.Candidate) string {
+		return simpleTypeName(typeNameFromEdgeTarget(ctx, candidate.TargetID()))
+	})
+	if ok {
+		return simpleTypeName(typeNameFromEdgeTarget(ctx, selected.TargetID()))
 	}
 	return ""
 }

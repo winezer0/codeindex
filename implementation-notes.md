@@ -1,3 +1,9 @@
+## 2026-09-10 unified type candidate query
+
+- `graphquery/typecandidate` is the single persisted-graph query authority for declared, documented, inferred, and absent-annotation fallback type candidates.
+- Candidate selection orders AST declarations above documentation, documentation above semantic/data-flow inference, and inference above fallback while preserving resolution state.
+- Call-target and seed receiver resolution accept the dedicated `type_candidate` edge after declaration edges, so dynamic-language constructor inference no longer needs to masquerade as `typed_as`.
+
 ## 2026-09-07 Go parameter type resolution
 
 - Call-target resolution consumes direct named-type `typed_as` targets for Go parameters.
@@ -2823,3 +2829,35 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-09-09 Parser langutils API migration follow-up
 
 - Codeindex now consumes `CodeUnitLanguageFamily`, `ImportCodeUnitHint`, and `NormalizeImportBindingFacts` from `parser/languages/langutils/imports`, matching the parser ownership boundary. No compatibility wrappers were added in `basetypes`; the workspace is developed and rebuilt together.
+## 2026-09-10 Unified type candidate consumption
+
+- Type candidate queries adapt `typed_as`, `type_candidate`, and `returns` into the parser-owned common contract.
+- Receiver and call-target consumers use the common evidence selector, preserving tied strongest candidates and unresolved state.
+- Candidate metadata round-trip is covered by both memory behavior and SQLite persistence tests.
+## 2026-09-10 Type candidate ambiguity and rebuild contract
+
+- Receiver consumers reject tied candidates that normalize to different types; equal aliases may still collapse to one effective receiver.
+- Target-free declaration slots are queryable independently from target-bearing candidates and survive memory/SQLite metadata round trips.
+- Parser contract, resolver rules, and the 11 target extractor revisions were advanced so persisted indexes built with the former type semantics require a full rebuild.
+
+## 2026-09-10 Effective type resolution API
+
+- `graphquery/typecandidate.ResolveEffectiveType` is the single query entry for one value, receiver, parameter, or return slot. It returns all candidates, strongest evidence, target-free declaration slots, and explicit fallback use without inventing a declaration edge.
+- `SelectUniqueEffectiveType` centralizes tied-candidate ambiguity handling while accepting a consumer-owned canonical key. Language aliases and package identity therefore remain outside the storage-neutral query package.
+- Seed receiver resolution and call-target local type resolution now consume this shared decision path. Call-target resolution uses its staged edge view so one resolver pass does not query stale persisted state.
+
+## 2026-09-10 Type slot identity and fallback completion
+
+- SQLite schema version 9 adds `relation_identity` to the edge unique key. Return positions and type-candidate roles now survive both memory and SQLite dedup when the same source and target repeat across slots.
+- Query-only fallback is created only by `ResolveEffectiveType`, never by candidate-list or persistence APIs. Explicit target-free slots suppress fallback.
+- Parser-owned annotation capability rules allow non-return fallback for JavaScript, TypeScript, and inferred Kotlin values without persisting capability metadata.
+- Return fallback requires an existing `value_flow` edge into a JavaScript, TypeScript, Python, PHP, or Kotlin callable. Merely querying return position zero cannot create a synthetic slot.
+- Query-only return fallback preserves the requested return position, including non-zero return slots, without persisting synthetic candidates.
+- An unpositioned return `value_flow` proves only slot zero. Non-zero fallback requires matching `return_position` metadata on the incoming value-flow fact.
+- Parser contract revision 13, resolver revision 11, and Go extractor revision 6 require old indexes to be rebuilt.
+
+## 2026-09-10 Edge removal parity
+
+- Relation-wide `RemoveEdgeContext` removes every edge matching `From + To + Kind` in both memory and SQLite stores.
+- Resolver rewrites use `RemoveEdgesByKeyContext` for concrete occurrences, preventing one location upgrade from deleting sibling call or data-flow facts.
+- Shared store conformance coverage verifies relation-wide removal with multiple source positions.

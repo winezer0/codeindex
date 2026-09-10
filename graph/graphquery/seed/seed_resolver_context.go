@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -215,19 +216,28 @@ func (r *SeedResolver) inferReceiver(ctx context.Context, caller *basetypes.Node
 	return receiverInfo{}, nil
 }
 func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node) (receiverInfo, error) {
-	outEdges, err := r.getOutEdges(ctx, local.ID)
+	resolution, err := typecandidate.ResolveEffectiveType(ctx, r.contextReader, local.ID, basetypes.TypeCandidateReceiver, 0)
 	if err != nil {
 		return receiverInfo{}, err
 	}
-	for _, edge := range outEdges {
-		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
-			continue
+	nodes := make(map[string]*basetypes.Node, len(resolution.Effective))
+	for _, candidate := range resolution.Effective {
+		node, nodeErr := r.getNode(ctx, candidate.TargetID())
+		if nodeErr != nil {
+			return receiverInfo{}, nodeErr
 		}
-		if node, err := r.getNode(ctx, edge.To); err != nil {
-			return receiverInfo{}, err
-		} else if node != nil {
-			return receiverInfo{typeName: receiverTypeName(node.Name), pkgName: node.PkgName, reason: "typed receiver match"}, nil
+		nodes[candidate.TargetID()] = node
+	}
+	selected, ok := typecandidate.SelectUniqueEffectiveType(resolution, func(candidate typecandidate.Candidate) string {
+		node := nodes[candidate.TargetID()]
+		if node == nil {
+			return ""
 		}
+		return node.PkgName + "\x00" + receiverTypeName(node.Name)
+	})
+	if ok {
+		selectedNode := nodes[selected.TargetID()]
+		return receiverInfo{typeName: receiverTypeName(selectedNode.Name), pkgName: selectedNode.PkgName, reason: "typed receiver match"}, nil
 	}
 	inEdges, err := r.getInEdges(ctx, local.ID)
 	if err != nil {

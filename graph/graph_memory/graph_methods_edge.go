@@ -121,31 +121,30 @@ func (g *Graph) removeEdge(from, to string, kind basetypes.EdgeKind) bool {
 	sFrom := g.shardFor(from)
 	outList := sFrom.outEdges[from]
 	outKeys := sFrom.outEdgeKeys[from]
-	targetIdx := -1
+	type storedEdge struct {
+		edge *basetypes.Edge
+		key  basetypes.EdgeHash
+	}
+	matches := make([]storedEdge, 0)
 	for i, e := range outList {
 		if e.To == to && e.Kind == kind {
-			targetIdx = i
-			break
+			matches = append(matches, storedEdge{edge: e, key: outKeys[i]})
 		}
 	}
-	if targetIdx < 0 {
+	if len(matches) == 0 {
 		return false
 	}
-	// Snapshot the edge plus its source-repo before mutating the
-	// buckets — once removeEdgeFromBucket swaps the tail in, outList[i]
-	// is no longer the edge we're removing.
-	removed := outList[targetIdx]
 	var srcRepo string
 	if src, ok := sFrom.nodes[from]; ok && src != nil {
 		srcRepo = src.RepoPrefix
 	}
-	// Use the stored insertion-time key rather than keyOf(target) so
-	// removal is robust against in-flight Edge.To mutations.
-	k := outKeys[targetIdx]
-	removeEdgeFromBucket(sFrom.outEdges, sFrom.outEdgeKeys, sFrom.outEdgeIdx, from, k)
 	sTo := g.shardFor(to)
-	removeEdgeFromBucket(sTo.inEdges, sTo.inEdgeKeys, sTo.inEdgeIdx, to, k)
-	sFrom.repoEdgeRemove(srcRepo, removed)
+	for _, match := range matches {
+		// Use insertion-time keys so removal remains robust against pointer mutation.
+		removeEdgeFromBucket(sFrom.outEdges, sFrom.outEdgeKeys, sFrom.outEdgeIdx, from, match.key)
+		removeEdgeFromBucket(sTo.inEdges, sTo.inEdgeKeys, sTo.inEdgeIdx, to, match.key)
+		sFrom.repoEdgeRemove(srcRepo, match.edge)
+	}
 	g.edgeMutGen.Add(1)
 	return true
 }

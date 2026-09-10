@@ -34,8 +34,8 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 	if targetName == "" || !r.hasResolvedRelationTarget(ctx, e, targetName) {
 		return false
 	}
-	removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
-	return err == nil && removed
+	removed, err := r.graph.RemoveEdgesByKeyContext(ctx.context, []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)})
+	return err == nil && removed == 1
 }
 func setResolverReason(edge *basetypes.Edge, reason string) {
 	if edge == nil || reason == "" {
@@ -229,7 +229,7 @@ type resolverMethodSpec struct {
 
 func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
-	case basetypes.EdgeCalls, basetypes.EdgeTypedAs, basetypes.EdgeReturns, basetypes.EdgeThrows, basetypes.EdgeReferences,
+	case basetypes.EdgeCalls, basetypes.EdgeTypedAs, basetypes.EdgeTypeCandidate, basetypes.EdgeReturns, basetypes.EdgeThrows, basetypes.EdgeReferences,
 		basetypes.EdgeArgOf, basetypes.EdgeAnnotated:
 		return true
 	default:

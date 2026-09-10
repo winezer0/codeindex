@@ -470,6 +470,9 @@ func testRemoveEdge(t *testing.T, factory Factory) {
 	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 	e := mkEdge("a", "b", basetypes.EdgeCalls)
 	s.AddEdgeContext(conformanceContext, e)
+	second := mkEdge("a", "b", basetypes.EdgeCalls)
+	second.Line++
+	s.AddEdgeContext(conformanceContext, second)
 	removed, err := s.RemoveEdgeContext(conformanceContext, "a", "b", basetypes.EdgeCalls)
 	if err != nil || !removed {
 		t.Fatalf("RemoveEdge returned false for existing edge")

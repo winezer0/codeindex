@@ -85,14 +85,14 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	if e == nil || newFrom == "" || e.From == newFrom {
 		return false
 	}
-	oldFrom := e.From
+	oldKey := basetypes.EdgeKeyOf(e)
 	clone := *e
 	clone.From = newFrom
 	if origin != "" {
 		clone.Origin = origin
 	}
-	removed, err := g.RemoveEdgeContext(ctx, oldFrom, e.To, e.Kind)
-	if err != nil || !removed {
+	removed, err := g.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{oldKey})
+	if err != nil || removed != 1 {
 		return false
 	}
 	return g.AddEdgeContext(ctx, &clone) == nil

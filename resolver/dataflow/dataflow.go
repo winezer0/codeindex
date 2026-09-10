@@ -123,9 +123,9 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	if resolvedCallee == "" {
 		return nil
 	}
-	oldFrom := e.From
-	removed, err := g.RemoveEdgeContext(ctx, oldFrom, e.To, e.Kind)
-	if err != nil || !removed {
+	oldKey := basetypes.EdgeKeyOf(e)
+	removed, err := g.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{oldKey})
+	if err != nil || removed != 1 {
 		return err
 	}
 	e.From = resolvedCallee

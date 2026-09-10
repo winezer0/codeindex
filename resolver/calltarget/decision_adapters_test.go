@@ -48,6 +48,21 @@ func TestValueAndTypeAdaptersUseResolverIndexes(t *testing.T) {
 	}
 }
 
+func TestLocalTypedAsTypeRejectsTiedAmbiguity(t *testing.T) {
+	first := &basetypes.Node{ID: "first", Kind: basetypes.KindType, Name: "First"}
+	second := &basetypes.Node{ID: "second", Kind: basetypes.KindType, Name: "Second"}
+	ctx := &ResolverContext{
+		nodeByID: map[string]*basetypes.Node{first.ID: first, second.ID: second},
+		outEdgesByNode: map[string][]*basetypes.Edge{"local": {
+			{From: "local", To: first.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidenceSource: "lsp"}},
+			{From: "local", To: second.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidenceSource: "lsp"}},
+		}},
+	}
+	if got := New(nil).localTypedAsType(ctx, "local"); got != "" {
+		t.Fatalf("ambiguous local type = %q, want empty", got)
+	}
+}
+
 // TestReceiverNodeScopeMatchesUsesCanonicalCallerScope verifies scoped and package fallbacks.
 func TestReceiverNodeScopeMatchesUsesCanonicalCallerScope(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", ScopeID: "scope", PkgName: "client"}

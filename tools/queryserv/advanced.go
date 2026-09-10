@@ -573,7 +573,7 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "function may throw or return error type"
 	case basetypes.EdgeReturns:
 		return "function returns target type"
-	case basetypes.EdgeTypedAs:
+	case basetypes.EdgeTypedAs, basetypes.EdgeTypeCandidate:
 		return "variable or parameter declared with target type"
 	case basetypes.EdgeCaptures:
 		return "closure captures external variable"

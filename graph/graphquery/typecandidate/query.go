@@ -1,0 +1,120 @@
+package typecandidate
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// Candidate is the shared storage-neutral type candidate contract.
+type Candidate = basetypes.TypeCandidate
+
+// ListTypeCandidates lists persisted declaration and inference candidates for a value.
+func ListTypeCandidates(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string) ([]Candidate, error) {
+	return listCandidates(ctx, reader, sourceID, false)
+}
+
+// ListReturnTypeCandidates lists return candidates ordered by slot and evidence.
+func ListReturnTypeCandidates(ctx context.Context, reader graph_store.ContextGraphReader, callableID string) ([]Candidate, error) {
+	return listCandidates(ctx, reader, callableID, true)
+}
+
+// ListTypeSlots returns declarations that intentionally have no unique nominal target.
+func ListTypeSlots(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string) ([]basetypes.TypeSlotFact, error) {
+	node, err := reader.GetNodeContext(ctx, sourceID)
+	if err != nil || node == nil || node.Meta == nil {
+		return nil, err
+	}
+	raw, ok := node.Meta[basetypes.MetaTypeSlots]
+	if !ok {
+		return nil, nil
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var slots []basetypes.TypeSlotFact
+	if err := json.Unmarshal(data, &slots); err != nil {
+		return nil, err
+	}
+	return slots, nil
+}
+
+// ListReceiverTypeCandidates lists inferred candidates for a receiver value.
+func ListReceiverTypeCandidates(ctx context.Context, reader graph_store.ContextGraphReader, receiverID string) ([]Candidate, error) {
+	candidates, err := listCandidates(ctx, reader, receiverID, false)
+	for index := range candidates {
+		candidates[index].Role = basetypes.TypeCandidateReceiver
+	}
+	return candidates, err
+}
+
+// SelectEffectiveTypes keeps all candidates tied at the strongest evidence level.
+func SelectEffectiveTypes(candidates []Candidate) []Candidate {
+	return basetypes.SelectEffectiveTypes(candidates)
+}
+
+func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string, returns bool) ([]Candidate, error) {
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]Candidate, 0, len(edges))
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		candidateRole := basetypes.TypeCandidateRole(metaString(edge.Meta, basetypes.MetaTypeCandidateRole))
+		if returns && edge.Kind != basetypes.EdgeReturns && !(edge.Kind == basetypes.EdgeTypeCandidate && candidateRole == basetypes.TypeCandidateReturn) {
+			continue
+		}
+		if !returns && edge.Kind != basetypes.EdgeTypedAs && !(edge.Kind == basetypes.EdgeTypeCandidate && candidateRole != basetypes.TypeCandidateReturn) {
+			continue
+		}
+		role := basetypes.TypeCandidateValue
+		if returns {
+			role = basetypes.TypeCandidateReturn
+		}
+		candidate := CandidateFromEdge(sourceID, edge, role)
+		result = append(result, candidate)
+	}
+	return basetypes.SortTypeCandidates(result), nil
+}
+
+// CandidateFromEdge adapts one persisted relation to the shared candidate contract.
+func CandidateFromEdge(sourceID string, edge *basetypes.Edge, defaultRole basetypes.TypeCandidateRole) Candidate {
+	evidence := basetypes.TypeEvidence{Level: basetypes.TypeEvidenceLevel(metaString(edge.Meta, basetypes.MetaTypeEvidence)), Source: metaString(edge.Meta, basetypes.MetaTypeEvidenceSource)}
+	if evidence.Level == "" {
+		if edge.Kind == basetypes.EdgeTypeCandidate {
+			evidence.Level = basetypes.TypeEvidenceInferred
+		} else {
+			evidence.Level = basetypes.TypeEvidenceDeclared
+		}
+	}
+	position := 0
+	if value, ok := edge.Meta[basetypes.MetaReturnPosition].(int); ok {
+		position = value
+	}
+	target := basetypes.ToNodeFromID(edge.To)
+	if target.ID == "" {
+		target.ID = edge.To
+	}
+	role := defaultRole
+	if value := metaString(edge.Meta, basetypes.MetaTypeCandidateRole); value != "" {
+		role = basetypes.TypeCandidateRole(value)
+	}
+	return Candidate{
+		SourceID: sourceID, Target: target, Role: role, ReturnPosition: position,
+		Raw: metaString(edge.Meta, basetypes.MetaDeclaredType), Evidence: evidence,
+		Annotation:     basetypes.TypeAnnotationState(metaString(edge.Meta, basetypes.MetaTypeAnnotationState)),
+		Classification: basetypes.TargetClassification{ModuleClass: edge.TargetModuleClass, State: edge.ResolutionState, Relation: edge.TargetRelation, Evidence: edge.ResolutionEvidence, Boundary: edge.BoundaryKind},
+		Reason:         basetypes.TypeDecisionReason(metaString(edge.Meta, basetypes.MetaTypeDecisionReason)),
+	}
+}
+
+func metaString(meta map[string]any, key string) string {
+	value, _ := meta[key].(string)
+	return value
+}

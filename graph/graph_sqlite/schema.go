@@ -11,7 +11,7 @@ package graph_sqlite
 //     column, matching the in-memory store's behaviour.
 //
 //   - edges has a synthetic INTEGER PRIMARY KEY plus a UNIQUE
-//     constraint over (from_id, to_id, kind, file_path, line, source_col, arg_count, alias) -- the
+//     constraint over (from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) -- the
 //     logical edge key the in-memory store uses for dedup. INSERT OR
 //     IGNORE on that constraint matches the in-memory "second AddEdge
 //     for the same key is a no-op" semantics.
@@ -113,8 +113,9 @@ CREATE TABLE IF NOT EXISTS edges (
     vias             TEXT NOT NULL DEFAULT '[]',
     alias            TEXT NOT NULL DEFAULT '',
     arg_count        TEXT NOT NULL DEFAULT '',
+    relation_identity TEXT NOT NULL DEFAULT '',
     meta             BLOB,
-    UNIQUE(from_id, to_id, kind, file_path, line, source_col, arg_count, alias)
+    UNIQUE(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity)
 );
 
 CREATE INDEX IF NOT EXISTS edges_by_from ON edges(from_id, kind);
