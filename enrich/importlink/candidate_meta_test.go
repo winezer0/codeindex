@@ -115,6 +115,20 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveExternalImportsSkipsUntrackedImportEdges(t *testing.T) {
+	store := graph_memory.New()
+	edge := &basetypes.Edge{
+		From: "caller", To: "", Kind: basetypes.EdgeImports,
+		Origin: basetypes.OriginASTInferred,
+	}
+	store.AddEdgeContext(context.Background(), edge)
+	resolved, err := ResolveExternalImports(context.Background(), store)
+	assert.NoError(t, err)
+	assert.Zero(t, resolved)
+	assert.Len(t, graph_testutil.OutEdges(t, context.Background(), store, "caller"), 1)
+}
+
 func importEdge(sourceFile, importPath string, module basetypes.ModuleClass) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:               sourceFile,

@@ -18,13 +18,14 @@ func NormalizeEdgeReindexes(batch []EdgeReindex) ([]EdgeReindex, error) {
 		if update.OldKey == nil {
 			return nil, fmt.Errorf("edge reindex for %q is missing old key", update.Edge.From)
 		}
-		index, exists := byOldKey[*update.OldKey]
-		if !exists && update.Original != nil {
-			index, exists = byOriginal[update.Original]
-		}
-		if exists {
+		index, sameOriginal := byOriginal[update.Original]
+		if update.Original != nil && sameOriginal {
 			normalized[index].Edge = update.Edge
 			continue
+		}
+		index, sameOldKey := byOldKey[*update.OldKey]
+		if sameOldKey {
+			return nil, fmt.Errorf("conflicting edge replacements for %q", update.OldKey.From)
 		}
 		index = len(normalized)
 		normalized = append(normalized, update)

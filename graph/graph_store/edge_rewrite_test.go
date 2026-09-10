@@ -89,6 +89,21 @@ func TestNormalizeEdgeReindexesCoalescesWorkingEdgeChain(t *testing.T) {
 	require.Equal(t, "new", normalized[0].Edge.To)
 }
 
+func TestNormalizeEdgeReindexesRejectsConflictingReplacements(t *testing.T) {
+	first := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls}
+	second := basetypes.CloneEdge(first)
+	oldKey := basetypes.EdgeKeyOf(first)
+	firstReplacement := basetypes.CloneEdge(first)
+	firstReplacement.To = "target-a"
+	secondReplacement := basetypes.CloneEdge(second)
+	secondReplacement.To = "target-b"
+	_, err := graph_store.NormalizeEdgeReindexes([]graph_store.EdgeReindex{
+		{Edge: firstReplacement, OldKey: &oldKey, Original: first},
+		{Edge: secondReplacement, OldKey: &oldKey, Original: second},
+	})
+	require.ErrorContains(t, err, "conflicting edge replacements")
+}
+
 // TestRewriteEdgeTargetUsesTransactionalBatch verifies that single-edge rewrites use the backend batch contract.
 func TestRewriteEdgeTargetUsesTransactionalBatch(t *testing.T) {
 	store := &rewriteTrackingStore{Graph: graph_memory.New()}

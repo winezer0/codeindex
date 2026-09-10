@@ -182,7 +182,10 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if node := pendingNodes[edge.To]; node != nil {
 			edge.To = node.ID
 		}
-		oldKey := oldKeys[edge]
+		oldKey, tracked := oldKeys[edge]
+		if !tracked {
+			continue
+		}
 		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
 		resolved++
 	}
