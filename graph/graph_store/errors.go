@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
+	"github.com/winezer0/parser/modelutils/edgevalidation"
 )
 
 // ErrBackendUnavailable identifies a graph backend that cannot serve an operation.
@@ -299,7 +300,7 @@ func validateBindingOwnership(nodes map[string]*basetypes.Node, edges []*basetyp
 		if edge.To == "" {
 			return fmt.Errorf("%w: binding=%q empty owner", ErrInvalidBindingOwnership, edge.From)
 		}
-		if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+		if err := edgevalidation.Validate(edge); err != nil {
 			return fmt.Errorf("%w: binding=%q: %v", ErrInvalidBindingOwnership, edge.From, err)
 		}
 		if owners[edge.From] == nil {

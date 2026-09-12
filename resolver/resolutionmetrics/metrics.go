@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 // Metrics summarizes the bounded cost and outcomes of one resolution run.
@@ -94,7 +95,7 @@ func classifyEvidence(metrics *Metrics, edge *basetypes.Edge) {
 	if edge.ResolutionEvidence&basetypes.EvidenceWorkspaceIndex != 0 {
 		metrics.WorkspaceEvidenceEdges++
 	}
-	if basetypes.IsDynamicCallEdge(edge) {
+	if dynamicdispatch.IsEdge(edge) {
 		metrics.DynamicEdges++
 	}
 	rejectedReasons := policyReasons(edge.Meta, basetypes.MetaCallablePolicyRejectedReasons)
@@ -149,7 +150,7 @@ func classifyCandidates(metrics *Metrics, edge *basetypes.Edge) {
 	}
 	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
 	if len(ids) == 0 {
-		if basetypes.IsDynamicCallEdge(edge) && status == basetypes.CandidateStatusTruncated {
+		if dynamicdispatch.IsEdge(edge) && status == basetypes.CandidateStatusTruncated {
 			metrics.DynamicTruncatedEdges++
 		}
 		return
@@ -169,7 +170,7 @@ func classifyCandidates(metrics *Metrics, edge *basetypes.Edge) {
 		source = "unspecified"
 	}
 	metrics.CandidateSources[source]++
-	if basetypes.IsDynamicCallEdge(edge) {
+	if dynamicdispatch.IsEdge(edge) {
 		metrics.DynamicCandidateEdges++
 	}
 	if strings.HasPrefix(source, "crossrepo_") {

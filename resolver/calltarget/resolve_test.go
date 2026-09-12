@@ -15,6 +15,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 func mustResolveAll(t *testing.T, r *Resolver) int {
@@ -89,11 +90,11 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 		Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous,
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"first", "second"}, basetypes.MetaCandidateCount: 2},
 	}
-	basetypes.StampDynamicCallFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	dynamicdispatch.StampFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	truncated := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{
 		basetypes.MetaCandidateCount: 41, basetypes.MetaCandidateStatus: basetypes.CandidateStatusTruncated,
 	}}
-	basetypes.StampDynamicCallFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	dynamicdispatch.StampFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	crossRepo := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls,
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"repo/service.Run"}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "crossrepo_call_workspace"},

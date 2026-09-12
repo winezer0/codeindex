@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
@@ -25,7 +26,7 @@ func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
 	candidate := scopedDynamicNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", PkgName: "./a", ImportType: basetypes.ImportTypeModule, Language: basetypes.LanguageTypeScript, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}.ToNodeID()
 	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaImportPath: "./a", basetypes.MetaImportLocalName: "api", basetypes.MetaImportedName: "*"}}
-	basetypes.StampDynamicCallFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
+	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, candidate}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 type dynamicEvaluationCase struct {
@@ -85,7 +86,7 @@ func dynamicCandidateCount(edge *basetypes.Edge) int {
 func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absRoot string) dynamicEvaluationResult {
 	t.Helper()
 	edges, _, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
-	metrics := basetypes.MeasureDynamicDispatch(edges)
+	metrics := dynamicdispatch.Measure(edges)
 	result := dynamicEvaluationResult{
 		Name:         tc.Name,
 		Dir:          tc.Dir,
@@ -98,7 +99,7 @@ func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absR
 		Resolution:   resolver.SummarizeResolutionMetrics(edges, 0),
 	}
 	for _, edge := range edges {
-		fact := basetypes.DynamicCallFactFromEdge(edge)
+		fact := dynamicdispatch.FactFromEdge(edge)
 		if !fact.IsDynamic() {
 			continue
 		}

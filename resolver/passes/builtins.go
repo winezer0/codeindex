@@ -47,10 +47,15 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 			continue
 		}
 		if builtin.IsBuiltin(basetypes.LanguageGo, target) {
-			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
-			if e.Kind == basetypes.EdgeCalls {
-				tn.NodeKind = basetypes.KindFunction
+			kind := basetypes.KindFunction
+			if e.Kind != basetypes.EdgeCalls {
+				var ok bool
+				kind, ok = builtin.LookupUnique(basetypes.LanguageGo, target)
+				if !ok {
+					continue
+				}
 			}
+			tn := builtin.MakeToNodeWithKind(basetypes.LanguageGo, target, kind)
 			if e.Kind == basetypes.EdgeCalls {
 				if match, ok := filter.MatchCall(e, callfilter.CallHint{Language: basetypes.LanguageGo, Layer: tn.SystemLayer, Package: tn.PkgName, Symbol: tn.Name}); ok {
 					filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})

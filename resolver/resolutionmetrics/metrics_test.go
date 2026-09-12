@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 // TestSummarize verifies resolution, candidate, dynamic, and policy accounting.
@@ -15,14 +16,14 @@ func TestSummarize(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "b"}, basetypes.MetaCandidateSource: "crossrepo_workspace",
 			basetypes.MetaCallablePolicyIndeterminateReasons: []string{callablepolicy.ReasonVisibilityContextUnknown},
 			basetypes.MetaCallablePolicyIndeterminateCount:   1}}
-	basetypes.StampDynamicCallFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	dynamicdispatch.StampFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	rejected := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved,
 		ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{
 			basetypes.MetaCallablePolicyRejectedReasons: []string{callablepolicy.ReasonConstructorConflict},
 			basetypes.MetaCallablePolicyRejectedCount:   1}}
 	truncated := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionMissing,
 		Meta: map[string]any{basetypes.MetaCandidateStatus: basetypes.CandidateStatusTruncated}}
-	basetypes.StampDynamicCallFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	dynamicdispatch.StampFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 
 	got := Summarize([]*basetypes.Edge{nil, {Kind: basetypes.EdgeDefines}, dynamic, rejected, truncated}, time.Second)
 	if got.Edges != 3 || got.Ambiguous != 1 || got.Unresolved != 1 || got.Missing != 1 || got.CandidateEdges != 1 || got.CandidateCount != 2 || got.MaxCandidates != 2 {

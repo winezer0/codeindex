@@ -88,6 +88,9 @@ func New(
 	logger *slog.Logger,
 ) (*Indexer, error) {
 	cfg = ApplyFullValueFlowCandidates(cfg, cfg.FullValueFlowCandidates)
+	if !basetypes.ValidRuntimeEnvironment(cfg.RuntimeEnvironment) {
+		return nil, fmt.Errorf("invalid runtime environment %q", cfg.RuntimeEnvironment)
+	}
 	if logger == nil {
 		logger = logging.Nop()
 	}

@@ -31,7 +31,7 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			return false, err
 		}
 	}
-	builtinKind, found := builtin.Lookup(language, targetName)
+	builtinKind, found := lookupBuiltinKind(language, targetName, tn.NodeKind)
 	if !found {
 		return false, nil
 	}
@@ -88,6 +88,14 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		}
 	}
 	return true, nil
+}
+
+// lookupBuiltinKind preserves the unresolved target's syntax context for multi-kind names.
+func lookupBuiltinKind(language, name string, targetKind basetypes.NodeKind) (basetypes.NodeKind, bool) {
+	if basetypes.ValidNodeKind(targetKind) {
+		return targetKind, builtin.LookupKind(language, name, targetKind)
+	}
+	return builtin.LookupUnique(language, name)
 }
 
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.

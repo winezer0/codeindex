@@ -15,6 +15,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/projectindex"
+	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/mod/modfile"
 )
 
@@ -27,6 +28,7 @@ type Module struct {
 	Name         string
 	Dependencies []manifest.Spec
 	Aliases      map[string]string
+	Runtime      basetypes.RuntimeEnvironment
 }
 
 // Index stores project-scoped module metadata and resolves it by source path.
@@ -147,11 +149,22 @@ func scanProject(project projectindex.Project) (map[string]Module, error) {
 			return nil, fmt.Errorf("parse module manifest %s: %w", candidate.file, err)
 		}
 		dependencies := candidate.dependencies(data)
-		modules[candidate.ecosystem] = Module{
+		module := Module{
 			ProjectID: project.ID, Ecosystem: candidate.ecosystem, Root: project.Root,
 			ManifestPath: candidate.file,
 			Name:         strings.TrimSpace(candidate.read(data)), Dependencies: dependencies,
 			Aliases: dependencyAliases(dependencies),
+		}
+		if candidate.ecosystem == "npm" {
+			module.Runtime = detectNPMRuntime(project.Root, data)
+		}
+		modules[candidate.ecosystem] = module
+	}
+	if _, exists := modules["npm"]; !exists && hasTypeScriptConfig(project.Root) {
+		configPath := runtimeConfigPath(project.Root)
+		modules["npm"] = Module{
+			ProjectID: project.ID, Ecosystem: "npm", Root: project.Root,
+			ManifestPath: filepath.Base(configPath), Runtime: detectNPMRuntime(project.Root, nil),
 		}
 	}
 	if module, ok := modules[ecosystemPyPI]; ok {
@@ -163,6 +176,11 @@ func scanProject(project projectindex.Project) (map[string]Module, error) {
 		modules[ecosystemPyPI] = module
 	}
 	return modules, nil
+}
+
+func hasTypeScriptConfig(root string) bool {
+	info, err := os.Stat(runtimeConfigPath(root))
+	return err == nil && !info.IsDir()
 }
 
 type moduleCandidate struct {

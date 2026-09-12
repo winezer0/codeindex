@@ -17,18 +17,19 @@ import (
 
 // Input represents the context needed to build a per-file ParserContext.
 type Input struct {
-	AbsRoot      string
-	RelPath      string
-	Language     string
-	RepoPrefix   string
-	WorkspaceID  string
-	ScopeID      string
-	ModuleSpecs  []manifest.Spec
-	PackageIndex *pkgindex.PackageIndex
-	ProjectIndex *projectindex.Index
-	ModuleIndex  *moduleindex.Index
-	TSAliasCache *tsalias.Cache
-	ImportNames  basetypes.ImportNames
+	AbsRoot            string
+	RelPath            string
+	Language           string
+	RepoPrefix         string
+	WorkspaceID        string
+	ScopeID            string
+	ModuleSpecs        []manifest.Spec
+	PackageIndex       *pkgindex.PackageIndex
+	ProjectIndex       *projectindex.Index
+	ModuleIndex        *moduleindex.Index
+	TSAliasCache       *tsalias.Cache
+	ImportNames        basetypes.ImportNames
+	RuntimeEnvironment basetypes.RuntimeEnvironment
 }
 
 // Build constructs the read-only context for a single-file parser.
@@ -46,6 +47,7 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 	moduleName := detectModuleName(input.PackageIndex)
 	moduleLanguage := input.Language
 	moduleDeps := input.ModuleSpecs
+	runtimeEnvironment := input.RuntimeEnvironment
 	if input.ModuleIndex != nil {
 		moduleName = ""
 		moduleDeps = nil
@@ -58,6 +60,9 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 				moduleName = module.Name
 			}
 			moduleDeps = append(moduleDeps, module.Dependencies...)
+			if runtimeEnvironment == "" {
+				runtimeEnvironment = module.Runtime
+			}
 		}
 	}
 	scopeID, err := scope.BuildScopeID(input.WorkspaceID, input.RepoPrefix, projectID)
@@ -76,13 +81,14 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			ScopeID:     scopeID,
 		},
 		Module: &basetypes.ModuleContext{
-			Root:          projectRoot,
-			Language:      moduleLanguage,
-			ModuleName:    moduleName,
-			Dependencies:  dependencies(moduleDeps),
-			WorkspacePkgs: workspacePkgs(input.PackageIndex),
-			PathAliases:   pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
-			ImportNames:   input.ImportNames,
+			Root:               projectRoot,
+			Language:           moduleLanguage,
+			ModuleName:         moduleName,
+			RuntimeEnvironment: runtimeEnvironment,
+			Dependencies:       dependencies(moduleDeps),
+			WorkspacePkgs:      workspacePkgs(input.PackageIndex),
+			PathAliases:        pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
+			ImportNames:        input.ImportNames,
 		},
 	}, nil
 }

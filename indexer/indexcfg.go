@@ -28,6 +28,8 @@ type IndexConfig struct {
 	RepoPrefix string
 	// WorkspaceID is the hard-boundary slug of the graph, identifying the owning workspace.
 	WorkspaceID string
+	// RuntimeEnvironment explicitly overrides automatically detected runtime capabilities when non-empty.
+	RuntimeEnvironment basetypes.RuntimeEnvironment
 	// EnableFuncShape controls whether to keep function parameter/generic parameter/closure nodes.
 	EnableFuncShape bool
 	// EnableTypeShape controls whether to keep type alias/composition edges.

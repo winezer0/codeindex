@@ -2861,3 +2861,28 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Relation-wide `RemoveEdgeContext` removes every edge matching `From + To + Kind` in both memory and SQLite stores.
 - Resolver rewrites use `RemoveEdgesByKeyContext` for concrete occurrences, preventing one location upgrade from deleting sibling call or data-flow facts.
 - Shared store conformance coverage verifies relation-wide removal with multiple source positions.
+
+## 2026-09-11 Runtime environment detection
+
+- Module indexing derives JavaScript/TypeScript runtime only from explicit manifest/compiler evidence and passes it through parser context construction; `IndexConfig.RuntimeEnvironment` remains the validated explicit override.
+- `package.json.browser` contributes browser evidence only when it is a non-empty string or object. Disabled, null, and empty values do not imply browser support.
+- TypeScript configuration parsing accepts JSONC comments and trailing commas through the existing comment-stripper plus a string-aware trailing-comma normalizer; malformed input remains non-fatal and yields no runtime evidence.
+- Call filtering no longer imports or traverses builtin/stdlib catalogs. It consumes existing identity first and uses only the shared `langmeta/system.Classify` facade when older unresolved targets omit `SystemLayer`; package-agnostic rules may match only an empty package or a package classified as stdlib by that facade.
+- Package-agnostic stdlib filtering now requires `langmeta/system.ValidateIdentity` to confirm the exact package, symbol, and canonical kind before falling back to a package-empty rule. Parser method-shaped syntax may validate against a catalogued global function because static/global calls retain method-shaped AST endpoints in several languages.
+- A standalone `tsconfig.json` now creates an npm module context even without `package.json`, allowing explicit compiler runtime evidence to reach parser context without repository-wide inference.
+- Package-empty stdlib identities are no longer eligible for destructive low-value filtering. Package-agnostic rules require an exact identity validation before fallback; the parser now supplies the missing Rust `std` package identity.
+- End-to-end coverage verifies standalone tsconfig detection, browser runtime propagation, `fetch` materialization and persistence, and subsequent low-value console filtering in one production index pipeline.
+- Runtime detection now supports ordered `extends` arrays, nearest in-project `node_modules`, package `tsconfig` entries, and `jsconfig.json`; child `lib` and `types` options override inherited evidence.
+- Repository fixtures currently contain no package-exported TypeScript configuration. Full package `exports` resolution remains an explicit conservative boundary; it will be added only when a production fixture requires it rather than duplicating the TypeScript resolver speculatively.
+## 2026-09-11 system symbol P1 convergence
+
+- Resolver filtering continues to consume `langmeta/system` decisions and validated structured identities; visibility-sensitive stdlib global indexes are no longer public catalog APIs.
+- Runtime-to-parser-to-materialization-to-persistence-to-filtering remains covered by the indexer integration test.
+## 2026-09-11 system-symbol P1 consumer boundary
+
+- Codeindex continues to consume confirmed system identities through `langmeta/system`; visibility-sensitive global catalog storage is now private to parser langmeta.
+- Runtime-to-persistence and low-value-filter integration tests remain the consumer contract for the unified parser identity path.
+- Call filtering may classify a non-empty package, but incomplete package-less targets are preserved and symbol identity is never inferred by name.
+- Static checks now cover obsolete system-symbol APIs and direct catalog access from callfilter across both parser and codeindex.
+- Runtime detection follows bounded project-local `tsconfig extends` chains, including relative and node_modules config paths, with child `lib`/`types` arrays overriding inherited evidence.
+- Runtime detection also supports ordered `extends` arrays, nearest in-project `node_modules`, package `tsconfig` entries, and `jsconfig.json`; evidence remains bounded to the indexed project root.

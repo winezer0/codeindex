@@ -6,7 +6,132 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/precontext/projectindex"
+	"github.com/winezer0/parser/basetypes"
 )
+
+func TestScanDetectsNPMRuntimeCapabilities(t *testing.T) {
+	tests := []struct {
+		name        string
+		packageJSON string
+		tsconfig    string
+		want        basetypes.RuntimeEnvironment
+	}{
+		{name: "unknown", packageJSON: `{"name":"app"}`},
+		{name: "browser manifest", packageJSON: `{"name":"app","browser":"dist/browser.js"}`, want: basetypes.RuntimeBrowser},
+		{name: "disabled browser", packageJSON: `{"name":"app","browser":false}`},
+		{name: "empty browser map", packageJSON: `{"name":"app","browser":{}}`},
+		{name: "node engine", packageJSON: `{"name":"app","engines":{"node":">=20"}}`, want: basetypes.RuntimeNode},
+		{name: "browser compiler", packageJSON: `{"name":"app"}`, tsconfig: `{"compilerOptions":{"lib":["ES2022","DOM"]}}`, want: basetypes.RuntimeBrowser},
+		{name: "combined compiler", packageJSON: `{"name":"app","engines":{"node":">=20"}}`, tsconfig: `{"compilerOptions":{"lib":["DOM"],"types":["node"]}}`, want: basetypes.RuntimeBrowserNode},
+		{name: "jsonc compiler", packageJSON: `{"name":"app"}`, tsconfig: "{\n// browser target\n\"compilerOptions\": {\"lib\": [\"ES2022\", \"DOM\",],},\n}", want: basetypes.RuntimeBrowser},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeModuleFile(t, root, "package.json", test.packageJSON)
+			if test.tsconfig != "" {
+				writeModuleFile(t, root, "tsconfig.json", test.tsconfig)
+			}
+			projects := projectindex.New()
+			if err := projects.ScanRepo(root); err != nil {
+				t.Fatal(err)
+			}
+			modules, err := Scan(projects)
+			if err != nil {
+				t.Fatal(err)
+			}
+			module, ok := modules.LookupRelPath("src/index.ts", "typescript")
+			if !ok || module.Runtime != test.want {
+				t.Fatalf("runtime = %q, want %q, found = %v", module.Runtime, test.want, ok)
+			}
+		})
+	}
+}
+
+func TestScanDetectsRuntimeFromStandaloneTypeScriptConfig(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "tsconfig.json", `{"compilerOptions":{"lib":["DOM"]}}`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("src/index.ts", basetypes.LanguageTypeScript)
+	if !ok || module.ManifestPath != "tsconfig.json" || module.Runtime != basetypes.RuntimeBrowser {
+		t.Fatalf("module = %#v, found = %v", module, ok)
+	}
+}
+
+func TestScanDetectsInheritedTypeScriptRuntime(t *testing.T) {
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  basetypes.RuntimeEnvironment
+	}{
+		{name: "relative inheritance", files: map[string]string{
+			"tsconfig.base.json": `{"compilerOptions":{"lib":["DOM"]}}`,
+			"tsconfig.json":      `{"extends":"./tsconfig.base","compilerOptions":{"types":["node"]}}`,
+		}, want: basetypes.RuntimeBrowserNode},
+		{name: "child override", files: map[string]string{
+			"tsconfig.base.json": `{"compilerOptions":{"lib":["DOM"]}}`,
+			"tsconfig.json":      `{"extends":"./tsconfig.base","compilerOptions":{"lib":[]}}`,
+		}},
+		{name: "package inheritance", files: map[string]string{
+			"node_modules/@config/node/tsconfig.json": `{"compilerOptions":{"types":["node"]}}`,
+			"tsconfig.json": `{"extends":"@config/node/tsconfig.json"}`,
+		}, want: basetypes.RuntimeNode},
+		{name: "cycle remains bounded", files: map[string]string{
+			"tsconfig.base.json": `{"extends":"./tsconfig.json"}`,
+			"tsconfig.json":      `{"extends":"./tsconfig.base","compilerOptions":{"lib":["DOM"]}}`,
+		}, want: basetypes.RuntimeBrowser},
+		{name: "multiple inheritance", files: map[string]string{
+			"browser.json":  `{"compilerOptions":{"lib":["DOM"]}}`,
+			"node.json":     `{"compilerOptions":{"types":["node"]}}`,
+			"tsconfig.json": `{"extends":["./browser.json","./node.json"]}`,
+		}, want: basetypes.RuntimeBrowserNode},
+		{name: "nearest node modules", files: map[string]string{
+			"configs/node_modules/@config/runtime/tsconfig.json": `{"compilerOptions":{"types":["node"]}}`,
+			"configs/base.json": `{"extends":"@config/runtime"}`,
+			"tsconfig.json":     `{"extends":"./configs/base.json"}`,
+		}, want: basetypes.RuntimeNode},
+		{name: "package config entry", files: map[string]string{
+			"node_modules/@config/runtime/package.json":      `{"tsconfig":"configs/base.json"}`,
+			"node_modules/@config/runtime/configs/base.json": `{"compilerOptions":{"lib":["DOM"]}}`,
+			"tsconfig.json": `{"extends":"@config/runtime"}`,
+		}, want: basetypes.RuntimeBrowser},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			for name, content := range test.files {
+				writeModuleFile(t, root, name, content)
+			}
+			if got := detectNPMRuntime(root, nil); got != test.want {
+				t.Fatalf("detectNPMRuntime() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestScanDetectsRuntimeFromJSConfig(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "jsconfig.json", `{"compilerOptions":{"lib":["DOM"]}}`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("src/index.js", basetypes.LanguageJavaScript)
+	if !ok || module.ManifestPath != "jsconfig.json" || module.Runtime != basetypes.RuntimeBrowser {
+		t.Fatalf("module = %#v, found = %v", module, ok)
+	}
+}
 
 func TestScanResolvesNestedProjectModules(t *testing.T) {
 	root := t.TempDir()

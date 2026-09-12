@@ -87,6 +87,32 @@ func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 	require.Empty(t, pc.Module.Dependencies)
 	require.Empty(t, pc.Module.WorkspacePkgs)
 }
+
+func TestBuildParserContextCarriesDetectedRuntime(t *testing.T) {
+	root := t.TempDir()
+	writeParserContextTestFile(t, root, "package.json", `{"name":"web","browser":"dist/app.js"}`)
+	writeParserContextTestFile(t, root, "src/app.ts", "fetch('/api')\n")
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", rootPath: root}
+	idx.Phase0PreScan(root)
+	pc, err := idx.buildParserContext("src/app.ts", basetypes.LanguageTypeScript)
+	require.NoError(t, err)
+	require.Equal(t, basetypes.RuntimeBrowser, pc.Module.RuntimeEnvironment)
+}
+
+func TestBuildParserContextExplicitRuntimeOverridesDetection(t *testing.T) {
+	root := t.TempDir()
+	writeParserContextTestFile(t, root, "package.json", `{"name":"web","browser":"dist/app.js"}`)
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace", rootPath: root, config: IndexConfig{RuntimeEnvironment: basetypes.RuntimeNode}}
+	idx.Phase0PreScan(root)
+	pc, err := idx.buildParserContext("src/app.ts", basetypes.LanguageTypeScript)
+	require.NoError(t, err)
+	require.Equal(t, basetypes.RuntimeNode, pc.Module.RuntimeEnvironment)
+}
+
+func TestNewRejectsInvalidRuntimeEnvironment(t *testing.T) {
+	_, err := New(graph_memory.New(), nil, IndexConfig{RuntimeEnvironment: "invalid"}, nil)
+	require.EqualError(t, err, `invalid runtime environment "invalid"`)
+}
 func writeParserContextTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

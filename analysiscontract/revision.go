@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/langmeta/thirdparty"
@@ -18,7 +19,7 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity
 	// semantics change.
-	ParserContractRevision = 13
+	ParserContractRevision = 14
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 1
 	// ResolverRuleRevision changes when resolver candidate decisions change.
@@ -30,19 +31,19 @@ const (
 )
 
 var extractorRevisions = map[string]int{
-	"c":          3,
-	"cpp":        3,
-	"csharp":     5,
+	"c":          4,
+	"cpp":        4,
+	"csharp":     6,
 	"elixir":     1,
 	"go":         6,
-	"java":       4,
-	"javascript": 4,
-	"kotlin":     3,
+	"java":       5,
+	"javascript": 5,
+	"kotlin":     4,
 	"php":        3,
-	"python":     4,
+	"python":     5,
 	"ruby":       1,
-	"rust":       4,
-	"typescript": 5,
+	"rust":       5,
+	"typescript": 6,
 }
 
 // Revision is the complete identity used by query and projection caches.
@@ -55,10 +56,12 @@ type Revision struct {
 	ImportSemanticsRevision       int            `json:"import_semantics_revision"`
 	ResolverRuleRevision          int            `json:"resolver_rule_revision"`
 	StdlibCatalogRevision         int            `json:"stdlib_catalog_revision"`
+	BuiltinCatalogRevision        int            `json:"builtin_catalog_revision"`
 	ExternalAPICatalogRevision    int            `json:"external_api_catalog_revision"`
 	ThirdPartyPackageRevision     int            `json:"thirdparty_package_revision"`
 	ResolverRuleFingerprint       string         `json:"resolver_rule_fingerprint"`
 	StdlibCatalogFingerprint      string         `json:"stdlib_catalog_fingerprint"`
+	BuiltinCatalogFingerprint     string         `json:"builtin_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 }
@@ -70,10 +73,12 @@ type ContractMetadata struct {
 	ImportSemanticsRevision       int            `json:"import_semantics"`
 	ResolverRuleRevision          int            `json:"resolver_rules"`
 	StdlibCatalogRevision         int            `json:"standard_library"`
+	BuiltinCatalogRevision        int            `json:"builtin_catalog"`
 	ExternalAPICatalogRevision    int            `json:"external_api_catalog"`
 	ThirdPartyPackageRevision     int            `json:"thirdparty_package"`
 	ResolverRuleFingerprint       string         `json:"resolver_rule_fingerprint"`
 	StdlibCatalogFingerprint      string         `json:"stdlib_catalog_fingerprint"`
+	BuiltinCatalogFingerprint     string         `json:"builtin_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 }
@@ -82,6 +87,7 @@ type ContractMetadata struct {
 func Current(projection uint64) Revision {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
+	builtinFingerprint := builtin.CatalogFingerprint()
 	externalAPIFingerprint := externalapi.CatalogFingerprint()
 	thirdPartyPackageFingerprint := thirdparty.PackageRulesFingerprint()
 	return Revision{
@@ -91,10 +97,12 @@ func Current(projection uint64) Revision {
 		ImportSemanticsRevision:       ImportSemanticsRevision,
 		ResolverRuleRevision:          ResolverRuleRevision,
 		StdlibCatalogRevision:         stdlib.CatalogVersion,
+		BuiltinCatalogRevision:        builtin.CatalogVersion,
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ThirdPartyPackageRevision:     ThirdPartyPackageRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
+		BuiltinCatalogFingerprint:     builtinFingerprint,
 		ExternalAPICatalogFingerprint: externalAPIFingerprint,
 		ThirdPartyPackageFingerprint:  thirdPartyPackageFingerprint,
 	}
@@ -142,6 +150,7 @@ func (r Revision) Equal(other Revision) bool {
 func currentMetadata() ContractMetadata {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
+	builtinFingerprint := builtin.CatalogFingerprint()
 	externalAPIFingerprint := externalapi.CatalogFingerprint()
 	thirdPartyPackageFingerprint := thirdparty.PackageRulesFingerprint()
 	return ContractMetadata{
@@ -150,10 +159,12 @@ func currentMetadata() ContractMetadata {
 		ImportSemanticsRevision:       ImportSemanticsRevision,
 		ResolverRuleRevision:          ResolverRuleRevision,
 		StdlibCatalogRevision:         stdlib.CatalogVersion,
+		BuiltinCatalogRevision:        builtin.CatalogVersion,
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ThirdPartyPackageRevision:     ThirdPartyPackageRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
+		BuiltinCatalogFingerprint:     builtinFingerprint,
 		ExternalAPICatalogFingerprint: externalAPIFingerprint,
 		ThirdPartyPackageFingerprint:  thirdPartyPackageFingerprint,
 	}

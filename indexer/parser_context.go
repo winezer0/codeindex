@@ -32,17 +32,18 @@ func validateParserPrecontext(ctx *precontext.Context) error {
 func (idx *Indexer) buildParserContext(relPath, lang string) (*basetypes.ParserContext, error) {
 	ctx := idx.prectx
 	input := parserctx.Input{
-		AbsRoot:      ctx.Repo.RootPath,
-		RelPath:      relPath,
-		Language:     lang,
-		RepoPrefix:   ctx.Repo.RepoPrefix,
-		WorkspaceID:  ctx.Repo.WorkspaceID,
-		ModuleSpecs:  ctx.Manifests,
-		PackageIndex: ctx.PackageIndex,
-		ProjectIndex: ctx.ProjectIndex,
-		ModuleIndex:  ctx.ModuleIndex,
-		TSAliasCache: ctx.TSAliasCache,
-		ImportNames:  idx.importNames.Names(lang),
+		AbsRoot:            ctx.Repo.RootPath,
+		RelPath:            relPath,
+		Language:           lang,
+		RepoPrefix:         ctx.Repo.RepoPrefix,
+		WorkspaceID:        ctx.Repo.WorkspaceID,
+		ModuleSpecs:        ctx.Manifests,
+		PackageIndex:       ctx.PackageIndex,
+		ProjectIndex:       ctx.ProjectIndex,
+		ModuleIndex:        ctx.ModuleIndex,
+		TSAliasCache:       ctx.TSAliasCache,
+		ImportNames:        idx.importNames.Names(lang),
+		RuntimeEnvironment: idx.config.RuntimeEnvironment,
 	}
 	return parserctx.Build(input)
 }

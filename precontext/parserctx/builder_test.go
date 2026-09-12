@@ -27,15 +27,16 @@ func TestBuildUsesContextHints(t *testing.T) {
 	require.NoError(t, projectIndex.ScanRepo(root))
 	cache := tsalias.New()
 	pc, err := Build(Input{
-		AbsRoot:      root,
-		RelPath:      "src/app/util.ts",
-		Language:     basetypes.LanguageTypeScript,
-		RepoPrefix:   "repo-a",
-		WorkspaceID:  "ws-1",
-		ModuleSpecs:  manifest.ScanRoot(root),
-		PackageIndex: pkgIndex,
-		ProjectIndex: projectIndex,
-		TSAliasCache: cache,
+		AbsRoot:            root,
+		RelPath:            "src/app/util.ts",
+		Language:           basetypes.LanguageTypeScript,
+		RepoPrefix:         "repo-a",
+		WorkspaceID:        "ws-1",
+		ModuleSpecs:        manifest.ScanRoot(root),
+		PackageIndex:       pkgIndex,
+		ProjectIndex:       projectIndex,
+		TSAliasCache:       cache,
+		RuntimeEnvironment: basetypes.RuntimeBrowser,
 	})
 	require.NoError(t, err)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
@@ -46,6 +47,7 @@ func TestBuildUsesContextHints(t *testing.T) {
 	require.True(t, pc.Module.WorkspacePkgs["example.com/app/internal/service"])
 	require.True(t, pc.Module.WorkspacePkgs["src/app"])
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
+	require.Equal(t, basetypes.RuntimeBrowser, pc.Module.RuntimeEnvironment)
 }
 func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 	root := t.TempDir()
@@ -86,6 +88,22 @@ func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "example/web", pc.Module.ModuleName)
 	require.Equal(t, basetypes.LanguageTypeScript, pc.Module.Language)
+}
+
+func TestBuildUsesDetectedModuleRuntime(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "package.json", `{"name":"example/web","browser":"dist/app.js"}`)
+	writeTestFile(t, root, "src/app.ts", "fetch('/api')\n")
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+	pc, err := Build(Input{
+		AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
+	})
+	require.NoError(t, err)
+	require.Equal(t, basetypes.RuntimeBrowser, pc.Module.RuntimeEnvironment)
 }
 func TestBuildSelectsModuleByFileLanguage(t *testing.T) {
 	root := t.TempDir()

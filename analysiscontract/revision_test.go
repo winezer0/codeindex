@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/thirdparty"
 )
@@ -13,8 +14,8 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 	if revision.ProjectionRevision != 17 || revision.ParserContractRevision != ParserContractRevision {
 		t.Fatalf("revision = %#v", revision)
 	}
-	if revision.StdlibCatalogRevision == 0 || revision.ExternalAPICatalogRevision == 0 || revision.ThirdPartyPackageRevision == 0 ||
-		revision.ResolverRuleFingerprint == "" || revision.StdlibCatalogFingerprint == "" ||
+	if revision.StdlibCatalogRevision == 0 || revision.BuiltinCatalogRevision == 0 || revision.ExternalAPICatalogRevision == 0 || revision.ThirdPartyPackageRevision == 0 ||
+		revision.ResolverRuleFingerprint == "" || revision.StdlibCatalogFingerprint == "" || revision.BuiltinCatalogFingerprint == "" ||
 		revision.ExternalAPICatalogFingerprint == "" || revision.ThirdPartyPackageFingerprint == "" {
 		t.Fatalf("catalog revisions = %#v", revision)
 	}
@@ -23,6 +24,9 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 	}
 	if revision.ExternalAPICatalogFingerprint != externalapi.CatalogFingerprint() {
 		t.Fatal("analysis contract must use the independent external API catalog fingerprint")
+	}
+	if revision.BuiltinCatalogFingerprint != builtin.CatalogFingerprint() {
+		t.Fatal("analysis contract must include the built-in catalog fingerprint")
 	}
 	if revision.ThirdPartyPackageFingerprint != thirdparty.PackageRulesFingerprint() {
 		t.Fatal("analysis contract must include the independent third-party package fingerprint")
@@ -41,10 +45,12 @@ func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
 		func() Revision { value := base; value.ImportSemanticsRevision++; return value }(),
 		func() Revision { value := base; value.ResolverRuleRevision++; return value }(),
 		func() Revision { value := base; value.StdlibCatalogRevision++; return value }(),
+		func() Revision { value := base; value.BuiltinCatalogRevision++; return value }(),
 		func() Revision { value := base; value.ExternalAPICatalogRevision++; return value }(),
 		func() Revision { value := base; value.ThirdPartyPackageRevision++; return value }(),
 		func() Revision { value := base; value.ResolverRuleFingerprint += "x"; return value }(),
 		func() Revision { value := base; value.StdlibCatalogFingerprint += "x"; return value }(),
+		func() Revision { value := base; value.BuiltinCatalogFingerprint += "x"; return value }(),
 		func() Revision { value := base; value.ExternalAPICatalogFingerprint += "x"; return value }(),
 		func() Revision { value := base; value.ThirdPartyPackageFingerprint += "x"; return value }(),
 	}

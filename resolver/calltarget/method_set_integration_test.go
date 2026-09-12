@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
 	"github.com/winezer0/parser/modelutils/callable"
+	"github.com/winezer0/parser/modelutils/edgededup"
 )
 
 func TestGoParserSQLiteResolverPromotesEmbeddedMethod(t *testing.T) {
@@ -25,8 +26,8 @@ func Use(w Wrapper) {
 `)
 	result, err := golang.NewGoExtractor().Extract("demo.go", source, nil)
 	require.NoError(t, err)
-	result.NormalizeEdges()
-	result.DeduplicateEdges()
+	edgededup.Normalize(result)
+	edgededup.Deduplicate(result)
 	markIndexedTestNodes(result.Nodes)
 	var composeCount int
 	for _, edge := range result.Edges {
@@ -79,10 +80,10 @@ func Use(w Wrapper) {
 	require.NoError(t, err)
 	appResult, err := golang.NewGoExtractor().Extract("src/main.go", appSource, nil)
 	require.NoError(t, err)
-	clientResult.NormalizeEdges()
-	clientResult.DeduplicateEdges()
-	appResult.NormalizeEdges()
-	appResult.DeduplicateEdges()
+	edgededup.Normalize(clientResult)
+	edgededup.Deduplicate(clientResult)
+	edgededup.Normalize(appResult)
+	edgededup.Deduplicate(appResult)
 	markIndexedTestNodes(clientResult.Nodes)
 	markIndexedTestNodes(appResult.Nodes)
 	store, err := graph_sqlite.Open(":memory:")

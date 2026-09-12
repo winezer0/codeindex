@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
+	"github.com/winezer0/parser/modelutils/edgevalidation"
 )
 
 func TestValidateNodeIdentity(t *testing.T) {
@@ -209,7 +210,7 @@ func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testin
 		Language: "go", Version: "v3.0.1", IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+	if err := edgevalidation.Validate(edge); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
 	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {
@@ -228,7 +229,7 @@ func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 		Language: "go", Version: "v3.0.1", ScopeID: scopeID, IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+	if err := edgevalidation.Validate(edge); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
 	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {

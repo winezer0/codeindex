@@ -109,22 +109,30 @@ func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *
 }
 func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetypes.ToNode, bool) {
 	for _, name := range builtinNameCandidates(target) {
-		kind, ok := builtin.Lookup(lang, name)
+		kind, ok := lookupBuiltinKindForTarget(lang, name, target)
 		if !ok {
 			continue
 		}
 		return basetypes.ToNode{
-			NodeKind:   languageBuiltinNodeKind(kind, target),
-			Name:       name,
-			TypeName:   simpleBuiltinType(target.TypeName),
-			Method:     target.Method,
-			PkgName:    target.PkgName,
-			Language:   lang,
-			ArgCount:   target.ArgCount,
-			IsResolved: true,
+			NodeKind:    languageBuiltinNodeKind(kind, target),
+			Name:        name,
+			TypeName:    simpleBuiltinType(target.TypeName),
+			Method:      target.Method,
+			PkgName:     target.PkgName,
+			SystemLayer: basetypes.SystemLayerBuiltin,
+			Language:    lang,
+			ArgCount:    target.ArgCount,
+			IsResolved:  true,
 		}, true
 	}
 	return basetypes.ToNode{}, false
+}
+
+func lookupBuiltinKindForTarget(lang, name string, target basetypes.ToNode) (basetypes.NodeKind, bool) {
+	if basetypes.ValidNodeKind(target.NodeKind) {
+		return target.NodeKind, builtin.LookupKind(lang, name, target.NodeKind)
+	}
+	return builtin.LookupUnique(lang, name)
 }
 func languageBuiltinNodeKind(kind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
 	if target.Method != "" || kind == basetypes.KindMethod {

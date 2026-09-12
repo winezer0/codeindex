@@ -15,6 +15,7 @@ import (
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
+	"github.com/winezer0/parser/modelutils/edgededup"
 )
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
@@ -197,7 +198,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// Extractors and crash-pool transport may append raw edges directly. Run
 	// parser normalization before scope rewriting; it must not create synthetic
 	// nodes or detach dataflow edges.
-	result.NormalizeEdges()
+	edgededup.Normalize(result)
 	timing.extract = time.Since(extractStarted)
 	timing.parser = result.Timing
 	defer releaseResultTree(result)
@@ -213,7 +214,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
-	result.NormalizeEdges()
+	edgededup.Normalize(result)
 	repairs, identityIssues, err := idx.applyIdentityScopeWithResolutionsContext(ctx, absRoot, relPath, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
@@ -229,10 +230,10 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// synthesized after the first normalization pass. Cross the persistence
 	// boundary only after scope is complete: materialize the small approved
 	// endpoint whitelist, then detach unresolved-source dataflow facts.
-	result.NormalizeEdges()
+	edgededup.Normalize(result)
 	result.MaterializePersistedEndpoints()
 	basetypes.CanonicalizeKnownNodeEndpoints(result)
-	result.DetachPendingDataflowFacts()
+	edgededup.DetachPendingDataflowFacts(result)
 	annotatePendingDataflowProducers(result)
 	if err := idx.addPendingDataflowFacts(ctx, result.PendingDataflowFacts); err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)

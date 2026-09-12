@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
@@ -20,7 +21,7 @@ func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 	}
 	var dynamicEdges []*basetypes.Edge
 	for _, edge := range edges {
-		fact := basetypes.DynamicCallFactFromEdge(edge)
+		fact := dynamicdispatch.FactFromEdge(edge)
 		if !fact.IsDynamic() {
 			continue
 		}
@@ -51,7 +52,7 @@ func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 	}
 	var dynamicEdges int
 	for _, edge := range edges {
-		fact := basetypes.DynamicCallFactFromEdge(edge)
+		fact := dynamicdispatch.FactFromEdge(edge)
 		if !fact.IsDynamic() {
 			continue
 		}
@@ -73,7 +74,7 @@ func TestIndexer_DynamicDispatchTypeScriptShadowedImportHasNoCandidate(t *testin
 	require.Zero(t, failed)
 	var dynamicEdges int
 	for _, edge := range edges {
-		fact := basetypes.DynamicCallFactFromEdge(edge)
+		fact := dynamicdispatch.FactFromEdge(edge)
 		if !fact.IsDynamic() {
 			continue
 		}

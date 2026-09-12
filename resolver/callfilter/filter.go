@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/system"
 )
 
@@ -20,7 +19,7 @@ func (f *Filter) MatchCall(edge *basetypes.Edge, hints ...CallHint) (Match, bool
 	target, ok := ParseTarget(edge)
 	if !ok {
 		target = basetypes.ToNodeFromID(edge.To)
-		ok = isScopedImportCandidate(edge, target)
+		ok = isScopedImportCandidate(edge, target) || hint.Layer != basetypes.SystemLayerNone
 	}
 	if !ok {
 		return Match{}, false
@@ -45,32 +44,40 @@ func (f *Filter) MatchCall(edge *basetypes.Edge, hints ...CallHint) (Match, bool
 	if layer == basetypes.SystemLayerNone {
 		layer = hint.Layer
 	}
-	if layer == basetypes.SystemLayerNone {
-		layer = system.Classify(language, packageName, symbol)
+	if layer == basetypes.SystemLayerNone && packageName != "" {
+		layer = system.ClassifyPackage(language, packageName)
 	}
-	isBuiltin := isBuiltinTarget(target) || layer == basetypes.SystemLayerBuiltin
+	isBuiltin := layer == basetypes.SystemLayerBuiltin
 	if language == "" || symbol == "" || layer == basetypes.SystemLayerNone {
 		return Match{}, false
 	}
-	if !isFilterableExternal(edge, target, packageName) && !isBuiltin {
+	if !isFilterableExternal(edge, target, layer) && !isBuiltin {
 		return Match{}, false
 	}
-	return f.MatchTarget(TargetTuple{Language: language, Layer: layer, Package: packageName, Symbol: symbol})
+	match, ok := f.MatchTarget(TargetTuple{Language: language, Layer: layer, Package: packageName, Symbol: symbol})
+	if ok && layer != basetypes.SystemLayerStdlib {
+		return match, ok
+	}
+	if ok && packageName != "" {
+		return match, true
+	}
+	if packageName == "" || layer != basetypes.SystemLayerStdlib || !validStdlibGlobal(language, packageName, symbol, target.NodeKind) {
+		return Match{}, false
+	}
+	return f.MatchTarget(TargetTuple{Language: language, Layer: layer, Symbol: symbol})
 }
-func isBuiltinTarget(target basetypes.ToNode) bool {
-	if target.Language == "" || target.FilePath != "" || target.PkgName != "" {
-		return false
+
+func validStdlibGlobal(language, packageName, symbol string, kind basetypes.NodeKind) bool {
+	kinds := []basetypes.NodeKind{kind}
+	if kind == basetypes.KindMethod {
+		kinds = append(kinds, basetypes.KindFunction)
 	}
-	if target.SystemLayer == basetypes.SystemLayerBuiltin {
-		return true
-	}
-	candidates := []string{target.Name}
-	if target.Method != "" {
-		candidates = append(candidates, target.TypeName+"."+target.Method)
-		candidates = append(candidates, "*."+target.Method)
-	}
-	for _, candidate := range candidates {
-		if candidate != "" && builtin.IsBuiltin(target.Language, candidate) {
+	for _, candidateKind := range kinds {
+		decision := system.ValidateIdentity(system.SymbolIdentity{
+			Language: language, Layer: basetypes.SystemLayerStdlib,
+			Package: packageName, Name: symbol, Kind: candidateKind,
+		})
+		if decision.Resolved() {
 			return true
 		}
 	}
@@ -112,14 +119,14 @@ func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {
 	receiver, _ := edge.Meta["receiver"].(string)
 	return strings.TrimSpace(receiver)
 }
-func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, packageName string) bool {
+func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, layer basetypes.SystemLayer) bool {
 	if target.FilePath != "" && target.IsResolved {
 		return false
 	}
 	if basetypes.IsExternalEdge(edge) {
 		return true
 	}
-	if system.Classify(target.Language, packageName, target.SymbolName()) != basetypes.SystemLayerNone || target.SystemLayer != basetypes.SystemLayerNone {
+	if layer != basetypes.SystemLayerNone {
 		return true
 	}
 	if target.PkgName == "" && (target.Language == basetypes.LanguageJavaScript || target.Language == basetypes.LanguageTypeScript) {

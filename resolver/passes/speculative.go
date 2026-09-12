@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 const maxDynamicCandidates = 40
@@ -32,7 +33,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 		if edge == nil || !isDynamicCall(edge) {
 			continue
 		}
-		fact := basetypes.DynamicCallFactFromEdge(edge)
+		fact := dynamicdispatch.FactFromEdge(edge)
 		if fact.Mechanism == "" {
 			fact.Mechanism = basetypes.DynamicMechanismDynamicProperty
 		}

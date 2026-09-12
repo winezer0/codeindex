@@ -9,10 +9,11 @@ import (
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
-	if basetypes.IsDynamicCallEdge(e) {
+	if dynamicdispatch.IsEdge(e) {
 		return false, nil
 	}
 	request := newResolutionRequest(ctx, e)
