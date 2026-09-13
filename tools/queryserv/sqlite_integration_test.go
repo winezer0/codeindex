@@ -25,6 +25,14 @@ type sqliteCapabilitySpy struct {
 	nodeFanQueries int
 }
 
+func (s *sqliteCapabilitySpy) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
+	return s.store.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
+}
+
+func (s *sqliteCapabilitySpy) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	return s.store.FindImportBindingInScopeContext(ctx, codeScope, filePath, localName)
+}
+
 func (s *sqliteCapabilitySpy) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	return s.store.GetNodeContext(ctx, id)
 }

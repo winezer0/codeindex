@@ -82,7 +82,9 @@ func ListForFile(ctx context.Context, reader interface {
 }
 
 // ListForFileInScope returns import bindings for one canonical project scope.
-func ListForFileInScope(ctx context.Context, reader graph_store.ScopedImportBindingReader, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
+func ListForFileInScope(ctx context.Context, reader interface {
+	ListImportBindingsInScopeContext(context.Context, scope.CodeScope, string) ([]graph_store.ImportBinding, error)
+}, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	canonical := canonicalPath(filePath)
 	if canonical == "" || codeScope.ScopeID == "" {
 		return nil, nil

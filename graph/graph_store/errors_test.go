@@ -200,7 +200,7 @@ func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) 
 }
 func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testing.T) {
 	scopeID := "scope-a"
-	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
+	from := &basetypes.Node{Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", ScopeID: scopeID}
 	from.ID = basetypes.ToNode{
 		NodeKind: from.Kind, Name: from.Name, FilePath: from.FilePath,
 		ScopeID: scopeID, IsResolved: true,
@@ -219,7 +219,7 @@ func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testin
 }
 func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 	scopeID := "scope-a"
-	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
+	from := &basetypes.Node{Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", ScopeID: scopeID}
 	from.ID = basetypes.ToNode{
 		NodeKind: from.Kind, Name: from.Name, FilePath: from.FilePath,
 		ScopeID: scopeID, IsResolved: true,

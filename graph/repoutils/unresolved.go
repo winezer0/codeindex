@@ -68,10 +68,6 @@ func effectiveUnresolvedName(tn basetypes.ToNode) string {
 		}
 		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
-	// Import reference
-	if tn.NodeKind == basetypes.KindImport && tn.PkgName != "" {
-		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
-	}
 	// Default: use the symbol name
 	if tn.Name != "" {
 		return tn.Name

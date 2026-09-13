@@ -132,7 +132,7 @@ func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader)
 		return report, err
 	}
 	for _, edge := range edges {
-		if edge == nil || edge.Kind == basetypes.EdgeImports {
+		if edge == nil || edge.Kind == basetypes.EdgeDependsOnModule {
 			continue
 		}
 		report.addEdge(edge)

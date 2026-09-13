@@ -2,8 +2,10 @@ package crossrepo
 
 import (
 	"context"
+	"slices"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -21,7 +23,8 @@ func buildWorkspaceIndex(ctx context.Context, g graph_store.ContextReader, wsFn 
 	if err != nil {
 		return nil, err
 	}
-	for n := range nodes {
+	fileNodes := slices.Collect(nodes)
+	for _, n := range fileNodes {
 		if n == nil || n.RepoPrefix == "" || seen[n.RepoPrefix] {
 			continue
 		}
@@ -74,34 +77,22 @@ func buildReachabilityIndex(ctx context.Context, g graph_store.ContextReader) (*
 	if err != nil {
 		return nil, err
 	}
-	for n := range nodes {
+	fileNodes := slices.Collect(nodes)
+	for _, n := range fileNodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeImports)
+	reader, ok := g.(importbinding.SnapshotReader)
+	if !ok {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	bindings, err := importbinding.ListAllInObservedScopes(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
-	for e := range edges {
-		if e.To == "" || isUnresolvedImport(e.To) {
-			continue
-		}
-		callerFile := e.SourceFile
-		n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
-		if err != nil {
-			return nil, err
-		}
-		if n != nil && n.FilePath != "" {
-			callerFile = n.FilePath
-		}
-		target, err := graph_store.ReadNodeStrict(ctx, g, e.To)
-		if err != nil {
-			return nil, err
-		}
-		if target != nil && target.FilePath != "" {
-			add(callerFile, canonicalGraphDir(target.FilePath))
-		}
+	for _, relation := range importbinding.ResolveFileImports(fileNodes, bindings) {
+		add(relation.SourceFile, canonicalGraphDir(relation.TargetFile))
 	}
 	return rc, nil
 }
@@ -112,13 +103,4 @@ func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
 	}
 	_, reachable := dirs[canonicalGraphPath(targetDir)]
 	return reachable
-}
-func isUnresolvedImport(to string) bool {
-	if isCanonicalExternalTarget(to) {
-		return true
-	}
-	if _, ok := parseImportTarget(to); ok {
-		return true
-	}
-	return isCanonicalUnresolvedTarget(to)
 }

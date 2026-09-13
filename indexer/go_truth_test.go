@@ -192,7 +192,7 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 	}
 	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_testutil.OutEdges(t, context.Background(), graph, from.ID)))
 	bindings := truthImportBindingSummaries(t, graph, from)
-	require.Equal(t, to.ID, callsite[0].To, "call=%#v imports=%v bindings=%v caller_unit=%q", callsite[0], truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath), bindings, from.UnitID)
+	require.Equal(t, to.ID, callsite[0].To, "call=%#v imports=%v bindings=%v caller_unit=%q", callsite[0], truthImportSummaries(bindings), bindings, from.UnitID)
 	require.Equal(t, expected.origin, callsite[0].Origin)
 	require.False(t, basetypes.IsExternalEdge(callsite[0]))
 	for _, forbidden := range expected.forbidden {
@@ -213,13 +213,10 @@ func truthImportBindingSummaries(t *testing.T, graph graph_store.Store, from *ba
 }
 
 // truthImportSummaries generates import binding diagnostic information for the calling file.
-func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
-	var out []string
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeImports || filepath.ToSlash(edge.SourceFile) != filepath.ToSlash(filePath) {
-			continue
-		}
-		out = append(out, fmt.Sprintf("alias=%s module_class=%d state=%d to=%s meta=%v", edge.Alias, edge.TargetModuleClass, edge.ResolutionState, edge.To, edge.Meta))
+func truthImportSummaries(bindings []graph_store.ImportBinding) []string {
+	out := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		out = append(out, fmt.Sprintf("local=%s path=%s module_class=%d state=%d target_unit=%s", binding.LocalName, binding.ImportPath, binding.ModuleClass, binding.ResolutionState, binding.TargetUnitID))
 	}
 	return out
 }

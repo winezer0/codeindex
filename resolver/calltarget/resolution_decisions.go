@@ -186,8 +186,7 @@ func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bo
 	if edge == nil || child == nil || parent == nil || child.ScopeID != "" || parent.ScopeID != "" {
 		return false
 	}
-	target := basetypes.ToNodeFromID(edge.To)
-	return target.NodeKind == basetypes.KindImport
+	return false
 }
 func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) {
 	if ctx == nil || edge == nil || target == nil {

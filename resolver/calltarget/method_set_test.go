@@ -193,6 +193,7 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 	wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "src/main.go", "app")
 	localClient := makeNode("local-client", basetypes.KindType, "Client", "src/client.go", "app")
 	targetFile := makeNode("client-file", basetypes.KindFile, "client.go", "pkg/client/client.go", "client")
+	targetFile.UnitID = "client-unit"
 	remoteClient := makeNode("remote-client", basetypes.KindType, "Client", "pkg/client/client.go", "client")
 	remoteMethod := &basetypes.Node{ID: "remote-client.ping", Kind: basetypes.KindMethod, Name: "Ping", TypeName: "Client", FilePath: "pkg/client/client.go", PkgName: "client", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
@@ -203,15 +204,11 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "client.Client", Language: basetypes.LanguageGo}.ToNodeID(),
 		Kind: basetypes.EdgeComposes, SourceFile: "src/main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
-	imports := &basetypes.Edge{
-		From: caller.ID, To: targetFile.ID, Kind: basetypes.EdgeImports, SourceFile: "src/main.go", Alias: "client", TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved,
-		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
-	}
-	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, targetFile, remoteClient, remoteMethod}, []*basetypes.Edge{imports, compose, call}))
+	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, targetFile, remoteClient, remoteMethod}, []*basetypes.Edge{compose, call}))
 	persistResolverTestImport(t, store, resolverTestImport{
 		filePath: "src/main.go", language: basetypes.LanguageGo,
 		importPath: "pkg/client", localName: "client",
-		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject,
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject, targetUnitID: targetFile.UnitID,
 	})
 	resolver := New(store)
 	resolverContext := mustBuildResolverContext(t, ctx, store)
@@ -233,13 +230,7 @@ func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
 		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Client", PkgName: "client", Language: basetypes.LanguageGo}.ToNodeID(),
 		Kind: basetypes.EdgeComposes, SourceFile: "src/main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
-	imports := &basetypes.Edge{
-		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindFile, Name: "pkg/client", Language: basetypes.LanguageGo}.ToNodeID(),
-		Kind: basetypes.EdgeImports, SourceFile: "src/main.go", Alias: "client", TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved,
-		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
-	}
-	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, wrongClient, wrongMethod}, []*basetypes.Edge{imports, compose, call}))
+	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, wrongClient, wrongMethod}, []*basetypes.Edge{compose, call}))
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, wrongMethod.ID, basetypes.EdgeCalls))
 }

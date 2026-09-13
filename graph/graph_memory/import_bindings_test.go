@@ -13,7 +13,7 @@ import (
 func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
-	parserBinding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "github.com/winezer0/go-gitignore", LocalName: "go-gitignore", ImportedName: "go-gitignore", StartLine: 3, StartCol: 7, ResolutionSource: "parser_heuristic"}
+	parserBinding := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, "main.go", 3, 7), ImportPath: "github.com/winezer0/go-gitignore", LocalName: "go-gitignore", ImportedName: "go-gitignore", StartLine: 3, StartCol: 7, ResolutionSource: "parser_heuristic"}
 	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parserBinding}); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 func TestImportBindingsKeepUserConfiguration(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
-	configured := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "test/configured", LocalName: "configured", ImportedName: "configured", StartLine: 3, StartCol: 7, ResolutionSource: "user_config"}
+	configured := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceUserConfig, "main.go", 3, 7), ImportPath: "test/configured", LocalName: "configured", ImportedName: "configured", StartLine: 3, StartCol: 7, ResolutionSource: "user_config"}
 	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{configured}); err != nil {
 		t.Fatal(err)
 	}
@@ -147,8 +147,8 @@ func TestImportBindingsListUsesResolutionPriority(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
 	rows := []graph_store.ImportBinding{
-		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "test/pkg", LocalName: "pkg", ImportedName: "pkg", StartLine: 3, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic},
-		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "test/pkg", LocalName: "pkg", ImportedName: "pkg", StartLine: 2, ResolutionSource: basetypes.ImportBindingSourceUserConfig},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, "main.go", 3, 0), ImportPath: "test/pkg", LocalName: "pkg", ImportedName: "pkg", StartLine: 3, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceUserConfig, "main.go", 2, 0), ImportPath: "test/pkg", LocalName: "pkg", ImportedName: "pkg", StartLine: 2, ResolutionSource: basetypes.ImportBindingSourceUserConfig},
 	}
 	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", rows); err != nil {
 		t.Fatal(err)

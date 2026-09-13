@@ -192,30 +192,6 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 	}
 	return count, nil
 }
-func reexportTargetName(edge *basetypes.Edge, fallback string) string {
-	if edge == nil {
-		return fallback
-	}
-	target := basetypes.ToNodeFromID(edge.To)
-	if edge.Meta != nil {
-		if name, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && strings.TrimSpace(name) != "" {
-			name = strings.TrimSpace(name)
-			if name != "*" {
-				return name
-			}
-		}
-	}
-	if target.Name == "*" {
-		if strings.TrimSpace(edge.Alias) != "" && edge.Alias != "*" {
-			return "*"
-		}
-		return fallback
-	}
-	if strings.TrimSpace(target.Name) != "" && target.Name != "*" {
-		return target.Name
-	}
-	return fallback
-}
 
 // queueResolverRetarget applies a canonical target and defers one atomic index update for the resolver batch.
 func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo string) bool {

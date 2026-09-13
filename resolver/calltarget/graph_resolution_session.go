@@ -171,19 +171,6 @@ func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {
 		basetypes.MetaResolverReason:     edge.Meta[basetypes.MetaResolverReason],
 	}
 }
-func parseImportTarget(target string) (string, bool) {
-	toNode := basetypes.ToNodeFromID(target)
-	if toNode.Name == "" && toNode.PkgName == "" {
-		return "", false
-	}
-	if toNode.NodeKind != "" && toNode.NodeKind != basetypes.KindImport {
-		return "", false
-	}
-	if toNode.PkgName != "" {
-		return toNode.PkgName, true
-	}
-	return toNode.Name, true
-}
 func (ctx *ResolverContext) importBindingFileKeyForEdge(edge *basetypes.Edge) importBindingFileKey {
 	if edge == nil {
 		return importBindingFileKey{}

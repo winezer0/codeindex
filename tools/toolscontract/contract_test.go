@@ -90,6 +90,7 @@ func TestErrorCodeStableTransportValues(t *testing.T) {
 		{name: "nil store", err: ErrNilStore, want: "nil_store"},
 		{name: "empty query", err: ErrEmptyQuery, want: "empty_query"},
 		{name: "node missing", err: ErrNodeNotFound, want: "node_not_found"},
+		{name: "ambiguous scope", err: ErrAmbiguousScope, want: "ambiguous_scope"},
 		{name: "search root", err: ErrSearchRootRequired, want: "search_root_required"},
 		{name: "hotspot kind", err: ErrInvalidHotspotNodeKind, want: "invalid_hotspot_node_kind"},
 		{name: "internal", err: errors.New("unexpected"), want: "internal_error"},

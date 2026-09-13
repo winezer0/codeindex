@@ -102,17 +102,33 @@ type FileSummaryRequest struct {
 
 // FileSummaryResult summarizes a file-level subgraph.
 type FileSummaryResult struct {
-	FilePath         string         `json:"file_path"`
-	FileNode         *NodeInfo      `json:"file_node,omitempty"`
-	Symbols          []NodeInfo     `json:"symbols,omitempty"`
-	Imports          []EdgeInfo     `json:"imports,omitempty"`
-	Calls            []EdgeInfo     `json:"calls,omitempty"`
-	DataFlows        []EdgeInfo     `json:"data_flows,omitempty"`
-	KindCounts       map[string]int `json:"kind_counts,omitempty"`
-	ScannedNodes     int            `json:"scanned_nodes"`
-	ScannedEdges     int            `json:"scanned_edges"`
-	Truncated        bool           `json:"truncated"`
-	TruncationReason string         `json:"truncation_reason,omitempty"`
+	FilePath         string               `json:"file_path"`
+	FileNode         *NodeInfo            `json:"file_node,omitempty"`
+	Symbols          []NodeInfo           `json:"symbols,omitempty"`
+	Imports          []ImportRelationInfo `json:"imports,omitempty"`
+	Calls            []EdgeInfo           `json:"calls,omitempty"`
+	DataFlows        []EdgeInfo           `json:"data_flows,omitempty"`
+	KindCounts       map[string]int       `json:"kind_counts,omitempty"`
+	ScannedNodes     int                  `json:"scanned_nodes"`
+	ScannedEdges     int                  `json:"scanned_edges"`
+	Truncated        bool                 `json:"truncated"`
+	TruncationReason string               `json:"truncation_reason,omitempty"`
+}
+
+// ImportRelationInfo describes a query-only relation derived from an import binding.
+type ImportRelationInfo struct {
+	Kind             string   `json:"kind"`
+	FilePath         string   `json:"file_path"`
+	ImportSiteID     string   `json:"import_site_id"`
+	ImportPath       string   `json:"import_path"`
+	LocalName        string   `json:"local_name,omitempty"`
+	ImportedName     string   `json:"imported_name,omitempty"`
+	ExportedName     string   `json:"exported_name,omitempty"`
+	TargetUnitID     string   `json:"target_unit_id,omitempty"`
+	CandidateUnitIDs []string `json:"candidate_unit_ids,omitempty"`
+	BindingKind      string   `json:"binding_kind"`
+	Line             int      `json:"line"`
+	ResolutionState  string   `json:"resolution_state"`
 }
 
 // CallQueryRequest configures caller or callee lookup.

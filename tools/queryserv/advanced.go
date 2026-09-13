@@ -15,7 +15,6 @@ import (
 
 var impactKinds = map[basetypes.EdgeKind]bool{
 	basetypes.EdgeCalls:      true,
-	basetypes.EdgeImports:    true,
 	basetypes.EdgeReferences: true,
 }
 
@@ -527,10 +526,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 	switch kind {
 	case basetypes.EdgeCalls:
 		return "caller invokes callee"
-	case basetypes.EdgeImports:
-		return "source imports dependency"
-	case basetypes.EdgeReExports:
-		return "source re-exports target module symbols"
 	case basetypes.EdgeReferences:
 		return "source references target symbol"
 	case basetypes.EdgeFrameworkEntry:

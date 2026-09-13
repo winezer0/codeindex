@@ -175,9 +175,10 @@ func TestResolveTypeRelationAppliesScopedDecision(t *testing.T) {
 
 // TestInferReceiverImportPathUsesCatalogAndImportEdges verifies import-path inference.
 func TestInferReceiverImportPathUsesCatalogAndImportEdges(t *testing.T) {
-	importEdge := &basetypes.Edge{Kind: basetypes.EdgeImports, SourceFile: "main.go", Meta: map[string]any{basetypes.MetaImportPath: "database/sql"}}
+	importEdge := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "main.go", Meta: map[string]any{basetypes.MetaImportPath: "database/sql"}}
 	call := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "main.go", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Query", Language: basetypes.LanguageGo, IsResolved: false}.ToNodeID()}
-	ctx := &ResolverContext{edges: []*basetypes.Edge{nil, importEdge}}
+	key := importBindingFileKey{filePath: "main.go"}
+	ctx := &ResolverContext{edges: []*basetypes.Edge{nil, importEdge}, bindingsByFile: map[importBindingFileKey][]graph_store.ImportBinding{key: {{FilePath: "main.go", ImportPath: "database/sql"}}}}
 	if got := New(graph_memory.New()).inferReceiverImportPath(ctx, call, "DB", "Query"); got != "database/sql" {
 		t.Fatalf("inferReceiverImportPath() = %q", got)
 	}
@@ -295,7 +296,7 @@ func TestLocalImportModulePathReadsResolvedModule(t *testing.T) {
 	if err := graph.AddNodeContext(context.Background(), module); err != nil {
 		t.Fatal(err)
 	}
-	path, err := localImportModulePath(context.Background(), graph, &basetypes.Edge{To: module.ID, Kind: basetypes.EdgeImports})
+	path, err := localImportModulePath(context.Background(), graph, &basetypes.Edge{To: module.ID, Kind: basetypes.EdgeCalls})
 	if err != nil || path != "example/service" {
 		t.Fatalf("localImportModulePath() = (%q, %v)", path, err)
 	}

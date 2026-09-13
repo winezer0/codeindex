@@ -340,14 +340,49 @@ func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.Im
 				moduleClass = basetypes.ModuleLocalProject
 			}
 		}
-		aliases[binding.LocalName] = importedSymbol{
+		imported := importedSymbol{
 			localName: binding.LocalName, name: binding.ImportedName, importPath: binding.ImportPath,
 			declaredPackageName: binding.DeclaredPackageName, bindingKind: binding.BindingKind,
 			resolutionSource: binding.ResolutionSource, origin: binding.Origin,
 			moduleClass: moduleClass, resolutionState: binding.ResolutionState,
 			targetUnitID: binding.TargetUnitID,
 		}
+		owner := ctx.fileOwnerForUnit(binding.TargetUnitID)
+		if bindingProvidesTargetFile(ctx, binding, owner) {
+			if owner != nil {
+				imported.targetFileID = owner.ID
+			}
+		}
+		aliases[binding.LocalName] = imported
 	}
+}
+
+func bindingProvidesTargetFile(ctx *ResolverContext, binding graph_store.ImportBinding, owner *basetypes.Node) bool {
+	if binding.LocalName != "" && binding.LocalName != binding.ImportedName {
+		return true
+	}
+	switch binding.BindingKind {
+	case basetypes.ImportBindingKindPackage, basetypes.ImportBindingKindNamespace, basetypes.ImportBindingKindInclude:
+		return true
+	}
+	return ctx != nil && owner != nil && len(ctx.reExportBindingsForFile(owner.ID)) > 0
+}
+
+func (ctx *ResolverContext) fileOwnerForUnit(unitID string) *basetypes.Node {
+	if ctx == nil || unitID == "" {
+		return nil
+	}
+	var owner *basetypes.Node
+	for _, node := range ctx.nodeByID {
+		if node == nil || node.Kind != basetypes.KindFile || node.UnitID != unitID {
+			continue
+		}
+		if owner != nil && owner.ID != node.ID {
+			return nil
+		}
+		owner = node
+	}
+	return owner
 }
 
 // sortResolverContext makes candidate selection independent of graph storage iteration order.

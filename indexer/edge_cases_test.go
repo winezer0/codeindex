@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -115,8 +117,10 @@ func TestKeep() {
 				assert.NotContains(t, node.FilePath, "_test.go")
 			}
 		}
-		assert.NotEmpty(t, FindNodesByName(g, "bytes"),
-			"production imports must still materialize module nodes")
+		bindings, err := importbinding.ListAllInObservedScopes(context.Background(), g)
+		require.NoError(t, err)
+		require.Len(t, bindings, 1)
+		assert.Equal(t, "bytes", bindings[0].ImportPath)
 		for _, edge := range graph_testutil.AllEdgesNoT(context.Background(), g) {
 			if edge != nil {
 				assert.NotContains(t, edge.SourceFile, "_test.go",

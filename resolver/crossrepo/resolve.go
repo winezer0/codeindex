@@ -19,14 +19,10 @@ type CrossRepoResolver struct {
 // Keeping this state out of CrossRepoResolver makes concurrent runs independent.
 type crossRepoRun struct {
 	*CrossRepoResolver
-	dirIdx *dirIndex
-	depIdx *depModuleIndex
-	cache  *scopeCache
+	cache *scopeCache
 }
 type crossRepoInputs struct {
-	dirIdx *dirIndex
-	depIdx *depModuleIndex
-	edges  []*basetypes.Edge
+	edges []*basetypes.Edge
 }
 
 // NewCrossRepoResolver creates a resolver whose operations receive their
@@ -47,8 +43,6 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 	}
 	run := &crossRepoRun{
 		CrossRepoResolver: cr,
-		dirIdx:            inputs.dirIdx,
-		depIdx:            inputs.depIdx,
 		cache:             newScopeCache(cr.g),
 	}
 	count := 0
@@ -59,16 +53,7 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 		if e == nil || isResolved(e.To) {
 			continue
 		}
-		switch {
-		case e.Kind == basetypes.EdgeImports:
-			resolved, err := run.resolveImport(ctx, e)
-			if err != nil {
-				return count, err
-			}
-			if resolved {
-				count++
-			}
-		case e.Kind == basetypes.EdgeCalls:
+		if e.Kind == basetypes.EdgeCalls {
 			resolved, err := run.resolveCall(ctx, e)
 			if err != nil {
 				return count, err
@@ -84,14 +69,6 @@ func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter)
 	var inputs crossRepoInputs
 	build := func(reader graph_store.ContextReader) error {
 		var err error
-		inputs.dirIdx, err = buildDirIndex(ctx, reader)
-		if err != nil {
-			return err
-		}
-		inputs.depIdx, err = buildDepModuleIndex(ctx, reader)
-		if err != nil {
-			return err
-		}
 		inputs.edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
 		return err
 	}
@@ -99,35 +76,6 @@ func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter)
 		return inputs, provider.WithContextReadSession(ctx, build)
 	}
 	return inputs, build(g)
-}
-func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (bool, error) {
-	importPath, ok := parseImportTarget(e.To)
-	if !ok {
-		return false, nil
-	}
-	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
-		if err := cr.rewriteEdge(ctx, e, files[0].ID, basetypes.OriginASTResolved); err != nil {
-			return false, err
-		}
-		return true, nil
-	}
-	callerRepo, err := callerPkgName(ctx, cr.g, e.From)
-	if err != nil {
-		return false, err
-	}
-	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
-		if err := cr.rewriteEdge(ctx, e, mod.ID, basetypes.OriginASTResolved); err != nil {
-			return false, err
-		}
-		return true, nil
-	}
-	if files := cr.dirIdx.matchByFilePrefix(importPath); len(files) > 0 {
-		if err := cr.rewriteEdge(ctx, e, files[0].ID, basetypes.OriginASTResolved); err != nil {
-			return false, err
-		}
-		return true, nil
-	}
-	return false, nil
 }
 func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (bool, error) {
 	target := extractCrossRepoName(e.To)
@@ -205,19 +153,6 @@ func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newT
 }
 func isResolved(to string) bool {
 	return !isCanonicalUnresolvedTarget(to)
-}
-func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
-	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
-	if err != nil {
-		return "", err
-	}
-	if n == nil {
-		return "", nil
-	}
-	if n.PkgName != "" {
-		return n.PkgName, nil
-	}
-	return n.RepoPrefix, nil
 }
 
 // callerRepoIdentity returns the repository boundary used by cross-repository matching.

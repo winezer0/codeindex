@@ -203,55 +203,13 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 			ctx.addPersistedImportBindings(bindings)
 		}
 	}
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx.context, g, basetypes.EdgeImports)
-	if err != nil {
-		return err
-	}
-	for e := range edges {
-		ctx.addImportAlias(e)
-		if e.To == "" {
-			continue
-		}
-		if e.ResolutionState == basetypes.ResolutionMissing {
-			if modulePath := parseModulePath(e.To); modulePath != "" {
-				ctx.addReachableImportDir(e.SourceFile, modulePath, add)
-			}
-			continue
-		}
-		modulePath, err := localImportModulePath(ctx.context, g, e)
-		if err != nil {
-			return err
-		}
-		if modulePath != "" {
-			if files := ctx.dirIndex[modulePath]; len(files) > 0 {
-				add(e.SourceFile, canonicalGraphDir(files[0].FilePath))
-			}
-			continue
-		}
-		importPath, ok := parseImportTarget(e.To)
-		if !ok {
-			if basetypes.IsExternalEdge(e) {
+	for key, bindings := range ctx.bindingsByFile {
+		for _, binding := range bindings {
+			if owner := ctx.fileOwnerForUnit(binding.TargetUnitID); owner != nil {
+				add(key.filePath, canonicalGraphDir(owner.FilePath))
 				continue
 			}
-			n, err := graph_store.ReadNodeStrict(ctx.context, g, e.To)
-			if err != nil {
-				return err
-			}
-			if n != nil && n.Kind == basetypes.KindFile {
-				add(e.SourceFile, canonicalGraphDir(n.FilePath))
-			}
-			continue
-		}
-		var importedDir string
-		if files := ctx.dirIndex[importPath]; len(files) > 0 {
-			importedDir = canonicalGraphDir(files[0].FilePath)
-		} else if last := lastPathComp(importPath); last != "" {
-			if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-				importedDir = canonicalGraphDir(files[0].FilePath)
-			}
-		}
-		if importedDir != "" {
-			add(e.SourceFile, importedDir)
+			ctx.addReachableImportDir(key.filePath, binding.ImportPath, add)
 		}
 	}
 	return nil

@@ -39,6 +39,10 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	bindings := ctx.bindingsByLocal[key][name]
 	if binding, ok := importresolve.SelectBindingAt(bindings, edge.Line, edge.SourceCol); ok {
 		imported := importedSymbolFromBinding(binding)
+		owner := ctx.fileOwnerForUnit(binding.TargetUnitID)
+		if bindingProvidesTargetFile(ctx, binding, owner) && owner != nil {
+			imported.targetFileID = owner.ID
+		}
 		if edgeImport, exists := ctx.importAliasesByFile[key][name]; exists && edgeImport.importPath == imported.importPath && edgeImport.name == imported.name {
 			imported.targetFileID = edgeImport.targetFileID
 		}

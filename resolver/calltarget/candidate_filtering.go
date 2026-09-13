@@ -352,19 +352,10 @@ func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes
 	if r == nil || ctx == nil || edge == nil || receiverType == "" || methodName == "" || exactImportPath(edge) != "" {
 		return ""
 	}
-	for _, candidate := range ctx.edges {
-		if candidate == nil || candidate.Kind != basetypes.EdgeImports || candidate.SourceFile != edge.SourceFile {
-			continue
-		}
-		importPath := ""
-		if candidate.Meta != nil {
-			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
-		}
-		if importPath == "" {
-			importPath = basetypes.ToNodeFromID(candidate.To).PkgName
-		}
-		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), importPath, receiverType, methodName); ok {
-			return importPath
+	key := ctx.importBindingFileKeyForEdge(edge)
+	for _, binding := range ctx.bindingsByFile[key] {
+		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), binding.ImportPath, receiverType, methodName); ok {
+			return binding.ImportPath
 		}
 	}
 	return ""

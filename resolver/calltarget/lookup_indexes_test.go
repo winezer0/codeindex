@@ -18,10 +18,7 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "common-module", Kind: basetypes.KindModule, PkgName: "common", ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
-	store.AddEdgeContext(context.Background(), &basetypes.Edge{
-		From: "caller", To: "common-module", Kind: basetypes.EdgeImports,
-		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, SourceFile: "src/main.cs",
-	})
+	persistResolverTestImport(t, store, resolverTestImport{filePath: "src/main.cs", language: basetypes.LanguageCSharp, importPath: "common", localName: "common", bindingKind: basetypes.ImportBindingKindNamespace, moduleClass: basetypes.ModuleLocalProject})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
@@ -36,10 +33,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: basetypes.ImportTypePackage, IsResolved: true,
 	}
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", ResolutionState: basetypes.ResolutionMissing})
-	store.AddEdgeContext(context.Background(), &basetypes.Edge{
-		From: "caller", To: module.ToNodeID(), Kind: basetypes.EdgeImports,
-		ResolutionState: basetypes.ResolutionMissing, SourceFile: "src/main.cs",
-	})
+	persistResolverTestImport(t, store, resolverTestImport{filePath: "src/main.cs", language: basetypes.LanguageCSharp, importPath: "common", localName: "common", bindingKind: basetypes.ImportBindingKindNamespace, moduleClass: basetypes.ModuleLocalProject})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
@@ -50,10 +44,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "cmd/main.go"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service", Kind: basetypes.KindFile, FilePath: "internal/service/service.go"})
-	store.AddEdgeContext(context.Background(), &basetypes.Edge{
-		From: "caller", To: "service", Kind: basetypes.EdgeImports,
-		ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, SourceFile: "cmd/main.go",
-	})
+	persistResolverTestImport(t, store, resolverTestImport{filePath: "cmd/main.go", language: basetypes.LanguageGo, importPath: "internal/service", localName: "service", bindingKind: basetypes.ImportBindingKindPackage, moduleClass: basetypes.ModuleLocalProject})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
 	assert.True(t, reachable)
@@ -100,10 +91,10 @@ func slicesEqual(left, right []string) bool {
 func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "main-file", Kind: basetypes.KindFile, FilePath: "main.ts"})
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts", UnitID: "service-unit"})
 	importEdge := &basetypes.Edge{
 		From: "main-file",
-		Kind: basetypes.EdgeImports, SourceFile: "main.ts", Alias: "runService", To: "service-file",
+		Kind: basetypes.EdgeCalls, SourceFile: "main.ts", Alias: "runService", To: "service-file",
 		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal,
 		Meta: map[string]any{
 			basetypes.MetaImportedName: "execute",
@@ -114,7 +105,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	persistResolverTestImport(t, store, resolverTestImport{
 		filePath: "main.ts", language: basetypes.LanguageTypeScript,
 		importPath: "external-sdk", localName: "runService", importedName: "execute",
-		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleDependency,
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleDependency, targetUnitID: "service-unit",
 	})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	got, ok := ctx.importedSymbolForEdge(importEdge, "runService")
@@ -217,11 +208,11 @@ func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID st
 // TestResolverCanonicalizesMixedSeparators verifies that import and type indexes use one logical path key.
 func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: `pkg\service.ts`})
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "widget", Kind: basetypes.KindType, Name: "Widget", FilePath: `pkg\service.ts`})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: `pkg\service.ts`, UnitID: "service-unit"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "widget", Kind: basetypes.KindType, Name: "Widget", FilePath: `pkg\service.ts`, UnitID: "service-unit"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: `src\main.ts`})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
-		From: "caller", To: "service-file", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts",
+		From: "caller", To: "service-file", Kind: basetypes.EdgeCalls, SourceFile: "src/main.ts",
 		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "Widget",
 		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
 	})
@@ -232,7 +223,7 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	persistResolverTestImport(t, store, resolverTestImport{
 		filePath: `src\main.ts`, language: basetypes.LanguageTypeScript,
 		importPath: "pkg", localName: "Widget", importedName: "Widget",
-		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject,
+		bindingKind: basetypes.ImportBindingKindNamed, moduleClass: basetypes.ModuleLocalProject, targetUnitID: "service-unit",
 	})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	if !mustResolveEdge(t, New(store), ctx, call) {

@@ -253,31 +253,29 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 	}
 }
 
-// TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget verifies that import-type extends targets can participate in inheritance resolution.
-func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing.T) {
+// TestResolveMethodCall_ImplicitReceiverMatchesQualifiedExtendsTarget verifies that qualified unresolved type targets can participate in inheritance resolution.
+func TestResolveMethodCall_ImplicitReceiverMatchesQualifiedExtendsTarget(t *testing.T) {
 	store := newTestStore()
 	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec"}
 	mid := &basetypes.Node{ID: "type_mid", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.java", PkgName: "common"}
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java", PkgName: "common"}
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
-	midImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnChild", IsResolved: true}.ToNodeID()
-	parentImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnParent", IsResolved: true}.ToNodeID()
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{child, mid, parent, caller, target},
 		[]*basetypes.Edge{
-			{From: child.ID, To: midImport, Kind: basetypes.EdgeExtends},
-			{From: mid.ID, To: parentImport, Kind: basetypes.EdgeExtends},
+			{From: child.ID, To: mid.ID, Kind: basetypes.EdgeExtends},
+			{From: mid.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
 			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
 		},
 	)
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
-		t.Fatalf("expected import extends implicit receiver resolution, got %d", count)
+		t.Fatalf("expected qualified extends implicit receiver resolution, got %d", count)
 	}
 	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
-		t.Fatal("import extends target should resolve inherited method")
+		t.Fatal("qualified extends target should resolve inherited method")
 	}
 }
 

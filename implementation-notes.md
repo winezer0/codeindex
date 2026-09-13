@@ -2886,3 +2886,16 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Static checks now cover obsolete system-symbol APIs and direct catalog access from callfilter across both parser and codeindex.
 - Runtime detection follows bounded project-local `tsconfig extends` chains, including relative and node_modules config paths, with child `lib`/`types` arrays overriding inherited evidence.
 - Runtime detection also supports ordered `extends` arrays, nearest in-project `node_modules`, package `tsconfig` entries, and `jsconfig.json`; evidence remains bounded to the indexed project root.
+
+## 2026-09-13 Import relation persistence removal
+
+- `ImportBinding` remains the sole authoritative import fact and resolution input.
+- `EdgeDependsOnModule` remains persisted because it is an aggregate module dependency, not a source import occurrence.
+- Query-only import/re-export relations are projected by `graphquery/importbinding.ProjectRelations`; they are never accepted by graph persistence APIs.
+- Ordinary imports collapse to one relation per complete scope, file, import site, and import path. Re-export bindings retain imported/exported symbol cardinality.
+- Existing development databases must be rebuilt; no compatibility migration is provided.
+- File summaries gather bindings for every matching complete code scope before projection, preventing same-path files in different repositories from sharing the first file node's scope.
+- Go audit relation extraction constrains import bindings by the requested file or by the requested symbol's complete file scope, and exposes re-exports as a distinct domain relation kind.
+- Import quality baselines count raw bindings and query-projected relations separately; exact duplicate re-export bindings collapse in the query view.
+- `parser/basetypes/importrelation` is the storage-neutral projection authority shared by Codeindex and audit consumers. Ordinary imports are site-level relations without one arbitrary binding name; re-exports retain symbol identity.
+- Conflicting projected targets become an ambiguous relation with a sorted candidate union. Path-only file queries reject multiple matching code scopes, and audit import relation sources use persisted File node IDs.

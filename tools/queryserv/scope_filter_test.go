@@ -45,6 +45,33 @@ func TestStatusUsesScopeIDKeysWhenRepoPrefixesCollide(t *testing.T) {
 	require.Equal(t, scopeA.ScopeID, status.RepoStats[scopeA.ScopeID].ScopeID)
 	require.Equal(t, scopeB.ScopeID, status.RepoStats[scopeB.ScopeID].ScopeID)
 }
+
+func TestFileSummaryRequiresScopeForAmbiguousPath(t *testing.T) {
+	service, scopeA, scopeB := newScopedQueryService(t)
+	ctx := context.Background()
+	_, err := service.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: "main.go"})
+	require.ErrorIs(t, err, toolscontract.ErrAmbiguousScope)
+	scoped, err := service.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: "main.go", ScopeID: scopeA.ScopeID})
+	require.NoError(t, err)
+	require.Len(t, scoped.Imports, 1)
+	require.Equal(t, "example/a", scoped.Imports[0].ImportPath)
+	other, err := service.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: "main.go", ScopeID: scopeB.ScopeID})
+	require.NoError(t, err)
+	require.Len(t, other.Imports, 1)
+	require.Equal(t, "example/b", other.Imports[0].ImportPath)
+}
+
+func TestFileSummaryCountsImportRelationsAgainstScanBudget(t *testing.T) {
+	service, scopeA, _ := newScopedQueryService(t)
+	result, err := service.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{
+		FilePath: "main.go", ScopeID: scopeA.ScopeID, Limit: 20, ScanBudget: 1,
+	})
+	require.NoError(t, err)
+	require.True(t, result.Truncated)
+	require.Equal(t, toolscontract.TruncationReasonScanBudget, result.TruncationReason)
+	require.Empty(t, result.Imports)
+	require.Equal(t, 1, result.ScannedEdges)
+}
 func TestSQLiteNodeQueryUsesCompleteScope(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(":memory:")
@@ -86,6 +113,12 @@ func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeS
 		{From: aHandle.ID, To: aSink.ID, Kind: basetypes.EdgeCalls},
 		{From: bHandle.ID, To: bSink.ID, Kind: basetypes.EdgeCalls},
 	}))
+	require.NoError(t, g.ReplaceImportBindingsInScopeContext(ctx, scopeA, "main.go", []graph_store.ImportBinding{{
+		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "a-import", ImportPath: "example/a", LocalName: "a", BindingKind: basetypes.ImportBindingKindPackage,
+	}}))
+	require.NoError(t, g.ReplaceImportBindingsInScopeContext(ctx, scopeB, "main.go", []graph_store.ImportBinding{{
+		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "b-import", ImportPath: "example/b", LocalName: "b", BindingKind: basetypes.ImportBindingKindPackage,
+	}}))
 	service, err := NewService(g)
 	require.NoError(t, err)
 	return service, scopeA, scopeB

@@ -27,54 +27,34 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	}
 	ctx.attachPersistedImportTarget(edge)
 }
-func exactReExportTargetFile(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
-	if ctx == nil || edge == nil {
+func exactReExportBindingTargetFile(ctx *ResolverContext, binding graph_store.ImportBinding) *basetypes.Node {
+	if ctx == nil {
 		return nil
 	}
-	target := basetypes.ToNodeFromID(edge.To)
-	importPath := strings.TrimSpace(target.PkgName)
-	if edge.Meta != nil {
-		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && strings.TrimSpace(value) != "" {
-			importPath = strings.TrimSpace(value)
-		}
+	if owner := ctx.fileOwnerForUnit(binding.TargetUnitID); owner != nil {
+		return owner
 	}
-	if importPath == "" {
+	importPath := strings.TrimSpace(binding.ImportPath)
+	if importPath == "" || !strings.HasPrefix(importPath, ".") {
 		return nil
 	}
-	if !strings.HasPrefix(importPath, ".") {
-		return nil
-	}
-	base := canonicalGraphPath(importPath)
-	if strings.HasPrefix(base, ".") {
-		base = canonicalGraphPath(path.Join(path.Dir(canonicalGraphPath(edge.SourceFile)), base))
-	}
+	base := canonicalGraphPath(path.Join(path.Dir(canonicalGraphPath(binding.FilePath)), importPath))
 	paths := []string{base}
 	for _, extension := range []string{".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"} {
 		paths = append(paths, base+extension, path.Join(base, "index"+extension))
 	}
-	seen := make(map[string]struct{})
 	var matched *basetypes.Node
 	for _, candidatePath := range paths {
 		candidate := ctx.fileByPath[canonicalGraphPath(candidatePath)]
 		if candidate == nil {
 			continue
 		}
-		if _, ok := seen[candidate.ID]; ok {
-			continue
-		}
-		seen[candidate.ID] = struct{}{}
 		if matched != nil && matched.ID != candidate.ID {
 			return nil
 		}
 		matched = candidate
 	}
-	if matched != nil {
-		return matched
-	}
-	if files := ctx.dirIndex[base]; len(files) == 1 {
-		return files[0]
-	}
-	return nil
+	return matched
 }
 
 // applyImportBinding replaces a local import identifier with its persisted module path.

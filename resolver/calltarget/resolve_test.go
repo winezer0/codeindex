@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -225,32 +224,48 @@ func newTestStore() *graph_memory.Graph {
 }
 
 type resolverTestImport struct {
-	filePath     string
-	language     string
-	importPath   string
-	localName    string
-	importedName string
-	bindingKind  string
-	moduleClass  basetypes.ModuleClass
-	targetUnitID string
+	filePath         string
+	language         string
+	importPath       string
+	localName        string
+	importedName     string
+	exportedName     string
+	bindingKind      string
+	moduleClass      basetypes.ModuleClass
+	targetUnitID     string
+	candidateUnitIDs []string
 }
 
 func persistResolverTestImport(t *testing.T, store *graph_memory.Graph, input resolverTestImport) {
+	persistResolverTestImports(t, store, input)
+}
+
+func persistResolverTestImports(t *testing.T, store *graph_memory.Graph, inputs ...resolverTestImport) {
 	t.Helper()
+	require.NotEmpty(t, inputs)
+	input := inputs[0]
 	codeScope := testResolverImportScope(t, "workspace", "repo", ".")
 	fileNode := canonicalScopedNode(&basetypes.Node{Kind: basetypes.KindFile, Name: input.filePath, FilePath: input.filePath, Language: input.language, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	require.NoError(t, store.AddNodeContext(context.Background(), fileNode))
-	binding := graph_store.ImportBinding{
-		WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
-		FilePath: input.filePath, Language: input.language, ImportPath: input.importPath,
-		LocalName: input.localName, ImportedName: input.importedName, BindingKind: input.bindingKind,
-		ModuleClass: input.moduleClass, TargetUnitID: input.targetUnitID,
-		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
+	bindings := make([]graph_store.ImportBinding, 0, len(inputs))
+	for index, current := range inputs {
+		require.Equal(t, input.filePath, current.filePath)
+		binding := graph_store.ImportBinding{
+			WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
+			FilePath: current.filePath, Language: current.language,
+			ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, current.filePath, index+1, 1), ImportPath: current.importPath,
+			LocalName: current.localName, ImportedName: current.importedName, ExportedName: current.exportedName, BindingKind: current.bindingKind,
+			ModuleClass: current.moduleClass, TargetUnitID: current.targetUnitID, CandidateUnitIDs: current.candidateUnitIDs,
+			ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, BindingOrdinal: index,
+		}
+		if current.targetUnitID != "" {
+			binding.ResolutionState = basetypes.ResolutionResolved
+		} else if len(current.candidateUnitIDs) > 1 {
+			binding.ResolutionState = basetypes.ResolutionAmbiguous
+		}
+		bindings = append(bindings, binding)
 	}
-	if input.targetUnitID != "" {
-		binding.ResolutionState = basetypes.ResolutionResolved
-	}
-	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, input.filePath, []graph_store.ImportBinding{binding}))
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, input.filePath, bindings))
 }
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
@@ -412,31 +427,6 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 		t.Fatalf("resolver reason = %v", resolved.Meta[basetypes.MetaResolverReason])
 	}
 }
-func TestResolveByName_ImportReachable(t *testing.T) {
-	store := newTestStore()
-	store.AddBatchContext(context.Background(),
-		[]*basetypes.Node{
-			makeNode("fn_caller", basetypes.KindFunction, "Handler", "pkg_a/handler.go", "pkg_a"),
-			makeNode("fn_b", basetypes.KindFunction, "Helper", "pkg_b/helper.go", "pkg_b"),
-			makeNode("fn_c", basetypes.KindFunction, "Helper", "pkg_c/helper.go", "pkg_c"),
-			makeNode("file_b", basetypes.KindFile, "pkg_b", "pkg_b/helper.go", "pkg_b"),
-		},
-		[]*basetypes.Edge{
-			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Helper", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
-			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "pkg_b", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
-		},
-	)
-	importlink.ResolveFileImports(context.Background(), store)
-	r := New(store)
-	mustResolveAll(t, r)
-	resolved := findCallEdge(store, "fn_caller")
-	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
-		t.Fatal("reachable-path match must remain unresolved")
-	}
-	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
-		t.Fatal("reachable candidate evidence missing")
-	}
-}
 func TestResolveAll_BatchReindex(t *testing.T) {
 	store := newTestStore()
 	store.AddBatchContext(context.Background(),
@@ -455,22 +445,6 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 	}
 	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
 		t.Fatal("unresolved candidate evidence not persisted")
-	}
-}
-func TestResolveImport_DirectoryMatch(t *testing.T) {
-	store := newTestStore()
-	store.AddBatchContext(context.Background(),
-		[]*basetypes.Node{
-			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
-			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
-		},
-		[]*basetypes.Edge{
-			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", IsResolved: false}.ToNodeID(), basetypes.EdgeImports),
-		},
-	)
-	importlink.ResolveFileImports(context.Background(), store)
-	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
-		t.Fatal("import should resolve to directory-matched file node")
 	}
 }
 func TestLayeredConfidence(t *testing.T) {
@@ -572,47 +546,6 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 	}
 	if resolved.Origin != basetypes.OriginTextMatched {
 		t.Errorf("global fallback should retain text-matched origin, got %q", resolved.Origin)
-	}
-}
-func TestResolveImport_CanonicalImportToNode(t *testing.T) {
-	store := newTestStore()
-	store.AddBatchContext(context.Background(),
-		[]*basetypes.Node{
-			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
-			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
-		},
-		[]*basetypes.Edge{
-			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", PkgName: "vendor/github.com/gin-gonic/gin"}.ToNodeID(), Kind: basetypes.EdgeImports},
-		},
-	)
-	importlink.ResolveFileImports(context.Background(), store)
-	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
-	if resolved == nil {
-		t.Fatal("canonical import target should resolve to directory-matched file node")
-	}
-}
-func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
-	store := newTestStore()
-	store.AddBatchContext(context.Background(),
-		[]*basetypes.Node{
-			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
-			makeNode("file_target", basetypes.KindFile, "user", "svc/user/user.go", "svc"),
-		},
-		[]*basetypes.Edge{
-			{
-				From: "fn_caller",
-				To: basetypes.ToNode{
-					NodeKind:   basetypes.KindImport,
-					PkgName:    "svc/user",
-					IsResolved: true,
-				}.ToNodeID(),
-				Kind: basetypes.EdgeImports,
-			},
-		},
-	)
-	importlink.ResolveFileImports(context.Background(), store)
-	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
-		t.Fatal("resolved canonical import ToNode should still resolve to the file node")
 	}
 }
 func TestResolveByName_MethodOnlyTarget(t *testing.T) {

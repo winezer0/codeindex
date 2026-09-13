@@ -5,7 +5,9 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/codeindex/others/dataflow"
+	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -49,22 +51,27 @@ func (s *Service) GetFileSummary(ctx context.Context, req toolscontract.FileSumm
 		return toolscontract.FileSummaryResult{}, err
 	}
 	nodes = filterNodesByScope(nodes, collector.filter)
+	if matchingFileScopeCount(nodes) > 1 {
+		return toolscontract.FileSummaryResult{}, toolscontract.ErrAmbiguousScope
+	}
 	graphEdges, err = filterEdgesByScope(ctx, s.store, graphEdges, collector.filter)
 	if err != nil {
 		return toolscontract.FileSummaryResult{}, err
 	}
-	nodeIDs, fileIDs := collector.collectNodes(nodes)
-	collector.collectEdges(graphEdges, nodeIDs, boolSet(fileIDs))
+	nodeIDs := collector.collectNodes(nodes)
+	collector.collectEdges(graphEdges, nodeIDs)
+	if err := collector.collectImports(s.store, req.FilePath, nodes); err != nil {
+		return toolscontract.FileSummaryResult{}, err
+	}
 	if collector.err != nil {
 		return toolscontract.FileSummaryResult{}, collector.err
 	}
 	collector.finish()
 	return collector.result, nil
 }
-func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) (map[string]bool, []string) {
+func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) map[string]bool {
 	sortNodes(nodes)
 	nodeIDs := make(map[string]bool, len(nodes))
-	fileIDs := make([]string, 0, 1)
 	for _, node := range nodes {
 		if node == nil {
 			continue
@@ -75,7 +82,6 @@ func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) (map[string]boo
 		if node.Kind == basetypes.KindFile && c.result.FileNode == nil {
 			info := nodeInfo(node)
 			c.result.FileNode = &info
-			fileIDs = append(fileIDs, node.ID)
 			continue
 		}
 		if len(c.result.Symbols) < c.budget.limit {
@@ -84,30 +90,86 @@ func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) (map[string]boo
 			c.stats.truncate(truncationLimit)
 		}
 	}
-	return nodeIDs, fileIDs
+	return nodeIDs
 }
-func (c *summaryCollector) collectEdges(edges []*basetypes.Edge, nodeIDs, fileIDs map[string]bool) {
+func (c *summaryCollector) collectEdges(edges []*basetypes.Edge, nodeIDs map[string]bool) {
 	sorted := append([]*basetypes.Edge(nil), edges...)
 	sort.SliceStable(sorted, func(i, j int) bool { return callEdgeKey(sorted[i]) < callEdgeKey(sorted[j]) })
 	for _, edge := range sorted {
 		if !c.scanEdge() {
 			return
 		}
-		c.classifyEdge(edge, nodeIDs, fileIDs)
+		c.classifyEdge(edge, nodeIDs)
 	}
 }
-func (c *summaryCollector) classifyEdge(edge *basetypes.Edge, nodeIDs, fileIDs map[string]bool) {
+func (c *summaryCollector) classifyEdge(edge *basetypes.Edge, nodeIDs map[string]bool) {
 	if edge == nil {
 		return
 	}
 	switch {
-	case fileIDs[edge.From] && edge.Kind == basetypes.EdgeImports:
-		c.appendEdge(&c.result.Imports, edge)
 	case nodeIDs[edge.From] && edge.Kind == basetypes.EdgeCalls:
 		c.appendEdge(&c.result.Calls, edge)
 	case nodeIDs[edge.From] && dataflow.IsDataflowKind(edge.Kind):
 		c.appendEdge(&c.result.DataFlows, edge)
 	}
+}
+func (c *summaryCollector) collectImports(store graph_store.ContextReader, filePath string, nodes []*basetypes.Node) error {
+	if c.result.FileNode == nil {
+		return nil
+	}
+	reader, ok := store.(interface {
+		ListImportBindingsInScopeContext(context.Context, scope.CodeScope, string) ([]graph_store.ImportBinding, error)
+	})
+	if !ok {
+		return graph_store.ErrContextReaderUnavailable
+	}
+	bindings := make([]graph_store.ImportBinding, 0)
+	seenScopes := make(map[scope.CodeScope]struct{})
+	for _, node := range nodes {
+		if node == nil || node.Kind != basetypes.KindFile {
+			continue
+		}
+		codeScope := scope.CodeScope{WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+			ProjectID: node.ProjectID, ScopeID: node.ScopeID}
+		if _, exists := seenScopes[codeScope]; exists {
+			continue
+		}
+		seenScopes[codeScope] = struct{}{}
+		items, err := importbinding.ListForFileInScope(c.ctx, reader, codeScope, filePath)
+		if err != nil {
+			return err
+		}
+		bindings = append(bindings, items...)
+	}
+	for _, relation := range importbinding.ProjectRelations(bindings) {
+		if !c.scanEdge() {
+			break
+		}
+		if len(c.result.Imports) >= c.budget.limit {
+			c.stats.truncate(truncationLimit)
+			break
+		}
+		c.result.Imports = append(c.result.Imports, toolscontract.ImportRelationInfo{
+			Kind: string(relation.Kind), FilePath: relation.FilePath, ImportSiteID: relation.ImportSiteID,
+			ImportPath: relation.ImportPath, LocalName: relation.LocalName, ImportedName: relation.ImportedName,
+			ExportedName: relation.ExportedName, TargetUnitID: relation.TargetUnitID,
+			CandidateUnitIDs: relation.CandidateUnitIDs, BindingKind: relation.BindingKind,
+			Line: relation.StartLine, ResolutionState: basetypes.ResolutionStateName(relation.ResolutionState),
+		})
+	}
+	return nil
+}
+
+func matchingFileScopeCount(nodes []*basetypes.Node) int {
+	seen := make(map[scope.CodeScope]struct{})
+	for _, node := range nodes {
+		if node == nil || node.Kind != basetypes.KindFile {
+			continue
+		}
+		seen[scope.CodeScope{WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+			ProjectID: node.ProjectID, ScopeID: node.ScopeID}] = struct{}{}
+	}
+	return len(seen)
 }
 func (c *summaryCollector) appendEdge(target *[]toolscontract.EdgeInfo, edge *basetypes.Edge) {
 	if len(*target) >= c.budget.limit {
@@ -128,7 +190,6 @@ func (c *summaryCollector) finish() {
 	if len(c.result.KindCounts) == 0 {
 		c.result.KindCounts = nil
 	}
-	sortEdges(c.result.Imports)
 	sortEdges(c.result.Calls)
 	sortEdges(c.result.DataFlows)
 	c.result.ScannedNodes = c.stats.scannedNodes

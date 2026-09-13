@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS edges (
 CREATE INDEX IF NOT EXISTS edges_by_from ON edges(from_id, kind);
 CREATE INDEX IF NOT EXISTS edges_by_to   ON edges(to_id, kind);
 -- edges_by_kind backs EdgesByKind / EdgesByKinds (resolver whole-graph
--- passes probe single kinds like provides/imports on every file save);
+-- passes probe single persisted kinds like provides on every file save);
 -- without it those are full edges-table scans — edges_by_from/to lead
 -- with an id column and the partial edges_external index only covers
 -- its own predicate.
@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     project_id            TEXT NOT NULL,
     file_path             TEXT NOT NULL,
     language              TEXT NOT NULL,
+    import_site_id        TEXT NOT NULL DEFAULT '',
     raw_import_path       TEXT NOT NULL DEFAULT '',
     import_path           TEXT NOT NULL,
     local_name            TEXT NOT NULL DEFAULT '',

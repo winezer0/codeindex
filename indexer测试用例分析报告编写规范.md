@@ -232,7 +232,7 @@
 |----------------|-----|-----|------|
 | EdgeCalls      | N   | N%  | 函数调用 |
 | EdgeReferences | N   | N%  | 引用   |
-| EdgeImports    | N   | N%  | 导入   |
+| EdgeDependsOnModule | N | N% | 模块级聚合依赖 |
 | ...            | ... | ... | ...  |
 
 ### 5.2 Resolver 阶段
@@ -393,9 +393,9 @@
 │                                                   │
 │  Nodes: KindFile, KindFunction, KindType, ...    │
 │  Edges: EdgeCalls(unresolved::*),               │
-│         EdgeImports(unresolved::import::path),   │
 │         EdgeExtends(unresolved::*),              │
 │         EdgeArgOf, EdgeReturnsTo, ...            │
+│  ImportBindingFact: source import/re-export      │
 └──────────────────────┬──────────────────────────┘
                        │
                        ▼
@@ -403,7 +403,7 @@
 │ Stage 2: Resolver (边解析)                            │
 │                                                        │
 │  Resolver.ResolveAll():                                │
-│    ├─ resolveImport()    — 导入解析                    │
+│    ├─ resolveImportBinding() — 导入绑定解析            │
 │    ├─ resolveExtern()    — 外部符号解析                │
 │    ├─ resolveTypeRef()   — 类型引用解析                │
 │    ├─ resolveMethodCall()— 方法调用解析                │
@@ -458,8 +458,8 @@
 |-----------------------------|------------------|-----------|-----------------------------|----------------------------------|
 | `EdgeCalls`                 | Parser           | 新增        | `unresolved::funcName`      | —                                |
 | `EdgeCalls`                 | Resolver         | 修改        | `unresolved::funcName`      | `<Function/Method node ID>`      |
-| `EdgeImports`               | Parser           | 新增        | `unresolved::import::path`  | —                                |
-| `EdgeImports`               | Resolver         | 修改        | `unresolved::import::path`  | `<File/Module node ID>`          |
+| `ImportBindingFact`         | Parser           | 新增        | 导入路径、名称和语句身份       | —                                |
+| `ImportBinding`             | Resolver         | 更新        | unresolved/ambiguous target | `<Unit ID/Candidate Unit IDs>`   |
 | `EdgeExtends`               | Parser           | 新增        | `unresolved::TypeName`      | —                                |
 | `EdgeExtends`               | Resolver         | 修改        | `unresolved::TypeName`      | `<Type/Interface node ID>`       |
 | `EdgeImplements`            | Parser           | 新增        | `unresolved::InterfaceName` | —                                |

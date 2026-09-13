@@ -43,28 +43,25 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		return nil, err
 	}
 	reader, ok := idx.graph.(graph_store.ScopedImportBindingSnapshotReader)
-	bindings := make([]graph_store.ImportBinding, 0)
-	if ok {
-		scopes, err := incrementalScopes(ctx, idx)
-		if err != nil {
-			return nil, err
-		}
-		for _, codeScope := range scopes {
-			rows, err := reader.ListAllImportBindingsInScopeContext(ctx, codeScope)
-			if err != nil {
-				return nil, err
-			}
-			bindings = append(bindings, rows...)
-		}
+	if !ok {
+		return nil, graph_store.ErrContextReaderUnavailable
 	}
-	// ImportBindingFacts intentionally omit side-effect and re-export edges.
-	// Read those edges as a second dependency source so changing a re-exported
-	// module invalidates the barrel and all of its transitive dependents too.
-	edges, err := incrementalImportEdges(ctx, idx.graph)
+	bindings := make([]graph_store.ImportBinding, 0)
+	scopes, err := incrementalScopes(ctx, idx)
 	if err != nil {
 		return nil, err
 	}
-	bindings = append(bindings, edges...)
+	for _, codeScope := range scopes {
+		rows, readErr := reader.ListAllImportBindingsInScopeContext(ctx, codeScope)
+		if readErr != nil {
+			return nil, readErr
+		}
+		bindings = append(bindings, rows...)
+	}
+	unitFiles, err := incrementalUnitFiles(ctx, idx.graph)
+	if err != nil {
+		return nil, err
+	}
 	all := make(map[string]struct{}, len(paths))
 	queue := append([]string(nil), paths...)
 	for _, file := range paths {
@@ -94,7 +91,7 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 			if _, exists := all[binding.FilePath]; exists || binding.FilePath == "" {
 				continue
 			}
-			if !idx.bindingTargetsFile(absRoot, binding, target) {
+			if !idx.bindingTargetsFile(absRoot, binding, target, unitFiles) {
 				continue
 			}
 			dependent, err := scope.NormalizeRepositoryPath(binding.FilePath)
@@ -177,37 +174,6 @@ func incrementalCandidateDependents(ctx context.Context, reader graph_store.Cont
 	}
 	for target := range result {
 		sort.Strings(result[target])
-	}
-	return result, nil
-}
-func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReader) ([]graph_store.ImportBinding, error) {
-	if ctx == nil {
-		return nil, graph_store.ErrNilContext
-	}
-	result := make([]graph_store.ImportBinding, 0)
-	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeImports, basetypes.EdgeReExports} {
-		edges, err := graph_store.ReadEdgesByKindStrict(ctx, reader, kind)
-		if err != nil {
-			return nil, err
-		}
-		for edge := range edges {
-			if edge == nil || edge.SourceFile == "" {
-				continue
-			}
-			to := basetypes.ToNodeFromID(edge.To)
-			importPath := to.PkgName
-			if edge.Meta != nil {
-				if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
-					importPath = value
-				}
-			}
-			if importPath == "" {
-				continue
-			}
-			result = append(result, graph_store.ImportBinding{
-				FilePath: edge.SourceFile, Language: to.Language, ImportPath: importPath,
-			})
-		}
 	}
 	return result, nil
 }
@@ -299,7 +265,39 @@ func incrementalScopes(ctx context.Context, idx *Indexer) ([]scope.CodeScope, er
 	}
 	return values, nil
 }
-func (idx *Indexer) bindingTargetsFile(absRoot string, binding graph_store.ImportBinding, target string) bool {
+func incrementalUnitFiles(ctx context.Context, reader graph_store.ContextReader) (map[string]map[string]struct{}, error) {
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, reader, basetypes.KindFile)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]map[string]struct{})
+	for node := range nodes {
+		if node == nil || node.UnitID == "" || node.FilePath == "" {
+			continue
+		}
+		paths := result[node.UnitID]
+		if paths == nil {
+			paths = make(map[string]struct{})
+			result[node.UnitID] = paths
+		}
+		paths[node.FilePath] = struct{}{}
+	}
+	return result, nil
+}
+
+func (idx *Indexer) bindingTargetsFile(absRoot string, binding graph_store.ImportBinding, target string, unitFiles map[string]map[string]struct{}) bool {
+	unitIDs := append([]string(nil), binding.CandidateUnitIDs...)
+	if binding.TargetUnitID != "" {
+		unitIDs = append(unitIDs, binding.TargetUnitID)
+	}
+	if len(unitIDs) > 0 {
+		for _, unitID := range unitIDs {
+			if _, ok := unitFiles[unitID][target]; ok {
+				return true
+			}
+		}
+		return false
+	}
 	importPath := strings.TrimSpace(binding.ImportPath)
 	if importPath == "" {
 		return false

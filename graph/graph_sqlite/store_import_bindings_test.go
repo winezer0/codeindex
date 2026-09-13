@@ -14,7 +14,7 @@ import (
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
-	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", CandidateUnitIDs: []string{"scope\x00project\x00go\x00package\x00lib"}, StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ResolutionState: basetypes.ResolutionResolved}
+	parser := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, "main.go", 3, 7), RawImportPath: `"github.com/acme/lib"`, ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", ExportedName: "PublicLib", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "github.com/acme", LogicalPath: "github.com/acme/lib", DisplayName: "lib"}, TargetUnitID: "scope\x00project\x00go\x00package\x00lib", CandidateUnitIDs: []string{"scope\x00project\x00go\x00package\x00lib"}, StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ResolutionState: basetypes.ResolutionResolved}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parser}))
 	semantic := parser
 	semantic.WorkspaceID = codeScope.WorkspaceID
@@ -28,6 +28,7 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	require.True(t, found)
 	assert.Equal(t, basetypes.ImportBindingSourceGoPackages, got.ResolutionSource)
 	assert.Equal(t, parser.RawImportPath, got.RawImportPath)
+	assert.Equal(t, parser.ImportSiteID, got.ImportSiteID)
 	assert.Equal(t, parser.ExportedName, got.ExportedName)
 	assert.Equal(t, parser.UnitHint, got.UnitHint)
 	assert.Equal(t, parser.TargetUnitID, got.TargetUnitID)
@@ -181,6 +182,7 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	configured.LocalName = "configured"
 	configured.StartCol = 2
 	configured.ResolutionSource = basetypes.ImportBindingSourceUserConfig
+	configured.ImportSiteID = basetypes.BuildImportSiteID(configured.ResolutionSource, configured.FilePath, configured.StartLine, configured.StartCol)
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{derived}))
 	require.NoError(t, s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{configured}))
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo"})

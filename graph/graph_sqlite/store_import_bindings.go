@@ -17,7 +17,7 @@ var (
 	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
 
-const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, raw_import_path, import_path, local_name, imported_name, exported_name, declared_package_name, unit_hint_kind, unit_hint_module_id, unit_hint_logical_path, unit_hint_display_name, target_unit_id, candidate_unit_ids, start_line, start_col, binding_ordinal, binding_kind, resolution_source, origin, module_class, resolution_state`
+const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_site_id, raw_import_path, import_path, local_name, imported_name, exported_name, declared_package_name, unit_hint_kind, unit_hint_module_id, unit_hint_logical_path, unit_hint_display_name, target_unit_id, candidate_unit_ids, start_line, start_col, binding_ordinal, binding_kind, resolution_source, origin, module_class, resolution_state`
 
 func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
@@ -127,9 +127,9 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 	return nil
 }
 func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
-		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, raw_import_path=excluded.raw_import_path, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, exported_name=excluded.exported_name, declared_package_name=excluded.declared_package_name, unit_hint_kind=excluded.unit_hint_kind, unit_hint_module_id=excluded.unit_hint_module_id, unit_hint_logical_path=excluded.unit_hint_logical_path, unit_hint_display_name=excluded.unit_hint_display_name, target_unit_id=excluded.target_unit_id, candidate_unit_ids=excluded.candidate_unit_ids, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, origin=excluded.origin, module_class=excluded.module_class, resolution_state=excluded.resolution_state WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
+		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_site_id=excluded.import_site_id, raw_import_path=excluded.raw_import_path, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, exported_name=excluded.exported_name, declared_package_name=excluded.declared_package_name, unit_hint_kind=excluded.unit_hint_kind, unit_hint_module_id=excluded.unit_hint_module_id, unit_hint_logical_path=excluded.unit_hint_logical_path, unit_hint_display_name=excluded.unit_hint_display_name, target_unit_id=excluded.target_unit_id, candidate_unit_ids=excluded.candidate_unit_ids, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, origin=excluded.origin, module_class=excluded.module_class, resolution_state=excluded.resolution_state WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
 	for _, b := range bindings {
 		var err error
@@ -149,9 +149,9 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 func insertImportBindingsContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
-		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, raw_import_path=excluded.raw_import_path, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, exported_name=excluded.exported_name, declared_package_name=excluded.declared_package_name, unit_hint_kind=excluded.unit_hint_kind, unit_hint_module_id=excluded.unit_hint_module_id, unit_hint_logical_path=excluded.unit_hint_logical_path, unit_hint_display_name=excluded.unit_hint_display_name, target_unit_id=excluded.target_unit_id, candidate_unit_ids=excluded.candidate_unit_ids, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, origin=excluded.origin, module_class=excluded.module_class, resolution_state=excluded.resolution_state WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
+		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_site_id=excluded.import_site_id, raw_import_path=excluded.raw_import_path, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, exported_name=excluded.exported_name, declared_package_name=excluded.declared_package_name, unit_hint_kind=excluded.unit_hint_kind, unit_hint_module_id=excluded.unit_hint_module_id, unit_hint_logical_path=excluded.unit_hint_logical_path, unit_hint_display_name=excluded.unit_hint_display_name, target_unit_id=excluded.target_unit_id, candidate_unit_ids=excluded.candidate_unit_ids, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, origin=excluded.origin, module_class=excluded.module_class, resolution_state=excluded.resolution_state WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
 	for _, b := range bindings {
 		if err := contextErr(ctx); err != nil {
@@ -254,7 +254,7 @@ func importBindingArgs(b graph_store.ImportBinding) []any {
 	if err != nil {
 		panic(fmt.Sprintf("encode import binding candidates: %v", err))
 	}
-	return []any{b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language,
+	return []any{b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportSiteID,
 		b.RawImportPath, b.ImportPath, b.LocalName, b.ImportedName, b.ExportedName,
 		b.DeclaredPackageName, b.UnitHint.UnitKind, b.UnitHint.ModuleID, b.UnitHint.LogicalPath,
 		b.UnitHint.DisplayName, b.TargetUnitID, string(candidates), b.StartLine, b.StartCol, b.BindingOrdinal,
@@ -268,7 +268,7 @@ type importBindingScanner interface {
 func scanImportBinding(scanner importBindingScanner, b *graph_store.ImportBinding) error {
 	var candidates string
 	if err := scanner.Scan(&b.WorkspaceID, &b.ScopeID, &b.RepoPrefix, &b.ProjectID, &b.FilePath,
-		&b.Language, &b.RawImportPath, &b.ImportPath, &b.LocalName, &b.ImportedName,
+		&b.Language, &b.ImportSiteID, &b.RawImportPath, &b.ImportPath, &b.LocalName, &b.ImportedName,
 		&b.ExportedName, &b.DeclaredPackageName, &b.UnitHint.UnitKind, &b.UnitHint.ModuleID,
 		&b.UnitHint.LogicalPath, &b.UnitHint.DisplayName, &b.TargetUnitID, &candidates, &b.StartLine, &b.StartCol,
 		&b.BindingOrdinal, &b.BindingKind, &b.ResolutionSource, &b.Origin, &b.ModuleClass,

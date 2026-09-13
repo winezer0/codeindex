@@ -74,30 +74,6 @@ func TestAddEdgePromotesViaFromDuplicate(t *testing.T) {
 		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
 	}
 }
-func TestImportAliasIsPersistedAndPartOfIdentity(t *testing.T) {
-	ctx := context.Background()
-	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "alias.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	first := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "alpha"}
-	second := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "beta"}
-	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
-		t.Fatal(err)
-	}
-	got := graph_testutil.OutEdges(t, ctx, store, "file")
-	if len(got) != 2 {
-		t.Fatalf("import alias edges = %d, want 2", len(got))
-	}
-	seen := map[string]bool{}
-	for _, edge := range got {
-		seen[edge.Alias] = true
-	}
-	if !seen["alpha"] || !seen["beta"] {
-		t.Fatalf("persisted aliases = %#v", seen)
-	}
-}
 func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "conflicting-via.sqlite")

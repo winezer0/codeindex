@@ -3,8 +3,10 @@ package passes
 import (
 	"context"
 	"path/filepath"
+	"slices"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -73,46 +75,24 @@ func buildImportClosure(ctx context.Context, g graph_store.ContextReader) (map[s
 	if err != nil {
 		return nil, err
 	}
-	for n := range nodes {
+	fileNodes := slices.Collect(nodes)
+	for _, n := range fileNodes {
 		if n.FilePath != "" {
 			add(n.FilePath, filepath.Dir(n.FilePath))
 		}
 	}
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeImports)
+	reader, ok := g.(importbinding.SnapshotReader)
+	if !ok {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	bindings, err := importbinding.ListAllInObservedScopes(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
-	for e := range edges {
-		if e.To == "" || isImportClosureExternalTarget(e.To) || isUnresolvedTarget(e.To) {
-			continue
-		}
-		callerFile := e.SourceFile
-		n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
-		if err != nil {
-			return nil, err
-		}
-		if n != nil && n.FilePath != "" {
-			callerFile = n.FilePath
-		}
-		target, err := graph_store.ReadNodeStrict(ctx, g, e.To)
-		if err != nil {
-			return nil, err
-		}
-		if target != nil && target.FilePath != "" {
-			add(callerFile, filepath.Dir(target.FilePath))
-		}
+	for _, relation := range importbinding.ResolveFileImports(fileNodes, bindings) {
+		add(relation.SourceFile, filepath.Dir(relation.TargetFile))
 	}
 	return closure, nil
-}
-func isImportClosureExternalTarget(target string) bool {
-	targetNode := basetypes.ToNodeFromID(target)
-	if targetNode.Name == "" && targetNode.PkgName == "" {
-		return false
-	}
-	if !targetNode.IsResolved {
-		return false
-	}
-	return targetNode.Ecosys != ""
 }
 func isBareNameTarget(target string) bool {
 	targetNode := basetypes.ToNodeFromID(target)

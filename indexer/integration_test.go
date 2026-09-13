@@ -10,6 +10,7 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
@@ -74,6 +75,7 @@ var _ = yaml.Node{}
 		}
 	}
 	require.NotNil(t, moduleEdge, "yaml.v3 dependency must link to the scoped module node")
+	require.Equal(t, basetypes.KindFile, basetypes.ToNodeFromID(moduleEdge.From).NodeKind)
 	nodes := graph_testutil.AllNodes(t, context.Background(), g)
 	edges := graph_testutil.AllEdges(t, context.Background(), g)
 	require.NoError(t, graph_store.ValidateFinalGraphSnapshot(nodes, edges))
@@ -136,9 +138,12 @@ func Middleware() {}
 `,
 		})
 	g, _, _ := IndexFixture(t, fixture, DefaultConfig())
-	// Phase 2: verify import edges point to file nodes
-	importEdges := FindEdgesByKind(g, basetypes.EdgeImports)
-	assert.GreaterOrEqual(t, len(importEdges), 1, "should have import edges")
+	bindings, err := importbinding.ListForFile(context.Background(), g, "cmd/main.go")
+	require.NoError(t, err)
+	assert.NotEmpty(t, bindings, "should have import bindings")
+	for _, edge := range graph_testutil.AllEdges(t, context.Background(), g) {
+		assert.NotContains(t, []string{"imports", "re_exports"}, string(edge.Kind), "import relations must not be persisted")
+	}
 }
 
 // TestIndexCtx_ContractMatching verifies the contract pipeline runs without panic.

@@ -14,6 +14,8 @@ var (
 	ErrEmptyQuery = errors.New("empty query")
 	// ErrNodeNotFound indicates that a query target could not be resolved.
 	ErrNodeNotFound = errors.New("node not found")
+	// ErrAmbiguousScope indicates that a path matches more than one code scope.
+	ErrAmbiguousScope = errors.New("ambiguous code scope")
 	// ErrSearchRootRequired indicates that raw text search has no configured repository root.
 	ErrSearchRootRequired = errors.New("search root required")
 	// ErrCapabilityUnavailable indicates that an optional backend capability is not available.
@@ -56,6 +58,8 @@ func ErrorCode(err error) string {
 		return "empty_query"
 	case errors.Is(err, ErrNodeNotFound):
 		return "node_not_found"
+	case errors.Is(err, ErrAmbiguousScope):
+		return "ambiguous_scope"
 	case errors.Is(err, ErrSearchRootRequired):
 		return "search_root_required"
 	case errors.Is(err, ErrInvalidHotspotNodeKind):

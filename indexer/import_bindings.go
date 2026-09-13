@@ -19,7 +19,7 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 	if pc.Workspace.ScopeID == "" {
 		return fmt.Errorf("parser workspace scope_id is required for import bindings")
 	}
-	facts, err := langimports.NormalizeImportBindingFacts(result.ImportBindingFacts)
+	facts, err := langimports.NormalizeImportBindingFacts(relPath, result.ImportBindingFacts)
 	if err != nil {
 		return fmt.Errorf("import binding facts for %s: %w", relPath, err)
 	}
@@ -33,7 +33,7 @@ func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts
 		bindings = append(bindings, graph_store.ImportBinding{
 			WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID,
 			RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID,
-			FilePath: relPath, Language: lang, RawImportPath: fact.RawImportPath,
+			FilePath: relPath, Language: lang, ImportSiteID: fact.ImportSiteID, RawImportPath: fact.RawImportPath,
 			ImportPath: fact.ImportPath,
 			LocalName:  fact.LocalName, ImportedName: fact.ImportedName,
 			ExportedName: fact.ExportedName, DeclaredPackageName: fact.DeclaredPackageName,

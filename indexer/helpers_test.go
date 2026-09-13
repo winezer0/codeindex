@@ -51,14 +51,6 @@ func FindCallEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 	}
 	return nil
 }
-func FindImportEdge(g graph_store.Store, from, to string) *basetypes.Edge {
-	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {
-		if e != nil && e.To == to && e.Kind == basetypes.EdgeImports {
-			return e
-		}
-	}
-	return nil
-}
 func CountUnresolved(g graph_store.Store) int {
 	count := 0
 	for _, e := range graph_testutil.AllEdgesNoT(context.Background(), g) {

@@ -8,9 +8,54 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/qualitybaseline"
+	"github.com/winezer0/codeindex/scope"
 )
+
+type importBaselineReader interface {
+	graph_store.ContextSnapshotReader
+	graph_store.ScopedImportBindingSnapshotReader
+}
+
+func TestReindexFilesContextPreservesImportBaseline(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "src"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "lib.ts"), []byte("export function Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "barrel.ts"), []byte("export { Run } from './lib';\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "main.ts"), []byte("import { Run } from './barrel'; function Main() { Run(); }\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tsconfig.json"), []byte(`{"compilerOptions":{"target":"ES2020"},"include":["src"]}`), 0644))
+	idx, graph := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	fileNodes := graph_testutil.FileNodes(t, t.Context(), graph, "src/main.ts")
+	require.NotEmpty(t, fileNodes)
+	codeScope := scope.CodeScope{
+		WorkspaceID: fileNodes[0].WorkspaceID,
+		RepoPrefix:  fileNodes[0].RepoPrefix,
+		ProjectID:   fileNodes[0].ProjectID,
+		ScopeID:     fileNodes[0].ScopeID,
+	}
+	full := readImportBaseline(t, graph, codeScope)
+
+	_, err = idx.ReindexFilesContext(t.Context(), dir, []string{"src/lib.ts"})
+	require.NoError(t, err)
+	require.Equal(t, full, readImportBaseline(t, graph, codeScope))
+}
+
+func readImportBaseline(t *testing.T, reader importBaselineReader, codeScope scope.CodeScope) qualitybaseline.ImportBaseline {
+	t.Helper()
+	nodes, err := reader.AllNodesContext(t.Context())
+	require.NoError(t, err)
+	edges, err := reader.AllEdgesContext(t.Context())
+	require.NoError(t, err)
+	bindings, err := reader.ListAllImportBindingsInScopeContext(t.Context(), codeScope)
+	require.NoError(t, err)
+	return qualitybaseline.SummarizeImports(nodes, edges, bindings)
+}
 
 func TestInvalidateFilesContextRemovesGraphAndImportState(t *testing.T) {
 	dir := t.TempDir()

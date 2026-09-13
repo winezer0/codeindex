@@ -106,7 +106,7 @@ func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) 
 	scopeID, err := scope.BuildScopeID("ws", "repo", ".")
 	require.NoError(t, err)
 	source := canonicalSQLiteTestNode(&basetypes.Node{
-		Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go",
+		Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go",
 		StartLine: 4, StartCol: 1, ScopeID: scopeID,
 		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	})

@@ -104,13 +104,6 @@ func (r *Resolver) materializeExternalFunctionCandidate(ctx *ResolverContext, ed
 	return persisted, nil
 }
 
-func reexportMatchesName(edge *basetypes.Edge, exported string) bool {
-	if edge == nil {
-		return false
-	}
-	alias := strings.TrimSpace(edge.Alias)
-	return alias == "*" || alias == exported
-}
 func (r *Resolver) ensureCallFilter() (*callfilter.Filter, error) {
 	if r.callFilter != nil || r.callFilterErr != nil {
 		return r.callFilter, r.callFilterErr

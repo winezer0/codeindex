@@ -46,33 +46,18 @@ func mustCallerWorkspace(t *testing.T, ctx context.Context, g graph_store.Store,
 	return got
 }
 
-// TestCrossRepoImport_DirectoryMatch verifies cross-repository import path-to-directory matching.
-func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
+// TestCrossRepoResolverIgnoresImportProjection verifies import linking is not owned here.
+func TestCrossRepoResolverIgnoresImportProjection(t *testing.T) {
 	g := graph_memory.New()
 	// Repo A: file node
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_a/vendor/lib/api.go", Kind: basetypes.KindFile, Name: "api.go", FilePath: "vendor/lib/api.go", PkgName: "repo_a"})
 	cr := mustNewCrossRepoResolver(t, g)
 	require.NotNil(t, cr)
 	// Unresolved import target should match files under the vendor/lib directory
-	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "repo_b/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindFile, Name: "vendor/lib", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "repo_b/main.go"}
 	g.AddEdgeContext(context.Background(), edge)
-	mustResolveAll(t, cr)
-	// Verify the edge is rewritten to repo_a's file node
-	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
-	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
-}
-
-// TestCrossRepoImport_MixedSeparators verifies that cross-repository directory indexes use slash-normalized paths.
-func TestCrossRepoImport_MixedSeparators(t *testing.T) {
-	g := graph_memory.New()
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_a/vendor/lib/api.go", Kind: basetypes.KindFile, Name: "api.go", FilePath: `vendor\lib\api.go`, PkgName: "repo_a"})
-	edge := &basetypes.Edge{
-		From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", IsResolved: false}.ToNodeID(),
-		Kind: basetypes.EdgeImports, SourceFile: `repo_b\main.go`,
-	}
-	g.AddEdgeContext(context.Background(), edge)
-	mustResolveAll(t, mustNewCrossRepoResolver(t, g))
-	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
+	assert.Zero(t, mustResolveAll(t, cr))
+	assert.True(t, strings.Contains(edge.To, basetypes.UnresolvedNodePrefix))
 }
 
 // TestCrossRepoCall_SameWorkspace verifies cross-repository call resolution within the same workspace.
@@ -169,13 +154,4 @@ func TestCrossRepoCall_RepoPrefixedCanonicalUnresolvedTarget(t *testing.T) {
 	mustResolveAll(t, cr)
 	assert.True(t, strings.Contains(edge.To, basetypes.UnresolvedNodePrefix))
 	assert.NotNil(t, edge.Meta[basetypes.MetaCandidateEvidence])
-}
-func TestCrossRepoImport_CanonicalImportTarget(t *testing.T) {
-	g := graph_memory.New()
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_a/vendor/lib/api.go", Kind: basetypes.KindFile, Name: "api.go", FilePath: "vendor/lib/api.go", PkgName: "repo_a"})
-	cr := mustNewCrossRepoResolver(t, g)
-	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", PkgName: "vendor/lib"}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "repo_b/main.go"}
-	g.AddEdgeContext(context.Background(), edge)
-	mustResolveAll(t, cr)
-	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
 }

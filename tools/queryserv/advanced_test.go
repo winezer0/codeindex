@@ -256,7 +256,7 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 }
 func TestEdgeDescriptionCoversAllCoreKinds(t *testing.T) {
 	coreKinds := []basetypes.EdgeKind{
-		basetypes.EdgeCalls, basetypes.EdgeImports, basetypes.EdgeReExports,
+		basetypes.EdgeCalls,
 		basetypes.EdgeReferences, basetypes.EdgeFrameworkEntry, basetypes.EdgeDefines,
 		basetypes.EdgeContains, basetypes.EdgeMemberOf, basetypes.EdgeParamOf,
 		basetypes.EdgeArgOf, basetypes.EdgeReturnsTo, basetypes.EdgeValueFlow,

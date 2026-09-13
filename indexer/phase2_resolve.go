@@ -11,6 +11,7 @@ import (
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
@@ -80,7 +81,66 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
 		return fmt.Errorf("persist import binding target units: %w", err)
 	}
+	if err := idx.projectModuleBindingDependencies(ctx, graph, manifestSpecs); err != nil {
+		return fmt.Errorf("project module binding dependencies: %w", err)
+	}
 	return nil
+}
+
+func (idx *Indexer) projectModuleBindingDependencies(ctx context.Context, writer graph_store.MutationWriter, groups []moduleenrich.ManifestSpecGroup) error {
+	scopes, err := incrementalScopes(ctx, idx)
+	if err != nil {
+		return err
+	}
+	specs := make([]manifest.Spec, 0)
+	for _, group := range groups {
+		specs = append(specs, group.Specs...)
+	}
+	ownModulePath := ""
+	if idx.prectx.PackageIndex != nil {
+		ownModulePath = idx.prectx.PackageIndex.ModulePath()
+	}
+	var desired, current []*basetypes.Edge
+	read := func(snapshot graph_store.ContextReader) error {
+		bindingReader, ok := snapshot.(graph_store.ScopedImportBindingSnapshotReader)
+		if !ok {
+			return graph_store.ErrContextReaderUnavailable
+		}
+		dependencyReader, ok := snapshot.(moduleenrich.BindingDependencyReader)
+		if !ok {
+			return graph_store.ErrContextReaderUnavailable
+		}
+		edgeReader, ok := snapshot.(graph_store.ContextEdgeQueryReader)
+		if !ok {
+			return graph_store.ErrContextReaderUnavailable
+		}
+		bindings := make([]graph_store.ImportBinding, 0)
+		for _, codeScope := range scopes {
+			items, readErr := bindingReader.ListAllImportBindingsInScopeContext(ctx, codeScope)
+			if readErr != nil {
+				return readErr
+			}
+			bindings = append(bindings, items...)
+			edges, readErr := edgeReader.QueryEdgesContext(ctx, graph_store.EdgeQuery{Kinds: []basetypes.EdgeKind{basetypes.EdgeDependsOnModule}, WorkspaceIDs: []string{codeScope.WorkspaceID}, RepoPrefixes: []string{codeScope.RepoPrefix}, ProjectIDs: []string{codeScope.ProjectID}, ScopeIDs: []string{codeScope.ScopeID}})
+			if readErr != nil {
+				return readErr
+			}
+			current = append(current, edges...)
+		}
+		var buildErr error
+		desired, buildErr = moduleenrich.BuildBindingDependencies(moduleenrich.BindingDependencyInput{Context: ctx, Graph: dependencyReader, Bindings: bindings, Specs: specs, OwnModulePath: ownModulePath})
+		return buildErr
+	}
+	if provider, ok := idx.graph.(graph_store.ContextReadSessionProvider); ok {
+		err = provider.WithContextReadSession(ctx, read)
+	} else {
+		err = read(idx.graph)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = moduleenrich.ReconcileBindingDependencies(ctx, writer, current, desired)
+	return err
 }
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
@@ -281,7 +341,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 			return fmt.Errorf("build Go import binding context: %w", contextErr)
 		}
 		hint.ModuleID = parserContext.ImportModuleID(binding.ImportPath)
-		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, RawImportPath: binding.ImportPath, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: "", DeclaredPackageName: importedName, UnitHint: hint, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportSiteID: basetypes.BuildImportSiteID(basetypes.ImportBindingSourceGoPackages, binding.FilePath, binding.StartLine, binding.StartCol), RawImportPath: binding.ImportPath, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: "", DeclaredPackageName: importedName, UnitHint: hint, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Origin: basetypes.OriginASTResolved})
 	}
 	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }

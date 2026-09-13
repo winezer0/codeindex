@@ -70,7 +70,7 @@ func TestScopedWriterPersistsWorkspaceRootAsCanonicalNode(t *testing.T) {
 	members := []workspace.WorkspaceMember{{ManifestPath: "packages/app/package.json", Dir: "packages/app"}}
 	rawRoot, _ := modulelink.BuildWorkspaceArtifacts(manifest, members)
 	require.Equal(t, "pkgws::npm:.", rawRoot.ID)
-	require.NoError(t, modulelink.Materialize(modulelink.MaterializeInput{
+	require.NoError(t, modulelink.MaterializeContext(modulelink.MaterializeInput{
 		Context:   ctx,
 		Graph:     writer,
 		Workspace: manifest,

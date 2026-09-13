@@ -12,6 +12,7 @@ import (
 )
 
 func TestIndexCtx_ForceRouteMapAddsProjectLevelRouteFacts(t *testing.T) {
+	t.Setenv("GOWORK", "off")
 	cfg := DefaultConfig()
 	cfg.RouteMapMode = "force"
 	fixture := NewRepoFixture().SetGoMod("example.com/routemap").AddGoFiles(map[string]string{

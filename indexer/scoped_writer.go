@@ -21,6 +21,8 @@ type scopedWriter struct {
 	coordinator graph_store.ContextResolutionCoordinator
 	sessions    graph_store.ContextReadSessionProvider
 	scopes      graph_store.ScopeRegistry
+	nodeQuery   graph_store.ContextNodeQueryReader
+	bindings    graph_store.ScopedImportBindingSnapshotReader
 }
 
 func (idx *Indexer) scopedGraph() graph_store.ContextGraphWriter {
@@ -38,7 +40,17 @@ func (idx *Indexer) scopedGraph() graph_store.ContextGraphWriter {
 	writer.coordinator, _ = idx.graph.(graph_store.ContextResolutionCoordinator)
 	writer.sessions, _ = idx.graph.(graph_store.ContextReadSessionProvider)
 	writer.scopes, _ = idx.graph.(graph_store.ScopeRegistry)
+	writer.nodeQuery, _ = idx.graph.(graph_store.ContextNodeQueryReader)
+	writer.bindings, _ = idx.graph.(graph_store.ScopedImportBindingSnapshotReader)
 	return writer
+}
+
+// ListAllImportBindingsInScopeContext forwards binding snapshots through the scoped graph boundary.
+func (w *scopedWriter) ListAllImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope) ([]graph_store.ImportBinding, error) {
+	if w == nil || w.bindings == nil {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	return w.bindings.ListAllImportBindingsInScopeContext(ctx, codeScope)
 }
 
 // ScopedGraph exposes the current repository-scoped write boundary to callers
@@ -161,6 +173,14 @@ func (w *scopedWriter) ListScopesContext(ctx context.Context, filter scope.Scope
 	}
 	return w.scopes.ListScopesContext(ctx, filter)
 }
+
+// QueryNodesContext preserves structured node queries through the scoped write boundary.
+func (w *scopedWriter) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
+	if w.nodeQuery == nil {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	return w.nodeQuery.QueryNodesContext(ctx, query)
+}
 func normalizeScopedNode(node *basetypes.Node, repoPrefix, workspaceID string) error {
 	if node == nil {
 		return nil
@@ -208,5 +228,6 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 
 var _ graph_store.ContextGraphWriter = (*scopedWriter)(nil)
 var _ graph_store.ContextResolutionCoordinator = (*scopedWriter)(nil)
+var _ graph_store.ContextNodeQueryReader = (*scopedWriter)(nil)
 var _ graph_store.ContextReadSessionProvider = (*scopedWriter)(nil)
 var _ graph_store.ScopeRegistry = (*scopedWriter)(nil)

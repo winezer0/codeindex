@@ -66,9 +66,6 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
-		if e.Kind == basetypes.EdgeImports {
-			continue
-		}
 		if !isCanonicalUnresolvedTarget(e.To) {
 			continue
 		}
@@ -302,7 +299,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		bindingsByLocal:      make(map[importBindingFileKey]map[string][]graph_store.ImportBinding),
 		nodesByUnitAndName:   make(map[string][]*basetypes.Node),
 		filesByUnit:          make(map[string][]*basetypes.Node),
-		reexportsByFile:      make(map[string][]*basetypes.Edge),
 		persistedImportFiles: make(map[importBindingFileKey]struct{}),
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
@@ -327,9 +323,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		}
 		ctx.outEdgesByNode[edge.From] = append(ctx.outEdgesByNode[edge.From], edge)
 		ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
-		if edge.Kind == basetypes.EdgeReExports {
-			ctx.reexportsByFile[edge.From] = append(ctx.reexportsByFile[edge.From], edge)
-		}
 	}
 	nodes, err := graph_store.ReadAllNodesStrict(runCtx, g)
 	if err != nil {

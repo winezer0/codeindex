@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -196,37 +195,6 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 	parsed := basetypes.ToNodeFromID(edge.To)
 	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindFunction || parsed.Name != "make" {
 		t.Fatalf("expected resolved builtin make, got %+v", parsed)
-	}
-}
-func TestImportlinkResolveGoModuleImports_UsesCanonicalImportPath(t *testing.T) {
-	g := newPassStore()
-	moduleID := basetypes.ToNode{
-		NodeKind:   basetypes.KindModule,
-		Name:       "fmt",
-		PkgName:    "fmt",
-		Language:   basetypes.LanguageGo,
-		IsResolved: false,
-	}.ToNodeID()
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: moduleID, Kind: basetypes.KindModule, Name: "fmt", PkgName: "fmt", Language: basetypes.LanguageGo})
-	importTo := basetypes.ToNode{
-		NodeKind:   basetypes.KindImport,
-		Name:       "fmt",
-		PkgName:    "fmt",
-		ImportType: basetypes.ImportTypePackage,
-		Language:   basetypes.LanguageGo,
-		IsResolved: false,
-	}.ToNodeID()
-	edge := &basetypes.Edge{From: "file", To: importTo, Kind: basetypes.EdgeImports}
-	g.AddEdgeContext(context.Background(), edge)
-	count, err := importlink.ResolveGoModuleImports(context.Background(), g)
-	if err != nil {
-		t.Fatalf("resolve go module imports: %v", err)
-	}
-	if count != 1 {
-		t.Fatalf("expected 1 import rewrite, got %d", count)
-	}
-	if edge.To != moduleID {
-		t.Fatalf("expected import target %s, got %s", moduleID, edge.To)
 	}
 }
 func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
@@ -812,7 +780,6 @@ func TestResolveSpeculativeDispatch_TreatsCanonicalUnresolvedAsUnresolved(t *tes
 func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing.T) {
 	g := newPassStore()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "file", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go"})
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "imp", Kind: basetypes.KindImport, Name: "fmt", FilePath: "main.go"})
 	externalImportTo := basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       "fmt",
@@ -820,7 +787,7 @@ func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
 	}.ToNodeID()
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "imp", To: externalImportTo, Kind: basetypes.EdgeImports, SourceFile: "main.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "file", To: externalImportTo, Kind: basetypes.EdgeDependsOnModule, SourceFile: "main.go"})
 	closure := mustBuildImportClosure(t, g)
 	if dirs, ok := closure["main.go"]; ok && len(dirs) > 1 {
 		t.Fatalf("expected no external import directory expansion, got %d dirs", len(dirs))

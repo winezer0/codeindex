@@ -186,10 +186,6 @@ var reservedKinds = map[string]bool{
 	// been promoted to a standalone edge type. Independent emit will be wired when
 	// query-parameter provenance enhancement is implemented.
 	"EdgeQueries": true,
-	// EdgeReExports: module re-export association edges.
-	// The TypeScript/JavaScript "export * from" scenario has no dedicated edge-type
-	// emit yet; it is currently expressed as a combination of EdgeImports + EdgeDefines.
-	"EdgeReExports": true,
 	// EdgeReadsCol: edges linking a function/method to database columns it reads.
 	// Column-level field provenance feature, paired with EdgeWritesCol. Column-node
 	// emit is not yet ready; deferred in sync.

@@ -136,7 +136,6 @@ func buildGoRelationshipCoverage(
 func buildGoRelationshipQueries(edges []*basetypes.Edge) []goRelationshipQuery {
 	return []goRelationshipQuery{
 		newGoRelationshipQuery("calls", "kind=calls", edges, hasGoKind(basetypes.EdgeCalls)),
-		newGoRelationshipQuery("imports", "kind=imports", edges, hasGoKind(basetypes.EdgeImports)),
 		newGoRelationshipQuery("type_relations", "kind in [implements,typed_as,returns]", edges, isGoTypeRelationEdge),
 		newGoRelationshipQuery("dataflow", "kind in [reads,writes,arg_of,value_flow]", edges, isGoDataflowEdge),
 		newGoRelationshipQuery("external", "source in [std,dep,rpc,miss]", edges, isGoSyntheticExternalEdge),

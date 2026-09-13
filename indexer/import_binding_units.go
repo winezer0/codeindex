@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
@@ -34,11 +35,15 @@ func (idx *Indexer) persistImportBindingTargetUnits(ctx context.Context) error {
 		}
 		changed := make([]graph_store.ImportBinding, 0)
 		for _, binding := range bindings {
+			originalHint := binding.UnitHint
+			if logicalPath := tsaliaslink.ResolveBindingLogicalPath(idx.prectx.TSAliasCache, binding.FilePath, binding.ImportPath, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.RootPath); logicalPath != "" {
+				binding.UnitHint.LogicalPath = logicalPath
+			}
 			target, candidates, state := unitIndex.resolve(binding)
 			if target == "" && binding.TargetUnitID == "" && binding.ModuleClass != basetypes.ModuleLocalProject {
 				continue
 			}
-			if target == binding.TargetUnitID && state == binding.ResolutionState && equalStrings(candidates, binding.CandidateUnitIDs) {
+			if binding.UnitHint == originalHint && target == binding.TargetUnitID && state == binding.ResolutionState && equalStrings(candidates, binding.CandidateUnitIDs) {
 				continue
 			}
 			binding.TargetUnitID = target
@@ -67,10 +72,14 @@ func bindingTargetUnit(binding graph_store.ImportBinding, nodes []*basetypes.Nod
 	return newBindingUnitIndex(nodes).resolve(binding)
 }
 
-type bindingUnitIndex map[string]map[string]struct{}
+type bindingUnitIndex struct {
+	local     map[string]map[string]struct{}
+	scope     map[string]map[string]struct{}
+	workspace map[string]map[string]struct{}
+}
 
 func newBindingUnitIndex(nodes []*basetypes.Node) bindingUnitIndex {
-	index := make(bindingUnitIndex)
+	index := bindingUnitIndex{local: make(map[string]map[string]struct{}), scope: make(map[string]map[string]struct{}), workspace: make(map[string]map[string]struct{})}
 	for _, node := range nodes {
 		if node == nil || node.UnitID == "" {
 			continue
@@ -88,10 +97,20 @@ func newBindingUnitIndex(nodes []*basetypes.Node) bindingUnitIndex {
 func (index bindingUnitIndex) add(node *basetypes.Node, coordinate, symbol string) {
 	moduleID := codeUnitModuleID(node)
 	key := bindingUnitKey(node.ScopeID, node.ProjectID, node.Language, node.UnitKind, moduleID, coordinate, symbol)
-	if index[key] == nil {
-		index[key] = make(map[string]struct{})
+	if index.local[key] == nil {
+		index.local[key] = make(map[string]struct{})
 	}
-	index[key][node.UnitID] = struct{}{}
+	index.local[key][node.UnitID] = struct{}{}
+	scopeKey := bindingScopeUnitKey(node.ScopeID, node.ProjectID, node.Language, node.UnitKind, coordinate, symbol)
+	if index.scope[scopeKey] == nil {
+		index.scope[scopeKey] = make(map[string]struct{})
+	}
+	index.scope[scopeKey][node.UnitID] = struct{}{}
+	workspaceKey := bindingWorkspaceUnitKey(node.WorkspaceID, node.Language, node.UnitKind, path.Join(moduleID, coordinate), symbol)
+	if index.workspace[workspaceKey] == nil {
+		index.workspace[workspaceKey] = make(map[string]struct{})
+	}
+	index.workspace[workspaceKey][node.UnitID] = struct{}{}
 }
 
 func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string, []string, basetypes.ResolutionState) {
@@ -104,10 +123,23 @@ func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string
 		symbol = binding.ImportedName
 	}
 	key := bindingUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, binding.UnitHint.ModuleID, logicalPath, symbol)
-	units := index[key]
+	units := index.local[key]
 	if len(units) == 0 && strings.TrimSpace(binding.UnitHint.ModuleID) != "" {
 		key = bindingUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, "", logicalPath, symbol)
-		units = index[key]
+		units = index.local[key]
+	}
+	if len(units) == 0 {
+		for _, alternative := range bindingLogicalPathAlternatives(binding, logicalPath) {
+			key = bindingScopeUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, alternative, symbol)
+			units = index.scope[key]
+			if len(units) > 0 {
+				break
+			}
+		}
+	}
+	if len(units) == 0 && bindingCanTargetWorkspaceUnit(binding) {
+		key = bindingWorkspaceUnitKey(binding.WorkspaceID, binding.Language, binding.UnitHint.UnitKind, binding.ImportPath, symbol)
+		units = index.workspace[key]
 	}
 	candidates := make([]string, 0, len(units))
 	for unitID := range units {
@@ -121,6 +153,26 @@ func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string
 		return "", candidates, basetypes.ResolutionAmbiguous
 	}
 	return "", nil, basetypes.ResolutionUnresolved
+}
+
+func bindingCanTargetWorkspaceUnit(binding graph_store.ImportBinding) bool {
+	importPath := strings.TrimSpace(binding.ImportPath)
+	return importPath != "" && !strings.HasPrefix(importPath, ".") && !strings.HasPrefix(importPath, "/")
+}
+
+func bindingLogicalPathAlternatives(binding graph_store.ImportBinding, logicalPath string) []string {
+	if !strings.EqualFold(binding.Language, basetypes.LanguageRust) || logicalPath == "" || strings.Contains(logicalPath, "/") {
+		return nil
+	}
+	return []string{path.Join(path.Dir(binding.FilePath), logicalPath), path.Join("src", logicalPath)}
+}
+
+func bindingWorkspaceUnitKey(workspaceID, language, unitKind, coordinate, symbol string) string {
+	return strings.Join([]string{workspaceID, langimports.CodeUnitLanguageFamily(language), unitKind, strings.TrimPrefix(path.Clean(coordinate), "./"), symbol}, "\x00")
+}
+
+func bindingScopeUnitKey(scopeID, projectID, language, unitKind, coordinate, symbol string) string {
+	return bindingUnitKey(scopeID, projectID, language, unitKind, "", coordinate, symbol)
 }
 
 func bindingUnitKey(scopeID, projectID, language, unitKind, moduleID, coordinate, symbol string) string {

@@ -34,6 +34,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		ProjectID:        "project",
 		FilePath:         "main.go",
 		Language:         basetypes.LanguageGo,
+		ImportSiteID:     basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, "main.go", 3, 2),
 		ImportPath:       "example.com/lib",
 		LocalName:        "lib",
 		ImportedName:     "lib",

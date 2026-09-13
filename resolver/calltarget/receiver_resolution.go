@@ -284,7 +284,6 @@ type ResolverContext struct {
 	bindingsByLocal      map[importBindingFileKey]map[string][]graph_store.ImportBinding
 	nodesByUnitAndName   map[string][]*basetypes.Node
 	filesByUnit          map[string][]*basetypes.Node
-	reexportsByFile      map[string][]*basetypes.Edge
 	persistedImportFiles map[importBindingFileKey]struct{}
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
@@ -326,25 +325,51 @@ type reExportIndexAdapter struct {
 	edge *basetypes.Edge
 }
 
-// ReExportEntries adapts persisted re-export edges into traversal entries.
+// ReExportEntries adapts persisted re-export bindings into traversal entries.
 func (adapter reExportIndexAdapter) ReExportEntries(fileID, name string) []callresolution.ReExportEntry {
 	if adapter.ctx == nil || adapter.edge == nil {
 		return nil
 	}
 	entries := make([]callresolution.ReExportEntry, 0)
-	for _, reexport := range adapter.ctx.reexportsByFile[fileID] {
-		if !reexportMatchesName(reexport, name) {
+	for _, reexport := range adapter.ctx.reExportBindingsForFile(fileID) {
+		if reexport.ExportedName != "*" && reexport.ExportedName != name {
 			continue
 		}
-		targetFile := exactReExportTargetFile(adapter.ctx, reexport)
+		targetFile := exactReExportBindingTargetFile(adapter.ctx, reexport)
 		if targetFile == nil {
 			continue
 		}
-		targetName := reexportTargetName(reexport, name)
+		targetName := reexport.ImportedName
+		if targetName == "" || targetName == "*" {
+			targetName = name
+		}
 		candidate := directImportedCandidate(adapter.ctx, adapter.edge, targetFile, targetName)
 		entries = append(entries, callresolution.ReExportEntry{TargetFileID: targetFile.ID, TargetName: targetName, Candidate: candidate.node})
 	}
 	return entries
+}
+
+func (ctx *ResolverContext) reExportBindingsForFile(fileID string) []graph_store.ImportBinding {
+	if ctx == nil {
+		return nil
+	}
+	owner := ctx.nodeByID[fileID]
+	if owner == nil {
+		return nil
+	}
+	path := canonicalGraphPath(owner.FilePath)
+	var result []graph_store.ImportBinding
+	for key, bindings := range ctx.bindingsByFile {
+		if key.filePath != path || (owner.ScopeID != "" && key.scopeID != owner.ScopeID) {
+			continue
+		}
+		for _, binding := range bindings {
+			if binding.BindingKind == basetypes.ImportBindingKindReExport {
+				result = append(result, binding)
+			}
+		}
+	}
+	return result
 }
 func applyReceiverImportBinding(edge *basetypes.Edge, localName, importPath string) {
 	if edge == nil || edge.Meta == nil || localName == "" || importPath == "" {
