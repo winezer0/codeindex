@@ -28,7 +28,7 @@ func TestValidateScopeIntegrityRejectsCandidateIndexMismatch(t *testing.T) {
 	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
 	require.NoError(t, err)
 	binding := graph_store.ImportBinding{ScopeID: codeScope.ScopeID, ProjectID: codeScope.ProjectID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, FilePath: "main.go", Language: basetypes.LanguageGo, ImportPath: "pkg", LocalName: "pkg", BindingKind: basetypes.ImportBindingKindPackage, CandidateUnitIDs: []string{"unit-a", "unit-b"}, ResolutionState: basetypes.ResolutionAmbiguous}
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, []graph_store.ImportBinding{binding}))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, completeTestImportBindings([]graph_store.ImportBinding{binding})))
 	require.NoError(t, s.ValidateScopeIntegrityContext(context.Background()))
 	_, err = s.db.Exec(`DELETE FROM import_binding_unit_candidates WHERE unit_id='unit-b'`)
 	require.NoError(t, err)

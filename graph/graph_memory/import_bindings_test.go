@@ -10,6 +10,18 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func completeTestImportBindings(bindings []graph_store.ImportBinding) []graph_store.ImportBinding {
+	for i := range bindings {
+		if bindings[i].ResolutionSource == "" {
+			bindings[i].ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
+		}
+		if bindings[i].ImportSiteID == "" {
+			bindings[i].ImportSiteID = basetypes.BuildImportSiteID(bindings[i].ResolutionSource, bindings[i].FilePath, bindings[i].StartLine, bindings[i].StartCol)
+		}
+	}
+	return bindings
+}
+
 func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
@@ -72,10 +84,10 @@ func TestImportBindingPageUsesCompleteFilesAndCandidateFilter(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "pkg/a", LocalName: "a2", ImportedName: "a2", StartLine: 2},
 	}
 	second := []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "b.go", ImportPath: "pkg/b", LocalName: "b", ImportedName: "b", CandidateUnitIDs: []string{"unit-b", "unit-c"}, ResolutionState: basetypes.ResolutionAmbiguous, StartLine: 1}}
-	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "a.go", first); err != nil {
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "a.go", completeTestImportBindings(first)); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "b.go", second); err != nil {
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "b.go", completeTestImportBindings(second)); err != nil {
 		t.Fatal(err)
 	}
 	page, err := g.ListImportBindingsPageInScopeContext(context.Background(), codeScope, graph_store.ImportBindingPageQuery{Language: basetypes.LanguageGo, Limit: 1})
@@ -103,11 +115,11 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	first := scope.CodeScope{WorkspaceID: "ws-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
 	second := scope.CodeScope{WorkspaceID: "ws-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
 	row := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", ImportPath: "test/first", LocalName: "first", ImportedName: "first"}
-	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", []graph_store.ImportBinding{row}); err != nil {
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", completeTestImportBindings([]graph_store.ImportBinding{row})); err != nil {
 		t.Fatal(err)
 	}
 	row.LocalName = "second"
-	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.go", []graph_store.ImportBinding{row}); err != nil {
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.go", completeTestImportBindings([]graph_store.ImportBinding{row})); err != nil {
 		t.Fatal(err)
 	}
 	got, err := g.ListImportBindingsInScopeContext(context.Background(), first, "main.go")
@@ -168,7 +180,7 @@ func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, FilePath: "main.ts", ImportPath: "pkg", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 0, BindingOrdinal: 0},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, FilePath: "main.ts", ImportPath: "pkg", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 0, BindingOrdinal: 1},
 	}
-	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", rows); err != nil {
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", completeTestImportBindings(rows)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := g.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.ts")
@@ -189,7 +201,7 @@ func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 		if binding.ScopeID == second.ScopeID {
 			codeScope = second
 		}
-		if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, []graph_store.ImportBinding{binding}); err != nil {
+		if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, completeTestImportBindings([]graph_store.ImportBinding{binding})); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -214,8 +226,9 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "z.go", ImportPath: "test/z", LocalName: "z", ImportedName: "z", StartLine: 1},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "a.go", ImportPath: "test/a", LocalName: "a", ImportedName: "a", StartLine: 1},
 	}
-	for _, row := range rows {
-		if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, row.FilePath, []graph_store.ImportBinding{row}); err != nil {
+	for i := range rows {
+		completed := completeTestImportBindings(rows[i : i+1])
+		if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, rows[i].FilePath, completed); err != nil {
 			t.Fatal(err)
 		}
 	}

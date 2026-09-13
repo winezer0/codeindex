@@ -13,6 +13,14 @@ import (
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
+func completeTestBindings(bindings []graph_store.ImportBinding) []graph_store.ImportBinding {
+	for i := range bindings {
+		bindings[i].ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
+		bindings[i].ImportSiteID = basetypes.BuildImportSiteID(bindings[i].ResolutionSource, bindings[i].FilePath, bindings[i].StartLine, bindings[i].StartCol)
+	}
+	return bindings
+}
+
 // TestListForFile verifies scope inference, path normalization, and stable bindings.
 func TestListForFile(t *testing.T) {
 	ctx := context.Background()
@@ -28,7 +36,9 @@ func TestListForFile(t *testing.T) {
 	second.ImportPath, second.LocalName, second.ImportedName = "bytes", "bytes", "bytes"
 	second.RawImportPath = "bytes"
 	second.UnitHint = langimports.ImportCodeUnitHint(basetypes.LanguageGo, "bytes", "bytes", basetypes.ImportBindingKindNamed)
-	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.go", []graph_store.ImportBinding{binding, second}))
+	stored := completeTestBindings([]graph_store.ImportBinding{binding, second})
+	binding, second = stored[0], stored[1]
+	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.go", stored))
 	result, err := importbinding.ListForFile(ctx, reader, `src\main.go`)
 	require.NoError(t, err)
 	require.Equal(t, []graph_store.ImportBinding{second, binding}, result)
@@ -55,7 +65,9 @@ func TestListForFileInScope(t *testing.T) {
 	second.LocalName, second.ImportedName, second.BindingOrdinal = "localB", "exportedB", 1
 	later := base
 	later.LocalName, later.ImportedName, later.StartLine = "localC", "exportedC", 5
-	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.ts", []graph_store.ImportBinding{later, second, first}))
+	stored := completeTestBindings([]graph_store.ImportBinding{later, second, first})
+	later, second, first = stored[0], stored[1], stored[2]
+	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, codeScope, "src/main.ts", stored))
 
 	result, err := importbinding.ListForFileInScope(ctx, reader, codeScope, `src\main.ts`)
 	require.NoError(t, err)
@@ -73,6 +85,7 @@ func TestImportedUnitQueries(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "pkg", LocalName: "a", ImportedName: "a", TargetUnitID: "unit", CandidateUnitIDs: []string{"unit"}, ResolutionState: basetypes.ResolutionResolved, StartLine: 1},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "main.go", ImportPath: "pkg", LocalName: "b", ImportedName: "b", TargetUnitID: "unit", CandidateUnitIDs: []string{"unit"}, ResolutionState: basetypes.ResolutionResolved, StartLine: 2},
 	}
+	bindings = completeTestBindings(bindings)
 	for index := range bindings {
 		bindings[index].WorkspaceID = codeScope.WorkspaceID
 		bindings[index].RepoPrefix = codeScope.RepoPrefix
@@ -138,6 +151,8 @@ func TestListForFileInScopeDoesNotMixProjects(t *testing.T) {
 	secondScope := scope.CodeScope{WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID}
 	first := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "first", ScopeID: firstID, FilePath: "main.go", RawImportPath: "first/pkg", ImportPath: "first/pkg", LocalName: "pkg", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "first/pkg", "", basetypes.ImportBindingKindPackage)}
 	second := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindPackage, Language: basetypes.LanguageGo, WorkspaceID: "w", RepoPrefix: "r", ProjectID: "second", ScopeID: secondID, FilePath: "main.go", RawImportPath: "second/pkg", ImportPath: "second/pkg", LocalName: "pkg", UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "second/pkg", "", basetypes.ImportBindingKindPackage)}
+	stored := completeTestBindings([]graph_store.ImportBinding{first, second})
+	first, second = stored[0], stored[1]
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, firstScope, "main.go", []graph_store.ImportBinding{first}))
 	require.NoError(t, reader.ReplaceImportBindingsInScopeContext(ctx, secondScope, "main.go", []graph_store.ImportBinding{second}))
 

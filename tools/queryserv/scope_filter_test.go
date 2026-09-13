@@ -114,10 +114,10 @@ func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeS
 		{From: bHandle.ID, To: bSink.ID, Kind: basetypes.EdgeCalls},
 	}))
 	require.NoError(t, g.ReplaceImportBindingsInScopeContext(ctx, scopeA, "main.go", []graph_store.ImportBinding{{
-		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "a-import", ImportPath: "example/a", LocalName: "a", BindingKind: basetypes.ImportBindingKindPackage,
+		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "a-import", ImportPath: "example/a", LocalName: "a", BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	require.NoError(t, g.ReplaceImportBindingsInScopeContext(ctx, scopeB, "main.go", []graph_store.ImportBinding{{
-		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "b-import", ImportPath: "example/b", LocalName: "b", BindingKind: basetypes.ImportBindingKindPackage,
+		FilePath: "main.go", Language: basetypes.LanguageGo, ImportSiteID: "b-import", ImportPath: "example/b", LocalName: "b", BindingKind: basetypes.ImportBindingKindPackage, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	service, err := NewService(g)
 	require.NoError(t, err)

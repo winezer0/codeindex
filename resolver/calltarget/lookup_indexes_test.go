@@ -130,8 +130,8 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 		fileB,
 	}, nil)
 	bindings := []graph_store.ImportBinding{
-		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
-		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared"},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ImportSiteID: "first-import"},
+		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ImportSiteID: "second-import"},
 	}
 	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.ts", bindings[:1]); err != nil {
 		t.Fatal(err)

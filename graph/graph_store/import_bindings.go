@@ -49,14 +49,13 @@ func ValidateImportBinding(binding ImportBinding) error {
 		{"project ID", binding.ProjectID},
 		{"file path", binding.FilePath},
 		{"language", binding.Language},
+		{"resolution source", binding.ResolutionSource},
+		{"import site ID", binding.ImportSiteID},
 	}
 	for _, field := range fields {
 		if strings.TrimSpace(field.value) == "" {
 			return fmt.Errorf("import binding: %s is required", field.name)
 		}
-	}
-	if strings.TrimSpace(binding.ResolutionSource) != "" && strings.TrimSpace(binding.ImportSiteID) == "" {
-		return fmt.Errorf("import binding: import site ID is required for persisted sources")
 	}
 	if binding.BindingKind != basetypes.ImportBindingKindDynamic && strings.TrimSpace(binding.ImportPath) == "" {
 		return fmt.Errorf("import binding: import path is required for %s", binding.BindingKind)

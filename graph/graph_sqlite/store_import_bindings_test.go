@@ -11,6 +11,18 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func completeTestImportBindings(bindings []graph_store.ImportBinding) []graph_store.ImportBinding {
+	for i := range bindings {
+		if bindings[i].ResolutionSource == "" {
+			bindings[i].ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
+		}
+		if bindings[i].ImportSiteID == "" {
+			bindings[i].ImportSiteID = basetypes.BuildImportSiteID(bindings[i].ResolutionSource, bindings[i].FilePath, bindings[i].StartLine, bindings[i].StartCol)
+		}
+	}
+	return bindings
+}
+
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
@@ -82,9 +94,9 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	first := scope.CodeScope{WorkspaceID: "ws-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
 	second := scope.CodeScope{WorkspaceID: "ws-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
 	row := graph_store.ImportBinding{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", ImportPath: "test/first", LocalName: "first", ImportedName: "first"}
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", []graph_store.ImportBinding{row}))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", completeTestImportBindings([]graph_store.ImportBinding{row})))
 	row.LocalName = "second"
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.go", []graph_store.ImportBinding{row}))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.go", completeTestImportBindings([]graph_store.ImportBinding{row})))
 	got, err := s.ListImportBindingsInScopeContext(context.Background(), first, "main.go")
 	require.NoError(t, err)
 	require.Len(t, got, 1)
@@ -99,6 +111,7 @@ func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	first := testImportScope("repo-a", ".")
 	second := testImportScope("repo-b", ".")
 	rows := []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "src/main.go", ImportPath: "test/a", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 1}, {BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "src/main.go", ImportPath: "test/b", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 1}}
+	rows = completeTestImportBindings(rows)
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "src/main.go", rows[:1]))
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), second, "src/main.go", rows[1:]))
 	s.EvictFileContext(context.Background(), "src/main.go")
@@ -120,7 +133,7 @@ func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, FilePath: "main.ts", ImportPath: "pkg", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 0, BindingOrdinal: 0},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageTypeScript, FilePath: "main.ts", ImportPath: "pkg", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 0, BindingOrdinal: 1},
 	}
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", rows))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", completeTestImportBindings(rows)))
 	got, err := s.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.ts")
 	require.NoError(t, err)
 	require.Len(t, got, 2)
@@ -137,6 +150,7 @@ func TestImportBindingsPageFiltersAndPaginatesInStorage(t *testing.T) {
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, FilePath: "b.go", ImportPath: "example/service/sub", LocalName: "b", ImportedName: "b", TargetUnitID: "unit-b", ResolutionState: basetypes.ResolutionResolved, StartLine: 2},
 		{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguagePython, FilePath: "c.py", ImportPath: "example/service", LocalName: "c", ImportedName: "c", CandidateUnitIDs: []string{"unit-c", "unit-d"}, ResolutionState: basetypes.ResolutionAmbiguous, StartLine: 3},
 	}
+	rows = completeTestImportBindings(rows)
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "a.go", rows[:2]))
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "b.go", rows[2:3]))
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "c.py", rows[3:]))
@@ -183,7 +197,7 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	configured.StartCol = 2
 	configured.ResolutionSource = basetypes.ImportBindingSourceUserConfig
 	configured.ImportSiteID = basetypes.BuildImportSiteID(configured.ResolutionSource, configured.FilePath, configured.StartLine, configured.StartCol)
-	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{derived}))
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", completeTestImportBindings([]graph_store.ImportBinding{derived})))
 	require.NoError(t, s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{configured}))
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo"})
 	s.EvictRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})

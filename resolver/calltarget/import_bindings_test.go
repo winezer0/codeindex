@@ -19,7 +19,7 @@ func TestApplyImportBinding(t *testing.T) {
 	}
 	caller := canonicalScopedNode(&basetypes.Node{ID: "caller", FilePath: "main.go", RepoPrefix: "repo", WorkspaceID: "workspace", ProjectID: "project", ScopeID: scopeID})
 	g.AddNodeContext(context.Background(), caller)
-	err = g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID, FilePath: "main.go", LocalName: "anyignore", ImportedName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
+	err = g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.go", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo, RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID, FilePath: "main.go", LocalName: "anyignore", ImportedName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ImportSiteID: "main-import"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestApplyImportBindingQualifiesReceiverType(t *testing.T) {
 	require.NoError(t, g.AddBatchContext(context.Background(), []*basetypes.Node{caller}, nil))
 	require.NoError(t, g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.java", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID,
-		FilePath: "main.java", Language: basetypes.LanguageJava, ImportPath: "alpha/Service", LocalName: "Service", ImportedName: "Service",
+		FilePath: "main.java", Language: basetypes.LanguageJava, ImportPath: "alpha/Service", LocalName: "Service", ImportedName: "Service", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ImportSiteID: "service-import",
 	}}))
 	edge := &basetypes.Edge{From: caller.ID, Meta: map[string]any{basetypes.MetaReceiverType: "Service"}}
 	target := &basetypes.ToNode{PkgName: "Service"}
@@ -68,7 +68,7 @@ func TestApplyImportBindingUsesReceiverAliasWhenTargetPackageIsIncomplete(t *tes
 			require.NoError(t, g.AddBatchContext(context.Background(), []*basetypes.Node{caller}, nil))
 			require.NoError(t, g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.java", []graph_store.ImportBinding{{BindingKind: basetypes.ImportBindingKindNamed,
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID,
-				FilePath: "main.java", Language: basetypes.LanguageJava, ImportPath: "alpha/Service", LocalName: "Service", ImportedName: "Service",
+				FilePath: "main.java", Language: basetypes.LanguageJava, ImportPath: "alpha/Service", LocalName: "Service", ImportedName: "Service", ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, ImportSiteID: "service-import",
 			}}))
 			r := New(g)
 			ctx := mustBuildResolverContext(t, context.Background(), g)

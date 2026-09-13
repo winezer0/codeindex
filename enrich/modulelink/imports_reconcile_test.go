@@ -18,10 +18,10 @@ import (
 func TestProjectBindingDependenciesReconcilesOwnedEdgesAcrossBackends(t *testing.T) {
 	tests := []struct {
 		name string
-		open func(*testing.T) BindingDependencyGraph
+		open func(*testing.T) bindingDependencyGraph
 	}{
-		{name: "memory", open: func(*testing.T) BindingDependencyGraph { return graph_memory.New() }},
-		{name: "sqlite", open: func(t *testing.T) BindingDependencyGraph {
+		{name: "memory", open: func(*testing.T) bindingDependencyGraph { return graph_memory.New() }},
+		{name: "sqlite", open: func(t *testing.T) bindingDependencyGraph {
 			store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "modulelink.sqlite"))
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, store.Close()) })

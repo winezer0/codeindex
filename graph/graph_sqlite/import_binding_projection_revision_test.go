@@ -22,7 +22,9 @@ func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
 	}
 	before, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
-	require.NoError(t, store.ReplaceImportBindingsInScopeContext(ctx, codeScope, "main.go", []graph_store.ImportBinding{binding}))
+	bindings := completeTestImportBindings([]graph_store.ImportBinding{binding})
+	binding = bindings[0]
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(ctx, codeScope, "main.go", bindings))
 	afterReplace, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterReplace, before)

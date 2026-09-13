@@ -251,7 +251,9 @@ func seedTestImportBinding(filePath, localName, importedName, declaredPackageNam
 	return graph_store.ImportBinding{
 		BindingKind: basetypes.ImportBindingKindNamed, Language: basetypes.LanguageGo,
 		RepoPrefix: "repo", ProjectID: "app", FilePath: filePath,
-		RawImportPath: "database/sql", ImportPath: "database/sql", LocalName: localName,
+		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
+		ImportSiteID:     basetypes.BuildImportSiteID(basetypes.ImportBindingSourceParserHeuristic, filePath, 0, 0),
+		RawImportPath:    "database/sql", ImportPath: "database/sql", LocalName: localName,
 		ImportedName: importedName, DeclaredPackageName: declaredPackageName,
 		UnitHint: langimports.ImportCodeUnitHint(basetypes.LanguageGo, "database/sql", importedName, basetypes.ImportBindingKindNamed),
 	}

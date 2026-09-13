@@ -876,3 +876,15 @@ Phase 2 根据 binding 统一生成 `EdgeImports` 和 `EdgeReExports`。Parser �
 | 6 | Import Relation 纳入 FileSummary 扫描预算和截断统计 | 已完成 |
 
 最终门禁状态：完整 workspace 测试（非 short、`-count=1`）、四模块 `go vet ./...`、旧边符号静态扫描、文件与包规模检查、差异检查均已通过。
+
+## 17. 提交后完整性复审修复
+
+| 编号 | 修复 | 状态 |
+|---|---|---|
+| 1 | 所有持久化 ImportBinding 强制提供 `ResolutionSource` 和 `ImportSiteID`，不保留旧数据兼容入口 | 已完成 |
+| 2 | 共享 relation 投影的分组与排序身份加入 `Language`，禁止跨语言聚合 | 已完成 |
+| 3 | Go Audit 未通过 SymbolID 锁定范围时统一拒绝跨 scope 查询 | 已完成 |
+| 4 | 删除生产代码中的 `ProjectBindingDependencies` 全图替换入口，仅保留显式 Build/Reconcile 流程 | 已完成 |
+| 5 | Go Audit 检测相同完整 scope/path 对应多个 File Node ID 的一致性错误 | 已完成 |
+
+门禁状态：Parser、Semantic 在完整 workspace 门禁中通过；Codeindex 全量 2995 项、mgsast 全量 3749 项测试通过；四模块 `go vet ./...`、静态检查和差异检查通过。

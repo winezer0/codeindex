@@ -29,13 +29,6 @@ type BindingDependencyReader interface {
 	graph_store.ContextNodeQueryReader
 }
 
-// BindingDependencyGraph provides reads and writes for direct projection callers.
-type BindingDependencyGraph interface {
-	BindingDependencyReader
-	graph_store.ContextEdgeQueryReader
-	graph_store.MutationWriter
-}
-
 // BuildBindingDependencies computes the desired file-to-module dependency edges.
 func BuildBindingDependencies(input BindingDependencyInput) ([]*basetypes.Edge, error) {
 	if input.Graph == nil || len(input.Bindings) == 0 || len(input.Specs) == 0 {
@@ -76,24 +69,6 @@ func BuildBindingDependencies(input BindingDependencyInput) ([]*basetypes.Edge, 
 		}
 	}
 	return desired, nil
-}
-
-// ProjectBindingDependencies projects and reconciles dependencies for direct graph callers.
-func ProjectBindingDependencies(input BindingDependencyInput) (int, error) {
-	graph, ok := input.Graph.(BindingDependencyGraph)
-	if !ok || graph == nil {
-		return 0, nil
-	}
-	desired, err := BuildBindingDependencies(input)
-	if err != nil {
-		return 0, err
-	}
-	current, err := graph.QueryEdgesContext(input.Context, graph_store.EdgeQuery{Kinds: []basetypes.EdgeKind{basetypes.EdgeDependsOnModule}})
-	if err != nil {
-		return 0, err
-	}
-	result, err := ReconcileBindingDependencies(input.Context, graph, current, desired)
-	return result.Added + result.Updated + result.Removed, err
 }
 
 type scopedBindings struct {
