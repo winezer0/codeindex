@@ -276,7 +276,7 @@ func rejectCandidateCallTargets(edges []*basetypes.Edge, nodes map[string]*baset
 		edge.TargetModuleClass = basetypes.ModuleUnknown
 		edge.ResolutionEvidence = basetypes.EvidenceHeuristic
 		edge.Origin = basetypes.OriginTextMatched
-		annotateCandidateEvidence(edge, []*basetypes.Node{target}, basetypes.CandidateMatchFinalGuard, basetypes.ResolverReasonCandidateTargetRejected, "", "")
+		annotateCandidateEvidence(nil, edge, []*basetypes.Node{target}, basetypes.CandidateMatchName, basetypes.ResolverReasonCandidateTargetRejected, "", "")
 		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
 	}
 	return batch

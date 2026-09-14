@@ -44,7 +44,9 @@ func (r *Resolver) resolveUnresolvedFunctionCandidates(ctx *ResolverContext, edg
 	plan := catalogcandidate.PlanCandidates(catalogcandidate.RankFunctions(edge.ArgCount, stdlib.FindFunctionCandidatesByName(edgeLanguage(edge), functionName)), maxCatalogFunctionCandidates)
 	inputs, err := catalogcandidate.Materialize(plan, func(spec catalogcandidate.RankedFunction) (resolution.Candidate, error) {
 		node, materializeErr := r.materializeExternalFunctionCandidate(ctx, edge, spec.Function)
-		return resolution.Candidate{Node: node, Rank: spec.Rank, MatchType: basetypes.CandidateMatchFunctionNameArity, Reason: basetypes.ResolverReasonAPIFunctionNameArity}, materializeErr
+		return resolution.Candidate{Node: node, Rank: spec.Rank, Supports: []basetypes.CandidateSupport{
+			resolution.Support(basetypes.CandidateMatchFunctionNameArity, basetypes.ResolverReasonAPIFunctionNameArity, basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", ""),
+		}}, materializeErr
 	})
 	if err != nil {
 		return false, err
@@ -55,7 +57,7 @@ func (r *Resolver) resolveUnresolvedFunctionCandidates(ctx *ResolverContext, edg
 	if len(inputs) == 0 {
 		return false, nil
 	}
-	return annotateRankedCandidateEvidence(edge, inputs, basetypes.ResolverReasonAPIFunctionNameArity), nil
+	return annotateRankedCandidateEvidence(ctx, edge, inputs, basetypes.ResolverReasonAPIFunctionNameArity), nil
 }
 
 // applyCatalogCandidateLimit records an over-limit catalog result without materializing nodes.
@@ -285,8 +287,8 @@ func (r *Resolver) ResolveSpeculativeDispatch(ctx context.Context) (int, error) 
 }
 
 // annotateCandidateMeta records candidate set metadata for low-confidence candidate resolution.
-func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
-	annotateCandidateEvidence(e, candidates, basetypes.CandidateMatchNameOrPath, source, "", "")
+func annotateCandidateMeta(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node, source string) {
+	annotateCandidateEvidence(ctx, e, candidates, basetypes.CandidateMatchNameOrPath, source, "", "")
 }
 
 // canonicalGraphPath normalizes logical graph paths independently of the host OS.

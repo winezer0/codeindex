@@ -57,7 +57,10 @@ type metaWire struct {
 	Position   *int `json:"position,omitempty"`
 	Line       *int `json:"line,omitempty"`
 	// Edge scalar keys.
-	CandidateCount *int `json:"candidate_count,omitempty"`
+	CandidateCount      *int                           `json:"candidate_count,omitempty"`
+	CandidateEvidence   []basetypes.CandidateEvidence  `json:"candidate_evidence,omitempty"`
+	CandidateExclusions []basetypes.CandidateExclusion `json:"candidate_exclusions,omitempty"`
+	ResolutionSupports  []basetypes.CandidateSupport   `json:"resolution_supports,omitempty"`
 	// Nested enrichment maps. Decoded as plain maps then
 	// normalised via the key-type table so their integer children come
 	// back as int / int64 rather than float64.
@@ -72,14 +75,14 @@ type metaWire struct {
 var metaWireKnownKeys = []string{
 	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc,
 	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaPosition, basetypes.MetaLine,
-	basetypes.MetaCandidateCount, basetypes.MetaContractMeta,
+	basetypes.MetaCandidateCount, basetypes.MetaCandidateEvidence, basetypes.MetaCandidateExclusions,
+	basetypes.MetaResolutionSupports, basetypes.MetaContractMeta,
 }
 
 // metaStringSliceKeys are keys whose array value must be []string (JSON
 // arrays decode to []any); readers assert .([]string).
 var metaStringSliceKeys = map[string]bool{
-	basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true,
-	basetypes.MetaCandidateIDs:                  true,
+	basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true, basetypes.MetaParamTypes: true,
 	basetypes.MetaCallablePolicyRejectedReasons: true, basetypes.MetaCallablePolicyIndeterminateReasons: true,
 }
 
@@ -119,6 +122,15 @@ func (w *metaWire) toMap() map[string]any {
 	putInt(m, basetypes.MetaPosition, w.Position)
 	putInt(m, basetypes.MetaLine, w.Line)
 	putInt(m, basetypes.MetaCandidateCount, w.CandidateCount)
+	if w.CandidateEvidence != nil {
+		m[basetypes.MetaCandidateEvidence] = w.CandidateEvidence
+	}
+	if w.CandidateExclusions != nil {
+		m[basetypes.MetaCandidateExclusions] = w.CandidateExclusions
+	}
+	if w.ResolutionSupports != nil {
+		m[basetypes.MetaResolutionSupports] = w.ResolutionSupports
+	}
 	putNestedMap(m, basetypes.MetaContractMeta, w.ContractMeta)
 	for k, v := range w.Extra {
 		m[k] = v

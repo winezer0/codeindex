@@ -7,17 +7,17 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCandidateDecisionAppliesStableEvidence verifies deterministic callable candidate persistence.
+// TestCandidateDecisionAppliesStableEvidence verifies deterministic relation candidate persistence.
 func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 	first := callableNode("a")
 	second := callableNode("b")
-	nonCallable := &basetypes.Node{ID: "type", Kind: basetypes.KindType}
+	typeCandidate := &basetypes.Node{ID: "type", Kind: basetypes.KindType}
 	edge := callEdge()
 	decision := CandidateDecision([]Candidate{
-		{Node: second, MatchType: "name", Reason: "fallback"},
-		{Node: first, MatchType: "receiver", Reason: "typed"},
-		{Node: second, MatchType: "duplicate", Reason: "ignored"},
-		{Node: nonCallable, MatchType: "invalid", Reason: "ignored"},
+		{Node: second, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchName, "fallback", basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", "")}},
+		{Node: first, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchReceiverType, "typed", basetypes.OriginASTInferredFallback, basetypes.EvidenceReceiverType, "", "")}},
+		{Node: second, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchNameOrPath, "duplicate", basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", "")}},
+		{Node: typeCandidate, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchName, "type name", basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", "")}},
 	}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "fallback")
 	result := decision.Apply(edge)
 	if !result.Changed || !result.StateChanged || !result.MetadataChanged || !result.NeedsReindex {
@@ -26,7 +26,7 @@ func TestCandidateDecisionAppliesStableEvidence(t *testing.T) {
 	if edge.ResolutionState != basetypes.ResolutionAmbiguous {
 		t.Fatalf("state = %v, want ambiguous", edge.ResolutionState)
 	}
-	assertCandidateIDs(t, edge, []string{"a", "b"})
+	assertCandidateIDs(t, edge, []string{"a", "b", "type"})
 	if edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusActive ||
 		edge.Meta[basetypes.MetaResolverReason] != "fallback" {
 		t.Fatalf("candidate metadata = %#v", edge.Meta)
@@ -44,9 +44,24 @@ func TestCandidateDecisionPersistsRuntimeRankOrder(t *testing.T) {
 		{Node: callableNode("ranked-first"), Rank: 30},
 	}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "ranked")
 	decision.Apply(edge)
-	ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-	if !ok || !reflect.DeepEqual(ids, []string{"ranked-first", "alphabetical-first"}) {
-		t.Fatalf("ranked candidate IDs = %#v", edge.Meta[basetypes.MetaCandidateIDs])
+	if ids := ExistingCandidateIDs(edge); !reflect.DeepEqual(ids, []string{"ranked-first", "alphabetical-first"}) {
+		t.Fatalf("ranked candidate IDs = %#v", ids)
+	}
+}
+
+// TestResolvedDecisionPreservesWinningSupport verifies candidate evidence survives promotion.
+func TestResolvedDecisionPreservesWinningSupport(t *testing.T) {
+	target := callableNode("winner")
+	edge := callEdge()
+	support := Support(basetypes.CandidateMatchReceiverType, "typed", basetypes.OriginASTInferredFallback, basetypes.EvidenceReceiverType, "", "")
+	CandidateDecision([]Candidate{{Node: target, Supports: []basetypes.CandidateSupport{support}}}, basetypes.EvidenceReceiverType, basetypes.OriginASTInferredFallback, "candidate").Apply(edge)
+	ResolvedDecision(target, basetypes.EvidenceReceiverType, basetypes.OriginASTResolved, "resolved").Apply(edge)
+	if _, exists := edge.Meta[basetypes.MetaCandidateEvidence]; exists {
+		t.Fatal("resolved edge retained candidate evidence")
+	}
+	got, err := basetypes.DecodeResolutionSupports(edge.Meta[basetypes.MetaResolutionSupports])
+	if err != nil || !reflect.DeepEqual(got, []basetypes.CandidateSupport{support}) {
+		t.Fatalf("resolution supports = %#v, err = %v", got, err)
 	}
 }
 
@@ -54,10 +69,10 @@ func TestCandidateDecisionPersistsRuntimeRankOrder(t *testing.T) {
 func TestCandidateDecisionMergesStrongerDuplicateEvidence(t *testing.T) {
 	edge := callEdge()
 	node := callableNode("same")
-	CandidateDecision([]Candidate{{Node: node, Rank: 10, MatchType: "name", Reason: "weak"}}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "weak").Apply(edge)
-	CandidateDecision([]Candidate{{Node: node, Rank: 30, MatchType: "typed", Reason: "strong"}}, basetypes.EvidenceReceiverType, basetypes.OriginASTInferred, "strong").Apply(edge)
+	CandidateDecision([]Candidate{{Node: node, Rank: 10, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchName, "weak", basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", "")}}}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, "weak").Apply(edge)
+	CandidateDecision([]Candidate{{Node: node, Rank: 30, Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchReceiverType, "strong", basetypes.OriginASTInferredFallback, basetypes.EvidenceReceiverType, "", "")}}}, basetypes.EvidenceReceiverType, basetypes.OriginASTInferredFallback, "strong").Apply(edge)
 	evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence)
-	if !ok || len(evidence) != 1 || evidence[0].Rank != 30 || evidence[0].MatchType != "typed" || evidence[0].Reason != "strong" {
+	if !ok || len(evidence) != 1 || len(evidence[0].Supports) != 2 {
 		t.Fatalf("merged candidate evidence = %#v", edge.Meta[basetypes.MetaCandidateEvidence])
 	}
 }
@@ -70,8 +85,7 @@ func TestBoundedCandidateDecisionDiscardsOverLimit(t *testing.T) {
 		candidates = append(candidates, Candidate{Node: callableNode(string(rune('a' + index))), Rank: index})
 	}
 	BoundedCandidateDecision(candidates, DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, "bounded").Apply(edge)
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-	if len(ids) != 0 || edge.Meta[basetypes.MetaCandidateCount] != 0 || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit+1 ||
+	if len(ExistingCandidateIDs(edge)) != 0 || edge.Meta[basetypes.MetaCandidateCount] != 0 || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit+1 ||
 		edge.Meta[basetypes.MetaCandidateLimit] != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTruncated] != true ||
 		edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusTruncated ||
 		edge.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCandidateLimitExceeded {
@@ -87,8 +101,7 @@ func TestBoundedCandidateDecisionKeepsAllCandidatesWithinLimit(t *testing.T) {
 		candidates = append(candidates, Candidate{Node: callableNode(string(rune('a' + index))), Rank: index})
 	}
 	BoundedCandidateDecision(candidates, DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, "bounded").Apply(edge)
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-	if len(ids) != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit ||
+	if len(ExistingCandidateIDs(edge)) != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTotal] != DefaultCandidateLimit ||
 		edge.Meta[basetypes.MetaCandidateLimit] != DefaultCandidateLimit || edge.Meta[basetypes.MetaCandidateTruncated] != nil {
 		t.Fatalf("bounded metadata = %#v", edge.Meta)
 	}
@@ -97,9 +110,7 @@ func TestBoundedCandidateDecisionKeepsAllCandidatesWithinLimit(t *testing.T) {
 // TestResolvedDecisionClearsCandidates verifies exact decisions replace candidate state atomically.
 func TestResolvedDecisionClearsCandidates(t *testing.T) {
 	edge := callEdge()
-	edge.Meta = map[string]any{
-		basetypes.MetaCandidateIDs: []string{"old"}, basetypes.MetaCandidateStatus: basetypes.CandidateStatusConflict,
-	}
+	edge.Meta = map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "old", Supports: []basetypes.CandidateSupport{Support(basetypes.CandidateMatchName, "old", basetypes.OriginTextMatched, basetypes.EvidenceHeuristic, "", "")}}}, basetypes.MetaCandidateStatus: basetypes.CandidateStatusConflict}
 	target := callableNode("target")
 	result := ResolvedDecision(target, basetypes.EvidenceReceiverType, basetypes.OriginASTResolved, "typed").Apply(edge)
 	if !result.TargetChanged || !result.StateChanged || !result.NeedsReindex {
@@ -109,7 +120,7 @@ func TestResolvedDecisionClearsCandidates(t *testing.T) {
 		t.Fatalf("resolved edge = %#v", edge)
 	}
 	for _, key := range []string{
-		basetypes.MetaCandidateIDs, basetypes.MetaCandidateCount, basetypes.MetaCandidateEvidence,
+		basetypes.MetaCandidateCount, basetypes.MetaCandidateEvidence,
 		basetypes.MetaCandidateSource, basetypes.MetaCandidateStatus, basetypes.MetaCandidateTotal,
 		basetypes.MetaCandidateLimit, basetypes.MetaCandidateTruncated,
 	} {

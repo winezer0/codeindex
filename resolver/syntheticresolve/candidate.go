@@ -49,6 +49,7 @@ func MethodCandidate(ctx context.Context, graph graph_store.ContextGraphWriter, 
 	meta := CandidateMeta()
 	if len(spec.ParamTypes) > 0 {
 		meta[basetypes.MetaSignature] = spec.Name + "(" + strings.Join(spec.ParamTypes, ", ") + ")"
+		meta[basetypes.MetaParamTypes] = append([]string(nil), spec.ParamTypes...)
 	}
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: spec.Name, PkgName: spec.PackagePath, TypeName: spec.ReceiverType, Language: spec.Language, ArgCount: spec.ArgCount, IsResolved: true}
 	if fallback != nil {

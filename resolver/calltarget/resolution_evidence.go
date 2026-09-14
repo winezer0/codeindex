@@ -2,7 +2,6 @@
 package calltarget
 
 import (
-	"reflect"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -33,6 +32,7 @@ func applyCallableCandidateEvaluation(edge *basetypes.Edge, evaluation candidate
 	setPolicyReasons(edge.Meta, basetypes.MetaCallablePolicyIndeterminateReasons, evaluation.Indeterminate)
 	setPolicyCount(edge.Meta, basetypes.MetaCallablePolicyRejectedCount, len(evaluation.Rejected))
 	setPolicyCount(edge.Meta, basetypes.MetaCallablePolicyIndeterminateCount, len(evaluation.Indeterminate))
+	setCandidateExclusions(edge.Meta, evaluation.Rejected)
 	if evaluation.Truncated {
 		decision := resolution.Decision{State: basetypes.ResolutionUnresolved, Evidence: basetypes.EvidenceHeuristic, Origin: basetypes.OriginTextMatched,
 			Reason: basetypes.ResolverReasonCandidateLimitExceeded, Source: callablepolicy.MatchType,
@@ -41,6 +41,60 @@ func applyCallableCandidateEvaluation(edge *basetypes.Edge, evaluation candidate
 		return nil
 	}
 	return append([]*basetypes.Node(nil), evaluation.Retained...)
+}
+
+func setCandidateExclusions(meta map[string]any, outcomes []candidatepipeline.Outcome) {
+	values := make([]basetypes.CandidateExclusion, 0, len(outcomes))
+	for _, outcome := range outcomes {
+		if outcome.Candidate == nil || outcome.ExclusionReason == "" {
+			continue
+		}
+		values = append(values, basetypes.CandidateExclusion{
+			CandidateID: outcome.Candidate.ID, Evidence: outcome.Evidence,
+			Reason: outcome.ExclusionReason, Detail: outcome.Reason,
+		})
+	}
+	appendCandidateExclusions(meta, values)
+}
+
+func appendCandidateExclusions(meta map[string]any, incoming []basetypes.CandidateExclusion) {
+	if meta == nil || len(incoming) == 0 {
+		return
+	}
+	values, _ := basetypes.DecodeCandidateExclusions(meta[basetypes.MetaCandidateExclusions])
+	normalized, err := basetypes.NormalizeCandidateExclusions(append(values, incoming...))
+	if err != nil || len(normalized) == 0 {
+		return
+	}
+	meta[basetypes.MetaCandidateExclusions] = normalized
+}
+
+// receiverCandidateDecision ranks receiver candidates and records explicit conflicts.
+func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
+	request := receiverResolutionRequest(ctx, edge, receiverType, candidates)
+	var exclusions []basetypes.CandidateExclusion
+	for _, candidate := range candidates {
+		candidateType := request.Facts.CandidateType(candidate)
+		if candidate == nil || candidateType == "" {
+			continue
+		}
+		if _, _, ok := callresolution.RankReceiver(request, candidate); ok {
+			continue
+		}
+		reason := basetypes.CandidateExclusionReceiverTypeConflict
+		if candidateType == request.ReceiverType {
+			reason = basetypes.CandidateExclusionScopeConflict
+		}
+		exclusions = append(exclusions, basetypes.CandidateExclusion{CandidateID: candidate.ID, Evidence: basetypes.EvidenceReceiverType, Reason: reason})
+	}
+	if edge != nil && len(exclusions) > 0 {
+		if edge.Meta == nil {
+			edge.Meta = make(map[string]any)
+		}
+		appendCandidateExclusions(edge.Meta, exclusions)
+	}
+	result := callresolution.SelectReceiver(request)
+	return result.Candidate, result.Origin
 }
 
 // setPolicyCount writes a non-zero candidate outcome count.
@@ -71,32 +125,6 @@ func setPolicyReasons(meta map[string]any, key string, outcomes []candidatepipel
 		return
 	}
 	meta[key] = reasons
-}
-
-// applyResolvedRelationDecision updates a non-call relation without entering call-target adjudication.
-func applyResolvedRelationDecision(edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
-	beforeTo, beforeState := edge.To, edge.ResolutionState
-	beforeEvidence, beforeOrigin := edge.ResolutionEvidence, edge.Origin
-	beforeMeta := cloneCandidateMetadata(edge)
-	edge.To = target.ID
-	edge.ResolutionState = basetypes.ResolutionResolved
-	edge.ResolutionEvidence |= evidence
-	if origin != "" {
-		edge.Origin = origin
-	}
-	if edge.Meta == nil {
-		edge.Meta = make(map[string]any)
-	}
-	for _, key := range []string{
-		basetypes.MetaCandidateCount, basetypes.MetaCandidateIDs, basetypes.MetaCandidateSource,
-		basetypes.MetaCandidateEvidence, basetypes.MetaCandidateStatus, basetypes.MetaCandidateTotal,
-		basetypes.MetaCandidateLimit, basetypes.MetaCandidateTruncated,
-	} {
-		delete(edge.Meta, key)
-	}
-	edge.Meta[basetypes.MetaResolverReason] = reason
-	return beforeTo != edge.To || beforeState != edge.ResolutionState || beforeEvidence != edge.ResolutionEvidence ||
-		beforeOrigin != edge.Origin || !reflect.DeepEqual(beforeMeta, cloneCandidateMetadata(edge))
 }
 
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
@@ -130,18 +158,14 @@ func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candi
 	if len(candidates) == 0 {
 		return
 	}
-	ids := candidateIDs(candidates)
-	evidence := make([]basetypes.CandidateEvidence, 0, len(ids))
-	for _, id := range ids {
-		evidence = append(evidence, basetypes.CandidateEvidence{CandidateID: id, MatchType: "method_set", Reason: reason})
+	inputs := make([]resolution.Candidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{
+			resolution.Support(basetypes.CandidateMatchMethodSet, reason, edge.Origin, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, "", ""),
+		}})
 	}
-	edge.ResolutionEvidence |= basetypes.EvidenceReceiverType | basetypes.EvidenceTypeInference
-	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
-	edge.Meta[basetypes.MetaCandidateIDs] = ids
-	edge.Meta[basetypes.MetaCandidateSource] = reason
-	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
-	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
-	edge.Meta[basetypes.MetaResolverReason] = reason
+	decision := resolution.DiscoveryDecision(inputs, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, edge.Origin, reason)
+	decision.Apply(edge)
 }
 func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if ctx == nil || e == nil {
@@ -346,6 +370,15 @@ func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
 		existing.Meta = make(map[string]any, len(incoming.Meta))
 	}
 	for key, value := range incoming.Meta {
+		if key == basetypes.MetaCandidateExclusions {
+			existingValues, _ := basetypes.DecodeCandidateExclusions(existing.Meta[key])
+			incomingValues, _ := basetypes.DecodeCandidateExclusions(value)
+			merged, err := basetypes.NormalizeCandidateExclusions(append(existingValues, incomingValues...))
+			if err == nil && len(merged) > 0 {
+				existing.Meta[key] = merged
+			}
+			continue
+		}
 		if key == basetypes.MetaCallablePolicyRejectedReasons || key == basetypes.MetaCallablePolicyIndeterminateReasons {
 			existing.Meta[key] = callablepolicy.MergeReasons(existing.Meta[key], value)
 			continue

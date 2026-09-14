@@ -71,6 +71,12 @@ func TestProjectBindingDependenciesUsesPersistedCanonicalTarget(t *testing.T) {
 	assert.Len(t, edges, 1)
 	assert.Equal(t, fileNode.ID, edges[0].From)
 	assert.Equal(t, module.ID, edges[0].To)
+	supports, decodeErr := basetypes.DecodeResolutionSupports(edges[0].Meta[basetypes.MetaResolutionSupports])
+	assert.NoError(t, decodeErr)
+	if assert.Len(t, supports, 1) {
+		assert.Equal(t, basetypes.CandidateMatchModuleIdentity, supports[0].MatchType)
+		assert.Equal(t, basetypes.EvidenceModuleBinding, supports[0].ResolutionEvidence)
+	}
 }
 func TestProjectBindingDependenciesPreservesAmbiguousCanonicalTargets(t *testing.T) {
 	ctx := context.Background()
@@ -99,7 +105,16 @@ func TestProjectBindingDependenciesPreservesAmbiguousCanonicalTargets(t *testing
 	assert.Len(t, edges, 1)
 	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edges[0].Meta[basetypes.MetaResolverReason])
-	assert.Equal(t, []string{first.ID, second.ID}, edges[0].Meta[basetypes.MetaCandidateIDs])
+	assert.Equal(t, []string{first.ID, second.ID}, moduleCandidateIDs(edges[0]))
+}
+
+func moduleCandidateIDs(edge *basetypes.Edge) []string {
+	values, _ := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = append(result, value.CandidateID)
+	}
+	return result
 }
 func TestProjectBindingDependenciesPreservesMissingCanonicalTarget(t *testing.T) {
 	ctx := context.Background()

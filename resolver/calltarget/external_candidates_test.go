@@ -24,7 +24,7 @@ func TestResolveUnresolvedFunctionCandidatesMaterializesCatalogNodes(t *testing.
 	if err != nil || !changed {
 		t.Fatalf("resolveUnresolvedFunctionCandidates() = (%t, %v)", changed, err)
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	ids := candidateIDsFromEdge(edge)
 	if len(ids) == 0 {
 		t.Fatalf("function candidate evidence = %#v", edge.Meta)
 	}
@@ -46,7 +46,7 @@ func TestResolveUnresolvedMethodCandidatesMaterializesCatalogNodes(t *testing.T)
 	if err != nil || !changed {
 		t.Fatalf("resolveUnresolvedMethodCandidates() = (%t, %v)", changed, err)
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	ids := candidateIDsFromEdge(edge)
 	if len(ids) == 0 {
 		t.Fatalf("method candidate evidence = %#v", edge.Meta)
 	}

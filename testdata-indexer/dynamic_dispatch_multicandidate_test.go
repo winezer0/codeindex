@@ -27,7 +27,7 @@ func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 		}
 		dynamicEdges = append(dynamicEdges, edge)
 		require.NotNil(t, edge.Meta)
-		candidateIDs, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		candidateIDs := dynamicCandidateIDs(t, edge)
 		require.Len(t, candidateIDs, 2, "bounded candidates for %s", edge.SourceFile)
 		require.True(t, basetypes.IsUnresolvedTarget(edge.To), "dynamic main edge must remain unresolved")
 		types := make([]string, 0, len(candidateIDs))
@@ -58,7 +58,7 @@ func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 		}
 		dynamicEdges++
 		require.True(t, basetypes.IsUnresolvedTarget(edge.To), "dynamic main edge must remain unresolved")
-		candidateIDs, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		candidateIDs := dynamicCandidateIDs(t, edge)
 		require.Len(t, candidateIDs, 1)
 		candidate := byID[candidateIDs[0]]
 		require.NotNil(t, candidate)
@@ -81,8 +81,19 @@ func TestIndexer_DynamicDispatchTypeScriptShadowedImportHasNoCandidate(t *testin
 		dynamicEdges++
 		require.True(t, basetypes.IsUnresolvedTarget(edge.To))
 		require.Equal(t, true, edge.Meta[basetypes.MetaImportShadowed])
-		candidateIDs, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		candidateIDs := dynamicCandidateIDs(t, edge)
 		require.Empty(t, candidateIDs)
 	}
 	require.Equal(t, 1, dynamicEdges)
+}
+
+func dynamicCandidateIDs(t *testing.T, edge *basetypes.Edge) []string {
+	t.Helper()
+	evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	require.NoError(t, err)
+	ids := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		ids = append(ids, candidate.CandidateID)
+	}
+	return ids
 }

@@ -52,7 +52,7 @@ func callablePolicyAllowsResolution(ctx *ResolverContext, edge *basetypes.Edge, 
 		return true
 	}
 	if decision.Compatibility == callablepolicy.Indeterminate {
-		annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, callablepolicy.MatchType, decision.Reason, "", candidate.Name)
+		annotateCandidateEvidence(ctx, edge, []*basetypes.Node{candidate}, callablepolicy.MatchType, decision.Reason, "", candidate.Name)
 	} else {
 		if edge.Meta == nil {
 			edge.Meta = make(map[string]any)

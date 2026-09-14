@@ -98,7 +98,6 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
-			queueResolverRetarget(ctx, e, candidate.ID)
 			applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonInterfaceReceiver)
 			return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 		}
@@ -127,7 +126,6 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
-		queueResolverRetarget(ctx, e, candidate.ID)
 		applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType, origin, basetypes.ResolverReasonTypedReceiver)
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 	}
@@ -208,7 +206,7 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		return true
 	}
 	if !typeReference {
-		annotateCandidateEvidence(edge, candidates, basetypes.CandidateMatchImportPathOrBasename, basetypes.ResolverReasonImportAliasWeakPath, imported.importPath, imported.name)
+		annotateCandidateEvidence(ctx, edge, candidates, basetypes.CandidateMatchImportPathOrBasename, basetypes.ResolverReasonImportAliasWeakPath, imported.importPath, imported.name)
 	}
 	return false
 }

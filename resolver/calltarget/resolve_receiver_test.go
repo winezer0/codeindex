@@ -161,6 +161,23 @@ func TestReceiverCandidateScopeMatchesFailsClosedForIncompleteIdentity(t *testin
 		t.Fatal("different package must not pass the package fallback")
 	}
 }
+
+func TestReceiverCandidateDecisionRecordsExplicitConflicts(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", PkgName: "demo", ScopeID: "scope-1"}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
+	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
+	candidates := []*basetypes.Node{
+		{ID: "wrong-receiver", Kind: basetypes.KindMethod, TypeName: "Other", PkgName: "demo", ScopeID: "scope-1"},
+		{ID: "wrong-scope", Kind: basetypes.KindMethod, TypeName: "Worker", PkgName: "demo", ScopeID: "scope-2"},
+	}
+	if candidate, _ := receiverCandidateDecision(ctx, candidates, "Worker", edge); candidate != nil {
+		t.Fatalf("candidate = %#v, want nil", candidate)
+	}
+	exclusions, err := basetypes.DecodeCandidateExclusions(edge.Meta[basetypes.MetaCandidateExclusions])
+	if err != nil || len(exclusions) != 2 || exclusions[0].Reason != basetypes.CandidateExclusionReceiverTypeConflict || exclusions[1].Reason != basetypes.CandidateExclusionScopeConflict {
+		t.Fatalf("exclusions = %#v, err = %v", exclusions, err)
+	}
+}
 func TestReceiverMatchedCandidateRejectsIdentitylessCandidates(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
 		"caller": {ID: "caller", Kind: basetypes.KindFunction},

@@ -8,13 +8,6 @@ func rewriteCandidateMetadataIDs(edge *basetypes.Edge, idMap map[string]string) 
 	if edge == nil || edge.Meta == nil || len(idMap) == 0 {
 		return
 	}
-	if ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string); ok {
-		for i, id := range ids {
-			if scopedID, exists := idMap[id]; exists {
-				ids[i] = scopedID
-			}
-		}
-	}
 	switch evidence := edge.Meta[basetypes.MetaCandidateEvidence].(type) {
 	case []basetypes.CandidateEvidence:
 		for i := range evidence {

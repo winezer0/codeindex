@@ -74,10 +74,9 @@ func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 			Language: basetypes.LanguageGo,
 		}).ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
 		Meta: map[string]any{
-			basetypes.MetaCandidateIDs: []string{"module-a", "module-b"},
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
-				CandidateID: "module-a", MatchType: "module_identity", Reason: "same_scope_identity_ambiguous",
-			}},
+				CandidateID: "module-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchModuleIdentity, Reason: "same_scope_identity_ambiguous"}},
+			}, {CandidateID: "module-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchModuleIdentity, Reason: "same_scope_identity_ambiguous"}}}},
 		},
 	}
 	got := edgeInfo(edge)
@@ -87,7 +86,7 @@ func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 	if len(got.CandidateNodeIDs) != 2 || got.CandidateNodeIDs[0] != "module-a" || got.CandidateNodeIDs[1] != "module-b" {
 		t.Fatalf("candidate IDs = %v, want explicit evidence and projection IDs", got.CandidateNodeIDs)
 	}
-	if len(got.CandidateEvidence) != 1 || got.CandidateEvidence[0].CandidateID != "module-a" {
+	if len(got.CandidateEvidence) != 2 || got.CandidateEvidence[0].CandidateID != "module-a" {
 		t.Fatalf("candidate evidence = %+v, want module-a", got.CandidateEvidence)
 	}
 }
@@ -270,7 +269,7 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
 	}, []*basetypes.Edge{
 		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
-			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
+			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchImportPath, ResolutionEvidence: basetypes.EvidenceExplicitImport, Reason: "test", ImportPath: "pkg"}}}}}},
 		{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 	})
 	svc, err := NewService(graph)
@@ -281,7 +280,7 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Paths) != 1 || result.Paths[0].State != "candidate" || len(result.Paths[0].NodeIDs) != 3 {
+	if len(result.Paths) != 1 || result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }
@@ -321,7 +320,7 @@ func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		Meta: map[string]any{
 			basetypes.MetaDynamicMechanism:  string(basetypes.DynamicMechanismReflection),
 			basetypes.MetaDynamicExpression: `reflect("Run")`,
-			basetypes.MetaCandidateIDs:      []string{"candidate"},
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{Origin: basetypes.OriginSpeculative, MatchType: basetypes.CandidateMatchDynamicDispatch, ResolutionEvidence: basetypes.EvidenceHeuristic, Reason: basetypes.ResolverReasonSpeculativeDispatch}}}},
 		},
 	}}); err != nil {
 		t.Fatal(err)
@@ -355,8 +354,8 @@ func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
 	}, []*basetypes.Edge{
 		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
-			basetypes.MetaDynamicMechanism: string(basetypes.DynamicMechanismReflection),
-			basetypes.MetaCandidateIDs:     []string{"candidate"},
+			basetypes.MetaDynamicMechanism:  string(basetypes.DynamicMechanismReflection),
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{Origin: basetypes.OriginSpeculative, MatchType: basetypes.CandidateMatchDynamicDispatch, ResolutionEvidence: basetypes.EvidenceHeuristic, Reason: basetypes.ResolverReasonSpeculativeDispatch}}}},
 		}},
 		{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 	}); err != nil {

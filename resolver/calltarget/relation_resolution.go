@@ -41,7 +41,7 @@ func (r *Resolver) resolveUnresolvedMethodCandidates(ctx *ResolverContext, edge 
 	if argumentcompat.HasEvidence(edge) {
 		matchType, reason = basetypes.CandidateMatchMethodNameArityArgTypes, basetypes.ResolverReasonAPIMethodNameArityArgTypes
 	}
-	changed := annotateCandidateEvidence(edge, candidates, matchType, reason, "", methodName)
+	changed := annotateCandidateEvidence(ctx, edge, candidates, matchType, reason, "", methodName)
 	return changed || len(candidates) > 0, nil
 }
 
@@ -110,7 +110,7 @@ func relationTargetNode(ctx *ResolverContext, edge *basetypes.Edge, parent strin
 }
 
 // annotateCandidateEvidence records weak candidates without changing the edge target.
-func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
+func annotateCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
 	if e == nil {
 		return false
 	}
@@ -118,14 +118,30 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 		return annotateRelationCandidateEvidence(e, candidates, matchType, reason, importPath, importedName)
 	}
 	inputs := make([]resolution.Candidate, 0, len(candidates))
+	evidence := candidateMatchEvidence(matchType)
 	for _, candidate := range candidates {
-		inputs = append(inputs, resolution.Candidate{Node: candidate, Rank: structuralCandidateRank(e, candidate, importPath), MatchType: matchType, Reason: reason, ImportPath: importPath, ImportedName: importedName})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Rank: structuralCandidateRank(e, candidate, importPath), Supports: []basetypes.CandidateSupport{
+			resolution.Support(matchType, reason, "", evidence, importPath, importedName),
+		}})
 	}
-	return annotateRankedCandidateEvidence(e, inputs, reason)
+	return annotateRankedCandidateEvidence(ctx, e, inputs, reason)
+}
+
+func candidateMatchEvidence(matchType string) basetypes.ResolutionEvidence {
+	switch matchType {
+	case basetypes.CandidateMatchImportPath:
+		return basetypes.EvidenceExplicitImport
+	case basetypes.CandidateMatchReceiverType:
+		return basetypes.EvidenceReceiverType
+	case basetypes.CandidateMatchCodeUnit:
+		return basetypes.EvidenceLexicalScope
+	default:
+		return basetypes.EvidenceHeuristic
+	}
 }
 
 // annotateRankedCandidateEvidence records ordered call candidates without confirming a target.
-func annotateRankedCandidateEvidence(e *basetypes.Edge, inputs []resolution.Candidate, reason string) bool {
+func annotateRankedCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, inputs []resolution.Candidate, reason string) bool {
 	if e == nil || e.Kind != basetypes.EdgeCalls {
 		return false
 	}
@@ -133,8 +149,11 @@ func annotateRankedCandidateEvidence(e *basetypes.Edge, inputs []resolution.Cand
 	if origin == "" {
 		origin = basetypes.OriginTextMatched
 	}
-	decision := resolution.BoundedCandidateDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
+	decision := resolution.DiscoveryDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
 	decision.Source = reason
+	if decision.State == basetypes.ResolutionResolved && decision.Target != nil {
+		return applyResolvedDecision(ctx, e, decision.Target, decision.Evidence, decision.Origin, decision.Reason)
+	}
 	return decision.Apply(e).Changed
 }
 func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
@@ -314,7 +333,7 @@ func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, nam
 	if len(candidates) == 0 {
 		return
 	}
-	annotateCandidateMeta(edge, candidates, basetypes.CandidateSourceSyntheticUnresolved)
+	annotateCandidateMeta(ctx, edge, candidates, basetypes.CandidateSourceSyntheticUnresolved)
 }
 
 // resolveCompositionTargetNode resolves the new EdgeComposes target schema for all consumers.

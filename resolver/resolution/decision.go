@@ -2,7 +2,6 @@ package resolution
 
 import (
 	"reflect"
-	"sort"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -27,6 +26,7 @@ type CandidateRefinement struct {
 // CandidateDecision builds a deterministic unresolved or ambiguous decision.
 func CandidateDecision(candidates []Candidate, evidence basetypes.ResolutionEvidence, origin, reason string) Decision {
 	stable := normalizeCandidates(candidates)
+	addDefaultSupports(stable, evidence, origin, reason)
 	return Decision{
 		State: candidateResolutionState(len(stable)), Candidates: stable, Evidence: evidence,
 		Origin: origin, Reason: reason, Source: reason, CandidateTotal: len(stable),
@@ -36,6 +36,7 @@ func CandidateDecision(candidates []Candidate, evidence basetypes.ResolutionEvid
 // BoundedCandidateDecision keeps all candidates up to the limit and discards the set when it exceeds the limit.
 func BoundedCandidateDecision(candidates []Candidate, limit int, evidence basetypes.ResolutionEvidence, origin, reason string) Decision {
 	stable := normalizeCandidates(candidates)
+	addDefaultSupports(stable, evidence, origin, reason)
 	if limit <= 0 {
 		limit = DefaultCandidateLimit
 	}
@@ -100,10 +101,7 @@ func ExistingCandidateIDs(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
 	}
-	if ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string); ok {
-		return normalizeCandidateIDs(ids)
-	}
-	if evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence); ok {
+	if evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence]); err == nil {
 		ids := make([]string, 0, len(evidence))
 		for _, item := range evidence {
 			ids = append(ids, item.CandidateID)
@@ -115,7 +113,7 @@ func ExistingCandidateIDs(edge *basetypes.Edge) []string {
 
 // Apply writes one call-target decision to the persisted main edge.
 func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
-	if edge == nil || edge.Kind != basetypes.EdgeCalls {
+	if edge == nil {
 		return ApplyResult{}
 	}
 	before := decisionEdgeStateOf(edge)
@@ -137,6 +135,7 @@ func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
 	return result
 }
 func applyResolved(edge *basetypes.Edge, decision Decision) {
+	supports := resolvedSupports(edge, decision)
 	edge.To = decision.Target.ID
 	edge.ResolutionState = basetypes.ResolutionResolved
 	edge.ResolutionEvidence |= decision.Evidence
@@ -144,12 +143,44 @@ func applyResolved(edge *basetypes.Edge, decision Decision) {
 		edge.Origin = decision.Origin
 	}
 	clearCandidateMeta(edge)
+	ensureEdgeMeta(edge)
+	if len(supports) > 0 {
+		edge.Meta[basetypes.MetaResolutionSupports] = supports
+	} else {
+		delete(edge.Meta, basetypes.MetaResolutionSupports)
+	}
 	setResolverReason(edge, decision.Reason)
+}
+
+func resolvedSupports(edge *basetypes.Edge, decision Decision) []basetypes.CandidateSupport {
+	supports := append([]basetypes.CandidateSupport(nil), decision.Supports...)
+	if len(supports) == 0 && edge != nil && edge.Meta != nil && decision.Target != nil {
+		if candidates, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence]); err == nil {
+			for _, candidate := range candidates {
+				if candidate.CandidateID == decision.Target.ID {
+					supports = candidate.Supports
+					break
+				}
+			}
+		}
+	}
+	if len(supports) == 0 && decision.Reason != "" {
+		supports = []basetypes.CandidateSupport{{
+			Origin: decision.Origin, MatchType: basetypes.CandidateMatchNameOrPath,
+			ResolutionEvidence: decision.Evidence, Reason: decision.Reason,
+		}}
+	}
+	normalized, err := basetypes.NormalizeResolutionSupports(supports)
+	if err != nil {
+		return nil
+	}
+	return normalized
 }
 func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 	ensureEdgeMeta(edge)
+	delete(edge.Meta, basetypes.MetaResolutionSupports)
 	edge.ResolutionEvidence |= decision.Evidence
-	applyMonotonicOrigin(edge, decision.Origin)
+	applyCandidateOrigin(edge, decision.Origin)
 	if decision.Truncated {
 		applyTruncatedCandidateMeta(edge, decision)
 		return
@@ -161,9 +192,11 @@ func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 		return
 	}
 	writeCandidateMeta(edge, mergePersistedCandidateEvidence(edge, refined.Candidates), decision)
+	if decision.Conflict {
+		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusConflict
+	}
 }
 func applyTruncatedCandidateMeta(edge *basetypes.Edge, decision Decision) {
-	delete(edge.Meta, basetypes.MetaCandidateIDs)
 	delete(edge.Meta, basetypes.MetaCandidateEvidence)
 	edge.ResolutionState = basetypes.ResolutionUnresolved
 	edge.Meta[basetypes.MetaCandidateCount] = 0
@@ -179,20 +212,24 @@ func applyTruncatedCandidateMeta(edge *basetypes.Edge, decision Decision) {
 	setResolverReason(edge, decision.Reason)
 }
 func writeCandidateMeta(edge *basetypes.Edge, candidates []Candidate, decision Decision) {
-	ids := make([]string, 0, len(candidates))
 	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
 	for _, candidate := range candidates {
-		ids = append(ids, candidate.Node.ID)
 		evidence = append(evidence, basetypes.CandidateEvidence{
-			CandidateID: candidate.Node.ID, Rank: candidate.Rank, MatchType: candidate.MatchType, Reason: candidate.Reason,
-			ImportPath: candidate.ImportPath, ImportedName: candidate.ImportedName,
+			CandidateID: candidate.Node.ID, Supports: candidate.Supports,
 		})
 	}
-	edge.ResolutionState = candidateResolutionState(len(ids))
-	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
+	normalized, err := basetypes.NormalizeCandidateEvidence(evidence)
+	if err != nil {
+		edge.ResolutionState = basetypes.ResolutionUnresolved
+		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusConflict
+		setResolverReason(edge, err.Error())
+		return
+	}
+	edge.ResolutionState = candidateResolutionState(len(normalized))
+	edge.Meta[basetypes.MetaCandidateCount] = len(normalized)
 	total := decision.CandidateTotal
-	if total < len(ids) {
-		total = len(ids)
+	if total < len(normalized) {
+		total = len(normalized)
 	}
 	edge.Meta[basetypes.MetaCandidateTotal] = total
 	if decision.CandidateLimit > 0 {
@@ -203,161 +240,13 @@ func writeCandidateMeta(edge *basetypes.Edge, candidates []Candidate, decision D
 	delete(edge.Meta, basetypes.MetaCandidateTruncated)
 	edge.Meta[basetypes.MetaCandidateSource] = decisionSource(decision)
 	setResolverReason(edge, decision.Reason)
-	if len(ids) == 0 {
-		delete(edge.Meta, basetypes.MetaCandidateIDs)
+	if len(normalized) == 0 {
 		delete(edge.Meta, basetypes.MetaCandidateEvidence)
 		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusUnresolved
 		return
 	}
-	edge.Meta[basetypes.MetaCandidateIDs] = ids
-	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
+	edge.Meta[basetypes.MetaCandidateEvidence] = normalized
 	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
-}
-func normalizeCandidates(candidates []Candidate) []Candidate {
-	byID := make(map[string]Candidate, len(candidates))
-	for _, candidate := range candidates {
-		if candidate.Node == nil || candidate.Node.ID == "" || !basetypes.IsCallableNodeKind(candidate.Node.Kind) {
-			continue
-		}
-		if existing, exists := byID[candidate.Node.ID]; exists {
-			byID[candidate.Node.ID] = mergeCandidates(existing, candidate)
-			continue
-		}
-		byID[candidate.Node.ID] = candidate
-	}
-	result := make([]Candidate, 0, len(byID))
-	for _, candidate := range byID {
-		result = append(result, candidate)
-	}
-	sort.SliceStable(result, func(i, j int) bool {
-		if result[i].Rank != result[j].Rank {
-			return result[i].Rank > result[j].Rank
-		}
-		return result[i].Node.ID < result[j].Node.ID
-	})
-	return result
-}
-func normalizeCandidateIDs(ids []string) []string {
-	seen := make(map[string]struct{}, len(ids))
-	result := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if id == "" {
-			continue
-		}
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		result = append(result, id)
-	}
-	return result
-}
-
-func mergeCandidates(existing, incoming Candidate) Candidate {
-	stronger := incoming.Rank > existing.Rank
-	if stronger {
-		existing.Rank = incoming.Rank
-	}
-	if stronger && incoming.MatchType != "" {
-		existing.MatchType = incoming.MatchType
-	} else if existing.MatchType == "" {
-		existing.MatchType = incoming.MatchType
-	}
-	if stronger && incoming.Reason != "" {
-		existing.Reason = incoming.Reason
-	} else if existing.Reason == "" {
-		existing.Reason = incoming.Reason
-	}
-	if stronger && incoming.ImportPath != "" {
-		existing.ImportPath = incoming.ImportPath
-	} else if existing.ImportPath == "" {
-		existing.ImportPath = incoming.ImportPath
-	}
-	if stronger && incoming.ImportedName != "" {
-		existing.ImportedName = incoming.ImportedName
-	} else if existing.ImportedName == "" {
-		existing.ImportedName = incoming.ImportedName
-	}
-	return existing
-}
-
-func mergePersistedCandidateEvidence(edge *basetypes.Edge, candidates []Candidate) []Candidate {
-	if edge == nil || edge.Meta == nil {
-		return candidates
-	}
-	byID := make(map[string]Candidate)
-	switch values := edge.Meta[basetypes.MetaCandidateEvidence].(type) {
-	case []basetypes.CandidateEvidence:
-		for _, value := range values {
-			byID[value.CandidateID] = Candidate{Rank: value.Rank, MatchType: value.MatchType, Reason: value.Reason, ImportPath: value.ImportPath, ImportedName: value.ImportedName}
-		}
-	case []any:
-		for _, raw := range values {
-			value, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			candidateID, _ := value["candidate_id"].(string)
-			if candidateID == "" {
-				continue
-			}
-			rank := 0
-			if rawRank, ok := value["rank"].(float64); ok {
-				rank = int(rawRank)
-			} else if rawRank, ok := value["rank"].(int); ok {
-				rank = rawRank
-			}
-			byID[candidateID] = Candidate{Rank: rank, MatchType: stringValue(value["match_type"]), Reason: stringValue(value["reason"]), ImportPath: stringValue(value["import_path"]), ImportedName: stringValue(value["imported_name"])}
-		}
-	}
-	for index, candidate := range candidates {
-		if previous, ok := byID[candidate.Node.ID]; ok {
-			candidates[index] = mergeCandidates(previous, candidate)
-			candidates[index].Node = candidate.Node
-		}
-	}
-	return candidates
-}
-
-func stringValue(value any) string {
-	text, _ := value.(string)
-	return text
-}
-func intersectCandidates(candidates []Candidate, existingIDs []string) []Candidate {
-	wanted := make(map[string]struct{}, len(existingIDs))
-	for _, id := range existingIDs {
-		wanted[id] = struct{}{}
-	}
-	result := make([]Candidate, 0, len(candidates))
-	for _, candidate := range candidates {
-		if _, exists := wanted[candidate.Node.ID]; exists {
-			result = append(result, candidate)
-		}
-	}
-	return result
-}
-func containsCandidateIDs(candidates []Candidate, ids []string) bool {
-	contained := make(map[string]struct{}, len(candidates))
-	for _, candidate := range candidates {
-		contained[candidate.Node.ID] = struct{}{}
-	}
-	for _, id := range ids {
-		if _, exists := contained[id]; !exists {
-			return false
-		}
-	}
-	return true
-}
-func candidateIDsEqual(candidates []Candidate, ids []string) bool {
-	if len(candidates) != len(ids) {
-		return false
-	}
-	for index, candidate := range candidates {
-		if candidate.Node.ID != ids[index] {
-			return false
-		}
-	}
-	return true
 }
 func candidateResolutionState(count int) basetypes.ResolutionState {
 	if count > 1 {
@@ -365,8 +254,17 @@ func candidateResolutionState(count int) basetypes.ResolutionState {
 	}
 	return basetypes.ResolutionUnresolved
 }
-func applyMonotonicOrigin(edge *basetypes.Edge, origin string) {
-	if origin != "" && (edge.Origin == "" || basetypes.OriginScore(origin) >= basetypes.OriginScore(edge.Origin)) {
+func applyCandidateOrigin(edge *basetypes.Edge, origin string) {
+	switch origin {
+	case basetypes.OriginSpeculative:
+		edge.Origin = basetypes.OriginSpeculative
+	case basetypes.OriginASTResolved, basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTInferred:
+		edge.Origin = basetypes.OriginASTInferredFallback
+	case "":
+		if edge.Origin == "" {
+			edge.Origin = basetypes.OriginTextMatched
+		}
+	default:
 		edge.Origin = origin
 	}
 }
@@ -394,7 +292,6 @@ func clearCandidateMeta(edge *basetypes.Edge) {
 		return
 	}
 	delete(edge.Meta, basetypes.MetaCandidateCount)
-	delete(edge.Meta, basetypes.MetaCandidateIDs)
 	delete(edge.Meta, basetypes.MetaCandidateSource)
 	delete(edge.Meta, basetypes.MetaCandidateEvidence)
 	delete(edge.Meta, basetypes.MetaCandidateStatus)
@@ -417,15 +314,16 @@ func decisionEdgeStateOf(edge *basetypes.Edge) decisionEdgeState {
 		return state
 	}
 	state.Meta = map[string]any{
-		basetypes.MetaCandidateCount:     edge.Meta[basetypes.MetaCandidateCount],
-		basetypes.MetaCandidateTotal:     edge.Meta[basetypes.MetaCandidateTotal],
-		basetypes.MetaCandidateLimit:     edge.Meta[basetypes.MetaCandidateLimit],
-		basetypes.MetaCandidateTruncated: edge.Meta[basetypes.MetaCandidateTruncated],
-		basetypes.MetaCandidateIDs:       append([]string(nil), ExistingCandidateIDs(edge)...),
-		basetypes.MetaCandidateSource:    edge.Meta[basetypes.MetaCandidateSource],
-		basetypes.MetaCandidateEvidence:  edge.Meta[basetypes.MetaCandidateEvidence],
-		basetypes.MetaCandidateStatus:    edge.Meta[basetypes.MetaCandidateStatus],
-		basetypes.MetaResolverReason:     edge.Meta[basetypes.MetaResolverReason],
+		basetypes.MetaCandidateCount:      edge.Meta[basetypes.MetaCandidateCount],
+		basetypes.MetaCandidateTotal:      edge.Meta[basetypes.MetaCandidateTotal],
+		basetypes.MetaCandidateLimit:      edge.Meta[basetypes.MetaCandidateLimit],
+		basetypes.MetaCandidateTruncated:  edge.Meta[basetypes.MetaCandidateTruncated],
+		basetypes.MetaCandidateSource:     edge.Meta[basetypes.MetaCandidateSource],
+		basetypes.MetaCandidateEvidence:   edge.Meta[basetypes.MetaCandidateEvidence],
+		basetypes.MetaCandidateExclusions: edge.Meta[basetypes.MetaCandidateExclusions],
+		basetypes.MetaCandidateStatus:     edge.Meta[basetypes.MetaCandidateStatus],
+		basetypes.MetaResolutionSupports:  edge.Meta[basetypes.MetaResolutionSupports],
+		basetypes.MetaResolverReason:      edge.Meta[basetypes.MetaResolverReason],
 	}
 	return state
 }

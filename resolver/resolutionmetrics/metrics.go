@@ -148,7 +148,11 @@ func classifyCandidates(metrics *Metrics, edge *basetypes.Edge) {
 	if status == basetypes.CandidateStatusTruncated {
 		metrics.CandidateTruncatedEdges++
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	evidence, _ := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	ids := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		ids = append(ids, candidate.CandidateID)
+	}
 	if len(ids) == 0 {
 		if dynamicdispatch.IsEdge(edge) && status == basetypes.CandidateStatusTruncated {
 			metrics.DynamicTruncatedEdges++
@@ -185,7 +189,7 @@ func candidateMetadataSize(edge *basetypes.Edge) int {
 	}
 	value := make(map[string]any)
 	for _, key := range []string{basetypes.MetaCandidateCount, basetypes.MetaCandidateTotal, basetypes.MetaCandidateLimit,
-		basetypes.MetaCandidateTruncated, basetypes.MetaCandidateIDs, basetypes.MetaCandidateSource,
+		basetypes.MetaCandidateTruncated, basetypes.MetaCandidateSource,
 		basetypes.MetaCandidateEvidence, basetypes.MetaCandidateStatus,
 		basetypes.MetaCallablePolicyRejectedReasons, basetypes.MetaCallablePolicyIndeterminateReasons,
 		basetypes.MetaCallablePolicyRejectedCount, basetypes.MetaCallablePolicyIndeterminateCount} {

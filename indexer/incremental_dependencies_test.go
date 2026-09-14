@@ -20,7 +20,7 @@ func TestIncrementalCandidateDependentsIncludesEdgesReferencingChangedTarget(t *
 	edge := &basetypes.Edge{
 		From: caller.ID, To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath,
 		Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
-			CandidateID: target.ID, MatchType: "name", Reason: "test",
+			CandidateID: target.ID, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}},
 		}}},
 	}
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{target, caller}, []*basetypes.Edge{edge}); err != nil {

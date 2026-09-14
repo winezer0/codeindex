@@ -36,7 +36,7 @@ func BenchmarkOpenIntegrityModes(b *testing.B) {
 	for i := 1; i < len(nodes); i++ {
 		edges = append(edges, &basetypes.Edge{
 			From: nodes[i-1].ID, To: nodes[i].ID, Kind: basetypes.EdgeCalls,
-			Meta: map[string]any{basetypes.MetaCandidateIDs: []string{nodes[i].ID}},
+			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: nodes[i].ID, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "benchmark candidate"}}}}},
 		})
 	}
 	require.NoError(b, store.AddBatchContext(context.Background(), nodes, edges))

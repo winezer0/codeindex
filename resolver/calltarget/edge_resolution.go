@@ -223,7 +223,7 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(edge)) {
 		return false, nil
 	}
-	if !argumentcompat.Compatible(spec.paramTypes, argumentcompat.EdgeTypes(edge)) {
+	if argumentcompat.Evaluate(spec.paramTypes, argumentcompat.EdgeTypes(edge)) == basetypes.EvidenceConflict {
 		return false, nil
 	}
 	node := &basetypes.Node{

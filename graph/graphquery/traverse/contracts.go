@@ -37,7 +37,7 @@ const (
 	ProjectionPersistedOnly = querypolicy.ProjectionPersistedOnly
 	ProjectionEnabled       = querypolicy.ProjectionEnabled
 	StateResolved           = querypolicy.StateResolved
-	StateCandidate          = querypolicy.StateCandidate
+	StatePotential          = querypolicy.StatePotential
 	StateUnresolved         = querypolicy.StateUnresolved
 	DefaultMaxPaths         = querypolicy.DefaultMaxPaths
 	DefaultMaxEdges         = querypolicy.DefaultMaxEdges

@@ -355,7 +355,7 @@ func TestCallablePolicyMetrics(t *testing.T) {
 		basetypes.MetaCallablePolicyRejectedCount:   1,
 	}}
 	indeterminate := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{
-		basetypes.MetaCandidateIDs:                       []string{"candidate"},
+		basetypes.MetaCandidateEvidence:                  testCandidateEvidence("candidate"),
 		basetypes.MetaCallablePolicyIndeterminateReasons: []string{callablepolicy.ReasonVisibilityContextUnknown},
 		basetypes.MetaCallablePolicyIndeterminateCount:   1,
 	}}
@@ -444,13 +444,23 @@ func TestFilterCallCandidatesPersistsPolicyDiagnosticsAcrossCacheHits(t *testing
 
 // TestMergeResolverEdgeEvidenceUnionsPolicyReasons verifies duplicate-edge diagnostics are lossless.
 func TestMergeResolverEdgeEvidenceUnionsPolicyReasons(t *testing.T) {
-	existing := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCallablePolicyRejectedReasons: []string{"a"}}}
-	incoming := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCallablePolicyRejectedReasons: []any{"a", "b"}, basetypes.MetaCallablePolicyIndeterminateReasons: []string{"c"}}}
+	existing := &basetypes.Edge{Meta: map[string]any{
+		basetypes.MetaCallablePolicyRejectedReasons: []string{"a"},
+		basetypes.MetaCandidateExclusions:           []basetypes.CandidateExclusion{{CandidateID: "x", Reason: basetypes.CandidateExclusionVisibilityConflict}},
+	}}
+	incoming := &basetypes.Edge{Meta: map[string]any{
+		basetypes.MetaCallablePolicyRejectedReasons: []any{"a", "b"}, basetypes.MetaCallablePolicyIndeterminateReasons: []string{"c"},
+		basetypes.MetaCandidateExclusions: []basetypes.CandidateExclusion{{CandidateID: "y", Reason: basetypes.CandidateExclusionScopeConflict}},
+	}}
 	mergeResolverEdgeEvidence(existing, incoming)
 	if got := existing.Meta[basetypes.MetaCallablePolicyRejectedReasons].([]string); len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Fatalf("rejected reasons = %#v", got)
 	}
 	if got := existing.Meta[basetypes.MetaCallablePolicyIndeterminateReasons].([]string); len(got) != 1 || got[0] != "c" {
 		t.Fatalf("indeterminate reasons = %#v", got)
+	}
+	exclusions, err := basetypes.DecodeCandidateExclusions(existing.Meta[basetypes.MetaCandidateExclusions])
+	if err != nil || len(exclusions) != 2 {
+		t.Fatalf("candidate exclusions = %#v, err = %v", exclusions, err)
 	}
 }

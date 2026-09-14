@@ -6,18 +6,19 @@ const ConfidenceSourceOriginPolicy = "origin_policy"
 
 // GraphQueryRequest selects one bounded graph query operation.
 type GraphQueryRequest struct {
-	QueryType                string           `json:"query_type"`
-	Symbol                   string           `json:"symbol"`
-	Target                   string           `json:"target,omitempty"`
-	WorkspaceID              string           `json:"workspace_id,omitempty"`
-	RepoPrefix               string           `json:"repo_prefix,omitempty"`
-	ProjectID                string           `json:"project_id,omitempty"`
-	ScopeID                  string           `json:"scope_id,omitempty"`
-	Package                  string           `json:"package,omitempty"`
-	Language                 string           `json:"language,omitempty"`
-	Depth                    int              `json:"depth,omitempty"`
-	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
-	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
+	QueryType                  string           `json:"query_type"`
+	Symbol                     string           `json:"symbol"`
+	Target                     string           `json:"target,omitempty"`
+	WorkspaceID                string           `json:"workspace_id,omitempty"`
+	RepoPrefix                 string           `json:"repo_prefix,omitempty"`
+	ProjectID                  string           `json:"project_id,omitempty"`
+	ScopeID                    string           `json:"scope_id,omitempty"`
+	Package                    string           `json:"package,omitempty"`
+	Language                   string           `json:"language,omitempty"`
+	Depth                      int              `json:"depth,omitempty"`
+	Confidence                 ConfidenceFilter `json:"confidence,omitempty"`
+	IncludePotentialCandidates bool             `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool             `json:"include_dynamic_candidates,omitempty"`
 }
 
 // GraphQueryResult contains structured graph evidence for one operation.
@@ -133,18 +134,19 @@ type ImportRelationInfo struct {
 
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
-	Symbol                   string           `json:"symbol"`
-	WorkspaceID              string           `json:"workspace_id,omitempty"`
-	RepoPrefix               string           `json:"repo_prefix,omitempty"`
-	ProjectID                string           `json:"project_id,omitempty"`
-	ScopeID                  string           `json:"scope_id,omitempty"`
-	Package                  string           `json:"package,omitempty"`
-	Language                 string           `json:"language,omitempty"`
-	Depth                    int              `json:"depth,omitempty"`
-	Limit                    int              `json:"limit,omitempty"`
-	ScanBudget               int              `json:"scan_budget,omitempty"`
-	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
-	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
+	Symbol                     string           `json:"symbol"`
+	WorkspaceID                string           `json:"workspace_id,omitempty"`
+	RepoPrefix                 string           `json:"repo_prefix,omitempty"`
+	ProjectID                  string           `json:"project_id,omitempty"`
+	ScopeID                    string           `json:"scope_id,omitempty"`
+	Package                    string           `json:"package,omitempty"`
+	Language                   string           `json:"language,omitempty"`
+	Depth                      int              `json:"depth,omitempty"`
+	Limit                      int              `json:"limit,omitempty"`
+	ScanBudget                 int              `json:"scan_budget,omitempty"`
+	Confidence                 ConfidenceFilter `json:"confidence,omitempty"`
+	IncludePotentialCandidates bool             `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool             `json:"include_dynamic_candidates,omitempty"`
 }
 
 // CallQueryResult contains reachable call nodes and edges.
@@ -161,22 +163,23 @@ type CallQueryResult struct {
 
 // CallPathRequest asks for bounded call paths between two symbols.
 type CallPathRequest struct {
-	Source                   string               `json:"source"`
-	Target                   string               `json:"target"`
-	WorkspaceID              string               `json:"workspace_id,omitempty"`
-	RepoPrefix               string               `json:"repo_prefix,omitempty"`
-	ProjectID                string               `json:"project_id,omitempty"`
-	ScopeID                  string               `json:"scope_id,omitempty"`
-	Package                  string               `json:"package,omitempty"`
-	Language                 string               `json:"language,omitempty"`
-	EdgeKinds                []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
-	IncludeDynamicCandidates bool                 `json:"include_dynamic_candidates,omitempty"`
-	Confidence               ConfidenceFilter     `json:"confidence,omitempty"`
-	IncludeEvidenceEdges     bool                 `json:"include_evidence_edges,omitempty"`
-	MaxDepth                 int                  `json:"max_depth,omitempty"`
-	Limit                    int                  `json:"limit,omitempty"`
-	ScanBudget               int                  `json:"scan_budget,omitempty"`
-	MaxCandidateBranches     int                  `json:"max_candidate_branches,omitempty"`
+	Source                     string               `json:"source"`
+	Target                     string               `json:"target"`
+	WorkspaceID                string               `json:"workspace_id,omitempty"`
+	RepoPrefix                 string               `json:"repo_prefix,omitempty"`
+	ProjectID                  string               `json:"project_id,omitempty"`
+	ScopeID                    string               `json:"scope_id,omitempty"`
+	Package                    string               `json:"package,omitempty"`
+	Language                   string               `json:"language,omitempty"`
+	EdgeKinds                  []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+	IncludePotentialCandidates bool                 `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool                 `json:"include_dynamic_candidates,omitempty"`
+	Confidence                 ConfidenceFilter     `json:"confidence,omitempty"`
+	IncludeEvidenceEdges       bool                 `json:"include_evidence_edges,omitempty"`
+	MaxDepth                   int                  `json:"max_depth,omitempty"`
+	Limit                      int                  `json:"limit,omitempty"`
+	ScanBudget                 int                  `json:"scan_budget,omitempty"`
+	MaxCandidateBranches       int                  `json:"max_candidate_branches,omitempty"`
 }
 
 // CallPathResult contains ordered node paths and call edges.

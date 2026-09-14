@@ -68,7 +68,7 @@ func TestResolveAllResultSerializesSharedResolverRuns(t *testing.T) {
 func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionResolved, ResolutionEvidence: basetypes.EvidenceExplicitImport},
-		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous, ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "long"}}},
+		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous, ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex, Meta: map[string]any{basetypes.MetaCandidateEvidence: testCandidateEvidence("a", "long")}},
 		{Kind: basetypes.EdgeDefines, ResolutionState: basetypes.ResolutionResolved},
 	}
 	metrics := resolutionmetrics.Summarize(edges, time.Second)
@@ -87,7 +87,7 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 	dynamic := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous,
-		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"first", "second"}, basetypes.MetaCandidateCount: 2},
+		Meta: map[string]any{basetypes.MetaCandidateEvidence: testCandidateEvidence("first", "second"), basetypes.MetaCandidateCount: 2},
 	}
 	dynamicdispatch.StampFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	truncated := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{
@@ -96,7 +96,7 @@ func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
 	dynamicdispatch.StampFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
 	crossRepo := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls,
-		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"repo/service.Run"}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "crossrepo_call_workspace"},
+		Meta: map[string]any{basetypes.MetaCandidateEvidence: testCandidateEvidence("repo/service.Run"), basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "crossrepo_call_workspace"},
 	}
 	conflict := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{
 		basetypes.MetaCandidateStatus: basetypes.CandidateStatusConflict,
@@ -416,10 +416,7 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	if resolved.Meta[basetypes.MetaCandidateCount] != 2 {
 		t.Fatalf("candidate count = %v, want 2", resolved.Meta[basetypes.MetaCandidateCount])
 	}
-	ids, ok := resolved.Meta[basetypes.MetaCandidateIDs].([]string)
-	if !ok {
-		t.Fatalf("candidate ids type = %T, want []string", resolved.Meta[basetypes.MetaCandidateIDs])
-	}
+	ids := candidateIDsFromEdge(resolved)
 	if len(ids) != 2 || ids[0] != "fn_a" || ids[1] != "fn_b" {
 		t.Fatalf("candidate ids = %v, want [fn_a fn_b]", ids)
 	}

@@ -220,12 +220,6 @@ func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.
 	return sameScopeTarget(ctx, binding.To, call.From)
 }
 
-// receiverCandidateDecision ranks receiver candidates and rejects ties.
-func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
-	result := callresolution.SelectReceiver(receiverResolutionRequest(ctx, edge, receiverType, candidates))
-	return result.Candidate, result.Origin
-}
-
 type receiverResolutionFacts struct {
 	ctx  *ResolverContext
 	edge *basetypes.Edge

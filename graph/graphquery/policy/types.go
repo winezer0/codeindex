@@ -44,15 +44,15 @@ type ResolutionState string
 const (
 	// StateResolved identifies an edge with one resolved target.
 	StateResolved ResolutionState = "resolved"
-	// StateCandidate identifies a query-time candidate branch.
-	StateCandidate ResolutionState = "candidate"
+	// StatePotential identifies a query-time possible relation branch.
+	StatePotential ResolutionState = "potential"
 	// StateUnresolved identifies an unresolved target.
 	StateUnresolved ResolutionState = "unresolved"
 )
 
 // ResolutionStates returns every supported target state.
 func ResolutionStates() []ResolutionState {
-	return []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
+	return []ResolutionState{StateResolved, StatePotential, StateUnresolved}
 }
 
 // IsResolutionState reports whether state belongs to the policy contract.
@@ -73,22 +73,23 @@ type ConfidenceFilter struct {
 
 // Policy controls filtering, projections, seed matching, and work budgets.
 type Policy struct {
-	Budget                   Budget
-	Profile                  basetypes.FlowProfile
-	Projection               ProjectionMode
-	AllowedKinds             []basetypes.EdgeKind
-	AllowedFamilies          []basetypes.RelationFamily
-	AllowedLayers            []basetypes.RelationLayer
-	IncludeRouteHandlers     bool
-	IncludeMethodDispatch    bool
-	IncludeDynamicCandidates bool
-	IncludeEvidenceEdges     bool
-	Confidence               ConfidenceFilter
-	ReturnMode               ReturnMode
-	AllowFuzzySeeds          bool
-	MinSeedConfidence        float64
-	MaxSeedCandidates        int
-	SeedRelations            []basetypes.EdgeKind
+	Budget                     Budget
+	Profile                    basetypes.FlowProfile
+	Projection                 ProjectionMode
+	AllowedKinds               []basetypes.EdgeKind
+	AllowedFamilies            []basetypes.RelationFamily
+	AllowedLayers              []basetypes.RelationLayer
+	IncludeRouteHandlers       bool
+	IncludeMethodDispatch      bool
+	IncludePotentialCandidates bool
+	IncludeDynamicCandidates   bool
+	IncludeEvidenceEdges       bool
+	Confidence                 ConfidenceFilter
+	ReturnMode                 ReturnMode
+	AllowFuzzySeeds            bool
+	MinSeedConfidence          float64
+	MaxSeedCandidates          int
+	SeedRelations              []basetypes.EdgeKind
 }
 
 // Normalize applies the canonical graph-query defaults.
@@ -114,7 +115,7 @@ func Normalize(value Policy) Policy {
 	}
 	value.Budget = value.Budget.WithDefaults(Budget{
 		MaxDepth: 32, MaxPaths: DefaultMaxPaths, MaxEdges: DefaultMaxEdges, MaxFanout: 100,
-		MaxStates: 10000, MaxCandidates: 8,
+		MaxStates: 10000, MaxCandidates: basetypes.DefaultPersistedCandidateLimit,
 	})
 	if value.ReturnMode != ReturnBestPairs && value.ReturnMode != ReturnShortestPair && value.ReturnMode != ReturnTopPaths {
 		value.ReturnMode = ReturnBestPairs

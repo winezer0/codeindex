@@ -3,17 +3,27 @@ package calltarget
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
+// lookupBuiltinKind preserves the unresolved target's syntax context for multi-kind names.
+func lookupBuiltinKind(language, name string, targetKind basetypes.NodeKind) (basetypes.NodeKind, bool) {
+	if basetypes.ValidNodeKind(targetKind) {
+		return targetKind, builtin.LookupKind(language, name, targetKind)
+	}
+	return builtin.LookupUnique(language, name)
+}
 
 func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, bool) {
 	if language == "" || packagePath == "" || name == "" {
@@ -52,12 +62,16 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	}
 	result := candidatepipeline.Filter(candidatepipeline.Input{
 		Candidates: candidates, CallArity: callArity, HasCallArity: ok,
-		IsCallable: func(candidate *basetypes.Node) bool { return isCallableCandidate(candidate) },
+		ArgumentTypes: argumentcompat.EdgeTypes(e),
+		IsCallable:    func(candidate *basetypes.Node) bool { return isCallableCandidate(candidate) },
 		PolicyDecision: func(candidate *basetypes.Node) callablepolicy.Decision {
 			return callablePolicyDecision(ctx, e, candidate, lang)
 		},
 		DeclarationArity: func(candidate *basetypes.Node) (basetypes.ArityRange, bool) {
 			return declarationArity(ctx, candidate)
+		},
+		DeclarationTypes: func(candidate *basetypes.Node) []string {
+			return argumentcompat.NodeTypes(candidate)
 		},
 	})
 	if ctx != nil && ctx.callCandidateCache != nil {
@@ -72,6 +86,7 @@ func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidate
 		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language,
 		edgeReceiverType(edge), fmt.Sprintf("%t:%d:%d", hasArity, arity.Min, arity.Max),
 	}
+	parts = append(parts, argumentcompat.EdgeTypes(edge)...)
 	for _, candidate := range candidates {
 		if candidate != nil {
 			parts = append(parts, candidate.ID, callablePolicyCacheKey(ctx, edge, candidate, language))
@@ -82,25 +97,16 @@ func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidate
 
 // annotateRelationCandidateEvidence preserves non-call relation candidates outside call-target adjudication.
 func annotateRelationCandidateEvidence(edge *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
-	before := cloneCandidateMetadata(edge)
-	if edge.Meta == nil {
-		edge.Meta = make(map[string]any)
+	inputs := make([]resolution.Candidate, 0, len(candidates))
+	evidence := candidateMatchEvidence(matchType)
+	for _, candidate := range candidates {
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{
+			resolution.Support(matchType, reason, edge.Origin, evidence, importPath, importedName),
+		}})
 	}
-	ids := candidateIDs(candidates)
-	evidence := make([]basetypes.CandidateEvidence, 0, len(ids))
-	for _, id := range ids {
-		evidence = append(evidence, basetypes.CandidateEvidence{
-			CandidateID: id, MatchType: matchType, Reason: reason,
-			ImportPath: importPath, ImportedName: importedName,
-		})
-	}
-	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
-	edge.Meta[basetypes.MetaCandidateIDs] = ids
-	edge.Meta[basetypes.MetaCandidateSource] = reason
-	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
-	edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusActive
-	edge.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
-	return !reflect.DeepEqual(before, cloneCandidateMetadata(edge))
+	decision := resolution.DiscoveryDecision(inputs, basetypes.DefaultPersistedCandidateLimit, evidence, edge.Origin, basetypes.ResolverReasonAmbiguousFallback)
+	decision.Source = reason
+	return decision.Apply(edge).Changed
 }
 
 // importBindingAliases returns only parser-proven local aliases for a target or qualified receiver.
@@ -135,6 +141,9 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 	if imported.importPath != "" {
 		target.PkgName = imported.importPath
 	}
+	if handled, resolved := r.resolveImportedUnitCandidate(ctx, edge, imported); handled {
+		return resolved
+	}
 	if basetypes.IsExternalModuleClass(imported.moduleClass) {
 		target.IsResolved = false
 		target.ID = ""
@@ -143,7 +152,7 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 		edge.ResolutionState = basetypes.ResolutionExternal
 		edge.Origin = basetypes.OriginASTInferred
 		candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
-		annotateCandidateEvidence(edge, candidates, basetypes.CandidateMatchImportPath, basetypes.ResolverReasonImportedExternalUnresolved, imported.importPath, imported.name)
+		annotateCandidateEvidence(ctx, edge, candidates, basetypes.CandidateMatchImportPath, basetypes.ResolverReasonImportedExternalUnresolved, imported.importPath, imported.name)
 		return true
 	}
 	return r.resolveSyntheticUnresolved(ctx, edge, target, imported.name)

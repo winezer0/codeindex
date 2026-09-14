@@ -109,7 +109,6 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
-		queueResolverRetarget(ctx, e, candidate.ID)
 		applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType, origin, basetypes.ResolverReasonImplicitReceiver)
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved
 	}
@@ -164,7 +163,6 @@ func cloneCandidateMetadata(edge *basetypes.Edge) map[string]any {
 		basetypes.MetaCandidateTotal:     edge.Meta[basetypes.MetaCandidateTotal],
 		basetypes.MetaCandidateLimit:     edge.Meta[basetypes.MetaCandidateLimit],
 		basetypes.MetaCandidateTruncated: edge.Meta[basetypes.MetaCandidateTruncated],
-		basetypes.MetaCandidateIDs:       append([]string(nil), candidateIDsFromEdge(edge)...),
 		basetypes.MetaCandidateSource:    edge.Meta[basetypes.MetaCandidateSource],
 		basetypes.MetaCandidateEvidence:  edge.Meta[basetypes.MetaCandidateEvidence],
 		basetypes.MetaCandidateStatus:    edge.Meta[basetypes.MetaCandidateStatus],

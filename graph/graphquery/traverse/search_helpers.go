@@ -114,9 +114,9 @@ func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	if state == "" {
 		state = StateResolved
 	}
-	if edgeState := ResolutionStateOf(edge); edgeState == StateCandidate {
-		state = StateCandidate
-	} else if edgeState == StateUnresolved && state != StateCandidate {
+	if edgeState := ResolutionStateOf(edge); edgeState == StatePotential {
+		state = StatePotential
+	} else if edgeState == StateUnresolved && state != StatePotential {
 		state = StateUnresolved
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: state}
@@ -142,8 +142,8 @@ func combinePaths(left, right Path) Path {
 	edges := append(append([]*basetypes.Edge(nil), left.Edges...), right.Edges...)
 	contexts := append(append([]RelationContext(nil), left.RelationContexts...), right.RelationContexts...)
 	state := left.State
-	if right.State == StateCandidate || state == StateCandidate {
-		state = StateCandidate
+	if right.State == StatePotential || state == StatePotential {
+		state = StatePotential
 	} else if right.State == StateUnresolved || state == StateUnresolved {
 		state = StateUnresolved
 	}

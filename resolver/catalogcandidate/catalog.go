@@ -100,7 +100,7 @@ func FindMethods(language, methodName, importPath string, callArity *basetypes.A
 		if method.PackagePath == "" || method.ReceiverType == "" || method.Name == "" || !arityCompatible(method.ArgCount, callArity) {
 			return
 		}
-		if !argumentcompat.Compatible(method.ParamTypes, argumentTypes) || (importPath != "" && method.PackagePath != importPath) {
+		if argumentcompat.Evaluate(method.ParamTypes, argumentTypes) == basetypes.EvidenceConflict || (importPath != "" && method.PackagePath != importPath) {
 			return
 		}
 		key := method.Language + "\x00" + method.PackagePath + "\x00" + method.ReceiverType + "\x00" + method.Name + "\x00" + arityKey(method.ArgCount)

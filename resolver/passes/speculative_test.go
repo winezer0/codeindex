@@ -51,10 +51,9 @@ func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *test
 	if len(edges) != 1 {
 		t.Fatalf("edge count = %d, want one persisted call edge", len(edges))
 	}
-	got := edges[0].Meta[basetypes.MetaCandidateIDs]
-	ids, ok := got.([]string)
-	if !ok || len(ids) != 2 {
-		t.Fatalf("candidate ids = %#v", got)
+	ids := candidateEvidenceIDs(edges[0])
+	if len(ids) != 2 {
+		t.Fatalf("candidate ids = %#v", ids)
 	}
 	if edges[0].Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonSpeculativeDispatch {
 		t.Fatalf("resolver reason = %#v", edges[0].Meta[basetypes.MetaResolverReason])
@@ -193,7 +192,7 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	for stored := range edges {
-		ids := candidateIDsFromMeta(stored.Meta[basetypes.MetaCandidateIDs])
+		ids := candidateEvidenceIDs(stored)
 		if len(ids) != 1 || ids[0] != first.ID {
 			t.Fatalf("candidate ids = %#v, want [%s]", ids, first.ID)
 		}
@@ -233,13 +232,22 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 		t.Fatal(err)
 	}
 	for stored := range edges {
-		ids := candidateIDsFromMeta(stored.Meta[basetypes.MetaCandidateIDs])
+		ids := candidateEvidenceIDs(stored)
 		if len(ids) != 2 || ids[0] != first.ID || ids[1] != second.ID {
 			t.Fatalf("candidate ids = %#v, want both compatible implementations", ids)
 		}
 		return
 	}
 	t.Fatal("expected dynamic call edge")
+}
+
+func candidateEvidenceIDs(edge *basetypes.Edge) []string {
+	values, _ := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = append(result, value.CandidateID)
+	}
+	return result
 }
 func dynamicDispatchTestScope(t *testing.T) scope.CodeScope {
 	t.Helper()

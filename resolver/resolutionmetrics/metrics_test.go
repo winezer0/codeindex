@@ -13,7 +13,10 @@ import (
 func TestSummarize(t *testing.T) {
 	dynamic := &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous,
 		ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex,
-		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "b"}, basetypes.MetaCandidateSource: "crossrepo_workspace",
+		Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+			{CandidateID: "a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}},
+			{CandidateID: "b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}},
+		}, basetypes.MetaCandidateSource: "crossrepo_workspace",
 			basetypes.MetaCallablePolicyIndeterminateReasons: []string{callablepolicy.ReasonVisibilityContextUnknown},
 			basetypes.MetaCallablePolicyIndeterminateCount:   1}}
 	dynamicdispatch.StampFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
@@ -59,7 +62,7 @@ func TestCandidateMetadataSizeHandlesInvalidValues(t *testing.T) {
 	if candidateMetadataSize(nil) != 0 {
 		t.Fatal("nil edge metadata size must be zero")
 	}
-	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCandidateIDs: func() {}}}
+	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCandidateEvidence: func() {}}}
 	if candidateMetadataSize(edge) != 0 {
 		t.Fatal("invalid metadata size must be zero")
 	}

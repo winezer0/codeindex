@@ -68,26 +68,27 @@ type nodeOutput struct {
 
 // edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
-	From              string                        `json:"from"`
-	To                string                        `json:"to"`
-	Kind              string                        `json:"kind"`
-	SourceFile        string                        `json:"source_file"`
-	Line              int                           `json:"line"`
-	SourceCol         int                           `json:"source_col"`
-	Origin            string                        `json:"origin,omitempty"`
-	OriginScore       float64                       `json:"origin_score"`
-	SemanticSource    string                        `json:"semantic_source,omitempty"`
-	ResolverReason    string                        `json:"resolver_reason,omitempty"`
-	ResolutionState   string                        `json:"resolution_state"`
-	CandidateNodeIDs  []string                      `json:"candidate_node_ids,omitempty"`
-	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
-	BoundaryKind      basetypes.CallBoundaryKind    `json:"boundary_kind,omitempty"`
-	Speculative       bool                          `json:"speculative,omitempty"`
-	CrossRepo         bool                          `json:"cross_repo,omitempty"`
-	Vias              []string                      `json:"vias,omitempty"`
-	ReturnUsage       string                        `json:"return_usage,omitempty"`
-	Alias             string                        `json:"alias,omitempty"`
-	Meta              map[string]any                `json:"meta,omitempty"`
+	From               string                        `json:"from"`
+	To                 string                        `json:"to"`
+	Kind               string                        `json:"kind"`
+	SourceFile         string                        `json:"source_file"`
+	Line               int                           `json:"line"`
+	SourceCol          int                           `json:"source_col"`
+	Origin             string                        `json:"origin,omitempty"`
+	OriginScore        float64                       `json:"origin_score"`
+	SemanticSource     string                        `json:"semantic_source,omitempty"`
+	ResolverReason     string                        `json:"resolver_reason,omitempty"`
+	ResolutionState    string                        `json:"resolution_state"`
+	CandidateNodeIDs   []string                      `json:"candidate_node_ids,omitempty"`
+	CandidateEvidence  []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
+	ResolutionSupports []basetypes.CandidateSupport  `json:"resolution_supports,omitempty"`
+	BoundaryKind       basetypes.CallBoundaryKind    `json:"boundary_kind,omitempty"`
+	Speculative        bool                          `json:"speculative,omitempty"`
+	CrossRepo          bool                          `json:"cross_repo,omitempty"`
+	Vias               []string                      `json:"vias,omitempty"`
+	ReturnUsage        string                        `json:"return_usage,omitempty"`
+	Alias              string                        `json:"alias,omitempty"`
+	Meta               map[string]any                `json:"meta,omitempty"`
 }
 
 // outputJSON serializes the indexing results as JSON.
@@ -179,13 +180,14 @@ func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 	return edgeOutput{
 		From: edge.From, To: edge.To, Kind: string(edge.Kind), SourceFile: edge.SourceFile,
 		Line: edge.Line, SourceCol: edge.SourceCol, Origin: edge.Origin, OriginScore: basetypes.OriginScore(edge.Origin),
-		SemanticSource:    edgeMetaString(edge, basetypes.MetaSemanticSource),
-		ResolverReason:    edgeMetaString(edge, basetypes.MetaResolverReason),
-		ResolutionState:   string(traverse.ResolutionStateOf(edge)),
-		CandidateNodeIDs:  traverse.ExplicitCandidateNodeIDsFromEdge(edge),
-		CandidateEvidence: traverse.CandidateEvidenceFromEdge(edge),
-		BoundaryKind:      edge.BoundaryKind,
-		Speculative:       edge.Origin == basetypes.OriginSpeculative, CrossRepo: edge.CrossRepo,
+		SemanticSource:     edgeMetaString(edge, basetypes.MetaSemanticSource),
+		ResolverReason:     edgeMetaString(edge, basetypes.MetaResolverReason),
+		ResolutionState:    string(traverse.ResolutionStateOf(edge)),
+		CandidateNodeIDs:   traverse.ExplicitCandidateNodeIDsFromEdge(edge),
+		CandidateEvidence:  traverse.CandidateEvidenceFromEdge(edge),
+		ResolutionSupports: traverse.ResolutionSupportsFromEdge(edge),
+		BoundaryKind:       edge.BoundaryKind,
+		Speculative:        edge.Origin == basetypes.OriginSpeculative, CrossRepo: edge.CrossRepo,
 		Vias: append([]string(nil), edge.Vias...), ReturnUsage: edge.MetaReturnUsage(), Alias: edge.Alias, Meta: edge.Meta,
 	}
 }

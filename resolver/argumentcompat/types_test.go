@@ -6,22 +6,22 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func TestCompatible(t *testing.T) {
+func TestEvaluate(t *testing.T) {
 	tests := []struct {
 		name     string
 		expected []string
 		actual   []string
-		want     bool
+		want     basetypes.EvidenceVerdict
 	}{
-		{name: "equal", expected: []string{"[]byte"}, actual: []string{"[]byte"}, want: true},
-		{name: "conflict", expected: []string{"[]byte"}, actual: []string{"string"}},
-		{name: "interface", expected: []string{"io.Writer"}, actual: []string{"*bytes.Buffer"}, want: true},
-		{name: "unknown", expected: []string{"string"}, actual: []string{""}, want: true},
+		{name: "equal", expected: []string{"[]byte"}, actual: []string{"[]byte"}, want: basetypes.EvidenceMatch},
+		{name: "conflict", expected: []string{"[]byte"}, actual: []string{"string"}, want: basetypes.EvidenceConflict},
+		{name: "interface", expected: []string{"io.Writer"}, actual: []string{"*bytes.Buffer"}, want: basetypes.EvidenceUnknown},
+		{name: "unknown", expected: []string{"string"}, actual: []string{""}, want: basetypes.EvidenceUnknown},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Compatible(tt.expected, tt.actual); got != tt.want {
-				t.Fatalf("Compatible() = %t, want %t", got, tt.want)
+			if got := Evaluate(tt.expected, tt.actual); got != tt.want {
+				t.Fatalf("Evaluate() = %v, want %v", got, tt.want)
 			}
 		})
 	}

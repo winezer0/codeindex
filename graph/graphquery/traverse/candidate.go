@@ -44,7 +44,7 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 	}
 	maxCandidates := policy.Budget.MaxCandidates
 	if maxCandidates <= 0 {
-		maxCandidates = 8
+		maxCandidates = basetypes.DefaultPersistedCandidateLimit
 	}
 	wanted := make(map[string]struct{}, len(nodeIDs))
 	for _, nodeID := range nodeIDs {
@@ -52,7 +52,7 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 			wanted[nodeID] = struct{}{}
 		}
 	}
-	projections := collectIncomingCandidates(ctx, all, wanted, maxCandidates)
+	projections := collectIncomingCandidates(ctx, all, wanted, maxCandidates, policy)
 	if err := ctx.Err(); err != nil || len(projections) == 0 {
 		return edgesByNode, err
 	}
@@ -68,6 +68,7 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 			clone := *projection.edge
 			clone.To = projection.id
 			clone.Meta = CloneQueryMeta(projection.edge.Meta)
+			clone.Meta[basetypes.MetaCandidateEvidence] = candidateEvidenceForID(projection.edge, projection.id)
 			clone.Meta[basetypes.MetaQueryCandidateBranch] = true
 			recordQueryWork(ctx, 0, 1, 0)
 			if Evaluate(&clone, filterOptions(policy)).Allowed {
@@ -86,7 +87,7 @@ func incomingCandidateEdges(ctx context.Context, reader graph_store.ContextQuery
 	return graph_store.ReadAllEdgesStrict(ctx, reader)
 }
 
-func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wanted map[string]struct{}, limit int) map[string][]incomingCandidateProjection {
+func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wanted map[string]struct{}, limit int, policy Policy) map[string][]incomingCandidateProjection {
 	result := make(map[string][]incomingCandidateProjection)
 	for _, edge := range edges {
 		if ctx.Err() != nil {
@@ -95,9 +96,12 @@ func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wan
 		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
+		if !candidateEdgeExpansionEnabled(policy, edge) {
+			continue
+		}
 		candidateIDs := CandidateNodeIDsFromEdge(edge)
 		if len(candidateIDs) > limit {
-			candidateIDs = candidateIDs[:limit]
+			continue
 		}
 		for _, candidateID := range candidateIDs {
 			if _, exists := wanted[candidateID]; exists {
@@ -115,10 +119,17 @@ type incomingCandidateProjection struct {
 }
 
 func candidateExpansionEnabled(policy Policy) bool {
-	if !policy.IncludeDynamicCandidates {
+	if !policy.IncludePotentialCandidates && !policy.IncludeDynamicCandidates {
 		return false
 	}
-	return len(policy.Confidence.States) == 0 || ContainsResolutionState(policy.Confidence.States, StateCandidate)
+	return len(policy.Confidence.States) == 0 || ContainsResolutionState(policy.Confidence.States, StatePotential)
+}
+
+func candidateEdgeExpansionEnabled(policy Policy, edge *basetypes.Edge) bool {
+	if edge != nil && edge.Origin == basetypes.OriginSpeculative {
+		return policy.IncludeDynamicCandidates
+	}
+	return policy.IncludePotentialCandidates
 }
 
 // CandidateNodeIDs returns stable candidate IDs and applies endpoint fallback.
@@ -143,9 +154,6 @@ func CandidateNodeIDs(edge *basetypes.Edge, reverse bool) []string {
 			return ids
 		}
 	}
-	if ids := candidateIDsFromMeta(edge); len(ids) > 0 {
-		return ids
-	}
 	if reverse {
 		return []string{edge.From}
 	}
@@ -157,22 +165,35 @@ func CandidateEvidenceFromEdge(edge *basetypes.Edge) []basetypes.CandidateEviden
 	if edge == nil || edge.Meta == nil {
 		return nil
 	}
-	switch typed := edge.Meta[basetypes.MetaCandidateEvidence].(type) {
-	case []basetypes.CandidateEvidence:
-		return append([]basetypes.CandidateEvidence(nil), typed...)
-	case []any:
-		return decodeCandidateEvidenceList(typed)
-	case []map[string]any:
-		out := make([]basetypes.CandidateEvidence, 0, len(typed))
-		for _, item := range typed {
-			if evidence, ok := decodeCandidateEvidence(item); ok {
-				out = append(out, evidence)
-			}
-		}
-		return out
-	default:
+	values, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
 		return nil
 	}
+	return values
+}
+
+// ResolutionSupportsFromEdge reads evidence retained for one confirmed target.
+func ResolutionSupportsFromEdge(edge *basetypes.Edge) []basetypes.CandidateSupport {
+	if edge == nil || edge.Meta == nil {
+		return nil
+	}
+	values, err := basetypes.DecodeResolutionSupports(edge.Meta[basetypes.MetaResolutionSupports])
+	if err != nil {
+		return nil
+	}
+	return values
+}
+
+// CandidateExclusionsFromEdge reads explicit candidate conflicts from edge metadata.
+func CandidateExclusionsFromEdge(edge *basetypes.Edge) []basetypes.CandidateExclusion {
+	if edge == nil || edge.Meta == nil {
+		return nil
+	}
+	values, err := basetypes.DecodeCandidateExclusions(edge.Meta[basetypes.MetaCandidateExclusions])
+	if err != nil {
+		return nil
+	}
+	return values
 }
 
 // CandidateNodeIDsFromEdge returns candidate IDs with endpoint fallback.
@@ -192,60 +213,7 @@ func ExplicitCandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
 			ids = appendCandidateID(ids, seen, item.CandidateID)
 		}
 	}
-	for _, id := range candidateIDsFromMeta(edge) {
-		ids = appendCandidateID(ids, seen, id)
-	}
 	return ids
-}
-
-func decodeCandidateEvidenceList(values []any) []basetypes.CandidateEvidence {
-	out := make([]basetypes.CandidateEvidence, 0, len(values))
-	for _, value := range values {
-		if evidence, ok := decodeCandidateEvidence(value); ok {
-			out = append(out, evidence)
-		}
-	}
-	return out
-}
-
-func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
-	mapValue, ok := value.(map[string]any)
-	if !ok {
-		return basetypes.CandidateEvidence{}, false
-	}
-	result := basetypes.CandidateEvidence{}
-	result.CandidateID, _ = mapValue["candidate_id"].(string)
-	if rank, ok := mapValue["rank"].(float64); ok {
-		result.Rank = int(rank)
-	}
-	if rank, ok := mapValue["rank"].(int); ok {
-		result.Rank = rank
-	}
-	result.MatchType, _ = mapValue["match_type"].(string)
-	result.Reason, _ = mapValue["reason"].(string)
-	result.ImportPath, _ = mapValue["import_path"].(string)
-	result.ImportedName, _ = mapValue["imported_name"].(string)
-	return result, result.CandidateID != ""
-}
-
-func candidateIDsFromMeta(edge *basetypes.Edge) []string {
-	if edge == nil || edge.Meta == nil {
-		return nil
-	}
-	switch typed := edge.Meta[basetypes.MetaCandidateIDs].(type) {
-	case []string:
-		return append([]string(nil), typed...)
-	case []any:
-		ids := make([]string, 0, len(typed))
-		for _, item := range typed {
-			if id, ok := item.(string); ok && id != "" {
-				ids = append(ids, id)
-			}
-		}
-		return ids
-	default:
-		return nil
-	}
 }
 
 func appendCandidateID(ids []string, seen map[string]struct{}, id string) []string {
