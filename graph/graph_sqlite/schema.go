@@ -280,33 +280,4 @@ AFTER DELETE ON import_bindings BEGIN
       AND start_line=OLD.start_line AND start_col=OLD.start_col AND binding_ordinal=OLD.binding_ordinal;
 END;
 
--- ref_facts is the resolved-reference sidecar: one row per reference edge
--- that resolved to a concrete target, recording the target + its provenance.
--- Denormalized file_path + lang make "all reference
--- facts originating in file X" a single indexed query (the scope unit for
--- incremental re-resolution and the audit/diff surface). repo_prefix scopes
--- per-scope. PK is (scope_id, from_id, to_id, kind, line) so re-resolving a
--- file replaces its facts in place; WITHOUT ROWID — the PK index IS the table.
-CREATE TABLE IF NOT EXISTS ref_facts (
-    workspace_id  TEXT NOT NULL DEFAULT '',
-    scope_id      TEXT NOT NULL,
-    repo_prefix   TEXT NOT NULL DEFAULT '',
-    from_id       TEXT NOT NULL,
-    to_id         TEXT NOT NULL,
-    kind          TEXT NOT NULL,
-    ref_name      TEXT NOT NULL DEFAULT '',
-    line          INTEGER NOT NULL DEFAULT 0,
-    origin        TEXT NOT NULL DEFAULT '',
-    candidates    TEXT NOT NULL DEFAULT '',
-    file_path     TEXT NOT NULL DEFAULT '',
-    lang          TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (scope_id, from_id, to_id, kind, line)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS ref_facts_by_file ON ref_facts(scope_id, file_path);
--- ref_facts_by_target backs the reverse lookup ("which files hold a fact
--- resolving TO these symbols") that affected-by re-resolution runs when a
--- file's symbol signatures change. Without it that query is a full
--- ref_facts scan — the PK leads with from_id, not to_id.
-CREATE INDEX IF NOT EXISTS ref_facts_by_target ON ref_facts(scope_id, to_id);
-
 `

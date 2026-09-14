@@ -49,10 +49,6 @@ func (s *Store) removeNodesByIDContext(ctx context.Context, ids []string) (int, 
 				return 0, 0, err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM ref_facts WHERE from_id = ? OR to_id = ?`, id, id); err != nil {
-			_ = tx.Rollback()
-			return 0, 0, err
-		}
 		result, err = tx.ExecContext(ctx, `DELETE FROM nodes WHERE id = ?`, id)
 		if err != nil {
 			_ = tx.Rollback()

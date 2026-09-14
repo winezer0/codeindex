@@ -79,7 +79,7 @@ func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.Re
 	if err := deleteScopeRowsTxContext(ctx, tx, "import_bindings", scopeIDs, "resolution_source <> ?", basetypes.ImportBindingSourceUserConfig); err != nil {
 		return 0, 0, err
 	}
-	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "repo_index_state"} {
+	for _, table := range []string{"file_mtimes", "constant_values", "repo_index_state"} {
 		if err := deleteScopeRowsTxContext(ctx, tx, table, scopeIDs, ""); err != nil {
 			return 0, 0, err
 		}
@@ -114,11 +114,11 @@ SELECT scope_id FROM code_scopes WHERE workspace_id = ? AND repo_prefix = ? AND 
 UNION SELECT DISTINCT scope_id FROM nodes WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
 UNION SELECT scope_id FROM repo_index_state WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
 UNION SELECT scope_id FROM constant_values WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
-UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
-UNION SELECT scope_id FROM ref_facts WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''`,
+
+UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''`,
 		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
 		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
-		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix)
+		repository.WorkspaceID, repository.RepoPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -196,9 +196,6 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 			if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
 				return 0, edgesRemoved, err
 			}
-		}
-		if _, err := s.db.ExecContext(ctx, `DELETE FROM ref_facts WHERE from_id = ? OR to_id = ?`, id, id); err != nil {
-			return 0, edgesRemoved, err
 		}
 	}
 	res, err := deleteNodes.ExecContext(ctx, scope)

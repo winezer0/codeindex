@@ -211,7 +211,7 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 			EXISTS(SELECT 1 FROM nodes) OR EXISTS(SELECT 1 FROM edges) OR
 			EXISTS(SELECT 1 FROM file_mtimes) OR EXISTS(SELECT 1 FROM repo_index_state) OR
 			EXISTS(SELECT 1 FROM constant_values) OR EXISTS(SELECT 1 FROM import_bindings) OR
-			EXISTS(SELECT 1 FROM import_binding_unit_candidates) OR EXISTS(SELECT 1 FROM ref_facts)`).Scan(&hasData); err != nil {
+			EXISTS(SELECT 1 FROM import_binding_unit_candidates)`).Scan(&hasData); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("sqlite graph mode probe: %w", err)
 		}

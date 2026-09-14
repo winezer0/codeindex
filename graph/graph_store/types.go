@@ -26,30 +26,9 @@ type ConstantValueRow struct {
 	Value       string // Original literal value of the constant
 }
 
-// RefFact is a code-reference-relationship persistence data entry.
-// Stores a complete code reference association: from source node FromID to target node ToID, along with the resolution origin tier.
-// Data is persisted per source file, supporting traceability and diff comparison.
-// Distinct from the ordinary code graph: this structure stores **fully resolved** reference targets and five-tier origin information;
-// when ambiguous references exist, the candidate node list is stored in Candidates for subsequent disambiguation and data auditing.
-type RefFact struct {
-	WorkspaceID string   // Workspace the entry belongs to
-	ScopeID     string   // Complete code scope the entry belongs to
-	RepoPrefix  string   // Canonical repository identity
-	FromID      string   // Reference source node ID
-	ToID        string   // Referenced target node ID
-	Kind        string   // Association-relationship type (call, reference, etc.)
-	RefName     string   // Original name of the referenced symbol
-	Line        int      // Line number in the code
-	Origin      string   // Precise resolution origin tier
-	Candidates  []string // Candidate node ID list for ambiguous scenarios
-	FilePath    string   // Source file path the entry belongs to (redundant field for fast per-file lookup)
-	Lang        string   // Programming language of the code
-}
-
 // SidecarSnapshot contains the auxiliary facts that must move with a graph snapshot.
 type SidecarSnapshot struct {
 	ConstantValues []ConstantValueRow
-	RefFacts       []RefFact
 }
 
 // EdgeReindex is the edge-relationship reindex data carrier, used for ReindexEdges operations.

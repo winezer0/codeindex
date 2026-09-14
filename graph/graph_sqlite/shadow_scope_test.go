@@ -154,19 +154,12 @@ func TestShadowSidecarsEnforceScopedMode(t *testing.T) {
 				ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID,
 				RepoPrefix: codeScope.RepoPrefix, NodeID: node.ID, FilePath: "./main.go", Value: "1",
 			}},
-			RefFacts: []graph_store.RefFact{{
-				ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID,
-				RepoPrefix: codeScope.RepoPrefix, FromID: node.ID, ToID: node.ID,
-				Kind: string(basetypes.EdgeReferences), FilePath: "./main.go",
-			}},
 		}))
 		require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 		require.NoError(t, s.ValidateScopeIntegrityContext(context.Background()))
-		var constantPath, refPath string
+		var constantPath string
 		require.NoError(t, s.db.QueryRow(`SELECT file_path FROM constant_values`).Scan(&constantPath))
-		require.NoError(t, s.db.QueryRow(`SELECT file_path FROM ref_facts`).Scan(&refPath))
 		require.Equal(t, "main.go", constantPath)
-		require.Equal(t, "main.go", refPath)
 		require.ErrorContains(t, s.AddNodeContext(context.Background(), &basetypes.Node{ID: "legacy", Kind: basetypes.KindFunction}), "scope ID is required")
 	})
 

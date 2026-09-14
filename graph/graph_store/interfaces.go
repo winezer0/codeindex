@@ -187,18 +187,6 @@ type ContextConstantValueReader interface {
 	ConstantValuesByNodeIDsContext(context.Context, string, []string) (map[string]string, error)
 }
 
-// RefFactsWriter persists reference facts.
-type RefFactsWriter interface {
-	BulkSetRefFactsContext(context.Context, string, []RefFact) error
-	DeleteRefFactsByFilesContext(context.Context, string, []string) error
-}
-
-// RefFactsReader reads reference facts by source or target.
-type RefFactsReader interface {
-	LoadRefFactsByFilesContext(context.Context, string, []string) ([]RefFact, error)
-	LoadRefFactsByTargetsContext(context.Context, string, []string) (map[string][]RefFact, error)
-}
-
 // RepoIndexStateWriter persists repository freshness state.
 type RepoIndexStateWriter interface {
 	SetRepoIndexStateContext(context.Context, RepoIndexState) error

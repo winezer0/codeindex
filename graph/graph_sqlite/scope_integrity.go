@@ -28,8 +28,7 @@ func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {
 		EXISTS(SELECT 1 FROM import_binding_unit_candidates WHERE scope_id<>'') OR
 		EXISTS(SELECT 1 FROM file_mtimes WHERE scope_id<>'') OR
 		EXISTS(SELECT 1 FROM repo_index_state WHERE scope_id<>'') OR
-		EXISTS(SELECT 1 FROM constant_values WHERE scope_id<>'') OR
-		EXISTS(SELECT 1 FROM ref_facts WHERE scope_id<>'')`).Scan(&scoped); err != nil {
+		EXISTS(SELECT 1 FROM constant_values WHERE scope_id<>'')`).Scan(&scoped); err != nil {
 		return backendErr("scope_registry_presence", err)
 	}
 	if scoped {
@@ -88,9 +87,6 @@ func (s *Store) validatePersistedScopeReferences(ctx context.Context) error {
 		UNION ALL
 		SELECT 'constant_values', v.scope_id FROM constant_values v LEFT JOIN code_scopes c ON c.scope_id=v.scope_id
 		WHERE c.scope_id IS NULL OR v.workspace_id<>c.workspace_id OR v.repo_prefix<>c.repo_prefix
-		UNION ALL
-		SELECT 'ref_facts', f.scope_id FROM ref_facts f LEFT JOIN code_scopes c ON c.scope_id=f.scope_id
-		WHERE c.scope_id IS NULL OR f.workspace_id<>c.workspace_id OR f.repo_prefix<>c.repo_prefix
 	) ORDER BY table_name, scope_id LIMIT 1`)
 	var tableName, scopeID string
 	if err := row.Scan(&tableName, &scopeID); err != nil {

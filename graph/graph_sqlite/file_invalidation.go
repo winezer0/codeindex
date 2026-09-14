@@ -72,9 +72,6 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 				return 0, 0, backendErr("invalidate_files_delete_sidecar", err)
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM ref_facts WHERE from_id = ? OR to_id = ?`, id, id); err != nil {
-			return 0, 0, backendErr("invalidate_files_delete_ref_facts", err)
-		}
 	}
 	for _, id := range nodeIDs {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM nodes WHERE id = ?`, id); err != nil {

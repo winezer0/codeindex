@@ -56,13 +56,6 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 			},
 		},
 		{
-			name: "reference facts",
-			call: func() error {
-				_, err := store.LoadRefFactsByFilesContext(ctx, codeScopeID, []string{"main.go"})
-				return err
-			},
-		},
-		{
 			name: "file subgraph",
 			call: func() error {
 				_, _, err := store.GetFileSubGraphContext(ctx, "main.go")

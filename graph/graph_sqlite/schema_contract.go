@@ -28,7 +28,7 @@ import (
 func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
 		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
-		"constant_values", "import_bindings", "import_binding_unit_candidates", "ref_facts", "edge_candidate_targets",
+		"constant_values", "import_bindings", "import_binding_unit_candidates", "edge_candidate_targets",
 		"node_search_fts", "codeindex_meta",
 	} {
 		var name string
@@ -48,7 +48,6 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"constant_values":                {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
 		"import_bindings":                {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "language", "import_site_id", "raw_import_path", "import_path", "local_name", "imported_name", "exported_name", "declared_package_name", "unit_hint_kind", "unit_hint_module_id", "unit_hint_logical_path", "unit_hint_display_name", "target_unit_id", "candidate_unit_ids", "start_line", "start_col", "binding_ordinal", "binding_kind", "resolution_source", "origin", "module_class", "resolution_state"},
 		"import_binding_unit_candidates": {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal", "unit_id", "candidate_ordinal"},
-		"ref_facts":                      {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
 	} {
 		if err := requireTableColumns(db, table, contract); err != nil {
 			return err
@@ -63,7 +62,6 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"constant_values":                {"scope_id", "node_id"},
 		"import_bindings":                {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
 		"import_binding_unit_candidates": {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal", "unit_id"},
-		"ref_facts":                      {"scope_id", "from_id", "to_id", "kind", "line"},
 		"edge_candidate_targets":         {"edge_id", "target_id"},
 	} {
 		if err := requireTablePrimaryKey(db, table, primaryKey); err != nil {

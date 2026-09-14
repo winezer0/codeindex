@@ -49,7 +49,7 @@ func TestReindexFilesContextPublishesSQLiteSnapshotAtomically(t *testing.T) {
 	require.Contains(t, names, "RunV2")
 	require.NotContains(t, names, "Run")
 }
-func TestReindexFilesContextPreservesSQLiteCoreSidecars(t *testing.T) {
+func TestReindexFilesContextPreservesSQLiteConstantValueSidecar(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/sidecars\ngo 1.21\n"), 0644))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
@@ -73,17 +73,12 @@ func TestReindexFilesContextPreservesSQLiteCoreSidecars(t *testing.T) {
 	require.NotEmpty(t, mainID)
 	require.NotEmpty(t, libID)
 	require.NoError(t, store.BulkSetConstantValuesContext(t.Context(), codeScope.ScopeID, []graph_store.ConstantValueRow{{NodeID: mainID, FilePath: "main.go", Value: "keep"}, {NodeID: libID, FilePath: "lib.go", Value: "drop"}}))
-	require.NoError(t, store.BulkSetRefFactsContext(t.Context(), codeScope.ScopeID, []graph_store.RefFact{{FromID: mainID, ToID: "external:keep", Kind: "calls", FilePath: "main.go"}, {FromID: mainID, ToID: libID, Kind: "calls", FilePath: "main.go"}, {FromID: libID, ToID: "external:drop", Kind: "calls", FilePath: "lib.go"}}))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc RunV2() {}\n"), 0644))
 	_, err = idx.ReindexFilesContext(t.Context(), dir, []string{"lib.go"})
 	require.NoError(t, err)
 	values, err := store.ConstantValuesByNodeIDsContext(t.Context(), codeScope.ScopeID, []string{mainID, libID})
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{mainID: "keep"}, values)
-	facts, err := store.LoadRefFactsByFilesContext(t.Context(), codeScope.ScopeID, nil)
-	require.NoError(t, err)
-	require.Len(t, facts, 1)
-	require.Equal(t, mainID, facts[0].FromID)
 }
 func nodeIDByName(nodes []*basetypes.Node, name string) string {
 	for _, node := range nodes {

@@ -9,53 +9,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/parser/basetypes"
 )
 
-func filterIncrementalRefFacts(ctx context.Context, facts []graph_store.RefFact, stage *graph_memory.Graph, affected []string) ([]graph_store.RefFact, error) {
-	if len(facts) == 0 {
-		return nil, nil
-	}
-	paths := make(map[string]struct{}, len(affected))
-	for _, file := range affected {
-		paths[file] = struct{}{}
-	}
-	nodes, err := graph_store.ReadAllNodesStrict(ctx, stage)
-	if err != nil {
-		return nil, err
-	}
-	fromIDs := make(map[string]struct{}, len(nodes))
-	targetIDs := make(map[string]struct{}, len(nodes))
-	for _, node := range nodes {
-		if node != nil {
-			fromIDs[node.ID] = struct{}{}
-			targetIDs[node.ID] = struct{}{}
-		}
-	}
-	result := make([]graph_store.RefFact, 0, len(facts))
-	for _, fact := range facts {
-		if _, changed := paths[fact.FilePath]; changed {
-			continue
-		}
-		if _, exists := fromIDs[fact.FromID]; !exists {
-			continue
-		}
-		if isResolvedRefTarget(fact.ToID) {
-			if _, exists := targetIDs[fact.ToID]; !exists {
-				continue
-			}
-		}
-		fact.Candidates = append([]string(nil), fact.Candidates...)
-		result = append(result, fact)
-	}
-	return result, nil
-}
-func isResolvedRefTarget(targetID string) bool {
-	if targetID == "" {
-		return false
-	}
-	return basetypes.ToNodeFromID(targetID).IsResolved
-}
 func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, current, original graph_store.SidecarSnapshot, changed []string) (graph_store.SidecarSnapshot, error) {
 	nodes, err := graph_store.ReadAllNodesStrict(ctx, stage)
 	if err != nil {
@@ -85,13 +40,8 @@ func mergeIncrementalSidecars(ctx context.Context, stage *graph_memory.Graph, cu
 			preserved.ConstantValues = append(preserved.ConstantValues, row)
 		}
 	}
-	preserved.RefFacts, err = filterIncrementalRefFacts(ctx, original.RefFacts, stage, changed)
-	if err != nil {
-		return graph_store.SidecarSnapshot{}, err
-	}
 	return graph_store.SidecarSnapshot{
 		ConstantValues: append(preserved.ConstantValues, current.ConstantValues...),
-		RefFacts:       append(preserved.RefFacts, current.RefFacts...),
 	}, nil
 }
 func existingIncrementalFiles(root string, files []string) ([]string, error) {
@@ -121,11 +71,6 @@ func repositorySidecarSnapshot(ctx context.Context, stage *graph_memory.Graph, s
 	for _, row := range snapshot.ConstantValues {
 		if _, ok := allowed[row.ScopeID]; ok {
 			result.ConstantValues = append(result.ConstantValues, row)
-		}
-	}
-	for _, row := range snapshot.RefFacts {
-		if _, ok := allowed[row.ScopeID]; ok {
-			result.RefFacts = append(result.RefFacts, row)
 		}
 	}
 	return result, nil
