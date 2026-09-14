@@ -26,7 +26,7 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	idx, err := indexer.New(store, indexer.NewRegistry(), cfg, nil)
 	if err != nil {
 		t.Fatalf("new indexer: %v", err)

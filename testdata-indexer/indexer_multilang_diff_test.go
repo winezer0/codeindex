@@ -88,13 +88,13 @@ func resolveRustDiffFixtureRoots(nodes []*basetypes.Node) {
 			continue
 		}
 		_, logicalPath := indexerlanguage.ResolveRustCodeUnit(node)
-		boundaries := callable.AccessBoundaries(node)
+		boundaries := callable.AccessScopes(node)
 		for index := range boundaries {
 			if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
 				boundaries[index].Root = indexerlanguage.ResolveRustAccessRoot(node, logicalPath, boundaries[index].Root)
 			}
 		}
-		callable.SetAccessBoundaries(node, boundaries)
+		callable.SetAccessScopes(node, boundaries)
 	}
 }
 func collectExtractorFiles(t *testing.T, root string, exts []string) []string {

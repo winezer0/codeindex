@@ -70,7 +70,7 @@ func TestPolicyExclusionReasonUsesEvidenceDimension(t *testing.T) {
 	tests := []struct{ reason, language, want string }{
 		{callablepolicy.ReasonFileVisibilityConflict, basetypes.LanguageTypeScript, basetypes.CandidateExclusionUnitIdentityConflict},
 		{callablepolicy.ReasonPackageVisibilityConflict, basetypes.LanguageGo, basetypes.CandidateExclusionPackagePathConflict},
-		{callablepolicy.ReasonInternalVisibilityConflict, basetypes.LanguageGo, basetypes.CandidateExclusionAccessBoundaryConflict},
+		{callablepolicy.ReasonInternalVisibilityConflict, basetypes.LanguageGo, basetypes.CandidateExclusionAccessScopeConflict},
 		{callablepolicy.ReasonInternalVisibilityConflict, basetypes.LanguageCSharp, basetypes.CandidateExclusionBuildIdentityConflict},
 	}
 	for _, test := range tests {

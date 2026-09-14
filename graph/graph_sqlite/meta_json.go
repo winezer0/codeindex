@@ -9,18 +9,18 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func encodeAccessBoundaries(value []basetypes.AccessBoundaryFact) ([]byte, error) {
+func encodeAccessScopes(value []basetypes.AccessScopeFact) ([]byte, error) {
 	if len(value) == 0 {
 		return nil, nil
 	}
 	return json.Marshal(value)
 }
 
-func decodeAccessBoundaries(value []byte) ([]basetypes.AccessBoundaryFact, error) {
+func decodeAccessScopes(value []byte) ([]basetypes.AccessScopeFact, error) {
 	if len(value) == 0 {
 		return nil, nil
 	}
-	var result []basetypes.AccessBoundaryFact
+	var result []basetypes.AccessScopeFact
 	if err := json.Unmarshal(value, &result); err != nil {
 		return nil, fmt.Errorf("decode access boundaries: %w", err)
 	}

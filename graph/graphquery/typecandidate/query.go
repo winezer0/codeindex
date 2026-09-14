@@ -109,7 +109,7 @@ func CandidateFromEdge(sourceID string, edge *basetypes.Edge, defaultRole basety
 		SourceID: sourceID, Target: target, Role: role, ReturnPosition: position,
 		Raw: metaString(edge.Meta, basetypes.MetaDeclaredType), Evidence: evidence,
 		Annotation:     basetypes.TypeAnnotationState(metaString(edge.Meta, basetypes.MetaTypeAnnotationState)),
-		Classification: basetypes.TargetClassification{ModuleClass: edge.TargetModuleClass, State: edge.ResolutionState, Relation: edge.TargetRelation, Evidence: edge.ResolutionEvidence, Boundary: edge.BoundaryKind},
+		Classification: basetypes.TargetClassification{ModuleClass: edge.TargetModuleClass, State: edge.ResolutionState, Relation: edge.TargetRelation, Evidence: edge.ResolutionEvidence, Boundary: edge.CallBoundaryKind},
 		Reason:         basetypes.TypeDecisionReason(metaString(edge.Meta, basetypes.MetaTypeDecisionReason)),
 	}
 }

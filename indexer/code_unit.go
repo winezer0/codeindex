@@ -28,46 +28,46 @@ func applyCodeUnitIdentity(node *basetypes.Node) {
 	node.UnitKind = kind
 	moduleID := codeUnitModuleID(node)
 	node.UnitID = strings.Join([]string{node.ScopeID, node.ProjectID, langimports.CodeUnitLanguageFamily(node.Language), kind, moduleID, logicalPath}, "\x00")
-	if err := resolveAccessBoundaries(node, logicalPath); err != nil {
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+	if err := resolveAccessScopes(node, logicalPath); err != nil {
+		node.AccessScopeState = basetypes.AccessScopeStateIncomplete
 		return
 	}
-	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	if err := callable.ValidateIndexedAccessBoundaries(node); err != nil {
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+	node.AccessScopeState = basetypes.AccessScopeStateComplete
+	if err := callable.ValidateIndexedAccessScopes(node); err != nil {
+		node.AccessScopeState = basetypes.AccessScopeStateIncomplete
 	}
 }
 
 func materializeScopedBoundaryState(node *basetypes.Node) {
-	if node == nil || node.ScopeID == "" || node.AccessBoundaryState != basetypes.AccessBoundaryStateParsed {
+	if node == nil || node.ScopeID == "" || node.AccessScopeState != basetypes.AccessScopeStateParsed {
 		return
 	}
-	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-	for _, boundary := range callable.AccessBoundaries(node) {
+	node.AccessScopeState = basetypes.AccessScopeStateComplete
+	for _, boundary := range callable.AccessScopes(node) {
 		if boundary.Scope != basetypes.AccessScopeUnrestricted && (boundary.Identity == "" || (boundary.Scope == basetypes.AccessScopeDirectorySubtree && boundary.Root == "")) {
-			node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+			node.AccessScopeState = basetypes.AccessScopeStateIncomplete
 			return
 		}
 	}
 }
 
-// resolveAccessBoundaries resolves parser facts and appends language-container constraints.
-func resolveAccessBoundaries(node *basetypes.Node, logicalPath string) error {
-	boundaries := callable.AccessBoundaries(node)
+// resolveAccessScopes resolves parser facts and appends language-container constraints.
+func resolveAccessScopes(node *basetypes.Node, logicalPath string) error {
+	boundaries := callable.AccessScopes(node)
 	for index := range boundaries {
-		resolveAccessBoundary(node, logicalPath, &boundaries[index])
+		resolveAccessScope(node, logicalPath, &boundaries[index])
 	}
 	if node.Language == basetypes.LanguageGo {
 		if root, restricted := goInternalAccessRoot(logicalPath); restricted {
-			boundaries = append(boundaries, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: root,
-				Identity: projectAccessIdentity(node), Origin: basetypes.AccessBoundaryOriginContainer})
+			boundaries = append(boundaries, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: root,
+				Identity: projectAccessIdentity(node), Origin: basetypes.AccessScopeOriginContainer})
 		}
 	}
-	callable.SetAccessBoundaries(node, boundaries)
-	return callable.NormalizeAccessBoundaries(node)
+	callable.SetAccessScopes(node, boundaries)
+	return callable.NormalizeAccessScopes(node)
 }
 
-func resolveAccessBoundary(node *basetypes.Node, logicalPath string, boundary *basetypes.AccessBoundaryFact) {
+func resolveAccessScope(node *basetypes.Node, logicalPath string, boundary *basetypes.AccessScopeFact) {
 	switch boundary.Scope {
 	case basetypes.AccessScopeFile:
 		boundary.Identity = cleanNodeFilePath(node)

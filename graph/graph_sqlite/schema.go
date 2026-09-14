@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     module_class       INTEGER NOT NULL DEFAULT 0,
     resolution_state   INTEGER NOT NULL DEFAULT 0,
     declaration_origin INTEGER NOT NULL DEFAULT 0,
-    boundary_kind      INTEGER NOT NULL DEFAULT 0,
+    call_boundary_kind      INTEGER NOT NULL DEFAULT 0,
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
     unit_id       TEXT NOT NULL DEFAULT '',
@@ -75,8 +75,8 @@ CREATE TABLE IF NOT EXISTS nodes (
     visibility    TEXT,
     doc           TEXT,
     meta          BLOB,
-    access_boundaries_json BLOB,
-    access_boundary_state TEXT NOT NULL DEFAULT 'unknown'
+    access_scopes_json BLOB,
+    access_scope_state TEXT NOT NULL DEFAULT 'unknown'
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS edges (
     resolution_state   INTEGER NOT NULL DEFAULT 0,
     target_relation    INTEGER NOT NULL DEFAULT 0,
     resolution_evidence INTEGER NOT NULL DEFAULT 0,
-    boundary_kind      INTEGER NOT NULL DEFAULT 0,
+    call_boundary_kind      INTEGER NOT NULL DEFAULT 0,
     file_path        TEXT NOT NULL DEFAULT '',
     line             INTEGER NOT NULL DEFAULT 0,
     source_col       INTEGER NOT NULL DEFAULT 0,

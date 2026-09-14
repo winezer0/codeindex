@@ -16,6 +16,8 @@ import (
 type dynamicEvaluationCase struct {
 	Name                   string
 	Dir                    string
+	MinResolvedEdges       int
+	MinResolutionCoverage  float64
 	ExpectedDynamicEdges   int
 	ExpectedUnknownKeys    int
 	ExpectedBoundaryEdges  int
@@ -45,6 +47,8 @@ type dynamicEvaluationResult struct {
 	CandidateBackedEdges int                              `json:"candidate_backed_edges"`
 	CandidateTotal       int                              `json:"candidate_total"`
 	BoundaryEdges        int                              `json:"boundary_edges"`
+	ResolvedEdges        int                              `json:"resolved_edges"`
+	ResolutionCoverage   float64                          `json:"resolution_coverage"`
 	Resolution           resolver.ResolutionMetrics       `json:"resolution"`
 	DynamicEdges         []dynamicEvaluationEdge          `json:"dynamic_edges,omitempty"`
 }
@@ -63,7 +67,7 @@ func dynamicEvaluationCases() []dynamicEvaluationCase {
 		{Name: "rust", Dir: "rust"},
 		{Name: "ts", Dir: "ts"},
 		{Name: "java-reflection-project", Dir: "Java_Vuln_Demo/DeserializationDemo/src/main/java", ExpectedDynamicEdges: 6, ExpectedBoundaryEdges: 6},
-		{Name: "go-sec-code", Dir: "go-sec-code"},
+		{Name: "go-sec-code", Dir: "go-sec-code", MinResolvedEdges: 1115, MinResolutionCoverage: 91},
 		{Name: "dvwa", Dir: "dvwa", ExpectedDynamicEdges: 6, ExpectedUnknownKeys: 6, ExpectedBoundaryEdges: 6},
 		{Name: "ts-backend", Dir: "ts-backend", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 2},
 		{Name: "ts-import-dispatch", Dir: "ts-import-dispatch", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 1},
@@ -85,18 +89,25 @@ func dynamicCandidateCount(edge *basetypes.Edge) int {
 }
 func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absRoot string) dynamicEvaluationResult {
 	t.Helper()
-	edges, _, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
+	config := newTestdataIndexerConfig()
+	if tc.MinResolvedEdges > 0 {
+		config = newWebUICompatibleIndexerConfig()
+	}
+	edges, _, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRunWithConfig(t, absRoot, config)
 	metrics := dynamicdispatch.Measure(edges)
+	edgeResolution := summarizeEdgeResolution(edges)
 	result := dynamicEvaluationResult{
-		Name:         tc.Name,
-		Dir:          tc.Dir,
-		FileCount:    fileCount,
-		NodeCount:    nodeCount,
-		EdgeCount:    edgeCount,
-		FailedFiles:  failedFiles,
-		SkippedFiles: skippedFiles,
-		Dynamic:      metrics,
-		Resolution:   resolver.SummarizeResolutionMetrics(edges, 0),
+		Name:               tc.Name,
+		Dir:                tc.Dir,
+		FileCount:          fileCount,
+		NodeCount:          nodeCount,
+		EdgeCount:          edgeCount,
+		FailedFiles:        failedFiles,
+		SkippedFiles:       skippedFiles,
+		Dynamic:            metrics,
+		ResolvedEdges:      edgeResolution.Resolved,
+		ResolutionCoverage: edgeResolution.Coverage,
+		Resolution:         resolver.SummarizeResolutionMetrics(edges, 0),
 	}
 	for _, edge := range edges {
 		fact := dynamicdispatch.FactFromEdge(edge)
@@ -147,6 +158,10 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 			require.Equal(t, tc.ExpectedBoundaryEdges, result.BoundaryEdges, "dynamic boundary count")
 			require.Equal(t, tc.ExpectedCandidateEdges, result.CandidateBackedEdges, "candidate-backed dynamic edge count")
 			require.Equal(t, tc.ExpectedCandidateTotal, result.CandidateTotal, "candidate total")
+			if tc.MinResolvedEdges > 0 {
+				require.GreaterOrEqual(t, result.ResolvedEdges, tc.MinResolvedEdges, "resolved edge count")
+				require.GreaterOrEqual(t, result.ResolutionCoverage, tc.MinResolutionCoverage, "edge resolution coverage")
+			}
 			results = append(results, result)
 			t.Logf("dynamic=%d unknown=%d resolved_dynamic=%d candidate_edges=%d candidate_total=%d boundaries=%d files=%d nodes=%d edges=%d", result.Dynamic.DynamicEdgeCount, result.Dynamic.UnknownKeyCount, result.ResolvedDynamicEdges, result.CandidateBackedEdges, result.CandidateTotal, result.BoundaryEdges, result.FileCount, result.NodeCount, result.EdgeCount)
 		})

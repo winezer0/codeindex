@@ -9,7 +9,7 @@ import (
 )
 
 func normalizeAccessTestNode(node *basetypes.Node) {
-	boundaries := callable.AccessBoundaries(node)
+	boundaries := callable.AccessScopes(node)
 	for index := range boundaries {
 		switch boundaries[index].Scope {
 		case basetypes.AccessScopeFile:
@@ -22,15 +22,15 @@ func normalizeAccessTestNode(node *basetypes.Node) {
 			boundaries[index].Identity = InternalUnit(node)
 		}
 	}
-	callable.SetAccessBoundaries(node, boundaries)
-	node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	callable.SetAccessScopes(node, boundaries)
+	node.AccessScopeState = basetypes.AccessScopeStateComplete
 }
 
 // TestFactsFromNodeNormalizesLanguageBoundaries verifies declaration fact adaptation.
 func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 	tests := []struct {
 		name, language, visibility, owner string
-		scope                             basetypes.AccessBoundaryScope
+		scope                             basetypes.AccessScopeKind
 		exported                          any
 	}{
 		{name: "go package private", language: basetypes.LanguageGo, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopePackage},
@@ -49,16 +49,16 @@ func TestFactsFromNodeNormalizesLanguageBoundaries(t *testing.T) {
 				meta[basetypes.MetaIsExported] = test.exported
 			}
 			node := &basetypes.Node{Language: test.language, TypeName: test.owner, FilePath: `src\service.ext`, UnitID: "unit", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo", Meta: meta}
-			appendDeclarationBoundary(node, test.scope)
+			appendDeclarationScope(node, test.scope)
 			normalizeAccessTestNode(node)
 			facts := FactsFromNode(node, nil)
 			if test.scope == "" {
-				if facts.Visibility != test.visibility || len(facts.AccessBoundaries) != 0 {
+				if facts.Visibility != test.visibility || len(facts.AccessScopes) != 0 {
 					t.Fatalf("FactsFromNode() = %#v", facts)
 				}
 				return
 			}
-			if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != test.scope {
+			if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessScopes) != 1 || facts.AccessScopes[0].Scope != test.scope {
 				t.Fatalf("FactsFromNode() = %#v, want public/%s", facts, test.scope)
 			}
 		})
@@ -85,10 +85,10 @@ func TestFactsFromNodeDoesNotInferBuildIdentityFromNamespace(t *testing.T) {
 // TestFactsFromNodeTreatsGoMethodsAsPackagePrivate verifies Go receiver methods use package access.
 func TestFactsFromNodeTreatsGoMethodsAsPackagePrivate(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, TypeName: "service", UnitID: "package", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-	appendDeclarationBoundary(node, basetypes.AccessScopePackage)
+	appendDeclarationScope(node, basetypes.AccessScopePackage)
 	normalizeAccessTestNode(node)
 	facts := FactsFromNode(node, nil)
-	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage {
+	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessScopes) != 1 || facts.AccessScopes[0].Scope != basetypes.AccessScopePackage {
 		t.Fatalf("FactsFromNode() = %#v", facts)
 	}
 }
@@ -98,12 +98,12 @@ func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, Kind: basetypes.KindFunction, UnitID: "service", ProjectID: "project", FilePath: "app/internal/service/run.go", Meta: map[string]any{
 		basetypes.MetaVisibility: basetypes.VisibilityPrivate,
 	}}
-	appendDeclarationBoundary(node, basetypes.AccessScopePackage)
+	appendDeclarationScope(node, basetypes.AccessScopePackage)
 	normalizeAccessTestNode(node)
-	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
+	callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "project", Origin: basetypes.AccessScopeOriginContainer})
 	facts := FactsFromNode(node, nil)
-	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 2 ||
-		facts.AccessBoundaries[0].Scope != basetypes.AccessScopePackage || facts.AccessBoundaries[1].Scope != basetypes.AccessScopeDirectorySubtree {
+	if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessScopes) != 2 ||
+		facts.AccessScopes[0].Scope != basetypes.AccessScopePackage || facts.AccessScopes[1].Scope != basetypes.AccessScopeDirectorySubtree {
 		t.Fatalf("FactsFromNode() = %#v", facts)
 	}
 	insideOtherPackage := CallContext{CallerPackage: "client", CallerProject: "project", CallerFile: "app/client/main.go"}
@@ -112,12 +112,12 @@ func TestFactsFromNodeComposesGoPackageAndInternalBoundaries(t *testing.T) {
 	}
 }
 
-// appendDeclarationBoundary adds an explicit parser fact to a Resolver fixture.
-func appendDeclarationBoundary(node *basetypes.Node, scope basetypes.AccessBoundaryScope) {
+// appendDeclarationScope adds an explicit parser fact to a Resolver fixture.
+func appendDeclarationScope(node *basetypes.Node, scope basetypes.AccessScopeKind) {
 	if node == nil || scope == "" {
 		return
 	}
-	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: scope, Origin: basetypes.AccessScopeOriginDeclaration})
 }
 
 // TestMergeReasons verifies stable de-duplication across memory and JSON values.
@@ -143,13 +143,13 @@ func TestFactsFromNodePreservesExplicitFacts(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic, basetypes.MetaIsStatic: true,
 			basetypes.MetaIsExported: true},
 	}
-	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: `src\internal`, Identity: "project", Origin: basetypes.AccessBoundaryOriginContainer})
+	callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: `src\internal`, Identity: "project", Origin: basetypes.AccessScopeOriginContainer})
 	facts := FactsFromNode(node, owner)
 	if facts.Owner != "unit::::Service" || !facts.Static.Known || !facts.Static.Value || !facts.Constructor.Known || facts.Constructor.Value || !facts.ExplicitExport.Known {
 		t.Fatalf("FactsFromNode() = %#v", facts)
 	}
-	if len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Root != "src/internal" || len(facts.FriendOwners) != 1 || facts.FriendOwners[0] != "Friend" {
-		t.Fatalf("FactsFromNode() boundaries = %#v friends = %#v", facts.AccessBoundaries, facts.FriendOwners)
+	if len(facts.AccessScopes) != 1 || facts.AccessScopes[0].Root != "src/internal" || len(facts.FriendOwners) != 1 || facts.FriendOwners[0] != "Friend" {
+		t.Fatalf("FactsFromNode() boundaries = %#v friends = %#v", facts.AccessScopes, facts.FriendOwners)
 	}
 }
 

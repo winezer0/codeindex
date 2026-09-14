@@ -30,7 +30,7 @@ func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.CrashIsolation = false
 	idx, err := New(graph, reg, cfg, nil)
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ replace example.com/lib => ./third_party/lib
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.CrashIsolation = false
 	idx, err := New(graph, reg, cfg, nil)
 	require.NoError(t, err)

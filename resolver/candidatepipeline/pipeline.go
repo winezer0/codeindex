@@ -105,14 +105,14 @@ func policyExclusionReason(reason, language string) string {
 		return basetypes.CandidateExclusionPackagePathConflict
 	case callablepolicy.ReasonInternalVisibilityConflict:
 		if language == basetypes.LanguageGo {
-			return basetypes.CandidateExclusionAccessBoundaryConflict
+			return basetypes.CandidateExclusionAccessScopeConflict
 		}
 		if language == basetypes.LanguageCSharp {
 			return basetypes.CandidateExclusionBuildIdentityConflict
 		}
 		return basetypes.CandidateExclusionVisibilityConflict
 	case callablepolicy.ReasonContainerAccessConflict:
-		return basetypes.CandidateExclusionAccessBoundaryConflict
+		return basetypes.CandidateExclusionAccessScopeConflict
 	case callablepolicy.ReasonStaticDispatchConflict, callablepolicy.ReasonConstructorConflict:
 		return basetypes.CandidateExclusionReceiverTypeConflict
 	default:

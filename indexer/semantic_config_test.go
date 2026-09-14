@@ -42,7 +42,7 @@ func TestSemanticConfigFor(t *testing.T) {
 // TestNew_SkipsSemanticManagerWhenDisabled verifies the positive master switch.
 func TestNew_SkipsSemanticManagerWhenDisabled(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	idx, err := New(graph_memory.New(), tsmgr.NewRegistry(), cfg, nil)
 	require.NoError(t, err)
 	require.Nil(t, idx.SemanticMgr())
@@ -51,5 +51,5 @@ func TestNew_SkipsSemanticManagerWhenDisabled(t *testing.T) {
 
 // TestDefaultConfigEnablesSemanticEnrichment verifies the public default contract.
 func TestDefaultConfigEnablesSemanticEnrichment(t *testing.T) {
-	require.True(t, DefaultConfig().SemanticEnrichmentEnabled)
+	require.True(t, DefaultConfig().EnableSemanticPhase)
 }

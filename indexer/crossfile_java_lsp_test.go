@@ -25,7 +25,7 @@ func TestIndexCrossFileJavaCommandFixtureWithLSP(t *testing.T) {
 	cfg.EnableLSP = true
 	cfg.EnableSCIP = false
 	cfg.EnableTSTypes = false
-	cfg.SemanticEnrichmentEnabled = true
+	cfg.EnableSemanticPhase = true
 	cfg.CrashIsolation = false
 	graph := graph_memory.New()
 	idx, err := indexer.New(graph, registry, cfg, nil)

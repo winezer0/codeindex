@@ -72,7 +72,7 @@ type NodeSnapshot struct {
 	ModuleClass       basetypes.ModuleClass       `json:"module_class,omitempty"`
 	ResolutionState   basetypes.ResolutionState   `json:"resolution_state,omitempty"`
 	DeclarationOrigin basetypes.DeclarationOrigin `json:"declaration_origin,omitempty"`
-	BoundaryKind      basetypes.CallBoundaryKind  `json:"boundary_kind,omitempty"`
+	CallBoundaryKind  basetypes.CallBoundaryKind  `json:"call_boundary_kind,omitempty"`
 	RepoPrefix        string                      `json:"repo_prefix,omitempty"`
 	WorkspaceID       string                      `json:"workspace_id,omitempty"`
 	ProjectID         string                      `json:"project_id,omitempty"`

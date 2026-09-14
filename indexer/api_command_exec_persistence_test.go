@@ -96,7 +96,7 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 				root := t.TempDir()
 				writeFileT(t, root, fixture.path, fixture.source)
 				cfg := DefaultConfig()
-				cfg.SemanticEnrichmentEnabled = false
+				cfg.EnableSemanticPhase = false
 				registry := tsmgr.NewRegistry()
 				registry.RegisterAll()
 				idx, err := New(store, registry, cfg, nil)
@@ -156,7 +156,7 @@ func TestCommandExecutionCallSurvivesLowValueFiltering(t *testing.T) {
 void api_handler(const char *cmd) { printf("noise"); system(cmd); }
 `)
 	cfg := DefaultConfig()
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
 	idx, err := New(store, registry, cfg, nil)
@@ -342,7 +342,7 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
 	cfg := DefaultConfig()
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	idx, err := New(store, registry, cfg, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = idx.Close() })

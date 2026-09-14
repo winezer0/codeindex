@@ -38,6 +38,11 @@ func TestIndexer_PHPSimpleUploadLookup(t *testing.T) {
 	assertPHPCallTarget(t, edges, phpCallExpectation{"upload/OssFileUploader.php", "OssFileUploader", "upload", "AbstractFileUploader", "validate"})
 	assertPHPCallAbsent(t, edges, phpCallExpectation{"controller/UploadController.php", "UploadController", "upload", "UploadController", "upload"})
 	assertPHPCallAbsent(t, edges, phpCallExpectation{"upload/UploadService.php", "UploadService", "upload", "UploadService", "upload"})
+	t.Run("phpvulnweb resolution coverage", func(t *testing.T) {
+		edges, _, _, _, _, failedFiles, _, _ := indexerRunWithConfig(t, simpleFixturePath("phpvulnweb"), newWebUICompatibleIndexerConfig())
+		require.Zero(t, failedFiles, "PHP vulnerability web fixture must index without failed files")
+		requireEdgeResolutionCoverage(t, "vulndemo/simple/phpvulnweb", edges, 155, 90)
+	})
 }
 
 // findPHPDeclaration finds a PHP class or interface declaration by name.

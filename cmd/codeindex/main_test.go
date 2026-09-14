@@ -68,7 +68,7 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.In
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = prefix
 	idx, err := indexer.New(g, reg, cfg, nil)
@@ -254,7 +254,7 @@ func TestOutputSQLite(t *testing.T) {
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = "example.com/test"
 	idx, err := indexer.New(store, reg, cfg, nil)
@@ -285,7 +285,7 @@ func TestBuildConfig(t *testing.T) {
 	assert.False(t, cfg.EnableTSTypes, "TypeScript types disabled by default")
 	assert.False(t, cfg.EnableGoAnalysis, "Go analysis disabled by default")
 	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
-	assert.False(t, cfg.SemanticEnrichmentEnabled, "semantic enrichment disabled by default")
+	assert.False(t, cfg.EnableSemanticPhase, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
 }
 func TestBuildConfig_IncludeTestFiles(t *testing.T) {
@@ -297,7 +297,7 @@ func TestBuildConfig_GoAnalysisEnablesSemanticEnrichment(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
 	cfg := buildConfig(cliArgs{enableGoAnalysis: true}, repo)
 	assert.True(t, cfg.EnableGoAnalysis)
-	assert.True(t, cfg.SemanticEnrichmentEnabled)
+	assert.True(t, cfg.EnableSemanticPhase)
 }
 func TestParseFlagsProgressMode(t *testing.T) {
 	repo := t.TempDir()
@@ -334,7 +334,7 @@ func TestBuildConfig_EnableFlags(t *testing.T) {
 	assert.True(t, cfg.EnableTSTypes)
 	assert.True(t, cfg.EnableGoAnalysis)
 	assert.True(t, cfg.CrashIsolation)
-	assert.True(t, cfg.SemanticEnrichmentEnabled)
+	assert.True(t, cfg.EnableSemanticPhase)
 	assert.NotNil(t, cfg.Progress)
 }
 func TestParseFlagsSemanticProviders(t *testing.T) {

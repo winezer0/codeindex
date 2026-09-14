@@ -31,11 +31,11 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			node := &basetypes.Node{ID: "callable-" + tt.name, Kind: basetypes.KindMethod, Name: "Run", AccessBoundaryState: basetypes.AccessBoundaryStateComplete, Meta: map[string]any{
+			node := &basetypes.Node{ID: "callable-" + tt.name, Kind: basetypes.KindMethod, Name: "Run", AccessScopeState: basetypes.AccessScopeStateComplete, Meta: map[string]any{
 				basetypes.MetaVisibility: basetypes.VisibilityProtectedInternal,
 				basetypes.MetaIsStatic:   true, basetypes.MetaIsConstructor: false, basetypes.MetaIsExported: true,
 			}}
-			callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessBoundaryOriginContainer})
+			callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessScopeOriginContainer})
 			if err := tt.add(node); err != nil {
 				t.Fatal(err)
 			}
@@ -43,7 +43,7 @@ func TestCallableAttributesPersistAcrossBackends(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			boundaries := callable.AccessBoundaries(got)
+			boundaries := callable.AccessScopes(got)
 			if got == nil || got.Meta[basetypes.MetaVisibility] != basetypes.VisibilityProtectedInternal || got.Meta[basetypes.MetaIsStatic] != true || got.Meta[basetypes.MetaIsConstructor] != false || got.Meta[basetypes.MetaIsExported] != true || len(boundaries) != 1 || boundaries[0].Root != "app" || boundaries[0].Identity != "workspace::repo::project" {
 				t.Fatalf("persisted callable attributes = %#v", got)
 			}
@@ -71,7 +71,7 @@ func TestGoUnexportedMethodPolicyAcrossBackends(t *testing.T) {
 	for _, store := range stores {
 		t.Run(store.name, func(t *testing.T) {
 			candidate := &basetypes.Node{ID: "candidate-" + store.name, Kind: basetypes.KindMethod, TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-			appendCallableBoundary(candidate, basetypes.AccessScopePackage)
+			appendCallableScope(candidate, basetypes.AccessScopePackage)
 			normalizeCallableAccessTest(candidate)
 			if err := store.add(candidate); err != nil {
 				t.Fatal(err)

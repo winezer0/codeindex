@@ -119,7 +119,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		if !basetypes.IsExternalEdge(e) && e.BoundaryKind == basetypes.BoundaryCode && e.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+		if !basetypes.IsExternalEdge(e) && e.CallBoundaryKind == basetypes.CallBoundaryCode && e.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
 			continue
 		}
 		if !tn.IsResolved {

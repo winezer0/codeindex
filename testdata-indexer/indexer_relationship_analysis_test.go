@@ -72,13 +72,14 @@ type goRelationshipSample struct {
 	Confidence      float64                   `json:"confidence,omitempty"`
 }
 
-// TestIndexer_GoRelationshipAnalysis_NoSemantic generates a Go non-semantic relationship analysis snapshot.
-func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
+// TestIndexer_GoRelationshipAnalysis_WebUIConfig generates a Go relationship analysis snapshot
+// with the same semantic provider configuration used by mgsast WebUI.
+func TestIndexer_GoRelationshipAnalysis_WebUIConfig(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
 	tc := langTestCase{Name: "go", Dir: "go", Supported: true}
 	absRoot := easyFixturePath(tc.Dir)
-	edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
+	edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRunWithConfig(t, absRoot, newWebUICompatibleIndexerConfig())
 	require.Zero(t, failedFiles, "Go testdata indexing should not fail files")
 	require.Zero(t, skippedFiles, "Go testdata indexing should not skip files")
 	assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)
@@ -88,6 +89,7 @@ func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	require.Greater(t, report.Coverage.Nodes, 0)
 	require.Greater(t, report.Coverage.Edges, 0)
 	require.NotEmpty(t, report.Queries)
+	requireEdgeResolutionCoverage(t, "vulndemo/easy/go", edges, 122, 100)
 	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(report, "", "  ")
@@ -104,7 +106,7 @@ func buildGoRelationshipReport(
 ) goRelationshipAnalysisReport {
 	return goRelationshipAnalysisReport{
 		Language:     "go",
-		SemanticMode: "disabled",
+		SemanticMode: "go_analysis",
 		Coverage:     buildGoRelationshipCoverage(visibleFiles, nodes, edges, indexedFiles),
 		NodeKinds:    countGoNodeKinds(nodes),
 		EdgeKinds:    buildGoEdgeKindStats(edges),

@@ -314,7 +314,7 @@ func resolverEdgeKey(edge *basetypes.Edge) string {
 	}
 	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" +
 		strconv.Itoa(int(edge.TargetModuleClass)) + "\x00" + strconv.Itoa(int(edge.ResolutionState)) + "\x00" + strconv.Itoa(int(edge.TargetRelation)) + "\x00" +
-		strconv.Itoa(int(edge.ResolutionEvidence)) + "\x00" + strconv.Itoa(int(edge.BoundaryKind)) + "\x00" + edge.Origin
+		strconv.Itoa(int(edge.ResolutionEvidence)) + "\x00" + strconv.Itoa(int(edge.CallBoundaryKind)) + "\x00" + edge.Origin
 }
 func pkgName(n *basetypes.Node) string {
 	if n == nil {

@@ -23,21 +23,21 @@ type OptionalBool struct {
 
 // CallableFacts contains normalized declaration facts used during filtering.
 type CallableFacts struct {
-	Language            string
-	Visibility          string
-	Owner               string
-	Package             string
-	Unit                string
-	Module              string
-	Assembly            string
-	CompilationModule   string
-	File                string
-	Static              OptionalBool
-	Constructor         OptionalBool
-	ExplicitExport      OptionalBool
-	FriendOwners        []string
-	AccessBoundaries    []basetypes.AccessBoundaryFact
-	AccessBoundaryState basetypes.AccessBoundaryState
+	Language          string
+	Visibility        string
+	Owner             string
+	Package           string
+	Unit              string
+	Module            string
+	Assembly          string
+	CompilationModule string
+	File              string
+	Static            OptionalBool
+	Constructor       OptionalBool
+	ExplicitExport    OptionalBool
+	FriendOwners      []string
+	AccessScopes      []basetypes.AccessScopeFact
+	AccessScopeState  basetypes.AccessScopeState
 }
 
 // CallContext contains normalized call-site facts used during filtering.

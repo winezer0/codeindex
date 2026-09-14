@@ -12,22 +12,22 @@ import (
 // FactsFromNode converts indexed declaration facts into the policy model.
 func FactsFromNode(node, owner *basetypes.Node) CallableFacts {
 	if node == nil {
-		return CallableFacts{AccessBoundaryState: basetypes.AccessBoundaryStateUnknown}
+		return CallableFacts{AccessScopeState: basetypes.AccessScopeStateUnknown}
 	}
 	visibility, _ := nodeMeta(node, basetypes.MetaVisibility).(string)
 	visibility, boundaries := accessFacts(node, visibility)
-	state := node.AccessBoundaryState
+	state := node.AccessScopeState
 	if state == "" {
-		state = basetypes.AccessBoundaryStateUnknown
+		state = basetypes.AccessScopeStateUnknown
 	}
-	if state != basetypes.AccessBoundaryStateComplete && state != basetypes.AccessBoundaryStateIncomplete && state != basetypes.AccessBoundaryStateParsed && state != basetypes.AccessBoundaryStateUnknown {
-		state = basetypes.AccessBoundaryStateUnknown
+	if state != basetypes.AccessScopeStateComplete && state != basetypes.AccessScopeStateIncomplete && state != basetypes.AccessScopeStateParsed && state != basetypes.AccessScopeStateUnknown {
+		state = basetypes.AccessScopeStateUnknown
 	}
 	facts := CallableFacts{
 		Language: nodeLanguage(node), Visibility: visibility, Owner: Owner(node), Package: Package(node),
 		Unit: InternalUnit(node), Module: Module(node), Assembly: assemblyIdentity(node), CompilationModule: compilationModuleIdentity(node), File: normalizePath(nodeFile(node)),
 		Static: optionalNodeBool(node, basetypes.MetaIsStatic), Constructor: constructorFact(node),
-		ExplicitExport: optionalNodeBool(node, basetypes.MetaIsExported), AccessBoundaries: boundaries, AccessBoundaryState: state,
+		ExplicitExport: optionalNodeBool(node, basetypes.MetaIsExported), AccessScopes: boundaries, AccessScopeState: state,
 	}
 	if owner != nil {
 		facts.FriendOwners = stringSliceMeta(owner, basetypes.MetaFriendOwners)
@@ -115,7 +115,7 @@ func DeclarationCacheKey(node *basetypes.Node) string {
 		nodeLanguage(node), Owner(node), Package(node), InternalUnit(node), Module(node), nodeFile(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaVisibility)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsStatic)),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaIsConstructor)), fmt.Sprint(nodeMeta(node, basetypes.MetaIsExported)),
-		callable.AccessBoundaryFingerprint(node),
+		callable.AccessScopeFingerprint(node),
 		fmt.Sprint(nodeMeta(node, basetypes.MetaFriendOwners)),
 	}, "\x00")
 }
@@ -172,38 +172,38 @@ func Module(node *basetypes.Node) string {
 	return InternalUnit(node)
 }
 
-// accessFacts maps declaration modifiers to independent boundaries.
-func accessFacts(node *basetypes.Node, visibility string) (string, []basetypes.AccessBoundaryFact) {
-	boundaries := explicitBoundaries(node)
-	if boundaryCapturesVisibility(visibility, boundaries) {
+// accessFacts maps declaration modifiers to independent access scopes.
+func accessFacts(node *basetypes.Node, visibility string) (string, []basetypes.AccessScopeFact) {
+	scopes := explicitScopes(node)
+	if scopeCapturesVisibility(visibility, scopes) {
 		visibility = basetypes.VisibilityPublic
 	}
-	return visibility, boundaries
+	return visibility, scopes
 }
 
-func boundaryCapturesVisibility(visibility string, boundaries []basetypes.AccessBoundaryFact) bool {
+func scopeCapturesVisibility(visibility string, scopes []basetypes.AccessScopeFact) bool {
 	if visibility != basetypes.VisibilityPackage && visibility != basetypes.VisibilityInternal && visibility != basetypes.VisibilityPrivate {
 		return false
 	}
-	for _, boundary := range boundaries {
-		if boundary.Origin == basetypes.AccessBoundaryOriginDeclaration {
+	for _, scope := range scopes {
+		if scope.Origin == basetypes.AccessScopeOriginDeclaration {
 			return true
 		}
 	}
 	return false
 }
 
-// explicitBoundaries reads indexer-resolved access boundaries.
-func explicitBoundaries(node *basetypes.Node) []basetypes.AccessBoundaryFact {
-	boundaries := callable.AccessBoundaries(node)
-	for index := range boundaries {
-		if boundaries[index].Scope == basetypes.AccessScopeDirectorySubtree {
-			if root, err := callable.NormalizeAccessBoundaryRoot(boundaries[index].Root); err == nil {
-				boundaries[index].Root = root
+// explicitScopes reads indexer-resolved access scopes.
+func explicitScopes(node *basetypes.Node) []basetypes.AccessScopeFact {
+	scopes := callable.AccessScopes(node)
+	for index := range scopes {
+		if scopes[index].Scope == basetypes.AccessScopeDirectorySubtree {
+			if root, err := callable.NormalizeAccessScopeRoot(scopes[index].Root); err == nil {
+				scopes[index].Root = root
 			}
 		}
 	}
-	return boundaries
+	return scopes
 }
 
 // constructorFact returns an explicit or safely inferred constructor fact.

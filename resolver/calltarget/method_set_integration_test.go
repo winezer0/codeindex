@@ -103,10 +103,10 @@ func Use(w Wrapper) {
 func markIndexedTestNodes(nodes []*basetypes.Node) {
 	for _, node := range nodes {
 		if node != nil {
-			if len(callable.AccessBoundaries(node)) == 0 {
-				node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
-			} else if node.AccessBoundaryState == "" {
-				node.AccessBoundaryState = basetypes.AccessBoundaryStateParsed
+			if len(callable.AccessScopes(node)) == 0 {
+				node.AccessScopeState = basetypes.AccessScopeStateComplete
+			} else if node.AccessScopeState == "" {
+				node.AccessScopeState = basetypes.AccessScopeStateParsed
 			}
 		}
 	}

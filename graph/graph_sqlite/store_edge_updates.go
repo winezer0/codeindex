@@ -104,7 +104,7 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.BoundaryKind,
+		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
 		e.Origin, crossRepo, viasBlob, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity,
 	); err != nil {

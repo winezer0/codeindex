@@ -86,7 +86,7 @@ func (s *Store) prepare() error {
 			 resolution_state = excluded.resolution_state,
 			 target_relation = excluded.target_relation,
 			 resolution_evidence = excluded.resolution_evidence,
-			 boundary_kind = excluded.boundary_kind,
+			 call_boundary_kind = excluded.call_boundary_kind,
 			 origin = excluded.origin,
 			 cross_repo = excluded.cross_repo,
 			 vias = excluded.vias,
@@ -110,7 +110,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, call_boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtSelectFileNodeIDs,
@@ -143,7 +143,7 @@ func scanNode(scanner interface {
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
-		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.BoundaryKind,
+		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.CallBoundaryKind,
 		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
 	)
@@ -165,29 +165,29 @@ func scanNode(scanner interface {
 		n.Meta = m
 	}
 	if len(boundaryBlob) > 0 {
-		boundaries, derr := decodeAccessBoundaries(boundaryBlob)
+		boundaries, derr := decodeAccessScopes(boundaryBlob)
 		if derr != nil {
 			return nil, derr
 		}
-		n.AccessBoundaries = boundaries
+		n.AccessScopes = boundaries
 	} else {
-		n.AccessBoundaries = []basetypes.AccessBoundaryFact{}
+		n.AccessScopes = []basetypes.AccessScopeFact{}
 	}
 	if boundaryState.Valid {
-		n.AccessBoundaryState = basetypes.AccessBoundaryState(boundaryState.String)
+		n.AccessScopeState = basetypes.AccessScopeState(boundaryState.String)
 	} else {
-		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+		n.AccessScopeState = basetypes.AccessScopeStateUnknown
 	}
-	if n.AccessBoundaryState == "" {
-		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+	if n.AccessScopeState == "" {
+		n.AccessScopeState = basetypes.AccessScopeStateUnknown
 	}
-	if n.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || n.AccessBoundaryState == basetypes.AccessBoundaryStateParsed {
-		return nil, fmt.Errorf("sqlite node access boundaries: state %q is not persistable", n.AccessBoundaryState)
+	if n.AccessScopeState == basetypes.AccessScopeStateUnknown || n.AccessScopeState == basetypes.AccessScopeStateParsed {
+		return nil, fmt.Errorf("sqlite node access boundaries: state %q is not persistable", n.AccessScopeState)
 	}
-	if err := callable.NormalizeAccessBoundaries(&n); err != nil {
+	if err := callable.NormalizeAccessScopes(&n); err != nil {
 		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
 	}
-	if err := callable.ValidateIndexedAccessBoundaries(&n); err != nil {
+	if err := callable.ValidateIndexedAccessScopes(&n); err != nil {
 		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
 	}
 	// Restore the promoted columns into Meta. They are authoritative for
@@ -224,7 +224,7 @@ func scanEdge(scanner interface {
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind,
-		&e.TargetModuleClass, &e.ResolutionState, &e.TargetRelation, &e.ResolutionEvidence, &e.BoundaryKind,
+		&e.TargetModuleClass, &e.ResolutionState, &e.TargetRelation, &e.ResolutionEvidence, &e.CallBoundaryKind,
 		&e.SourceFile, &e.Line, &e.SourceCol,
 		&e.Origin,
 		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,

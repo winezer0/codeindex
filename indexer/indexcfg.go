@@ -56,8 +56,8 @@ type IndexConfig struct {
 	EnableGoAnalysis bool
 	// RouteMapMode selects project-level Go route extraction: off, auto, or force.
 	RouteMapMode string
-	// SemanticEnrichmentEnabled controls the overall Phase 2 semantic enrichment flow.
-	SemanticEnrichmentEnabled bool
+	// EnableSemanticPhase controls the overall Phase 2 semantic enrichment flow.
+	EnableSemanticPhase bool
 	// EnableSCIP controls whether to enable SCIP semantic indexing-assisted parsing.
 	EnableSCIP bool
 	// HTTPClientAliases is a list of custom HTTP client function aliases.
@@ -89,19 +89,19 @@ func workerCount(maxWorkers int) int {
 // DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
-		MaxWorkers:                0,
-		EnableFuncShape:           true,
-		EnableTypeShape:           true,
-		EnableConstants:           true,
-		EnableConcurrency:         true,
-		EnablePubSub:              true,
-		CrashIsolation:            true,
-		EnableLSP:                 true,
-		EnableGoAnalysis:          true,
-		RouteMapMode:              "auto",
-		SemanticEnrichmentEnabled: true,
-		EnableSCIP:                true,
-		BuildIdentityProvider:     buildidentity.NewManifestProvider(),
+		MaxWorkers:            0,
+		EnableFuncShape:       true,
+		EnableTypeShape:       true,
+		EnableConstants:       true,
+		EnableConcurrency:     true,
+		EnablePubSub:          true,
+		CrashIsolation:        true,
+		EnableLSP:             true,
+		EnableGoAnalysis:      true,
+		RouteMapMode:          "auto",
+		EnableSemanticPhase:   true,
+		EnableSCIP:            true,
+		BuildIdentityProvider: buildidentity.NewManifestProvider(),
 	}
 }
 

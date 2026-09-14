@@ -10,7 +10,7 @@ import (
 
 func TestBuildIdentityDiagnosticsClassifyMissingAndInvalidFacts(t *testing.T) {
 	quality := basetypes.FileQualitySummary{}
-	node := &basetypes.Node{AccessBoundaryState: basetypes.AccessBoundaryStateIncomplete, AccessBoundaries: []basetypes.AccessBoundaryFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessBoundaryOriginDeclaration}}}
+	node := &basetypes.Node{AccessScopeState: basetypes.AccessScopeStateIncomplete, AccessScopes: []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessScopeOriginDeclaration}}}
 	addBuildIdentityDiagnostics(&quality, []*basetypes.Node{node}, "Service.cs")
 	if quality.DiagnosticCount(basetypes.DiagnosticBuildIdentityMissing) != 1 || quality.OverallStatus != basetypes.StageStatusPartial {
 		t.Fatalf("quality = %+v", quality)

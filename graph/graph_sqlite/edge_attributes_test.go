@@ -27,7 +27,7 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	stored.ResolutionState = basetypes.ResolutionExternal
 	stored.TargetRelation = basetypes.RelationExternalModule
 	stored.ResolutionEvidence = basetypes.EvidenceExplicitImport
-	stored.BoundaryKind = basetypes.BoundaryNative
+	stored.CallBoundaryKind = basetypes.CallBoundaryNative
 	stored.Origin = basetypes.OriginASTResolved
 	stored.CrossRepo = true
 	stored.Vias = []string{"resolver.test"}
@@ -49,7 +49,7 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if got.TargetModuleClass != basetypes.ModuleStandardLibrary || got.ResolutionState != basetypes.ResolutionExternal ||
-		got.TargetRelation != basetypes.RelationExternalModule || got.ResolutionEvidence != basetypes.EvidenceExplicitImport || got.BoundaryKind != basetypes.BoundaryNative ||
+		got.TargetRelation != basetypes.RelationExternalModule || got.ResolutionEvidence != basetypes.EvidenceExplicitImport || got.CallBoundaryKind != basetypes.CallBoundaryNative ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
 		got.Meta["reason"] != "exact" || got.Meta[basetypes.MetaResolverReason] != "speculative_dispatch" || got.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
 		t.Fatalf("reopened edge attributes = %#v", got)

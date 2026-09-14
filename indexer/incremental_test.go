@@ -167,7 +167,7 @@ func TestReindexCurrentFilesContextUsesPersistedMtimes(t *testing.T) {
 	require.NoError(t, err)
 	defer store.Close()
 	cfg := indexer.DefaultConfig()
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.CrashIsolation = false

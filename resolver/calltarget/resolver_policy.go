@@ -22,20 +22,20 @@ func callablePolicyDecision(ctx *ResolverContext, edge *basetypes.Edge, candidat
 	call := callablepolicy.ContextFromNodes(edge, caller, language, subtype)
 	container := methodOwnerTypeNode(ctx, candidate)
 	decision := callablepolicy.Evaluate(call, callablepolicy.FactsFromNode(candidate, container))
-	if candidate != nil && candidate.TypeName != "" && (candidate.AccessBoundaryState == basetypes.AccessBoundaryStateIncomplete || candidate.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || candidate.AccessBoundaryState == basetypes.AccessBoundaryStateParsed) && container == nil && candidate.ResolutionState != basetypes.ResolutionExternal && candidate.DeclarationOrigin != basetypes.DeclarationSynthetic && !isSyntheticNode(candidate) {
+	if candidate != nil && candidate.TypeName != "" && (candidate.AccessScopeState == basetypes.AccessScopeStateIncomplete || candidate.AccessScopeState == basetypes.AccessScopeStateUnknown || candidate.AccessScopeState == basetypes.AccessScopeStateParsed) && container == nil && candidate.ResolutionState != basetypes.ResolutionExternal && candidate.DeclarationOrigin != basetypes.DeclarationSynthetic && !isSyntheticNode(candidate) {
 		return callablepolicy.MergeDecisions(decision, callablepolicy.Decision{Compatibility: callablepolicy.Indeterminate, Reason: callablepolicy.ReasonContainerAccessUnknown})
 	}
 	if container == nil || container.ID == candidate.ID {
 		return decision
 	}
-	if container.AccessBoundaryState == basetypes.AccessBoundaryStateIncomplete && candidatePublicWithoutBoundary(candidate) {
+	if container.AccessScopeState == basetypes.AccessScopeStateIncomplete && candidatePublicWithoutBoundary(candidate) {
 		return decision
 	}
 	return callablepolicy.MergeDecisions(decision, callablepolicy.Evaluate(call, callablepolicy.FactsFromNode(container, nil)))
 }
 
 func candidatePublicWithoutBoundary(candidate *basetypes.Node) bool {
-	if candidate == nil || len(callable.AccessBoundaries(candidate)) != 0 || candidate.Meta == nil {
+	if candidate == nil || len(callable.AccessScopes(candidate)) != 0 || candidate.Meta == nil {
 		return false
 	}
 	visibility, _ := candidate.Meta[basetypes.MetaVisibility].(string)
@@ -360,7 +360,7 @@ func copyEdgeResolution(target, source *basetypes.Edge) {
 	target.ResolutionState = source.ResolutionState
 	target.TargetRelation = source.TargetRelation
 	target.ResolutionEvidence = source.ResolutionEvidence
-	target.BoundaryKind = source.BoundaryKind
+	target.CallBoundaryKind = source.CallBoundaryKind
 }
 
 // isPriorReturnsTo identifies a return binding that predates the method call.

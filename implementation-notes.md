@@ -2429,8 +2429,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-27：Source 结构化迁移完成
 
 - Resolver、importlink、图构建、查询和 SQLite 存储已切换到正交分类字段，不再读取或反推 `Node.Source` / `Edge.Source`。
-- SQLite 节点持久化 `module_class`、`resolution_state`、`declaration_origin`、`boundary_kind`；边持久化
-  `target_module_class`、`resolution_state`、`target_relation`、`resolution_evidence`、`boundary_kind`。
+- SQLite 节点持久化 `module_class`、`resolution_state`、`declaration_origin`、`call_boundary_kind`；边持久化
+  `target_module_class`、`resolution_state`、`target_relation`、`resolution_evidence`、`call_boundary_kind`。
 - 内存与 SQLite conformance/parity 专项 125 项通过；全量测试 2384 项、`go vet ./...` 通过。
 - Source 迁移验收时的跨业务链基线：Java、Go、Python 各 2/2 确定解析，错误绑定、禁连命中均为 0；TypeScript 当时仍为
   0/2，后续修复记录见下节。
@@ -2765,7 +2765,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - All type-declaration filtering callers use `callresolution.FilterTypeNodes`; the duplicate calltarget selector was removed.
 - Dead private resolver branches superseded by `callresolution` decisions were removed after reference and coverage audits. Public pass, external-candidate, graph-adapter, ambiguity, and failure-path tests raise `calltarget` coverage to 80.3%.
 - The final `calltarget` layout has 15 handwritten production files, each at most 400 lines. Callable-policy application stays beside resolver context and ancestry facts; external function and method materialization stays in their respective graph-mutating candidate flows. No graph mutation was moved into read-only decision packages merely to reduce file count.
-- Go non-exported functions and receiver methods both map to a package access boundary. Receiver ownership must not narrow Go visibility to the declaring type.
+- Go non-exported functions and receiver methods both map to a package access scope. Receiver ownership must not narrow Go visibility to the declaring type.
 - Callable candidate caches store the complete `candidatepipeline.Evaluation`, including rejected, indeterminate, total, limit, and truncation facts. Filter diagnostics use dedicated `basetypes` metadata keys so rejected candidates never become active candidate IDs.
 - Method-set namespace matching includes workspace identity before repository and package fallback, preventing incomplete scope facts from crossing workspaces.
 - Catalog candidate plans enforce the persistence limit before synthetic graph nodes are materialized. Over-limit plans persist only bounded truncation metadata and create no candidate nodes.
@@ -2778,12 +2778,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Protocol cleanup removed parser and query-layer aliases of `basetypes` constants. Persisted receiver evidence and synthetic-candidate sources now use authoritative `basetypes` constants directly.
 - Resolution metrics consume only the current callable-policy reason and count metadata. They no longer infer policy outcomes from legacy resolver reasons or candidate evidence.
 - Resolved callsite targets must correspond to a persisted, non-missing graph node; opaque target IDs are no longer accepted as a unit-graph compatibility path.
-- Parser finalization emits ordered `AccessBoundaryFact` declaration constraints across Go, Java, Kotlin, C#, C/C++, Rust, JavaScript, and TypeScript without computing index identities.
+- Parser finalization emits ordered `AccessScopeFact` declaration constraints across Go, Java, Kotlin, C#, C/C++, Rust, JavaScript, and TypeScript without computing index identities.
 - The indexer is the sole authority that resolves file/package/module/project identities and appends independent container constraints such as Go `internal`; friend-project grants are embedded in the resolved project boundary.
 - Callable policy consumes resolved boundaries without rebuilding container constraints from visibility. Missing identities remain indeterminate, while owner/protected/C++ friend semantics continue to use source-language modifiers.
 - The former single-value `access_scope`, `access_root`, `access_id`, and `friend_units` metadata protocol was removed without a compatibility reader; indexes must be rebuilt.
 - Kotlin compilation modules, C# assemblies, and Rust crates have distinct boundary scopes; only a dedicated build identity may complete the first two, while Rust uses the resolved crate code unit.
-- Callable policy directly consumes `basetypes.AccessBoundaryFact`; the duplicate resolver DTO and one-to-one conversion were removed.
+- Callable policy directly consumes `basetypes.AccessScopeFact`; the duplicate resolver DTO and one-to-one conversion were removed.
 - Duplicate boundaries merge grants by `(identity, origin)` and use deterministic ordering. Configured friend projects apply only when the target scope has a supported precise identity.
 - Access boundaries are now first-class `basetypes.Node` fields. Parser output is `parsed`, indexer output is `complete` or `incomplete`, and SQLite stores the typed JSON payload plus state; legacy `Meta` access-boundary decoding is removed.
 - Access grants carry declaration/configuration provenance and are sorted by `(origin, identity)`. Configuration grants never create a boundary and are rejected for file and directory-subtree scopes.
@@ -2796,7 +2796,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - Indexer identity finalization now preserves normalization failures as `incomplete`; a later unconditional `complete` assignment is no longer allowed to hide malformed roots or identities.
 - Resolver access evaluation scans all known facts before returning indeterminate, so a known rejection remains authoritative. Persisted invalid states and malformed subtree roots are rejected conservatively.
-- SQLite schema version is 8. Node contracts require `access_boundaries_json` and `access_boundary_state`; scan and insert both run the shared parser validator. Existing databases are intentionally rebuild-only during development.
+- SQLite schema version is 8. Node contracts require `access_scopes_json` and `access_scope_state`; scan and insert both run the shared parser validator. Existing databases are intentionally rebuild-only during development.
 - Rust crate identity recognizes nested `crates/<name>/src` roots instead of collapsing every workspace to the first path segment.
 - The workspace test script uses repository-local fixed Go cache and temp directories to match sandbox reproducibility rules.
 - Scoped node rewriting now uses the explicit `indexer.IndexContext` for workspace, repository, project, and scope identity. Context validation occurs before node mutation, and invalid context errors are propagated instead of ignored.
@@ -2931,7 +2931,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Query state is `potential`, and ordinary potential expansion is controlled independently from speculative dynamic expansion. Candidate projection clones retain only the selected candidate evidence.
 - Resolver and SQLite schema revisions were advanced. Older indexes are rejected with the existing rebuild-required error path; no old candidate-shape fallback is implemented.
 - Candidate promotion persists winning Origin/MatchType evidence as `resolution_supports` instead of retaining a candidate collection on confirmed edges.
-- Candidate filtering now records normalized per-candidate exclusions for arity, argument type, visibility, access boundary, receiver, scope, unit, package, and build-identity conflicts. Missing facts remain `unknown` and never exclude by themselves.
+- Candidate filtering now records normalized per-candidate exclusions for arity, argument type, visibility, access scope, receiver, scope, unit, package, and build-identity conflicts. Missing facts remain `unknown` and never exclude by themselves.
 - Production discovery and authoritative adapters enter the shared proposal adjudicator. Unique promotion is limited to independently identifying code-unit or module-identity evidence; receiver/name/import fallback candidates remain potential until an authoritative resolver proves the target.
 - Exact resolution owns retargeting and deferred reindex registration, replacing duplicated caller-side retarget-then-resolve sequences. Superseded boolean argument compatibility and the separate non-call resolved writer were removed.
 - Per-project baseline/new indexing covered 28 `vulndemo` projects. Node/edge and resolved/potential/unresolved counts were unchanged; rejected visibility and Go `internal` cases gained explicit exclusions, while confirmed edges gained retained supports.
@@ -2940,3 +2940,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The obsolete `StateCandidate` source alias was removed after all query consumers migrated to `StatePotential`; only the public `potential` value remains.
 - Candidate-gap quality gates now measure no-candidate calls by language, missing third-party binding, explicitly labeled critical-path impact, controlled-catalog branch cost, overflow, and labeled false positives. The 28-project baseline is machine-readable in `vulndemo`; Memory and SQLite produce the same report.
 - The current baseline contains 56 calls and 11 no-candidate calls. Controlled name lookup finds two branches, both explicitly forbidden Go `internal` cases. No third-party binding gap supports enabling P2; critical-path coverage remains explicit rather than treating unlabeled calls as non-critical.
+
+## 2026-09-14 Call boundary and access scope naming
+
+- Graph node and edge fields now use `CallBoundaryKind` and `call_boundary_kind`; `Edge.Kind` remains the graph relation kind.
+- Access facts now use `AccessScope*`, `AccessScopes`, `access_scopes_json`, and `access_scope_state` across indexing, resolver policy, SQLite, query projection, and tests.
+- Existing SQLite indexes are intentionally invalid after this schema replacement and must be rebuilt; no old-column compatibility or migration path is provided.
+- SQLite schema version is now 14, and the schema contract requires `call_boundary_kind` on both nodes and edges.

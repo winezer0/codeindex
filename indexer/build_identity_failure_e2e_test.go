@@ -47,7 +47,7 @@ func TestBuildIdentityFailurePreservesIndexedGraph(t *testing.T) {
 				config.RepoPrefix = "repo"
 				config.CrashIsolation = false
 				config.EnableLSP = false
-				config.SemanticEnrichmentEnabled = false
+				config.EnableSemanticPhase = false
 				config.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(context.Context, buildidentity.Request) (buildidentity.Resolution, error) {
 					return buildidentity.Resolution{Status: status, Message: "build model issue"}, nil
 				})

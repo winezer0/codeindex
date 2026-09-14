@@ -330,12 +330,12 @@ func addBuildIdentityResolutionDiagnostics(quality *basetypes.FileQualitySummary
 		return
 	}
 	for _, node := range nodes {
-		if node == nil || node.AccessBoundaryState != basetypes.AccessBoundaryStateIncomplete {
+		if node == nil || node.AccessScopeState != basetypes.AccessScopeStateIncomplete {
 			continue
 		}
-		for _, boundary := range callable.AccessBoundaries(node) {
+		for _, boundary := range callable.AccessScopes(node) {
 			if (boundary.Scope == basetypes.AccessScopeAssembly || boundary.Scope == basetypes.AccessScopeCompilationModule) && boundary.Identity == "" {
-				quality.AddDiagnostic(basetypes.StageDiagnostic{Code: basetypes.DiagnosticBuildIdentityMissing, Message: "build identity is unavailable for an access boundary", FilePath: filePath})
+				quality.AddDiagnostic(basetypes.StageDiagnostic{Code: basetypes.DiagnosticBuildIdentityMissing, Message: "build identity is unavailable for an access scope", FilePath: filePath})
 				quality.SetOverallStatus(basetypes.StageStatusPartial)
 				return
 			}

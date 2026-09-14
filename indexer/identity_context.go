@@ -96,7 +96,7 @@ func (ctx IndexContext) ApplyNodeResolution(runCtx context.Context, node *basety
 }
 
 func applyBuildIdentityGrants(node *basetypes.Node, resolution buildidentity.Resolution) {
-	boundaries := callable.AccessBoundaries(node)
+	boundaries := callable.AccessScopes(node)
 	for index := range boundaries {
 		var identities []string
 		switch boundaries[index].Scope {
@@ -109,5 +109,5 @@ func applyBuildIdentityGrants(node *basetypes.Node, resolution buildidentity.Res
 			boundaries[index].Grants = appendUniqueGrant(boundaries[index].Grants, basetypes.AccessGrant{Identity: identity, Origin: basetypes.AccessGrantOriginDeclaration})
 		}
 	}
-	callable.SetAccessBoundaries(node, boundaries)
+	callable.SetAccessScopes(node, boundaries)
 }

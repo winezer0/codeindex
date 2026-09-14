@@ -77,11 +77,20 @@ func indexerRun(t *testing.T, absRoot string) (
 	failedFiles, skippedFiles int,
 	timings phaseTimings,
 ) {
+	return indexerRunWithConfig(t, absRoot, newTestdataIndexerConfig())
+}
+
+func indexerRunWithConfig(t *testing.T, absRoot string, cfg indexer.IndexConfig) (
+	allEdges []*basetypes.Edge,
+	allNodes []*basetypes.Node,
+	fileCount, nodeCount, edgeCount int,
+	failedFiles, skippedFiles int,
+	timings phaseTimings,
+) {
 	t.Helper()
 	totalStart := time.Now()
 	g := graph_memory.New()
 	logger, logs := newObservedLogger()
-	cfg := newTestdataIndexerConfig()
 	registerStart := time.Now()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
@@ -105,7 +114,9 @@ func indexerRun(t *testing.T, absRoot string) (
 	require.NotNil(t, res)
 	timings.IndexCtx = time.Since(indexStart)
 	finalizeStart := time.Now()
-	requireSemanticEnrichmentNotCompleted(t, logs)
+	if !cfg.EnableSemanticPhase {
+		requireSemanticEnrichmentNotCompleted(t, logs)
+	}
 	timings.Finalize += time.Since(finalizeStart)
 	timings.Total = time.Since(totalStart)
 	t.Logf("phase=register_all elapsed=%s", timings.RegisterAll)

@@ -14,7 +14,7 @@ import (
 
 func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 	for _, node := range nodes {
-		boundaries := callable.AccessBoundaries(node)
+		boundaries := callable.AccessScopes(node)
 		for index := range boundaries {
 			switch boundaries[index].Scope {
 			case basetypes.AccessScopeFile:
@@ -31,8 +31,8 @@ func normalizeCallableAccessTest(nodes ...*basetypes.Node) {
 				boundaries[index].Identity, _ = node.Meta[basetypes.MetaAssemblyID].(string)
 			}
 		}
-		callable.SetAccessBoundaries(node, boundaries)
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+		callable.SetAccessScopes(node, boundaries)
+		node.AccessScopeState = basetypes.AccessScopeStateComplete
 	}
 }
 
@@ -77,7 +77,7 @@ func TestResolveAllHonorsSameAndCrossPackageVisibility(t *testing.T) {
 			target := makeNode("target", basetypes.KindFunction, "PackageTarget", tt.targetPkg+"/target", tt.targetPkg)
 			target.Language = tt.language
 			target.Meta = map[string]any{basetypes.MetaVisibility: tt.visibility}
-			appendCallableBoundary(target, basetypes.AccessScopePackage)
+			appendCallableScope(target, basetypes.AccessScopePackage)
 			normalizeCallableAccessTest(target)
 			edge := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: target.Name, Language: tt.language, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
 			if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}); err != nil {
@@ -129,7 +129,7 @@ func TestFilterCallCandidatesPackageBoundaries(t *testing.T) {
 		name          string
 		language      string
 		visibility    string
-		scope         basetypes.AccessBoundaryScope
+		scope         basetypes.AccessScopeKind
 		callerUnit    string
 		candidateUnit string
 		want          int
@@ -155,7 +155,7 @@ func TestFilterCallCandidatesPackageBoundaries(t *testing.T) {
 				caller.Meta[basetypes.MetaAssemblyID] = tt.callerUnit
 				candidate.Meta[basetypes.MetaAssemblyID] = tt.candidateUnit
 			}
-			appendCallableBoundary(candidate, tt.scope)
+			appendCallableScope(candidate, tt.scope)
 			normalizeCallableAccessTest(candidate)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 			edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
@@ -206,7 +206,7 @@ func TestFilterCallCandidatesFileExportAndConstructor(t *testing.T) {
 		caller    *basetypes.Node
 		candidate *basetypes.Node
 		edgeMeta  map[string]any
-		scope     basetypes.AccessBoundaryScope
+		scope     basetypes.AccessScopeKind
 		want      int
 	}{
 		{name: "kotlin private same file", language: basetypes.LanguageKotlin, caller: &basetypes.Node{FilePath: "src/a.kt"}, candidate: &basetypes.Node{FilePath: "src/a.kt", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}, scope: basetypes.AccessScopeFile, want: 1},
@@ -222,7 +222,7 @@ func TestFilterCallCandidatesFileExportAndConstructor(t *testing.T) {
 			if tt.language == basetypes.LanguageTypeScript || tt.language == basetypes.LanguageKotlin {
 				tt.candidate.Kind = basetypes.KindFunction
 			}
-			appendCallableBoundary(tt.candidate, tt.scope)
+			appendCallableScope(tt.candidate, tt.scope)
 			normalizeCallableAccessTest(tt.candidate)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{tt.caller.ID: tt.caller}, typeParents: make(map[string]map[string]struct{})}
 			edge := &basetypes.Edge{From: tt.caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls, Meta: tt.edgeMeta}
@@ -236,7 +236,7 @@ func TestFilterCallCandidatesFileExportAndConstructor(t *testing.T) {
 func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 	tests := []struct {
 		name, language, visibility, owner string
-		scope                             basetypes.AccessBoundaryScope
+		scope                             basetypes.AccessScopeKind
 	}{
 		{name: "go package private", language: basetypes.LanguageGo, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopePackage},
 		{name: "c file private", language: basetypes.LanguageC, visibility: basetypes.VisibilityPrivate, scope: basetypes.AccessScopeFile},
@@ -250,16 +250,16 @@ func TestCallableAccessFactsAcrossLanguages(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			node := &basetypes.Node{Language: tt.language, TypeName: tt.owner, FilePath: "service.ext", UnitID: "unit", ProjectID: "project", Meta: map[string]any{basetypes.MetaVisibility: tt.visibility}}
-			appendCallableBoundary(node, tt.scope)
+			appendCallableScope(node, tt.scope)
 			normalizeCallableAccessTest(node)
 			facts := callablepolicy.FactsFromNode(node, nil)
 			if tt.scope == "" {
-				if facts.Visibility != tt.visibility || len(facts.AccessBoundaries) != 0 {
+				if facts.Visibility != tt.visibility || len(facts.AccessScopes) != 0 {
 					t.Fatalf("facts = %#v", facts)
 				}
 				return
 			}
-			if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessBoundaries) != 1 || facts.AccessBoundaries[0].Scope != tt.scope {
+			if facts.Visibility != basetypes.VisibilityPublic || len(facts.AccessScopes) != 1 || facts.AccessScopes[0].Scope != tt.scope {
 				t.Fatalf("facts = %#v, want public/%s", facts, tt.scope)
 			}
 		})
@@ -270,7 +270,7 @@ func TestCallablePolicyChecksOwnerTypeVisibility(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, UnitID: "client"}
 	method := &basetypes.Node{ID: "hidden.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "hidden", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic}}
 	owner := &basetypes.Node{ID: "hidden", Kind: basetypes.KindType, Name: "hidden", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-	appendCallableBoundary(owner, basetypes.AccessScopePackage)
+	appendCallableScope(owner, basetypes.AccessScopePackage)
 	normalizeCallableAccessTest(owner)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller, method.ID: method, owner.ID: owner}, nodesByName: map[string][]*basetypes.Node{"hidden": {owner}}}
 	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.Run", Kind: basetypes.EdgeCalls}
@@ -282,7 +282,7 @@ func TestCallablePolicyChecksOwnerTypeVisibility(t *testing.T) {
 func TestResolvedDecisionCannotBypassIndeterminatePolicy(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageKotlin, FilePath: "client.kt"}
 	candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageKotlin, Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-	appendCallableBoundary(candidate, basetypes.AccessScopeFile)
+	appendCallableScope(candidate, basetypes.AccessScopeFile)
 	normalizeCallableAccessTest(candidate)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller, candidate.ID: candidate}}
 	edge := &basetypes.Edge{From: caller.ID, To: "unresolved.run", Kind: basetypes.EdgeCalls}
@@ -325,7 +325,7 @@ func TestCallablePolicyCacheKeyIncludesScopeAndExportFacts(t *testing.T) {
 	second := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	candidate.FilePath = "service-v2.ts"
 	fourth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
-	callable.AppendAccessBoundary(candidate, basetypes.AccessBoundaryFact{Scope: basetypes.AccessScopeProject, Identity: "project", Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessScope(candidate, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeProject, Identity: "project", Origin: basetypes.AccessScopeOriginDeclaration})
 	fifth := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
 	caller.UnitID = "service"
 	third := callablePolicyCacheKey(ctx, edge, candidate, basetypes.LanguageTypeScript)
@@ -376,12 +376,12 @@ func TestCallablePolicyFriendUnitAllowsInternalAccess(t *testing.T) {
 		ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo",
 		Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityInternal, basetypes.MetaAssemblyID: "assembly:service"},
 	}
-	appendCallableBoundary(candidate, basetypes.AccessScopeAssembly)
+	appendCallableScope(candidate, basetypes.AccessScopeAssembly)
 	normalizeCallableAccessTest(candidate)
-	boundaries := callable.AccessBoundaries(candidate)
+	boundaries := callable.AccessScopes(candidate)
 	boundaries[0].Identity = "assembly:service"
 	boundaries[0].Grants = []basetypes.AccessGrant{{Identity: "assembly:tests", Origin: basetypes.AccessGrantOriginConfiguration}}
-	callable.SetAccessBoundaries(candidate, boundaries)
+	callable.SetAccessScopes(candidate, boundaries)
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 	if got := callablePolicyDecision(ctx, edge, candidate, basetypes.LanguageCSharp); got.Compatibility != callablepolicy.Compatible {
@@ -406,7 +406,7 @@ func TestGoUnexportedMethodUsesPackageVisibility(t *testing.T) {
 				caller.Kind = basetypes.KindMethod
 			}
 			candidate := &basetypes.Node{ID: "service.run", Kind: basetypes.KindMethod, Name: "run", TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "service", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate}}
-			appendCallableBoundary(candidate, basetypes.AccessScopePackage)
+			appendCallableScope(candidate, basetypes.AccessScopePackage)
 			normalizeCallableAccessTest(candidate)
 			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
@@ -417,12 +417,12 @@ func TestGoUnexportedMethodUsesPackageVisibility(t *testing.T) {
 	}
 }
 
-// appendCallableBoundary adds an explicit parser fact to a call-target fixture.
-func appendCallableBoundary(node *basetypes.Node, scope basetypes.AccessBoundaryScope) {
+// appendCallableScope adds an explicit parser fact to a call-target fixture.
+func appendCallableScope(node *basetypes.Node, scope basetypes.AccessScopeKind) {
 	if node == nil || scope == "" {
 		return
 	}
-	callable.AppendAccessBoundary(node, basetypes.AccessBoundaryFact{Scope: scope, Origin: basetypes.AccessBoundaryOriginDeclaration})
+	callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: scope, Origin: basetypes.AccessScopeOriginDeclaration})
 }
 
 // TestFilterCallCandidatesPersistsPolicyDiagnosticsAcrossCacheHits verifies complete evaluation caching.

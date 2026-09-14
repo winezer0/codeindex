@@ -112,7 +112,7 @@ func main() { println("hello") }
 	}
 	repo.Config.EnableLSP = false
 	repo.Config.EnableSCIP = false
-	repo.Config.SemanticEnrichmentEnabled = false
+	repo.Config.EnableSemanticPhase = false
 	repo.Config.CrashIsolation = false
 	res, err := mi.IndexSingle(t.Context(), repo)
 	require.NoError(t, err)

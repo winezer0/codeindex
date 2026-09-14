@@ -26,7 +26,7 @@ func BenchmarkMultiIndexer(b *testing.B) {
 	config := indexer.DefaultConfig()
 	config.EnableLSP = false
 	config.EnableSCIP = false
-	config.SemanticEnrichmentEnabled = false
+	config.EnableSemanticPhase = false
 	backend := precontext.Scan(precontext.ScanInput{RootPath: backendRoot, RepoPrefix: "backend", WorkspaceID: "bench"})
 	frontend := precontext.Scan(precontext.ScanInput{RootPath: frontendRoot, RepoPrefix: "frontend", WorkspaceID: "bench"})
 	registry := tsmgr.NewRegistry()

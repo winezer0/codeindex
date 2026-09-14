@@ -2,12 +2,79 @@ package testdata_indexer_test
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/parser/basetypes"
 )
+
+type edgeResolutionSummary struct {
+	Total    int
+	Resolved int
+	Coverage float64
+}
+
+// summarizeEdgeResolution counts concrete edge targets and calculates their coverage.
+func summarizeEdgeResolution(edges []*basetypes.Edge) edgeResolutionSummary {
+	result := edgeResolutionSummary{}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		result.Total++
+		if webUIEdgeResolved(edge) {
+			result.Resolved++
+		}
+	}
+	if result.Total > 0 {
+		// WebUI displays Math.round(resolved / edge_quality_total * 100).
+		result.Coverage = math.Round(float64(result.Resolved) * 100 / float64(result.Total))
+	}
+	return result
+}
+
+// webUIEdgeResolved mirrors graphquery/graphstats.edgeState for in-memory
+// regression tests without creating a SQLite database.
+func webUIEdgeResolved(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	if candidateCount(edge) > 0 || len(traverse.ExplicitCandidateNodeIDsFromEdge(edge)) > 0 || len(traverse.CandidateEvidenceFromEdge(edge)) > 0 {
+		return false
+	}
+	return traverse.ResolutionStateOf(edge) == querypolicy.StateResolved
+}
+
+func candidateCount(edge *basetypes.Edge) int {
+	if edge == nil || edge.Meta == nil {
+		return 0
+	}
+	switch value := edge.Meta[basetypes.MetaCandidateCount].(type) {
+	case int:
+		return value
+	case int64:
+		return int(value)
+	case float64:
+		return int(value)
+	default:
+		return 0
+	}
+}
+
+// requireEdgeResolutionCoverage protects fixture-level edge resolution thresholds.
+func requireEdgeResolutionCoverage(t *testing.T, fixture string, edges []*basetypes.Edge, minResolved int, minCoverage float64) {
+	t.Helper()
+	stats := summarizeEdgeResolution(edges)
+	t.Logf("edge_quality fixture=%s resolved=%d total=%d coverage=%.0f%%", fixture, stats.Resolved, stats.Total, stats.Coverage)
+	require.GreaterOrEqual(t, stats.Resolved, minResolved,
+		"resolved edge count regressed for %s: resolved=%d total=%d", fixture, stats.Resolved, stats.Total)
+	require.GreaterOrEqual(t, stats.Coverage, minCoverage,
+		"edge resolution coverage regressed for %s: resolved=%d total=%d coverage=%.0f%%", fixture, stats.Resolved, stats.Total, stats.Coverage)
+}
 
 var weakOriginBudgets = map[string]map[string]int{
 	basetypes.OriginTextMatched: {

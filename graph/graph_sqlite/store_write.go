@@ -31,7 +31,7 @@ import (
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
 	basetypes.NormalizeNodeLocation(n)
-	if err := graph_store.NormalizePersistedAccessBoundaries(n); err != nil {
+	if err := graph_store.NormalizePersistedAccessScopes(n); err != nil {
 		return err
 	}
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
@@ -43,16 +43,16 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	if n.ArgCount != nil {
 		argCount = n.ArgCount.String()
 	}
-	boundaryBlob, err := encodeAccessBoundaries(n.AccessBoundaries)
+	boundaryBlob, err := encodeAccessScopes(n.AccessScopes)
 	if err != nil {
 		return err
 	}
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
-		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.BoundaryKind,
+		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.CallBoundaryKind,
 		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
-		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessBoundaryState),
+		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState),
 	)
 	return err
 }
@@ -125,7 +125,7 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	}
 	err = stmt.QueryRowContext(ctx,
 		e.From, e.To, string(e.Kind),
-		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.BoundaryKind,
+		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
 		e.SourceFile, e.Line, e.SourceCol,
 		e.Origin,
 		crossRepo, viasBlob, e.Alias, argCount, metaBlob, key.RelationIdentity,

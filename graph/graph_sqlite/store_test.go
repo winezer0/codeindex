@@ -33,9 +33,9 @@ func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic, BoundaryKind: basetypes.BoundaryNative, Meta: map[string]any{"classification_note": "preserved"}})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic, CallBoundaryKind: basetypes.CallBoundaryNative, Meta: map[string]any{"classification_note": "preserved"}})
 	got := graph_testutil.Node(t, context.Background(), s, "external")
-	if got == nil || got.ModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.DeclarationOrigin != basetypes.DeclarationSynthetic || got.BoundaryKind != basetypes.BoundaryNative {
+	if got == nil || got.ModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.DeclarationOrigin != basetypes.DeclarationSynthetic || got.CallBoundaryKind != basetypes.CallBoundaryNative {
 		t.Fatalf("node classification = %#v", got)
 	}
 	if got.Meta["classification_note"] != "preserved" {

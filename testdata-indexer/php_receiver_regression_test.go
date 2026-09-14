@@ -11,7 +11,8 @@ import (
 
 func TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride(t *testing.T) {
 	absRoot := easyFixturePath("php")
-	edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)
+	edges, _, _, _, _, _, _, _ := indexerRunWithConfig(t, absRoot, newWebUICompatibleIndexerConfig())
+	requireEdgeResolutionCoverage(t, "vulndemo/easy/php", edges, 56, 100)
 	require.False(t, hasPHPRunTarget(edges, "InterfaceImpl"),
 		"FuncCall.php:11 must not resolve new VulnChild()->run() to InterfaceImpl.run; calls at site: %s",
 		phpFuncCallDump(edges))

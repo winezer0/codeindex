@@ -109,7 +109,7 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		ResolutionState:    e.ResolutionState,
 		TargetRelation:     e.TargetRelation,
 		ResolutionEvidence: e.ResolutionEvidence,
-		BoundaryKind:       e.BoundaryKind,
+		CallBoundaryKind:   e.CallBoundaryKind,
 		Origin:             basetypes.OriginASTResolved,
 	}
 	if _, err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{

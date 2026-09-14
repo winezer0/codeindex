@@ -154,7 +154,7 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		ResolutionState:    source.ResolutionState,
 		TargetRelation:     source.TargetRelation,
 		ResolutionEvidence: source.ResolutionEvidence,
-		BoundaryKind:       source.BoundaryKind,
+		CallBoundaryKind:   source.CallBoundaryKind,
 		SourceFile:         source.SourceFile,
 		Line:               source.Line,
 		Origin:             source.Origin,

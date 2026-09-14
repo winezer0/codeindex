@@ -75,7 +75,7 @@ func indexEasyGo(t *testing.T, root string, store graph_store.ContextGraphWriter
 	config.CrashIsolation = false
 	config.EnableLSP = false
 	config.EnableSCIP = false
-	config.SemanticEnrichmentEnabled = false
+	config.EnableSemanticPhase = false
 	idx, err := indexer.New(store, registry, config, nil)
 	if err != nil {
 		t.Fatal(err)

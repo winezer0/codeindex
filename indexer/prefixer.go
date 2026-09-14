@@ -57,7 +57,7 @@ func (idx *Indexer) applyIdentityScopeWithResolutionsContext(ctx context.Context
 	return repairs, issues, nil
 }
 func dataflowFactIsExternal(fact *basetypes.DataflowFact) bool {
-	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.BoundaryKind != basetypes.BoundaryCode)
+	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.CallBoundaryKind != basetypes.CallBoundaryCode)
 }
 func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID, scopeID string) ScopeRepairStats {
 	var stats ScopeRepairStats
@@ -257,7 +257,7 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 	if len(canonical) == 0 {
 		return
 	}
-	boundaries := callable.AccessBoundaries(node)
+	boundaries := callable.AccessScopes(node)
 	for index := range boundaries {
 		if supportsAccessGrants(boundaries[index]) {
 			for _, identity := range canonical {
@@ -265,9 +265,9 @@ func (idx *Indexer) applyFriendProjectAccess(node *basetypes.Node) {
 			}
 		}
 	}
-	callable.SetAccessBoundaries(node, boundaries)
-	if err := callable.NormalizeAccessBoundaries(node); err != nil {
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateIncomplete
+	callable.SetAccessScopes(node, boundaries)
+	if err := callable.NormalizeAccessScopes(node); err != nil {
+		node.AccessScopeState = basetypes.AccessScopeStateIncomplete
 	}
 }
 
@@ -280,8 +280,8 @@ func appendUniqueGrant(current []basetypes.AccessGrant, incoming basetypes.Acces
 	return append(current, incoming)
 }
 
-func supportsAccessGrants(boundary basetypes.AccessBoundaryFact) bool {
-	return boundary.Origin == basetypes.AccessBoundaryOriginDeclaration && boundary.Scope == basetypes.AccessScopeProject
+func supportsAccessGrants(boundary basetypes.AccessScopeFact) bool {
+	return boundary.Origin == basetypes.AccessScopeOriginDeclaration && boundary.Scope == basetypes.AccessScopeProject
 }
 func removeNodeScopeMeta(meta *map[string]any) {
 	if meta == nil || *meta == nil {

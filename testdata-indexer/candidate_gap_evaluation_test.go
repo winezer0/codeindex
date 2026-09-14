@@ -114,12 +114,12 @@ func candidateGapObservations(fixture string, edges []*basetypes.Edge, nodes []*
 			language = source.Language
 		}
 		matches := controlledCatalogMatchCount(edge, language)
-		accessBoundaryFixture := strings.Contains(filepath.ToSlash(fixture), "/go-internal-access/")
+		accessScopeFixture := strings.Contains(filepath.ToSlash(fixture), "/go-internal-access/")
 		result = append(result, quality.CandidateGapObservation{
 			Language: language, Edge: edge,
 			MissingThirdPartyBinding: matches > 0 && basetypes.IsExternalModuleClass(edge.TargetModuleClass),
-			ControlledCatalogMatches: matches, ControlledExpectationKnown: accessBoundaryFixture,
-			CriticalPathKnown: accessBoundaryFixture,
+			ControlledCatalogMatches: matches, ControlledExpectationKnown: accessScopeFixture,
+			CriticalPathKnown: accessScopeFixture,
 		})
 	}
 	return result

@@ -14,10 +14,24 @@ func newTestdataIndexerConfig() indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	cfg.EnableSCIP = false
 	cfg.MaxWorkers = 1
 	cfg.RepoPrefix = ""
+	return cfg
+}
+
+// newWebUICompatibleIndexerConfig mirrors the semantic provider configuration
+// used by mgsast WebUI rebuilds: Go Analysis is enabled while LSP, SCIP, and
+// tree-sitter type enrichment remain disabled.
+func newWebUICompatibleIndexerConfig() indexer.IndexConfig {
+	cfg := newTestdataIndexerConfig()
+	cfg.EnableSemanticPhase = true
+	cfg.EnableGoAnalysis = true
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.EnableTSTypes = false
+	cfg.ExcludeTests = true
 	return cfg
 }
 

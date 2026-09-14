@@ -38,8 +38,8 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, contract := range map[string][]string{
-		"nodes":                          {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "access_boundaries_json", "access_boundary_state"},
-		"edges":                          {"from_id", "to_id", "kind", "file_path"},
+		"nodes":                          {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "call_boundary_kind", "access_scopes_json", "access_scope_state"},
+		"edges":                          {"from_id", "to_id", "kind", "call_boundary_kind", "file_path"},
 		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id"},
 		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version"},
 		"edge_candidate_targets":         {"edge_id", "target_id", "candidate_ordinal"},

@@ -33,8 +33,8 @@ var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
-// ErrPersistedAccessBoundary identifies an invalid persisted access-boundary payload.
-var ErrPersistedAccessBoundary = errors.New("persisted access boundary is invalid")
+// ErrPersistedAccessScope identifies an invalid persisted access-boundary payload.
+var ErrPersistedAccessScope = errors.New("persisted access scope is invalid")
 
 // ErrPersistedExternalQualName identifies an external synthetic node whose
 // structured identity is sufficient to derive a qualified name but lacks one.
@@ -99,7 +99,7 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if node == nil {
 		return nil
 	}
-	if err := NormalizePersistedAccessBoundaries(node); err != nil {
+	if err := NormalizePersistedAccessScopes(node); err != nil {
 		return err
 	}
 	if err := ValidateExternalNodeQualName(node); err != nil {
@@ -130,22 +130,22 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	return nil
 }
 
-// NormalizePersistedAccessBoundaries normalizes and validates indexer-owned boundary facts.
-func NormalizePersistedAccessBoundaries(node *basetypes.Node) error {
+// NormalizePersistedAccessScopes normalizes and validates indexer-owned boundary facts.
+func NormalizePersistedAccessScopes(node *basetypes.Node) error {
 	if node == nil {
 		return nil
 	}
 	// Nodes without declaration or container restrictions have a complete,
 	// empty access contract. This is canonical materialization, not a fallback
 	// for partially parsed boundary facts.
-	if node.AccessBoundaryState == "" && len(node.AccessBoundaries) == 0 {
-		node.AccessBoundaryState = basetypes.AccessBoundaryStateComplete
+	if node.AccessScopeState == "" && len(node.AccessScopes) == 0 {
+		node.AccessScopeState = basetypes.AccessScopeStateComplete
 	}
-	if err := callable.NormalizeAccessBoundaries(node); err != nil {
-		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
+	if err := callable.NormalizeAccessScopes(node); err != nil {
+		return fmt.Errorf("%w: %w", ErrPersistedAccessScope, err)
 	}
-	if err := callable.ValidateIndexedAccessBoundaries(node); err != nil {
-		return fmt.Errorf("%w: %w", ErrPersistedAccessBoundary, err)
+	if err := callable.ValidateIndexedAccessScopes(node); err != nil {
+		return fmt.Errorf("%w: %w", ErrPersistedAccessScope, err)
 	}
 	return nil
 }

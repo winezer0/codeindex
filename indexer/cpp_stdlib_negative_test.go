@@ -23,7 +23,7 @@ void api_handler(const char* cmd) { system(cmd); }
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
 	cfg := DefaultConfig()
-	cfg.SemanticEnrichmentEnabled = false
+	cfg.EnableSemanticPhase = false
 	idx, err := New(store, registry, cfg, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = idx.Close() })

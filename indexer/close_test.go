@@ -12,8 +12,8 @@ import (
 
 func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		SemanticEnrichmentEnabled: false,
-		CrashIsolation:            false,
+		EnableSemanticPhase: false,
+		CrashIsolation:      false,
 	})
 	require.NoError(t, idx.Close())
 	require.NoError(t, idx.Close())
@@ -23,8 +23,8 @@ func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 }
 func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		SemanticEnrichmentEnabled: false,
-		CrashIsolation:            false,
+		EnableSemanticPhase: false,
+		CrashIsolation:      false,
 	})
 	defer func() { require.NoError(t, idx.Close()) }()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -34,8 +34,8 @@ func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
 }
 func TestIndexerIndexCtxPreservesPrecontextErrors(t *testing.T) {
 	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
-		SemanticEnrichmentEnabled: false,
-		CrashIsolation:            false,
+		EnableSemanticPhase: false,
+		CrashIsolation:      false,
 	})
 	defer func() { require.NoError(t, idx.Close()) }()
 	missingRoot := filepath.Join(t.TempDir(), "missing-repository")

@@ -70,6 +70,50 @@ func TestOpenRejectsPreviousSchemaVersion(t *testing.T) {
 	}
 }
 
+// TestOpenRejectsMissingCallBoundaryColumns verifies call boundary columns are contractual.
+func TestOpenRejectsMissingCallBoundaryColumns(t *testing.T) {
+	tests := map[string]struct {
+		mutate  string
+		wantErr string
+	}{
+		"nodes": {
+			mutate:  `ALTER TABLE nodes DROP COLUMN call_boundary_kind`,
+			wantErr: "missing column call_boundary_kind",
+		},
+		"edges": {
+			mutate:  `ALTER TABLE edges DROP COLUMN call_boundary_kind`,
+			wantErr: "missing column call_boundary_kind",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "missing-call-boundary.sqlite")
+			store, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(test.mutate); err != nil {
+				db.Close()
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			_, err = Open(path)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("Open error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
 // TestOpenRejectsIncompleteImportBindingSchema verifies authoritative columns are contractual.
 func TestOpenRejectsIncompleteImportBindingSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "incomplete.sqlite")
