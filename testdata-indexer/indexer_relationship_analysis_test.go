@@ -98,6 +98,19 @@ func TestIndexer_GoRelationshipAnalysis_WebUIConfig(t *testing.T) {
 	require.NoError(t, os.WriteFile(outPath, raw, 0o644))
 	t.Logf("Go relationship analysis report written: %s", outPath)
 }
+
+// TestIndexer_GoRelationshipAnalysis_NoGoAnalysis verifies exact standard-library
+// endpoint materialization without compiler-level Go analysis.
+func TestIndexer_GoRelationshipAnalysis_NoGoAnalysis(t *testing.T) {
+	absRoot := easyFixturePath("go")
+	edges, _, _, _, _, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
+	require.Zero(t, failedFiles, "Go testdata indexing should not fail files")
+	require.Zero(t, skippedFiles, "Go testdata indexing should not skip files")
+	stats := summarizeEdgeResolution(edges)
+	require.GreaterOrEqual(t, stats.Resolved, 93, "resolved edge count without Go Analysis")
+	require.Equal(t, 100.0, stats.Coverage, "edge resolution coverage without Go Analysis")
+}
+
 func buildGoRelationshipReport(
 	visibleFiles []string,
 	nodes []*basetypes.Node,

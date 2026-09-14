@@ -418,6 +418,40 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 		t.Fatalf("unexpected provenance: module=%v origin=%s", edge.TargetModuleClass, edge.Origin)
 	}
 }
+
+func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) {
+	for _, test := range []struct {
+		name, packagePath string
+		want              int
+	}{
+		{name: "exact package", packagePath: "net/http", want: 1},
+		{name: "similar package", packagePath: "net/http2", want: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			g := newPassStore()
+			g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+			target := basetypes.ToNode{
+				NodeKind: basetypes.KindFunction, Name: "FutureHandler", PkgName: test.packagePath,
+				Language: basetypes.LanguageGo, IsResolved: false,
+			}
+			edge := &basetypes.Edge{
+				From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go",
+				TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
+				ResolutionEvidence: basetypes.EvidenceExplicitImport,
+			}
+			g.AddEdgeContext(context.Background(), edge)
+			if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != test.want {
+				t.Fatalf("synthesized calls = %d, want %d", got, test.want)
+			}
+			if test.want == 1 {
+				if !basetypes.ToNodeFromID(edge.To).IsResolved || edge.ResolutionEvidence&basetypes.EvidenceHeuristic == 0 {
+					t.Fatalf("fallback edge lacks resolved low-confidence provenance: %#v", edge)
+				}
+			}
+		})
+	}
+}
+
 func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
 	scopeID, err := scope.BuildScopeID("workspace-a", "repo-a", ".")

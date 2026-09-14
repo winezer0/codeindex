@@ -94,6 +94,10 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		if !ok {
 			continue
 		}
+		if moduleClass == basetypes.ModuleStandardLibrary && stdlibCallableUsesFallback(e, toNode, externalCallLanguage(toNode)) {
+			e.ResolutionEvidence |= basetypes.EvidenceExplicitImport | basetypes.EvidenceHeuristic
+			e.Origin = basetypes.OriginASTInferred
+		}
 		inheritExternalScope(&toNode, fallback)
 		normalizeExternalPersistenceTarget(&toNode)
 		node, err := materializeExternalCallNode(ctx, g, toNode, moduleClass, fallback)
@@ -306,10 +310,30 @@ func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, la
 	}
 	if target.NodeKind == basetypes.KindMethod {
 		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalCallName(target, target.PkgName))
-		return ok && stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+		if ok {
+			return stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+		}
+		return stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindMethod)
 	}
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalCallName(target, target.PkgName))
-	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+	if ok {
+		return stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+	}
+	return stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindFunction)
+}
+
+func stdlibCallableUsesFallback(edge *basetypes.Edge, target basetypes.ToNode, language string) bool {
+	name := externalCallName(target, target.PkgName)
+	switch target.NodeKind {
+	case basetypes.KindFunction:
+		_, exact := stdlib.LookupFunction(language, target.PkgName, name)
+		return !exact && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindFunction)
+	case basetypes.KindMethod:
+		_, exact := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, name)
+		return !exact && target.TypeName != "" && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindMethod)
+	default:
+		return false
+	}
 }
 func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.ArityRange {
 	if edge != nil && edge.ArgCount != nil {

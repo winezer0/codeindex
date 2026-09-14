@@ -48,6 +48,7 @@ type dynamicEvaluationResult struct {
 	CandidateTotal       int                              `json:"candidate_total"`
 	BoundaryEdges        int                              `json:"boundary_edges"`
 	ResolvedEdges        int                              `json:"resolved_edges"`
+	ResolutionTotal      int                              `json:"resolution_total"`
 	ResolutionCoverage   float64                          `json:"resolution_coverage"`
 	Resolution           resolver.ResolutionMetrics       `json:"resolution"`
 	DynamicEdges         []dynamicEvaluationEdge          `json:"dynamic_edges,omitempty"`
@@ -106,6 +107,7 @@ func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absR
 		SkippedFiles:       skippedFiles,
 		Dynamic:            metrics,
 		ResolvedEdges:      edgeResolution.Resolved,
+		ResolutionTotal:    edgeResolution.Total,
 		ResolutionCoverage: edgeResolution.Coverage,
 		Resolution:         resolver.SummarizeResolutionMetrics(edges, 0),
 	}
@@ -159,6 +161,7 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 			require.Equal(t, tc.ExpectedCandidateEdges, result.CandidateBackedEdges, "candidate-backed dynamic edge count")
 			require.Equal(t, tc.ExpectedCandidateTotal, result.CandidateTotal, "candidate total")
 			if tc.MinResolvedEdges > 0 {
+				t.Logf("edge_quality resolved=%d total=%d coverage=%.0f%%", result.ResolvedEdges, result.ResolutionTotal, result.ResolutionCoverage)
 				require.GreaterOrEqual(t, result.ResolvedEdges, tc.MinResolvedEdges, "resolved edge count")
 				require.GreaterOrEqual(t, result.ResolutionCoverage, tc.MinResolutionCoverage, "edge resolution coverage")
 			}

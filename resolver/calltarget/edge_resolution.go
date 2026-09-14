@@ -72,6 +72,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true, nil
 			}
+			if resolved, err := r.resolveStdlibImportedCallable(ctx, e, tn, imported); resolved || err != nil {
+				return resolved, err
+			}
 			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported), nil
 		}
 		if resolved, err := r.resolveBuiltinSymbol(ctx, e, tn, targetName); err != nil {
@@ -82,6 +85,11 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		if e.Kind == basetypes.EdgeArgOf {
 			if r.resolveArgOfByCallsite(ctx, e, targetName) {
 				return true, nil
+			}
+			if resolved, err := r.resolveStdlibImportedCallable(ctx, e, tn, importedSymbol{
+				name: targetName, importPath: tn.PkgName, moduleClass: e.TargetModuleClass,
+			}); resolved || err != nil {
+				return resolved, err
 			}
 			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 		}
@@ -130,6 +138,103 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 	}
 	return false, nil
+}
+
+// resolveStdlibImportedCallable materializes an imported stdlib callable when
+// either an exact symbol or an exact-package fallback rule supports it.
+func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) (bool, error) {
+	if r == nil || r.graph == nil || ctx == nil || edge == nil {
+		return false, nil
+	}
+	language := target.Language
+	if language == "" {
+		language = languageHint(edge, r.callerNode(ctx, edge))
+	}
+	packagePath := stdlib.CanonicalPackagePath(language, imported.importPath)
+	name := imported.name
+	kind := target.NodeKind
+	if packagePath == "" || name == "" || (kind != basetypes.KindFunction && kind != basetypes.KindMethod) {
+		return false, nil
+	}
+	var arity *basetypes.ArityRange
+	exact := false
+	switch kind {
+	case basetypes.KindFunction:
+		if function, ok := stdlib.LookupFunction(language, packagePath, name); ok {
+			if !stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target)) {
+				return false, nil
+			}
+			arity, exact = function.ArgCount, true
+		}
+	case basetypes.KindMethod:
+		if target.TypeName == "" {
+			return false, nil
+		}
+		if method, ok := stdlib.LookupReceiverMethod(language, packagePath, target.TypeName, name); ok {
+			if !stdlib.ArityCompatible(method.ArgCount, receiverCallArgCount(edge)) {
+				return false, nil
+			}
+			arity, exact = method.ArgCount, true
+		}
+	}
+	fallbackAllowed := stdlib.AllowsCallableFallback(language, packagePath, kind)
+	if !exact && !fallbackAllowed {
+		return false, nil
+	}
+	if imported.moduleClass != basetypes.ModuleStandardLibrary && edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+		return false, nil
+	}
+
+	fallback := ctx.nodeByID[edge.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, edge.From)
+		if err != nil {
+			return false, err
+		}
+	}
+	toNode := basetypes.ToNode{
+		NodeKind: kind, Name: name, PkgName: packagePath, TypeName: target.TypeName,
+		Language: language, ArgCount: arity, IsResolved: true,
+	}
+	if fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
+	persisted, err := graph_store.MaterializeExternalNode(toNode)
+	if err != nil {
+		return false, err
+	}
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
+		return false, err
+	}
+	persisted.ModuleClass = basetypes.ModuleStandardLibrary
+	persisted.SystemLayer = basetypes.SystemLayerStdlib
+	persisted.ResolutionState = basetypes.ResolutionExternal
+	persisted.DeclarationOrigin = basetypes.DeclarationSynthetic
+	persisted.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true})
+	persisted.InitNodeID()
+	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
+		return false, err
+	}
+	edge.TargetModuleClass = basetypes.ModuleStandardLibrary
+	edge.ResolutionState = basetypes.ResolutionExternal
+	edge.TargetRelation = basetypes.RelationExternalModule
+	edge.ResolutionEvidence |= basetypes.EvidenceExplicitImport
+	if exact {
+		edge.ResolutionEvidence |= basetypes.EvidenceSystemCatalog
+		edge.Origin = basetypes.OriginASTResolved
+	} else {
+		edge.ResolutionEvidence |= basetypes.EvidenceHeuristic
+		edge.Origin = basetypes.OriginASTInferred
+	}
+	changed := queueResolverRetarget(ctx, edge, persisted.ID)
+	if !changed {
+		if err := r.graph.PersistEdgeAttributesContext(ctx.context, edge); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
 	add := func(callerFile, dir string) {
