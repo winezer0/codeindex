@@ -104,13 +104,13 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		}
 		return toolscontract.GraphQueryResult{QueryType: "resolve_node", Node: &result.Node}, nil
 	case "find_callers":
-		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
+		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		return graphQueryCallResult("find_callers", result), nil
 	case "find_callees":
-		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
+		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}

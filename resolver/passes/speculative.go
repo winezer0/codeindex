@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
-const maxDynamicCandidates = 40
+const maxDynamicCandidates = basetypes.DefaultPersistedCandidateLimit
 
 // ResolveSpeculativeDispatch annotates dynamic call edges with bounded
 // candidate evidence. Candidate branches remain query-time projections.
@@ -176,9 +176,11 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 		if receiver != "" && typeName(candidate) == receiver {
 			reason = basetypes.CandidateMatchReceiverType
 		}
-		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: basetypes.CandidateMatchDynamicDispatch, Reason: reason})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{
+			resolution.Support(basetypes.CandidateMatchDynamicDispatch, reason, basetypes.OriginSpeculative, basetypes.EvidenceHeuristic, "", ""),
+		}})
 	}
-	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
+	decision := resolution.DiscoveryDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
 	decision.Source = mechanism
 	decision.Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
@@ -188,7 +190,7 @@ func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {
 		return false
 	}
 	before := dynamicEvidenceStateOf(edge)
-	decision := resolution.CandidateDecision(nil, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
+	decision := resolution.DiscoveryDecision(nil, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
 	decision.Source = mechanism
 	decision.Apply(edge)
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
@@ -234,51 +236,18 @@ func dynamicEvidenceStateOf(edge *basetypes.Edge) dynamicEvidenceState {
 	} else if count, ok := edge.Meta[basetypes.MetaCandidateCount].(float64); ok {
 		state.Count = int(count)
 	}
-	state.IDs = append([]string(nil), candidateIDsFromMeta(edge.Meta[basetypes.MetaCandidateIDs])...)
 	state.Evidence = append([]basetypes.CandidateEvidence(nil), candidateEvidenceFromMeta(edge.Meta[basetypes.MetaCandidateEvidence])...)
+	for _, candidate := range state.Evidence {
+		state.IDs = append(state.IDs, candidate.CandidateID)
+	}
 	return state
 }
-func candidateIDsFromMeta(value any) []string {
-	switch values := value.(type) {
-	case []string:
-		return values
-	case []any:
-		out := make([]string, 0, len(values))
-		for _, value := range values {
-			if item, ok := value.(string); ok {
-				out = append(out, item)
-			}
-		}
-		return out
-	default:
-		return nil
-	}
-}
 func candidateEvidenceFromMeta(value any) []basetypes.CandidateEvidence {
-	switch values := value.(type) {
-	case []basetypes.CandidateEvidence:
-		return append([]basetypes.CandidateEvidence(nil), values...)
-	case []any:
-		out := make([]basetypes.CandidateEvidence, 0, len(values))
-		for _, item := range values {
-			mapped, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			evidence := basetypes.CandidateEvidence{}
-			evidence.CandidateID, _ = mapped["candidate_id"].(string)
-			evidence.MatchType, _ = mapped["match_type"].(string)
-			evidence.Reason, _ = mapped["reason"].(string)
-			evidence.ImportPath, _ = mapped["import_path"].(string)
-			evidence.ImportedName, _ = mapped["imported_name"].(string)
-			if evidence.CandidateID != "" {
-				out = append(out, evidence)
-			}
-		}
-		return out
-	default:
+	values, err := basetypes.DecodeCandidateEvidence(value)
+	if err != nil {
 		return nil
 	}
+	return values
 }
 func normalizeCandidateName(name string) string {
 	name = strings.TrimSpace(name)

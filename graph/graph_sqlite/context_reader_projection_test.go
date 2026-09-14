@@ -80,7 +80,7 @@ func TestCandidateTargetIndexExcludesUnrelatedSQLiteFacts(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", IsResolved: false}).ToNodeID()
 	require.NoError(t, store.AddBatchContext(context.Background(), []*basetypes.Node{{ID: "caller"}, {ID: "target"}}, []*basetypes.Edge{
-		{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"target"}}},
+		{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, Meta: candidateMeta("target")},
 		{From: "caller", To: "target", Kind: basetypes.EdgeCalls},
 	}))
 	edges, err := store.CandidateEdgesByTargetIDsContext(context.Background(), []string{"target"})
@@ -98,8 +98,10 @@ func TestCandidateTargetIndexTracksEdgeLifecycle(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: unresolved, Kind: basetypes.EdgeCalls,
 		Meta: map[string]any{
-			basetypes.MetaCandidateIDs:      []string{"target-a"},
-			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "target-b"}},
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+				{CandidateID: "target-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}},
+				{CandidateID: "target-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}},
+			},
 		},
 	}
 	require.NoError(t, store.AddEdgeContext(ctx, edge))
@@ -108,7 +110,7 @@ func TestCandidateTargetIndexTracksEdgeLifecycle(t *testing.T) {
 		require.NoError(t, queryErr)
 		require.Len(t, matches, 1)
 	}
-	edge.Meta = map[string]any{basetypes.MetaCandidateIDs: []string{"target-c"}}
+	edge.Meta = candidateMeta("target-c")
 	require.NoError(t, store.PersistEdgeAttributesContext(ctx, edge))
 	oldMatches, err := store.CandidateEdgesByTargetIDsContext(ctx, []string{"target-a", "target-b"})
 	require.NoError(t, err)
@@ -149,10 +151,18 @@ func TestCandidateTargetIntegrityDetectsMissingSidecarEntry(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", IsResolved: false}).ToNodeID()
-	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"target"}}}))
+	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, Meta: candidateMeta("target")}))
 	_, err = store.db.ExecContext(ctx, `DELETE FROM edge_candidate_targets WHERE target_id=?`, "target")
 	require.NoError(t, err)
 	require.ErrorContains(t, store.ValidateScopeIntegrityContext(ctx), "edge candidate index is inconsistent")
+}
+
+func candidateMeta(ids ...string) map[string]any {
+	evidence := make([]basetypes.CandidateEvidence, 0, len(ids))
+	for _, id := range ids {
+		evidence = append(evidence, basetypes.CandidateEvidence{CandidateID: id, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}})
+	}
+	return map[string]any{basetypes.MetaCandidateEvidence: evidence}
 }
 func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection-concurrent.sqlite"))

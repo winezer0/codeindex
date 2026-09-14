@@ -12,7 +12,9 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	}
 	inputs := make([]resolution.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
-		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: "cross_repo_candidate", Reason: source})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{
+			resolution.Support(basetypes.CandidateMatchNameOrPath, source, basetypes.OriginTextMatched, basetypes.EvidenceWorkspaceIndex|basetypes.EvidenceHeuristic, "", ""),
+		}})
 	}
 	if len(inputs) == 0 {
 		return resolution.ApplyResult{}
@@ -21,7 +23,7 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	if origin == "" {
 		origin = basetypes.OriginTextMatched
 	}
-	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceWorkspaceIndex|basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
+	decision := resolution.DiscoveryDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceWorkspaceIndex|basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
 	decision.Source = source
 	return decision.Apply(e)
 }

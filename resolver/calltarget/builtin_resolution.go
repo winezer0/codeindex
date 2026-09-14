@@ -10,7 +10,6 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/langmeta/builtin"
 )
 
 func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
@@ -88,14 +87,6 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		}
 	}
 	return true, nil
-}
-
-// lookupBuiltinKind preserves the unresolved target's syntax context for multi-kind names.
-func lookupBuiltinKind(language, name string, targetKind basetypes.NodeKind) (basetypes.NodeKind, bool) {
-	if basetypes.ValidNodeKind(targetKind) {
-		return targetKind, builtin.LookupKind(language, name, targetKind)
-	}
-	return builtin.LookupUnique(language, name)
 }
 
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.
@@ -279,18 +270,18 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.
 	case callresolution.ImportedMatchPath:
 		return rewriteResolvedTarget(ctx, edge, decision.Candidate), nil
 	case callresolution.ImportedMatchReachable:
-		return annotateCandidateEvidence(edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchReachablePath, basetypes.ResolverReasonImportedCallReachablePath, target.PkgName, methodName), nil
+		return annotateCandidateEvidence(ctx, edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchReachablePath, basetypes.ResolverReasonImportedCallReachablePath, target.PkgName, methodName), nil
 	case callresolution.ImportedMatchRepository:
-		return annotateCandidateEvidence(edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchRepository, basetypes.ResolverReasonImportedCallRepoFallback, target.PkgName, methodName), nil
+		return annotateCandidateEvidence(ctx, edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchRepository, basetypes.ResolverReasonImportedCallRepoFallback, target.PkgName, methodName), nil
 	case callresolution.ImportedMatchWorkspace:
-		return annotateCandidateEvidence(edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchWorkspace, basetypes.ResolverReasonImportedCallWorkspace, target.PkgName, methodName), nil
+		return annotateCandidateEvidence(ctx, edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchWorkspace, basetypes.ResolverReasonImportedCallWorkspace, target.PkgName, methodName), nil
 	case callresolution.ImportedMatchWorkspaceFallback:
 		if decision.Candidate == nil {
 			return false, nil
 		}
-		return annotateCandidateEvidence(edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchWorkspace, basetypes.ResolverReasonImportedCallWorkspaceFallback, target.PkgName, methodName), nil
+		return annotateCandidateEvidence(ctx, edge, []*basetypes.Node{decision.Candidate}, basetypes.CandidateMatchWorkspace, basetypes.ResolverReasonImportedCallWorkspaceFallback, target.PkgName, methodName), nil
 	default:
-		return annotateCandidateEvidence(edge, decision.Candidates, basetypes.CandidateMatchNameOrPath, basetypes.ResolverReasonImportedCallFallback, target.PkgName, methodName), nil
+		return annotateCandidateEvidence(ctx, edge, decision.Candidates, basetypes.CandidateMatchNameOrPath, basetypes.ResolverReasonImportedCallFallback, target.PkgName, methodName), nil
 	}
 }
 

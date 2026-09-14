@@ -139,16 +139,12 @@ CREATE INDEX IF NOT EXISTS edge_candidates_by_target ON edge_candidate_targets(t
 CREATE TRIGGER IF NOT EXISTS edge_candidates_after_insert
 AFTER INSERT ON edges BEGIN
     INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
-    SELECT NEW.id, value, CAST(key AS INTEGER) FROM json_each(NEW.meta, '$.candidate_ids') WHERE value IS NOT NULL;
-    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
     SELECT NEW.id, json_extract(value, '$.candidate_id'), CAST(key AS INTEGER)
     FROM json_each(NEW.meta, '$.candidate_evidence') WHERE json_extract(value, '$.candidate_id') IS NOT NULL;
 END;
 CREATE TRIGGER IF NOT EXISTS edge_candidates_after_update
 AFTER UPDATE OF meta ON edges BEGIN
     DELETE FROM edge_candidate_targets WHERE edge_id=OLD.id;
-    INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
-    SELECT NEW.id, value, CAST(key AS INTEGER) FROM json_each(NEW.meta, '$.candidate_ids') WHERE value IS NOT NULL;
     INSERT OR IGNORE INTO edge_candidate_targets(edge_id, target_id, candidate_ordinal)
     SELECT NEW.id, json_extract(value, '$.candidate_id'), CAST(key AS INTEGER)
     FROM json_each(NEW.meta, '$.candidate_evidence') WHERE json_extract(value, '$.candidate_id') IS NOT NULL;

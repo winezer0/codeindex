@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
 	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -170,20 +171,24 @@ func moduleDependencyEdge(owner *basetypes.Node, binding graph_store.ImportBindi
 	meta := map[string]any{basetypes.MetaProvenance: manifestDependencyProvenance}
 	if found && len(candidateIDs) == 1 {
 		target := basetypes.ToNodeFromID(candidateIDs[0])
+		meta[basetypes.MetaResolutionSupports] = []basetypes.CandidateSupport{
+			resolution.Support(basetypes.CandidateMatchModuleIdentity, "same_scope_identity_unique", basetypes.OriginASTResolved, basetypes.EvidenceModuleBinding, spec.Path, ""),
+		}
 		return &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTResolved, Meta: meta}
 	}
 	target := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: basetypes.ShortModuleName(spec.Path), PkgName: spec.Path, Language: spec.Ecosystem, Version: spec.Version, ScopeID: binding.ScopeID}
 	meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonUnresolvedTarget
 	meta[basetypes.MetaCandidateSource] = "module_identity_scope"
 	if len(candidateIDs) > 1 {
-		meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
-		meta[basetypes.MetaCandidateCount] = len(candidateIDs)
-		meta[basetypes.MetaCandidateIDs] = append([]string(nil), candidateIDs...)
-		evidence := make([]basetypes.CandidateEvidence, 0, len(candidateIDs))
+		inputs := make([]resolution.Candidate, 0, len(candidateIDs))
 		for _, id := range candidateIDs {
-			evidence = append(evidence, basetypes.CandidateEvidence{CandidateID: id, MatchType: "module_identity", Reason: "same_scope_identity_ambiguous", ImportPath: spec.Path})
+			inputs = append(inputs, resolution.Candidate{Node: &basetypes.Node{ID: id, Kind: basetypes.KindModule}, Supports: []basetypes.CandidateSupport{
+				resolution.Support(basetypes.CandidateMatchModuleIdentity, "same_scope_identity_ambiguous", basetypes.OriginASTInferredFallback, basetypes.EvidenceModuleBinding, spec.Path, ""),
+			}})
 		}
-		meta[basetypes.MetaCandidateEvidence] = evidence
+		edge := &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTInferredFallback, Meta: meta}
+		resolution.DiscoveryDecision(inputs, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceModuleBinding, basetypes.OriginASTInferredFallback, basetypes.ResolverReasonAmbiguousFallback).Apply(edge)
+		return edge
 	}
 	return &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTInferred, Meta: meta}
 }

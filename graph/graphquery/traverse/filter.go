@@ -229,7 +229,7 @@ func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	}
 	if edge.Meta != nil {
 		if candidate, ok := edge.Meta[basetypes.MetaQueryCandidateBranch].(bool); ok && candidate {
-			return StateCandidate
+			return StatePotential
 		}
 	}
 	if basetypes.IsUnresolvedTarget(edge.To) {

@@ -56,8 +56,9 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	edge := map[string]any{
 		"candidate_count":                                2,
-		basetypes.MetaCandidateIDs:                       []string{"candidate-a", "candidate-b"},
-		basetypes.MetaCandidateEvidence:                  []basetypes.CandidateEvidence{{CandidateID: "candidate-a", MatchType: "method_name_arity"}},
+		basetypes.MetaCandidateEvidence:                  []basetypes.CandidateEvidence{{CandidateID: "candidate-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchMethodNameArity, Reason: "test"}}}},
+		basetypes.MetaCandidateExclusions:                []basetypes.CandidateExclusion{{CandidateID: "candidate-b", Evidence: basetypes.EvidenceTypeInference, Reason: basetypes.CandidateExclusionArityConflict}},
+		basetypes.MetaResolutionSupports:                 []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchMethodNameArity, Reason: "confirmed"}},
 		basetypes.MetaCandidateStatus:                    basetypes.CandidateStatusActive,
 		basetypes.MetaCallablePolicyRejectedReasons:      []string{"private_owner_conflict"},
 		basetypes.MetaCallablePolicyIndeterminateReasons: []string{"visibility_context_unknown"},
@@ -72,14 +73,20 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[int](t, got, basetypes.MetaCallablePolicyIndeterminateCount, 1)
 	assertType[string](t, got, "synthesized_by", "grpc")
 	assertType[string](t, got, basetypes.MetaCandidateStatus, basetypes.CandidateStatusActive)
-	for _, key := range []string{basetypes.MetaCandidateIDs, basetypes.MetaArgTypes, basetypes.MetaCallablePolicyRejectedReasons, basetypes.MetaCallablePolicyIndeterminateReasons} {
+	for _, key := range []string{basetypes.MetaArgTypes, basetypes.MetaCallablePolicyRejectedReasons, basetypes.MetaCallablePolicyIndeterminateReasons} {
 		if _, ok := got[key].([]string); !ok {
 			t.Errorf("%s: want []string, got %T", key, got[key])
 		}
 	}
-	evidence, ok := got[basetypes.MetaCandidateEvidence].([]any)
+	evidence, ok := got[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence)
 	if !ok || len(evidence) != 1 {
-		t.Fatalf("candidate evidence = %#v (%T), want one JSON-shaped item", got[basetypes.MetaCandidateEvidence], got[basetypes.MetaCandidateEvidence])
+		t.Fatalf("candidate evidence = %#v (%T), want one typed item", got[basetypes.MetaCandidateEvidence], got[basetypes.MetaCandidateEvidence])
+	}
+	if exclusions, err := basetypes.DecodeCandidateExclusions(got[basetypes.MetaCandidateExclusions]); err != nil || len(exclusions) != 1 {
+		t.Fatalf("candidate exclusions = %#v, err = %v", exclusions, err)
+	}
+	if supports, err := basetypes.DecodeResolutionSupports(got[basetypes.MetaResolutionSupports]); err != nil || len(supports) != 1 {
+		t.Fatalf("resolution supports = %#v, err = %v", supports, err)
 	}
 }
 func TestDecodeRejectsNonJSONMeta(t *testing.T) {

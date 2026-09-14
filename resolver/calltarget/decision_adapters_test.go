@@ -147,7 +147,7 @@ func TestResolveUnmatchedReceiverCallPreservesCandidateEvidence(t *testing.T) {
 	if err != nil || !changed {
 		t.Fatalf("resolveUnmatchedReceiverCall() = (%t, %v)", changed, err)
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	ids := candidateIDsFromEdge(edge)
 	if len(ids) != 1 || ids[0] != method.ID {
 		t.Fatalf("candidate IDs = %#v", ids)
 	}

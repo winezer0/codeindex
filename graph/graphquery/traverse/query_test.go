@@ -216,10 +216,13 @@ func TestGraphViewExpandsPotentialCandidatesInBothDirections(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: candidateB, Kind: basetypes.KindMethod, Name: "RunB"})
 	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", IsResolved: false}).ToNodeID()
 	addQueryEdgeWithMeta(graph, "caller", unresolved, basetypes.EdgeCalls, map[string]any{
-		basetypes.MetaCandidateIDs: []string{candidateA, candidateB},
+		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+			{CandidateID: candidateA, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}},
+			{CandidateID: candidateB, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}},
+		},
 	})
 	view := newContextGraphView(graph)
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludePotentialCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
 	outgoing, err := view.OutgoingContext(context.Background(), "caller", policy)
 	require.NoError(t, err)
 	require.Len(t, outgoing, 2)

@@ -45,11 +45,12 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 		profile = basetypes.FlowCall
 	}
 	policy := querypolicy.Normalize(Policy{
-		Profile:                  profile,
-		Budget:                   request.Budget,
-		AllowedKinds:             append([]basetypes.EdgeKind(nil), request.AllowedKinds...),
-		Confidence:               request.Confidence,
-		IncludeDynamicCandidates: request.IncludeDynamicCandidates,
+		Profile:                    profile,
+		Budget:                     request.Budget,
+		AllowedKinds:               append([]basetypes.EdgeKind(nil), request.AllowedKinds...),
+		Confidence:                 request.Confidence,
+		IncludePotentialCandidates: request.IncludePotentialCandidates,
+		IncludeDynamicCandidates:   request.IncludeDynamicCandidates,
 	})
 	if err := e.refreshProjectionRevision(ctx, policy); err != nil {
 		return RelationQueryResult{}, err

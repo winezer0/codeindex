@@ -3,6 +3,7 @@ package calltarget
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -12,6 +13,37 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// sortResolverContext makes candidate selection independent of graph storage iteration order.
+func sortResolverContext(ctx *ResolverContext) {
+	if ctx == nil {
+		return
+	}
+	for name := range ctx.nodesByName {
+		sort.SliceStable(ctx.nodesByName[name], func(i, j int) bool {
+			return resolverNodeKey(ctx.nodesByName[name][i]) < resolverNodeKey(ctx.nodesByName[name][j])
+		})
+	}
+	for dir := range ctx.dirIndex {
+		sort.SliceStable(ctx.dirIndex[dir], func(i, j int) bool {
+			return resolverNodeKey(ctx.dirIndex[dir][i]) < resolverNodeKey(ctx.dirIndex[dir][j])
+		})
+	}
+	for repo := range ctx.depModuleIndex {
+		sort.SliceStable(ctx.depModuleIndex[repo], func(i, j int) bool {
+			left, right := ctx.depModuleIndex[repo][i], ctx.depModuleIndex[repo][j]
+			if left.modulePath != right.modulePath {
+				return left.modulePath < right.modulePath
+			}
+			return resolverNodeKey(left.node) < resolverNodeKey(right.node)
+		})
+	}
+	for site := range ctx.callsBySite {
+		sort.SliceStable(ctx.callsBySite[site], func(i, j int) bool {
+			return resolverEdgeKey(ctx.callsBySite[site][i]) < resolverEdgeKey(ctx.callsBySite[site][j])
+		})
+	}
+}
 
 // implicitReceiverType gets the receiver type of the method containing the bare method call.
 func (r *Resolver) implicitReceiverType(ctx *ResolverContext, e *basetypes.Edge) string {
@@ -92,10 +124,14 @@ func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *b
 	if !callablePolicyAllowsResolution(ctx, edge, target) {
 		return false
 	}
-	if edge.Kind != basetypes.EdgeCalls {
-		return applyResolvedRelationDecision(edge, target, evidence, origin, reason)
+	retargeted := false
+	if edge.To != target.ID {
+		retargeted = queueResolverRetarget(ctx, edge, target.ID)
+		if !retargeted && edge.To != target.ID {
+			return false
+		}
 	}
-	return resolution.ResolvedDecision(target, evidence, origin, reason).Apply(edge).Changed
+	return resolution.AuthoritativeDecision(target, evidence, origin, reason).Apply(edge).Changed || retargeted
 }
 
 // clearResolvedParserMetaAll clears stale parser markers and returns the changed edges.
@@ -190,10 +226,6 @@ func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bo
 }
 func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) {
 	if ctx == nil || edge == nil || target == nil {
-		return
-	}
-	queueResolverRetarget(ctx, edge, target.ID)
-	if edge.To != target.ID {
 		return
 	}
 	applyResolvedDecision(ctx, edge, target, basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonTypeRelation)

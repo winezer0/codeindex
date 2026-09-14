@@ -106,14 +106,15 @@ type QueryStats struct {
 
 // RelationQueryRequest describes bounded direct or transitive relation traversal.
 type RelationQueryRequest struct {
-	NodeID                   string
-	Profile                  basetypes.FlowProfile
-	Budget                   querypolicy.Budget
-	AllowedKinds             []basetypes.EdgeKind
-	Confidence               querypolicy.ConfidenceFilter
-	IncludeDynamicCandidates bool
-	Reverse                  bool
-	Scope                    NodeScope
+	NodeID                     string
+	Profile                    basetypes.FlowProfile
+	Budget                     querypolicy.Budget
+	AllowedKinds               []basetypes.EdgeKind
+	Confidence                 querypolicy.ConfidenceFilter
+	IncludePotentialCandidates bool
+	IncludeDynamicCandidates   bool
+	Reverse                    bool
+	Scope                      NodeScope
 }
 
 // NodeScope restricts traversal to one graph identity scope.

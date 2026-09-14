@@ -12,7 +12,11 @@ func TestCandidateRecallSeparatesAccuracyRecallAndBranchCost(t *testing.T) {
 		return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, FilePath: "main.go", StartLine: 1, IsResolved: true}.ToNodeID()
 	}
 	unresolved := func(ids ...string) *basetypes.Edge {
-		return &basetypes.Edge{To: "UNRS::target", Meta: map[string]any{basetypes.MetaCandidateIDs: ids}}
+		evidence := make([]basetypes.CandidateEvidence, 0, len(ids))
+		for _, id := range ids {
+			evidence = append(evidence, basetypes.CandidateEvidence{CandidateID: id, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}})
+		}
+		return &basetypes.Edge{To: "UNRS::target", Meta: map[string]any{basetypes.MetaCandidateEvidence: evidence}}
 	}
 	exact := resolvedID("exact")
 	wrong := resolvedID("wrong")

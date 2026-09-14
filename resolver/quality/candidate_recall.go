@@ -64,20 +64,15 @@ func orderedCandidateIDs(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
 	}
-	switch values := edge.Meta[basetypes.MetaCandidateIDs].(type) {
-	case []string:
-		return append([]string(nil), values...)
-	case []any:
-		result := make([]string, 0, len(values))
-		for _, value := range values {
-			if id, ok := value.(string); ok && id != "" {
-				result = append(result, id)
-			}
-		}
-		return result
-	default:
+	evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
 		return nil
 	}
+	result := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		result = append(result, candidate.CandidateID)
+	}
+	return result
 }
 
 func candidatePosition(ids []string, expected string) int {

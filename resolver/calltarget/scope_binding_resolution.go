@@ -83,12 +83,7 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}
-	queueResolverRetarget(ctx, edge, candidate.ID)
-	if edge.To != candidate.ID {
-		return false
-	}
-	applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonImportAlias)
-	return edge.To == candidate.ID && edge.ResolutionState == basetypes.ResolutionResolved
+	return applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonImportAlias)
 }
 
 // resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.
@@ -159,12 +154,7 @@ func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}
-	queueResolverRetarget(ctx, edge, candidate.ID)
-	if edge.To != candidate.ID {
-		return false
-	}
-	applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
-	return edge.To == candidate.ID && edge.ResolutionState == basetypes.ResolutionResolved
+	return applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
 }
 func inheritSyntheticContext(ctx *ResolverContext, e *basetypes.Edge, tn *basetypes.ToNode, language *string) {
 	if ctx == nil || e == nil || tn == nil {

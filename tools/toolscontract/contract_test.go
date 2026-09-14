@@ -57,7 +57,7 @@ func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
 		From: "import", To: "unresolved-module", Kind: basetypes.EdgeDependsOnModule,
 		ResolutionState: "unresolved", CandidateNodeIDs: []string{"module-a", "module-b"},
 		CandidateEvidence: []basetypes.CandidateEvidence{{
-			CandidateID: "module-a", MatchType: "module_identity", Reason: "same_scope_identity_ambiguous",
+			CandidateID: "module-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchModuleIdentity, Reason: "same_scope_identity_ambiguous"}},
 		}},
 	}
 	raw, err := json.Marshal(input)
@@ -169,8 +169,8 @@ func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {
 				Confidence:   0.72,
 				Reason:       "import_candidate",
 				Candidates: []basetypes.CandidateEvidence{{
-					CandidateID: "stdlib-command", MatchType: "import_path",
-					Reason: "stdlib catalog candidate", ImportPath: "os/exec", ImportedName: "Command",
+					CandidateID: "stdlib-command", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchImportPath,
+						ResolutionEvidence: basetypes.EvidenceExplicitImport, Reason: "stdlib catalog candidate", ImportPath: "os/exec", ImportedName: "Command"}},
 				}},
 			},
 			Path: GraphPath{NodeIDs: []string{"source", "handler"}, Edges: []EdgeInfo{{From: "source", To: "handler", Kind: basetypes.EdgeCalls}}},
@@ -180,7 +180,7 @@ func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	want := `{"root":{"id":"","kind":"","name":""},"potential_findings":[{"sink":{"edge":{"from":"handler","to":"unresolved-command","kind":"calls","source_file":"main.go","line":7},"import_path":"os/exec","imported_name":"Command","call_name":"Command","confidence":0.72,"reason":"import_candidate","candidates":[{"candidate_id":"stdlib-command","match_type":"import_path","reason":"stdlib catalog candidate","import_path":"os/exec","imported_name":"Command"}]},"path":{"node_ids":["source","handler"],"edges":[{"from":"source","to":"handler","kind":"calls"}],"lower_bound":null}}],"scanned_nodes":0,"scanned_edges":0,"truncated":false}`
+	want := `{"root":{"id":"","kind":"","name":""},"potential_findings":[{"sink":{"edge":{"from":"handler","to":"unresolved-command","kind":"calls","source_file":"main.go","line":7},"import_path":"os/exec","imported_name":"Command","call_name":"Command","confidence":0.72,"reason":"import_candidate","candidates":[{"candidate_id":"stdlib-command","supports":[{"match_type":"import_path","resolution_evidence":16,"reason":"stdlib catalog candidate","import_path":"os/exec","imported_name":"Command"}]}]},"path":{"node_ids":["source","handler"],"edges":[{"from":"source","to":"handler","kind":"calls"}],"lower_bound":null}}],"scanned_nodes":0,"scanned_edges":0,"truncated":false}`
 	if string(encoded) != want {
 		t.Fatalf("JSON = %s, want %s", encoded, want)
 	}

@@ -148,12 +148,12 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 		return resolveAliasCandidate(ctx, edge, result.Candidate)
 	}
 	if result.Match == callresolution.MatchCurrentUnit {
-		return annotateCandidateEvidence(edge, result.Candidates, basetypes.CandidateMatchCodeUnit, basetypes.ResolverReasonByNameCodeUnitAmbiguous, result.UnitID, target)
+		return annotateCandidateEvidence(ctx, edge, result.Candidates, basetypes.CandidateMatchCodeUnit, basetypes.ResolverReasonByNameCodeUnitAmbiguous, result.UnitID, target)
 	}
 	if result.Match != callresolution.MatchGlobalName {
 		return false
 	}
-	changed := annotateCandidateEvidence(edge, result.Candidates, basetypes.CandidateMatchName, basetypes.ResolverReasonByNameRequiresCodeUnit, "", target)
+	changed := annotateCandidateEvidence(ctx, edge, result.Candidates, basetypes.CandidateMatchName, basetypes.ResolverReasonByNameRequiresCodeUnit, "", target)
 	if edge != nil && edge.Kind == basetypes.EdgeCalls {
 		return changed
 	}
@@ -383,35 +383,4 @@ func (ctx *ResolverContext) fileOwnerForUnit(unitID string) *basetypes.Node {
 		owner = node
 	}
 	return owner
-}
-
-// sortResolverContext makes candidate selection independent of graph storage iteration order.
-func sortResolverContext(ctx *ResolverContext) {
-	if ctx == nil {
-		return
-	}
-	for name := range ctx.nodesByName {
-		sort.SliceStable(ctx.nodesByName[name], func(i, j int) bool {
-			return resolverNodeKey(ctx.nodesByName[name][i]) < resolverNodeKey(ctx.nodesByName[name][j])
-		})
-	}
-	for dir := range ctx.dirIndex {
-		sort.SliceStable(ctx.dirIndex[dir], func(i, j int) bool {
-			return resolverNodeKey(ctx.dirIndex[dir][i]) < resolverNodeKey(ctx.dirIndex[dir][j])
-		})
-	}
-	for repo := range ctx.depModuleIndex {
-		sort.SliceStable(ctx.depModuleIndex[repo], func(i, j int) bool {
-			left, right := ctx.depModuleIndex[repo][i], ctx.depModuleIndex[repo][j]
-			if left.modulePath != right.modulePath {
-				return left.modulePath < right.modulePath
-			}
-			return resolverNodeKey(left.node) < resolverNodeKey(right.node)
-		})
-	}
-	for site := range ctx.callsBySite {
-		sort.SliceStable(ctx.callsBySite[site], func(i, j int) bool {
-			return resolverEdgeKey(ctx.callsBySite[site][i]) < resolverEdgeKey(ctx.callsBySite[site][j])
-		})
-	}
 }

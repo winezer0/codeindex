@@ -64,7 +64,7 @@ func TestResolveAllRejectsPersistedCandidateCallTarget(t *testing.T) {
 	if basetypes.IsResolvedTarget(got.To) || got.ResolutionState != basetypes.ResolutionUnresolved {
 		t.Fatalf("candidate target remained authoritative: %#v", got)
 	}
-	if got.Meta[basetypes.MetaCandidateIDs] == nil {
+	if got.Meta[basetypes.MetaCandidateEvidence] == nil {
 		t.Fatalf("candidate evidence missing: %#v", got.Meta)
 	}
 }

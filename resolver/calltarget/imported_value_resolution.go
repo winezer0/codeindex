@@ -66,6 +66,22 @@ func importedSymbolFromBinding(binding graph_store.ImportBinding) importedSymbol
 		resolutionState: binding.ResolutionState, targetUnitID: binding.TargetUnitID}
 }
 
+func (r *Resolver) resolveImportedUnitCandidate(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) (bool, bool) {
+	if ctx == nil || imported.targetUnitID == "" {
+		return false, false
+	}
+	candidates := filterCandidatesByEdgeTargetKind(edge, filterCallCandidates(ctx, edge,
+		ctx.nodesByUnitAndName[imported.targetUnitID+"\x00"+imported.name], languageHint(edge, r.callerNode(ctx, edge))))
+	if len(candidates) == 1 {
+		return true, resolveAliasCandidate(ctx, edge, candidates[0])
+	}
+	if len(candidates) > 1 {
+		return true, annotateCandidateEvidence(ctx, edge, candidates, basetypes.CandidateMatchCodeUnit,
+			basetypes.ResolverReasonByNameCodeUnitAmbiguous, imported.targetUnitID, imported.name)
+	}
+	return false, false
+}
+
 // unresolvedFromName extracts the symbol name from the From endpoint placeholder.
 func unresolvedFromName(from string) string {
 	tn, ok := repoutils.ParseUnresolvedTarget(from)
@@ -264,8 +280,8 @@ func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candi
 	if ctx == nil || edge == nil || edge.Meta == nil {
 		return nil
 	}
-	ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-	if !ok || len(ids) != 1 {
+	ids := candidateIDsFromEdge(edge)
+	if len(ids) != 1 {
 		return nil
 	}
 	for _, candidate := range candidates {
@@ -314,7 +330,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	annotateCandidateEvidence(e, candidates, basetypes.CandidateMatchReceiverType,
+	annotateCandidateEvidence(ctx, e, candidates, basetypes.CandidateMatchReceiverType,
 		basetypes.ResolverReasonCrossFileOrDynamic, tn.PkgName, methodName)
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
@@ -356,6 +372,13 @@ func candidateIDsFromEdge(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		ids = append(ids, candidate.CandidateID)
+	}
 	return ids
 }

@@ -213,7 +213,14 @@ func businessCandidateIDs(edge *basetypes.Edge) []string {
 	if edge == nil || edge.Meta == nil {
 		return nil
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
+		return nil
+	}
+	ids := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		ids = append(ids, candidate.CandidateID)
+	}
 	return ids
 }
 func describeBusinessNode(node *basetypes.Node) string {

@@ -30,7 +30,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		symbolContext.DataFlows = nil
 	}
 	result.SymbolContext = &symbolContext
-	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludeDynamicCandidates: true})
+	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludePotentialCandidates: true, IncludeDynamicCandidates: true})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -41,7 +41,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludeDynamicCandidates: true})
+	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining, IncludePotentialCandidates: true, IncludeDynamicCandidates: true})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -140,7 +140,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		for _, sink := range sinks {
 			targetIDs = append(targetIDs, sink.ID)
 		}
-		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
+		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludePotentialCandidates: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
 		if err != nil {
 			return toolscontract.ReachableSinksResult{}, err
 		}
@@ -242,9 +242,12 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 	}
 	values := []string{target.ID, target.Name, target.Method, importedName}
 	for _, candidate := range traverse.CandidateEvidenceFromEdge(edge) {
-		values = append(values, candidate.CandidateID, candidate.ImportPath, candidate.ImportedName)
-		if candidate.ImportPath != "" && candidate.ImportedName != "" {
-			values = append(values, candidate.ImportPath+"."+candidate.ImportedName, candidate.ImportPath+"/"+candidate.ImportedName)
+		values = append(values, candidate.CandidateID)
+		for _, support := range candidate.Supports {
+			values = append(values, support.ImportPath, support.ImportedName)
+			if support.ImportPath != "" && support.ImportedName != "" {
+				values = append(values, support.ImportPath+"."+support.ImportedName, support.ImportPath+"/"+support.ImportedName)
+			}
 		}
 	}
 	if importPath != "" && importedName != "" {

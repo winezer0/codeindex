@@ -133,7 +133,7 @@ func TestResolutionStateOfModuleUnresolvedTargetPreservesCandidateMeaning(t *tes
 	assert.Equal(t, StateUnresolved, ResolutionStateOf(withoutCandidates))
 	withCandidates := &basetypes.Edge{
 		From: "source", To: withoutCandidates.To, Kind: basetypes.EdgeDependsOnModule,
-		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"NODE::candidate"}},
+		Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "NODE::candidate", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}}}},
 	}
 	assert.Equal(t, StateUnresolved, ResolutionStateOf(withCandidates))
 }

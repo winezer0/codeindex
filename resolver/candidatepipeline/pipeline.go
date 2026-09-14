@@ -2,6 +2,7 @@
 package candidatepipeline
 
 import (
+	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -14,13 +15,17 @@ type Input struct {
 	IsCallable       func(*basetypes.Node) bool
 	PolicyDecision   func(*basetypes.Node) callablepolicy.Decision
 	DeclarationArity func(*basetypes.Node) (basetypes.ArityRange, bool)
+	ArgumentTypes    []string
+	DeclarationTypes func(*basetypes.Node) []string
 	Limit            int
 }
 
 // Outcome records one candidate and its policy reason.
 type Outcome struct {
-	Candidate *basetypes.Node
-	Reason    string
+	Candidate       *basetypes.Node
+	Reason          string
+	ExclusionReason string
+	Evidence        basetypes.ResolutionEvidence
 }
 
 // Evaluation contains retained candidates and complete policy outcomes.
@@ -45,20 +50,38 @@ func (evaluation Evaluation) Clone() Evaluation {
 func Filter(input Input) Evaluation {
 	result := Evaluation{Retained: make([]*basetypes.Node, 0, len(input.Candidates)), Limit: input.Limit}
 	for _, candidate := range input.Candidates {
-		if candidate == nil || (input.IsCallable != nil && !input.IsCallable(candidate)) {
+		if candidate == nil {
+			continue
+		}
+		if input.IsCallable != nil && !input.IsCallable(candidate) {
+			result.Rejected = append(result.Rejected, Outcome{Candidate: candidate, Reason: "callable_kind_conflict", ExclusionReason: basetypes.CandidateExclusionNameConflict})
 			continue
 		}
 		if input.PolicyDecision != nil {
 			decision := input.PolicyDecision(candidate)
 			switch decision.Compatibility {
 			case callablepolicy.Rejected:
-				result.Rejected = append(result.Rejected, Outcome{Candidate: candidate, Reason: decision.Reason})
+				result.Rejected = append(result.Rejected, Outcome{
+					Candidate: candidate, Reason: decision.Reason,
+					ExclusionReason: policyExclusionReason(decision.Reason, candidate.Language), Evidence: basetypes.EvidenceLexicalScope,
+				})
 				continue
 			case callablepolicy.Indeterminate:
 				result.Indeterminate = append(result.Indeterminate, Outcome{Candidate: candidate, Reason: decision.Reason})
 			}
 		}
 		if !arityCompatible(input, candidate) {
+			result.Rejected = append(result.Rejected, Outcome{
+				Candidate: candidate, Reason: basetypes.CandidateExclusionArityConflict,
+				ExclusionReason: basetypes.CandidateExclusionArityConflict, Evidence: basetypes.EvidenceTypeInference,
+			})
+			continue
+		}
+		if input.DeclarationTypes != nil && argumentcompat.Evaluate(input.DeclarationTypes(candidate), input.ArgumentTypes) == basetypes.EvidenceConflict {
+			result.Rejected = append(result.Rejected, Outcome{
+				Candidate: candidate, Reason: basetypes.CandidateExclusionArgumentTypeConflict,
+				ExclusionReason: basetypes.CandidateExclusionArgumentTypeConflict, Evidence: basetypes.EvidenceTypeInference,
+			})
 			continue
 		}
 		result.Total++
@@ -72,6 +95,29 @@ func Filter(input Input) Evaluation {
 		result.Retained = nil
 	}
 	return result
+}
+
+func policyExclusionReason(reason, language string) string {
+	switch reason {
+	case callablepolicy.ReasonFileVisibilityConflict:
+		return basetypes.CandidateExclusionUnitIdentityConflict
+	case callablepolicy.ReasonPackageVisibilityConflict:
+		return basetypes.CandidateExclusionPackagePathConflict
+	case callablepolicy.ReasonInternalVisibilityConflict:
+		if language == basetypes.LanguageGo {
+			return basetypes.CandidateExclusionAccessBoundaryConflict
+		}
+		if language == basetypes.LanguageCSharp {
+			return basetypes.CandidateExclusionBuildIdentityConflict
+		}
+		return basetypes.CandidateExclusionVisibilityConflict
+	case callablepolicy.ReasonContainerAccessConflict:
+		return basetypes.CandidateExclusionAccessBoundaryConflict
+	case callablepolicy.ReasonStaticDispatchConflict, callablepolicy.ReasonConstructorConflict:
+		return basetypes.CandidateExclusionReceiverTypeConflict
+	default:
+		return basetypes.CandidateExclusionVisibilityConflict
+	}
 }
 
 // arityCompatible preserves candidates when either side lacks arity facts.

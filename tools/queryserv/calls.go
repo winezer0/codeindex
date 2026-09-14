@@ -33,8 +33,8 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}
 	queried, err := engine.Traverse.QueryRelations(ctx, graphquery.RelationQueryRequest{
 		NodeID: root.ID, Profile: basetypes.FlowCall, Reverse: reverse,
-		Budget:     querypolicy.Budget{MaxDepth: budget.maxDepth, MaxEdges: budget.scanBudget, MaxCandidates: 8},
-		Confidence: toGraphQueryConfidence(req.Confidence), IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+		Budget:     querypolicy.Budget{MaxDepth: budget.maxDepth, MaxEdges: budget.scanBudget, MaxCandidates: basetypes.DefaultPersistedCandidateLimit},
+		Confidence: toGraphQueryConfidence(req.Confidence), IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates,
 		Scope: graphquery.NodeScope{WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID, Package: filter.Package, Language: filter.Language},
 	})
 	if err != nil {
@@ -113,8 +113,9 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		return toolscontract.CallPathResult{}, err
 	}
 	policy := querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
-		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
-		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
+		IncludeDynamicCandidates:   req.IncludeDynamicCandidates,
+		IncludePotentialCandidates: req.IncludePotentialCandidates,
+		Confidence:                 toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 	}
 	tracer, err := s.newCallPathTracer(ctx)
 	if err != nil {

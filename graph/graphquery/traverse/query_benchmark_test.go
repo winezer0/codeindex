@@ -66,11 +66,11 @@ func BenchmarkCandidateFrontierProjection(b *testing.B) {
 		unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", StartLine: index + 1, IsResolved: false}).ToNodeID()
 		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: start, Kind: basetypes.KindFunction})
 		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: candidate, Kind: basetypes.KindMethod})
-		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: start, To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidate}}})
+		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: start, To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: candidate, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "benchmark candidate"}}}}}})
 		starts = append(starts, start)
 	}
 	view := NewGraphView(graph)
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
 	b.ReportAllocs()
 	for b.Loop() {
 		result, err := view.OutgoingContextBatch(context.Background(), starts, policy)

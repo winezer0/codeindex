@@ -94,7 +94,7 @@ func edgeQuality(edges []*basetypes.Edge) (int, int, int, int, int) {
 		switch edgeState(edge) {
 		case string(querypolicy.StateResolved):
 			resolved++
-		case string(querypolicy.StateCandidate):
+		case string(querypolicy.StatePotential):
 			candidate++
 		default:
 			unresolved++
@@ -112,7 +112,7 @@ func edgeState(edge *basetypes.Edge) string {
 		return string(querypolicy.StateUnresolved)
 	}
 	if candidateCount(edge) > 0 || len(traverse.ExplicitCandidateNodeIDsFromEdge(edge)) > 0 || len(traverse.CandidateEvidenceFromEdge(edge)) > 0 {
-		return string(querypolicy.StateCandidate)
+		return string(querypolicy.StatePotential)
 	}
 	return string(traverse.ResolutionStateOf(edge))
 }

@@ -26,6 +26,25 @@ func EdgeTypes(edge *basetypes.Edge) []string {
 	}
 }
 
+// NodeTypes returns normalized declaration parameter type facts.
+func NodeTypes(node *basetypes.Node) []string {
+	if node == nil || node.Meta == nil {
+		return nil
+	}
+	switch values := node.Meta[basetypes.MetaParamTypes].(type) {
+	case []string:
+		return values
+	case []any:
+		result := make([]string, len(values))
+		for index, value := range values {
+			result[index], _ = value.(string)
+		}
+		return result
+	default:
+		return nil
+	}
+}
+
 // HasEvidence reports whether an edge carries at least one known argument type.
 func HasEvidence(edge *basetypes.Edge) bool {
 	for _, value := range EdgeTypes(edge) {
@@ -36,22 +55,35 @@ func HasEvidence(edge *basetypes.Edge) bool {
 	return false
 }
 
-// Compatible rejects only proven argument-type conflicts.
-func Compatible(expected, actual []string) bool {
-	if len(expected) == 0 || len(actual) == 0 || len(expected) != len(actual) {
-		return len(actual) == 0 || len(expected) == 0
+// Evaluate returns conflict only when both sides provide incompatible facts.
+func Evaluate(expected, actual []string) basetypes.EvidenceVerdict {
+	if len(expected) == 0 || len(actual) == 0 {
+		return basetypes.EvidenceUnknown
 	}
+	if len(expected) != len(actual) {
+		return basetypes.EvidenceConflict
+	}
+	complete := true
 	for index, wanted := range expected {
 		got := strings.TrimSpace(actual[index])
-		if got == "" || wanted == "" || normalize(wanted) == normalize(got) {
+		wanted = strings.TrimSpace(wanted)
+		if got == "" || wanted == "" {
+			complete = false
+			continue
+		}
+		if normalize(wanted) == normalize(got) {
 			continue
 		}
 		if strings.Contains(wanted, ".") && strings.HasPrefix(wanted, "io.") {
+			complete = false
 			continue
 		}
-		return false
+		return basetypes.EvidenceConflict
 	}
-	return true
+	if complete {
+		return basetypes.EvidenceMatch
+	}
+	return basetypes.EvidenceUnknown
 }
 
 // normalize removes representation-only Go type differences.

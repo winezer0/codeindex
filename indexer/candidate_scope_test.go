@@ -8,16 +8,11 @@ import (
 
 func TestRewriteCandidateMetadataIDs(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
-		basetypes.MetaCandidateIDs: []string{"candidate", "unchanged"},
 		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
-			CandidateID: "candidate",
-		}},
+			CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}},
+		}, {CandidateID: "unchanged", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}}},
 	}}
 	rewriteCandidateMetadataIDs(edge, map[string]string{"candidate": "scoped-candidate"})
-	ids := edge.Meta[basetypes.MetaCandidateIDs].([]string)
-	if ids[0] != "scoped-candidate" || ids[1] != "unchanged" {
-		t.Fatalf("candidate IDs = %#v", ids)
-	}
 	evidence := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence)
 	if evidence[0].CandidateID != "scoped-candidate" {
 		t.Fatalf("candidate evidence = %#v", evidence)
@@ -26,7 +21,7 @@ func TestRewriteCandidateMetadataIDs(t *testing.T) {
 
 func TestRewriteCandidateMetadataIDsAfterJSONRoundTrip(t *testing.T) {
 	edge := &basetypes.Edge{Meta: map[string]any{
-		basetypes.MetaCandidateEvidence: []any{map[string]any{"candidate_id": "candidate"}},
+		basetypes.MetaCandidateEvidence: []any{map[string]any{"candidate_id": "candidate", "supports": []any{map[string]any{"match_type": basetypes.CandidateMatchName, "reason": "test"}}}},
 	}}
 	rewriteCandidateMetadataIDs(edge, map[string]string{"candidate": "scoped-candidate"})
 	entry := edge.Meta[basetypes.MetaCandidateEvidence].([]any)[0].(map[string]any)

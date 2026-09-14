@@ -51,7 +51,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 	}
 	maxCandidates := policy.Budget.MaxCandidates
 	if maxCandidates <= 0 {
-		maxCandidates = 8
+		maxCandidates = basetypes.DefaultPersistedCandidateLimit
 	}
 	ids := make([]string, 0)
 	seen := make(map[string]struct{})
@@ -60,9 +60,12 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 				continue
 			}
+			if !candidateEdgeExpansionEnabled(policy, edge) {
+				continue
+			}
 			candidates := CandidateNodeIDsFromEdge(edge)
 			if len(candidates) > maxCandidates {
-				candidates = candidates[:maxCandidates]
+				continue
 			}
 			for _, id := range candidates {
 				if id != "" {
@@ -85,9 +88,12 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 				continue
 			}
+			if !candidateEdgeExpansionEnabled(policy, edge) {
+				continue
+			}
 			candidates := CandidateNodeIDsFromEdge(edge)
 			if len(candidates) > maxCandidates {
-				candidates = candidates[:maxCandidates]
+				continue
 			}
 			for _, id := range candidates {
 				if id == "" || nodes[id] == nil {
@@ -96,6 +102,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 				clone := *edge
 				clone.To = id
 				clone.Meta = CloneQueryMeta(edge.Meta)
+				clone.Meta[basetypes.MetaCandidateEvidence] = candidateEvidenceForID(edge, id)
 				clone.Meta[basetypes.MetaQueryCandidateBranch] = true
 				out = append(out, &clone)
 				materialized++
@@ -105,6 +112,15 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 	}
 	recordQueryWork(ctx, 0, materialized, materialized)
 	return edgesByNode, nil
+}
+
+func candidateEvidenceForID(edge *basetypes.Edge, candidateID string) []basetypes.CandidateEvidence {
+	for _, evidence := range CandidateEvidenceFromEdge(edge) {
+		if evidence.CandidateID == candidateID {
+			return []basetypes.CandidateEvidence{evidence}
+		}
+	}
+	return nil
 }
 
 // ContainsResolutionState reports whether states contains wanted.

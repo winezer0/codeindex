@@ -120,8 +120,6 @@ func (s *Store) validateImportBindingIdentityIntegrity(ctx context.Context) erro
 func (s *Store) validateEdgeCandidateIntegrity(ctx context.Context) error {
 	var inconsistent bool
 	err := s.readQueryer(ctx).QueryRowContext(ctx, `WITH expected(edge_id, target_id) AS (
-		SELECT e.id, j.value FROM edges e, json_each(e.meta, '$.candidate_ids') j WHERE j.value IS NOT NULL
-		UNION
 		SELECT e.id, json_extract(j.value, '$.candidate_id') FROM edges e, json_each(e.meta, '$.candidate_evidence') j
 		WHERE json_extract(j.value, '$.candidate_id') IS NOT NULL
 	)

@@ -22,7 +22,7 @@ func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	mustResolveAll(t, cr)
 	assert.True(t, basetypes.IsUnresolvedTarget(edge.To))
 	assert.Equal(t, 2, edge.Meta[basetypes.MetaCandidateCount])
-	assert.Equal(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, edge.Meta[basetypes.MetaCandidateIDs])
+	assert.Equal(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, candidateIDs(t, edge))
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edge.Meta[basetypes.MetaResolverReason])
 }
 func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
@@ -87,7 +87,11 @@ func TestCrossRepoCallPreservesDisjointLocalCandidates(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
-		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{local.ID}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "local"},
+		Meta: map[string]any{
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: local.ID, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "local candidate"}}}},
+			basetypes.MetaCandidateCount:    1,
+			basetypes.MetaCandidateSource:   "local",
+		},
 	}
 	if err := g.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
@@ -95,8 +99,21 @@ func TestCrossRepoCallPreservesDisjointLocalCandidates(t *testing.T) {
 	if count := mustResolveAll(t, mustNewCrossRepoResolver(t, g)); count != 0 {
 		t.Fatalf("resolved count = %d, want 0", count)
 	}
-	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	ids := candidateIDs(t, edge)
 	if len(ids) != 1 || ids[0] != local.ID || edge.Meta[basetypes.MetaCandidateSource] != "local" {
 		t.Fatalf("candidate metadata = %#v, want preserved local evidence", edge.Meta)
 	}
+}
+
+func candidateIDs(t *testing.T, edge *basetypes.Edge) []string {
+	t.Helper()
+	evidence, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(evidence))
+	for _, candidate := range evidence {
+		ids = append(ids, candidate.CandidateID)
+	}
+	return ids
 }

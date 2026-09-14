@@ -2922,3 +2922,19 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Shadow sidecar restoration normalizes constant and reference file paths exactly like their ordinary bulk writers. Invalid repository-relative paths poison the active Shadow transaction and roll back the complete publication.
 - The oversized SQLite store implementation was mechanically split by responsibility without changing its package API or dependency direction. Shadow scope tests were likewise separated from registry integrity tests to restore the per-file size limit for newly expanded test coverage.
 - SQLite Meta JSON decoding no longer carries typed adapters for metrics, coverage, response-envelope, timestamp, and similar keys with no production producer or consumer. Active parser, resolver, contract, candidate, and symbol metadata retains exact type restoration, while the open Extra tail remains available for language-specific extensions. The promoted-meta scan now contains only signature, visibility, and documentation because all other node attributes already use dedicated fields directly.
+
+## 2026-09-14 Unified candidate evidence and filtering
+
+- Candidate persistence now uses one `CandidateEvidence` record per canonical target with normalized semantic `Supports`; runtime rank remains transient and `candidate_ids` is no longer an authoritative input.
+- Discovery, narrowing, and authoritative proposals have explicit capabilities. Missing facts retain candidates; only explicit rejected IDs narrow a set, and only one consistent authoritative target resolves it.
+- Persisted candidate sets and query projection share the limit of 10. Overflow stores no branches and remains diagnosable through total, limit, status, and reason fields.
+- Query state is `potential`, and ordinary potential expansion is controlled independently from speculative dynamic expansion. Candidate projection clones retain only the selected candidate evidence.
+- Resolver and SQLite schema revisions were advanced. Older indexes are rejected with the existing rebuild-required error path; no old candidate-shape fallback is implemented.
+- Candidate promotion persists winning Origin/MatchType evidence as `resolution_supports` instead of retaining a candidate collection on confirmed edges.
+- Candidate filtering now records normalized per-candidate exclusions for arity, argument type, visibility, access boundary, receiver, scope, unit, package, and build-identity conflicts. Missing facts remain `unknown` and never exclude by themselves.
+- Production discovery and authoritative adapters enter the shared proposal adjudicator. Unique promotion is limited to independently identifying code-unit or module-identity evidence; receiver/name/import fallback candidates remain potential until an authoritative resolver proves the target.
+- Exact resolution owns retargeting and deferred reindex registration, replacing duplicated caller-side retarget-then-resolve sequences. Superseded boolean argument compatibility and the separate non-call resolved writer were removed.
+- Per-project baseline/new indexing covered 28 `vulndemo` projects. Node/edge and resolved/potential/unresolved counts were unchanged; rejected visibility and Go `internal` cases gained explicit exclusions, while confirmed edges gained retained supports.
+- Exact imported UnitID now takes precedence over external-module fallback, preventing local Python imports from degrading into global same-name candidates.
+- SQLite restores candidate evidence, exclusions, and confirmed supports as typed metadata, keeping reconciliation identical to the memory backend.
+- The obsolete `StateCandidate` source alias was removed after all query consumers migrated to `StatePotential`; only the public `potential` value remains.

@@ -24,7 +24,6 @@ type ResolutionState = querypolicy.ResolutionState
 
 const (
 	StateResolved    = querypolicy.StateResolved
-	StateCandidate   = querypolicy.StateCandidate
 	StateUnresolved  = querypolicy.StateUnresolved
 	DirectionForward = querypolicy.DirectionForward
 	ReturnTopPaths   = querypolicy.ReturnTopPaths

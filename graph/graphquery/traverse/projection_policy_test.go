@@ -156,15 +156,15 @@ func TestCandidateProjectionBatchesFrontierLookups(t *testing.T) {
 		}
 	}
 	for _, edge := range []*basetypes.Edge{
-		{From: "a", To: unresolvedA, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidateA}}},
-		{From: "b", To: unresolvedB, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{candidateB}}},
+		{From: "a", To: unresolvedA, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: candidateA, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}}}}},
+		{From: "b", To: unresolvedB, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: candidateB, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}}}}},
 	} {
 		if err := reader.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
 		}
 	}
 	view := NewGraphView(reader)
-	policy := Policy{IncludeDynamicCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
+	policy := Policy{IncludePotentialCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
 	outgoing, err := view.OutgoingContextBatch(ctx, []string{"a", "b"}, policy)
 	if err != nil || len(outgoing["a"]) != 1 || len(outgoing["b"]) != 1 || reader.nodeBatch != 1 {
 		t.Fatalf("outgoing=%v node-batches=%d err=%v", outgoing, reader.nodeBatch, err)

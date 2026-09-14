@@ -184,22 +184,12 @@ func (g *Graph) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs 
 
 func candidateTargetIDs(meta map[string]any) []string {
 	result := make([]string, 0)
-	if values, ok := meta[basetypes.MetaCandidateIDs].([]string); ok {
-		result = append(result, values...)
+	values, err := basetypes.DecodeCandidateEvidence(meta[basetypes.MetaCandidateEvidence])
+	if err != nil {
+		return nil
 	}
-	switch values := meta[basetypes.MetaCandidateEvidence].(type) {
-	case []basetypes.CandidateEvidence:
-		for _, value := range values {
-			result = append(result, value.CandidateID)
-		}
-	case []any:
-		for _, value := range values {
-			if item, ok := value.(map[string]any); ok {
-				if id, ok := item["candidate_id"].(string); ok {
-					result = append(result, id)
-				}
-			}
-		}
+	for _, value := range values {
+		result = append(result, value.CandidateID)
 	}
 	return result
 }

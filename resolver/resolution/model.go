@@ -55,22 +55,25 @@ type Request struct {
 
 // Candidate carries one canonical target and the evidence that admitted it.
 type Candidate struct {
-	Node         *basetypes.Node
-	Rank         int
-	MatchType    string
-	Reason       string
-	ImportPath   string
-	ImportedName string
+	Node     *basetypes.Node
+	Supports []basetypes.CandidateSupport
+	Rank     int
+}
+
+// Support builds one runtime candidate support using the shared persisted contract.
+func Support(matchType, reason, origin string, evidence basetypes.ResolutionEvidence, importPath, importedName string) basetypes.CandidateSupport {
+	return basetypes.CandidateSupport{Origin: origin, MatchType: matchType, ResolutionEvidence: evidence, Reason: reason, ImportPath: importPath, ImportedName: importedName}
 }
 
 // DefaultCandidateLimit bounds the persisted candidate set used by resolver evidence.
-const DefaultCandidateLimit = 10
+const DefaultCandidateLimit = basetypes.DefaultPersistedCandidateLimit
 
 // Decision is the single runtime output contract for resolved and unresolved candidate sets.
 type Decision struct {
 	State          basetypes.ResolutionState
 	Target         *basetypes.Node
 	Candidates     []Candidate
+	Supports       []basetypes.CandidateSupport
 	Evidence       basetypes.ResolutionEvidence
 	Origin         string
 	Reason         string
@@ -78,6 +81,7 @@ type Decision struct {
 	CandidateTotal int
 	CandidateLimit int
 	Truncated      bool
+	Conflict       bool
 	AllowExpansion bool
 }
 

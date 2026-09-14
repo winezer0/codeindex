@@ -112,8 +112,8 @@ func derivePathState(path Path) ResolutionState {
 	state := StateResolved
 	for _, edge := range path.Edges {
 		edgeState := ResolutionStateOf(edge)
-		if edgeState == StateCandidate {
-			return StateCandidate
+		if edgeState == StatePotential {
+			return StatePotential
 		}
 		if edgeState == StateUnresolved {
 			state = StateUnresolved
