@@ -230,7 +230,7 @@ func isProviderRouteContract(node *basetypes.Node) bool {
 	if node == nil || node.Kind != basetypes.KindContract || node.Meta == nil {
 		return false
 	}
-	typeName, _ := node.Meta[basetypes.MetaType].(string)
+	typeName, _ := node.Meta[basetypes.MetaContractType].(string)
 	role, _ := node.Meta[basetypes.MetaRole].(string)
 	if role != string(basetypes.ContractRoleProvider) {
 		return false
@@ -249,7 +249,7 @@ func isCallableRouteNode(node *basetypes.Node) bool {
 		return false
 	}
 	switch node.Kind {
-	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure, basetypes.KindType, basetypes.KindGRPC:
+	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure, basetypes.KindType:
 		return true
 	default:
 		return false

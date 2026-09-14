@@ -207,7 +207,7 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T) {
 	for _, route := range []*basetypes.Node{
 		{ID: "route", Kind: basetypes.KindEvent, Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute}},
-		{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaType: basetypes.ContractHTTP}},
+		{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}},
 	} {
 		graph := graph_memory.New()
 		graph.AddNodeContext(context.Background(), route)

@@ -377,7 +377,7 @@ func ContractFromNode(n *basetypes.Node) contractmodel.Contract {
 	if v, ok := n.Meta[basetypes.MetaContractID].(string); ok && v != "" {
 		c.ID = v
 	}
-	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
+	if v, ok := n.Meta[basetypes.MetaContractType].(string); ok {
 		c.Type = contractmodel.ContractType(v)
 	}
 	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {

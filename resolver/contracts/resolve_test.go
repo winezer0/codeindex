@@ -306,9 +306,9 @@ func contractNode(id string, contractID string, role contractmodel.Role) *basety
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindContract, Name: contractID, FilePath: "app.go",
 		Meta: map[string]any{
-			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(contractmodel.ContractHTTP),
-			basetypes.MetaRole:       string(role),
+			basetypes.MetaContractID:   contractID,
+			basetypes.MetaContractType: string(contractmodel.ContractHTTP),
+			basetypes.MetaRole:         string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   "/users",
 				basetypes.MetaMethod: "GET",

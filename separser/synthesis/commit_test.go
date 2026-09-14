@@ -28,6 +28,27 @@ func TestAppend_WritesContractNodeAndRouteToHandlerEdge(t *testing.T) {
 	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
 }
 
+// TestAppend_WritesGRPCAsContractNode verifies that gRPC protocol identity is
+// represented by contract_type rather than a dedicated node kind.
+func TestAppend_WritesGRPCAsContractNode(t *testing.T) {
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindMethod}}}
+	Append(result, []contractmodel.Contract{{
+		ID: "grpc::UserService::GetUser", Type: contractmodel.ContractGRPC, Role: contractmodel.RoleProvider,
+		SymbolID: "handler", FilePath: "user.proto", Language: "protobuf", Line: 12,
+		Origin: basetypes.OriginTextMatched,
+		Meta:   map[string]any{basetypes.MetaService: "UserService", basetypes.MetaMethod: "GetUser"},
+	}})
+
+	contract := findContractNode(result.Nodes)
+	require.NotNil(t, contract)
+	require.Equal(t, basetypes.KindContract, contract.Kind)
+	require.Equal(t, basetypes.ContractGRPC, contract.Meta[basetypes.MetaContractType])
+	require.Equal(t, "grpc::UserService::GetUser", contract.Meta[basetypes.MetaContractID])
+	_, hasLegacyType := contract.Meta[basetypes.MetaType]
+	require.False(t, hasLegacyType)
+	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
+}
+
 // TestAppendIsIdempotentForRepeatedProviderFacts keeps synthesized nodes and edges unique.
 func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}

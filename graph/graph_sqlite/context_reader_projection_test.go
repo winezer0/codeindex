@@ -256,10 +256,10 @@ func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T)
 		ID: "route-contract", Kind: basetypes.KindContract, Name: "http::GET::/users",
 		FilePath: "routes.go",
 		Meta: map[string]any{
-			basetypes.MetaContractID: "http::GET::/users",
-			basetypes.MetaType:       string(basetypes.ContractHTTP),
-			basetypes.MetaRole:       string(basetypes.ContractRoleProvider),
-			basetypes.MetaSymbolID:   "",
+			basetypes.MetaContractID:   "http::GET::/users",
+			basetypes.MetaContractType: string(basetypes.ContractHTTP),
+			basetypes.MetaRole:         string(basetypes.ContractRoleProvider),
+			basetypes.MetaSymbolID:     "",
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaRouteHandlers: []string{"GetUsers"},
 			},

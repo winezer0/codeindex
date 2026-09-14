@@ -55,7 +55,7 @@ func contractNodesMissingSymbol(ctx context.Context, g graph_store.ContextReader
 		if symbolID, _ := n.Meta[basetypes.MetaSymbolID].(string); symbolID != "" {
 			continue
 		}
-		if contractType, _ := n.Meta[basetypes.MetaType].(string); contractType != string(contractmodel.ContractHTTP) {
+		if contractType, _ := n.Meta[basetypes.MetaContractType].(string); contractType != string(contractmodel.ContractHTTP) {
 			continue
 		}
 		if role, _ := n.Meta[basetypes.MetaRole].(string); role != string(contractmodel.RoleProvider) {

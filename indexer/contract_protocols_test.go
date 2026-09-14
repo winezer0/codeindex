@@ -89,7 +89,7 @@ func ConsumeOrders(s *Subscriber) {
 		if node == nil || node.Kind != basetypes.KindContract || node.Meta == nil {
 			continue
 		}
-		if node.Meta[basetypes.MetaType] != string(contractmodel.ContractTopic) {
+		if node.Meta[basetypes.MetaContractType] != string(contractmodel.ContractTopic) {
 			continue
 		}
 		meta, _ := node.Meta[basetypes.MetaContractMeta].(map[string]any)
@@ -147,9 +147,9 @@ func requireContractNode(t *testing.T, nodes []*basetypes.Node, protocol, role, 
 		}
 		meta, _ := node.Meta[basetypes.MetaContractMeta].(map[string]any)
 		summaries = append(summaries, map[string]any{
-			"type": node.Meta[basetypes.MetaType], "role": node.Meta[basetypes.MetaRole], "meta": meta,
+			"type": node.Meta[basetypes.MetaContractType], "role": node.Meta[basetypes.MetaRole], "meta": meta,
 		})
-		if node.Meta[basetypes.MetaType] != protocol || node.Meta[basetypes.MetaRole] != role {
+		if node.Meta[basetypes.MetaContractType] != protocol || node.Meta[basetypes.MetaRole] != role {
 			continue
 		}
 		if meta[basetypes.MetaField] == operation || meta[basetypes.MetaMethod] == operation {

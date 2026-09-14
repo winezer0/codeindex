@@ -133,9 +133,6 @@ func IsRouteNode(node *basetypes.Node) bool {
 		return false
 	}
 	contractType, _ := node.Meta[basetypes.MetaContractType].(string)
-	if contractType == "" {
-		contractType, _ = node.Meta[basetypes.MetaType].(string)
-	}
 	role, _ := node.Meta[basetypes.MetaRole].(string)
 	return isDispatchableRouteContract(contractType) && (role == "" || role == string(basetypes.ContractRoleProvider))
 }

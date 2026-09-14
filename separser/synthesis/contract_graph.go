@@ -10,7 +10,7 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 	nodeID := contractmodel.ContractNodeID(c)
 	qualName := contractmodel.ContractQualName(c)
 	meta := map[string]any{
-		basetypes.MetaType:                  string(c.Type),
+		basetypes.MetaContractType:          string(c.Type),
 		basetypes.MetaRole:                  string(c.Role),
 		basetypes.MetaSymbolID:              c.SymbolID,
 		basetypes.MetaLine:                  c.Line,

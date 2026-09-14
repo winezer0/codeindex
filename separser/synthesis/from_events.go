@@ -240,7 +240,7 @@ func isCallableRouteNode(node *basetypes.Node) bool {
 		return false
 	}
 	switch node.Kind {
-	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure, basetypes.KindType, basetypes.KindGRPC:
+	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure, basetypes.KindType:
 		return true
 	default:
 		return false

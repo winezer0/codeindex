@@ -240,11 +240,6 @@ var reservedKinds = map[string]bool{
 	// Used with EdgeTogglesFlag to track flag definitions and their read locations.
 	// Requires a Flag config parser for emit; not yet developed.
 	"KindFlag": true,
-	// KindGRPC: gRPC Service definition node type.
-	// Used for end-to-end modeling of gRPC protobuf service → implementation method →
-	// call chain. gRPC call resolution is currently expressed as ordinary function
-	// nodes plus EdgeCalls; no independent emit yet.
-	"KindGRPC": true,
 	// KindImage: Docker/OCI container image node type.
 	// Used for image build-chain tracking, combined with KindArtifact to cover
 	// containerized deployment scenarios. Requires containerized-deployment config

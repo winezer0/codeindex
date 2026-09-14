@@ -20,10 +20,10 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		Kind: basetypes.KindContract,
 		Name: "GET /users",
 		Meta: map[string]any{
-			basetypes.MetaContractID: "http::GET::/users",
-			basetypes.MetaType:       "http",
-			basetypes.MetaRole:       "provider",
-			basetypes.MetaSymbolID:   "handler",
+			basetypes.MetaContractID:   "http::GET::/users",
+			basetypes.MetaContractType: "http",
+			basetypes.MetaRole:         "provider",
+			basetypes.MetaSymbolID:     "handler",
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   "/users",
 				basetypes.MetaMethod: "GET",

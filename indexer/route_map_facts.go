@@ -122,7 +122,7 @@ func mergeRouteMapContract(existing *basetypes.Node, contractID, filePath string
 		}
 		return &copy
 	}
-	contractMeta := map[string]any{basetypes.MetaType: basetypes.ContractHTTP, basetypes.MetaRole: "provider",
+	contractMeta := map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP, basetypes.MetaRole: "provider",
 		basetypes.MetaSymbolID: nodeID(handler), basetypes.MetaLine: line, basetypes.MetaContractOrigin: meta[basetypes.MetaOrigin],
 		basetypes.MetaContractID: contractID, basetypes.MetaContractMeta: meta, basetypes.MetaPath: meta[basetypes.MetaPath]}
 	node := &basetypes.Node{Kind: basetypes.KindContract, Name: contractID, QualName: contractID, TypeName: "provider",

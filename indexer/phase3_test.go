@@ -71,9 +71,9 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role contractmodel
 		Name:     contractID,
 		FilePath: filePath,
 		Meta: map[string]any{
-			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(contractmodel.ContractHTTP),
-			basetypes.MetaRole:       string(role),
+			basetypes.MetaContractID:   contractID,
+			basetypes.MetaContractType: string(contractmodel.ContractHTTP),
+			basetypes.MetaRole:         string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   contractPath(contractID),
 				basetypes.MetaMethod: contractMethod(contractID),

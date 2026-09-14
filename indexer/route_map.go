@@ -170,7 +170,7 @@ func (s *routeMapSnapshot) index(node *basetypes.Node) {
 		key := routeMapRouteKey(node.FilePath, node.StartLine, node.Meta)
 		s.byRoute[key] = node
 	}
-	if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaType] == basetypes.ContractHTTP {
+	if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaContractType] == basetypes.ContractHTTP {
 		key := routeMapContractKey(node.FilePath, node.StartLine, node.Meta)
 		s.byContract[key] = node
 	}
