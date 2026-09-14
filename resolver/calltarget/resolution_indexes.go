@@ -138,9 +138,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Reques
 		Target: target, Caller: caller, Index: nameResolutionIndex{ResolverContext: ctx},
 		Filter: func(candidates []*basetypes.Node, match callresolution.NameMatch) []*basetypes.Node {
 			candidates = filterCallCandidates(ctx, edge, candidates, languageHint(edge, caller))
-			if match != callresolution.MatchGlobalName {
-				candidates = filterCandidatesByEdgeTargetKind(edge, candidates)
-			}
+			candidates = filterCandidatesByEdgeTargetKind(edge, candidates)
 			return candidates
 		},
 	})

@@ -185,6 +185,14 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
 	}
+	// Semantic providers can add canonical call edges after the resolver
+	// pipeline. Re-run provenance alignment so same-callsite argument edges use
+	// the provider's canonical external target as well.
+	if idx.resolver != nil {
+		if _, err := idx.resolver.NormalizeExternalCallProvenance(ctx); err != nil {
+			return Phase3Report{}, fmt.Errorf("normalize post-semantic call provenance: %w", err)
+		}
+	}
 	contractsStarted := time.Now()
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Context:    ctx,

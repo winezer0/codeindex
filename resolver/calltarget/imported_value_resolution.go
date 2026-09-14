@@ -294,7 +294,13 @@ func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candi
 
 // filterCandidatesByEdgeTargetKind preserves the parser's callable kind when an import alias precedes target-path resolution.
 func filterCandidatesByEdgeTargetKind(edge *basetypes.Edge, candidates []*basetypes.Node) []*basetypes.Node {
-	if edge == nil || edge.Kind != basetypes.EdgeCalls {
+	if edge == nil {
+		return candidates
+	}
+	if edge.Kind == basetypes.EdgeTypedAs || edge.Meta != nil && edge.Meta[basetypes.MetaRefContext] == basetypes.RefContextType {
+		return callresolution.FilterTypeNodes(candidates)
+	}
+	if edge.Kind != basetypes.EdgeCalls {
 		return candidates
 	}
 	target := basetypes.ToNodeFromID(edge.To)

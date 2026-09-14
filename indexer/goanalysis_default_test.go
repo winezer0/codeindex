@@ -83,10 +83,56 @@ func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	edge := findGoEdge(graph_testutil.OutEdges(t, context.Background(), graph, implementation.ID), runner.ID, basetypes.EdgeImplements)
 	require.NotNil(t, edge, "default goanalysis should resolve InterfaceImpl -> VulnRunner from vulndemo/easy/go")
 	require.Equal(t, basetypes.RelationSubtypeInferredMethodSet, edge.Meta[basetypes.MetaRelationSubtype])
+
+	allEdges := graph_testutil.AllEdges(t, context.Background(), graph)
+	parent := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindType, "VulnParent")
+	require.NotNil(t, parent)
+	var parentReference *basetypes.Edge
+	for _, candidate := range allEdges {
+		if candidate != nil && candidate.Kind == basetypes.EdgeReferences && filepath.ToSlash(candidate.SourceFile) == "common/vuln_child.go" && candidate.Line == 4 {
+			parentReference = candidate
+			break
+		}
+	}
+	require.NotNil(t, parentReference)
+	require.Equal(t, parent.ID, parentReference.To)
+
+	runnerVariable := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindVariable, "runner")
+	require.NotNil(t, runnerVariable)
+	var runnerType *basetypes.Edge
+	for _, candidate := range graph_testutil.OutEdges(t, context.Background(), graph, runnerVariable.ID) {
+		if candidate != nil && candidate.Kind == basetypes.EdgeTypedAs {
+			runnerType = candidate
+			break
+		}
+	}
+	require.NotNil(t, runnerType)
+	require.Equal(t, runner.ID, runnerType.To)
+
+	handleFunc := findGoNodeByPackage(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindFunction, "HandleFunc", "net/http")
+	require.NotNil(t, handleFunc)
+	var handleArg *basetypes.Edge
+	for _, candidate := range allEdges {
+		if candidate != nil && candidate.Kind == basetypes.EdgeArgOf && filepath.ToSlash(candidate.SourceFile) == "main.go" && candidate.Line == 8 {
+			handleArg = candidate
+			break
+		}
+	}
+	require.NotNil(t, handleArg)
+	require.Equal(t, handleFunc.ID, handleArg.To)
 	status := findProviderStatus(idx.SemanticMgr().Stats(), "go-typecheck")
 	require.NotNil(t, status)
 	require.NotNil(t, status.LastResult)
 	require.Empty(t, status.LastResult.Diagnostics)
+}
+
+func findGoNodeByPackage(nodes []*basetypes.Node, kind basetypes.NodeKind, name, pkg string) *basetypes.Node {
+	for _, node := range nodes {
+		if node != nil && node.Language == basetypes.LanguageGo && node.Kind == kind && node.Name == name && node.PkgName == pkg {
+			return node
+		}
+	}
+	return nil
 }
 
 // findGoNode finds a Go node by kind and name.

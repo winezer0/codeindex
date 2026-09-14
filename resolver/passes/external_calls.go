@@ -155,6 +155,7 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 		if edge == nil {
 			continue
 		}
+		key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 		changed := false
 		if edge.Kind == basetypes.EdgeReturnsTo && edge.Origin == basetypes.OriginTextMatched {
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
@@ -174,6 +175,34 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
+		if edge.Kind == basetypes.EdgeArgOf && !basetypes.ToNodeFromID(edge.To).IsResolved {
+			for _, call := range calls[key] {
+				if call == nil || call.ResolutionState != basetypes.ResolutionExternal || !sameCallTargetName(edge.To, call.To) {
+					continue
+				}
+				target, readErr := graph_store.ReadNodeStrict(ctx, g, call.To)
+				if readErr != nil {
+					return updated, readErr
+				}
+				if target == nil {
+					continue
+				}
+				edge.TargetModuleClass = call.TargetModuleClass
+				edge.ResolutionState = call.ResolutionState
+				edge.Origin = call.Origin
+				retargeted, retargetErr := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, target, edge)
+				if retargetErr != nil {
+					return updated, retargetErr
+				}
+				if !retargeted {
+					if persistErr := g.PersistEdgeAttributesContext(ctx, edge); persistErr != nil {
+						return updated, persistErr
+					}
+				}
+				updated++
+				break
+			}
+		}
 		if changed {
 			if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
 				return updated, err
@@ -182,6 +211,23 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 		}
 	}
 	return updated, nil
+}
+
+func sameCallTargetName(argTargetID, callTargetID string) bool {
+	argTarget := basetypes.ToNodeFromID(argTargetID)
+	callTarget := basetypes.ToNodeFromID(callTargetID)
+	argName := argTarget.Name
+	if argTarget.Method != "" {
+		argName = argTarget.Method
+	}
+	callName := callTarget.Name
+	if callTarget.Method != "" {
+		callName = callTarget.Method
+	}
+	if argName == "" || callName == "" || argName != callName {
+		return false
+	}
+	return argTarget.PkgName == "" || callTarget.PkgName == "" || argTarget.PkgName == callTarget.PkgName
 }
 
 // isStructuredStandardLibraryCall identifies resolved external call targets
