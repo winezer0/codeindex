@@ -8,7 +8,50 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
+
+func TestGoStandardLibraryImportBindingKeepsExternalClassification(t *testing.T) {
+	fixture := NewRepoFixture().SetGoMod("example.com/app").AddFile("main.go", "package main\n\nimport \"context\"\n\nfunc main() { _ = context.Background() }\n")
+	graph, idx, _ := IndexSemanticFixture(t, fixture)
+	fileNodes := graph_testutil.FileNodes(t, context.Background(), graph, "main.go")
+	require.NotEmpty(t, fileNodes)
+	nodeScope := fileNodes[0]
+	reader := any(idx.Graph()).(graph_store.ScopedImportBindingReader)
+	binding, found, err := reader.FindImportBindingInScopeContext(context.Background(), scope.CodeScope{
+		WorkspaceID: nodeScope.WorkspaceID, RepoPrefix: nodeScope.RepoPrefix,
+		ProjectID: nodeScope.ProjectID, ScopeID: nodeScope.ScopeID,
+	}, "main.go", "context")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, basetypes.ImportBindingSourceGoPackages, binding.ResolutionSource)
+	require.Equal(t, basetypes.ModuleStandardLibrary, binding.ModuleClass, "binding=%+v", binding)
+	require.Equal(t, basetypes.ResolutionExternal, binding.ResolutionState)
+}
+
+func TestPHPStaticIncludeExpressionResolvesTargetUnit(t *testing.T) {
+	fixture := NewRepoFixture().
+		AddFile("FuncCall.php", "<?php\nrequire_once __DIR__ . '/cmd_exec/InterfaceImpl.php';\nrequire_once __DIR__ . '/common/VulnChild.php';\n").
+		AddFile("cmd_exec/InterfaceImpl.php", "<?php\nclass InterfaceImpl {}\n").
+		AddFile("common/VulnChild.php", "<?php\nclass VulnChild { public function value() { return ''; } }\n")
+	graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
+	fileNodes := graph_testutil.FileNodes(t, context.Background(), graph, "FuncCall.php")
+	require.NotEmpty(t, fileNodes)
+	reader := any(graph).(graph_store.ScopedImportBindingReader)
+	bindings, err := reader.ListImportBindingsInScopeContext(context.Background(), scope.CodeScope{
+		WorkspaceID: fileNodes[0].WorkspaceID, RepoPrefix: fileNodes[0].RepoPrefix,
+		ProjectID: fileNodes[0].ProjectID, ScopeID: fileNodes[0].ScopeID,
+	}, "FuncCall.php")
+	require.NoError(t, err)
+	require.Len(t, bindings, 2)
+	for _, binding := range bindings {
+		require.Contains(t, []string{"cmd_exec/InterfaceImpl.php", "common/VulnChild.php"}, binding.ImportPath)
+		require.Equal(t, binding.ImportPath, binding.UnitHint.LogicalPath)
+		require.Equal(t, basetypes.ModuleLocalProject, binding.ModuleClass)
+		require.Equal(t, basetypes.ResolutionResolved, binding.ResolutionState, "binding=%+v", binding)
+		require.NotEmpty(t, binding.TargetUnitID)
+	}
+}
 
 func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T) {
 	if testing.Short() {

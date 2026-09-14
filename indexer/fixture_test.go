@@ -98,6 +98,29 @@ func IndexFixture(t *testing.T, fixture *RepoFixture, cfg indexer.IndexConfig) (
 	return g, idx, res
 }
 
+// IndexSemanticFixture executes the complete pipeline with built-in semantic providers enabled.
+func IndexSemanticFixture(t *testing.T, fixture *RepoFixture) (*graph_memory.Graph, *indexer.Indexer, *indexer.IndexResult) {
+	t.Helper()
+	dir := fixture.Write(t)
+	cfg := indexer.DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.CrashIsolation = false
+	graph := graph_memory.New()
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	idx, err := indexer.New(graph, registry, cfg, nil)
+	if err != nil {
+		t.Fatalf("create semantic indexer: %v", err)
+	}
+	t.Cleanup(func() { _ = idx.Close() })
+	result, err := idx.IndexCtx(t.Context(), dir)
+	if err != nil {
+		t.Fatalf("semantic IndexCtx failed: %v", err)
+	}
+	return graph, idx, result
+}
+
 // IndexVulnDemoFixture indexes a repository fixture stored under vulndemo/others.
 func IndexVulnDemoFixture(t *testing.T, relativePath string, cfg indexer.IndexConfig) (*graph_memory.Graph, *indexer.Indexer, *indexer.IndexResult) {
 	t.Helper()

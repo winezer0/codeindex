@@ -36,3 +36,16 @@ func TestParserImportBindingsPreservesBindingMetadata(t *testing.T) {
 		t.Fatalf("binding = %+v", bindings)
 	}
 }
+
+func TestParserImportBindingsCompletesStandardLibraryClassification(t *testing.T) {
+	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: "scope",
+	}}
+	facts := []basetypes.ImportBindingFact{{
+		ImportPath: "os/exec", LocalName: "exec", BindingKind: basetypes.ImportBindingKindPackage,
+	}}
+	bindings := importBindingFacts("main.go", basetypes.LanguageGo, pc, facts)
+	if len(bindings) != 1 || bindings[0].ModuleClass != basetypes.ModuleStandardLibrary || bindings[0].ResolutionState != basetypes.ResolutionExternal {
+		t.Fatalf("binding = %+v", bindings)
+	}
+}

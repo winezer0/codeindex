@@ -30,6 +30,14 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts []basetypes.ImportBindingFact) []graph_store.ImportBinding {
 	bindings := make([]graph_store.ImportBinding, 0, len(facts))
 	for _, fact := range facts {
+		moduleClass := fact.ModuleClass
+		if moduleClass == basetypes.ModuleUnknown {
+			moduleClass = langimports.ClassifyImportModule(pc, lang, fact.ImportPath)
+		}
+		resolutionState := fact.ResolutionState
+		if resolutionState == basetypes.ResolutionUnspecified {
+			resolutionState = basetypes.ImportTargetClassification(moduleClass).State
+		}
 		bindings = append(bindings, graph_store.ImportBinding{
 			WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID,
 			RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID,
@@ -40,8 +48,8 @@ func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts
 			UnitHint: fact.UnitHint, StartLine: fact.StartLine,
 			StartCol: fact.StartCol, BindingOrdinal: fact.BindingOrdinal,
 			BindingKind: fact.BindingKind, ResolutionSource: fact.ResolutionSource,
-			Origin: fact.Origin, ModuleClass: fact.ModuleClass,
-			ResolutionState: fact.ResolutionState,
+			Origin: fact.Origin, ModuleClass: moduleClass,
+			ResolutionState: resolutionState,
 		})
 	}
 	return bindings
