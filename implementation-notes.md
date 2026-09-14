@@ -2938,3 +2938,5 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Exact imported UnitID now takes precedence over external-module fallback, preventing local Python imports from degrading into global same-name candidates.
 - SQLite restores candidate evidence, exclusions, and confirmed supports as typed metadata, keeping reconciliation identical to the memory backend.
 - The obsolete `StateCandidate` source alias was removed after all query consumers migrated to `StatePotential`; only the public `potential` value remains.
+- Candidate-gap quality gates now measure no-candidate calls by language, missing third-party binding, explicitly labeled critical-path impact, controlled-catalog branch cost, overflow, and labeled false positives. The 28-project baseline is machine-readable in `vulndemo`; Memory and SQLite produce the same report.
+- The current baseline contains 56 calls and 11 no-candidate calls. Controlled name lookup finds two branches, both explicitly forbidden Go `internal` cases. No third-party binding gap supports enabling P2; critical-path coverage remains explicit rather than treating unlabeled calls as non-critical.

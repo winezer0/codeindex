@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const vulnDemoRoot = `C:\ISEC\Deving\mgcodesec\vulndemo`
+const vulnDemoRoot = `..\..\vulndemo`
 
 func easyFixturePath(names ...string) string {
 	parts := append([]string{vulnDemoRoot, "easy"}, names...)
