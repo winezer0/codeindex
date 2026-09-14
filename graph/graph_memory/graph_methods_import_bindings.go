@@ -26,20 +26,9 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return err
 	}
-	if err := g.RegisterScopeContext(ctx, codeScope); err != nil {
-		return err
-	}
 	canonicalPath, err := scope.NormalizeRepositoryPath(filePath)
 	if err != nil {
 		return err
-	}
-	g.importBindingsMu.Lock()
-	defer g.importBindingsMu.Unlock()
-	key := scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath)
-	if len(bindings) == 0 {
-		delete(g.importBindings, key)
-		g.edgeMutGen.Add(1)
-		return nil
 	}
 	stored := make([]graph_store.ImportBinding, len(bindings))
 	for i, binding := range bindings {
@@ -52,6 +41,17 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 			return err
 		}
 		stored[i].FilePath = canonicalPath
+	}
+	if err := g.RegisterScopeContext(ctx, codeScope); err != nil {
+		return err
+	}
+	g.importBindingsMu.Lock()
+	defer g.importBindingsMu.Unlock()
+	key := scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath)
+	if len(bindings) == 0 {
+		delete(g.importBindings, key)
+		g.edgeMutGen.Add(1)
+		return nil
 	}
 	g.importBindings[key] = stored
 	g.edgeMutGen.Add(1)

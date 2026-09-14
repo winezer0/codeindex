@@ -3,6 +3,7 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -47,6 +48,144 @@ func TestDatabaseMetadataIsSingleton(t *testing.T) {
 	}
 	if legacyColumn != 0 {
 		t.Fatal("code_scopes still persists identity_version")
+	}
+}
+
+// TestOpenRejectsPreviousSchemaVersion verifies databases are rebuilt instead of migrated.
+func TestOpenRejectsPreviousSchemaVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "previous.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`UPDATE codeindex_meta SET schema_version = ? WHERE id = 1`, databaseSchemaVersion-1); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(path)
+	if err == nil || !strings.Contains(err.Error(), "rebuild required") {
+		t.Fatalf("Open error = %v, want rebuild required", err)
+	}
+}
+
+// TestOpenRejectsIncompleteImportBindingSchema verifies authoritative columns are contractual.
+func TestOpenRejectsIncompleteImportBindingSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "incomplete.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`ALTER TABLE import_bindings DROP COLUMN import_site_id`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(path)
+	if err == nil || !strings.Contains(err.Error(), "missing column import_site_id") {
+		t.Fatalf("Open error = %v, want missing import_site_id", err)
+	}
+}
+
+// TestOpenRejectsMissingImportBindingCandidateTable verifies the indexed sidecar is contractual.
+func TestOpenRejectsMissingImportBindingCandidateTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing-candidates.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DROP TABLE import_binding_unit_candidates`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(path)
+	if err == nil || !strings.Contains(err.Error(), "required table import_binding_unit_candidates not found; rebuild required") {
+		t.Fatalf("Open error = %v, want missing candidate table rebuild error", err)
+	}
+}
+
+func TestOpenRejectsMalformedImportBindingCandidateSchema(t *testing.T) {
+	tests := map[string]struct {
+		mutate  string
+		wantErr string
+	}{
+		"missing column": {
+			mutate: `DROP TRIGGER import_binding_candidates_after_insert;
+				DROP TRIGGER import_binding_candidates_after_update;
+				DROP TRIGGER import_binding_candidates_after_delete;
+				ALTER TABLE import_binding_unit_candidates DROP COLUMN candidate_ordinal;`,
+			wantErr: "missing column candidate_ordinal; rebuild required",
+		},
+		"wrong primary key": {
+			mutate: `DROP TRIGGER import_binding_candidates_after_insert;
+				DROP TRIGGER import_binding_candidates_after_update;
+				DROP TRIGGER import_binding_candidates_after_delete;
+				ALTER TABLE import_binding_unit_candidates RENAME TO old_import_binding_unit_candidates;
+				CREATE TABLE import_binding_unit_candidates (
+					scope_id TEXT NOT NULL, project_id TEXT NOT NULL, file_path TEXT NOT NULL,
+					start_line INTEGER NOT NULL, start_col INTEGER NOT NULL, binding_ordinal INTEGER NOT NULL,
+					unit_id TEXT NOT NULL, candidate_ordinal INTEGER NOT NULL,
+					PRIMARY KEY (scope_id, project_id, file_path)
+				) WITHOUT ROWID;
+				DROP TABLE old_import_binding_unit_candidates;`,
+			wantErr: "incompatible primary key; rebuild required",
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "malformed-candidates.sqlite")
+			store, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(test.mutate); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			_, err = Open(path)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("Open error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}
+
+// TestImportBindingIdentityColumnsHaveNoEmptyDefaults verifies mandatory identity is explicit.
+func TestImportBindingIdentityColumnsHaveNoEmptyDefaults(t *testing.T) {
+	for _, fragment := range []string{
+		"import_site_id         TEXT NOT NULL DEFAULT ''",
+		"resolution_source      TEXT NOT NULL DEFAULT ''",
+	} {
+		if strings.Contains(schemaSQL, fragment) {
+			t.Fatalf("schema contains forbidden empty default %q", fragment)
+		}
 	}
 }
 

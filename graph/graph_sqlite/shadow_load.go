@@ -1,0 +1,386 @@
+// Package graph_sqlite implements a persistent version of the graph.Store interface backed by SQLite.
+// It uses the pure-Go modernc.org/sqlite driver with zero CGO dependency, and shares
+// the same conformance test suite as the in-memory store (see internal/graph/storetest).
+//
+// Hot-path queries are precompiled into prepared statements at Open and released together at Close.
+// All write operations are serialized through a single Go-level mutex: SQLite internally serializes writes,
+// and the extra lock avoids massive SQLITE_BUSY contention during concurrent multi-writer consistency tests;
+// read operations under WAL mode can still execute concurrently without being blocked by the write lock.
+//
+// Node Meta dictionaries are uniformly serialized to JSON for storage (see meta_json.go);
+// empty/nil metadata is stored as NULL, so the empty-metadata case incurs no extra row storage overhead.
+//
+// EdgeIdentityRevisions is maintained by an in-memory atomic counter: it aligns with the in-memory store's
+// monotonic change marker and is used to detect changes in graph provenance information;
+// the counter does not need to survive process restarts (the in-memory version resets on each New),
+// so it is defined as valid only for the lifetime of the process.
+package graph_sqlite
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+	_ "modernc.org/sqlite"
+)
+
+// Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
+
+// long parameter lists.
+const lookupChunkSize = 5000
+
+// BeginShadowLoadContext starts one full-database shadow transaction.
+func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx != nil {
+		return nil
+	}
+	s.shadowErr = nil
+	s.shadowScoped = false
+	s.shadowUnscoped = false
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		err = backendErr("shadow_begin", err)
+		s.shadowErr = err
+		return err
+	}
+	s.shadowTx = tx
+	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
+	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
+	return nil
+}
+
+// BeginShadowLoadForRepo starts an atomic repository replacement. Existing
+// generated rows remain visible to readers until FinishShadowLoad commits;
+// AbortShadowLoad restores them unchanged.
+func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository scope.RepositoryScope) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx != nil {
+		return nil
+	}
+	s.shadowErr = nil
+	s.shadowScoped = false
+	s.shadowUnscoped = false
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		err = backendErr("shadow_repo_begin", err)
+		s.shadowErr = err
+		return err
+	}
+	s.shadowTx = tx
+	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
+	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
+	if err := scope.ValidateRepositoryScope(repository); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if _, _, err := clearRepoDataTxContext(ctx, tx, repository); err != nil {
+		err = backendErr("shadow_repo_clear", err)
+		s.shadowErr = err
+		return err
+	}
+	return nil
+}
+
+// AddShadowBatchContext stages one validated node and edge batch.
+func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	insertNode := s.shadowInsertNode
+	insertEdge := s.shadowInsertEdge
+	if insertNode == nil || insertEdge == nil {
+		return fmt.Errorf("shadow load statements are not prepared")
+	}
+	if err := s.validateNodesForWrite(nodes); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	scopedBatch, err := s.registerNodeScopesTxContext(ctx, s.shadowTx, nodes)
+	if err != nil {
+		s.shadowErr = backendErr("shadow_register_node_scope", err)
+		return s.shadowErr
+	}
+	hasFacts := persistedBatchHasFacts(nodes, edges)
+	effectiveScoped := s.scopedMode.Load() || s.shadowScoped || scopedBatch
+	if effectiveScoped && batchHasUnscopedNodes(nodes) {
+		err := fmt.Errorf("node scope ID is required once scoped graph writes begin")
+		s.shadowErr = err
+		return err
+	}
+	if hasFacts && !effectiveScoped {
+		s.shadowUnscoped = true
+	}
+	if effectiveScoped && s.shadowUnscoped {
+		err := fmt.Errorf("node scope ID is required once scoped graph writes begin")
+		s.shadowErr = err
+		return err
+	}
+	if effectiveScoped {
+		if err := graph_store.ValidateScopedPersistedEdges(edges); err != nil {
+			s.shadowErr = err
+			return err
+		}
+		shadowCtx := context.WithValue(ctx, readTxContextKey{}, s.shadowTx)
+		if err := s.validateEdgeEndpointsForModeContext(shadowCtx, nodes, edges); err != nil {
+			s.shadowErr = err
+			return err
+		}
+	} else if err := graph_store.ValidatePersistedEdges(edges); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	for _, node := range nodes {
+		if node == nil || node.ID == "" {
+			continue
+		}
+		if err := s.insertNodeLocked(ctx, insertNode, node); err != nil {
+			err = backendErr("shadow_add_node", err)
+			s.shadowErr = err
+			return err
+		}
+	}
+	if scopedBatch {
+		s.shadowScoped = true
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if err := s.insertEdgeLocked(ctx, insertEdge, s.shadowTx, edge); err != nil {
+			err = backendErr("shadow_add_edge", err)
+			s.shadowErr = err
+			return err
+		}
+	}
+	return nil
+}
+
+// batchHasUnscopedNodes reports whether a node batch contains an unscoped persistent node.
+func batchHasUnscopedNodes(nodes []*basetypes.Node) bool {
+	for _, node := range nodes {
+		if node != nil && node.ID != "" && node.ScopeID == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// AddShadowImportBindings stages generated import bindings in the active
+// scoped shadow transaction. User-configured rows are never overwritten.
+func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	if len(bindings) > 0 {
+		if err := s.ensureScopedModeTransitionContext(ctx, s.shadowTx); err != nil {
+			s.shadowErr = backendErr("shadow_import_mode", err)
+			return s.shadowErr
+		}
+		if s.shadowUnscoped {
+			err := fmt.Errorf("cannot mix scoped import bindings with unscoped shadow facts")
+			s.shadowErr = err
+			return err
+		}
+	}
+	if err := registerImportBindingScopesTxContext(ctx, s.shadowTx, bindings); err != nil {
+		err = backendErr("shadow_register_import_scopes", err)
+		s.shadowErr = err
+		return err
+	}
+	if len(bindings) > 0 {
+		s.shadowScoped = true
+	}
+	if err := insertImportBindings(s.shadowTx, bindings, true); err != nil {
+		err = backendErr("shadow_add_import_bindings", err)
+		s.shadowErr = err
+		return err
+	}
+	return nil
+}
+
+// AddShadowMetadata stages file mtimes and repository freshness state in the
+// active replacement transaction. Empty mtimes are authoritative for a full
+// repository snapshot and therefore clear the previous ledger.
+func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]int64, state graph_store.RepoIndexState) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	if state.ScopeID == "" {
+		err := fmt.Errorf("shadow metadata: scope ID is required")
+		s.shadowErr = err
+		return err
+	}
+	codeScope := scope.CodeScope{WorkspaceID: state.WorkspaceID, RepoPrefix: state.RepoPrefix, ProjectID: state.ProjectID, ScopeID: state.ScopeID}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if err := s.ensureScopedModeTransitionContext(ctx, s.shadowTx); err != nil {
+		err = backendErr("shadow_metadata_mode", err)
+		s.shadowErr = err
+		return err
+	}
+	if s.shadowUnscoped {
+		err := fmt.Errorf("cannot mix scoped metadata with unscoped shadow facts")
+		s.shadowErr = err
+		return err
+	}
+	if err := registerScopeContextWithExecutor(ctx, s.shadowTx, codeScope); err != nil {
+		err = backendErr("shadow_metadata_register_scope", err)
+		s.shadowErr = err
+		return err
+	}
+	s.shadowScoped = true
+	if _, err := s.shadowTx.Exec(`DELETE FROM file_mtimes WHERE scope_id = ?`, state.ScopeID); err != nil {
+		err = backendErr("shadow_metadata_delete_mtimes", err)
+		s.shadowErr = err
+		return err
+	}
+	if err := insertMtimesTx(s.shadowTx, codeScope, mtimes); err != nil {
+		err = backendErr("shadow_metadata_insert_mtimes", err)
+		s.shadowErr = err
+		return err
+	}
+	var nodeCount, edgeCount int
+	if state.RepoPrefix == "" {
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&nodeCount); err != nil {
+			err = backendErr("shadow_metadata_count_nodes", err)
+			s.shadowErr = err
+			return err
+		}
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges`).Scan(&edgeCount); err != nil {
+			err = backendErr("shadow_metadata_count_edges", err)
+			s.shadowErr = err
+			return err
+		}
+	} else {
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&nodeCount); err != nil {
+			err = backendErr("shadow_metadata_count_repo_nodes", err)
+			s.shadowErr = err
+			return err
+		}
+		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges e JOIN nodes n ON n.id = e.from_id WHERE n.workspace_id = ? AND n.repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&edgeCount); err != nil {
+			err = backendErr("shadow_metadata_count_repo_edges", err)
+			s.shadowErr = err
+			return err
+		}
+	}
+	state.NodeCount = nodeCount
+	state.EdgeCount = edgeCount
+	if err := setRepoIndexStateTx(s.shadowTx, state); err != nil {
+		err = backendErr("shadow_metadata_set_state", err)
+		s.shadowErr = err
+		return err
+	}
+	return nil
+}
+
+// AbortShadowLoad rolls back a failed shadow transfer.
+func (s *Store) AbortShadowLoadContext(ctx context.Context) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx != nil {
+		_ = s.shadowTx.Rollback()
+	}
+	s.resetShadowState()
+	return nil
+}
+
+// resetShadowState releases transaction resources and clears all pending state.
+func (s *Store) resetShadowState() {
+	s.closeShadowStatements()
+	s.shadowTx = nil
+	s.shadowErr = nil
+	s.shadowScoped = false
+	s.shadowUnscoped = false
+}
+
+// FinishShadowLoad commits all shadow batches as one SQLite transaction.
+func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx == nil {
+		err := s.shadowErr
+		s.resetShadowState()
+		return err
+	}
+	if s.shadowErr != nil {
+		err := s.shadowErr
+		_ = s.shadowTx.Rollback()
+		s.resetShadowState()
+		return err
+	}
+	err := s.shadowTx.Commit()
+	if err == nil {
+		if s.shadowScoped {
+			s.scopedMode.Store(true)
+		} else if s.shadowUnscoped {
+			s.unscopedMode.Store(true)
+		}
+		s.projectionRev.Add(1)
+	}
+	s.resetShadowState()
+	return backendErr("shadow_commit", err)
+}
+
+// closeShadowStatements releases transaction-bound prepared statements after a shadow load.
+func (s *Store) closeShadowStatements() {
+	if s.shadowInsertNode != nil {
+		_ = s.shadowInsertNode.Close()
+		s.shadowInsertNode = nil
+	}
+	if s.shadowInsertEdge != nil {
+		_ = s.shadowInsertEdge.Close()
+		s.shadowInsertEdge = nil
+	}
+}
+
+// -- ShadowLoadCapable implementation ------------------------------------
+// Compile-time static assertion: *Store implements graph_store.ShadowLoadCapable.
+// Shadow-load batches keep the indexer's bounded memory policy while committing node and edge
+// batches together. Resolver bulk-modification APIs remain independent of this transfer path.
+var _ graph_store.ShadowLoadCapable = (*Store)(nil)
+var _ graph_store.ScopedShadowLoadCapable = (*Store)(nil)
+var _ graph_store.ScopedShadowBatchWriter = (*Store)(nil)
+var _ graph_store.ScopedShadowMetadataWriter = (*Store)(nil)

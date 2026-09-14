@@ -23,20 +23,29 @@ func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.Rep
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return err
 	}
-	if err := s.RegisterScopeContext(ctx, codeScope); err != nil {
-		return err
-	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return backendErr("repo_index_state_begin", err)
 	}
+	if err := s.ensureScopedModeTransitionContext(ctx, tx); err != nil {
+		_ = tx.Rollback()
+		return backendErr("repo_index_state_mode", err)
+	}
+	if err := registerScopeContextWithExecutor(ctx, tx, codeScope); err != nil {
+		_ = tx.Rollback()
+		return backendErr("repo_index_state_register", err)
+	}
 	if err := setRepoIndexStateTxContext(ctx, tx, st); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
-	return backendErr("repo_index_state_commit", tx.Commit())
+	if err := tx.Commit(); err != nil {
+		return backendErr("repo_index_state_commit", err)
+	}
+	s.scopedMode.Store(true)
+	return nil
 }
 
 // InvalidateRepoIndexStateContext removes the freshness record after a

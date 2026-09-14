@@ -26,12 +26,19 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return err
 	}
-	if err := s.RegisterScopeContext(ctx, codeScope); err != nil {
-		return err
-	}
 	canonicalPath, err := canonicalImportPath(filePath)
 	if err != nil {
 		return err
+	}
+	scopedBindings := make([]graph_store.ImportBinding, len(bindings))
+	for i, binding := range bindings {
+		scopedBindings[i], err = applyImportBindingScope(binding, codeScope)
+		if err != nil {
+			return backendErr("import_bindings_scope_replace_scope", err)
+		}
+		if err = graph_store.ValidateImportBinding(scopedBindings[i]); err != nil {
+			return backendErr("import_bindings_scope_replace_validate", err)
+		}
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -39,21 +46,17 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	if err != nil {
 		return backendErr("import_bindings_scope_replace_begin", err)
 	}
+	if err := s.ensureScopedModeTransitionContext(ctx, tx); err != nil {
+		_ = tx.Rollback()
+		return backendErr("import_bindings_scope_replace_mode", err)
+	}
+	if err := registerScopeContextWithExecutor(ctx, tx, codeScope); err != nil {
+		_ = tx.Rollback()
+		return backendErr("import_bindings_scope_replace_register", err)
+	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=?`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath); err != nil {
 		_ = tx.Rollback()
 		return backendErr("import_bindings_scope_replace_delete", err)
-	}
-	scopedBindings := make([]graph_store.ImportBinding, len(bindings))
-	for i, binding := range bindings {
-		scopedBindings[i], err = applyImportBindingScope(binding, codeScope)
-		if err != nil {
-			_ = tx.Rollback()
-			return backendErr("import_bindings_scope_replace_scope", err)
-		}
-		if err = graph_store.ValidateImportBinding(scopedBindings[i]); err != nil {
-			_ = tx.Rollback()
-			return backendErr("import_bindings_scope_replace_validate", err)
-		}
 	}
 	if err = insertImportBindingsContext(ctx, tx, scopedBindings, false); err != nil {
 		_ = tx.Rollback()
@@ -62,6 +65,7 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	if err := tx.Commit(); err != nil {
 		return backendErr("import_bindings_scope_replace_commit", err)
 	}
+	s.scopedMode.Store(true)
 	s.projectionRev.Add(1)
 	return nil
 }
@@ -188,7 +192,7 @@ func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindi
 		if err := scope.ValidateCodeScope(codeScope); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id) VALUES (?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET workspace_id=excluded.workspace_id, repo_prefix=excluded.repo_prefix, project_id=excluded.project_id`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID); err != nil {
+		if err := registerScopeContextWithExecutor(ctx, tx, codeScope); err != nil {
 			return err
 		}
 	}

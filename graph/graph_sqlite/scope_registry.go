@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
@@ -22,11 +23,74 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := s.ensureScopedModeTransitionContext(ctx, s.db); err != nil {
+		return err
+	}
 	if err := registerScopeContextWithExecutor(ctx, s.db, value); err != nil {
 		return err
 	}
 	s.scopedMode.Store(true)
 	return nil
+}
+
+// ensureScopedModeTransitionContext rejects a scoped transition after unscoped facts exist.
+func (s *Store) ensureScopedModeTransitionContext(ctx context.Context, exec scopeSQLExecutor) error {
+	if s.scopedMode.Load() {
+		return nil
+	}
+	if s.unscopedMode.Load() {
+		return fmt.Errorf("cannot enable scoped mode after unscoped graph writes; create a new store")
+	}
+	var hasScopes, hasData bool
+	if err := exec.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM code_scopes)`).Scan(&hasScopes); err != nil {
+		return err
+	}
+	if hasScopes {
+		return nil
+	}
+	if err := exec.QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM nodes) OR EXISTS(SELECT 1 FROM edges) OR
+		EXISTS(SELECT 1 FROM file_mtimes) OR EXISTS(SELECT 1 FROM repo_index_state) OR
+		EXISTS(SELECT 1 FROM constant_values) OR EXISTS(SELECT 1 FROM import_bindings) OR
+		EXISTS(SELECT 1 FROM import_binding_unit_candidates) OR EXISTS(SELECT 1 FROM ref_facts)`).Scan(&hasData); err != nil {
+		return err
+	}
+	if hasData {
+		return fmt.Errorf("cannot enable scoped mode after unscoped graph writes; create a new store")
+	}
+	return nil
+}
+
+// registerNodeScopesTxContext registers all node scopes atomically with their batch.
+func (s *Store) registerNodeScopesTxContext(ctx context.Context, tx *sql.Tx, nodes []*basetypes.Node) (bool, error) {
+	seen := make(map[string]struct{})
+	hasUnscoped := false
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		if node.ScopeID == "" {
+			hasUnscoped = true
+			continue
+		}
+		if _, ok := seen[node.ScopeID]; ok {
+			continue
+		}
+		seen[node.ScopeID] = struct{}{}
+		if err := s.ensureScopedModeTransitionContext(ctx, tx); err != nil {
+			return false, err
+		}
+		if err := registerScopeContextWithExecutor(ctx, tx, scope.CodeScope{
+			WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+			ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+		}); err != nil {
+			return false, err
+		}
+	}
+	if hasUnscoped && (s.scopedMode.Load() || len(seen) > 0) {
+		return false, fmt.Errorf("node scope ID is required once scoped graph writes begin")
+	}
+	return len(seen) > 0, nil
 }
 
 type scopeSQLExecutor interface {

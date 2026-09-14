@@ -350,13 +350,15 @@ func compatibleMethodScope(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false
 	}
-	return compatibleScopeValue(left.Language, right.Language) &&
-		compatibleScopeValue(left.RepoPrefix, right.RepoPrefix) &&
-		compatibleScopeValue(left.WorkspaceID, right.WorkspaceID) &&
-		compatibleScopeValue(left.ScopeID, right.ScopeID) &&
-		compatibleScopeValue(left.ProjectID, right.ProjectID)
+	return compatibleLanguage(left.Language, right.Language) &&
+		left.RepoPrefix == right.RepoPrefix &&
+		left.WorkspaceID == right.WorkspaceID &&
+		left.ScopeID == right.ScopeID &&
+		left.ProjectID == right.ProjectID
 }
-func compatibleScopeValue(left, right string) bool {
+
+// compatibleLanguage matches equal languages while preserving unknown-language fallback.
+func compatibleLanguage(left, right string) bool {
 	return left == "" || right == "" || left == right
 }
 func nodeScopeKey(node *basetypes.Node, typeName string) string {

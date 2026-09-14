@@ -34,8 +34,139 @@ func TestValidateScopeIntegrityRejectsCandidateIndexMismatch(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "candidate index is inconsistent")
 	require.NoError(t, s.Close())
-	_, err = Open(databasePath)
+	fastStore, err := Open(databasePath)
+	require.NoError(t, err)
+	require.NoError(t, fastStore.Close())
+	_, err = OpenValidated(databasePath)
 	require.ErrorContains(t, err, "candidate index is inconsistent")
+}
+
+func TestScopedModeRejectsTransitionAfterUnscopedWrites(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		write func(*Store) error
+	}{
+		{name: "node", write: func(s *Store) error {
+			return s.AddNodeContext(context.Background(), &basetypes.Node{ID: "legacy", Kind: basetypes.KindFunction})
+		}},
+		{name: "edge", write: func(s *Store) error {
+			return s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "from", To: "to", Kind: basetypes.EdgeCalls})
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s, err := Open(":memory:")
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, s.Close()) })
+			require.NoError(t, test.write(s))
+			codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+			codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+			require.NoError(t, err)
+			require.ErrorContains(t, s.RegisterScopeContext(context.Background(), codeScope), "cannot enable scoped mode")
+		})
+	}
+}
+
+func TestValidateScopeIntegrityRejectsInvalidRegisteredScope(t *testing.T) {
+	s, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+	require.NoError(t, err)
+	require.NoError(t, s.RegisterScopeContext(context.Background(), codeScope))
+	_, err = s.db.Exec(`UPDATE code_scopes SET project_id='other'`)
+	require.NoError(t, err)
+	require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "scope registry contains invalid scope")
+}
+
+func TestValidateScopeIntegrityRejectsScopedTableTupleMismatch(t *testing.T) {
+	tests := map[string]string{
+		"file_mtimes":      `INSERT INTO file_mtimes(scope_id,repo_prefix,file_path,mtime_ns) VALUES (?,?,?,1)`,
+		"repo_index_state": `INSERT INTO repo_index_state(scope_id,workspace_id,repo_prefix,project_id) VALUES (?,?,?,?)`,
+		"constant_values":  `INSERT INTO constant_values(scope_id,node_id,workspace_id,repo_prefix) VALUES (?,'node',?,?)`,
+		"ref_facts":        `INSERT INTO ref_facts(scope_id,workspace_id,repo_prefix,from_id,to_id,kind) VALUES (?,?,?,'from','to','references')`,
+	}
+	for tableName, insert := range tests {
+		t.Run(tableName, func(t *testing.T) {
+			s, err := Open(":memory:")
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, s.Close()) })
+			codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+			codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+			require.NoError(t, err)
+			require.NoError(t, s.RegisterScopeContext(context.Background(), codeScope))
+			args := []any{codeScope.ScopeID, "wrong-workspace", "wrong-repo"}
+			if tableName == "file_mtimes" {
+				args = []any{codeScope.ScopeID, "wrong-repo", "main.go"}
+			}
+			if tableName == "repo_index_state" {
+				args = append(args, "wrong-project")
+			}
+			_, err = s.db.Exec(insert, args...)
+			require.NoError(t, err)
+			require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "table "+tableName+" contains invalid scope reference")
+		})
+	}
+}
+
+func TestValidateScopeIntegrityRejectsPrimaryFactTupleMismatch(t *testing.T) {
+	t.Run("nodes", func(t *testing.T) {
+		s, err := Open(":memory:")
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, s.Close()) })
+		codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+		codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+		require.NoError(t, err)
+		node := canonicalSQLiteTestNode(&basetypes.Node{
+			Kind: basetypes.KindFunction, Name: "Run", ScopeID: codeScope.ScopeID,
+			WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID,
+		})
+		require.NoError(t, s.AddNodeContext(context.Background(), node))
+		_, err = s.db.Exec(`UPDATE nodes SET workspace_id='wrong'`)
+		require.NoError(t, err)
+		require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "table nodes contains invalid scope reference")
+	})
+
+	t.Run("import bindings and candidates", func(t *testing.T) {
+		tests := map[string]string{
+			"import_bindings":                `UPDATE import_bindings SET repo_prefix='wrong'`,
+			"import_binding_unit_candidates": `UPDATE import_binding_unit_candidates SET project_id='wrong'`,
+		}
+		for tableName, update := range tests {
+			t.Run(tableName, func(t *testing.T) {
+				s, err := Open(":memory:")
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, s.Close()) })
+				codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+				codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+				require.NoError(t, err)
+				binding := completeTestImportBindings([]graph_store.ImportBinding{{
+					FilePath: "main.go", Language: basetypes.LanguageGo, ImportPath: "example/pkg",
+					LocalName: "pkg", BindingKind: basetypes.ImportBindingKindPackage,
+					CandidateUnitIDs: []string{"unit-a", "unit-b"}, ResolutionState: basetypes.ResolutionAmbiguous,
+				}})[0]
+				require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, binding.FilePath, []graph_store.ImportBinding{binding}))
+				_, err = s.db.Exec(update)
+				require.NoError(t, err)
+				require.ErrorContains(t, s.ValidateScopeIntegrityContext(context.Background()), "table "+tableName+" contains invalid scope reference")
+			})
+		}
+	})
+}
+
+// TestOpenAcceptsEntirelyUnscopedCurrentDatabase verifies the generic store mode remains stable.
+func TestOpenAcceptsEntirelyUnscopedCurrentDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "unscoped.sqlite")
+	s, err := Open(path)
+	require.NoError(t, err)
+	require.NoError(t, s.AddNodeContext(context.Background(), &basetypes.Node{ID: "legacy", Kind: basetypes.KindFunction, Name: "legacy"}))
+	require.NoError(t, s.Close())
+	s, err = Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	node, err := s.GetNodeContext(context.Background(), "legacy")
+	require.NoError(t, err)
+	require.NotNil(t, node)
 }
 
 func TestImportBindingUnitFilterUsesBothIndexes(t *testing.T) {
@@ -153,7 +284,7 @@ func TestValidateScopeIntegrityRejectsMissingNodeScope(t *testing.T) {
 	})))
 	_, err = s.db.ExecContext(ctx, `DELETE FROM code_scopes WHERE scope_id = ?`, scopeID)
 	require.NoError(t, err)
-	require.ErrorContains(t, s.ValidateScopeIntegrityContext(ctx), `scope "`+scopeID+`" is not registered`)
+	require.ErrorContains(t, s.ValidateScopeIntegrityContext(ctx), `table nodes contains invalid scope reference "`+scopeID+`"; rebuild required`)
 }
 func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	s, err := Open(":memory:")

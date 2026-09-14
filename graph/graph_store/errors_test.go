@@ -87,6 +87,14 @@ func TestValidatePersistedNode(t *testing.T) {
 	}
 }
 
+func TestValidatePersistedNodeRejectsCanonicalUnscopedNode(t *testing.T) {
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1}
+	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, IsResolved: true}.ToNodeID()
+	if err := ValidatePersistedNode(node); !errors.Is(err, ErrPersistedNodeFields) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
+	}
+}
+
 func TestValidatePersistedNodeClassifiesAccessBoundaryErrors(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: "scope-a"}
 	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, StartCol: node.StartCol, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()

@@ -124,6 +124,9 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if !persistedNodeFieldsMatch(parsed, node) {
 		return fmt.Errorf("%w: id=%q node=%+v parsed=%+v", ErrPersistedNodeFields, node.ID, *node, parsed)
 	}
+	if node.ScopeID == "" {
+		return fmt.Errorf("%w: scope ID is required", ErrPersistedNodeFields)
+	}
 	return nil
 }
 
@@ -239,37 +242,8 @@ func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*base
 	return nil
 }
 
-// ValidateScopedGraphSnapshot validates the final graph identity and endpoint
-// invariants. Unscoped legacy in-memory graphs are intentionally outside this
-// persistence contract.
-func ValidateScopedGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
-	scoped := false
-	nodeSet := make(map[string]*basetypes.Node, len(nodes))
-	for _, node := range nodes {
-		if node != nil && node.ScopeID != "" {
-			scoped = true
-		}
-	}
-	for i, node := range nodes {
-		if node == nil {
-			continue
-		}
-		if scoped {
-			if err := ValidatePersistedNode(node); err != nil {
-				return fmt.Errorf("node %d: %w", i, err)
-			}
-		}
-		nodeSet[node.ID] = node
-	}
-	if !scoped {
-		return nil
-	}
-	return ValidateScopedEdgeEndpoints(nodeSet, edges)
-}
-
 // ValidateFinalGraphSnapshot validates every persisted node and endpoint.
-// Unlike the legacy scoped validator, it never silently accepts an unscoped
-// graph with opaque IDs at a final audit boundary.
+// It never accepts an unscoped graph with opaque IDs at a final audit boundary.
 func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	nodeSet := make(map[string]*basetypes.Node, len(nodes))
 	for i, node := range nodes {

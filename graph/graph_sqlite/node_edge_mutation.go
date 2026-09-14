@@ -19,6 +19,8 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 	if node == nil || edge == nil {
 		return false, nil
 	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	node.InitNodeID()
 	if err := s.validateNodesForWrite([]*basetypes.Node{node}); err != nil {
 		return false, err
@@ -33,8 +35,6 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 		edge.To = oldTo
 		return false, err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		edge.To = oldTo
@@ -42,6 +42,10 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 	}
 	defer tx.Rollback()
 	if node.ScopeID != "" {
+		if err := s.ensureScopedModeTransitionContext(ctx, tx); err != nil {
+			edge.To = oldTo
+			return false, err
+		}
 		if err := registerScopeContextWithExecutor(ctx, tx, scope.CodeScope{
 			WorkspaceID: node.WorkspaceID,
 			RepoPrefix:  node.RepoPrefix,
@@ -88,6 +92,8 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 	}
 	if node.ScopeID != "" {
 		s.scopedMode.Store(true)
+	} else if nodeCreated {
+		s.unscopedMode.Store(true)
 	}
 	if nodeCreated || changed {
 		s.projectionRev.Add(1)

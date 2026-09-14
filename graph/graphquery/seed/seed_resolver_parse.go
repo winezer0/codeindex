@@ -171,28 +171,30 @@ func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basety
 	if query.Language != "" && node.Language != "" && query.Language != node.Language {
 		return false
 	}
-	if query.RepoPrefix != "" && node.RepoPrefix != "" && query.RepoPrefix != node.RepoPrefix {
+	if query.RepoPrefix != "" && query.RepoPrefix != node.RepoPrefix {
 		return false
 	}
-	if query.ProjectID != "" && node.ProjectID != "" && query.ProjectID != node.ProjectID {
+	if query.ProjectID != "" && query.ProjectID != node.ProjectID {
 		return false
 	}
-	if query.WorkspaceID != "" && node.WorkspaceID != "" && query.WorkspaceID != node.WorkspaceID {
+	if query.WorkspaceID != "" && query.WorkspaceID != node.WorkspaceID {
 		return false
 	}
-	if query.ScopeID != "" && node.ScopeID != "" && query.ScopeID != node.ScopeID {
+	if query.ScopeID != "" && query.ScopeID != node.ScopeID {
 		return false
 	}
 	if contextNode == nil {
 		return true
 	}
-	return compatibleSeedScope(node.Language, contextNode.Language) &&
-		compatibleSeedScope(node.RepoPrefix, contextNode.RepoPrefix) &&
-		compatibleSeedScope(node.WorkspaceID, contextNode.WorkspaceID) &&
-		compatibleSeedScope(node.ScopeID, contextNode.ScopeID) &&
-		compatibleSeedScope(node.ProjectID, contextNode.ProjectID)
+	return compatibleSeedLanguage(node.Language, contextNode.Language) &&
+		node.RepoPrefix == contextNode.RepoPrefix &&
+		node.WorkspaceID == contextNode.WorkspaceID &&
+		node.ScopeID == contextNode.ScopeID &&
+		node.ProjectID == contextNode.ProjectID
 }
-func compatibleSeedScope(left, right string) bool {
+
+// compatibleSeedLanguage matches equal languages while preserving unknown-language fallback.
+func compatibleSeedLanguage(left, right string) bool {
 	return left == "" || right == "" || left == right
 }
 func lineBefore(declaration, reference int) bool {

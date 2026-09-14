@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/graph/storetest"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -51,8 +52,13 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 	node := &basetypes.Node{
 		Kind: basetypes.KindModule, Name: "example.com/library", PkgName: "example.com/library",
 		Language: basetypes.LanguageGo, Version: "v1.2.3",
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 	}
-	node.ID = (basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, PkgName: node.PkgName, Language: node.Language, Version: node.Version, IsResolved: true}).ToNodeID()
+	node.ScopeID, err = scope.BuildScopeID(node.WorkspaceID, node.RepoPrefix, node.ProjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node.ID = (basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, PkgName: node.PkgName, Language: node.Language, Version: node.Version, ScopeID: node.ScopeID, IsResolved: true}).ToNodeID()
 	if err := s.AddNodeContext(context.Background(), node); err != nil {
 		t.Fatal(err)
 	}

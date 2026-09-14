@@ -2,47 +2,123 @@ package graph_sqlite
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
+
+	"github.com/winezer0/codeindex/scope"
 )
 
-// ValidateScopeIntegrityContext verifies that every persisted scope reference
-// has a canonical row in code_scopes before an index is reused.
+// ValidateScopeIntegrityContext verifies persisted scope identities and the
+// candidate sidecars derived from JSON. It does not semantically audit every
+// persisted node and edge.
 func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
-	rows, err := s.readQueryer(ctx).QueryContext(ctx, `
-		SELECT DISTINCT n.scope_id
-		FROM nodes n
-		LEFT JOIN code_scopes c ON c.scope_id = n.scope_id
-		WHERE n.scope_id <> '' AND c.scope_id IS NULL
-		UNION
-		SELECT DISTINCT b.scope_id
-		FROM import_bindings b
-		LEFT JOIN code_scopes c ON c.scope_id = b.scope_id
-		WHERE b.scope_id <> '' AND c.scope_id IS NULL
-		ORDER BY 1`)
-	if err != nil {
-		return backendErr("scope_integrity_query", err)
+	if err := s.validateRegisteredScopes(ctx); err != nil {
+		return err
 	}
-	defer rows.Close()
-	if rows.Next() {
-		var scopeID string
-		if err := rows.Scan(&scopeID); err != nil {
-			return backendErr("scope_integrity_scan", err)
+	var scoped bool
+	if err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT
+		EXISTS(SELECT 1 FROM code_scopes) OR
+		EXISTS(SELECT 1 FROM nodes WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM import_bindings WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM import_binding_unit_candidates WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM file_mtimes WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM repo_index_state WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM constant_values WHERE scope_id<>'') OR
+		EXISTS(SELECT 1 FROM ref_facts WHERE scope_id<>'')`).Scan(&scoped); err != nil {
+		return backendErr("scope_registry_presence", err)
+	}
+	if scoped {
+		if err := s.validatePersistedScopeReferences(ctx); err != nil {
+			return err
 		}
-		return fmt.Errorf("scope %q is not registered", scopeID)
 	}
-	if err := rows.Err(); err != nil {
-		return backendErr("scope_integrity_rows", err)
-	}
-	if err := rows.Close(); err != nil {
-		return backendErr("scope_integrity_close", err)
+	if err := s.validateImportBindingIdentityIntegrity(ctx); err != nil {
+		return err
 	}
 	if err := s.validateImportBindingCandidateIntegrity(ctx); err != nil {
 		return err
 	}
 	return s.validateEdgeCandidateIntegrity(ctx)
+}
+
+// validateRegisteredScopes verifies every registry row has a canonical scope identity.
+func (s *Store) validateRegisteredScopes(ctx context.Context) error {
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT workspace_id, repo_prefix, project_id, scope_id FROM code_scopes ORDER BY scope_id`)
+	if err != nil {
+		return backendErr("scope_registry_integrity_query", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var value scope.CodeScope
+		if err := rows.Scan(&value.WorkspaceID, &value.RepoPrefix, &value.ProjectID, &value.ScopeID); err != nil {
+			return backendErr("scope_registry_integrity_scan", err)
+		}
+		if err := scope.ValidateCodeScope(value); err != nil {
+			return fmt.Errorf("scope registry contains invalid scope %q: %v; rebuild required", value.ScopeID, err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return backendErr("scope_registry_integrity_rows", err)
+	}
+	return nil
+}
+
+// validatePersistedScopeReferences verifies scoped table tuples against the registry.
+func (s *Store) validatePersistedScopeReferences(ctx context.Context) error {
+	row := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT table_name, scope_id FROM (
+		SELECT 'nodes' AS table_name, n.scope_id FROM nodes n LEFT JOIN code_scopes c ON c.scope_id=n.scope_id
+		WHERE c.scope_id IS NULL OR n.workspace_id<>c.workspace_id OR n.repo_prefix<>c.repo_prefix OR n.project_id<>c.project_id
+		UNION ALL
+		SELECT 'import_bindings', b.scope_id FROM import_bindings b LEFT JOIN code_scopes c ON c.scope_id=b.scope_id
+		WHERE c.scope_id IS NULL OR b.workspace_id<>c.workspace_id OR b.repo_prefix<>c.repo_prefix OR b.project_id<>c.project_id
+		UNION ALL
+		SELECT 'import_binding_unit_candidates', b.scope_id FROM import_binding_unit_candidates b LEFT JOIN code_scopes c ON c.scope_id=b.scope_id
+		WHERE c.scope_id IS NULL OR b.project_id<>c.project_id
+		UNION ALL
+		SELECT 'file_mtimes', f.scope_id FROM file_mtimes f LEFT JOIN code_scopes c ON c.scope_id=f.scope_id
+		WHERE c.scope_id IS NULL OR f.repo_prefix<>c.repo_prefix
+		UNION ALL
+		SELECT 'repo_index_state', r.scope_id FROM repo_index_state r LEFT JOIN code_scopes c ON c.scope_id=r.scope_id
+		WHERE c.scope_id IS NULL OR r.workspace_id<>c.workspace_id OR r.repo_prefix<>c.repo_prefix OR r.project_id<>c.project_id
+		UNION ALL
+		SELECT 'constant_values', v.scope_id FROM constant_values v LEFT JOIN code_scopes c ON c.scope_id=v.scope_id
+		WHERE c.scope_id IS NULL OR v.workspace_id<>c.workspace_id OR v.repo_prefix<>c.repo_prefix
+		UNION ALL
+		SELECT 'ref_facts', f.scope_id FROM ref_facts f LEFT JOIN code_scopes c ON c.scope_id=f.scope_id
+		WHERE c.scope_id IS NULL OR f.workspace_id<>c.workspace_id OR f.repo_prefix<>c.repo_prefix
+	) ORDER BY table_name, scope_id LIMIT 1`)
+	var tableName, scopeID string
+	if err := row.Scan(&tableName, &scopeID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return backendErr("scope_reference_integrity", err)
+	}
+	return fmt.Errorf("table %s contains invalid scope reference %q; rebuild required", tableName, scopeID)
+}
+
+// validateImportBindingIdentityIntegrity rejects incomplete authoritative binding identities.
+func (s *Store) validateImportBindingIdentityIntegrity(ctx context.Context) error {
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT import_site_id, resolution_source FROM import_bindings`)
+	if err != nil {
+		return backendErr("import_binding_identity_integrity_query", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var importSiteID, resolutionSource string
+		if err := rows.Scan(&importSiteID, &resolutionSource); err != nil {
+			return backendErr("import_binding_identity_integrity_scan", err)
+		}
+		if strings.TrimSpace(importSiteID) == "" || strings.TrimSpace(resolutionSource) == "" {
+			return fmt.Errorf("import binding identity is incomplete; rebuild required")
+		}
+	}
+	return backendErr("import_binding_identity_integrity_rows", rows.Err())
 }
 
 func (s *Store) validateEdgeCandidateIntegrity(ctx context.Context) error {

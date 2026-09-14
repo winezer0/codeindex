@@ -250,6 +250,19 @@ func TestMethodDispatchProjectorScopesSameNamedTypes(t *testing.T) {
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRunA", edges[0].To)
 }
+
+func TestCompatibleMethodScopeDoesNotTreatEmptyScopeAsWildcard(t *testing.T) {
+	scoped := &basetypes.Node{
+		Language: "go", WorkspaceID: "workspace", RepoPrefix: "repo",
+		ProjectID: ".", ScopeID: "scope-a",
+	}
+	unscoped := &basetypes.Node{Language: "go"}
+	require.False(t, compatibleMethodScope(scoped, unscoped))
+	unscoped.Language = ""
+	matching := *scoped
+	matching.Language = ""
+	require.True(t, compatibleMethodScope(scoped, &matching))
+}
 func addScopedDispatchFixture(graph *graph_memory.Graph, pkg, iface, impl, ifaceRun, implRun string) {
 	addQueryNode(graph, &basetypes.Node{ID: iface, Kind: basetypes.KindInterface, Name: "Runner", PkgName: pkg, Language: "go"})
 	addQueryNode(graph, &basetypes.Node{ID: impl, Kind: basetypes.KindType, Name: "ShellRunner", PkgName: pkg, Language: "go"})

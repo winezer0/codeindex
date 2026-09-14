@@ -888,3 +888,40 @@ Phase 2 根据 binding 统一生成 `EdgeImports` 和 `EdgeReExports`。Parser �
 | 5 | Go Audit 检测相同完整 scope/path 对应多个 File Node ID 的一致性错误 | 已完成 |
 
 门禁状态：Parser、Semantic 在完整 workspace 门禁中通过；Codeindex 全量 2995 项、mgsast 全量 3749 项测试通过；四模块 `go vet ./...`、静态检查和差异检查通过。
+
+## 18. 旧数据库与作用域兼容清理
+
+| 编号 | 修复 | 状态 |
+|---|---|---|
+| 1 | SQLite Schema 最终升至 11：版本 10 建立 ImportBinding 精确契约，版本 11 固化 scoped 模式与事务写入边界；旧版本统一返回 `rebuild required` | 已完成 |
+| 2 | `import_bindings` Schema 契约覆盖全部权威列，缺少 `import_site_id` 等字段时启动即失败 | 已完成 |
+| 3 | `import_site_id`、`resolution_source` 移除空字符串默认值，完整性检查拒绝存量空值 | 已完成 |
+| 4 | SQLite 当前 Schema 保留纯无作用域通用 Store 模式；一旦存在 Scope 注册或非空 Scope 引用，拒绝混入无作用域数据 | 已完成 |
+| 5 | 删除未使用且会放行无作用域旧图的 `ValidateScopedGraphSnapshot` | 已完成 |
+| 6 | Seed 与 method-dispatch 的 workspace/repo/project/scope 匹配改为严格相等；未知 Language 仍保留独立兼容语义 | 已完成 |
+| 7 | `ImportSiteID` 在 parser 创建后保持稳定，authority enrichment 只更新 `ResolutionSource`，禁止按当前来源重算身份 | 已确认，无需改码 |
+| 8 | 将 `import_binding_unit_candidates` 表、全部列和复合主键纳入启动 Schema 契约 | 已完成 |
+| 9 | ImportBinding 身份完整性检查与写入校验统一使用去空白语义，拒绝纯空白值 | 已完成 |
+| 10 | 启动时验证每条 `code_scopes` 身份，并核对 Node、ImportBinding 与候选旁表的完整 Scope 元组 | 已完成 |
+| 11 | 将 file mtimes、repo index state、constant values 和 ref facts 纳入 Scope 引用完整性检查 | 已完成 |
+| 12 | 增加候选旁表缺列、错误复合主键及 ASCII/Unicode 空白身份回归 | 已完成 |
+| 13 | 禁止已有无作用域持久化事实的 SQLite Store 隐式切换为 scoped 模式；Memory 工作图仍允许暂存混合事实，最终发布边界保持严格 | 已完成 |
+| 14 | SQLite 节点批量写入、ImportBinding 替换和 RepoIndexState 写入将 Scope 注册纳入同一事务，提交后再发布内存模式 | 已完成 |
+| 15 | 普通 `Open` 仅执行固定成本的 Schema、版本和模式探测；Scope 身份及候选旁表完整性检查改由 `OpenValidated` / `OpenReadOnlyValidated` 或 `ValidateScopeIntegrityContext` 显式触发 | 已完成 |
+| 16 | 增加普通打开与全量验证打开的 5000 节点对比基准及损坏数据库显式验证回归 | 已完成 |
+| 17 | 原子重定向与 Shadow Load 的节点、ImportBinding、Metadata 写入全部接入 scoped 模式检查 | 已完成 |
+| 18 | Shadow 事务跟踪待提交模式，只有成功提交后才发布 `scopedMode` / `unscopedMode`，失败或中止统一清理 | 已完成 |
+| 19 | Shadow 边写入补齐持久化边及 scoped endpoint 校验，禁止绕过普通批量写入契约 | 已完成 |
+| 20 | Shadow 成功提交后只推进一次 projection revision；失败或中止不推进，并增加回归测试 | 已完成 |
+| 21 | 收窄显式验证 API 的文档表述：它校验 Scope 身份与 JSON 候选旁表，不宣称覆盖全部节点/边语义 | 已完成 |
+| 22 | 增加单节点事务写入基准；100 次观测约为无作用域 24.06 μs/op、scoped 90.82 μs/op，当前无需引入双写入路径优化 | 已完成 |
+| 23 | Shadow Sidecar 写入要求 Scope 已在同一事务中注册，校验 workspace/repo 元组并纳入 scoped 模式跟踪，拒绝无作用域或混合模式旁表 | 已完成 |
+| 24 | Shadow 成功、暂存失败、提交失败和主动中止统一清理事务、语句及 pending mode 状态 | 已完成 |
+| 25 | Shadow Sidecar 与普通旁表写入统一规范化文件路径，非法路径触发整笔 Shadow 回滚 | 已完成 |
+| 26 | 补齐本轮新增生产函数的英文职责注释，并将超限 Scope/Shadow 测试按职责拆分 | 已完成 |
+| 27 | 将超限 `store.go` 机械拆分为打开生命周期、Schema 契约、编解码、写入、边更新、清理、统计和 Shadow 生命周期文件，不改变包 API 与依赖方向 | 已完成 |
+| 28 | 删除 SQLite Meta JSON 中无生产者/消费者的旧指标、覆盖率、响应结构和时间戳类型适配；提升列清单仅保留 signature、visibility、doc | 已完成 |
+
+边界说明：无作用域图是 Memory/SQLite Store 的当前通用模式，不是旧 Schema 兼容入口，因此当前版本数据库可以稳定重开。空 SQLite Store 可以选择 scoped 模式；一旦持久化无作用域事实，则禁止再切换，避免产生当前进程可用但无法重开的数据库。Memory Graph 是非持久化工作图，可暂存混合事实，但最终发布校验仍执行严格 scoped 契约。生产 scoped 数据库必须保持完整身份一致且不得混入无作用域记录。普通打开信任当前 Schema 的事务写入契约，只做低成本模式探测；运维诊断、异常来源数据库和完整性门禁显式校验 Scope 身份与候选旁表。该入口不是全部节点/边业务语义的通用审计器。
+
+最终验收：workspace 快速与完整测试（均禁用测试缓存）通过，编译回归、静态边检查、WebUI 生产构建、Codeindex `go vet ./...` 和 `git diff --check` 通过。

@@ -1,0 +1,258 @@
+// Package graph_sqlite implements a persistent version of the graph.Store interface backed by SQLite.
+// It uses the pure-Go modernc.org/sqlite driver with zero CGO dependency, and shares
+// the same conformance test suite as the in-memory store (see internal/graph/storetest).
+//
+// Hot-path queries are precompiled into prepared statements at Open and released together at Close.
+// All write operations are serialized through a single Go-level mutex: SQLite internally serializes writes,
+// and the extra lock avoids massive SQLITE_BUSY contention during concurrent multi-writer consistency tests;
+// read operations under WAL mode can still execute concurrently without being blocked by the write lock.
+//
+// Node Meta dictionaries are uniformly serialized to JSON for storage (see meta_json.go);
+// empty/nil metadata is stored as NULL, so the empty-metadata case incurs no extra row storage overhead.
+//
+// EdgeIdentityRevisions is maintained by an in-memory atomic counter: it aligns with the in-memory store's
+// monotonic change marker and is used to detect changes in graph provenance information;
+// the counter does not need to survive process restarts (the in-memory version resets on each New),
+// so it is defined as valid only for the lifetime of the process.
+package graph_sqlite
+
+import (
+	"database/sql"
+	"fmt"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/callable"
+	_ "modernc.org/sqlite"
+)
+
+// Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
+
+func (s *Store) prepare() error {
+	var err error
+	prep := func(out **sql.Stmt, q string) {
+		if err != nil {
+			return
+		}
+		var st *sql.Stmt
+		st, err = s.db.Prepare(q)
+		if err != nil {
+			err = fmt.Errorf("prepare %q: %w", q, err)
+			return
+		}
+		*out = st
+	}
+	const nodeCols = lookupNodeCols
+	prep(&s.stmtInsertNode,
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	prep(&s.stmtGetNode,
+		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
+	prep(&s.stmtGetNodeByQual,
+		`SELECT `+nodeCols+` FROM nodes WHERE qual_name = ? LIMIT 1`)
+	prep(&s.stmtFindByName,
+		`SELECT `+nodeCols+` FROM nodes WHERE name = ?`)
+	prep(&s.stmtFileNodes,
+		`SELECT `+nodeCols+` FROM nodes WHERE file_path = ?`)
+	prep(&s.stmtAllNodes,
+		`SELECT `+nodeCols+` FROM nodes`)
+	prep(&s.stmtRepoStatsNodes,
+		`SELECT repo_prefix, kind, language, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix, kind, language`)
+	prep(&s.stmtRepoStatsEdges,
+		`SELECT n.repo_prefix, COUNT(*)
+		 FROM edges e
+		 JOIN nodes n ON n.id = e.from_id
+		 WHERE n.repo_prefix <> ''
+		 GROUP BY n.repo_prefix`)
+	prep(&s.stmtRepoNodeCount,
+		`SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`)
+	prep(&s.stmtRepoEdgeCount,
+		`SELECT COUNT(*)
+		 FROM edges e
+		 JOIN nodes n ON n.id = e.from_id
+		 WHERE n.repo_prefix = ?`)
+	prep(&s.stmtAllRepoCountsNodes,
+		`SELECT repo_prefix, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix`)
+	prep(&s.stmtAllRepoCountsEdges,
+		`SELECT n.repo_prefix, COUNT(*)
+		 FROM edges e
+		 JOIN nodes n ON n.id = e.from_id
+		 WHERE n.repo_prefix <> ''
+		 GROUP BY n.repo_prefix`)
+	const edgeCols = lookupEdgeCols
+	const edgeInsertCols = lookupEdgeCols + `, relation_identity`
+	edgeInsertSQL := fmt.Sprintf(
+		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+			 ON CONFLICT(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) DO UPDATE SET
+			 target_module_class = excluded.target_module_class,
+			 resolution_state = excluded.resolution_state,
+			 target_relation = excluded.target_relation,
+			 resolution_evidence = excluded.resolution_evidence,
+			 boundary_kind = excluded.boundary_kind,
+			 origin = excluded.origin,
+			 cross_repo = excluded.cross_repo,
+			 vias = excluded.vias,
+			 meta = excluded.meta
+		 RETURNING vias`,
+		edgeInsertCols,
+	)
+	prep(&s.stmtInsertEdge, edgeInsertSQL)
+	prep(&s.stmtOutEdges,
+		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
+	prep(&s.stmtInEdges,
+		`SELECT `+edgeCols+` FROM edges WHERE to_id = ?`)
+	prep(&s.stmtAllEdges,
+		`SELECT `+edgeCols+` FROM edges`)
+	prep(&s.stmtEdgeCount,
+		`SELECT COUNT(*) FROM edges`)
+	prep(&s.stmtRemoveEdge,
+		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ?`)
+	prep(&s.stmtSelectEdgeOrigin,
+		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+	prep(&s.stmtUpdateEdgeOrigin,
+		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+	prep(&s.stmtUpdateEdgeAttrs,
+		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+	prep(&s.stmtDeleteEdgeByKey,
+		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+	prep(&s.stmtSelectFileNodeIDs,
+		`SELECT id FROM nodes WHERE file_path = ?`)
+	prep(&s.stmtSelectRepoNodeIDs,
+		`SELECT id FROM nodes WHERE repo_prefix = ?`)
+	prep(&s.stmtDeleteNodeByFile,
+		`DELETE FROM nodes WHERE file_path = ?`)
+	prep(&s.stmtDeleteNodeByRepo,
+		`DELETE FROM nodes WHERE repo_prefix = ?`)
+	return err
+}
+
+// encodeMeta / decodeMeta live in meta_json.go (JSON codec + the
+// metaWire typed DTO).
+// -- row scanners ---------------------------------------------------------
+// scanNode scans a single query row and deserializes it into a basetypes.Node,
+// decoding the JSON meta blob and restoring promoted columns.
+func scanNode(scanner interface {
+	Scan(...any) error
+}) (*basetypes.Node, error) {
+	var (
+		n             basetypes.Node
+		metaBlob      []byte
+		sig, vis, doc sql.NullString
+		argCount      sql.NullString
+		boundaryBlob  []byte
+		boundaryState sql.NullString
+	)
+	err := scanner.Scan(
+		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
+		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
+		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.BoundaryKind,
+		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
+		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if argCount.Valid && argCount.String != "" {
+		value, parseErr := basetypes.ParseArityRange(argCount.String)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		n.ArgCount = &value
+	}
+	if len(metaBlob) > 0 {
+		m, derr := decodeMeta(metaBlob)
+		if derr != nil {
+			return nil, derr
+		}
+		n.Meta = m
+	}
+	if len(boundaryBlob) > 0 {
+		boundaries, derr := decodeAccessBoundaries(boundaryBlob)
+		if derr != nil {
+			return nil, derr
+		}
+		n.AccessBoundaries = boundaries
+	} else {
+		n.AccessBoundaries = []basetypes.AccessBoundaryFact{}
+	}
+	if boundaryState.Valid {
+		n.AccessBoundaryState = basetypes.AccessBoundaryState(boundaryState.String)
+	} else {
+		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+	}
+	if n.AccessBoundaryState == "" {
+		n.AccessBoundaryState = basetypes.AccessBoundaryStateUnknown
+	}
+	if n.AccessBoundaryState == basetypes.AccessBoundaryStateUnknown || n.AccessBoundaryState == basetypes.AccessBoundaryStateParsed {
+		return nil, fmt.Errorf("sqlite node access boundaries: state %q is not persistable", n.AccessBoundaryState)
+	}
+	if err := callable.NormalizeAccessBoundaries(&n); err != nil {
+		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
+	}
+	if err := callable.ValidateIndexedAccessBoundaries(&n); err != nil {
+		return nil, fmt.Errorf("sqlite node access boundaries: %w", err)
+	}
+	// Restore the promoted columns into Meta. They are authoritative for
+	// rows written after the promotion; a NULL column
+	// is left alone so the blob-carried value survives.
+	restorePromotedMeta(&n, sig, vis, doc)
+	// Version is part of canonical module identity. Older SQLite schemas do not
+	// have a dedicated column, so restore it from metadata and then from the ID.
+	if n.Version == "" && n.Meta != nil {
+		if version, ok := n.Meta[basetypes.MetaVersion].(string); ok {
+			n.Version = version
+		}
+	}
+	if n.Version == "" {
+		n.Version = basetypes.ToNodeFromID(n.ID).Version
+	}
+	if n.SystemLayer == basetypes.SystemLayerNone {
+		n.SystemLayer = basetypes.ToNodeFromID(n.ID).SystemLayer
+	}
+	return &n, nil
+}
+
+// scanEdge scans a single row and deserializes it into a basetypes.Edge,
+// decoding the edge JSON meta blob and converting the cross_repo integer flag to a bool.
+func scanEdge(scanner interface {
+	Scan(...any) error
+}) (*basetypes.Edge, error) {
+	var (
+		e         basetypes.Edge
+		metaBlob  []byte
+		crossRepo int64
+		viasBlob  string
+		argCount  sql.NullString
+	)
+	err := scanner.Scan(
+		&e.From, &e.To, &e.Kind,
+		&e.TargetModuleClass, &e.ResolutionState, &e.TargetRelation, &e.ResolutionEvidence, &e.BoundaryKind,
+		&e.SourceFile, &e.Line, &e.SourceCol,
+		&e.Origin,
+		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,
+	)
+	if err != nil {
+		return nil, err
+	}
+	e.CrossRepo = crossRepo != 0
+	e.Vias, err = decodeVias(viasBlob)
+	if err != nil {
+		return nil, err
+	}
+	if argCount.Valid && argCount.String != "" {
+		value, parseErr := basetypes.ParseArityRange(argCount.String)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		e.ArgCount = &value
+	}
+	if len(metaBlob) > 0 {
+		m, derr := decodeMeta(metaBlob)
+		if derr != nil {
+			return nil, derr
+		}
+		e.Meta = m
+	}
+	return &e, nil
+}
+
+// -- writes ---------------------------------------------------------------
+// insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted

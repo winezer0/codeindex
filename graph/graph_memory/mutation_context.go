@@ -52,6 +52,7 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	g.addBatch(nodes, edges)
 	return mutationContext(ctx)
 }
+
 func (g *Graph) validateEdgesForWrite(edges []*basetypes.Edge) error {
 	if g.scopedMode() {
 		return graph_store.ValidateScopedPersistedEdges(edges)

@@ -52,29 +52,15 @@ type metaWire struct {
 	Visibility *string `json:"visibility,omitempty"`
 	Doc        *string `json:"doc,omitempty"`
 	// Analyzer / contract scalar keys (node).
-	Complexity  *int     `json:"complexity,omitempty"`
-	LoopDepth   *int     `json:"loop_depth,omitempty"`
-	ParseErrors *int     `json:"parse_errors,omitempty"`
-	Position    *int     `json:"position,omitempty"`
-	Line        *int     `json:"line,omitempty"`
-	CoveragePct *float64 `json:"coverage_pct,omitempty"`
-	// Contract structural keys (node).
-	ResponseEnvelope []map[string]any `json:"response_envelope,omitempty"`
-	PathParamNames   []string         `json:"path_param_names,omitempty"`
-	QueryParams      []string         `json:"query_params,omitempty"`
-	StatusCodes      []string         `json:"status_codes,omitempty"`
+	Complexity *int `json:"complexity,omitempty"`
+	LoopDepth  *int `json:"loop_depth,omitempty"`
+	Position   *int `json:"position,omitempty"`
+	Line       *int `json:"line,omitempty"`
 	// Edge scalar keys.
-	CandidateCount *int     `json:"candidate_count,omitempty"`
-	Similarity     *float64 `json:"similarity,omitempty"`
-	Score          *float64 `json:"score,omitempty"`
-	Count          *int     `json:"count,omitempty"`
-	CloneTokens    *int     `json:"clone_tokens,omitempty"`
+	CandidateCount *int `json:"candidate_count,omitempty"`
 	// Nested enrichment maps. Decoded as plain maps then
 	// normalised via the key-type table so their integer children come
 	// back as int / int64 rather than float64.
-	Churn        map[string]any `json:"churn,omitempty"`
-	Coverage     map[string]any `json:"coverage,omitempty"`
-	LastAuthored map[string]any `json:"last_authored,omitempty"`
 	ContractMeta map[string]any `json:"contract_meta,omitempty"`
 	// Extra captures every key not named above (the open / plugin /
 	// per-language tail, overwhelmingly strings and bools).
@@ -85,39 +71,16 @@ type metaWire struct {
 // everything else is captured into Extra.
 var metaWireKnownKeys = []string{
 	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc,
-	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaParseErrors, basetypes.MetaPosition, basetypes.MetaLine,
-	basetypes.MetaCoveragePct,
-	basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
-	basetypes.MetaCandidateCount, basetypes.MetaSimilarity, basetypes.MetaScore, basetypes.MetaCount, basetypes.MetaCloneTokens,
-	basetypes.MetaChurn, basetypes.MetaCoverage, basetypes.MetaLastAuthored, basetypes.MetaContractMeta,
-}
-
-// metaFloatKeys are keys whose numeric value must stay float64 even when it
-// happens to be integral (e.g. confidence 1.0 marshals as "1"); without
-// this they would normalise to int and break a .(float64) reader.
-var metaFloatKeys = map[string]bool{
-	basetypes.MetaCoveragePct: true, basetypes.MetaScore: true,
-	basetypes.MetaSimilarity: true, basetypes.MetaChurnRate: true, basetypes.MetaRate: true,
-}
-
-// metaInt64Keys are keys whose numeric value must be int64 (unix
-// timestamps), matching readers that assert .(int64).
-var metaInt64Keys = map[string]bool{
-	basetypes.MetaTimestamp: true, basetypes.MetaTS: true,
+	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaPosition, basetypes.MetaLine,
+	basetypes.MetaCandidateCount, basetypes.MetaContractMeta,
 }
 
 // metaStringSliceKeys are keys whose array value must be []string (JSON
 // arrays decode to []any); readers assert .([]string).
 var metaStringSliceKeys = map[string]bool{
-	basetypes.MetaPathParamNames: true, basetypes.MetaQueryParams: true, basetypes.MetaStatusCodes: true,
-	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true,
+	basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaArgTypes: true,
 	basetypes.MetaCandidateIDs:                  true,
 	basetypes.MetaCallablePolicyRejectedReasons: true, basetypes.MetaCallablePolicyIndeterminateReasons: true,
-}
-
-// metaMapSliceKeys are keys whose array value must be []map[string]any.
-var metaMapSliceKeys = map[string]bool{
-	basetypes.MetaResponseEnvelope: true,
 }
 
 // UnmarshalJSON decodes the typed fields and captures every other key into
@@ -153,30 +116,9 @@ func (w *metaWire) toMap() map[string]any {
 	putString(m, basetypes.MetaDoc, w.Doc)
 	putInt(m, basetypes.MetaComplexity, w.Complexity)
 	putInt(m, basetypes.MetaLoopDepth, w.LoopDepth)
-	putInt(m, basetypes.MetaParseErrors, w.ParseErrors)
 	putInt(m, basetypes.MetaPosition, w.Position)
 	putInt(m, basetypes.MetaLine, w.Line)
-	putFloat(m, basetypes.MetaCoveragePct, w.CoveragePct)
-	if w.ResponseEnvelope != nil {
-		m[basetypes.MetaResponseEnvelope] = w.ResponseEnvelope
-	}
-	if w.PathParamNames != nil {
-		m[basetypes.MetaPathParamNames] = w.PathParamNames
-	}
-	if w.QueryParams != nil {
-		m[basetypes.MetaQueryParams] = w.QueryParams
-	}
-	if w.StatusCodes != nil {
-		m[basetypes.MetaStatusCodes] = w.StatusCodes
-	}
 	putInt(m, basetypes.MetaCandidateCount, w.CandidateCount)
-	putFloat(m, basetypes.MetaSimilarity, w.Similarity)
-	putFloat(m, basetypes.MetaScore, w.Score)
-	putInt(m, basetypes.MetaCount, w.Count)
-	putInt(m, basetypes.MetaCloneTokens, w.CloneTokens)
-	putNestedMap(m, basetypes.MetaChurn, w.Churn)
-	putNestedMap(m, basetypes.MetaCoverage, w.Coverage)
-	putNestedMap(m, basetypes.MetaLastAuthored, w.LastAuthored)
 	putNestedMap(m, basetypes.MetaContractMeta, w.ContractMeta)
 	for k, v := range w.Extra {
 		m[k] = v
@@ -192,11 +134,6 @@ func putString(m map[string]any, k string, v *string) {
 	}
 }
 func putInt(m map[string]any, k string, v *int) {
-	if v != nil {
-		m[k] = *v
-	}
-}
-func putFloat(m map[string]any, k string, v *float64) {
 	if v != nil {
 		m[k] = *v
 	}
@@ -245,17 +182,6 @@ func numberToFloat(n json.Number) float64 {
 // normalizeNumber picks the Go numeric type for key. num is the float view;
 // jn (may be nil) is the original json.Number for exact integer recovery.
 func normalizeNumber(key string, num float64, jn *json.Number) any {
-	if metaFloatKeys[key] {
-		return num
-	}
-	if metaInt64Keys[key] {
-		if jn != nil {
-			if i, err := jn.Int64(); err == nil {
-				return i
-			}
-		}
-		return int64(num)
-	}
 	if num == float64(int64(num)) {
 		if jn != nil {
 			if i, err := jn.Int64(); err == nil {
@@ -272,19 +198,6 @@ func normalizeSlice(key string, s []any) any {
 		for _, e := range s {
 			if str, ok := e.(string); ok {
 				out = append(out, str)
-			}
-		}
-		return out
-	}
-	if metaMapSliceKeys[key] {
-		out := make([]map[string]any, 0, len(s))
-		for _, e := range s {
-			if mm, ok := e.(map[string]any); ok {
-				norm := make(map[string]any, len(mm))
-				for nk, nv := range mm {
-					norm[nk] = normalizeMetaValue(nk, nv)
-				}
-				out = append(out, norm)
 			}
 		}
 		return out
@@ -342,19 +255,10 @@ func isJSONObject(b []byte) bool {
 // (extractPromotedMeta) and restored into Meta on read (restorePromotedMeta),
 // so the in-memory map is unchanged while the keys become queryable and the
 // common blob shrinks.
-var promotedMetaColumns = []struct {
-	name string // DDL column name, also serves as the meta map key
-	ddl  string
-}{
-	{"type_name", "type_name TEXT"},
-	{"module_class", "module_class INTEGER NOT NULL DEFAULT 0"},
-	{"resolution_state", "resolution_state INTEGER NOT NULL DEFAULT 0"},
-	{"declaration_origin", "declaration_origin INTEGER NOT NULL DEFAULT 0"},
-	{"boundary_kind", "boundary_kind INTEGER NOT NULL DEFAULT 0"},
-	{basetypes.MetaSignature, "signature TEXT"},
-	{basetypes.MetaVisibility, "visibility TEXT"},
-	{basetypes.MetaDoc, "doc TEXT"},
-	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
+var promotedMetaColumns = []string{
+	basetypes.MetaSignature,
+	basetypes.MetaVisibility,
+	basetypes.MetaDoc,
 }
 
 // extractPromotedMeta splits the promoted keys out of m into typed column
@@ -367,8 +271,8 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, rest m
 		return
 	}
 	has := false
-	for _, c := range promotedMetaColumns {
-		if _, ok := m[c.name]; ok {
+	for _, key := range promotedMetaColumns {
+		if _, ok := m[key]; ok {
 			has = true
 			break
 		}

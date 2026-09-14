@@ -28,18 +28,19 @@ func (s *Store) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if err := s.validateNodesForWrite([]*basetypes.Node{n}); err != nil {
 		return err
 	}
-	if err := s.registerNodeScopeContext(ctx, n); err != nil {
-		return err
-	}
-	return s.projectionMutation("add_node", s.addNodeContext(ctx, n))
+	return s.projectionMutation("add_node", s.addBatchContext(ctx, []*basetypes.Node{n}, nil))
 }
 func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if err := s.validateNodesForWrite(nodes); err != nil {
 		return err
 	}
@@ -50,27 +51,7 @@ func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 		return err
 	}
 	edges = graphrelations.DeduplicatePersistedEdges(edges)
-	for _, node := range nodes {
-		if err := s.registerNodeScopeContext(ctx, node); err != nil {
-			return err
-		}
-	}
 	return s.projectionMutation("add_batch", s.addBatchContext(ctx, nodes, edges))
-}
-func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.Node) error {
-	if node == nil {
-		return nil
-	}
-	if node.ScopeID == "" {
-		if s.scopedMode.Load() {
-			return fmt.Errorf("node scope ID is required once scoped graph writes begin")
-		}
-		return nil
-	}
-	return s.RegisterScopeContext(ctx, scope.CodeScope{
-		WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
-		ProjectID: node.ProjectID, ScopeID: node.ScopeID,
-	})
 }
 func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
 	for i, node := range nodes {
@@ -119,6 +100,11 @@ func (s *Store) validateEdgeEndpointsContext(ctx context.Context, batchNodes []*
 	if !active {
 		return nil
 	}
+	return s.validateEdgeEndpointsForModeContext(ctx, batchNodes, edges)
+}
+
+// validateEdgeEndpointsForModeContext validates scoped endpoints against staged and persisted nodes.
+func (s *Store) validateEdgeEndpointsForModeContext(ctx context.Context, batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	nodes := make(map[string]*basetypes.Node, len(batchNodes))
 	ids := make([]string, 0, len(edges)*2)
 	seen := make(map[string]struct{}, len(edges)*2)
@@ -154,6 +140,8 @@ func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if err := s.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
@@ -165,7 +153,11 @@ func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 		return nil
 	}
 	e = edges[0]
-	return s.projectionMutation("add_edge", s.addEdgeContext(ctx, e))
+	err := s.projectionMutation("add_edge", s.addEdgeContext(ctx, e))
+	if err == nil && !s.scopedMode.Load() {
+		s.unscopedMode.Store(true)
+	}
+	return err
 }
 func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge, origin string) (bool, error) {
 	if err := mutationContext(ctx); err != nil {

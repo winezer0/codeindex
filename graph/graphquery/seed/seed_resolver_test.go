@@ -12,6 +12,16 @@ import (
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
+func TestSeedScopeMatchesDoesNotTreatEmptyScopeAsWildcard(t *testing.T) {
+	scoped := &basetypes.Node{
+		Language: "go", WorkspaceID: "workspace", RepoPrefix: "repo",
+		ProjectID: ".", ScopeID: "scope-a",
+	}
+	unscoped := &basetypes.Node{Language: "go"}
+	require.False(t, seedScopeMatches(unscoped, SeedQuery{ScopeID: scoped.ScopeID}, nil))
+	require.False(t, seedScopeMatches(unscoped, SeedQuery{}, scoped))
+}
+
 func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
 	graph := graph_memory.New()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
