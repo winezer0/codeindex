@@ -39,12 +39,22 @@ func Read(c *gin.Context) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Candidates) != 1 || len(result.Candidates[0].Paths) != 1 {
+	if len(result.Candidates) != 2 {
 		t.Fatalf("candidates = %+v dataflow = %v", result.Candidates, dataflowSummary(t, graph))
 	}
-	path := result.Candidates[0].Paths[0]
-	if len(path.IDs) != 2 || len(path.Edges) != 1 {
-		t.Fatalf("path = %+v", path)
+	wantLengths := map[string]int{"Query": 3, "filePath": 2}
+	for _, candidate := range result.Candidates {
+		if len(candidate.Paths) != 1 {
+			t.Fatalf("candidate paths = %+v", candidate)
+		}
+		want, ok := wantLengths[candidate.Source.Name]
+		if !ok || len(candidate.Paths[0].IDs) != want {
+			t.Fatalf("source=%q path=%+v", candidate.Source.Name, candidate.Paths[0])
+		}
+		delete(wantLengths, candidate.Source.Name)
+	}
+	if len(wantLengths) != 0 {
+		t.Fatalf("missing source anchors: %v", wantLengths)
 	}
 }
 

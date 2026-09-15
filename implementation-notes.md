@@ -3004,3 +3004,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Go Analysis runs after fast resolution, and the same complete Resolver is rerun after enrichment. Measured go-sec-code cost was about 1.5 seconds for compiler loading and 54 milliseconds for the second Resolver, so no per-edge dependency queue was introduced.
 - Compiler-confirmed callsites clear stale candidate metadata from derived argument edges. Final quality statistics classify state by the persisted endpoint; candidates on an AST-selected `NODE::` target remain diagnostic and are not counted as unresolved candidates.
 - The strict go-sec-code run, including test files and Go Analysis, converges from the available 97-edge baseline to zero `UNRS::` endpoints.
+
+## 2026-09-16 Fast Resolver positional type convergence
+
+- Fast Resolver consumes existing receiver type, import path, return position, callsite, and catalog evidence; no new resolution state, confidence score, or persistent work queue was introduced.
+- Exact third-party globals are materialized only for qualified reads carrying explicit import evidence.
+- Exact builtin/interface method confirmation clears stale candidate metadata through the shared candidate-normalization API.
+- In default mode without Go Analysis, LSP, SCIP, or full value flow, go-sec-code converges from 14 stable UNRS endpoints to zero across two deterministic rebuilds.
+- Exact go-sec-code truth tests now assert the former 14 unresolved locations against target kind, package, receiver type, symbol, state, and candidate cleanup. A mode-matrix test also requires full value flow and Go Analysis to preserve every resolved Fast Resolver semantic target.

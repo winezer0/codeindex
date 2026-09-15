@@ -72,6 +72,9 @@ func (r *Resolver) resolveImportedUnitCandidate(ctx *ResolverContext, edge *base
 	}
 	candidates := filterCandidatesByEdgeTargetKind(edge, filterCallCandidates(ctx, edge,
 		ctx.nodesByUnitAndName[imported.targetUnitID+"\x00"+imported.name], languageHint(edge, r.callerNode(ctx, edge))))
+	if candidate := uniqueImportedValueDeclaration(edge, imported, candidates); candidate != nil {
+		return true, resolveAliasCandidate(ctx, edge, candidate)
+	}
 	if len(candidates) == 1 {
 		return true, resolveAliasCandidate(ctx, edge, candidates[0])
 	}
@@ -80,6 +83,27 @@ func (r *Resolver) resolveImportedUnitCandidate(ctx *ResolverContext, edge *base
 			basetypes.ResolverReasonByNameCodeUnitAmbiguous, imported.targetUnitID, imported.name)
 	}
 	return false, false
+}
+
+// uniqueImportedValueDeclaration selects the package declaration behind an imported value read.
+func uniqueImportedValueDeclaration(edge *basetypes.Edge, imported importedSymbol, candidates []*basetypes.Node) *basetypes.Node {
+	if edge == nil || edge.Kind != basetypes.EdgeReads {
+		return nil
+	}
+	var selected *basetypes.Node
+	for _, candidate := range candidates {
+		if candidate == nil || (candidate.Kind != basetypes.KindVariable && candidate.Kind != basetypes.KindConstant && candidate.Kind != basetypes.KindEnumMember) {
+			continue
+		}
+		if imported.declaredPackageName != "" && candidate.PkgName != imported.declaredPackageName {
+			continue
+		}
+		if selected != nil && selected.ID != candidate.ID {
+			return nil
+		}
+		selected = candidate
+	}
+	return selected
 }
 
 // unresolvedFromName extracts the symbol name from the From endpoint placeholder.

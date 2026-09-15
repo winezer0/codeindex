@@ -47,6 +47,68 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	}
 }
 
+// TestResolveCatalogFieldUsesExactReceiverEvidence verifies catalog-backed read materialization.
+func TestResolveCatalogFieldUsesExactReceiverEvidence(t *testing.T) {
+	store := graph_memory.New()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	caller := canonicalScopedNode(&basetypes.Node{
+		ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo,
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+	})
+	require.NoError(t, store.AddNodeContext(context.Background(), caller))
+	edge := &basetypes.Edge{
+		From: caller.ID,
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID(),
+		Kind: basetypes.EdgeReads,
+		Meta: map[string]any{basetypes.MetaReceiverType: "Request", basetypes.MetaImportPath: "net/http"},
+	}
+	require.NoError(t, store.AddEdgeContext(context.Background(), edge))
+	resolver := New(store)
+	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
+	changed, err := resolver.resolveCatalogField(resolverCtx, edge, "Body")
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "edge=%#v", edge)
+	target := graph_testutil.Node(t, context.Background(), store, edge.To)
+	require.Equal(t, basetypes.KindField, target.Kind)
+	require.Equal(t, "net/http", target.PkgName)
+}
+
+func TestResolveCatalogImportedValueRequiresExactEvidence(t *testing.T) {
+	store := graph_memory.New()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	caller := canonicalScopedNode(&basetypes.Node{
+		ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo,
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+	})
+	require.NoError(t, store.AddNodeContext(context.Background(), caller))
+	edge := &basetypes.Edge{
+		From: caller.ID, Kind: basetypes.EdgeReads,
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "DebugMode", Language: basetypes.LanguageGo}.ToNodeID(),
+		ResolutionEvidence: basetypes.EvidenceExplicitImport,
+	}
+	resolver := New(store)
+	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
+	changed, err := resolver.resolveCatalogImportedValue(resolverCtx, edge, importedSymbol{
+		name: "DebugMode", importPath: "github.com/gin-gonic/gin",
+	})
+	require.NoError(t, err)
+	require.True(t, changed)
+	target := graph_testutil.Node(t, context.Background(), store, edge.To)
+	require.NotNil(t, target)
+	require.Equal(t, basetypes.KindConstant, target.Kind)
+	require.Equal(t, basetypes.ResolutionExternal, edge.ResolutionState)
+
+	missing := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeReads}
+	changed, err = resolver.resolveCatalogImportedValue(resolverCtx, missing, importedSymbol{
+		name: "DebugMode", importPath: "github.com/gin-gonic/gin-extra",
+	})
+	require.NoError(t, err)
+	require.False(t, changed)
+}
+
 // TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
 func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	store := graph_memory.New()

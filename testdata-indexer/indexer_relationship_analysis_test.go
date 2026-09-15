@@ -89,7 +89,9 @@ func TestIndexer_GoRelationshipAnalysis_WebUIConfig(t *testing.T) {
 	require.Greater(t, report.Coverage.Nodes, 0)
 	require.Greater(t, report.Coverage.Edges, 0)
 	require.NotEmpty(t, report.Queries)
-	requireEdgeResolutionCoverage(t, "vulndemo/easy/go", edges, 122, 100)
+	// The semantic baseline excludes file->local defines edges and cross-slot
+	// propagation of a callable's primary return type.
+	requireEdgeResolutionCoverage(t, "vulndemo/easy/go", edges, 120, 100)
 	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(report, "", "  ")
@@ -107,7 +109,7 @@ func TestIndexer_GoRelationshipAnalysis_NoGoAnalysis(t *testing.T) {
 	require.Zero(t, failedFiles, "Go testdata indexing should not fail files")
 	require.Zero(t, skippedFiles, "Go testdata indexing should not skip files")
 	stats := summarizeEdgeResolution(edges)
-	require.GreaterOrEqual(t, stats.Resolved, 93, "resolved edge count without Go Analysis")
+	require.GreaterOrEqual(t, stats.Resolved, 92, "resolved edge count without Go Analysis")
 	require.Equal(t, 100.0, stats.Coverage, "edge resolution coverage without Go Analysis")
 }
 

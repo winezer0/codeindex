@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
@@ -103,6 +104,11 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		return false, nil
 	}
 	targetName := toNodeSymbolName(tn)
+	if targetName != "" && !tn.IsResolved && (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) {
+		if resolved, err := r.resolveCatalogField(ctx, e, targetName); resolved || err != nil {
+			return resolved, err
+		}
+	}
 	if e.Kind == basetypes.EdgeComposes && !tn.IsResolved {
 		if target := resolveCompositionTargetNode(ctx, e); target != nil {
 			setResolvedTypeRelation(ctx, e, target)
@@ -153,7 +159,10 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true, nil
 			}
-			if resolved, err := r.resolveStdlibImportedCallable(ctx, e, tn, imported); resolved || err != nil {
+			if resolved, err := r.resolveCatalogImportedValue(ctx, e, imported); resolved || err != nil {
+				return resolved, err
+			}
+			if resolved, err := r.resolveCatalogImportedCallable(ctx, e, tn, imported); resolved || err != nil {
 				return resolved, err
 			}
 			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported), nil
@@ -167,7 +176,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if r.resolveArgOfByCallsite(ctx, e, targetName) {
 				return true, nil
 			}
-			if resolved, err := r.resolveStdlibImportedCallable(ctx, e, tn, importedSymbol{
+			if resolved, err := r.resolveCatalogImportedCallable(ctx, e, tn, importedSymbol{
 				name: targetName, importPath: tn.PkgName, moduleClass: e.TargetModuleClass,
 			}); resolved || err != nil {
 				return resolved, err
@@ -175,6 +184,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 		}
 		if tn.PkgName != "" {
+			catalogImport := importedSymbol{name: targetName, importPath: tn.PkgName, moduleClass: e.TargetModuleClass}
 			if imported, ok := ctx.importedSymbolForEdge(e, tn.PkgName); ok {
 				// Resolve package-qualified references through the import binding
 				// before applying stdlib classification. The local package alias
@@ -185,7 +195,14 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				}
 				if imported.importPath != "" {
 					tn.PkgName = imported.importPath
+					catalogImport = imported
 				}
+			}
+			if resolved, err := r.resolveCatalogImportedValue(ctx, e, catalogImport); resolved || err != nil {
+				return resolved, err
+			}
+			if resolved, err := r.resolveCatalogImportedCallable(ctx, e, tn, catalogImport); resolved || err != nil {
+				return resolved, err
 			}
 			request.Target = tn
 			resolved, err := r.resolveImportedCall(ctx, request)
@@ -221,9 +238,111 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	return false, nil
 }
 
-// resolveStdlibImportedCallable materializes an imported stdlib callable when
-// either an exact symbol or an exact-package fallback rule supports it.
-func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) (bool, error) {
+// resolveCatalogImportedValue materializes an exact dependency global for a qualified read.
+func (r *Resolver) resolveCatalogImportedValue(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) (bool, error) {
+	if r == nil || r.graph == nil || ctx == nil || edge == nil || edge.Kind != basetypes.EdgeReads || imported.importPath == "" || imported.name == "" {
+		return false, nil
+	}
+	global, ok := externalapi.LookupGlobal(edgeLanguage(edge), imported.importPath, imported.name)
+	if !ok || edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+		return false, nil
+	}
+	toNode := basetypes.ToNode{
+		NodeKind: global.Kind, Name: global.Name, QualName: global.PackagePath + "." + global.Name,
+		PkgName: global.PackagePath, Language: global.Language, IsResolved: true,
+	}
+	node, err := graph_store.MaterializeExternalNode(toNode)
+	if err != nil {
+		return false, err
+	}
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, r.callerNode(ctx, edge)); err != nil {
+		return false, err
+	}
+	node.ModuleClass = basetypes.ModuleDependency
+	node.ResolutionState = basetypes.ResolutionExternal
+	node.DeclarationOrigin = basetypes.DeclarationSynthetic
+	node.Meta = syntheticNodeMeta(nil)
+	node.InitNodeID()
+	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
+		return false, err
+	}
+	edge.TargetModuleClass = basetypes.ModuleDependency
+	edge.ResolutionState = basetypes.ResolutionExternal
+	edge.TargetRelation = basetypes.RelationExternalModule
+	edge.Origin = basetypes.OriginASTResolved
+	return queueResolverRetarget(ctx, edge, node.ID), nil
+}
+
+// resolveCatalogField materializes a field only when package, receiver type, and field name match an exact catalog entry.
+func (r *Resolver) resolveCatalogField(ctx *ResolverContext, edge *basetypes.Edge, name string) (bool, error) {
+	packagePath, receiverType := exactImportPath(edge), simpleTypeName(edgeReceiverType(edge))
+	if r == nil || r.graph == nil || ctx == nil || receiverType == "" || name == "" {
+		return false, nil
+	}
+	if packagePath == "" {
+		packagePath = inferCatalogFieldImportPath(ctx, edge, receiverType, name)
+	}
+	if packagePath == "" {
+		return false, nil
+	}
+	fieldType, moduleClass, ok := "", basetypes.ModuleUnknown, false
+	if value, found := stdlib.LookupFieldType(edgeLanguage(edge), packagePath, receiverType, name); found {
+		fieldType, moduleClass, ok = value, basetypes.ModuleStandardLibrary, true
+	} else if value, found := externalapi.LookupFieldType(edgeLanguage(edge), packagePath, receiverType, name); found {
+		fieldType, moduleClass, ok = value, basetypes.ModuleDependency, true
+	}
+	if !ok {
+		return false, nil
+	}
+	fallback := ctx.nodeByID[edge.From]
+	toNode := basetypes.ToNode{
+		NodeKind: basetypes.KindField, Name: name, QualName: packagePath + "." + receiverType + "." + name,
+		PkgName: packagePath, TypeName: receiverType, Language: edgeLanguage(edge), IsResolved: true,
+	}
+	node, err := graph_store.MaterializeExternalNode(toNode)
+	if err != nil {
+		return false, err
+	}
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
+		return false, err
+	}
+	node.ModuleClass = moduleClass
+	node.ResolutionState = basetypes.ResolutionExternal
+	node.DeclarationOrigin = basetypes.DeclarationSynthetic
+	node.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaReceiver: receiverType, basetypes.MetaFieldType: fieldType})
+	node.InitNodeID()
+	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
+		return false, err
+	}
+	edge.TargetModuleClass = moduleClass
+	edge.ResolutionState = basetypes.ResolutionExternal
+	edge.Origin = basetypes.OriginASTResolved
+	return queueResolverRetarget(ctx, edge, node.ID), nil
+}
+
+// inferCatalogFieldImportPath selects a package only when one imported catalog exposes the exact receiver field.
+func inferCatalogFieldImportPath(ctx *ResolverContext, edge *basetypes.Edge, receiverType, name string) string {
+	key := ctx.importBindingFileKeyForEdge(edge)
+	selected := ""
+	for _, binding := range ctx.bindingsByFile[key] {
+		path := binding.ImportPath
+		_, std := stdlib.LookupFieldType(edgeLanguage(edge), path, receiverType, name)
+		_, external := externalapi.LookupFieldType(edgeLanguage(edge), path, receiverType, name)
+		if !std && !external {
+			continue
+		}
+		if selected != "" && selected != path {
+			return ""
+		}
+		selected = path
+	}
+	return selected
+}
+
+// resolveCatalogImportedCallable materializes an imported callable backed by exact catalog evidence.
+func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) (bool, error) {
 	if r == nil || r.graph == nil || ctx == nil || edge == nil {
 		return false, nil
 	}
@@ -239,6 +358,7 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 	}
 	var arity *basetypes.ArityRange
 	exact := false
+	moduleClass := basetypes.ModuleStandardLibrary
 	switch kind {
 	case basetypes.KindFunction:
 		if function, ok := stdlib.LookupFunction(language, packagePath, name); ok {
@@ -246,6 +366,16 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 				return false, nil
 			}
 			arity, exact = function.ArgCount, true
+		} else if factory, ok := stdlib.LookupFactoryReturn(language, packagePath, name); ok {
+			if !stdlib.ArityCompatible(factory.ArgCount, edgeCallArgCount(edge, target)) {
+				return false, nil
+			}
+			arity, exact = factory.ArgCount, true
+		} else if function, ok := externalapi.LookupFunction(language, packagePath, name); ok {
+			if !stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target)) {
+				return false, nil
+			}
+			arity, exact, moduleClass = function.ArgCount, true, basetypes.ModuleDependency
 		}
 	case basetypes.KindMethod:
 		if target.TypeName == "" {
@@ -258,11 +388,11 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 			arity, exact = method.ArgCount, true
 		}
 	}
-	fallbackAllowed := r.stdlibCallableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
+	fallbackAllowed := moduleClass == basetypes.ModuleStandardLibrary && r.stdlibCallableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
 	if !exact && !fallbackAllowed {
 		return false, nil
 	}
-	if imported.moduleClass != basetypes.ModuleStandardLibrary && edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+	if imported.moduleClass != moduleClass && edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
 		return false, nil
 	}
 
@@ -289,8 +419,10 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
 		return false, err
 	}
-	persisted.ModuleClass = basetypes.ModuleStandardLibrary
-	persisted.SystemLayer = basetypes.SystemLayerStdlib
+	persisted.ModuleClass = moduleClass
+	if moduleClass == basetypes.ModuleStandardLibrary {
+		persisted.SystemLayer = basetypes.SystemLayerStdlib
+	}
 	persisted.ResolutionState = basetypes.ResolutionExternal
 	persisted.DeclarationOrigin = basetypes.DeclarationSynthetic
 	persisted.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true})
@@ -298,7 +430,7 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
 		return false, err
 	}
-	edge.TargetModuleClass = basetypes.ModuleStandardLibrary
+	edge.TargetModuleClass = moduleClass
 	edge.ResolutionState = basetypes.ResolutionExternal
 	edge.TargetRelation = basetypes.RelationExternalModule
 	edge.ResolutionEvidence |= basetypes.EvidenceExplicitImport

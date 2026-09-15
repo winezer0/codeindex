@@ -98,7 +98,7 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 			continue
 		}
 		if source := ctx.nodeByID[incoming.From]; source != nil {
-			if typed := receiverCallableReturnType(source); typed != "" {
+			if typed := receiverCallableReturnType(source, incoming); typed != "" {
 				return typed
 			}
 		}
@@ -121,12 +121,32 @@ func (r *Resolver) receiverTypedType(ctx *ResolverContext, nodeID string) string
 	return ""
 }
 
-func receiverCallableReturnType(node *basetypes.Node) string {
+func receiverCallableReturnType(node *basetypes.Node, binding *basetypes.Edge) string {
 	if node == nil || node.Meta == nil {
+		return ""
+	}
+	if binding != nil && edgeReturnPosition(binding) != 0 {
 		return ""
 	}
 	raw, _ := node.Meta[basetypes.MetaReturnType].(string)
 	return qualifiedReceiverType(node.PkgName, raw, raw)
+}
+
+// edgeReturnPosition returns the positional return slot recorded on a binding edge.
+func edgeReturnPosition(edge *basetypes.Edge) int {
+	if edge == nil || edge.Meta == nil {
+		return 0
+	}
+	switch value := edge.Meta[basetypes.MetaReturnPosition].(type) {
+	case int:
+		return value
+	case int64:
+		return int(value)
+	case float64:
+		return int(value)
+	default:
+		return 0
+	}
 }
 
 func qualifiedReceiverType(pkg, typeName, fallback string) string {

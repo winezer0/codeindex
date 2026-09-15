@@ -170,7 +170,10 @@ func (factoryCatalogAdapter) LookupMethod(language, packagePath, receiverType, m
 
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
 	language := edgeLanguage(e)
-	qualName := spec.pkgName + "." + receiverType + "." + methodName
+	qualName := receiverType + "." + methodName
+	if spec.pkgName != "" {
+		qualName = spec.pkgName + "." + qualName
+	}
 	if strings.HasSuffix(spec.pkgName, "."+receiverType) {
 		qualName = spec.pkgName + "." + methodName
 	}
@@ -199,6 +202,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		language = fallback.Language
 		toNode.Language = language
 	}
+	basetypes.ClearCandidateEvidence(e)
 	if r.matchBuiltinCall(ctx, e, language, spec.layer, spec.packageName(), methodName, receiverType) {
 		return true, nil
 	}

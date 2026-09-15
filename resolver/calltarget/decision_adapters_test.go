@@ -253,6 +253,22 @@ func TestInferReceiverImportPathUsesCatalogAndImportEdges(t *testing.T) {
 	}
 }
 
+// TestReceiverCallableReturnTypeRequiresPrimarySlot prevents one return type from contaminating later result slots.
+func TestReceiverCallableReturnTypeRequiresPrimarySlot(t *testing.T) {
+	callee := &basetypes.Node{
+		PkgName: "net/http",
+		Meta:    map[string]any{basetypes.MetaReturnType: "Request"},
+	}
+	primary := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: 0}}
+	secondary := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: 1}}
+	if got := receiverCallableReturnType(callee, primary); got != "net/http.Request" {
+		t.Fatalf("primary return type = %q", got)
+	}
+	if got := receiverCallableReturnType(callee, secondary); got != "" {
+		t.Fatalf("secondary return type must remain unknown, got %q", got)
+	}
+}
+
 // TestReturnsToCalleeUsesCallsiteNodesAndExternalTargets verifies return-source adaptation.
 func TestReturnsToCalleeUsesCallsiteNodesAndExternalTargets(t *testing.T) {
 	callee := &basetypes.Node{ID: "callee", Kind: basetypes.KindFunction, Name: "run"}

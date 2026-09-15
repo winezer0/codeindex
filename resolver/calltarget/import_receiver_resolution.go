@@ -11,6 +11,8 @@ import (
 	"github.com/winezer0/codeindex/resolver/importresolve"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/externalapi"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // resolveImportedTypeReference applies imports before selecting an exact type target.
@@ -21,7 +23,56 @@ func (r *Resolver) resolveImportedTypeReference(ctx *ResolverContext, edge *base
 	if err := r.applyImportBinding(ctx, edge, target); err != nil {
 		return false, fmt.Errorf("apply type import binding: %w", err)
 	}
-	return resolveExactImportedTypeReference(ctx, edge, *target, name), nil
+	if resolveExactImportedTypeReference(ctx, edge, *target, name) {
+		return true, nil
+	}
+	return r.resolveCatalogImportedTypeReference(ctx, edge, *target, name)
+}
+
+// resolveCatalogImportedTypeReference materializes an exact external type without loading package bodies.
+func (r *Resolver) resolveCatalogImportedTypeReference(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, name string) (bool, error) {
+	if r == nil || r.graph == nil || ctx == nil || edge == nil || target.PkgName == "" || name == "" {
+		return false, nil
+	}
+	language := target.Language
+	if language == "" {
+		language = languageHint(edge, r.callerNode(ctx, edge))
+	}
+	moduleClass := basetypes.ModuleUnknown
+	if _, ok := stdlib.LookupType(language, target.PkgName, name); ok {
+		moduleClass = basetypes.ModuleStandardLibrary
+	} else if _, ok := externalapi.LookupType(language, target.PkgName, name); ok {
+		moduleClass = basetypes.ModuleDependency
+	}
+	if moduleClass == basetypes.ModuleUnknown || edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+		return false, nil
+	}
+	toNode := basetypes.ToNode{
+		NodeKind: basetypes.KindType, Name: name, PkgName: target.PkgName,
+		Language: language, ScopeID: target.ScopeID, IsResolved: true,
+	}
+	persisted, err := graph_store.MaterializeExternalNode(toNode)
+	if err != nil {
+		return false, err
+	}
+	fallback := r.callerNode(ctx, edge)
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
+		return false, err
+	}
+	persisted.ModuleClass = moduleClass
+	if moduleClass == basetypes.ModuleStandardLibrary {
+		persisted.SystemLayer = basetypes.SystemLayerStdlib
+	}
+	persisted.ResolutionState = basetypes.ResolutionExternal
+	persisted.DeclarationOrigin = basetypes.DeclarationSynthetic
+	persisted.InitNodeID()
+	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
+		return false, err
+	}
+	return applyResolvedDecision(ctx, edge, persisted,
+		basetypes.EvidenceExplicitImport|basetypes.EvidenceSystemCatalog,
+		basetypes.OriginASTResolved, basetypes.ResolverReasonImportAlias), nil
 }
 
 // resolveExactImportedTypeReference reuses a unique type from an authoritative file import.
@@ -246,6 +297,9 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		language := languageHint(edge, r.callerNode(ctx, edge))
 		unitCandidates = filterCandidatesByEdgeTargetKind(edge, filterCallCandidates(ctx, edge, unitCandidates, language))
 		candidates = filterCandidatesByEdgeTargetKind(edge, filterCallCandidates(ctx, edge, candidates, language))
+	}
+	if candidate := uniqueImportedValueDeclaration(edge, imported, unitCandidates); candidate != nil {
+		return resolveAliasCandidate(ctx, edge, candidate)
 	}
 	candidate := callresolution.ResolveScopedImport(callresolution.ScopedImportRequest{
 		UnitCandidates: unitCandidates, FileCandidates: candidatesInFile(candidates, targetFile),

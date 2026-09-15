@@ -18,11 +18,6 @@ import (
 	"github.com/winezer0/parser/tsmgr"
 )
 
-const (
-	easyGoRouteID   = "NODE::[contract]::[http::ANY::/exec]::[main.go]::[8]::[0]::[QualName:http::ANY::/exec]::[ScopeID:s_IDHK7CUN62GM]::[TypeName:provider]::[Language:go]"
-	easyGoCommandID = "NODE::[function]::[Command]::[]::[0]::[0]::[QualName:os/exec.Command]::[PkgName:os/exec]::[ScopeID:s_IDHK7CUN62GM]::[Language:go]::[ArgCount:3]"
-)
-
 type easyGoStore struct {
 	writer graph_store.ContextGraphWriter
 	reader graph_store.ContextReader
@@ -99,6 +94,9 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 		}
 		if node.Name == "Command" && node.PkgName == "os/exec" {
 			sinkID = node.ID
+			if node.SystemLayer != basetypes.SystemLayerStdlib || node.ArgCount == nil || node.ArgCount.Min != 1 || node.ArgCount.Max != nil {
+				t.Fatalf("unexpected command declaration: %+v", node)
+			}
 		}
 		if node.DeclarationOrigin == basetypes.DeclarationSynthetic && node.ResolutionState == basetypes.ResolutionExternal &&
 			node.PkgName != "" && node.Name != "" && node.QualName == "" {
@@ -110,9 +108,6 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 	}
 	if sourceID == "" || sinkID == "" {
 		t.Fatalf("source=%q sink=%q, want exact easy/go nodes", sourceID, sinkID)
-	}
-	if sourceID != easyGoRouteID || sinkID != easyGoCommandID {
-		t.Fatalf("source=%q sink=%q, want supplied node IDs", sourceID, sinkID)
 	}
 	engine, err := querycompose.NewEngine(context.Background(), store)
 	if err != nil {
@@ -135,7 +130,7 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.TraceCallPath(context.Background(), contract.CallPathRequest{Source: easyGoRouteID, Target: easyGoCommandID, MaxDepth: 8, Limit: 4})
+	result, err := service.TraceCallPath(context.Background(), contract.CallPathRequest{Source: sourceID, Target: sinkID, MaxDepth: 8, Limit: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
