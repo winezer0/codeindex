@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -348,6 +349,64 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }
+
+func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false}.ToNodeID()
+	receiver := &basetypes.Node{ID: "receiver", Kind: basetypes.KindLocal, Language: basetypes.LanguageJavaScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{},
+	}}
+	typeA := &basetypes.Node{ID: "type-a", Kind: basetypes.KindType, Name: "A", Language: basetypes.LanguageJavaScript}
+	typeB := &basetypes.Node{ID: "type-b", Kind: basetypes.KindType, Name: "B", Language: basetypes.LanguageJavaScript}
+	graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, Name: "root"}, receiver, typeA, typeB,
+		{ID: "candidate-a", Kind: basetypes.KindMethod, Name: "Run"},
+		{ID: "candidate-b", Kind: basetypes.KindMethod, Name: "Run"},
+		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
+	}, []*basetypes.Edge{
+		{From: receiver.ID, To: typeA.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: receiver.ID, To: typeB.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred, Meta: map[string]any{
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+				{CandidateID: "candidate-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type A"}}},
+				{CandidateID: "candidate-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type B"}}},
+			},
+		}},
+		{From: "candidate-a", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		{From: "candidate-b", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+	})
+
+	resolution, err := typecandidate.ResolveEffectiveType(ctx, graph, receiver.ID, basetypes.TypeCandidateReceiver, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolution.Conflicts) != 1 || len(resolution.Effective) != 2 {
+		t.Fatalf("receiver resolution = %#v, want two conflicting effective candidates", resolution)
+	}
+	if _, ok := typecandidate.SelectUniqueEffectiveType(resolution, typecandidate.CanonicalTypeKey); ok {
+		t.Fatal("conflicting receiver types must not be upgraded to a unique type")
+	}
+
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.FindReachableSinks(ctx, toolscontract.ReachableSinksRequest{Entry: "root", SinkPatterns: []string{"sink"}, Limit: 5, MaxDepth: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 || len(result.PotentialFindings) != 0 {
+		t.Fatalf("result = %+v, want one potential path and no confirmed path", result)
+	}
+	if result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
+		t.Fatalf("path = %+v, want one possible candidate path", result.Paths[0])
+	}
+	if len(result.Gaps) != 1 || len(result.Gaps[0].CandidateNodeIDs) != 2 {
+		t.Fatalf("gaps = %+v, want unresolved gap with both conflicting candidates", result.Gaps)
+	}
+}
+
 func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	ctx := context.Background()
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}

@@ -2959,3 +2959,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Call-target receiver flow reads through the immutable per-run resolver snapshot, so concurrent graph changes cannot mix two graph versions in one resolution decision.
 - The internal protocol-neutral query service exposes all, declared, inferred, and fallback views together with slots, conflicts, capacity, and fallback use. Missing source nodes return the shared `node_not_found` error. This operation is intentionally not registered in MCP, HTTP, or JSON-RPC.
 - The query contract is `codeindex-query-v3`; the version bump covers the internal type-evidence result contract. No WebUI surface was added.
+
+## 2026-09-15 Dynamic type conflict audit regression
+
+- Rebuilt the seven requested `vulndemo` samples from detached `main` (`e7e5bf6`) with the current CodeIndex binary. The runs completed without indexing errors and produced no metadata violations: `candidate-resolution` 22 nodes/36 edges (32 resolved, 4 unresolved, 3 type slots), `callable-visibility` 81/98 (92/6), `go-internal-access` 16/12 (8/4), `build-identity-multi-project` 17/11 (10/1), `go-routemap-multilevel` 26/57 (56/1), `go-routemap-single-file-hierarchy` 14/28 (28/0), and `easy/go` 52/122 (121/1, 6 type-candidate edges).
+- The remaining unresolved relations are explicit ambiguity or missing-target boundaries, not silent candidate truncation: the sample runs retained `possible`/`unresolved` graph semantics and did not promote conflicting candidates to confirmed targets. The single-file route-map sample remained fully resolved.
+- Added an end-to-end Memory graph regression proving conflicting dynamic receiver evidence yields no unique upgrade, while the unresolved call still returns a `potential` Source-to-Sink path and preserves both candidate IDs in the diagnostic gap.

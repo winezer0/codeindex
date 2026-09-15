@@ -82,11 +82,6 @@ func ListReceiverTypeCandidates(ctx context.Context, reader graph_store.ContextG
 	return candidates, err
 }
 
-// SelectEffectiveTypes keeps all candidates tied at the strongest evidence level.
-func SelectEffectiveTypes(candidates []Candidate) []Candidate {
-	return basetypes.SelectEffectiveTypes(candidates)
-}
-
 func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string, returns bool) ([]Candidate, error) {
 	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, sourceID)
 	if err != nil {

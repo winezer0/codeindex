@@ -36,7 +36,7 @@ func TestCandidateSelectionAndReturnSlots(t *testing.T) {
 	if err != nil || len(candidates) != 2 {
 		t.Fatalf("ListTypeCandidates() = %#v, %v", candidates, err)
 	}
-	selected := SelectEffectiveTypes(candidates)
+	selected := basetypes.SelectEffectiveTypes(candidates)
 	if len(selected) != 1 || selected[0].Target.ID != declared.ID {
 		t.Fatalf("SelectEffectiveTypes() = %#v", selected)
 	}
