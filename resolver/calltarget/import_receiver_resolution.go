@@ -12,6 +12,26 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// TypedAs returns bounded receiver type evidence and applies its import path.
+func (facts *receiverVariableFacts) TypedAs() string {
+	local := facts.receiverLocal()
+	if local == nil {
+		return ""
+	}
+	typeName, truncated := facts.resolver.localReceiverFlowType(facts.ctx, local.ID)
+	if truncated {
+		if facts.edge.Meta == nil {
+			facts.edge.Meta = make(map[string]any)
+		}
+		facts.edge.Meta[basetypes.MetaTypeDecisionReason] = string(basetypes.TypeDecisionValueFlowLimit)
+		return ""
+	}
+	if importPath := facts.resolver.inferReceiverImportPath(facts.ctx, facts.edge, typeName, facts.methodName); importPath != "" {
+		markResolvedImportPath(facts.edge, importPath)
+	}
+	return typeName
+}
+
 func importBindingRequiresExplicitName(binding graph_store.ImportBinding) bool {
 	return importresolve.RequiresExplicitName(binding)
 }

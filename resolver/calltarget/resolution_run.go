@@ -387,5 +387,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 	if err := ctx.buildMethodSetIndex(g); err != nil {
 		return nil, err
 	}
+	ctx.reader = resolverContextReader{ctx: ctx}
 	return ctx, nil
 }

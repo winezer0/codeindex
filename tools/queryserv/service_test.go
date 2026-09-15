@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -43,6 +44,70 @@ func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 	}
 	if !got.Capabilities["dataflow_query_engine"] {
 		t.Fatalf("dataflow_query_engine capability missing")
+	}
+}
+
+func TestResolveTypeEvidenceReturnsModesAndDiagnostics(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	source := &basetypes.Node{ID: "value", Kind: basetypes.KindLocal, Language: basetypes.LanguagePython, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
+			Role: basetypes.TypeCandidateValue, Raw: "Declared | Runtime", Annotation: basetypes.TypeAnnotationComposite,
+			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType,
+		}},
+		basetypes.MetaTypeCandidateCapacity: []basetypes.TypeCandidateCapacityFact{{Provider: "lsp", Role: basetypes.TypeCandidateValue, OriginalCount: 10, RetainedCount: 8, Overflowed: true}},
+	}}
+	declared := &basetypes.Node{ID: "declared", Kind: basetypes.KindType, Name: "Declared", Language: basetypes.LanguagePython}
+	runtime := &basetypes.Node{ID: "runtime", Kind: basetypes.KindType, Name: "Runtime", Language: basetypes.LanguagePython}
+	edges := []*basetypes.Edge{
+		{From: source.ID, To: declared.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: source.ID, To: runtime.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateValue), basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceInferred), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceDataflow}},
+	}
+	graph.AddBatchContext(ctx, []*basetypes.Node{source, declared, runtime}, edges)
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Candidates) != 2 || len(all.Effective) != 1 || all.Effective[0].Target.ID != declared.ID || len(all.Conflicts) != 1 || len(all.Slots) != 1 || len(all.Capacity) != 1 || !all.Capacity[0].Overflowed || all.UsedFallback {
+		t.Fatalf("all type evidence = %#v", all)
+	}
+	inferred, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue, Mode: toolscontract.TypeEvidenceQueryInferred})
+	if err != nil || len(inferred.Candidates) != 1 || inferred.Candidates[0].Target.ID != runtime.ID || len(inferred.Conflicts) != 0 {
+		t.Fatalf("inferred type evidence = %#v, %v", inferred, err)
+	}
+	declaredOnly, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue, Mode: toolscontract.TypeEvidenceQueryDeclared})
+	if err != nil || len(declaredOnly.Candidates) != 1 || declaredOnly.Candidates[0].Target.ID != declared.ID {
+		t.Fatalf("declared type evidence = %#v, %v", declaredOnly, err)
+	}
+	fallbackSource := &basetypes.Node{ID: "parameter", Kind: basetypes.KindParam, Language: basetypes.LanguagePython, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateParameter, Annotation: basetypes.TypeAnnotationAbsent, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback}, Reason: basetypes.TypeDecisionMissingAnnotation}},
+	}}
+	graph.AddNodeContext(ctx, fallbackSource)
+	fallbackOnly, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: fallbackSource.ID, Role: basetypes.TypeCandidateParameter, Mode: toolscontract.TypeEvidenceQueryFallback})
+	if err != nil || len(fallbackOnly.Candidates) != 1 || fallbackOnly.Candidates[0].Target.Name != basetypes.TypeNameAny || !fallbackOnly.UsedFallback {
+		t.Fatalf("fallback type evidence = %#v, %v", fallbackOnly, err)
+	}
+}
+
+func TestResolveTypeEvidenceRejectsInvalidSlotAndMode(t *testing.T) {
+	service := newTestService(t)
+	tests := []toolscontract.TypeResolutionRequest{
+		{},
+		{SourceID: "value", Role: "unknown"},
+		{SourceID: "value", Role: basetypes.TypeCandidateValue, ReturnPosition: 1},
+		{SourceID: "value", Role: basetypes.TypeCandidateValue, Mode: "unknown"},
+	}
+	for _, request := range tests {
+		if _, err := service.ResolveTypeEvidence(t.Context(), request); err == nil {
+			t.Fatalf("ResolveTypeEvidence(%#v) error = nil", request)
+		}
+	}
+	if _, err := service.ResolveTypeEvidence(t.Context(), toolscontract.TypeResolutionRequest{SourceID: "missing", Role: basetypes.TypeCandidateValue}); !errors.Is(err, toolscontract.ErrNodeNotFound) {
+		t.Fatalf("missing source error = %v, want ErrNodeNotFound", err)
 	}
 }
 func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
@@ -284,6 +349,64 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }
+
+func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false}.ToNodeID()
+	receiver := &basetypes.Node{ID: "receiver", Kind: basetypes.KindLocal, Language: basetypes.LanguageJavaScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{},
+	}}
+	typeA := &basetypes.Node{ID: "type-a", Kind: basetypes.KindType, Name: "A", Language: basetypes.LanguageJavaScript}
+	typeB := &basetypes.Node{ID: "type-b", Kind: basetypes.KindType, Name: "B", Language: basetypes.LanguageJavaScript}
+	graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, Name: "root"}, receiver, typeA, typeB,
+		{ID: "candidate-a", Kind: basetypes.KindMethod, Name: "Run"},
+		{ID: "candidate-b", Kind: basetypes.KindMethod, Name: "Run"},
+		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
+	}, []*basetypes.Edge{
+		{From: receiver.ID, To: typeA.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: receiver.ID, To: typeB.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred, Meta: map[string]any{
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+				{CandidateID: "candidate-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type A"}}},
+				{CandidateID: "candidate-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type B"}}},
+			},
+		}},
+		{From: "candidate-a", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		{From: "candidate-b", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+	})
+
+	resolution, err := typecandidate.ResolveEffectiveType(ctx, graph, receiver.ID, basetypes.TypeCandidateReceiver, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolution.Conflicts) != 1 || len(resolution.Effective) != 2 {
+		t.Fatalf("receiver resolution = %#v, want two conflicting effective candidates", resolution)
+	}
+	if _, ok := typecandidate.SelectUniqueEffectiveType(resolution, typecandidate.CanonicalTypeKey); ok {
+		t.Fatal("conflicting receiver types must not be upgraded to a unique type")
+	}
+
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.FindReachableSinks(ctx, toolscontract.ReachableSinksRequest{Entry: "root", SinkPatterns: []string{"sink"}, Limit: 5, MaxDepth: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 || len(result.PotentialFindings) != 0 {
+		t.Fatalf("result = %+v, want one potential path and no confirmed path", result)
+	}
+	if result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
+		t.Fatalf("path = %+v, want one possible candidate path", result.Paths[0])
+	}
+	if len(result.Gaps) != 1 || len(result.Gaps[0].CandidateNodeIDs) != 2 {
+		t.Fatalf("gaps = %+v, want unresolved gap with both conflicting candidates", result.Gaps)
+	}
+}
+
 func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	ctx := context.Background()
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}

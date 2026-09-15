@@ -266,6 +266,7 @@ func receiverResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge, recei
 
 type ResolverContext struct {
 	context              context.Context
+	reader               graph_store.ContextGraphReader
 	edges                []*basetypes.Edge
 	nodeByID             map[string]*basetypes.Node
 	nodesByName          map[string][]*basetypes.Node

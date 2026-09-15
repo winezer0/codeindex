@@ -2,6 +2,7 @@ package typecandidate
 
 import (
 	"context"
+	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -13,7 +14,15 @@ type Resolution struct {
 	Candidates   []Candidate
 	Effective    []Candidate
 	Slots        []basetypes.TypeSlotFact
+	Capacity     []basetypes.TypeCandidateCapacityFact
+	Conflicts    []TypeConflict
 	UsedFallback bool
+}
+
+// TypeConflict records distinct canonical types supported by non-fallback evidence.
+type TypeConflict struct {
+	CanonicalKeys []string
+	Candidates    []Candidate
 }
 
 // ResolveEffectiveType reads and selects all evidence for one type slot.
@@ -28,7 +37,12 @@ func ResolveEffectiveType(ctx context.Context, reader graph_store.ContextGraphRe
 		return Resolution{}, err
 	}
 	slots = filterTypeSlots(slots, role, returnPosition)
-	if len(candidates) == 0 && len(slots) == 0 {
+	capacity, err := ListTypeCandidateCapacity(ctx, reader, sourceID)
+	if err != nil {
+		return Resolution{}, err
+	}
+	capacity = filterCapacity(capacity, role, returnPosition)
+	if len(candidates) == 0 && (len(slots) == 0 || slotsAllowFallback(slots)) {
 		fallback, fallbackErr := fallbackCandidate(ctx, reader, sourceID, role, returnPosition)
 		if fallbackErr != nil {
 			return Resolution{}, fallbackErr
@@ -37,25 +51,75 @@ func ResolveEffectiveType(ctx context.Context, reader graph_store.ContextGraphRe
 			candidates = append(candidates, *fallback)
 		}
 	}
-	return ResolveCandidateSet(candidates, slots), nil
+	resolution := ResolveCandidateSet(candidates, slots)
+	resolution.Capacity = capacity
+	return resolution, nil
 }
 
 // ResolveCandidateSet selects effective evidence from already loaded graph facts.
 func ResolveCandidateSet(candidates []Candidate, slots []basetypes.TypeSlotFact) Resolution {
+	return ResolveCandidateSetWithKey(candidates, slots, CanonicalTypeKey)
+}
+
+// CanonicalTypeKey returns the strongest storage-neutral nominal identity available.
+func CanonicalTypeKey(candidate Candidate) string {
+	name := candidate.Target.QualName
+	if name == "" {
+		name = candidate.Target.Name
+	}
+	if name == "" {
+		return candidate.TargetID()
+	}
+	return candidate.Target.Language + "\x00" + candidate.Target.PkgName + "\x00" + name
+}
+
+// ResolveCandidateSetWithKey selects effective evidence and derives conflicts using a consumer-owned canonical key.
+func ResolveCandidateSetWithKey(candidates []Candidate, slots []basetypes.TypeSlotFact, keyOf func(Candidate) string) Resolution {
 	all := basetypes.SortTypeCandidates(candidates)
 	effective := basetypes.SelectEffectiveTypes(all)
 	usedFallback := false
 	for _, candidate := range effective {
-		if candidate.Evidence.Source == "fallback" {
+		if candidate.Evidence.Source == basetypes.TypeEvidenceSourceFallback {
 			usedFallback = true
 			break
 		}
 	}
-	return Resolution{Candidates: all, Effective: effective, Slots: append([]basetypes.TypeSlotFact(nil), slots...), UsedFallback: usedFallback}
+	return Resolution{Candidates: all, Effective: effective, Slots: append([]basetypes.TypeSlotFact(nil), slots...), Conflicts: detectConflicts(all, keyOf), UsedFallback: usedFallback}
 }
 
-// SelectUniqueEffectiveType returns one representative when all effective candidates share a non-empty canonical key.
+func detectConflicts(candidates []Candidate, keyOf func(Candidate) string) []TypeConflict {
+	if keyOf == nil {
+		return nil
+	}
+	keys := make(map[string]struct{})
+	conflicting := make([]Candidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate.Evidence.Source == basetypes.TypeEvidenceSourceFallback {
+			continue
+		}
+		key := keyOf(candidate)
+		if key == "" {
+			continue
+		}
+		keys[key] = struct{}{}
+		conflicting = append(conflicting, candidate)
+	}
+	if len(keys) < 2 {
+		return nil
+	}
+	canonicalKeys := make([]string, 0, len(keys))
+	for key := range keys {
+		canonicalKeys = append(canonicalKeys, key)
+	}
+	sort.Strings(canonicalKeys)
+	return []TypeConflict{{CanonicalKeys: canonicalKeys, Candidates: conflicting}}
+}
+
+// SelectUniqueEffectiveType returns one representative when the resolution is conflict-free and all effective candidates share a non-empty canonical key.
 func SelectUniqueEffectiveType(resolution Resolution, keyOf func(Candidate) string) (Candidate, bool) {
+	if len(resolution.Conflicts) > 0 {
+		return Candidate{}, false
+	}
 	var selected Candidate
 	key := ""
 	found := false
@@ -116,6 +180,29 @@ func filterTypeSlots(slots []basetypes.TypeSlotFact, role basetypes.TypeCandidat
 	return filtered
 }
 
+func slotsAllowFallback(slots []basetypes.TypeSlotFact) bool {
+	if len(slots) == 0 {
+		return true
+	}
+	for _, slot := range slots {
+		if slot.Annotation != basetypes.TypeAnnotationAbsent || (slot.Reason != basetypes.TypeDecisionMissingAnnotation && slot.Reason != basetypes.TypeDecisionUnboundedGeneric) {
+			return false
+		}
+	}
+	return true
+}
+
+func filterCapacity(facts []basetypes.TypeCandidateCapacityFact, role basetypes.TypeCandidateRole, returnPosition int) []basetypes.TypeCandidateCapacityFact {
+	filtered := make([]basetypes.TypeCandidateCapacityFact, 0, len(facts))
+	for _, fact := range facts {
+		if fact.Role != role || (role == basetypes.TypeCandidateReturn && fact.ReturnPosition != returnPosition) {
+			continue
+		}
+		filtered = append(filtered, fact)
+	}
+	return filtered
+}
+
 // fallbackCandidate creates a query-only unknown candidate when the language and slot allow it.
 func fallbackCandidate(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string, role basetypes.TypeCandidateRole, returnPosition int) (*Candidate, error) {
 	node, err := reader.GetNodeContext(ctx, sourceID)
@@ -130,7 +217,7 @@ func fallbackCandidate(ctx context.Context, reader graph_store.ContextGraphReade
 	}
 	candidate := Candidate{
 		SourceID: sourceID, Target: basetypes.ToNode{NodeKind: basetypes.KindType, Name: basetypes.TypeNameAny, Language: node.Language},
-		Role: role, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: "fallback", Language: node.Language},
+		Role: role, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback, Language: node.Language},
 		Annotation: basetypes.TypeAnnotationAbsent, Classification: basetypes.UnresolvedTargetClassification(), Reason: basetypes.TypeDecisionMissingAnnotation,
 	}
 	return &candidate, nil
@@ -152,7 +239,7 @@ func returnFallbackCandidate(ctx context.Context, reader graph_store.ContextGrap
 		candidate := Candidate{
 			SourceID: callable.ID, Target: basetypes.ToNode{NodeKind: basetypes.KindType, Name: basetypes.TypeNameAny, Language: callable.Language},
 			Role: basetypes.TypeCandidateReturn, ReturnPosition: returnPosition,
-			Evidence:   basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: "fallback", Language: callable.Language},
+			Evidence:   basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback, Language: callable.Language},
 			Annotation: basetypes.TypeAnnotationAbsent, Classification: basetypes.UnresolvedTargetClassification(), Reason: basetypes.TypeDecisionMissingAnnotation,
 		}
 		return &candidate, nil

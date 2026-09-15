@@ -2,10 +2,12 @@ package calltarget
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/parser/basetypes"
@@ -33,8 +35,13 @@ func TestValueAndTypeAdaptersUseResolverIndexes(t *testing.T) {
 	localEarly := &basetypes.Node{ID: "early", Kind: basetypes.KindLocal, Name: "value", FilePath: "main.go", StartLine: 2}
 	localLate := &basetypes.Node{ID: "late", Kind: basetypes.KindLocal, Name: "value", FilePath: "main.go", StartLine: 5}
 	typeNode := &basetypes.Node{ID: "service", Kind: basetypes.KindType, Name: "Service"}
-	typedAs := &basetypes.Edge{From: localLate.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs}
+	typedAs := &basetypes.Edge{From: localLate.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{
+		basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation,
+	}}
+	graph := graph_memory.New()
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{localEarly, localLate, typeNode}, []*basetypes.Edge{typedAs})
 	ctx := &ResolverContext{
+		context:        context.Background(),
 		nodesByName:    map[string][]*basetypes.Node{"value": {localEarly, localLate}},
 		nodeByID:       map[string]*basetypes.Node{typeNode.ID: typeNode},
 		outEdgesByNode: map[string][]*basetypes.Edge{localLate.ID: {nil, typedAs}},
@@ -43,23 +50,81 @@ func TestValueAndTypeAdaptersUseResolverIndexes(t *testing.T) {
 	if got := sameFileValueCandidate(ctx, call, "value"); got != localLate {
 		t.Fatalf("sameFileValueCandidate() = %#v", got)
 	}
-	if got := New(nil).localTypedAsType(ctx, localLate.ID); got != "Service" {
-		t.Fatalf("localTypedAsType() = %q", got)
+	if got, truncated := New(graph).localReceiverFlowType(ctx, localLate.ID); got != "Service" || truncated {
+		t.Fatalf("localReceiverFlowType() = %q, truncated=%v", got, truncated)
 	}
 }
 
 func TestLocalTypedAsTypeRejectsTiedAmbiguity(t *testing.T) {
 	first := &basetypes.Node{ID: "first", Kind: basetypes.KindType, Name: "First"}
 	second := &basetypes.Node{ID: "second", Kind: basetypes.KindType, Name: "Second"}
+	local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal}
+	firstEdge := &basetypes.Edge{From: local.ID, To: first.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateReceiver), basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceSemantic), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceLSP}}
+	secondEdge := &basetypes.Edge{From: local.ID, To: second.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateReceiver), basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceSemantic), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceLSP}}
+	graph := graph_memory.New()
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{local, first, second}, []*basetypes.Edge{firstEdge, secondEdge})
 	ctx := &ResolverContext{
-		nodeByID: map[string]*basetypes.Node{first.ID: first, second.ID: second},
-		outEdgesByNode: map[string][]*basetypes.Edge{"local": {
-			{From: "local", To: first.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidenceSource: "lsp"}},
-			{From: "local", To: second.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidenceSource: "lsp"}},
-		}},
+		context:        context.Background(),
+		nodeByID:       map[string]*basetypes.Node{first.ID: first, second.ID: second},
+		outEdgesByNode: map[string][]*basetypes.Edge{local.ID: {firstEdge, secondEdge}},
 	}
-	if got := New(nil).localTypedAsType(ctx, "local"); got != "" {
-		t.Fatalf("ambiguous local type = %q, want empty", got)
+	if got, truncated := New(graph).localReceiverFlowType(ctx, local.ID); got != "" || truncated {
+		t.Fatalf("ambiguous local type = %q, truncated=%v, want empty", got, truncated)
+	}
+}
+
+func TestLocalTypedAsTypeUsesBoundedValueFlow(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	typeNode := &basetypes.Node{ID: "service", Kind: basetypes.KindType, Name: "Service"}
+	values := []*basetypes.Node{{ID: "receiver", Kind: basetypes.KindLocal}, {ID: "assigned", Kind: basetypes.KindLocal}, {ID: "origin", Kind: basetypes.KindLocal}}
+	edges := []*basetypes.Edge{
+		{From: values[1].ID, To: values[0].ID, Kind: basetypes.EdgeValueFlow},
+		{From: values[2].ID, To: values[1].ID, Kind: basetypes.EdgeArgOf},
+		{From: values[2].ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+	}
+	graph.AddBatchContext(ctx, append(values, typeNode), edges)
+	resolver := New(graph)
+	resolverContext := &ResolverContext{context: ctx, nodeByID: map[string]*basetypes.Node{typeNode.ID: typeNode}}
+	if got, truncated := resolver.localReceiverFlowType(resolverContext, values[0].ID); got != "Service" || truncated {
+		t.Fatalf("receiver flow type = %q, truncated=%v", got, truncated)
+	}
+}
+
+func TestLocalReceiverFlowUsesResolverSnapshotReader(t *testing.T) {
+	ctx := context.Background()
+	snapshot := graph_memory.New()
+	local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal}
+	typeNode := &basetypes.Node{ID: "service", Kind: basetypes.KindType, Name: "Service"}
+	typedAs := &basetypes.Edge{From: local.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{
+		basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation,
+	}}
+	snapshot.AddBatchContext(ctx, []*basetypes.Node{local, typeNode}, []*basetypes.Edge{typedAs})
+	resolver := New(graph_memory.New())
+	got, truncated := resolver.localReceiverFlowType(&ResolverContext{context: ctx, reader: snapshot}, local.ID)
+	if got != "Service" || truncated {
+		t.Fatalf("snapshot receiver type = %q, truncated=%v", got, truncated)
+	}
+}
+
+func TestLocalTypedAsTypeRejectsTruncatedValueFlow(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	for index := 0; index <= typecandidate.ReceiverFlowMaxDepth+1; index++ {
+		graph.AddNodeContext(ctx, &basetypes.Node{ID: fmt.Sprintf("value-%d", index), Kind: basetypes.KindLocal})
+		if index > 0 {
+			graph.AddEdgeContext(ctx, &basetypes.Edge{From: fmt.Sprintf("value-%d", index), To: fmt.Sprintf("value-%d", index-1), Kind: basetypes.EdgeValueFlow})
+		}
+	}
+	resolver := New(graph)
+	resolverContext := &ResolverContext{context: ctx}
+	if got, truncated := resolver.localReceiverFlowType(resolverContext, "value-0"); got != "" || !truncated {
+		t.Fatalf("truncated receiver flow = %q, truncated=%v", got, truncated)
+	}
+	call := &basetypes.Edge{From: "caller", To: "unresolved", Kind: basetypes.EdgeCalls}
+	facts := &receiverVariableFacts{resolver: resolver, ctx: resolverContext, edge: call, local: &basetypes.Node{ID: "value-0", Kind: basetypes.KindLocal}, localRead: true}
+	if got := facts.TypedAs(); got != "" || call.Meta[basetypes.MetaTypeDecisionReason] != string(basetypes.TypeDecisionValueFlowLimit) {
+		t.Fatalf("truncated receiver facts = %q, metadata=%v", got, call.Meta)
 	}
 }
 

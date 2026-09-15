@@ -57,7 +57,9 @@ func TestSeedResolverUsesTypedReceiverWithoutGlobalNameMatch(t *testing.T) {
 	graph.AddNodeContext(context.Background(), local)
 	graph.AddEdgeContext(context.Background(), seedCallEdge(seedHandlerID(), method.ID, "handler.go", ""))
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: seedHandlerID(), Kind: basetypes.EdgeMemberOf})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{
+		basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation,
+	}})
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go", Line: 20,
 	}, SeedResolvePolicy{})

@@ -39,7 +39,38 @@ func ListTypeSlots(ctx context.Context, reader graph_store.ContextGraphReader, s
 	if err := json.Unmarshal(data, &slots); err != nil {
 		return nil, err
 	}
+	for _, slot := range slots {
+		if err := basetypes.ValidateTypeSlotFact(slot); err != nil {
+			return nil, err
+		}
+	}
 	return slots, nil
+}
+
+// ListTypeCandidateCapacity returns provider-local admission diagnostics for a source node.
+func ListTypeCandidateCapacity(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string) ([]basetypes.TypeCandidateCapacityFact, error) {
+	node, err := reader.GetNodeContext(ctx, sourceID)
+	if err != nil || node == nil || node.Meta == nil {
+		return nil, err
+	}
+	raw, ok := node.Meta[basetypes.MetaTypeCandidateCapacity]
+	if !ok {
+		return nil, nil
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var facts []basetypes.TypeCandidateCapacityFact
+	if err := json.Unmarshal(data, &facts); err != nil {
+		return nil, err
+	}
+	for _, fact := range facts {
+		if err := basetypes.ValidateTypeCandidateCapacityFact(fact); err != nil {
+			return nil, err
+		}
+	}
+	return facts, nil
 }
 
 // ListReceiverTypeCandidates lists inferred candidates for a receiver value.
@@ -49,11 +80,6 @@ func ListReceiverTypeCandidates(ctx context.Context, reader graph_store.ContextG
 		candidates[index].Role = basetypes.TypeCandidateReceiver
 	}
 	return candidates, err
-}
-
-// SelectEffectiveTypes keeps all candidates tied at the strongest evidence level.
-func SelectEffectiveTypes(candidates []Candidate) []Candidate {
-	return basetypes.SelectEffectiveTypes(candidates)
 }
 
 func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, sourceID string, returns bool) ([]Candidate, error) {
@@ -78,6 +104,20 @@ func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, 
 			role = basetypes.TypeCandidateReturn
 		}
 		candidate := CandidateFromEdge(sourceID, edge, role)
+		if targetNode, targetErr := reader.GetNodeContext(ctx, edge.To); targetErr != nil {
+			return nil, targetErr
+		} else if targetNode != nil {
+			candidate.Target.ID = targetNode.ID
+			candidate.Target.NodeKind = targetNode.Kind
+			candidate.Target.Name = targetNode.Name
+			candidate.Target.QualName = targetNode.QualName
+			candidate.Target.PkgName = targetNode.PkgName
+			candidate.Target.Language = targetNode.Language
+			candidate.Target.IsResolved = true
+		}
+		if err := basetypes.ValidateTypeCandidate(candidate); err != nil {
+			return nil, err
+		}
 		result = append(result, candidate)
 	}
 	return basetypes.SortTypeCandidates(result), nil

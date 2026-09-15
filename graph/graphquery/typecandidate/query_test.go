@@ -3,6 +3,7 @@ package typecandidate
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -16,7 +17,7 @@ func TestCandidateSelectionAndReturnSlots(t *testing.T) {
 	source := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Meta: map[string]any{
 		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
 			Role: basetypes.TypeCandidateValue, Raw: "User | Admin", Annotation: basetypes.TypeAnnotationComposite,
-			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: "ast_annotation"},
+			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType,
 		}},
 	}}
 	callable := &basetypes.Node{ID: "function", Kind: basetypes.KindFunction}
@@ -26,16 +27,16 @@ func TestCandidateSelectionAndReturnSlots(t *testing.T) {
 		graph.AddNodeContext(ctx, node)
 	}
 	graph.AddEdgeContext(ctx, &basetypes.Edge{From: source.ID, To: declared.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: "ast_annotation"}})
-	graph.AddEdgeContext(ctx, &basetypes.Edge{From: source.ID, To: inferred.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceInferred)}})
-	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: inferred.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: 1}})
-	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: declared.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: 0}})
-	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: inferred.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateReturn), basetypes.MetaReturnPosition: 2, basetypes.MetaTypeEvidenceSource: "lsp"}})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: source.ID, To: inferred.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceInferred), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceDataflow}})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: inferred.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: 1, basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: declared.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: inferred.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateReturn), basetypes.MetaReturnPosition: 2, basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceSemantic), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceLSP}})
 
 	candidates, err := ListTypeCandidates(ctx, graph, source.ID)
 	if err != nil || len(candidates) != 2 {
 		t.Fatalf("ListTypeCandidates() = %#v, %v", candidates, err)
 	}
-	selected := SelectEffectiveTypes(candidates)
+	selected := basetypes.SelectEffectiveTypes(candidates)
 	if len(selected) != 1 || selected[0].Target.ID != declared.ID {
 		t.Fatalf("SelectEffectiveTypes() = %#v", selected)
 	}
@@ -52,7 +53,7 @@ func TestListTypeSlotsDecodesTargetFreeDeclarations(t *testing.T) {
 		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
 			Role: basetypes.TypeCandidateReturn, ReturnPosition: 1, Raw: "A | B",
 			Annotation: basetypes.TypeAnnotationComposite, Shape: basetypes.DeclaredTypeShapeUnion,
-			Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: "ast_annotation"},
+			Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType,
 		}},
 	}}
 	graph.AddNodeContext(ctx, node)
@@ -72,8 +73,9 @@ func TestSQLiteCandidateMetadataRoundTrip(t *testing.T) {
 	source := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Meta: map[string]any{
 		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
 			Role: basetypes.TypeCandidateValue, Raw: "User | Admin", Annotation: basetypes.TypeAnnotationComposite,
-			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: "ast_annotation"},
+			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType,
 		}},
+		basetypes.MetaTypeCandidateCapacity: []basetypes.TypeCandidateCapacityFact{{Provider: "lsp", Role: basetypes.TypeCandidateReceiver, OriginalCount: 10, RetainedCount: 8, Overflowed: true}},
 	}}
 	target := &basetypes.Node{ID: "user", Kind: basetypes.KindType, Name: "User"}
 	if err := graph.AddNodeContext(ctx, source); err != nil {
@@ -101,6 +103,10 @@ func TestSQLiteCandidateMetadataRoundTrip(t *testing.T) {
 	if err != nil || len(slots) != 1 || slots[0].Raw != "User | Admin" {
 		t.Fatalf("round-trip slots = %#v, %v", slots, err)
 	}
+	capacity, err := ListTypeCandidateCapacity(ctx, graph, source.ID)
+	if err != nil || len(capacity) != 1 || !capacity[0].Overflowed || capacity[0].OriginalCount != 10 || capacity[0].RetainedCount != 8 {
+		t.Fatalf("round-trip capacity = %#v, %v", capacity, err)
+	}
 }
 
 func TestSQLitePreservesRepeatedTargetAcrossTypeSlots(t *testing.T) {
@@ -119,7 +125,7 @@ func TestSQLitePreservesRepeatedTargetAcrossTypeSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	for position := 0; position < 2; position++ {
-		if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: target.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: position}}); err != nil {
+		if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: callable.ID, To: target.ID, Kind: basetypes.EdgeReturns, Meta: map[string]any{basetypes.MetaReturnPosition: position, basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -172,15 +178,36 @@ func TestResolveEffectiveTypeAddsQueryOnlyFallback(t *testing.T) {
 	}
 }
 
+func TestResolveEffectiveTypeAddsFallbackForMissingAnnotationSlot(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	param := &basetypes.Node{ID: "missing-slot", Kind: basetypes.KindParam, Language: basetypes.LanguageJavaScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
+			Role: basetypes.TypeCandidateParameter, Annotation: basetypes.TypeAnnotationAbsent,
+			Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback},
+			Reason:   basetypes.TypeDecisionMissingAnnotation,
+		}},
+	}}
+	graph.AddNodeContext(ctx, param)
+	resolution, err := ResolveEffectiveType(ctx, graph, param.ID, basetypes.TypeCandidateParameter, 0)
+	if err != nil || !resolution.UsedFallback || len(resolution.Effective) != 1 || len(resolution.Slots) != 1 {
+		t.Fatalf("ResolveEffectiveType() = %#v, %v", resolution, err)
+	}
+}
+
 func TestResolveEffectiveTypeDoesNotFallbackForExplicitSlotOrReturn(t *testing.T) {
 	graph := graph_memory.New()
 	ctx := context.Background()
 	value := &basetypes.Node{ID: "value", Kind: basetypes.KindLocal, Language: basetypes.LanguageTypeScript, Meta: map[string]any{
-		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateValue, Raw: "A | B", Annotation: basetypes.TypeAnnotationComposite, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: "ast_annotation"}}},
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateValue, Raw: "A | B", Annotation: basetypes.TypeAnnotationComposite, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType}},
 	}}
 	callable := &basetypes.Node{ID: "callable", Kind: basetypes.KindFunction, Language: basetypes.LanguageTypeScript}
+	parseFailure := &basetypes.Node{ID: "parse-failure", Kind: basetypes.KindLocal, Language: basetypes.LanguageTypeScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateValue, Raw: "Broken<", Annotation: basetypes.TypeAnnotationUnresolved, Shape: basetypes.DeclaredTypeShapeUnknown, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionParseFailure}},
+	}}
 	graph.AddNodeContext(ctx, value)
 	graph.AddNodeContext(ctx, callable)
+	graph.AddNodeContext(ctx, parseFailure)
 	valueResolution, err := ResolveEffectiveType(ctx, graph, value.ID, basetypes.TypeCandidateValue, 0)
 	if err != nil || len(valueResolution.Effective) != 0 || len(valueResolution.Slots) != 1 || valueResolution.UsedFallback {
 		t.Fatalf("composite resolution = %#v, %v", valueResolution, err)
@@ -188,6 +215,26 @@ func TestResolveEffectiveTypeDoesNotFallbackForExplicitSlotOrReturn(t *testing.T
 	returnResolution, err := ResolveEffectiveType(ctx, graph, callable.ID, basetypes.TypeCandidateReturn, 0)
 	if err != nil || len(returnResolution.Effective) != 0 || returnResolution.UsedFallback {
 		t.Fatalf("return resolution = %#v, %v", returnResolution, err)
+	}
+	parseResolution, err := ResolveEffectiveType(ctx, graph, parseFailure.ID, basetypes.TypeCandidateValue, 0)
+	if err != nil || len(parseResolution.Effective) != 0 || len(parseResolution.Slots) != 1 || parseResolution.UsedFallback {
+		t.Fatalf("parse-failure resolution = %#v, %v", parseResolution, err)
+	}
+}
+
+func TestResolveEffectiveTypeDoesNotFallbackWhenSlotFactsConflict(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	node := &basetypes.Node{ID: "mixed-slot", Kind: basetypes.KindLocal, Language: basetypes.LanguageTypeScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{
+			{Role: basetypes.TypeCandidateValue, Annotation: basetypes.TypeAnnotationAbsent, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback}, Reason: basetypes.TypeDecisionMissingAnnotation},
+			{Role: basetypes.TypeCandidateValue, Raw: "A | B", Annotation: basetypes.TypeAnnotationComposite, Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType},
+		},
+	}}
+	graph.AddNodeContext(ctx, node)
+	resolution, err := ResolveEffectiveType(ctx, graph, node.ID, basetypes.TypeCandidateValue, 0)
+	if err != nil || resolution.UsedFallback || len(resolution.Effective) != 0 || len(resolution.Slots) != 2 {
+		t.Fatalf("mixed slot resolution = %#v, %v", resolution, err)
 	}
 }
 
@@ -261,9 +308,11 @@ func TestResolveEffectiveTypeKeepsSlotAndStrongestCandidates(t *testing.T) {
 	graph := graph_memory.New()
 	ctx := context.Background()
 	source := &basetypes.Node{ID: "value", Kind: basetypes.KindLocal, Meta: map[string]any{
-		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateReceiver, Raw: "User | Admin"}},
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateReceiver, Raw: "User | Admin", Annotation: basetypes.TypeAnnotationComposite, Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType}},
 	}}
 	graph.AddNodeContext(ctx, source)
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "declared", Kind: basetypes.KindType})
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "inferred", Kind: basetypes.KindType})
 	graph.AddEdgeContext(ctx, &basetypes.Edge{From: source.ID, To: "declared", Kind: basetypes.EdgeTypedAs, Meta: map[string]any{
 		basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: "ast_annotation",
 	}})
@@ -284,16 +333,63 @@ func TestResolveEffectiveTypeKeepsSlotAndStrongestCandidates(t *testing.T) {
 }
 
 func TestSelectUniqueEffectiveTypePreservesCanonicalAmbiguity(t *testing.T) {
-	resolution := ResolveCandidateSet([]Candidate{
+	candidates := []Candidate{
 		{Target: basetypes.ToNode{ID: "first"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: "lsp"}},
 		{Target: basetypes.ToNode{ID: "second"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: "lsp"}},
-	}, nil)
+	}
 	keys := map[string]string{"first": "User", "second": "Admin"}
+	resolution := ResolveCandidateSetWithKey(candidates, nil, func(candidate Candidate) string { return keys[candidate.TargetID()] })
 	if _, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); ok {
 		t.Fatal("different canonical types must remain ambiguous")
 	}
 	keys["second"] = "User"
-	if candidate, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); !ok || candidate.TargetID() != "first" {
+	equivalentResolution := ResolveCandidateSetWithKey(candidates, nil, func(candidate Candidate) string { return keys[candidate.TargetID()] })
+	if candidate, ok := SelectUniqueEffectiveType(equivalentResolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); !ok || candidate.TargetID() != "first" {
 		t.Fatalf("equivalent candidates = %#v, %v", candidate, ok)
+	}
+}
+
+func TestResolveCandidateSetDerivesConflictsFromAllNonFallbackEvidence(t *testing.T) {
+	resolution := ResolveCandidateSetWithKey([]Candidate{
+		{Target: basetypes.ToNode{ID: "declared"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{Target: basetypes.ToNode{ID: "inferred"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceInferred, Source: basetypes.TypeEvidenceSourceDataflow}},
+		{Target: basetypes.ToNode{Name: basetypes.TypeNameAny}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback}},
+	}, nil, func(candidate Candidate) string {
+		if candidate.Evidence.Source == basetypes.TypeEvidenceSourceFallback {
+			return "Any"
+		}
+		return candidate.TargetID()
+	})
+	if len(resolution.Effective) != 1 || resolution.Effective[0].TargetID() != "declared" {
+		t.Fatalf("effective candidates = %#v", resolution.Effective)
+	}
+	if len(resolution.Conflicts) != 1 || len(resolution.Conflicts[0].Candidates) != 2 {
+		t.Fatalf("conflicts = %#v", resolution.Conflicts)
+	}
+	wantKeys := []string{"declared", "inferred"}
+	if !reflect.DeepEqual(resolution.Conflicts[0].CanonicalKeys, wantKeys) {
+		t.Fatalf("conflict keys = %#v, want %#v", resolution.Conflicts[0].CanonicalKeys, wantKeys)
+	}
+	if _, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return candidate.TargetID() }); ok {
+		t.Fatal("known conflicts must prevent unique effective type selection")
+	}
+}
+
+func TestListTypeCandidateCapacityFiltersResolutionSlot(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	node := &basetypes.Node{ID: "capacity", Kind: basetypes.KindFunction, Language: basetypes.LanguagePython, Meta: map[string]any{
+		basetypes.MetaTypeCandidateCapacity: []basetypes.TypeCandidateCapacityFact{
+			{Provider: "python", Role: basetypes.TypeCandidateReturn, OriginalCount: 10, RetainedCount: 8, Overflowed: true},
+			{Provider: "python", Role: basetypes.TypeCandidateReturn, ReturnPosition: 1, OriginalCount: 2, RetainedCount: 2},
+		},
+	}}
+	graph.AddNodeContext(ctx, node)
+	resolution, err := ResolveEffectiveType(ctx, graph, node.ID, basetypes.TypeCandidateReturn, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resolution.Capacity) != 1 || resolution.Capacity[0].ReturnPosition != 1 || resolution.Capacity[0].OriginalCount != 2 {
+		t.Fatalf("capacity = %#v", resolution.Capacity)
 	}
 }

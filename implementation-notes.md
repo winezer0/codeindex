@@ -2947,8 +2947,26 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Access facts now use `AccessScope*`, `AccessScopes`, `access_scopes_json`, and `access_scope_state` across indexing, resolver policy, SQLite, query projection, and tests.
 - Existing SQLite indexes are intentionally invalid after this schema replacement and must be rebuilt; no old-column compatibility or migration path is provided.
 - SQLite schema version is now 14, and the schema contract requires `call_boundary_kind` on both nodes and edges.
-# 2026-09-15 生产级 callable fallback 控制与审计
+## 2026-09-15 生产级 callable fallback 控制与审计
 
 - `IndexConfig.EnableStdlibCallableFallback` 默认开启，并贯通单仓 resolver pipeline、multi-repo 全局 pipeline 和 CLI；多仓任务拒绝混合策略，避免全局 pass 破坏单仓配置边界。
 - 精确目录边保留 `EvidenceSystemCatalog`；包级兜底边写入 `MetaCallableFallback=true`。`graphstats` 输出 `exact_catalog`、`callable_fallback`、`other` 来源分布。
 - 新增全语言 easy fixture 与 go-sec-code 无 Go Analysis A/B 门禁；关闭模式禁止出现兜底标记，开启模式逐边验证标准库、已解析、显式导入和 heuristic 证据。
+
+## 2026-09-15 Unified dynamic type resolution
+
+- `graphquery/typecandidate` validates and returns candidates, target-free slots, conflicts, and provider-local capacity diagnostics as the sole query authority.
+- Query-only `Any` is synthesized only for missing-annotation or unbounded-generic slots allowed by language capabilities; composite and parse-failure slots suppress fallback.
+- Conflicts are derived from all non-fallback evidence before effective-priority selection, using consumer-owned canonical type keys where normalization is required.
+- Receiver value-flow lookup traces assignment, argument, and return bindings with depth 16, node limit 512, and cycle detection. Truncated evidence remains diagnostic and cannot trigger a unique receiver upgrade.
+- Parser contract revision 16 rejects older indexes and requires rebuilding; no compatibility decoder or migration path is provided.
+- Call-target receiver filtering now consumes the same bounded assignment, argument, and return-flow query; the obsolete local type-selection wrapper was removed.
+- Call-target receiver flow reads through the immutable per-run resolver snapshot, so concurrent graph changes cannot mix two graph versions in one resolution decision.
+- The internal protocol-neutral query service exposes all, declared, inferred, and fallback views together with slots, conflicts, capacity, and fallback use. Missing source nodes return the shared `node_not_found` error. This operation is intentionally not registered in MCP, HTTP, or JSON-RPC.
+- The query contract is `codeindex-query-v3`; the version bump covers the internal type-evidence result contract. No WebUI surface was added.
+
+## 2026-09-15 Dynamic type conflict audit regression
+
+- Rebuilt the seven requested `vulndemo` samples from detached `main` (`e7e5bf6`) with the current CodeIndex binary. The runs completed without indexing errors and produced no metadata violations: `candidate-resolution` 22 nodes/36 edges (32 resolved, 4 unresolved, 3 type slots), `callable-visibility` 81/98 (92/6), `go-internal-access` 16/12 (8/4), `build-identity-multi-project` 17/11 (10/1), `go-routemap-multilevel` 26/57 (56/1), `go-routemap-single-file-hierarchy` 14/28 (28/0), and `easy/go` 52/122 (121/1, 6 type-candidate edges).
+- The remaining unresolved relations are explicit ambiguity or missing-target boundaries, not silent candidate truncation: the sample runs retained `possible`/`unresolved` graph semantics and did not promote conflicting candidates to confirmed targets. The single-file route-map sample remained fully resolved.
+- Added an end-to-end Memory graph regression proving conflicting dynamic receiver evidence yields no unique upgrade, while the unresolved call still returns a `potential` Source-to-Sink path and preserves both candidate IDs in the diagnostic gap.
