@@ -111,6 +111,9 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		return false, nil
 	}
 	if receiverType == "" {
+		receiverType = r.inferReceiverPathType(ctx, e)
+	}
+	if receiverType == "" {
 		receiverType = r.inferReceiverVariableType(ctx, e, methodName)
 	}
 	if receiverType == "" || methodName == "" {

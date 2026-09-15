@@ -177,7 +177,7 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 			arity, exact = method.ArgCount, true
 		}
 	}
-	fallbackAllowed := r.callableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
+	fallbackAllowed := r.stdlibCallableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
 	if !exact && !fallbackAllowed {
 		return false, nil
 	}

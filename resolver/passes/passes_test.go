@@ -442,7 +442,7 @@ func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) 
 				ResolutionEvidence: basetypes.EvidenceExplicitImport,
 			}
 			g.AddEdgeContext(context.Background(), edge)
-			got, _, err := SynthesizeExternalCallsWithFilterOptions(context.Background(), g, nil, ExternalCallOptions{EnableCallableFallback: test.enabled})
+			got, _, err := SynthesizeExternalCallsWithFilterOptions(context.Background(), g, nil, ExternalCallOptions{EnableStdlibCallableFallback: test.enabled})
 			if err != nil {
 				t.Fatal(err)
 			}

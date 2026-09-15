@@ -178,7 +178,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err != nil {
 		return res, err
 	}
-	global, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableCallableFallback)
+	global, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
 	if err != nil {
 		return res, err
 	}
@@ -356,9 +356,9 @@ func requireConsistentCallableFallback(repos []RepoConfig) error {
 	if len(repos) < 2 {
 		return nil
 	}
-	enabled := repos[0].Config.EnableCallableFallback
+	enabled := repos[0].Config.EnableStdlibCallableFallback
 	for i := 1; i < len(repos); i++ {
-		if repos[i].Config.EnableCallableFallback != enabled {
+		if repos[i].Config.EnableStdlibCallableFallback != enabled {
 			return fmt.Errorf("repo config %d has inconsistent callable fallback policy", i)
 		}
 	}
@@ -372,12 +372,12 @@ func repoPrefixOf(repo RepoConfig) string {
 	}
 	return repo.Precontext.Repo.RepoPrefix
 }
-func (mi *MultiIndexer) runGlobalResolve(ctx context.Context, disableCallableFallback bool) (resolverpipeline.Result, error) {
+func (mi *MultiIndexer) runGlobalResolve(ctx context.Context, disableStdlibCallableFallback bool) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
-		Context:                 ctx,
-		Graph:                   mi.graph,
-		PendingDataflow:         mi.pendingDataflowStore,
-		DisableCallableFallback: disableCallableFallback,
+		Context:                       ctx,
+		Graph:                         mi.graph,
+		PendingDataflow:               mi.pendingDataflowStore,
+		DisableStdlibCallableFallback: disableStdlibCallableFallback,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},

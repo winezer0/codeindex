@@ -81,7 +81,7 @@ type ContractMetadata struct {
 	BuiltinCatalogFingerprint     string         `json:"builtin_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
-	CallableFallbackEnabled       *bool          `json:"callable_fallback_enabled,omitempty"`
+	StdlibCallableFallbackEnabled *bool          `json:"stdlib_callable_fallback_enabled,omitempty"`
 }
 
 // Current returns the analysis identity used by the current process.
@@ -119,10 +119,10 @@ func ContractSnapshot() string {
 	return string(data)
 }
 
-// ContractSnapshotWithCallableFallback returns the persisted contract plus runtime indexing policy.
-func ContractSnapshotWithCallableFallback(enabled bool) string {
+// ContractSnapshotWithStdlibCallableFallback returns the persisted contract plus runtime indexing policy.
+func ContractSnapshotWithStdlibCallableFallback(enabled bool) string {
 	metadata := currentMetadata()
-	metadata.CallableFallbackEnabled = &enabled
+	metadata.StdlibCallableFallbackEnabled = &enabled
 	data, err := json.Marshal(metadata)
 	if err != nil {
 		return "{}"
@@ -145,20 +145,20 @@ func ContractStale(stored string) bool {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return true
 	}
-	metadata.CallableFallbackEnabled = nil
+	metadata.StdlibCallableFallbackEnabled = nil
 	return !reflect.DeepEqual(metadata, currentMetadata())
 }
 
 // RuntimeContractStale reports whether base contract or callable fallback policy changed.
-func RuntimeContractStale(stored string, callableFallbackEnabled bool) bool {
+func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) bool {
 	if ContractStale(stored) {
 		return true
 	}
 	var metadata ContractMetadata
-	if json.Unmarshal([]byte(stored), &metadata) != nil || metadata.CallableFallbackEnabled == nil {
+	if json.Unmarshal([]byte(stored), &metadata) != nil || metadata.StdlibCallableFallbackEnabled == nil {
 		return true
 	}
-	return *metadata.CallableFallbackEnabled != callableFallbackEnabled
+	return *metadata.StdlibCallableFallbackEnabled != stdlibCallableFallbackEnabled
 }
 
 // CacheKey returns one stable identity for all cache inputs.

@@ -51,48 +51,48 @@ const (
 
 // cliArgs represents the set of command-line arguments.
 type cliArgs struct {
-	repoPath                string
-	format                  outputFormat
-	outFile                 string
-	repoPrefix              string
-	workspace               string
-	workers                 int
-	enableTSTypes           bool
-	enableGoAnalysis        bool
-	enableLSP               bool
-	enableSCIP              bool
-	enableCrash             bool
-	disableValueFlow        bool
-	disableCallableFallback bool
-	onlyPrecise             bool
-	includeTestFiles        bool
-	origins                 string
-	logFile                 string
-	logLevel                string
-	logFormat               string
-	progress                progressMode
+	repoPath                      string
+	format                        outputFormat
+	outFile                       string
+	repoPrefix                    string
+	workspace                     string
+	workers                       int
+	enableTSTypes                 bool
+	enableGoAnalysis              bool
+	enableLSP                     bool
+	enableSCIP                    bool
+	enableCrash                   bool
+	disableValueFlow              bool
+	disableStdlibCallableFallback bool
+	onlyPrecise                   bool
+	includeTestFiles              bool
+	origins                       string
+	logFile                       string
+	logLevel                      string
+	logFormat                     string
+	progress                      progressMode
 }
 type cliOptions struct {
-	RepoPath                string `short:"r" long:"repo" required:"true" description:"Repository root path"`
-	Format                  string `short:"o" long:"output" default:"json" choice:"json" choice:"sqlite" description:"Output format"`
-	OutFile                 string `short:"f" long:"out-file" description:"Output file path; JSON defaults to codeindex.json"`
-	RepoPrefix              string `short:"p" long:"repo-prefix" description:"Repository prefix"`
-	Workspace               string `short:"w" long:"workspace" description:"Workspace ID"`
-	Workers                 int    `short:"j" long:"workers" default:"0" description:"Indexing and crash-isolated parsing workers; 0 uses logical CPU count"`
-	EnableTSTypes           bool   `short:"t" long:"enable-tstypes" description:"Enable Tree-sitter language type providers"`
-	EnableGoAnalysis        bool   `long:"go-analysis" description:"Enable compiler-level Go type analysis"`
-	EnableSCIP              bool   `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
-	EnableLSP               bool   `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
-	EnableCrash             bool   `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
-	DisableValueFlow        bool   `short:"v" long:"disable-value-flow" description:"Disable value-flow propagation while retaining call and API flow extraction"`
-	DisableCallableFallback bool   `long:"disable-callable-fallback" description:"Disable exact-package callable fallback resolution"`
-	OnlyPrecise             bool   `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
-	IncludeTestFiles        bool   `long:"include-test-files" description:"Include test source files in the index"`
-	Origins                 string `short:"g" long:"origin" description:"Comma-separated JSON edge origin allowlist"`
-	LogFile                 string `long:"log-file" description:"JSON log file path; empty disables file output"`
-	LogLevel                string `long:"log-level" default:"info" choice:"debug" choice:"info" choice:"warn" choice:"error" description:"Minimum log level"`
-	LogFormat               string `long:"log-format" default:"LM" description:"Console fields: T,L,C,M or off"`
-	Progress                string `long:"progress" default:"auto" choice:"auto" choice:"time" choice:"detail" choice:"off" description:"Progress display mode"`
+	RepoPath                      string `short:"r" long:"repo" required:"true" description:"Repository root path"`
+	Format                        string `short:"o" long:"output" default:"json" choice:"json" choice:"sqlite" description:"Output format"`
+	OutFile                       string `short:"f" long:"out-file" description:"Output file path; JSON defaults to codeindex.json"`
+	RepoPrefix                    string `short:"p" long:"repo-prefix" description:"Repository prefix"`
+	Workspace                     string `short:"w" long:"workspace" description:"Workspace ID"`
+	Workers                       int    `short:"j" long:"workers" default:"0" description:"Indexing and crash-isolated parsing workers; 0 uses logical CPU count"`
+	EnableTSTypes                 bool   `short:"t" long:"enable-tstypes" description:"Enable Tree-sitter language type providers"`
+	EnableGoAnalysis              bool   `long:"go-analysis" description:"Enable compiler-level Go type analysis"`
+	EnableSCIP                    bool   `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
+	EnableLSP                     bool   `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
+	EnableCrash                   bool   `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
+	DisableValueFlow              bool   `short:"v" long:"disable-value-flow" description:"Disable value-flow propagation while retaining call and API flow extraction"`
+	DisableStdlibCallableFallback bool   `long:"disable-stdlib-callable-fallback" description:"Disable standard-library callable fallback resolution"`
+	OnlyPrecise                   bool   `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
+	IncludeTestFiles              bool   `long:"include-test-files" description:"Include test source files in the index"`
+	Origins                       string `short:"g" long:"origin" description:"Comma-separated JSON edge origin allowlist"`
+	LogFile                       string `long:"log-file" description:"JSON log file path; empty disables file output"`
+	LogLevel                      string `long:"log-level" default:"info" choice:"debug" choice:"info" choice:"warn" choice:"error" description:"Minimum log level"`
+	LogFormat                     string `long:"log-format" default:"LM" description:"Console fields: T,L,C,M or off"`
+	Progress                      string `long:"progress" default:"auto" choice:"auto" choice:"time" choice:"detail" choice:"off" description:"Progress display mode"`
 }
 
 func main() {
@@ -116,7 +116,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableGoAnalysis: options.EnableGoAnalysis, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, disableCallableFallback: options.DisableCallableFallback, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableGoAnalysis: options.EnableGoAnalysis, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, disableStdlibCallableFallback: options.DisableStdlibCallableFallback, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -323,7 +323,7 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Log
 	cfg.EnableSCIP = args.enableSCIP
 	cfg.EnableTSTypes = args.enableTSTypes
 	cfg.EnableGoAnalysis = args.enableGoAnalysis
-	cfg.EnableCallableFallback = !args.disableCallableFallback
+	cfg.EnableStdlibCallableFallback = !args.disableStdlibCallableFallback
 	cfg.EnableSemanticPhase = args.enableTSTypes || args.enableGoAnalysis || args.enableLSP || args.enableSCIP
 	cfg.CrashIsolation = args.enableCrash
 	cfg.DisableValueFlow = args.disableValueFlow

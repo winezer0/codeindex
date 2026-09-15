@@ -20,10 +20,10 @@ func TestIndexer_CallableFallbackAllLanguages(t *testing.T) {
 		}
 		t.Run(testCase.Name, func(t *testing.T) {
 			enabled := newTestdataIndexerConfig()
-			enabled.EnableCallableFallback = true
+			enabled.EnableStdlibCallableFallback = true
 			enabledEdges, _, _, _, _, enabledFailed, _, _ := indexerRunWithConfig(t, easyFixturePath(testCase.Dir), enabled)
 			disabled := newTestdataIndexerConfig()
-			disabled.EnableCallableFallback = false
+			disabled.EnableStdlibCallableFallback = false
 			disabledEdges, _, _, _, _, disabledFailed, _, _ := indexerRunWithConfig(t, easyFixturePath(testCase.Dir), disabled)
 			require.Zero(t, enabledFailed)
 			require.Zero(t, disabledFailed)
@@ -46,10 +46,10 @@ func TestIndexer_CallableFallbackGoSecCode(t *testing.T) {
 		t.Skip("skipping full go-sec-code callable fallback A/B indexing audit in short mode")
 	}
 	enabled := newTestdataIndexerConfig()
-	enabled.EnableCallableFallback = true
+	enabled.EnableStdlibCallableFallback = true
 	enabledEdges, _, _, _, _, enabledFailed, _, _ := indexerRunWithConfig(t, otherFixturePath("go-sec-code"), enabled)
 	disabled := newTestdataIndexerConfig()
-	disabled.EnableCallableFallback = false
+	disabled.EnableStdlibCallableFallback = false
 	disabledEdges, _, _, _, _, disabledFailed, _, _ := indexerRunWithConfig(t, otherFixturePath("go-sec-code"), disabled)
 	require.Zero(t, enabledFailed)
 	require.Zero(t, disabledFailed)

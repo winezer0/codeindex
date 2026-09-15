@@ -2949,6 +2949,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite schema version is now 14, and the schema contract requires `call_boundary_kind` on both nodes and edges.
 # 2026-09-15 生产级 callable fallback 控制与审计
 
-- `IndexConfig.EnableCallableFallback` 默认开启，并贯通单仓 resolver pipeline、multi-repo 全局 pipeline 和 CLI；多仓任务拒绝混合策略，避免全局 pass 破坏单仓配置边界。
+- `IndexConfig.EnableStdlibCallableFallback` 默认开启，并贯通单仓 resolver pipeline、multi-repo 全局 pipeline 和 CLI；多仓任务拒绝混合策略，避免全局 pass 破坏单仓配置边界。
 - 精确目录边保留 `EvidenceSystemCatalog`；包级兜底边写入 `MetaCallableFallback=true`。`graphstats` 输出 `exact_catalog`、`callable_fallback`、`other` 来源分布。
 - 新增全语言 easy fixture 与 go-sec-code 无 Go Analysis A/B 门禁；关闭模式禁止出现兜底标记，开启模式逐边验证标准库、已解析、显式导入和 heuristic 证据。

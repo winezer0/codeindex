@@ -24,12 +24,12 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 
 // ExternalCallOptions controls optional low-confidence external call synthesis.
 type ExternalCallOptions struct {
-	EnableCallableFallback bool
+	EnableStdlibCallableFallback bool
 }
 
 // SynthesizeExternalCallsWithFilter creates external placeholders and removes configured low-value calls.
 func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
-	return SynthesizeExternalCallsWithFilterOptions(ctx, g, filter, ExternalCallOptions{EnableCallableFallback: true})
+	return SynthesizeExternalCallsWithFilterOptions(ctx, g, filter, ExternalCallOptions{EnableStdlibCallableFallback: true})
 }
 
 // SynthesizeExternalCallsWithFilterOptions creates external placeholders using explicit policy options.
@@ -100,7 +100,7 @@ func SynthesizeExternalCallsWithFilterOptions(ctx context.Context, g graph_store
 			}
 			continue
 		}
-		toNode, ok := buildExternalCallToNode(e, moduleClass, options.EnableCallableFallback)
+		toNode, ok := buildExternalCallToNode(e, moduleClass, options.EnableStdlibCallableFallback)
 		if !ok {
 			continue
 		}
@@ -283,7 +283,7 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 }
 
 // buildExternalCallToNode constructs a placeholder node for an external call.
-func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClass, enableCallableFallback bool) (basetypes.ToNode, bool) {
+func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClass, enableStdlibCallableFallback bool) (basetypes.ToNode, bool) {
 	importPath := parseExternalTarget(e.To, moduleClass)
 	if importPath == "" {
 		return basetypes.ToNode{}, false
@@ -293,7 +293,7 @@ func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClas
 	if language == "" {
 		language = basetypes.LanguageGo
 	}
-	if moduleClass == basetypes.ModuleStandardLibrary && !knownStdlibExternalTarget(e, oldTo, language, enableCallableFallback) {
+	if moduleClass == basetypes.ModuleStandardLibrary && !knownStdlibExternalTarget(e, oldTo, language, enableStdlibCallableFallback) {
 		return basetypes.ToNode{}, false
 	}
 	toNode := basetypes.ToNode{
@@ -312,7 +312,7 @@ func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClas
 	}
 	return toNode, true
 }
-func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, language string, enableCallableFallback bool) bool {
+func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, language string, enableStdlibCallableFallback bool) bool {
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return true
 	}
@@ -327,13 +327,13 @@ func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, la
 		if ok {
 			return stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
 		}
-		return enableCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindMethod)
+		return enableStdlibCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindMethod)
 	}
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalCallName(target, target.PkgName))
 	if ok {
 		return stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
 	}
-	return enableCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindFunction)
+	return enableStdlibCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindFunction)
 }
 
 func stdlibCallableUsesFallback(edge *basetypes.Edge, target basetypes.ToNode, language string) bool {
