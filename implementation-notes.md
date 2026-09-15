@@ -1,3 +1,11 @@
+## 2026-09-15 exact persisted-edge quality statistics
+
+- Added one shared edge-quality summary contract for memory and SQLite stores. Resolved and unresolved counts are mutually exclusive and exhaustive; candidate evidence is a subset of unresolved edges.
+- SQLite computes quality totals with an exact aggregate instead of the bounded detail scan. Call coverage counts only `EdgeCalls` and exposes its own resolved/unresolved totals.
+- Exact quality aggregation partitions resolved edges into exact catalog, callable fallback, and other sources so source ratios cannot be distorted by the detail scan limit.
+- Graph statistics expose `EdgeQualityExact`; bounded fallback readers may return detail distributions while explicitly withholding exact coverage.
+- Package statistics separate local packages from standard-library and dependency packages that are actual `EdgeCalls` targets; langmeta support does not affect source classification.
+
 ## 2026-09-10 unified type candidate query
 
 - `graphquery/typecandidate` is the single persisted-graph query authority for declared, documented, inferred, and absent-annotation fallback type candidates.
@@ -2970,3 +2978,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Rebuilt the seven requested `vulndemo` samples from detached `main` (`e7e5bf6`) with the current CodeIndex binary. The runs completed without indexing errors and produced no metadata violations: `candidate-resolution` 22 nodes/36 edges (32 resolved, 4 unresolved, 3 type slots), `callable-visibility` 81/98 (92/6), `go-internal-access` 16/12 (8/4), `build-identity-multi-project` 17/11 (10/1), `go-routemap-multilevel` 26/57 (56/1), `go-routemap-single-file-hierarchy` 14/28 (28/0), and `easy/go` 52/122 (121/1, 6 type-candidate edges).
 - The remaining unresolved relations are explicit ambiguity or missing-target boundaries, not silent candidate truncation: the sample runs retained `possible`/`unresolved` graph semantics and did not promote conflicting candidates to confirmed targets. The single-file route-map sample remained fully resolved.
 - Added an end-to-end Memory graph regression proving conflicting dynamic receiver evidence yields no unique upgrade, while the unresolved call still returns a `potential` Source-to-Sink path and preserves both candidate IDs in the diagnostic gap.
+
+## 2026-09-15 Third-party package statistics regression
+
+- Package statistics now combine call-target metadata with authoritative import bindings. This prevents dependency-bearing projects from reporting zero third-party packages when external call targets remain virtual or lack materialized node metadata.
+- Package statistics are marked exact only when nodes, edges, and import bindings are all available without truncation.
+
+## 2026-09-15 Remove cross-package edge statistics
+
+- Removed cross-package edge counting from graph health statistics because mixing all relation kinds into one package ratio does not measure graph resolution quality.
+- Source, sink, and isolated-node degree metrics remain unchanged.

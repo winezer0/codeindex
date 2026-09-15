@@ -9,7 +9,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/batchquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
-	"github.com/winezer0/codeindex/graph/graphquery/traverse"
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -27,8 +28,13 @@ type Result struct {
 	EdgeKinds, EdgeOrigins, EdgeResolutionStates, EdgeResolutionSources, NodeResolutionStates map[string]int
 	TopPackages, TopFiles                                                                     map[string]int
 	PackageCount, SourceNodeCount, SinkNodeCount, IsolatedNodeCount                           int
-	CrossPackageEdgeCount, ResolvedEdgeCount, CandidateEdgeCount                              int
-	UnresolvedEdgeCount, VirtualTargetCount, EdgeQualityTotal                                 int
+	InternalPackageCount, StdlibCallPackageCount, DependencyCallPackageCount                  int
+	PackageStatsExact                                                                         bool
+	ResolvedEdgeCount, UnresolvedEdgeCount                                                    int
+	CandidateEvidenceEdgeCount, VirtualTargetCount, EdgeQualityTotal                          int
+	CallEdgeTotal, ResolvedCallEdgeCount, UnresolvedCallEdgeCount                             int
+	ExactCatalogResolvedCount, CallableFallbackResolvedCount                                  int
+	EdgeQualityExact                                                                          bool
 	Truncation                                                                                graphquery.Truncation
 }
 
@@ -58,13 +64,25 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 		EdgeKinds:             countEdges(edges, func(edge *basetypes.Edge) string { return display(string(edge.Kind)) }),
 		EdgeOrigins:           countEdges(edges, func(edge *basetypes.Edge) string { return display(edge.Origin) }),
 		EdgeResolutionStates:  countEdges(edges, func(edge *basetypes.Edge) string { return display(edgeState(edge)) }),
-		EdgeResolutionSources: countEdges(edges, edgeResolutionSource),
+		EdgeResolutionSources: countResolvedEdgeSources(edges),
 		NodeResolutionStates:  countNodes(nodes, func(node *basetypes.Node) string { return basetypes.ResolutionStateName(node.ResolutionState) }),
 	}
-	result.ResolvedEdgeCount, result.CandidateEdgeCount, result.UnresolvedEdgeCount, result.VirtualTargetCount, result.EdgeQualityTotal = edgeQuality(edges)
-	result.TopPackages, result.PackageCount = topNodes(nodes, func(node *basetypes.Node) string { return node.PkgName })
+	quality, exact, err := queryEdgeQuality(ctx, reader, filter, edges, !edgeOverflow)
+	if err != nil {
+		return Result{}, err
+	}
+	applyEdgeQuality(&result, quality, exact)
+	result.VirtualTargetCount = countVirtualTargets(edges)
+	result.TopPackages, _ = topNodes(nodes, func(node *basetypes.Node) string { return node.PkgName })
+	bindings, bindingsExact, err := queryImportBindings(ctx, reader, filter)
+	if err != nil {
+		return Result{}, err
+	}
+	result.InternalPackageCount, result.StdlibCallPackageCount, result.DependencyCallPackageCount = packageCounts(nodes, edges, bindings)
+	result.PackageCount = result.InternalPackageCount + result.StdlibCallPackageCount + result.DependencyCallPackageCount
+	result.PackageStatsExact = !nodeOverflow && !edgeOverflow && bindingsExact
 	result.TopFiles, _ = topNodes(nodes, func(node *basetypes.Node) string { return node.FilePath })
-	result.SourceNodeCount, result.SinkNodeCount, result.IsolatedNodeCount, result.CrossPackageEdgeCount = health(nodes, edges)
+	result.SourceNodeCount, result.SinkNodeCount, result.IsolatedNodeCount = health(nodes, edges)
 	result.Truncation = graphquery.Truncation{Truncated: nodeOverflow || edgeOverflow, ScannedNodes: nodeScanned, ScannedEdges: edgeScanned}
 	if nodeOverflow {
 		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxNodes)
@@ -75,21 +93,163 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 	return result, ctx.Err()
 }
 
+func countVirtualTargets(edges []*basetypes.Edge) int {
+	targets := make(map[string]struct{})
+	for _, edge := range edges {
+		if edge != nil && basetypes.IsUnresolvedTarget(edge.To) {
+			targets[edge.To] = struct{}{}
+		}
+	}
+	return len(targets)
+}
+
+// packageCounts partitions local packages and external packages observed by calls or imports.
+func packageCounts(nodes []*basetypes.Node, edges []*basetypes.Edge, bindings []graph_store.ImportBinding) (int, int, int) {
+	byID, internal := make(map[string]*basetypes.Node), make(map[string]struct{})
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		byID[node.ID] = node
+		if node.PkgName != "" && !basetypes.IsExternalNode(node) {
+			internal[node.PkgName] = struct{}{}
+		}
+	}
+	stdlib, dependency := make(map[string]struct{}), make(map[string]struct{})
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		target := byID[edge.To]
+		pkgName := ""
+		class := edge.TargetModuleClass
+		if target != nil {
+			pkgName = target.PkgName
+			if class == basetypes.ModuleUnknown {
+				class = target.ModuleClass
+			}
+		}
+		if pkgName == "" {
+			pkgName = basetypes.ToNodeFromID(edge.To).PkgName
+		}
+		if pkgName == "" {
+			continue
+		}
+		if _, local := internal[pkgName]; local {
+			continue
+		}
+		switch class {
+		case basetypes.ModuleStandardLibrary:
+			stdlib[pkgName] = struct{}{}
+		case basetypes.ModuleDependency:
+			dependency[pkgName] = struct{}{}
+		}
+	}
+	for _, binding := range bindings {
+		pkgName := binding.ImportPath
+		if pkgName == "" {
+			continue
+		}
+		switch binding.ModuleClass {
+		case basetypes.ModuleStandardLibrary:
+			stdlib[pkgName] = struct{}{}
+		case basetypes.ModuleDependency:
+			dependency[pkgName] = struct{}{}
+		}
+	}
+	for pkg := range stdlib {
+		delete(dependency, pkg)
+	}
+	return len(internal), len(stdlib), len(dependency)
+}
+
+func queryImportBindings(ctx context.Context, reader graph_store.ContextStructuredQueryReader, filter Filter) ([]graph_store.ImportBinding, bool, error) {
+	scopeReader, scopesOK := reader.(graph_store.ContextProjectScopeReader)
+	bindingReader, bindingsOK := reader.(graph_store.ScopedImportBindingSnapshotReader)
+	if !scopesOK || !bindingsOK {
+		return nil, false, nil
+	}
+	projects, err := scopeReader.ListProjectScopesContext(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	bindings := make([]graph_store.ImportBinding, 0)
+	for _, project := range projects {
+		if !matchesScope(project, filter) {
+			continue
+		}
+		codeScope := scope.CodeScope{
+			WorkspaceID: project.WorkspaceID, RepoPrefix: project.RepoPrefix,
+			ProjectID: project.ProjectID, ScopeID: project.ScopeID,
+		}
+		if scope.ValidateCodeScope(codeScope) != nil {
+			continue
+		}
+		rows, readErr := bindingReader.ListAllImportBindingsInScopeContext(ctx, codeScope)
+		if readErr != nil {
+			return nil, false, readErr
+		}
+		bindings = append(bindings, rows...)
+	}
+	return bindings, true, nil
+}
+
+func matchesScope(project graph_store.ProjectScope, filter Filter) bool {
+	return (filter.WorkspaceID == "" || project.WorkspaceID == filter.WorkspaceID) &&
+		(filter.RepoPrefix == "" || project.RepoPrefix == filter.RepoPrefix) &&
+		(filter.ProjectID == "" || project.ProjectID == filter.ProjectID) &&
+		(filter.ScopeID == "" || project.ScopeID == filter.ScopeID)
+}
+
+func queryEdgeQuality(ctx context.Context, reader graph_store.ContextStructuredQueryReader, filter Filter, fallback []*basetypes.Edge, fallbackExact bool) (graph_store.EdgeQualityStats, bool, error) {
+	if exactReader, ok := reader.(graph_store.ContextEdgeQualityStatsReader); ok {
+		quality, err := exactReader.EdgeQualityStatsQueryContext(ctx, edgeQuery(filter))
+		return quality, err == nil, err
+	}
+	return graph_store.SummarizeEdgeQuality(fallback), fallbackExact, nil
+}
+
+func edgeQuery(filter Filter) graph_store.EdgeQuery {
+	return graph_store.EdgeQuery{
+		Packages: filter.Packages, RepoPrefixes: optional(filter.RepoPrefix), WorkspaceIDs: optional(filter.WorkspaceID),
+		ProjectIDs: optional(filter.ProjectID), ScopeIDs: optional(filter.ScopeID),
+	}
+}
+
+func applyEdgeQuality(result *Result, quality graph_store.EdgeQualityStats, exact bool) {
+	result.EdgeQualityTotal = quality.TotalEdgeCount
+	result.ResolvedEdgeCount = quality.ResolvedEdgeCount
+	result.UnresolvedEdgeCount = quality.UnresolvedEdgeCount
+	result.CandidateEvidenceEdgeCount = quality.CandidateEvidenceEdgeCount
+	result.VirtualTargetCount = quality.VirtualUnresolvedTargetCount
+	result.CallEdgeTotal = quality.CallEdgeCount
+	result.ResolvedCallEdgeCount = quality.ResolvedCallEdgeCount
+	result.UnresolvedCallEdgeCount = quality.UnresolvedCallEdgeCount
+	result.ExactCatalogResolvedCount = quality.ExactCatalogResolvedCount
+	result.CallableFallbackResolvedCount = quality.CallableFallbackResolvedCount
+	result.EdgeQualityExact = exact
+}
+
 const (
-	ResolutionSourceExactCatalog     = basetypes.EdgeResolutionSourceExactCatalog
-	ResolutionSourceCallableFallback = basetypes.EdgeResolutionSourceCallableFallback
-	ResolutionSourceOther            = basetypes.EdgeResolutionSourceOther
+	ResolutionSourceExactCatalog     = graph_store.EdgeResolutionSourceExactCatalog
+	ResolutionSourceCallableFallback = graph_store.EdgeResolutionSourceCallableFallback
+	ResolutionSourceOther            = graph_store.EdgeResolutionSourceOther
 )
 
 // edgeResolutionSource classifies the authoritative source of resolved call edges.
 func edgeResolutionSource(edge *basetypes.Edge) string {
-	if edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaCallableFallback] == true {
-		return ResolutionSourceCallableFallback
+	return graph_store.EdgeResolutionSource(edge)
+}
+
+// countResolvedEdgeSources partitions only edges with concrete targets.
+func countResolvedEdgeSources(edges []*basetypes.Edge) map[string]int {
+	result := make(map[string]int)
+	for _, edge := range edges {
+		if edge != nil && !repoutils.IsUnresolvedTarget(edge.To) {
+			result[edgeResolutionSource(edge)]++
+		}
 	}
-	if edge != nil && edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog != 0 {
-		return ResolutionSourceExactCatalog
-	}
-	return ResolutionSourceOther
+	return result
 }
 
 // queryNodes executes the native structured node query.
@@ -100,77 +260,23 @@ func queryNodes(ctx context.Context, reader graph_store.ContextStructuredQueryRe
 	})
 }
 
-// edgeQuality counts resolution classes and virtual targets.
-func edgeQuality(edges []*basetypes.Edge) (int, int, int, int, int) {
-	virtual := make(map[string]struct{})
-	resolved, candidate, unresolved, total := 0, 0, 0, 0
-	for _, edge := range edges {
-		if edge == nil {
-			continue
-		}
-		total++
-		switch edgeState(edge) {
-		case string(querypolicy.StateResolved):
-			resolved++
-		case string(querypolicy.StatePotential):
-			candidate++
-		default:
-			unresolved++
-		}
-		if basetypes.IsUnresolvedTarget(edge.To) {
-			virtual[edge.To] = struct{}{}
-		}
-	}
-	return resolved, candidate, unresolved, len(virtual), total
-}
-
-// edgeState returns the canonical persisted or candidate resolution state.
+// edgeState returns the canonical persisted-edge target state.
 func edgeState(edge *basetypes.Edge) string {
-	if edge == nil {
+	if edge == nil || repoutils.IsUnresolvedTarget(edge.To) {
 		return string(querypolicy.StateUnresolved)
 	}
-	if candidateCount(edge) > 0 || len(traverse.ExplicitCandidateNodeIDsFromEdge(edge)) > 0 || len(traverse.CandidateEvidenceFromEdge(edge)) > 0 {
-		return string(querypolicy.StatePotential)
-	}
-	return string(traverse.ResolutionStateOf(edge))
+	return string(querypolicy.StateResolved)
 }
 
-// candidateCount reads the normalized candidate count metadata.
-func candidateCount(edge *basetypes.Edge) int {
-	if edge == nil || edge.Meta == nil {
-		return 0
-	}
-	switch value := edge.Meta[basetypes.MetaCandidateCount].(type) {
-	case int:
-		return value
-	case int64:
-		return int(value)
-	case float64:
-		return int(value)
-	default:
-		return 0
-	}
-}
-
-// health computes graph degree and cross-package metrics.
-func health(nodes []*basetypes.Node, edges []*basetypes.Edge) (int, int, int, int) {
-	inDegree, outDegree, packages := make(map[string]int), make(map[string]int), make(map[string]string)
-	for _, node := range nodes {
-		if node != nil {
-			packages[node.ID] = node.PkgName
-		}
-	}
-	crossPackage := 0
+// health computes graph degree metrics.
+func health(nodes []*basetypes.Node, edges []*basetypes.Edge) (int, int, int) {
+	inDegree, outDegree := make(map[string]int), make(map[string]int)
 	for _, edge := range edges {
 		if edge == nil {
 			continue
 		}
 		outDegree[edge.From]++
 		inDegree[edge.To]++
-		from, to := packages[edge.From], packages[edge.To]
-		if from != "" && to != "" && from != to {
-			crossPackage++
-		}
 	}
 	sources, sinks, isolated := 0, 0, 0
 	for _, node := range nodes {
@@ -188,7 +294,7 @@ func health(nodes []*basetypes.Node, edges []*basetypes.Edge) (int, int, int, in
 			isolated++
 		}
 	}
-	return sources, sinks, isolated, crossPackage
+	return sources, sinks, isolated
 }
 
 // topNodes returns the twelve most frequent non-empty values and distinct count.

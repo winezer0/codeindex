@@ -5,21 +5,28 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestEdgeQuality verifies persisted, candidate, unresolved, and virtual classifications.
-func TestEdgeQuality(t *testing.T) {
+// TestPersistedEdgeState keeps candidate-bearing UNRS main edges unresolved.
+func TestPersistedEdgeState(t *testing.T) {
 	virtual := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
-	edges := []*basetypes.Edge{
-		{From: "a", To: "b", Origin: basetypes.OriginASTResolved},
-		{From: "a", To: virtual, Meta: map[string]any{basetypes.MetaCandidateCount: 2}},
-		{From: "a", To: virtual}, nil,
-	}
-	resolved, candidate, unresolved, virtualCount, total := edgeQuality(edges)
-	require.Equal(t, []int{1, 1, 1, 1, 3}, []int{resolved, candidate, unresolved, virtualCount, total})
+	require.Equal(t, string(querypolicy.StateResolved), edgeState(&basetypes.Edge{To: "target"}))
+	require.Equal(t, string(querypolicy.StateUnresolved), edgeState(&basetypes.Edge{To: virtual, Meta: map[string]any{basetypes.MetaCandidateCount: 2}}))
 	require.Equal(t, string(querypolicy.StateUnresolved), edgeState(nil))
+}
+
+func TestCountVirtualTargetsDeduplicatesUNRSNodeIDs(t *testing.T) {
+	target := basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", PkgName: "research", Language: basetypes.LanguageGo}.ToNodeID()
+	other := basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Writer", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo}.ToNodeID()
+	edges := []*basetypes.Edge{
+		{To: target}, {To: target}, {To: other}, {To: "NODE::resolved"},
+	}
+	if got := countVirtualTargets(edges); got != 2 {
+		t.Fatalf("countVirtualTargets() = %d, want 2", got)
+	}
 }
 
 // TestDimensions verifies deterministic top dimensions and metadata helpers.
@@ -35,6 +42,34 @@ func TestDimensions(t *testing.T) {
 	require.Equal(t, []string{"x"}, optional("x"))
 	require.Equal(t, basetypes.OriginUnknown, display(""))
 	require.Equal(t, "x", display("x"))
-	require.Equal(t, 3, candidateCount(&basetypes.Edge{Meta: map[string]any{basetypes.MetaCandidateCount: int64(3)}}))
-	require.Equal(t, 4, candidateCount(&basetypes.Edge{Meta: map[string]any{basetypes.MetaCandidateCount: float64(4)}}))
+}
+
+// TestPackageCountsSeparateCalledExternalPackages verifies source-based package categories.
+func TestPackageCountsSeparateCalledExternalPackages(t *testing.T) {
+	unresolvedDependency := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod,
+		Name:     "Run",
+		PkgName:  "github.com/acme/unresolved",
+	}.ToNodeID()
+	nodes := []*basetypes.Node{
+		{ID: "local", PkgName: "app", ModuleClass: basetypes.ModuleLocalProject},
+		{ID: "stdlib", PkgName: "net/http", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal},
+		{ID: "dependency", PkgName: "github.com/acme/lib", ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal},
+		{ID: "system", PkgName: "libc", ModuleClass: basetypes.ModuleSystem, ResolutionState: basetypes.ResolutionExternal},
+		{ID: "unknown", PkgName: "mystery", ResolutionState: basetypes.ResolutionExternal},
+	}
+	edges := []*basetypes.Edge{
+		{From: "local", To: "stdlib", Kind: basetypes.EdgeCalls},
+		{From: "local", To: "dependency", Kind: basetypes.EdgeCalls},
+		{From: "local", To: "system", Kind: basetypes.EdgeCalls},
+		{From: "local", To: "unknown", Kind: basetypes.EdgeCalls},
+		{From: "local", To: unresolvedDependency, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency},
+	}
+	bindings := []graph_store.ImportBinding{
+		{ImportPath: "github.com/acme/imported", ModuleClass: basetypes.ModuleDependency},
+	}
+	require.Equal(t, []int{1, 1, 3}, func() []int {
+		internal, stdlib, dependency := packageCounts(nodes, edges, bindings)
+		return []int{internal, stdlib, dependency}
+	}())
 }

@@ -177,7 +177,17 @@ func (r *readSessionReader) StatsQueryContext(ctx context.Context, query graph_s
 	return r.store.StatsQueryContext(ctx, query)
 }
 
+// EdgeQualityStatsQueryContext returns exact persisted-edge quality counts within this snapshot.
+func (r *readSessionReader) EdgeQualityStatsQueryContext(ctx context.Context, query graph_store.EdgeQuery) (graph_store.EdgeQualityStats, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.EdgeQualityStats{}, err
+	}
+	return r.store.EdgeQualityStatsQueryContext(ctx, query)
+}
+
 var _ graph_store.ContextStatsQueryReader = (*readSessionReader)(nil)
+var _ graph_store.ContextEdgeQualityStatsReader = (*readSessionReader)(nil)
 
 // GetRepoIndexStateContext reads repository freshness within this snapshot.
 func (r *readSessionReader) GetRepoIndexStateContext(ctx context.Context, scopeID string) (graph_store.RepoIndexState, bool, error) {

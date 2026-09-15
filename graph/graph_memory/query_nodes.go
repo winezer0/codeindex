@@ -161,6 +161,16 @@ func (g *Graph) QueryEdgesContext(ctx context.Context, query graph_store.EdgeQue
 	return paginateEdges(matched, query.Offset, query.Limit), nil
 }
 
+// EdgeQualityStatsQueryContext returns exact persisted-edge quality counts.
+func (g *Graph) EdgeQualityStatsQueryContext(ctx context.Context, query graph_store.EdgeQuery) (graph_store.EdgeQualityStats, error) {
+	query.Limit, query.Offset = 0, 0
+	edges, err := g.QueryEdgesContext(ctx, query)
+	if err != nil {
+		return graph_store.EdgeQualityStats{}, err
+	}
+	return graph_store.SummarizeEdgeQuality(edges), nil
+}
+
 // edgeMatchesStructuredQuery applies edge-local and endpoint constraints.
 func edgeMatchesStructuredQuery(edge *basetypes.Edge, nodes map[string]*basetypes.Node, query graph_store.EdgeQuery) bool {
 	if edge == nil || !matchesEdgeKind(edge.Kind, query.Kinds) ||

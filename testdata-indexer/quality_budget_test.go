@@ -31,7 +31,7 @@ func summarizeEdgeResolution(edges []*basetypes.Edge) edgeResolutionSummary {
 		}
 	}
 	if result.Total > 0 {
-		// WebUI displays Math.round(resolved / edge_quality_total * 100).
+		// WebUI displays Math.round(resolved / (resolved + unresolved) * 100).
 		result.Coverage = math.Round(float64(result.Resolved) * 100 / float64(result.Total))
 	}
 	return result

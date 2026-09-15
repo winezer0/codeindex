@@ -60,3 +60,8 @@ type ContextStructuredQueryReader interface {
 type ContextStatsQueryReader interface {
 	StatsQueryContext(context.Context, NodeQuery) (GraphStats, error)
 }
+
+// ContextEdgeQualityStatsReader returns exact aggregate persisted-edge quality counts.
+type ContextEdgeQualityStatsReader interface {
+	EdgeQualityStatsQueryContext(context.Context, EdgeQuery) (EdgeQualityStats, error)
+}

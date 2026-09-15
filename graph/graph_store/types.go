@@ -1,6 +1,9 @@
 package graph_store
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // GraphStats is the graph data statistics summary struct.
 // Stores count statistics for the code graph across dimensions such as nodes, edges, types, and languages.
@@ -13,6 +16,79 @@ type GraphStats struct {
 	ByKind map[string]int `json:"by_kind"`
 	// ByLanguage groups nodes by source language; an empty key is retained to expose invalid metadata.
 	ByLanguage map[string]int `json:"by_language"`
+}
+
+// EdgeQualityStats contains exact persisted-edge target quality counts.
+type EdgeQualityStats struct {
+	TotalEdgeCount                int
+	ResolvedEdgeCount             int
+	UnresolvedEdgeCount           int
+	CandidateEvidenceEdgeCount    int
+	VirtualUnresolvedTargetCount  int
+	CallEdgeCount                 int
+	ResolvedCallEdgeCount         int
+	UnresolvedCallEdgeCount       int
+	ExactCatalogResolvedCount     int
+	CallableFallbackResolvedCount int
+}
+
+const (
+	// EdgeResolutionSourceExactCatalog identifies exact standard-library catalog matches.
+	EdgeResolutionSourceExactCatalog = basetypes.EdgeResolutionSourceExactCatalog
+	// EdgeResolutionSourceCallableFallback identifies package-level callable fallback matches.
+	EdgeResolutionSourceCallableFallback = basetypes.EdgeResolutionSourceCallableFallback
+	// EdgeResolutionSourceOther identifies every other resolved target source.
+	EdgeResolutionSourceOther = basetypes.EdgeResolutionSourceOther
+)
+
+// EdgeResolutionSource classifies the authoritative source of a resolved edge.
+func EdgeResolutionSource(edge *basetypes.Edge) string {
+	if edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaCallableFallback] == true {
+		return EdgeResolutionSourceCallableFallback
+	}
+	if edge != nil && edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog != 0 {
+		return EdgeResolutionSourceExactCatalog
+	}
+	return EdgeResolutionSourceOther
+}
+
+// SummarizeEdgeQuality classifies persisted edges by endpoint shape.
+func SummarizeEdgeQuality(edges []*basetypes.Edge) EdgeQualityStats {
+	result := EdgeQualityStats{}
+	virtualTargets := make(map[string]struct{})
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		result.TotalEdgeCount++
+		unresolved := repoutils.IsUnresolvedTarget(edge.To)
+		if unresolved {
+			result.UnresolvedEdgeCount++
+			virtualTargets[edge.To] = struct{}{}
+			if basetypes.HasCandidateEvidence(edge) {
+				result.CandidateEvidenceEdgeCount++
+			}
+		} else {
+			result.ResolvedEdgeCount++
+			switch EdgeResolutionSource(edge) {
+			case EdgeResolutionSourceExactCatalog:
+				result.ExactCatalogResolvedCount++
+			case EdgeResolutionSourceCallableFallback:
+				result.CallableFallbackResolvedCount++
+			}
+		}
+		if edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		result.CallEdgeCount++
+		if unresolved {
+			result.UnresolvedCallEdgeCount++
+		} else {
+			result.ResolvedCallEdgeCount++
+		}
+	}
+	result.VirtualUnresolvedTargetCount = len(virtualTargets)
+	return result
 }
 
 // ConstantValueRow is a single constant-value data storage entry.
