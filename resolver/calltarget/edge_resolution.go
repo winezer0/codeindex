@@ -2,6 +2,7 @@
 package calltarget
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -11,6 +12,82 @@ import (
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
+
+// resolverContextReader keeps follow-up queries on the immutable resolver snapshot.
+type resolverContextReader struct{ ctx *ResolverContext }
+
+func (r resolverContextReader) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return r.ctx.nodeByID[id], nil
+}
+
+func (r resolverContextReader) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	result := make(map[string]*basetypes.Node, len(ids))
+	for _, id := range ids {
+		node, err := r.GetNodeContext(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if node != nil {
+			result[id] = node
+		}
+	}
+	return result, nil
+}
+
+func (r resolverContextReader) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return append([]*basetypes.Edge(nil), r.ctx.outEdgesByNode[id]...), nil
+}
+
+func (r resolverContextReader) GetInEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return append([]*basetypes.Edge(nil), r.ctx.inEdgesByNode[id]...), nil
+}
+
+func (r resolverContextReader) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	return resolverEdgesByNodeIDs(ctx, ids, r.GetOutEdgesContext)
+}
+
+func (r resolverContextReader) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	return resolverEdgesByNodeIDs(ctx, ids, r.GetInEdgesContext)
+}
+
+func (r resolverContextReader) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	result := make([]*basetypes.Node, 0, len(r.ctx.nodeByID))
+	for _, node := range r.ctx.nodeByID {
+		result = append(result, node)
+	}
+	return result, nil
+}
+
+func (r resolverContextReader) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return append([]*basetypes.Edge(nil), r.ctx.edges...), nil
+}
+
+func resolverEdgesByNodeIDs(ctx context.Context, ids []string, read func(context.Context, string) ([]*basetypes.Edge, error)) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		edges, err := read(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		result[id] = edges
+	}
+	return result, nil
+}
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	if dynamicdispatch.IsEdge(e) {

@@ -253,23 +253,28 @@ func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string
 	return found
 }
 
-// localTypedAsType reads the strongest available declared or inferred local type.
-func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
-	candidates := make([]basetypes.TypeCandidate, 0)
-	for _, edge := range ctx.outEdgesByNode[localID] {
-		if edge == nil || (edge.Kind != basetypes.EdgeTypedAs && edge.Kind != basetypes.EdgeTypeCandidate) {
-			continue
-		}
-		candidates = append(candidates, typecandidate.CandidateFromEdge(localID, edge, basetypes.TypeCandidateReceiver))
+// localReceiverFlowType reads the unique type supported by bounded receiver value flow.
+func (r *Resolver) localReceiverFlowType(ctx *ResolverContext, localID string) (string, bool) {
+	if r == nil || r.graph == nil || ctx == nil || localID == "" {
+		return "", false
 	}
-	resolution := typecandidate.ResolveCandidateSet(candidates, nil)
-	selected, ok := typecandidate.SelectUniqueEffectiveType(resolution, func(candidate typecandidate.Candidate) string {
-		return simpleTypeName(typeNameFromEdgeTarget(ctx, candidate.TargetID()))
-	})
-	if ok {
-		return simpleTypeName(typeNameFromEdgeTarget(ctx, selected.TargetID()))
+	reader := ctx.reader
+	if reader == nil {
+		reader = r.graph
 	}
-	return ""
+	resolution, err := typecandidate.ResolveReceiverValueFlow(ctx.context, reader, localID)
+	if err != nil || resolution.Truncated {
+		return "", resolution.Truncated
+	}
+	selected, ok := typecandidate.SelectUniqueEffectiveType(resolution.Resolution, typecandidate.CanonicalTypeKey)
+	if !ok {
+		return "", false
+	}
+	typeName := selected.Target.Name
+	if typeName == "" {
+		typeName = typeNameFromEdgeTarget(ctx, selected.TargetID())
+	}
+	return simpleTypeName(typeName), false
 }
 
 // ResolveAllResult resolves UNRS semantic edges and returns invocation-local metrics.

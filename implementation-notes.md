@@ -2947,3 +2947,15 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Access facts now use `AccessScope*`, `AccessScopes`, `access_scopes_json`, and `access_scope_state` across indexing, resolver policy, SQLite, query projection, and tests.
 - Existing SQLite indexes are intentionally invalid after this schema replacement and must be rebuilt; no old-column compatibility or migration path is provided.
 - SQLite schema version is now 14, and the schema contract requires `call_boundary_kind` on both nodes and edges.
+
+## 2026-09-15 Unified dynamic type resolution
+
+- `graphquery/typecandidate` validates and returns candidates, target-free slots, conflicts, and provider-local capacity diagnostics as the sole query authority.
+- Query-only `Any` is synthesized only for missing-annotation or unbounded-generic slots allowed by language capabilities; composite and parse-failure slots suppress fallback.
+- Conflicts are derived from all non-fallback evidence before effective-priority selection, using consumer-owned canonical type keys where normalization is required.
+- Receiver value-flow lookup traces assignment, argument, and return bindings with depth 16, node limit 512, and cycle detection. Truncated evidence remains diagnostic and cannot trigger a unique receiver upgrade.
+- Parser contract revision 16 rejects older indexes and requires rebuilding; no compatibility decoder or migration path is provided.
+- Call-target receiver filtering now consumes the same bounded assignment, argument, and return-flow query; the obsolete local type-selection wrapper was removed.
+- Call-target receiver flow reads through the immutable per-run resolver snapshot, so concurrent graph changes cannot mix two graph versions in one resolution decision.
+- The internal protocol-neutral query service exposes all, declared, inferred, and fallback views together with slots, conflicts, capacity, and fallback use. Missing source nodes return the shared `node_not_found` error. This operation is intentionally not registered in MCP, HTTP, or JSON-RPC.
+- The query contract is `codeindex-query-v3`; the version bump covers the internal type-evidence result contract. No WebUI surface was added.

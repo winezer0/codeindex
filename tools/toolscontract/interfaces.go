@@ -24,6 +24,7 @@ type GraphQueryService interface {
 	GetSymbolContext(context.Context, SymbolContextRequest) (SymbolContextResult, error)
 	GetEnclosingCallable(context.Context, EnclosingCallableRequest) (EnclosingCallableResult, error)
 	GetFileSummary(context.Context, FileSummaryRequest) (FileSummaryResult, error)
+	ResolveTypeEvidence(context.Context, TypeResolutionRequest) (TypeResolutionResult, error)
 	FindCallers(context.Context, CallQueryRequest) (CallQueryResult, error)
 	FindCallees(context.Context, CallQueryRequest) (CallQueryResult, error)
 	TraceCallPath(context.Context, CallPathRequest) (CallPathResult, error)

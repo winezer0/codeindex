@@ -2,6 +2,62 @@ package toolscontract
 
 import "github.com/winezer0/parser/basetypes"
 
+// TypeEvidenceQueryMode controls which type evidence is returned.
+type TypeEvidenceQueryMode string
+
+const (
+	TypeEvidenceQueryAll      TypeEvidenceQueryMode = "all"
+	TypeEvidenceQueryDeclared TypeEvidenceQueryMode = "declared"
+	TypeEvidenceQueryInferred TypeEvidenceQueryMode = "inferred"
+	TypeEvidenceQueryFallback TypeEvidenceQueryMode = "fallback"
+)
+
+// TypeResolutionRequest selects one source type slot.
+type TypeResolutionRequest struct {
+	SourceID       string                      `json:"source_id"`
+	Role           basetypes.TypeCandidateRole `json:"role"`
+	ReturnPosition int                         `json:"return_position,omitempty"`
+	Mode           TypeEvidenceQueryMode       `json:"mode,omitempty"`
+}
+
+// TypeCandidateInfo is the transport representation of one type candidate.
+type TypeCandidateInfo struct {
+	SourceID       string                        `json:"source_id"`
+	Target         basetypes.ToNode              `json:"target"`
+	Role           basetypes.TypeCandidateRole   `json:"role"`
+	ReturnPosition int                           `json:"return_position,omitempty"`
+	Raw            string                        `json:"raw,omitempty"`
+	Annotation     basetypes.TypeAnnotationState `json:"annotation,omitempty"`
+	Evidence       basetypes.TypeEvidence        `json:"evidence"`
+	Classification TypeClassificationInfo        `json:"classification"`
+	Reason         basetypes.TypeDecisionReason  `json:"reason,omitempty"`
+}
+
+// TypeClassificationInfo is the transport representation of target binding state.
+type TypeClassificationInfo struct {
+	ModuleClass basetypes.ModuleClass        `json:"module_class,omitempty"`
+	State       string                       `json:"state,omitempty"`
+	Relation    basetypes.TargetRelation     `json:"relation,omitempty"`
+	Evidence    basetypes.ResolutionEvidence `json:"evidence,omitempty"`
+	Boundary    basetypes.CallBoundaryKind   `json:"boundary,omitempty"`
+}
+
+// TypeConflictInfo preserves conflicting canonical type keys and evidence.
+type TypeConflictInfo struct {
+	CanonicalKeys []string            `json:"canonical_keys"`
+	Candidates    []TypeCandidateInfo `json:"candidates"`
+}
+
+// TypeResolutionResult returns selected and diagnostic type evidence.
+type TypeResolutionResult struct {
+	Candidates   []TypeCandidateInfo                   `json:"candidates"`
+	Effective    []TypeCandidateInfo                   `json:"effective"`
+	Slots        []basetypes.TypeSlotFact              `json:"slots,omitempty"`
+	Capacity     []basetypes.TypeCandidateCapacityFact `json:"capacity,omitempty"`
+	Conflicts    []TypeConflictInfo                    `json:"conflicts,omitempty"`
+	UsedFallback bool                                  `json:"used_fallback"`
+}
+
 const ConfidenceSourceOriginPolicy = "origin_policy"
 
 // GraphQueryRequest selects one bounded graph query operation.

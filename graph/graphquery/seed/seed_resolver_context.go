@@ -239,6 +239,29 @@ func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node)
 		selectedNode := nodes[selected.TargetID()]
 		return receiverInfo{typeName: receiverTypeName(selectedNode.Name), pkgName: selectedNode.PkgName, reason: "typed receiver match"}, nil
 	}
+	flow, err := typecandidate.ResolveReceiverValueFlow(ctx, r.contextReader, local.ID)
+	if err != nil {
+		return receiverInfo{}, err
+	}
+	flowNodes := make(map[string]*basetypes.Node, len(flow.Resolution.Effective))
+	for _, candidate := range flow.Resolution.Effective {
+		node, nodeErr := r.getNode(ctx, candidate.TargetID())
+		if nodeErr != nil {
+			return receiverInfo{}, nodeErr
+		}
+		flowNodes[candidate.TargetID()] = node
+	}
+	flowSelected, flowOK := typecandidate.SelectUniqueEffectiveType(flow.Resolution, func(candidate typecandidate.Candidate) string {
+		node := flowNodes[candidate.TargetID()]
+		if node == nil {
+			return ""
+		}
+		return node.PkgName + "\x00" + receiverTypeName(node.Name)
+	})
+	if flowOK && !flow.Truncated {
+		selectedNode := flowNodes[flowSelected.TargetID()]
+		return receiverInfo{typeName: receiverTypeName(selectedNode.Name), pkgName: selectedNode.PkgName, reason: "receiver value-flow type"}, nil
+	}
 	inEdges, err := r.getInEdges(ctx, local.ID)
 	if err != nil {
 		return receiverInfo{}, err

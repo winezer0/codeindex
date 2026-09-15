@@ -16,7 +16,7 @@ func TestQueryContractStableValues(t *testing.T) {
 		got  string
 		want string
 	}{
-		{name: "version", got: QueryContractVersion, want: "codeindex-query-v2"},
+		{name: "version", got: QueryContractVersion, want: "codeindex-query-v3"},
 		{name: "limit", got: TruncationReasonLimit, want: "limit"},
 		{name: "maximum depth", got: TruncationReasonMaxDepth, want: "max_depth"},
 		{name: "scan budget", got: TruncationReasonScanBudget, want: "scan_budget"},
@@ -50,6 +50,23 @@ func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 	}
 	if decoded.SemanticSource != input.SemanticSource || decoded.ResolverReason != input.ResolverReason || !decoded.Speculative {
 		t.Fatalf("decoded EdgeInfo = %+v, want provenance fields", decoded)
+	}
+}
+
+func TestTypeResolutionJSONPreservesDiagnosticContract(t *testing.T) {
+	input := TypeResolutionResult{
+		Candidates: []TypeCandidateInfo{{SourceID: "value", Target: basetypes.ToNode{ID: "type", NodeKind: basetypes.KindType, Name: "Type", IsResolved: true}, Role: basetypes.TypeCandidateValue, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Classification: TypeClassificationInfo{State: basetypes.ResolutionStateResolvedName}}},
+		Capacity:   []basetypes.TypeCandidateCapacityFact{{Provider: "lsp", Role: basetypes.TypeCandidateValue, OriginalCount: 9, RetainedCount: 8, Overflowed: true}},
+		Conflicts:  []TypeConflictInfo{{CanonicalKeys: []string{"a", "b"}}},
+	}
+	encoded, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"source_id":"value"`, `"classification":{"state":"resolved"}`, `"original_count":9`, `"retained_count":8`, `"overflowed":true`, `"canonical_keys":["a","b"]`, `"used_fallback":false`} {
+		if !strings.Contains(string(encoded), field) {
+			t.Fatalf("JSON %s missing field %s", encoded, field)
+		}
 	}
 }
 func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {

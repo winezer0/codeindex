@@ -45,6 +45,70 @@ func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 		t.Fatalf("dataflow_query_engine capability missing")
 	}
 }
+
+func TestResolveTypeEvidenceReturnsModesAndDiagnostics(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	source := &basetypes.Node{ID: "value", Kind: basetypes.KindLocal, Language: basetypes.LanguagePython, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{
+			Role: basetypes.TypeCandidateValue, Raw: "Declared | Runtime", Annotation: basetypes.TypeAnnotationComposite,
+			Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType,
+		}},
+		basetypes.MetaTypeCandidateCapacity: []basetypes.TypeCandidateCapacityFact{{Provider: "lsp", Role: basetypes.TypeCandidateValue, OriginalCount: 10, RetainedCount: 8, Overflowed: true}},
+	}}
+	declared := &basetypes.Node{ID: "declared", Kind: basetypes.KindType, Name: "Declared", Language: basetypes.LanguagePython}
+	runtime := &basetypes.Node{ID: "runtime", Kind: basetypes.KindType, Name: "Runtime", Language: basetypes.LanguagePython}
+	edges := []*basetypes.Edge{
+		{From: source.ID, To: declared.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+		{From: source.ID, To: runtime.ID, Kind: basetypes.EdgeTypeCandidate, Meta: map[string]any{basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateValue), basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceInferred), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceDataflow}},
+	}
+	graph.AddBatchContext(ctx, []*basetypes.Node{source, declared, runtime}, edges)
+	service, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Candidates) != 2 || len(all.Effective) != 1 || all.Effective[0].Target.ID != declared.ID || len(all.Conflicts) != 1 || len(all.Slots) != 1 || len(all.Capacity) != 1 || !all.Capacity[0].Overflowed || all.UsedFallback {
+		t.Fatalf("all type evidence = %#v", all)
+	}
+	inferred, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue, Mode: toolscontract.TypeEvidenceQueryInferred})
+	if err != nil || len(inferred.Candidates) != 1 || inferred.Candidates[0].Target.ID != runtime.ID || len(inferred.Conflicts) != 0 {
+		t.Fatalf("inferred type evidence = %#v, %v", inferred, err)
+	}
+	declaredOnly, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: source.ID, Role: basetypes.TypeCandidateValue, Mode: toolscontract.TypeEvidenceQueryDeclared})
+	if err != nil || len(declaredOnly.Candidates) != 1 || declaredOnly.Candidates[0].Target.ID != declared.ID {
+		t.Fatalf("declared type evidence = %#v, %v", declaredOnly, err)
+	}
+	fallbackSource := &basetypes.Node{ID: "parameter", Kind: basetypes.KindParam, Language: basetypes.LanguagePython, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{{Role: basetypes.TypeCandidateParameter, Annotation: basetypes.TypeAnnotationAbsent, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback}, Reason: basetypes.TypeDecisionMissingAnnotation}},
+	}}
+	graph.AddNodeContext(ctx, fallbackSource)
+	fallbackOnly, err := service.ResolveTypeEvidence(ctx, toolscontract.TypeResolutionRequest{SourceID: fallbackSource.ID, Role: basetypes.TypeCandidateParameter, Mode: toolscontract.TypeEvidenceQueryFallback})
+	if err != nil || len(fallbackOnly.Candidates) != 1 || fallbackOnly.Candidates[0].Target.Name != basetypes.TypeNameAny || !fallbackOnly.UsedFallback {
+		t.Fatalf("fallback type evidence = %#v, %v", fallbackOnly, err)
+	}
+}
+
+func TestResolveTypeEvidenceRejectsInvalidSlotAndMode(t *testing.T) {
+	service := newTestService(t)
+	tests := []toolscontract.TypeResolutionRequest{
+		{},
+		{SourceID: "value", Role: "unknown"},
+		{SourceID: "value", Role: basetypes.TypeCandidateValue, ReturnPosition: 1},
+		{SourceID: "value", Role: basetypes.TypeCandidateValue, Mode: "unknown"},
+	}
+	for _, request := range tests {
+		if _, err := service.ResolveTypeEvidence(t.Context(), request); err == nil {
+			t.Fatalf("ResolveTypeEvidence(%#v) error = nil", request)
+		}
+	}
+	if _, err := service.ResolveTypeEvidence(t.Context(), toolscontract.TypeResolutionRequest{SourceID: "missing", Role: basetypes.TypeCandidateValue}); !errors.Is(err, toolscontract.ErrNodeNotFound) {
+		t.Fatalf("missing source error = %v, want ErrNodeNotFound", err)
+	}
+}
 func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
