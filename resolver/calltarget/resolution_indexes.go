@@ -12,6 +12,20 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// filterCallsiteCallsByColumn prefers exact columns while accepting providers without columns.
+func filterCallsiteCallsByColumn(calls []*basetypes.Edge, column int) []*basetypes.Edge {
+	if column == 0 {
+		return calls
+	}
+	matched := make([]*basetypes.Edge, 0, len(calls))
+	for _, call := range calls {
+		if call != nil && (call.SourceCol == 0 || call.SourceCol == column) {
+			matched = append(matched, call)
+		}
+	}
+	return matched
+}
+
 func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge, []basetypes.EdgeKey) {
 	seen := make(map[unresolvedCallsiteKey]*basetypes.Edge)
 	duplicates := make([]basetypes.EdgeKey, 0)

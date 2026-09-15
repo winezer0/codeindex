@@ -64,6 +64,10 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	argEdge.SourceFile = "cmd_exec/InterfaceImpl.cpp"
 	argEdge.Line = 5
 	argEdge.Origin = basetypes.OriginTextMatched
+	argEdge.Meta = map[string]any{
+		basetypes.MetaCandidateCount:    1,
+		basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: target}},
+	}
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_run", basetypes.KindMethod, "run", "cmd_exec/InterfaceImpl.cpp", "cmd_exec"),
@@ -85,6 +89,27 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	}
 	if resolved.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
+	}
+	if basetypes.HasCandidateEvidence(resolved) {
+		t.Fatal("arg_of must not retain candidates absent from its resolved call")
+	}
+}
+
+// TestResolveArgOfByCallsiteRejectsDistinctSameNameTargets verifies callsite fallback remains conservative.
+func TestResolveArgOfByCallsiteRejectsDistinctSameNameTargets(t *testing.T) {
+	first := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	second := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.ToNodeID()
+	edge := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 8}
+	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{
+		{To: first, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8},
+		{To: second, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8},
+	})}
+	if New(newTestStore()).resolveArgOfByCallsite(ctx, edge, "Write") {
+		t.Fatal("ambiguous same-name calls must not resolve arg_of")
+	}
+	if edge.To != unresolved {
+		t.Fatalf("argument target = %s, want %s", edge.To, unresolved)
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
@@ -183,8 +184,22 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	for _, pass := range res.Passes {
 		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", pass.Name), slog.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), slog.Int("resolved", pass.Resolved))
 	}
+	preSemanticEdges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
+	if err != nil {
+		return Phase3Report{}, fmt.Errorf("read pre-semantic edges: %w", err)
+	}
+	demand := resolutionmetrics.SummarizeUnresolvedDiagnostics(preSemanticEdges)
+	idx.logger.InfoContext(ctx, "semantic demand classified", slog.Int("unresolved", demand.Total), slog.Int("provider_edges", demand.NeedsProvider), slog.Int("provider_files", len(demand.ProviderFiles)), slog.Any("reasons", demand.ByReason))
 	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
+	}
+	if idx.config.EnableGoAnalysis && idx.resolver != nil {
+		started := time.Now()
+		result, resolveErr := idx.resolver.ResolveAllResult(ctx)
+		if resolveErr != nil {
+			return Phase3Report{}, fmt.Errorf("resolve post-go-analysis graph: %w", resolveErr)
+		}
+		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "resolve_post_go_analysis_graph"), slog.Int64("elapsed_ms", time.Since(started).Milliseconds()), slog.Int("resolved", result.Resolved))
 	}
 	// Semantic providers can add canonical call edges after the resolver
 	// pipeline. Re-run provenance alignment so same-callsite argument edges use

@@ -229,21 +229,31 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	if r == nil || ctx == nil || e == nil || targetName == "" {
 		return false
 	}
+	var selected *basetypes.Edge
 	for _, call := range ctx.callsiteCalls(e) {
 		if !resolvedCallTargetMatches(call, targetName) {
 			continue
 		}
-		if e.To == call.To {
-			return promoteEdgeResolutionFromCall(e, call)
-		}
-		if !queueResolverRetarget(ctx, e, call.To) {
+		if selected != nil && selected.To != call.To {
 			return false
 		}
-		copyEdgeResolution(e, call)
-		e.Origin = call.Origin
-		return true
+		selected = call
 	}
-	return false
+	if selected == nil {
+		return false
+	}
+	if e.To == selected.To {
+		return promoteEdgeResolutionFromCall(e, selected)
+	}
+	if !queueResolverRetarget(ctx, e, selected.To) {
+		return false
+	}
+	copyEdgeResolution(e, selected)
+	e.Origin = selected.Origin
+	if !basetypes.HasCandidateEvidence(selected) {
+		basetypes.ClearCandidateEvidence(e)
+	}
+	return true
 }
 
 // shouldPreserveResolvedExternalCall checks whether a structured external call should be preserved.

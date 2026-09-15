@@ -364,6 +364,24 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	}
 }
 
+// TestClearResolvedParserMetaClearsCompilerConfirmedCandidates verifies semantic targets discard provisional alternatives.
+func TestClearResolvedParserMetaClearsCompilerConfirmedCandidates(t *testing.T) {
+	edge := &basetypes.Edge{
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "resolved", IsResolved: true}.ToNodeID(), Origin: basetypes.OriginLSPResolved,
+		Meta: map[string]any{
+			basetypes.MetaResolverReason:    basetypes.ResolverReasonAmbiguousFallback,
+			basetypes.MetaCandidateCount:    1,
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate"}},
+		},
+	}
+	if !clearResolvedParserMeta(edge) {
+		t.Fatal("expected compiler-confirmed metadata normalization")
+	}
+	if basetypes.HasCandidateEvidence(edge) || edge.Meta[basetypes.MetaResolverReason] != nil {
+		t.Fatalf("stale resolution metadata remains: %v", edge.Meta)
+	}
+}
+
 // TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge verifies that final convergence overwrites edges resolved by other phases.
 func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	store := newTestStore()

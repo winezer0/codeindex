@@ -106,7 +106,21 @@ func relatedEdgeMatches(edge *basetypes.Edge, callKey basetypes.EdgeKey) bool {
 		return false
 	}
 	calleeTarget, _ := edge.Meta[basetypes.MetaCalleeTarget].(string)
-	return strings.TrimSpace(calleeTarget) != "" && calleeTarget == callKey.To
+	if strings.TrimSpace(calleeTarget) == "" {
+		return false
+	}
+	if calleeTarget == callKey.To {
+		return true
+	}
+	return edge.Kind == basetypes.EdgeArgOf && callTargetName(calleeTarget) == callTargetName(callKey.To)
+}
+
+func callTargetName(targetID string) string {
+	target := basetypes.ToNodeFromID(targetID)
+	if target.Method != "" {
+		return target.Method
+	}
+	return target.Name
 }
 func hasCallEvidence(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
@@ -130,7 +144,10 @@ func sameCallSite(edge *basetypes.Edge, callKey basetypes.EdgeKey) bool {
 	if edge == nil {
 		return false
 	}
-	return filepath.ToSlash(edge.SourceFile) == filepath.ToSlash(callKey.FilePath) && edgeLine(edge) == callKey.Line
+	if filepath.ToSlash(edge.SourceFile) != filepath.ToSlash(callKey.FilePath) || edgeLine(edge) != callKey.Line {
+		return false
+	}
+	return edge.SourceCol == 0 || callKey.SourceCol == 0 || edge.SourceCol == callKey.SourceCol
 }
 func edgeLine(edge *basetypes.Edge) int {
 	if edge == nil || edge.Meta == nil {

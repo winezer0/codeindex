@@ -239,7 +239,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 	}
-	if batch := rejectCandidateCallTargets(finalEdges, ctx.nodeByID); len(batch) > 0 {
+	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, ctx.nodeByID)
+	if err != nil {
+		return count, err
+	}
+	if len(batch) > 0 {
 		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
 			return count, err
 		}
@@ -248,38 +252,6 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		return count, err
 	}
 	return count, nil
-}
-
-// rejectCandidateCallTargets is the final storage boundary for call targets.
-// Candidate nodes may participate in evidence, but they must never be persisted
-// as authoritative resolved call targets, including when they entered the graph
-// before this resolver run.
-func rejectCandidateCallTargets(edges []*basetypes.Edge, nodes map[string]*basetypes.Node) []graph_store.EdgeReindex {
-	batch := make([]graph_store.EdgeReindex, 0)
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || !basetypes.IsResolvedTarget(edge.To) {
-			continue
-		}
-		target := nodes[edge.To]
-		if !basetypes.IsCandidateNode(target) {
-			continue
-		}
-		oldKey := basetypes.EdgeKeyOf(edge)
-		targetRef := basetypes.ToNodeFromID(edge.To)
-		targetRef.IsResolved = false
-		targetRef.ID = ""
-		targetRef.FilePath = ""
-		targetRef.StartLine = 0
-		targetRef.StartCol = 0
-		edge.To = targetRef.ToNodeID()
-		edge.ResolutionState = basetypes.ResolutionUnresolved
-		edge.TargetModuleClass = basetypes.ModuleUnknown
-		edge.ResolutionEvidence = basetypes.EvidenceHeuristic
-		edge.Origin = basetypes.OriginTextMatched
-		annotateCandidateEvidence(nil, edge, []*basetypes.Node{target}, basetypes.CandidateMatchName, basetypes.ResolverReasonCandidateTargetRejected, "", "")
-		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
-	}
-	return batch
 }
 
 func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {

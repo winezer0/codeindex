@@ -18,6 +18,17 @@ func TestBuildCallsiteIndex(t *testing.T) {
 	require.Len(t, index[callsiteKey{file: "pkg/main.go", line: 12}], 2)
 }
 
+// TestCallsiteCallsUsesSourceColumn verifies nested same-line calls remain isolated.
+func TestCallsiteCallsUsesSourceColumn(t *testing.T) {
+	outer := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go", Line: 12, SourceCol: 2}
+	inner := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go", Line: 12, SourceCol: 14}
+	legacy := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go", Line: 12}
+	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{outer, inner, legacy})}
+
+	matched := ctx.callsiteCalls(&basetypes.Edge{SourceFile: "pkg/main.go", Line: 12, SourceCol: 14})
+	require.Equal(t, []*basetypes.Edge{inner, legacy}, matched)
+}
+
 // TestIsResolvedCallEdgeRejectsConflictingReceiver verifies stale parser targets are re-resolved.
 func TestIsResolvedCallEdgeRejectsConflictingReceiver(t *testing.T) {
 	tests := []struct {

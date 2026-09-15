@@ -68,3 +68,33 @@ func TestResolveAllRejectsPersistedCandidateCallTarget(t *testing.T) {
 		t.Fatalf("candidate evidence missing: %#v", got.Meta)
 	}
 }
+
+func TestResolveAllPromotesCompilerConfirmedExternalCandidate(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	target := &basetypes.Node{
+		ID: targetID, Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo,
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
+		Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaCandidate: true},
+	}
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", Language: basetypes.LanguageGo}
+	edge := &basetypes.Edge{
+		From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary,
+		ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginLSPResolved,
+	}
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(graph).ResolveAllResult(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, graph, caller.ID)[0]
+	if got.To != target.ID || got.ResolutionState != basetypes.ResolutionExternal {
+		t.Fatalf("compiler-confirmed call was downgraded: %#v", got)
+	}
+	canonical := graph_testutil.Node(t, ctx, graph, target.ID)
+	if basetypes.IsCandidateNode(canonical) {
+		t.Fatalf("compiler-confirmed target remained a candidate: %#v", canonical.Meta)
+	}
+}

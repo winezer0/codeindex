@@ -193,7 +193,7 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 		return nil
 	}
 	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
-	return ctx.callsBySite[key]
+	return filterCallsiteCallsByColumn(ctx.callsBySite[key], edge.SourceCol)
 }
 func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
 	if ctx == nil || method == nil {

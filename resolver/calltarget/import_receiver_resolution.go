@@ -2,6 +2,7 @@
 package calltarget
 
 import (
+	"fmt"
 	"path"
 	"strings"
 
@@ -11,6 +12,36 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// resolveImportedTypeReference applies imports before selecting an exact type target.
+func (r *Resolver) resolveImportedTypeReference(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.ToNode, name string) (bool, error) {
+	if !isTypeReferenceEdge(edge.Kind) {
+		return false, nil
+	}
+	if err := r.applyImportBinding(ctx, edge, target); err != nil {
+		return false, fmt.Errorf("apply type import binding: %w", err)
+	}
+	return resolveExactImportedTypeReference(ctx, edge, *target, name), nil
+}
+
+// resolveExactImportedTypeReference reuses a unique type from an authoritative file import.
+func resolveExactImportedTypeReference(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, name string) bool {
+	if ctx == nil || edge == nil || target.PkgName == "" || name == "" || (!hasExactImportEvidence(edge) && !strings.Contains(target.PkgName, "/")) {
+		return false
+	}
+	candidate := uniqueTypeCandidate(callresolution.FilterTypeNodes(ctx.nodesByName[name]), func(node *basetypes.Node) bool {
+		return node != nil && node.PkgName == target.PkgName && (target.Language == "" || node.Language == "" || node.Language == target.Language)
+	})
+	if candidate == nil {
+		return false
+	}
+	changed := applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonImportAlias)
+	if changed && candidate.ResolutionState == basetypes.ResolutionExternal {
+		edge.ResolutionState = basetypes.ResolutionExternal
+		edge.TargetModuleClass = candidate.ModuleClass
+	}
+	return changed
+}
 
 // TypedAs returns bounded receiver type evidence and applies its import path.
 func (facts *receiverVariableFacts) TypedAs() string {

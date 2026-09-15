@@ -112,6 +112,10 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		return false, nil
 	}
 	if targetName != "" && !tn.IsResolved {
+		if resolved, err := r.resolveImportedTypeReference(ctx, e, &tn, targetName); resolved || err != nil {
+			return resolved, err
+		}
+		request.Target = tn
 		// Receiver resolution must see the import-qualified type before the
 		// unmatched-receiver fallback can materialize a synthetic target. This
 		// also preserves the stronger receiver evidence for unqualified Go calls.

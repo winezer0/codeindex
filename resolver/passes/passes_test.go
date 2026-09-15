@@ -260,6 +260,49 @@ func TestSynthesizeExternalCallsWithFilterRemovesRelatedDataflow(t *testing.T) {
 		t.Fatalf("remaining edges = %#v", edges)
 	}
 }
+
+func TestSynthesizeExternalCallsWithFilterRemovesUnresolvedRelatedArgument(t *testing.T) {
+	ctx := context.Background()
+	g := newPassStore()
+	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
+		t.Fatal(err)
+	}
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
+	call := &basetypes.Edge{From: "fn", To: resolved, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, SourceFile: "main.go", Line: 10, SourceCol: 4}
+	arg := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCalleeTarget: unresolved}}
+	for _, edge := range []*basetypes.Edge{call, arg} {
+		if err := g.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filter, err := callfilter.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, stats, err := SynthesizeExternalCallsWithFilter(ctx, g, filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.FilteredCallsTotal != 1 || stats.FilteredRelatedEdgesTotal != 1 || stats.CleanupSkipped != 0 {
+		t.Fatalf("stats = %#v", stats)
+	}
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edges) != 0 {
+		t.Fatalf("remaining edges = %#v", edges)
+	}
+}
+
+func TestSameCallTargetNameIgnoresPlaceholderPackage(t *testing.T) {
+	arg := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
+	call := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	if !sameCallTargetName(arg, call) {
+		t.Fatal("same-callsite placeholder package must not override the resolved call target")
+	}
+}
 func TestResolveBuiltinsWithFilterRemovesConfiguredBuiltin(t *testing.T) {
 	ctx := context.Background()
 	g := newPassStore()
@@ -416,6 +459,47 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 	}
 	if edge.Origin != basetypes.OriginASTInferred || edge.TargetModuleClass != basetypes.ModuleStandardLibrary {
 		t.Fatalf("unexpected provenance: module=%v origin=%s", edge.TargetModuleClass, edge.Origin)
+	}
+}
+
+// TestNormalizeExternalCallProvenanceFallsBackToUniqueSameLineCall verifies semantic calls without columns still align arguments.
+func TestNormalizeExternalCallProvenanceFallsBackToUniqueSameLineCall(t *testing.T) {
+	ctx := context.Background()
+	g := newPassStore()
+	target := &basetypes.Node{
+		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo,
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
+	}
+	if err := g.AddNodeContext(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
+	call := &basetypes.Edge{From: "fn", To: target.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10, ResolutionState: basetypes.ResolutionExternal, TargetModuleClass: basetypes.ModuleStandardLibrary, Origin: basetypes.OriginLSPResolved}
+	arg := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 12}
+	for _, edge := range []*basetypes.Edge{call, arg} {
+		if err := g.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := mustNormalizeExternalCallProvenance(t, ctx, g); got != 1 {
+		t.Fatalf("normalized edges = %d, want 1", got)
+	}
+	if arg.To != target.ID || arg.ResolutionState != basetypes.ResolutionExternal || arg.Origin != basetypes.OriginLSPResolved {
+		t.Fatalf("normalized argument = %#v", arg)
+	}
+}
+
+// TestUniqueExternalCallTargetRejectsSameLineAmbiguity verifies fallback never guesses between distinct targets.
+func TestUniqueExternalCallTargetRejectsSameLineAmbiguity(t *testing.T) {
+	argTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.ToNodeID()
+	edge := &basetypes.Edge{To: argTarget, SourceFile: "main.go", Line: 10, SourceCol: 12}
+	calls := []*basetypes.Edge{
+		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", IsResolved: true}.ToNodeID(), ResolutionState: basetypes.ResolutionExternal},
+		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", IsResolved: true}.ToNodeID(), ResolutionState: basetypes.ResolutionExternal},
+	}
+	if got := uniqueExternalCallTarget(edge, nil, calls); got != nil {
+		t.Fatalf("ambiguous fallback selected %s", got.To)
 	}
 }
 

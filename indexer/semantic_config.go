@@ -13,6 +13,10 @@ func semanticConfigFor(cfg IndexConfig) semtypes.Config {
 	}
 	if !cfg.EnableGoAnalysis {
 		config.GoAnalysis = nil
+	} else {
+		for i := range config.GoAnalysis {
+			config.GoAnalysis[i].IncludeTests = !cfg.ExcludeTests
+		}
 	}
 	if !cfg.EnableLSP {
 		config.LSP = nil

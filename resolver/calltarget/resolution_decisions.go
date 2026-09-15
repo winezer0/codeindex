@@ -144,6 +144,22 @@ func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
 	}
 	return changed
 }
+
+// clearCompilerConfirmedMeta removes provisional state superseded by semantic proof.
+func clearCompilerConfirmedMeta(edge *basetypes.Edge) bool {
+	if edge == nil || !basetypes.IsResolvedTarget(edge.To) || (edge.Origin != basetypes.OriginLSPResolved && edge.Origin != basetypes.OriginLSPDispatch) {
+		return false
+	}
+	changed := basetypes.HasCandidateEvidence(edge)
+	basetypes.ClearCandidateEvidence(edge)
+	if edge.Meta != nil {
+		if _, exists := edge.Meta[basetypes.MetaResolverReason]; exists {
+			delete(edge.Meta, basetypes.MetaResolverReason)
+			changed = true
+		}
+	}
+	return changed
+}
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
 	request := typeRelationRequest(ctx, e, ctx.nodesByName[targetName])
 	request.EdgeKind = basetypes.EdgeExtends
@@ -342,12 +358,19 @@ func typeCandidatesMatching(candidates []*basetypes.Node, matches func(*basetype
 
 // promoteEdgeResolutionFromCall promotes the confidence and origin of the dataflow edge at the same callsite to the resolved call edge.
 func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
-	if edge == nil || call == nil || edge.Origin == call.Origin {
+	if edge == nil || call == nil {
 		return false
 	}
-	copyEdgeResolution(edge, call)
-	edge.Origin = call.Origin
-	return true
+	changed := edge.Origin != call.Origin
+	if changed {
+		copyEdgeResolution(edge, call)
+		edge.Origin = call.Origin
+	}
+	if !basetypes.HasCandidateEvidence(call) && basetypes.HasCandidateEvidence(edge) {
+		basetypes.ClearCandidateEvidence(edge)
+		changed = true
+	}
+	return changed
 }
 
 type receiverConstraintMode uint8

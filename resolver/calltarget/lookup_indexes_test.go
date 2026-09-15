@@ -233,3 +233,28 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 		t.Fatalf("constructor target = %q, want widget", call.To)
 	}
 }
+
+func TestResolveExactExternalTypeReference(t *testing.T) {
+	store := graph_memory.New()
+	codeScope := testResolverImportScope(t, "workspace", "repo", ".")
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "main", FilePath: "main.go", Language: basetypes.LanguageGo, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	caller.InitNodeID()
+	target := &basetypes.Node{Kind: basetypes.KindType, Name: "Context", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	target.InitNodeID()
+	store.AddNodeContext(context.Background(), caller)
+	store.AddNodeContext(context.Background(), target)
+	edge := tsemitter.NewNodeEmitter(tsemitter.NodeEmitterConfig{FilePath: "main.go", Language: basetypes.LanguageGo}).Edge(tsemitter.EdgeSpec{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Context", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo}, Kind: basetypes.EdgeTypedAs, Line: 3})
+	store.AddEdgeContext(context.Background(), edge)
+	persistResolverTestImport(t, store, resolverTestImport{filePath: "main.go", language: basetypes.LanguageGo, importPath: "github.com/gin-gonic/gin", localName: "gin", importedName: "gin", bindingKind: basetypes.ImportBindingKindPackage, moduleClass: basetypes.ModuleDependency})
+	result, err := New(store).ResolveAllResult(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Resolved == 0 {
+		t.Fatal("expected the full resolver to link the external type reference")
+	}
+	resolvedEdge := findEdge(store, caller.ID, target.ID, basetypes.EdgeTypedAs)
+	if resolvedEdge == nil || resolvedEdge.ResolutionState != basetypes.ResolutionExternal {
+		t.Fatalf("resolved edge = %#v", resolvedEdge)
+	}
+}

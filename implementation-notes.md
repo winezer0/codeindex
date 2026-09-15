@@ -2988,3 +2988,19 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - Removed cross-package edge counting from graph health statistics because mixing all relation kinds into one package ratio does not measure graph resolution quality.
 - Source, sink, and isolated-node degree metrics remain unchanged.
+
+## 2026-09-15 UNRS callsite identity repair
+
+- `EdgeArgOf` remains an intermediate argument-to-callee relation until the existing dataflow materializer rewrites it to the positional parameter; this preserves the public argument-to-parameter contract and ScanEngine traversal semantics.
+- Go base-flow call facts now retain the call expression column and callee target on dependent argument/result edges. Resolver matching uses the column whenever both producers provide it, while retaining line-only compatibility for existing language producers.
+- Same-callsite external normalization treats the parser placeholder package as non-authoritative. The resolved call target owns package identity; name equality plus callsite evidence is required before retargeting.
+- Low-value call cleanup uses the same column and callee evidence so filtered calls do not leave orphan argument edges.
+- Go Analysis materializes authoritative external nodes after the first resolver run. The same Resolver now runs again over the enriched graph instead of using a type-only post-pass. Resolver decisions remain monotonic, and callsite normalization uses exact columns first with a unique same-line, same-name fallback when a semantic provider omits columns.
+- The go-sec-code Go Analysis regression reduced exact UNRS endpoints from 126 to 52: all 35 ordinary type references resolved, and argument ownership fell from 54 to 15 without changing the final argument-to-parameter materialization contract. The 15 remaining argument edges are confined to test files whose calls remain unresolved.
+
+## 2026-09-15 Go Analysis UNRS convergence
+
+- The first Resolver run now produces a reason/file demand summary from existing resolution states; this diagnostic layer does not introduce a second scoring or target state model.
+- Go Analysis runs after fast resolution, and the same complete Resolver is rerun after enrichment. Measured go-sec-code cost was about 1.5 seconds for compiler loading and 54 milliseconds for the second Resolver, so no per-edge dependency queue was introduced.
+- Compiler-confirmed callsites clear stale candidate metadata from derived argument edges. Final quality statistics classify state by the persisted endpoint; candidates on an AST-selected `NODE::` target remain diagnostic and are not counted as unresolved candidates.
+- The strict go-sec-code run, including test files and Go Analysis, converges from the available 97-edge baseline to zero `UNRS::` endpoints.

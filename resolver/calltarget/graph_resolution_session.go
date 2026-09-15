@@ -12,6 +12,51 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// stabilizeCandidateCallTargets promotes compiler-confirmed external targets and rejects all other candidate targets.
+func (r *Resolver) stabilizeCandidateCallTargets(runCtx context.Context, edges []*basetypes.Edge, nodes map[string]*basetypes.Node) ([]graph_store.EdgeReindex, error) {
+	batch := make([]graph_store.EdgeReindex, 0)
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || !basetypes.IsResolvedTarget(edge.To) {
+			continue
+		}
+		target := nodes[edge.To]
+		if !basetypes.IsCandidateNode(target) {
+			continue
+		}
+		if authoritativeExternalCandidateCall(edge) {
+			canonical := graph_store.CloneNode(target)
+			delete(canonical.Meta, basetypes.MetaCandidate)
+			if err := r.graph.AddNodeContext(runCtx, canonical); err != nil {
+				return batch, err
+			}
+			nodes[canonical.ID] = canonical
+			continue
+		}
+		oldKey := basetypes.EdgeKeyOf(edge)
+		targetRef := basetypes.ToNodeFromID(edge.To)
+		targetRef.IsResolved = false
+		targetRef.ID = ""
+		targetRef.FilePath = ""
+		targetRef.StartLine = 0
+		targetRef.StartCol = 0
+		edge.To = targetRef.ToNodeID()
+		edge.ResolutionState = basetypes.ResolutionUnresolved
+		edge.TargetModuleClass = basetypes.ModuleUnknown
+		edge.ResolutionEvidence = basetypes.EvidenceHeuristic
+		edge.Origin = basetypes.OriginTextMatched
+		annotateCandidateEvidence(nil, edge, []*basetypes.Node{target}, basetypes.CandidateMatchName, basetypes.ResolverReasonCandidateTargetRejected, "", "")
+		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
+	}
+	return batch, nil
+}
+
+func authoritativeExternalCandidateCall(edge *basetypes.Edge) bool {
+	if edge == nil || !basetypes.IsExternalEdge(edge) {
+		return false
+	}
+	return edge.Origin == basetypes.OriginLSPResolved || edge.Origin == basetypes.OriginLSPDispatch
+}
+
 // callArity reads the argument range at the call site from the edge or unresolved target.
 func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	if e == nil {

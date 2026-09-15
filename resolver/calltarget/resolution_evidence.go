@@ -137,6 +137,9 @@ func clearResolvedParserMeta(e *basetypes.Edge) bool {
 		e.Origin = basetypes.OriginASTInferred
 		changed = true
 	}
+	if clearCompilerConfirmedMeta(e) {
+		changed = true
+	}
 	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
 		return changed
 	}

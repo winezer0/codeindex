@@ -288,16 +288,7 @@ func setResolverReason(edge *basetypes.Edge, reason string) {
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
 func clearCandidateMeta(edge *basetypes.Edge) {
-	if edge.Meta == nil {
-		return
-	}
-	delete(edge.Meta, basetypes.MetaCandidateCount)
-	delete(edge.Meta, basetypes.MetaCandidateSource)
-	delete(edge.Meta, basetypes.MetaCandidateEvidence)
-	delete(edge.Meta, basetypes.MetaCandidateStatus)
-	delete(edge.Meta, basetypes.MetaCandidateTotal)
-	delete(edge.Meta, basetypes.MetaCandidateLimit)
-	delete(edge.Meta, basetypes.MetaCandidateTruncated)
+	basetypes.ClearCandidateEvidence(edge)
 }
 
 type decisionEdgeState struct {

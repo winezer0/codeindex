@@ -35,6 +35,9 @@ func TestSemanticConfigFor(t *testing.T) {
 			require.Equal(t, tc.wantLSP, len(semanticCfg.LSP) > 0)
 			require.Equal(t, tc.wantSCIP, len(semanticCfg.SCIP) > 0)
 			require.Equal(t, tc.wantGoAnalysis, len(semanticCfg.GoAnalysis) > 0)
+			if tc.wantGoAnalysis {
+				require.True(t, semanticCfg.GoAnalysis[0].IncludeTests)
+			}
 		})
 	}
 }
