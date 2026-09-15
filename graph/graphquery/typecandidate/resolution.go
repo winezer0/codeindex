@@ -115,8 +115,11 @@ func detectConflicts(candidates []Candidate, keyOf func(Candidate) string) []Typ
 	return []TypeConflict{{CanonicalKeys: canonicalKeys, Candidates: conflicting}}
 }
 
-// SelectUniqueEffectiveType returns one representative when all effective candidates share a non-empty canonical key.
+// SelectUniqueEffectiveType returns one representative when the resolution is conflict-free and all effective candidates share a non-empty canonical key.
 func SelectUniqueEffectiveType(resolution Resolution, keyOf func(Candidate) string) (Candidate, bool) {
+	if len(resolution.Conflicts) > 0 {
+		return Candidate{}, false
+	}
 	var selected Candidate
 	key := ""
 	found := false
@@ -178,15 +181,15 @@ func filterTypeSlots(slots []basetypes.TypeSlotFact, role basetypes.TypeCandidat
 }
 
 func slotsAllowFallback(slots []basetypes.TypeSlotFact) bool {
+	if len(slots) == 0 {
+		return true
+	}
 	for _, slot := range slots {
-		if slot.Annotation != basetypes.TypeAnnotationAbsent {
-			continue
-		}
-		if slot.Reason == basetypes.TypeDecisionMissingAnnotation || slot.Reason == basetypes.TypeDecisionUnboundedGeneric {
-			return true
+		if slot.Annotation != basetypes.TypeAnnotationAbsent || (slot.Reason != basetypes.TypeDecisionMissingAnnotation && slot.Reason != basetypes.TypeDecisionUnboundedGeneric) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 func filterCapacity(facts []basetypes.TypeCandidateCapacityFact, role basetypes.TypeCandidateRole, returnPosition int) []basetypes.TypeCandidateCapacityFact {

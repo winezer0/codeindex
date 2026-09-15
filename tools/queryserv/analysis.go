@@ -42,12 +42,7 @@ func (s *Service) ResolveTypeEvidence(ctx context.Context, req toolscontract.Typ
 }
 
 func validTypeCandidateRole(role basetypes.TypeCandidateRole) bool {
-	switch role {
-	case basetypes.TypeCandidateValue, basetypes.TypeCandidateParameter, basetypes.TypeCandidateReceiver, basetypes.TypeCandidateReturn:
-		return true
-	default:
-		return false
-	}
+	return basetypes.IsValidTypeCandidateRole(role)
 }
 
 func validTypeEvidenceQueryMode(mode toolscontract.TypeEvidenceQueryMode) bool {

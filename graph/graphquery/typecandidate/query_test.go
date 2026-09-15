@@ -222,6 +222,22 @@ func TestResolveEffectiveTypeDoesNotFallbackForExplicitSlotOrReturn(t *testing.T
 	}
 }
 
+func TestResolveEffectiveTypeDoesNotFallbackWhenSlotFactsConflict(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	node := &basetypes.Node{ID: "mixed-slot", Kind: basetypes.KindLocal, Language: basetypes.LanguageTypeScript, Meta: map[string]any{
+		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{
+			{Role: basetypes.TypeCandidateValue, Annotation: basetypes.TypeAnnotationAbsent, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceUnavailable, Source: basetypes.TypeEvidenceSourceFallback}, Reason: basetypes.TypeDecisionMissingAnnotation},
+			{Role: basetypes.TypeCandidateValue, Raw: "A | B", Annotation: basetypes.TypeAnnotationComposite, Shape: basetypes.DeclaredTypeShapeUnion, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceDeclared, Source: basetypes.TypeEvidenceSourceASTAnnotation}, Reason: basetypes.TypeDecisionCompositeType},
+		},
+	}}
+	graph.AddNodeContext(ctx, node)
+	resolution, err := ResolveEffectiveType(ctx, graph, node.ID, basetypes.TypeCandidateValue, 0)
+	if err != nil || resolution.UsedFallback || len(resolution.Effective) != 0 || len(resolution.Slots) != 2 {
+		t.Fatalf("mixed slot resolution = %#v, %v", resolution, err)
+	}
+}
+
 func TestResolveEffectiveTypeAddsReturnFallbackOnlyWithValueFlowEvidence(t *testing.T) {
 	graph := graph_memory.New()
 	ctx := context.Background()
@@ -317,16 +333,18 @@ func TestResolveEffectiveTypeKeepsSlotAndStrongestCandidates(t *testing.T) {
 }
 
 func TestSelectUniqueEffectiveTypePreservesCanonicalAmbiguity(t *testing.T) {
-	resolution := ResolveCandidateSet([]Candidate{
+	candidates := []Candidate{
 		{Target: basetypes.ToNode{ID: "first"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: "lsp"}},
 		{Target: basetypes.ToNode{ID: "second"}, Evidence: basetypes.TypeEvidence{Level: basetypes.TypeEvidenceSemantic, Source: "lsp"}},
-	}, nil)
+	}
 	keys := map[string]string{"first": "User", "second": "Admin"}
+	resolution := ResolveCandidateSetWithKey(candidates, nil, func(candidate Candidate) string { return keys[candidate.TargetID()] })
 	if _, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); ok {
 		t.Fatal("different canonical types must remain ambiguous")
 	}
 	keys["second"] = "User"
-	if candidate, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); !ok || candidate.TargetID() != "first" {
+	equivalentResolution := ResolveCandidateSetWithKey(candidates, nil, func(candidate Candidate) string { return keys[candidate.TargetID()] })
+	if candidate, ok := SelectUniqueEffectiveType(equivalentResolution, func(candidate Candidate) string { return keys[candidate.TargetID()] }); !ok || candidate.TargetID() != "first" {
 		t.Fatalf("equivalent candidates = %#v, %v", candidate, ok)
 	}
 }
@@ -351,6 +369,9 @@ func TestResolveCandidateSetDerivesConflictsFromAllNonFallbackEvidence(t *testin
 	wantKeys := []string{"declared", "inferred"}
 	if !reflect.DeepEqual(resolution.Conflicts[0].CanonicalKeys, wantKeys) {
 		t.Fatalf("conflict keys = %#v, want %#v", resolution.Conflicts[0].CanonicalKeys, wantKeys)
+	}
+	if _, ok := SelectUniqueEffectiveType(resolution, func(candidate Candidate) string { return candidate.TargetID() }); ok {
+		t.Fatal("known conflicts must prevent unique effective type selection")
 	}
 }
 
