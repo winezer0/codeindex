@@ -23,7 +23,7 @@ const (
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 1
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 12
+	ResolverRuleRevision = 13
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.
@@ -81,6 +81,7 @@ type ContractMetadata struct {
 	BuiltinCatalogFingerprint     string         `json:"builtin_catalog_fingerprint"`
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
+	CallableFallbackEnabled       *bool          `json:"callable_fallback_enabled,omitempty"`
 }
 
 // Current returns the analysis identity used by the current process.
@@ -118,6 +119,17 @@ func ContractSnapshot() string {
 	return string(data)
 }
 
+// ContractSnapshotWithCallableFallback returns the persisted contract plus runtime indexing policy.
+func ContractSnapshotWithCallableFallback(enabled bool) string {
+	metadata := currentMetadata()
+	metadata.CallableFallbackEnabled = &enabled
+	data, err := json.Marshal(metadata)
+	if err != nil {
+		return "{}"
+	}
+	return string(data)
+}
+
 // ContractStale reports whether persisted metadata requires a full rebuild.
 func ContractStale(stored string) bool {
 	var metadata ContractMetadata
@@ -133,7 +145,20 @@ func ContractStale(stored string) bool {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return true
 	}
+	metadata.CallableFallbackEnabled = nil
 	return !reflect.DeepEqual(metadata, currentMetadata())
+}
+
+// RuntimeContractStale reports whether base contract or callable fallback policy changed.
+func RuntimeContractStale(stored string, callableFallbackEnabled bool) bool {
+	if ContractStale(stored) {
+		return true
+	}
+	var metadata ContractMetadata
+	if json.Unmarshal([]byte(stored), &metadata) != nil || metadata.CallableFallbackEnabled == nil {
+		return true
+	}
+	return *metadata.CallableFallbackEnabled != callableFallbackEnabled
 }
 
 // CacheKey returns one stable identity for all cache inputs.

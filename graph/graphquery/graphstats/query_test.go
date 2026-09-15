@@ -21,7 +21,7 @@ func TestQuery(t *testing.T) {
 		{ID: "b", Kind: basetypes.KindFunction, PkgName: "two", FilePath: "b.go"},
 		{ID: "c", Kind: basetypes.KindVariable, PkgName: "two", FilePath: "b.go"},
 	}
-	edges := []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved}}
+	edges := []*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog}}
 	require.NoError(t, reader.AddBatchContext(ctx, nodes, edges))
 	result, err := graphstats.Query(ctx, reader, graphstats.Filter{})
 	require.NoError(t, err)
@@ -30,6 +30,17 @@ func TestQuery(t *testing.T) {
 	require.Equal(t, 1, result.CrossPackageEdgeCount)
 	require.Equal(t, 1, result.IsolatedNodeCount)
 	require.Equal(t, map[string]int{"one": 1, "two": 2}, result.TopPackages)
+	require.Equal(t, map[string]int{graphstats.ResolutionSourceExactCatalog: 1}, result.EdgeResolutionSources)
+}
+
+// TestQueryReportsCallableFallbackSource verifies explicit fallback provenance wins over generic evidence.
+func TestQueryReportsCallableFallbackSource(t *testing.T) {
+	reader := graph_memory.New()
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, ResolutionEvidence: basetypes.EvidenceSystemCatalog, Meta: map[string]any{basetypes.MetaCallableFallback: true}}
+	require.NoError(t, reader.AddBatchContext(t.Context(), []*basetypes.Node{{ID: "a"}, {ID: "b"}}, []*basetypes.Edge{edge}))
+	result, err := graphstats.Query(t.Context(), reader, graphstats.Filter{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{graphstats.ResolutionSourceCallableFallback: 1}, result.EdgeResolutionSources)
 }
 
 // TestQueryReportsBudgetTruncation verifies shared node and edge limits.

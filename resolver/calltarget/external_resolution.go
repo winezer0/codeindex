@@ -367,7 +367,7 @@ type reexportCandidate struct {
 type WorkspaceMembership func(repoPrefix string) string
 
 func New(g graph_store.ContextGraphWriter) *Resolver {
-	return &Resolver{graph: g}
+	return &Resolver{graph: g, callableFallbackEnabled: true}
 }
 func filepathKey(path string) string {
 	return canonicalGraphPath(path)

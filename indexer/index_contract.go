@@ -13,8 +13,8 @@ import (
 func ContextContractStale(stored string) bool {
 	return analysiscontract.ContractStale(stored)
 }
-func contextContractSnapshot() string {
-	return analysiscontract.ContractSnapshot()
+func contextContractSnapshot(callableFallbackEnabled bool) string {
+	return analysiscontract.ContractSnapshotWithCallableFallback(callableFallbackEnabled)
 }
 
 // prepareContextContract records that stale repository data needs a full
@@ -40,7 +40,7 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	}
 	stale := !found && nodeCount > 0
 	if found {
-		stale = ContextContractStale(state.AnalysisContractSnapshot)
+		stale = analysiscontract.RuntimeContractStale(state.AnalysisContractSnapshot, idx.config.EnableCallableFallback)
 	}
 	if !stale {
 		return false, nil

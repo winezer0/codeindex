@@ -167,13 +167,14 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
 	res, err := resolverpipeline.Run(resolverpipeline.Input{
-		Context:             ctx,
-		Graph:               graph,
-		Resolver:            idx.resolver,
-		PendingDataflow:     idx.pendingDataflowStore,
-		WorkspaceMembership: idx.workspaceFn,
-		LSPHelper:           lspHelper,
-		Logger:              idx.logger,
+		Context:                 ctx,
+		Graph:                   graph,
+		Resolver:                idx.resolver,
+		PendingDataflow:         idx.pendingDataflowStore,
+		WorkspaceMembership:     idx.workspaceFn,
+		LSPHelper:               lspHelper,
+		Logger:                  idx.logger,
+		DisableCallableFallback: !idx.config.EnableCallableFallback,
 	})
 	if err != nil {
 		return Phase3Report{}, err

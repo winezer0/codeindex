@@ -422,10 +422,12 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) {
 	for _, test := range []struct {
 		name, packagePath string
+		enabled           bool
 		want              int
 	}{
-		{name: "exact package", packagePath: "net/http", want: 1},
-		{name: "similar package", packagePath: "net/http2", want: 0},
+		{name: "exact package", packagePath: "net/http", enabled: true, want: 1},
+		{name: "disabled", packagePath: "net/http", enabled: false, want: 0},
+		{name: "similar package", packagePath: "net/http2", enabled: true, want: 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			g := newPassStore()
@@ -440,11 +442,15 @@ func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) 
 				ResolutionEvidence: basetypes.EvidenceExplicitImport,
 			}
 			g.AddEdgeContext(context.Background(), edge)
-			if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != test.want {
+			got, _, err := SynthesizeExternalCallsWithFilterOptions(context.Background(), g, nil, ExternalCallOptions{EnableCallableFallback: test.enabled})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != test.want {
 				t.Fatalf("synthesized calls = %d, want %d", got, test.want)
 			}
 			if test.want == 1 {
-				if !basetypes.ToNodeFromID(edge.To).IsResolved || edge.ResolutionEvidence&basetypes.EvidenceHeuristic == 0 {
+				if !basetypes.ToNodeFromID(edge.To).IsResolved || edge.ResolutionEvidence&basetypes.EvidenceHeuristic == 0 || edge.Meta[basetypes.MetaCallableFallback] != true {
 					t.Fatalf("fallback edge lacks resolved low-confidence provenance: %#v", edge)
 				}
 			}

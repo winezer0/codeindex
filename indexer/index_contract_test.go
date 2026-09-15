@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -28,16 +29,16 @@ func TestContextContractStale(t *testing.T) {
 	}
 }
 func TestContextContractSnapshot(t *testing.T) {
-	if ContextContractStale(contextContractSnapshot()) {
+	if ContextContractStale(contextContractSnapshot(true)) {
 		t.Fatal("generated context contract must be current")
 	}
 }
 func TestContextContractSnapshotIncludesAnalysisContract(t *testing.T) {
-	if got := contextContractSnapshot(); !strings.Contains(got, `"extractors"`) {
+	if got := contextContractSnapshot(true); !strings.Contains(got, `"extractors"`) {
 		t.Fatalf("snapshot missing extractor versions: %s", got)
 	}
 	for _, key := range []string{`"import_semantics"`, `"resolver_rules"`, `"standard_library"`, `"external_api_catalog"`} {
-		if !strings.Contains(contextContractSnapshot(), key) {
+		if !strings.Contains(contextContractSnapshot(true), key) {
 			t.Fatalf("snapshot missing cache identity component %s", key)
 		}
 	}
@@ -73,4 +74,11 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	require.False(t, ContextContractStale(state.AnalysisContractSnapshot))
+	require.False(t, analysiscontract.RuntimeContractStale(state.AnalysisContractSnapshot, false))
+}
+
+func TestRuntimeContractDetectsCallableFallbackChange(t *testing.T) {
+	snapshot := contextContractSnapshot(true)
+	require.False(t, analysiscontract.RuntimeContractStale(snapshot, true))
+	require.True(t, analysiscontract.RuntimeContractStale(snapshot, false))
 }

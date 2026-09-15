@@ -54,6 +54,8 @@ type IndexConfig struct {
 	EnableTSTypes bool
 	// EnableGoAnalysis controls whether to enable the compiler-level Go type analysis provider.
 	EnableGoAnalysis bool
+	// EnableCallableFallback permits low-confidence callable materialization for catalogued exact packages.
+	EnableCallableFallback bool
 	// RouteMapMode selects project-level Go route extraction: off, auto, or force.
 	RouteMapMode string
 	// EnableSemanticPhase controls the overall Phase 2 semantic enrichment flow.
@@ -89,19 +91,20 @@ func workerCount(maxWorkers int) int {
 // DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
-		MaxWorkers:            0,
-		EnableFuncShape:       true,
-		EnableTypeShape:       true,
-		EnableConstants:       true,
-		EnableConcurrency:     true,
-		EnablePubSub:          true,
-		CrashIsolation:        true,
-		EnableLSP:             true,
-		EnableGoAnalysis:      true,
-		RouteMapMode:          "auto",
-		EnableSemanticPhase:   true,
-		EnableSCIP:            true,
-		BuildIdentityProvider: buildidentity.NewManifestProvider(),
+		MaxWorkers:             0,
+		EnableFuncShape:        true,
+		EnableTypeShape:        true,
+		EnableConstants:        true,
+		EnableConcurrency:      true,
+		EnablePubSub:           true,
+		CrashIsolation:         true,
+		EnableLSP:              true,
+		EnableGoAnalysis:       true,
+		EnableCallableFallback: true,
+		RouteMapMode:           "auto",
+		EnableSemanticPhase:    true,
+		EnableSCIP:             true,
+		BuildIdentityProvider:  buildidentity.NewManifestProvider(),
 	}
 }
 

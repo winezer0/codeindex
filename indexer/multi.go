@@ -127,6 +127,9 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err := requireRepoPrecontexts(repos); err != nil {
 		return res, err
 	}
+	if err := requireConsistentCallableFallback(repos); err != nil {
+		return res, err
+	}
 	mi.phase0MultiRepo(repos)
 	byWorkspace := mi.groupByWorkspace(repos)
 	var wg sync.WaitGroup
@@ -175,7 +178,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err != nil {
 		return res, err
 	}
-	global, err := mi.runGlobalResolve(ctx)
+	global, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableCallableFallback)
 	if err != nil {
 		return res, err
 	}
@@ -348,6 +351,20 @@ func requireRepoPrecontexts(repos []RepoConfig) error {
 	return nil
 }
 
+// requireConsistentCallableFallback prevents one global pass from changing per-repository policy.
+func requireConsistentCallableFallback(repos []RepoConfig) error {
+	if len(repos) < 2 {
+		return nil
+	}
+	enabled := repos[0].Config.EnableCallableFallback
+	for i := 1; i < len(repos); i++ {
+		if repos[i].Config.EnableCallableFallback != enabled {
+			return fmt.Errorf("repo config %d has inconsistent callable fallback policy", i)
+		}
+	}
+	return nil
+}
+
 // repoPrefixOf reads the repository prefix from the Phase0 context.
 func repoPrefixOf(repo RepoConfig) string {
 	if repo.Precontext == nil {
@@ -355,11 +372,12 @@ func repoPrefixOf(repo RepoConfig) string {
 	}
 	return repo.Precontext.Repo.RepoPrefix
 }
-func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) (resolverpipeline.Result, error) {
+func (mi *MultiIndexer) runGlobalResolve(ctx context.Context, disableCallableFallback bool) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
-		Context:         ctx,
-		Graph:           mi.graph,
-		PendingDataflow: mi.pendingDataflowStore,
+		Context:                 ctx,
+		Graph:                   mi.graph,
+		PendingDataflow:         mi.pendingDataflowStore,
+		DisableCallableFallback: disableCallableFallback,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},

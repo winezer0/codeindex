@@ -172,7 +172,7 @@ func externalTargetClass(e *basetypes.Edge) (basetypes.ModuleClass, bool) {
 	}
 	moduleClass := e.TargetModuleClass
 	if basetypes.IsExternalModuleClass(moduleClass) {
-		if moduleClass == basetypes.ModuleStandardLibrary && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
+		if moduleClass == basetypes.ModuleStandardLibrary && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language, true) {
 			return basetypes.ModuleUnknown, false
 		}
 		return moduleClass, true
@@ -181,12 +181,12 @@ func externalTargetClass(e *basetypes.Edge) (basetypes.ModuleClass, bool) {
 		if toNode.IsResolved || toNode.PkgName == "" ||
 			e.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 ||
 			!stdlib.IsStdLib(language, toNode.PkgName) ||
-			!knownStdlibExternalTarget(e, toNode, language) {
+			!knownStdlibExternalTarget(e, toNode, language, true) {
 			return basetypes.ModuleUnknown, false
 		}
 		return basetypes.ModuleStandardLibrary, true
 	}
-	if stdlib.IsStdLib(language, toNode.PkgName) && (!isCallableStdlibTarget(toNode) || knownStdlibExternalTarget(e, toNode, language)) {
+	if stdlib.IsStdLib(language, toNode.PkgName) && (!isCallableStdlibTarget(toNode) || knownStdlibExternalTarget(e, toNode, language, true)) {
 		return basetypes.ModuleStandardLibrary, true
 	}
 	return basetypes.ModuleUnknown, false

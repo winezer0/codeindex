@@ -20,13 +20,14 @@ type WorkspaceMembership func(repoPrefix string) string
 
 // Input represents the context required by the Phase3 resolver.
 type Input struct {
-	Context             context.Context
-	Graph               graph_store.ContextGraphWriter
-	Resolver            *resolver.Resolver
-	PendingDataflow     PendingDataflowStore
-	WorkspaceMembership WorkspaceMembership
-	LSPHelper           any
-	Logger              *slog.Logger
+	Context                 context.Context
+	Graph                   graph_store.ContextGraphWriter
+	Resolver                *resolver.Resolver
+	PendingDataflow         PendingDataflowStore
+	WorkspaceMembership     WorkspaceMembership
+	LSPHelper               any
+	Logger                  *slog.Logger
+	DisableCallableFallback bool
 }
 
 // Result represents the Phase3 resolver execution result.
@@ -73,6 +74,7 @@ func Run(input Input) (Result, error) {
 		return Result{Resolver: r}, err
 	}
 	r.SetCallFilter(filter)
+	r.SetCallableFallbackEnabled(!input.DisableCallableFallback)
 	// Resolver passes mutate shared edge targets and nested node metadata. A
 	// MultiIndexer may build several repository Indexers over one graph, so the
 	// complete resolution round must be serialized by the backend-owned gate.

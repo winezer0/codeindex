@@ -275,7 +275,7 @@ func (r *Resolver) SynthesizeExternalCalls(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	count, stats, err := passes.SynthesizeExternalCallsWithFilter(ctx, r.graph, filter)
+	count, stats, err := passes.SynthesizeExternalCallsWithFilterOptions(ctx, r.graph, filter, passes.ExternalCallOptions{EnableCallableFallback: r.callableFallbackEnabled})
 	r.filterStats.Merge(stats)
 	return count, err
 }

@@ -24,12 +24,12 @@ type Filter struct {
 
 // Result contains supplemental graph quality and health metrics.
 type Result struct {
-	EdgeKinds, EdgeOrigins, EdgeResolutionStates, NodeResolutionStates map[string]int
-	TopPackages, TopFiles                                              map[string]int
-	PackageCount, SourceNodeCount, SinkNodeCount, IsolatedNodeCount    int
-	CrossPackageEdgeCount, ResolvedEdgeCount, CandidateEdgeCount       int
-	UnresolvedEdgeCount, VirtualTargetCount, EdgeQualityTotal          int
-	Truncation                                                         graphquery.Truncation
+	EdgeKinds, EdgeOrigins, EdgeResolutionStates, EdgeResolutionSources, NodeResolutionStates map[string]int
+	TopPackages, TopFiles                                                                     map[string]int
+	PackageCount, SourceNodeCount, SinkNodeCount, IsolatedNodeCount                           int
+	CrossPackageEdgeCount, ResolvedEdgeCount, CandidateEdgeCount                              int
+	UnresolvedEdgeCount, VirtualTargetCount, EdgeQualityTotal                                 int
+	Truncation                                                                                graphquery.Truncation
 }
 
 // Query computes supplemental statistics directly from native graph values.
@@ -55,10 +55,11 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 		edges = edges[:budget.MaxEdges]
 	}
 	result := Result{
-		EdgeKinds:            countEdges(edges, func(edge *basetypes.Edge) string { return display(string(edge.Kind)) }),
-		EdgeOrigins:          countEdges(edges, func(edge *basetypes.Edge) string { return display(edge.Origin) }),
-		EdgeResolutionStates: countEdges(edges, func(edge *basetypes.Edge) string { return display(edgeState(edge)) }),
-		NodeResolutionStates: countNodes(nodes, func(node *basetypes.Node) string { return basetypes.ResolutionStateName(node.ResolutionState) }),
+		EdgeKinds:             countEdges(edges, func(edge *basetypes.Edge) string { return display(string(edge.Kind)) }),
+		EdgeOrigins:           countEdges(edges, func(edge *basetypes.Edge) string { return display(edge.Origin) }),
+		EdgeResolutionStates:  countEdges(edges, func(edge *basetypes.Edge) string { return display(edgeState(edge)) }),
+		EdgeResolutionSources: countEdges(edges, edgeResolutionSource),
+		NodeResolutionStates:  countNodes(nodes, func(node *basetypes.Node) string { return basetypes.ResolutionStateName(node.ResolutionState) }),
 	}
 	result.ResolvedEdgeCount, result.CandidateEdgeCount, result.UnresolvedEdgeCount, result.VirtualTargetCount, result.EdgeQualityTotal = edgeQuality(edges)
 	result.TopPackages, result.PackageCount = topNodes(nodes, func(node *basetypes.Node) string { return node.PkgName })
@@ -72,6 +73,23 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxEdges)
 	}
 	return result, ctx.Err()
+}
+
+const (
+	ResolutionSourceExactCatalog     = basetypes.EdgeResolutionSourceExactCatalog
+	ResolutionSourceCallableFallback = basetypes.EdgeResolutionSourceCallableFallback
+	ResolutionSourceOther            = basetypes.EdgeResolutionSourceOther
+)
+
+// edgeResolutionSource classifies the authoritative source of resolved call edges.
+func edgeResolutionSource(edge *basetypes.Edge) string {
+	if edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaCallableFallback] == true {
+		return ResolutionSourceCallableFallback
+	}
+	if edge != nil && edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog != 0 {
+		return ResolutionSourceExactCatalog
+	}
+	return ResolutionSourceOther
 }
 
 // queryNodes executes the native structured node query.

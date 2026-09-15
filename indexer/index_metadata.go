@@ -36,7 +36,7 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, 
 		IndexedAt:                time.Now().UTC().Unix(),
 		NodeCount:                stats.TotalNodes,
 		EdgeCount:                stats.TotalEdges,
-		AnalysisContractSnapshot: contextContractSnapshot(),
+		AnalysisContractSnapshot: contextContractSnapshot(idx.config.EnableCallableFallback),
 	}, nil
 }
 

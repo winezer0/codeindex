@@ -262,12 +262,20 @@ func edgeHasBoolMeta(edge *basetypes.Edge, key string) bool {
 }
 
 type Resolver struct {
-	graph               graph_store.ContextGraphWriter
-	workspaceMembership WorkspaceMembership
-	callFilter          *callfilter.Filter
-	callFilterErr       error
-	filterStats         callfilter.Stats
-	resolveMu           sync.Mutex
+	graph                   graph_store.ContextGraphWriter
+	workspaceMembership     WorkspaceMembership
+	callFilter              *callfilter.Filter
+	callFilterErr           error
+	filterStats             callfilter.Stats
+	resolveMu               sync.Mutex
+	callableFallbackEnabled bool
+}
+
+// SetCallableFallbackEnabled controls low-confidence package-level callable materialization.
+func (r *Resolver) SetCallableFallbackEnabled(enabled bool) {
+	if r != nil {
+		r.callableFallbackEnabled = enabled
+	}
 }
 
 // SetCallFilter installs the exact-match low-value call filter used by resolver passes.

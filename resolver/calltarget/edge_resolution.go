@@ -177,7 +177,7 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 			arity, exact = method.ArgCount, true
 		}
 	}
-	fallbackAllowed := stdlib.AllowsCallableFallback(language, packagePath, kind)
+	fallbackAllowed := r.callableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
 	if !exact && !fallbackAllowed {
 		return false, nil
 	}
@@ -222,9 +222,16 @@ func (r *Resolver) resolveStdlibImportedCallable(ctx *ResolverContext, edge *bas
 	edge.TargetRelation = basetypes.RelationExternalModule
 	edge.ResolutionEvidence |= basetypes.EvidenceExplicitImport
 	if exact {
+		if edge.Meta != nil {
+			delete(edge.Meta, basetypes.MetaCallableFallback)
+		}
 		edge.ResolutionEvidence |= basetypes.EvidenceSystemCatalog
 		edge.Origin = basetypes.OriginASTResolved
 	} else {
+		if edge.Meta == nil {
+			edge.Meta = make(map[string]any)
+		}
+		edge.Meta[basetypes.MetaCallableFallback] = true
 		edge.ResolutionEvidence |= basetypes.EvidenceHeuristic
 		edge.Origin = basetypes.OriginASTInferred
 	}

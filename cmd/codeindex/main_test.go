@@ -284,9 +284,16 @@ func TestBuildConfig(t *testing.T) {
 	assert.False(t, cfg.EnableSCIP, "SCIP disabled by default")
 	assert.False(t, cfg.EnableTSTypes, "TypeScript types disabled by default")
 	assert.False(t, cfg.EnableGoAnalysis, "Go analysis disabled by default")
+	assert.True(t, cfg.EnableCallableFallback, "callable fallback enabled by default")
 	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
 	assert.False(t, cfg.EnableSemanticPhase, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
+}
+
+func TestBuildConfig_DisableCallableFallback(t *testing.T) {
+	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
+	cfg := buildConfig(cliArgs{disableCallableFallback: true}, repo)
+	assert.False(t, cfg.EnableCallableFallback)
 }
 func TestBuildConfig_IncludeTestFiles(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
