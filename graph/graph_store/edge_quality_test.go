@@ -27,3 +27,15 @@ func TestSummarizeEdgeQualityKeepsCandidatesUnresolved(t *testing.T) {
 		t.Fatalf("SummarizeEdgeQuality() = %+v, want %+v", got, want)
 	}
 }
+
+func TestSummarizeEdgeQualityUsesCallFlowKinds(t *testing.T) {
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	got := SummarizeEdgeQuality([]*basetypes.Edge{
+		{From: "a", To: "b", Kind: basetypes.EdgeInstantiates},
+		{From: "a", To: unresolved, Kind: basetypes.EdgeInstantiates},
+		{From: "a", To: "c", Kind: basetypes.EdgeImplements},
+	})
+	if got.CallEdgeCount != 2 || got.ResolvedCallEdgeCount != 1 || got.UnresolvedCallEdgeCount != 1 {
+		t.Fatalf("call-flow quality = %+v, want total/resolved/unresolved 2/1/1", got)
+	}
+}

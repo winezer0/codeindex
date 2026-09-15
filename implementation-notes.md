@@ -1,7 +1,7 @@
 ## 2026-09-15 exact persisted-edge quality statistics
 
 - Added one shared edge-quality summary contract for memory and SQLite stores. Resolved and unresolved counts are mutually exclusive and exhaustive; candidate evidence is a subset of unresolved edges.
-- SQLite computes quality totals with an exact aggregate instead of the bounded detail scan. Call coverage counts only `EdgeCalls` and exposes its own resolved/unresolved totals.
+- SQLite computes quality totals with an exact aggregate instead of the bounded detail scan. Call-flow coverage reuses `basetypes.FlowKinds(basetypes.FlowCall)` and exposes its own resolved/unresolved totals.
 - Exact quality aggregation partitions resolved edges into exact catalog, callable fallback, and other sources so source ratios cannot be distorted by the detail scan limit.
 - Graph statistics expose `EdgeQualityExact`; bounded fallback readers may return detail distributions while explicitly withholding exact coverage.
 - Package statistics separate local packages from standard-library and dependency packages that are actual `EdgeCalls` targets; langmeta support does not affect source classification.

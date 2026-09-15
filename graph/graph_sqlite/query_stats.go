@@ -3,6 +3,7 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -44,9 +45,12 @@ func (s *Store) EdgeQualityStatsQueryContext(ctx context.Context, query graph_st
 	where, filterArgs := buildEdgeFilter(query)
 	unresolvedPattern := basetypes.UnresolvedNodePrefix + "%"
 	scopedUnresolvedPattern := "%::" + basetypes.UnresolvedNodePrefix + "%"
+	callFlowKinds := basetypes.FlowKinds(basetypes.FlowCall)
+	callFlowPlaceholders := strings.TrimRight(strings.Repeat("?,", len(callFlowKinds)), ",")
 	querySQL := `WITH quality_edges AS (
 		SELECT e.id, e.kind,
 			CASE WHEN e.to_id LIKE ? ESCAPE '\' OR e.to_id LIKE ? ESCAPE '\' THEN 1 ELSE 0 END AS unresolved,
+			CASE WHEN e.kind IN (` + callFlowPlaceholders + `) THEN 1 ELSE 0 END AS call_flow,
 			CASE WHEN COALESCE(json_extract(e.meta, '$.callable_fallback'), 0) = 1 THEN 1 ELSE 0 END AS callable_fallback,
 			CASE WHEN (e.resolution_evidence & ?) != 0 THEN 1 ELSE 0 END AS exact_catalog,
 			CASE WHEN COALESCE(json_extract(e.meta, '$.candidate_count'), 0) > 0
@@ -60,14 +64,18 @@ func (s *Store) EdgeQualityStatsQueryContext(ctx context.Context, query graph_st
 		COALESCE(SUM(unresolved), 0),
 		COALESCE(SUM(CASE WHEN unresolved=1 AND has_candidates=1 THEN 1 ELSE 0 END), 0),
 		COUNT(DISTINCT CASE WHEN unresolved=1 THEN to_id END),
-		COALESCE(SUM(CASE WHEN kind=? THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN kind=? AND unresolved=0 THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN kind=? AND unresolved=1 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(call_flow), 0),
+		COALESCE(SUM(CASE WHEN call_flow=1 AND unresolved=0 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN call_flow=1 AND unresolved=1 THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN unresolved=0 AND callable_fallback=0 AND exact_catalog=1 THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN unresolved=0 AND callable_fallback=1 THEN 1 ELSE 0 END), 0)
 	FROM quality_edges`
-	args := append([]any{unresolvedPattern, scopedUnresolvedPattern, basetypes.EvidenceSystemCatalog}, filterArgs...)
-	args = append(args, basetypes.EdgeCalls, basetypes.EdgeCalls, basetypes.EdgeCalls)
+	args := []any{unresolvedPattern, scopedUnresolvedPattern}
+	for _, kind := range callFlowKinds {
+		args = append(args, kind)
+	}
+	args = append(args, basetypes.EvidenceSystemCatalog)
+	args = append(args, filterArgs...)
 	err := s.readQueryer(ctx).QueryRowContext(ctx, querySQL, args...).Scan(
 		&result.TotalEdgeCount, &result.ResolvedEdgeCount, &result.UnresolvedEdgeCount,
 		&result.CandidateEvidenceEdgeCount, &result.VirtualUnresolvedTargetCount,

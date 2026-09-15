@@ -25,6 +25,7 @@ type EdgeQualityStats struct {
 	UnresolvedEdgeCount           int
 	CandidateEvidenceEdgeCount    int
 	VirtualUnresolvedTargetCount  int
+	// CallEdgeCount counts the canonical basetypes.FlowCall edge set.
 	CallEdgeCount                 int
 	ResolvedCallEdgeCount         int
 	UnresolvedCallEdgeCount       int
@@ -77,7 +78,7 @@ func SummarizeEdgeQuality(edges []*basetypes.Edge) EdgeQualityStats {
 				result.CallableFallbackResolvedCount++
 			}
 		}
-		if edge.Kind != basetypes.EdgeCalls {
+		if !basetypes.IsCallFlowKind(edge.Kind) {
 			continue
 		}
 		result.CallEdgeCount++

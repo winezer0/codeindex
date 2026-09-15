@@ -33,6 +33,23 @@ func TestEdgeQualityStatsQueryContext(t *testing.T) {
 	}, got)
 }
 
+func TestEdgeQualityStatsQueryContextUsesCallFlowKinds(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}}, []*basetypes.Edge{
+		{From: "a", To: "b", Kind: basetypes.EdgeInstantiates},
+		{From: "a", To: unresolved, Kind: basetypes.EdgeInstantiates},
+		{From: "a", To: "c", Kind: basetypes.EdgeImplements},
+	}))
+	got, err := store.EdgeQualityStatsQueryContext(t.Context(), graph_store.EdgeQuery{})
+	require.NoError(t, err)
+	require.Equal(t, 2, got.CallEdgeCount)
+	require.Equal(t, 1, got.ResolvedCallEdgeCount)
+	require.Equal(t, 1, got.UnresolvedCallEdgeCount)
+}
+
 // BenchmarkStatsQueryContext measures aggregate statistics without materializing nodes.
 func BenchmarkStatsQueryContext(b *testing.B) {
 	store, err := Open(":memory:")
