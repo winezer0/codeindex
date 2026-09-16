@@ -14,7 +14,7 @@ import (
 // 它回答一个关键问题：“真实影响范围、可达集合是否比统计结果更大？”
 // 答案为：是。因为解析器无法绑定该引用，背后隐藏了数量未知的调用方/被调用方。
 //
-// 该对象属于**遍历过程的附加属性**，不会新增节点类型、关系边类型。
+// 该对象属于**遍历过程的附加属性**，不会新增节点类型、关联边类型。
 // 标记范围：
 // 1. 遍历过程中被静默丢弃的边（指向 UNRS::* 未解析目标的出边）
 // 2. 结构上存在动态派发的场景（实现接口的节点，可能通过接口间接调用）
@@ -22,7 +22,7 @@ type EpistemicBoundary struct {
 	SeedID    string         `json:"seed_id"`             // 起始分析节点 ID
 	SeedName  string         `json:"seed_name,omitempty"` // 起始节点名称（可选）
 	Target    string         `json:"target,omitempty"`    // 边界指向的目标节点/名称（可选）
-	EdgeKind  string         `json:"edge_kind,omitempty"` // 关系边类型（可选）
+	EdgeKind  string         `json:"edge_kind,omitempty"` // 关联边类型（可选）
 	Reason    BoundaryReason `json:"reason"`              // 边界产生原因分类
 	Direction string         `json:"direction"`           // 方向：callers（调用方）、callees（被调用方）
 }
