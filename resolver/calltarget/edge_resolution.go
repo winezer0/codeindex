@@ -238,18 +238,26 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	return false, nil
 }
 
-// resolveCatalogImportedValue materializes an exact dependency global for a qualified read.
+// resolveCatalogImportedValue materializes an exact external global for a qualified read.
 func (r *Resolver) resolveCatalogImportedValue(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) (bool, error) {
 	if r == nil || r.graph == nil || ctx == nil || edge == nil || edge.Kind != basetypes.EdgeReads || imported.importPath == "" || imported.name == "" {
 		return false, nil
 	}
-	global, ok := externalapi.LookupGlobal(edgeLanguage(edge), imported.importPath, imported.name)
-	if !ok || edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
+	language := edgeLanguage(edge)
+	kind, name, packagePath := basetypes.NodeKind(""), "", ""
+	moduleClass, systemLayer := basetypes.ModuleDependency, basetypes.SystemLayerNone
+	if global, ok := stdlib.LookupGlobal(language, imported.importPath, imported.name); ok {
+		kind, name, packagePath = global.Kind, global.Name, global.PackagePath
+		moduleClass, systemLayer = basetypes.ModuleStandardLibrary, basetypes.SystemLayerStdlib
+	} else if global, ok := externalapi.LookupGlobal(language, imported.importPath, imported.name); ok {
+		kind, name, packagePath = global.Kind, global.Name, global.PackagePath
+	}
+	if kind == "" || edge.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
 		return false, nil
 	}
 	toNode := basetypes.ToNode{
-		NodeKind: global.Kind, Name: global.Name, QualName: global.PackagePath + "." + global.Name,
-		PkgName: global.PackagePath, Language: global.Language, IsResolved: true,
+		NodeKind: kind, Name: name, QualName: packagePath + "." + name,
+		PkgName: packagePath, Language: language, SystemLayer: systemLayer, IsResolved: true,
 	}
 	node, err := graph_store.MaterializeExternalNode(toNode)
 	if err != nil {
@@ -259,7 +267,8 @@ func (r *Resolver) resolveCatalogImportedValue(ctx *ResolverContext, edge *baset
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, r.callerNode(ctx, edge)); err != nil {
 		return false, err
 	}
-	node.ModuleClass = basetypes.ModuleDependency
+	node.ModuleClass = moduleClass
+	node.SystemLayer = systemLayer
 	node.ResolutionState = basetypes.ResolutionExternal
 	node.DeclarationOrigin = basetypes.DeclarationSynthetic
 	node.Meta = syntheticNodeMeta(nil)
@@ -267,7 +276,7 @@ func (r *Resolver) resolveCatalogImportedValue(ctx *ResolverContext, edge *baset
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err
 	}
-	edge.TargetModuleClass = basetypes.ModuleDependency
+	edge.TargetModuleClass = moduleClass
 	edge.ResolutionState = basetypes.ResolutionExternal
 	edge.TargetRelation = basetypes.RelationExternalModule
 	edge.Origin = basetypes.OriginASTResolved

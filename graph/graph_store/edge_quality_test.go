@@ -12,19 +12,34 @@ func TestSummarizeEdgeQualityKeepsCandidatesUnresolved(t *testing.T) {
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, ResolutionEvidence: basetypes.EvidenceSystemCatalog},
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCallableFallback: true}},
 		{From: "a", To: "d", Kind: basetypes.EdgeCalls},
+		{From: "a", To: "e", Kind: basetypes.EdgeReads, Meta: map[string]any{basetypes.MetaCandidateCount: 1}},
+		{From: "a", To: "f", Kind: basetypes.EdgeReads, Origin: basetypes.OriginSpeculative},
 		{From: "a", To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateCount: 1}},
 		{From: "a", To: "repo::" + unresolved, Kind: basetypes.EdgeReferences},
 		nil,
 	}
 	got := SummarizeEdgeQuality(edges)
 	want := EdgeQualityStats{
-		TotalEdgeCount: 5, ResolvedEdgeCount: 3, UnresolvedEdgeCount: 2,
+		TotalEdgeCount: 7, ResolvedEdgeCount: 5, UnresolvedEdgeCount: 2,
 		CandidateEvidenceEdgeCount: 1, VirtualUnresolvedTargetCount: 2,
-		CallEdgeCount: 4, ResolvedCallEdgeCount: 3, UnresolvedCallEdgeCount: 1,
+		ResolvedCandidateEvidenceCount: 1, SpeculativeResolvedEdgeCount: 1,
+		SelectionCandidateResidueCount: 1,
+		CallEdgeCount:                  4, ResolvedCallEdgeCount: 3, UnresolvedCallEdgeCount: 1,
 		ExactCatalogResolvedCount: 1, CallableFallbackResolvedCount: 1,
 	}
 	if got != want {
 		t.Fatalf("SummarizeEdgeQuality() = %+v, want %+v", got, want)
+	}
+}
+
+func TestSummarizeEdgeQualityUsesStructuredStateAndCandidatePurpose(t *testing.T) {
+	audit := basetypes.CandidateEvidence{CandidateID: "impl", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchDynamicDispatch, ResolutionEvidence: basetypes.EvidenceHeuristic, Reason: basetypes.ResolverReasonSpeculativeDispatch}}}
+	got := SummarizeEdgeQuality([]*basetypes.Edge{
+		{From: "a", To: "NODE::ambiguous", ResolutionState: basetypes.ResolutionAmbiguous},
+		{From: "a", To: "NODE::resolved", ResolutionState: basetypes.ResolutionResolved, Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{audit}}},
+	})
+	if got.ResolvedEdgeCount != 1 || got.UnresolvedEdgeCount != 1 || got.AuditCandidateEvidenceCount != 1 || got.SelectionCandidateResidueCount != 0 {
+		t.Fatalf("structured quality = %+v", got)
 	}
 }
 

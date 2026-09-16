@@ -131,3 +131,28 @@ func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 		t.Fatalf("node count = %d, want 1", len(graph_testutil.AllNodes(t, context.Background(), g)))
 	}
 }
+
+func TestNormalizeFinalEdgeQualityRepairsContradictoryState(t *testing.T) {
+	g := graph_memory.New()
+	ctx := context.Background()
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "caller"}
+	target := &basetypes.Node{Kind: basetypes.KindFunction, Name: "target"}
+	caller.InitNodeID()
+	target.InitNodeID()
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AddNodeContext(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, Meta: map[string]any{basetypes.MetaResolverReason: basetypes.ResolverReasonUnresolvedTarget}}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if err := normalizeFinalEdgeQuality(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if edge.ResolutionState != basetypes.ResolutionResolved || edge.Meta[basetypes.MetaResolverReason] != nil {
+		t.Fatalf("normalized edge = %#v", edge)
+	}
+}

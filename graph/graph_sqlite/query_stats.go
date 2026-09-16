@@ -49,20 +49,36 @@ func (s *Store) EdgeQualityStatsQueryContext(ctx context.Context, query graph_st
 	callFlowPlaceholders := strings.TrimRight(strings.Repeat("?,", len(callFlowKinds)), ",")
 	querySQL := `WITH quality_edges AS (
 		SELECT e.id, e.kind,
-			CASE WHEN e.to_id LIKE ? ESCAPE '\' OR e.to_id LIKE ? ESCAPE '\' THEN 1 ELSE 0 END AS unresolved,
+			CASE
+				WHEN e.resolution_state IN (?, ?) THEN 0
+				WHEN e.resolution_state IN (?, ?, ?) THEN 1
+				WHEN e.to_id LIKE ? ESCAPE '\' OR e.to_id LIKE ? ESCAPE '\' THEN 1
+				ELSE 0
+			END AS unresolved,
 			CASE WHEN e.kind IN (` + callFlowPlaceholders + `) THEN 1 ELSE 0 END AS call_flow,
 			CASE WHEN COALESCE(json_extract(e.meta, '$.callable_fallback'), 0) = 1 THEN 1 ELSE 0 END AS callable_fallback,
 			CASE WHEN (e.resolution_evidence & ?) != 0 THEN 1 ELSE 0 END AS exact_catalog,
 			CASE WHEN COALESCE(json_extract(e.meta, '$.candidate_count'), 0) > 0
 				OR EXISTS (SELECT 1 FROM edge_candidate_targets c WHERE c.edge_id = e.id)
 			THEN 1 ELSE 0 END AS has_candidates,
-			e.to_id
+			CASE WHEN EXISTS (
+				SELECT 1 FROM json_each(e.meta, '$.candidate_evidence') candidate,
+					json_each(candidate.value, '$.supports') support
+				WHERE COALESCE(json_extract(support.value, '$.match_type'), '') != ?
+			) OR (COALESCE(json_extract(e.meta, '$.candidate_count'), 0) > 0
+				AND NOT EXISTS (SELECT 1 FROM json_each(e.meta, '$.candidate_evidence')))
+			THEN 1 ELSE 0 END AS has_selection_candidates,
+			e.to_id, e.origin
 		FROM edges e JOIN nodes f ON f.id=e.from_id LEFT JOIN nodes t ON t.id=e.to_id
 		WHERE ` + where + `)
 	SELECT COUNT(*),
 		COALESCE(SUM(CASE WHEN unresolved=0 THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(unresolved), 0),
 		COALESCE(SUM(CASE WHEN unresolved=1 AND has_candidates=1 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN unresolved=0 AND has_candidates=1 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN unresolved=0 AND has_selection_candidates=1 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN unresolved=0 AND has_candidates=1 AND has_selection_candidates=0 THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN unresolved=0 AND origin=? THEN 1 ELSE 0 END), 0),
 		COUNT(DISTINCT CASE WHEN unresolved=1 THEN to_id END),
 		COALESCE(SUM(call_flow), 0),
 		COALESCE(SUM(CASE WHEN call_flow=1 AND unresolved=0 THEN 1 ELSE 0 END), 0),
@@ -70,15 +86,23 @@ func (s *Store) EdgeQualityStatsQueryContext(ctx context.Context, query graph_st
 		COALESCE(SUM(CASE WHEN unresolved=0 AND callable_fallback=0 AND exact_catalog=1 THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN unresolved=0 AND callable_fallback=1 THEN 1 ELSE 0 END), 0)
 	FROM quality_edges`
-	args := []any{unresolvedPattern, scopedUnresolvedPattern}
+	args := []any{
+		basetypes.ResolutionResolved, basetypes.ResolutionExternal,
+		basetypes.ResolutionUnresolved, basetypes.ResolutionAmbiguous, basetypes.ResolutionMissing,
+		unresolvedPattern, scopedUnresolvedPattern,
+	}
 	for _, kind := range callFlowKinds {
 		args = append(args, kind)
 	}
 	args = append(args, basetypes.EvidenceSystemCatalog)
+	args = append(args, basetypes.CandidateMatchDynamicDispatch)
 	args = append(args, filterArgs...)
+	args = append(args, basetypes.OriginSpeculative)
 	err := s.readQueryer(ctx).QueryRowContext(ctx, querySQL, args...).Scan(
 		&result.TotalEdgeCount, &result.ResolvedEdgeCount, &result.UnresolvedEdgeCount,
-		&result.CandidateEvidenceEdgeCount, &result.VirtualUnresolvedTargetCount,
+		&result.CandidateEvidenceEdgeCount, &result.ResolvedCandidateEvidenceCount,
+		&result.SelectionCandidateResidueCount, &result.AuditCandidateEvidenceCount,
+		&result.SpeculativeResolvedEdgeCount, &result.VirtualUnresolvedTargetCount,
 		&result.CallEdgeCount, &result.ResolvedCallEdgeCount, &result.UnresolvedCallEdgeCount,
 		&result.ExactCatalogResolvedCount, &result.CallableFallbackResolvedCount,
 	)

@@ -171,7 +171,7 @@ func Run(input Input) (Result, error) {
 	if err := runPendingDataflow("resolve_pending_dataflow_final"); err != nil {
 		return result, err
 	}
-	if err := normalizeFinalEdgeConfidence(ctx, input.Graph); err != nil {
+	if err := normalizeFinalEdgeQuality(ctx, input.Graph); err != nil {
 		return result, err
 	}
 	result.Resolution, err = resolver.MeasureResolutionMetrics(ctx, input.Graph, resolutionDuration)
@@ -191,10 +191,10 @@ func Run(input Input) (Result, error) {
 	return result, nil
 }
 
-// normalizeFinalEdgeConfidence closes the pipeline after late speculative passes.
+// normalizeFinalEdgeQuality closes the pipeline after late speculative passes.
 // It prevents a stronger Origin from retaining a stale speculative marker and
-// ensures unresolved low-confidence origins remain explainable.
-func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.ContextGraphWriter) error {
+// keeps explicit resolution state aligned with canonical endpoint identity.
+func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGraphWriter) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
 	if err != nil {
 		return err
@@ -204,6 +204,17 @@ func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.Context
 			continue
 		}
 		changed := false
+		if edge.ResolutionState == basetypes.ResolutionUnresolved && basetypes.IsResolvedTarget(edge.To) {
+			edge.ResolutionState = basetypes.ResolutionResolved
+			if edge.Meta != nil && edge.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonUnresolvedTarget {
+				delete(edge.Meta, basetypes.MetaResolverReason)
+			}
+			changed = true
+		}
+		if edge.ResolutionState == basetypes.ResolutionResolved && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
+			edge.ResolutionState = basetypes.ResolutionUnresolved
+			changed = true
+		}
 		if edge.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(edge.To) {
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true

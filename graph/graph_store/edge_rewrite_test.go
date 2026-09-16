@@ -77,6 +77,18 @@ func TestPrepareRetargetEdgeDoesNotMutateSource(t *testing.T) {
 	require.Same(t, edge, reindex.Original)
 }
 
+func TestRetargetEdgeSynchronizesCanonicalResolutionState(t *testing.T) {
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "target", IsResolved: true}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "target"}.ToNodeID()
+	edge := &basetypes.Edge{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+	_, changed := graph_store.RetargetEdge(edge, resolved)
+	require.True(t, changed)
+	require.Equal(t, basetypes.ResolutionResolved, edge.ResolutionState)
+	_, changed = graph_store.RetargetEdge(edge, unresolved)
+	require.True(t, changed)
+	require.Equal(t, basetypes.ResolutionUnresolved, edge.ResolutionState)
+}
+
 func TestNormalizeEdgeReindexesCoalescesWorkingEdgeChain(t *testing.T) {
 	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls}
 	first, changed := graph_store.RetargetEdge(edge, "middle")

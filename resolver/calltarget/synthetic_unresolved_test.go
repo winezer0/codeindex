@@ -109,6 +109,27 @@ func TestResolveCatalogImportedValueRequiresExactEvidence(t *testing.T) {
 	require.False(t, changed)
 }
 
+func TestResolveCatalogImportedValueUsesStandardLibraryIdentity(t *testing.T) {
+	store := graph_memory.New()
+	caller := canonicalScopedNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo})
+	require.NoError(t, store.AddNodeContext(context.Background(), caller))
+	edge := &basetypes.Edge{
+		From: caller.ID, Kind: basetypes.EdgeReads,
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ModePerm", Language: basetypes.LanguageGo}.ToNodeID(),
+		ResolutionEvidence: basetypes.EvidenceExplicitImport,
+	}
+	resolver := New(store)
+	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
+	changed, err := resolver.resolveCatalogImportedValue(resolverCtx, edge, importedSymbol{name: "ModePerm", importPath: "os"})
+	require.NoError(t, err)
+	require.True(t, changed)
+	target := graph_testutil.Node(t, context.Background(), store, edge.To)
+	require.Equal(t, basetypes.KindConstant, target.Kind)
+	require.Equal(t, basetypes.SystemLayerStdlib, target.SystemLayer)
+	require.Equal(t, basetypes.ModuleStandardLibrary, target.ModuleClass)
+	require.Equal(t, basetypes.ModuleStandardLibrary, edge.TargetModuleClass)
+}
+
 // TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
 func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	store := graph_memory.New()

@@ -31,7 +31,9 @@ type Result struct {
 	InternalPackageCount, StdlibCallPackageCount, DependencyCallPackageCount                  int
 	PackageStatsExact                                                                         bool
 	ResolvedEdgeCount, UnresolvedEdgeCount                                                    int
-	CandidateEvidenceEdgeCount, VirtualTargetCount, EdgeQualityTotal                          int
+	CandidateEvidenceEdgeCount, ResolvedCandidateEvidenceCount, SpeculativeResolvedEdgeCount  int
+	SelectionCandidateResidueCount, AuditCandidateEvidenceCount                               int
+	VirtualTargetCount, EdgeQualityTotal                                                      int
 	CallEdgeTotal, ResolvedCallEdgeCount, UnresolvedCallEdgeCount                             int
 	ExactCatalogResolvedCount, CallableFallbackResolvedCount                                  int
 	EdgeQualityExact                                                                          bool
@@ -221,6 +223,10 @@ func applyEdgeQuality(result *Result, quality graph_store.EdgeQualityStats, exac
 	result.ResolvedEdgeCount = quality.ResolvedEdgeCount
 	result.UnresolvedEdgeCount = quality.UnresolvedEdgeCount
 	result.CandidateEvidenceEdgeCount = quality.CandidateEvidenceEdgeCount
+	result.ResolvedCandidateEvidenceCount = quality.ResolvedCandidateEvidenceCount
+	result.SelectionCandidateResidueCount = quality.SelectionCandidateResidueCount
+	result.AuditCandidateEvidenceCount = quality.AuditCandidateEvidenceCount
+	result.SpeculativeResolvedEdgeCount = quality.SpeculativeResolvedEdgeCount
 	result.VirtualTargetCount = quality.VirtualUnresolvedTargetCount
 	result.CallEdgeTotal = quality.CallEdgeCount
 	result.ResolvedCallEdgeCount = quality.ResolvedCallEdgeCount
@@ -262,10 +268,7 @@ func queryNodes(ctx context.Context, reader graph_store.ContextStructuredQueryRe
 
 // edgeState returns the canonical persisted-edge target state.
 func edgeState(edge *basetypes.Edge) string {
-	if edge == nil || repoutils.IsUnresolvedTarget(edge.To) {
-		return string(querypolicy.StateUnresolved)
-	}
-	return string(querypolicy.StateResolved)
+	return basetypes.ResolutionStateName(basetypes.EffectiveEdgeResolutionState(edge))
 }
 
 // health computes graph degree metrics.

@@ -27,6 +27,7 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	}
 	oldKey := basetypes.EdgeKeyOf(edge)
 	edge.To = newTo
+	synchronizeRetargetState(edge, newTo)
 	return EdgeReindex{Edge: edge, OldKey: &oldKey, Original: edge}, true
 }
 
@@ -38,7 +39,25 @@ func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool)
 	oldKey := basetypes.EdgeKeyOf(edge)
 	replacement := graphcopy.CloneEdge(edge)
 	replacement.To = newTo
+	synchronizeRetargetState(replacement, newTo)
 	return EdgeReindex{Edge: replacement, OldKey: &oldKey, Original: edge}, true
+}
+
+// synchronizeRetargetState keeps the persisted state aligned with a canonical
+// endpoint replacement while preserving explicit external and gap states.
+func synchronizeRetargetState(edge *basetypes.Edge, newTo string) {
+	if edge == nil {
+		return
+	}
+	if basetypes.IsResolvedTarget(newTo) {
+		if edge.ResolutionState != basetypes.ResolutionExternal {
+			edge.ResolutionState = basetypes.ResolutionResolved
+		}
+		return
+	}
+	if basetypes.IsCanonicalUnresolvedTarget(newTo) && edge.ResolutionState != basetypes.ResolutionAmbiguous && edge.ResolutionState != basetypes.ResolutionMissing {
+		edge.ResolutionState = basetypes.ResolutionUnresolved
+	}
 }
 
 // RetargetEdgeWithOrigin builds an independent target and provenance replacement.

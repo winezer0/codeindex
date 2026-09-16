@@ -3012,3 +3012,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Exact builtin/interface method confirmation clears stale candidate metadata through the shared candidate-normalization API.
 - In default mode without Go Analysis, LSP, SCIP, or full value flow, go-sec-code converges from 14 stable UNRS endpoints to zero across two deterministic rebuilds.
 - Exact go-sec-code truth tests now assert the former 14 unresolved locations against target kind, package, receiver type, symbol, state, and candidate cleanup. A mode-matrix test also requires full value flow and Go Analysis to preserve every resolved Fast Resolver semantic target.
+- Exact standard-library globals use the qualified-read path while retaining standard-library module and system-layer state instead of being synthesized as dependency functions.
+- Edge-quality aggregation separately exposes resolved edges that still carry candidate evidence and resolved speculative edges. These diagnostics derive from existing endpoint, origin, and candidate state rather than new confidence fields.
+
+## 2026-09-16 Resolution quality semantics
+
+- Memory and SQLite quality aggregation now prefer persisted `ResolutionState`; endpoint shape is only the compatibility fallback for unspecified state.
+- Resolved candidate evidence is partitioned into primary-target selection residue and dynamic-dispatch audit evidence. This replaces Origin-score thresholds in quality gates.
+- C#, Java, Python, and TypeScript mode-contract tests now assert one concrete call target by file, line, edge kind, target kind, and symbol in both base and full-value-flow modes.
+- Existing resolver pass timings, semantic provider `DurationMs`, and total Phase 3 duration remain the performance telemetry; the change adds no duplicate timing subsystem.
+- Canonical retarget operations synchronize `ResolutionState`, and the final Resolver normalization repairs older producer paths that leave `ResolutionUnresolved` on a concrete `NODE` target. This removed 241 contradictory Fast-mode states and 154 semantic-mode states in the go-sec-code rebuild.

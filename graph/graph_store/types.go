@@ -1,9 +1,6 @@
 package graph_store
 
-import (
-	"github.com/winezer0/codeindex/graph/repoutils"
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 // GraphStats is the graph data statistics summary struct.
 // Stores count statistics for the code graph across dimensions such as nodes, edges, types, and languages.
@@ -20,11 +17,15 @@ type GraphStats struct {
 
 // EdgeQualityStats contains exact persisted-edge target quality counts.
 type EdgeQualityStats struct {
-	TotalEdgeCount                int
-	ResolvedEdgeCount             int
-	UnresolvedEdgeCount           int
-	CandidateEvidenceEdgeCount    int
-	VirtualUnresolvedTargetCount  int
+	TotalEdgeCount                 int
+	ResolvedEdgeCount              int
+	UnresolvedEdgeCount            int
+	CandidateEvidenceEdgeCount     int
+	ResolvedCandidateEvidenceCount int
+	SelectionCandidateResidueCount int
+	AuditCandidateEvidenceCount    int
+	SpeculativeResolvedEdgeCount   int
+	VirtualUnresolvedTargetCount   int
 	// CallEdgeCount counts the canonical basetypes.FlowCall edge set.
 	CallEdgeCount                 int
 	ResolvedCallEdgeCount         int
@@ -62,7 +63,7 @@ func SummarizeEdgeQuality(edges []*basetypes.Edge) EdgeQualityStats {
 			continue
 		}
 		result.TotalEdgeCount++
-		unresolved := repoutils.IsUnresolvedTarget(edge.To)
+		unresolved := !basetypes.IsResolvedEdge(edge)
 		if unresolved {
 			result.UnresolvedEdgeCount++
 			virtualTargets[edge.To] = struct{}{}
@@ -71,6 +72,17 @@ func SummarizeEdgeQuality(edges []*basetypes.Edge) EdgeQualityStats {
 			}
 		} else {
 			result.ResolvedEdgeCount++
+			if basetypes.HasCandidateEvidence(edge) {
+				result.ResolvedCandidateEvidenceCount++
+				if basetypes.HasTargetSelectionCandidateEvidence(edge) {
+					result.SelectionCandidateResidueCount++
+				} else {
+					result.AuditCandidateEvidenceCount++
+				}
+			}
+			if edge.Origin == basetypes.OriginSpeculative {
+				result.SpeculativeResolvedEdgeCount++
+			}
 			switch EdgeResolutionSource(edge) {
 			case EdgeResolutionSourceExactCatalog:
 				result.ExactCatalogResolvedCount++
