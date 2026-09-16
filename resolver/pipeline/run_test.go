@@ -156,3 +156,53 @@ func TestNormalizeFinalEdgeQualityRepairsContradictoryState(t *testing.T) {
 		t.Fatalf("normalized edge = %#v", edge)
 	}
 }
+
+func TestNormalizeFinalEdgeQualityDoesNotPromoteCandidateTarget(t *testing.T) {
+	g := graph_memory.New()
+	ctx := context.Background()
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "caller"}
+	target := &basetypes.Node{Kind: basetypes.KindFunction, Name: "candidate", Meta: map[string]any{basetypes.MetaCandidate: true}}
+	caller.InitNodeID()
+	target.InitNodeID()
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AddNodeContext(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if err := normalizeFinalEdgeQuality(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if edge.ResolutionState != basetypes.ResolutionUnresolved {
+		t.Fatalf("candidate target was promoted: %#v", edge)
+	}
+}
+
+func TestNormalizeFinalEdgeQualityDoesNotPromoteIncompatibleTarget(t *testing.T) {
+	g := graph_memory.New()
+	ctx := context.Background()
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "caller"}
+	target := &basetypes.Node{Kind: basetypes.KindField, Name: "field"}
+	caller.InitNodeID()
+	target.InitNodeID()
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AddNodeContext(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if err := normalizeFinalEdgeQuality(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if edge.ResolutionState != basetypes.ResolutionUnresolved {
+		t.Fatalf("incompatible target was promoted: %#v", edge)
+	}
+}

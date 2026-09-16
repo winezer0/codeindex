@@ -195,6 +195,16 @@ func Run(input Input) (Result, error) {
 // It prevents a stronger Origin from retaining a stale speculative marker and
 // keeps explicit resolution state aligned with canonical endpoint identity.
 func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGraphWriter) error {
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, graph)
+	if err != nil {
+		return err
+	}
+	nodeByID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.ID != "" {
+			nodeByID[node.ID] = node
+		}
+	}
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
 	if err != nil {
 		return err
@@ -204,7 +214,7 @@ func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGra
 			continue
 		}
 		changed := false
-		if edge.ResolutionState == basetypes.ResolutionUnresolved && basetypes.IsResolvedTarget(edge.To) {
+		if edge.ResolutionState == basetypes.ResolutionUnresolved && isAuthoritativeResolvedTarget(edge, nodeByID) {
 			edge.ResolutionState = basetypes.ResolutionResolved
 			if edge.Meta != nil && edge.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonUnresolvedTarget {
 				delete(edge.Meta, basetypes.MetaResolverReason)
@@ -245,6 +255,27 @@ func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGra
 		}
 	}
 	return nil
+}
+
+func isAuthoritativeResolvedTarget(edge *basetypes.Edge, nodes map[string]*basetypes.Node) bool {
+	if edge == nil || !basetypes.IsResolvedTarget(edge.To) {
+		return false
+	}
+	target := nodes[edge.To]
+	if target == nil || basetypes.IsCandidateNode(target) {
+		return false
+	}
+	contract, ok := basetypes.EdgeSemanticContractFor(edge.Kind)
+	return !ok || containsNodeKind(contract.To, target.Kind)
+}
+
+func containsNodeKind(kinds []basetypes.NodeKind, want basetypes.NodeKind) bool {
+	for _, kind := range kinds {
+		if kind == want {
+			return true
+		}
+	}
+	return false
 }
 
 // RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.

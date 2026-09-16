@@ -120,6 +120,7 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 		Kind:        n.Kind,
 		Name:        n.Name,
 		QualName:    n.QualName,
+		Package:     n.PkgName,
 		FilePath:    n.FilePath,
 		StartLine:   n.StartLine,
 		EndLine:     n.EndLine,

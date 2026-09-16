@@ -315,7 +315,7 @@ func nodeInfo(node *basetypes.Node) toolscontract.NodeInfo {
 	if node == nil {
 		return toolscontract.NodeInfo{}
 	}
-	return toolscontract.NodeInfo{ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine, Language: node.Language, RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID}
+	return toolscontract.NodeInfo{ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName, Package: node.PkgName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine, Language: node.Language, RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID}
 }
 
 func positiveOrDefault(value, fallback int) int {

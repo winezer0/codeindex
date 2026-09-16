@@ -36,6 +36,7 @@ type NodeInfo struct {
 	Kind        basetypes.NodeKind `json:"kind"`
 	Name        string             `json:"name"`
 	QualName    string             `json:"qual_name,omitempty"`
+	Package     string             `json:"package,omitempty"`
 	FilePath    string             `json:"file_path,omitempty"`
 	StartLine   int                `json:"start_line,omitempty"`
 	EndLine     int                `json:"end_line,omitempty"`

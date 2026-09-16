@@ -3022,3 +3022,16 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - C#, Java, Python, and TypeScript mode-contract tests now assert one concrete call target by file, line, edge kind, target kind, and symbol in both base and full-value-flow modes.
 - Existing resolver pass timings, semantic provider `DurationMs`, and total Phase 3 duration remain the performance telemetry; the change adds no duplicate timing subsystem.
 - Canonical retarget operations synchronize `ResolutionState`, and the final Resolver normalization repairs older producer paths that leave `ResolutionUnresolved` on a concrete `NODE` target. This removed 241 contradictory Fast-mode states and 154 semantic-mode states in the go-sec-code rebuild.
+### 2026-09-16: multi-repository post-semantic convergence
+
+- Multi-repository indexing now runs the shared resolver pipeline again after semantic providers finish. This keeps the existing fast-resolve → semantic enrichment → resolver rejudgment order consistent with single-repository indexing and preserves the existing resolver state/evidence contract.
+- Final edge normalization only promotes an unresolved edge when its endpoint is an existing, non-candidate graph node. Candidate or missing endpoints remain unresolved for later evidence processing.
+- The quality gate recognizes both unscoped and repository-scoped `UNRS` identifiers. Cross-language mode tests and dynamic-dispatch fixtures assert that proven targets remain stable while dynamic alternatives remain audit-only evidence.
+
+### 2026-09-16: staged convergence completion
+
+- Semantic rerun decisions are based on the existing graph projection revision, not on a provider flag. A no-op semantic pass does not pay for a second Resolver pass; a provider that materializes or changes indexed relations does.
+- Multi-repository contract resolution is intentionally scheduled after the optional post-semantic global Resolver pass, so contract matching observes the same final endpoint state as single-repository indexing.
+- Final normalization validates the edge semantic contract before repairing an old unresolved state. A concrete endpoint with the wrong node kind, a candidate endpoint, or a missing endpoint remains unresolved.
+- Dynamic-dispatch metadata is retained as audit evidence and is excluded from primary-target candidate residue. This keeps dynamic alternatives visible without making a confirmed target provisional.
+- The regression matrix covers parser evidence classification, default and semantic Go indexing, multi-repository semantic rerun ordering, final-state normalization, and quality-gate aggregation. No new production source file was added; existing package file-count baselines were recorded before implementation.

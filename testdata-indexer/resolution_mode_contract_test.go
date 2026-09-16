@@ -31,6 +31,7 @@ func TestIndexer_ResolutionModeContractAcrossLanguages(t *testing.T) {
 			require.Zero(t, baseFailed)
 			require.Zero(t, baseSkipped)
 			requireResolutionTruth(t, base, test.truth)
+			require.Empty(t, selectionCandidateResidueSignatures(base))
 
 			fullConfig := newTestdataIndexerConfig()
 			fullConfig.ParserOptions = pipeline.FullValueFlowOptions()

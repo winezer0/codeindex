@@ -17,8 +17,8 @@ func TestProjectRelationsUsesCompleteScopeAndSiteIdentity(t *testing.T) {
 	if len(got) != 2 || got[0].ProjectID != "a" || got[1].ProjectID != "b" {
 		t.Fatalf("relations = %#v", got)
 	}
-	if got[0].LocalName != "" || got[0].BindingKind != "ordinary" {
-		t.Fatalf("ordinary relation leaked binding detail: %#v", got[0])
+	if got[0].Kind != basetypes.RelationImports || got[0].LocalName != "" {
+		t.Fatalf("ordinary relation projection is invalid: %#v", got[0])
 	}
 }
 
@@ -28,7 +28,7 @@ func TestProjectRelationsPreservesReExportBindings(t *testing.T) {
 		{ImportSiteID: "site", ImportPath: "pkg", ImportedName: "b", ExportedName: "y", BindingKind: basetypes.ImportBindingKindReExport},
 	}
 	got := ProjectRelations(bindings)
-	if len(got) != 2 || got[0].Kind != RelationReExports || got[1].ExportedName != "y" {
+	if len(got) != 2 || got[0].Kind != basetypes.RelationReExports || got[1].ExportedName != "y" {
 		t.Fatalf("relations = %#v", got)
 	}
 }

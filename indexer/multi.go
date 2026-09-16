@@ -194,10 +194,26 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err != nil {
 		return res, fmt.Errorf("finalize pending dataflow: %w", err)
 	}
+	semanticChanged := false
 	for _, repo := range indexed {
-		if err := repo.indexer.runSemanticEnrichment(ctx, repo.indexer.prectx.Repo); err != nil {
+		changed, err := repo.indexer.runSemanticEnrichment(ctx, repo.indexer.prectx.Repo)
+		if err != nil {
 			return res, fmt.Errorf("semantic enrichment %s: %w", repo.indexer.repoPrefix, err)
 		}
+		if changed {
+			semanticChanged = true
+		}
+	}
+	if semanticChanged {
+		postSemantic, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
+		if err != nil {
+			return res, fmt.Errorf("post-semantic global resolve: %w", err)
+		}
+		res.ResolverPassCount += len(postSemantic.Passes)
+		res.ResolverRun = postSemantic.Resolution
+		res.ResolverPipelineDuration += postSemantic.PipelineDuration
+	}
+	for _, repo := range indexed {
 		contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 			Context: ctx,
 			Graph:   mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,

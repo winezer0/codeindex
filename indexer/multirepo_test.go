@@ -127,6 +127,65 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	assert.True(t, bound, "frontend call should resolve to backend Process")
 }
 
+// TestMultiRepo_RerunsResolverAfterSemanticEnrichment verifies the two-round
+// resolver contract when semantic enrichment is enabled for shared graphs.
+func TestMultiRepo_RerunsResolverAfterSemanticEnrichment(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository semantic re-resolution integration fixture in short mode")
+	}
+	cfg := DefaultConfig()
+	cfg.EnableGoAnalysis = true
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.EnableTSTypes = false
+	cfg.EnableSemanticPhase = true
+	provider := NewRepoFixture().SetGoMod("example.com/provider").AddGoFiles(map[string]string{
+		"api/service.go": "package api\n\ntype Service interface { Run() }\ntype Impl struct{}\nfunc (Impl) Run() {}\nfunc Process() {}\n",
+	})
+	consumer := NewRepoFixture().SetGoMod("example.com/consumer").AddGoFiles(map[string]string{
+		"main.go": "package main\n\nimport \"example.com/provider/api\"\n\nfunc Run() { api.Process() }\n",
+	})
+	providerPath := provider.Write(t)
+	consumerPath := consumer.Write(t)
+	graph := graph_memory.New()
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	index := indexer.NewMultiIndexer(graph, registry, nil)
+	providerContext := precontext.Scan(precontext.ScanInput{RootPath: providerPath, RepoPrefix: "provider", WorkspaceID: "app"})
+	consumerContext := precontext.Scan(precontext.ScanInput{RootPath: consumerPath, RepoPrefix: "consumer", WorkspaceID: "app"})
+	index.RegisterWorkspace("app", []string{providerContext.Repo.RepoPrefix, consumerContext.Repo.RepoPrefix})
+	result, err := index.IndexAll(t.Context(), []indexer.RepoConfig{
+		{Precontext: providerContext, Config: cfg},
+		{Precontext: consumerContext, Config: cfg},
+	})
+	require.NoError(t, err)
+	// The resolver pipeline currently has fourteen regular passes. A semantic
+	// multi-repo run must include the post-semantic round as well.
+	require.GreaterOrEqual(t, result.ResolverPassCount, 28)
+	var implementation, contract *basetypes.Node
+	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
+		if node == nil || node.RepoPrefix != providerContext.Repo.RepoPrefix {
+			continue
+		}
+		switch node.Name {
+		case "Impl":
+			implementation = node
+		case "Service":
+			contract = node
+		}
+	}
+	require.NotNil(t, implementation)
+	require.NotNil(t, contract)
+	var semanticRelation bool
+	for _, edge := range graph_testutil.OutEdges(t, context.Background(), graph, implementation.ID) {
+		if edge != nil && edge.Kind == basetypes.EdgeImplements && edge.To == contract.ID {
+			semanticRelation = true
+			break
+		}
+	}
+	require.True(t, semanticRelation, "semantic implementation edge must survive post-semantic resolution")
+}
+
 // TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	if testing.Short() {

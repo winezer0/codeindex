@@ -190,10 +190,11 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	demand := resolutionmetrics.SummarizeUnresolvedDiagnostics(preSemanticEdges)
 	idx.logger.InfoContext(ctx, "semantic demand classified", slog.Int("unresolved", demand.Total), slog.Int("provider_edges", demand.NeedsProvider), slog.Int("provider_files", len(demand.ProviderFiles)), slog.Any("reasons", demand.ByReason))
-	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
+	semanticChanged, err := idx.runSemanticEnrichment(ctx, repo)
+	if err != nil {
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
 	}
-	if idx.config.EnableGoAnalysis && idx.resolver != nil {
+	if semanticChanged && idx.resolver != nil {
 		started := time.Now()
 		result, resolveErr := idx.resolver.ResolveAllResult(ctx)
 		if resolveErr != nil {
@@ -278,31 +279,42 @@ func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.Pe
 }
 
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
-func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) error {
+func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) (bool, error) {
 	if !idx.shouldRunSemanticEnrichment() {
-		return nil
+		return false, nil
+	}
+	graph := idx.scopedGraph()
+	beforeRevision, err := graph.ProjectionRevisionContext(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read pre-semantic graph revision: %w", err)
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
 	semanticGraph, err := newSemanticStore(idx.scopedGraph())
 	if err != nil {
-		return fmt.Errorf("semantic store unavailable: %w", err)
+		return false, fmt.Errorf("semantic store unavailable: %w", err)
 	}
-	if results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots); err != nil {
-		return fmt.Errorf("run semantic providers: %w", err)
-	} else if len(results) > 0 {
+	results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots)
+	if err != nil {
+		return false, fmt.Errorf("run semantic providers: %w", err)
+	}
+	if len(results) > 0 {
 		idx.logger.InfoContext(ctx, "semantic enrichment completed", slog.Int("providers", len(results)), slog.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 	}
 	importBindingStarted := time.Now()
 	if err := idx.persistGoPackageImportBindings(ctx); err != nil {
-		return fmt.Errorf("persist Go import bindings: %w", err)
+		return false, fmt.Errorf("persist Go import bindings: %w", err)
 	} else {
 		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
 	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
-		return fmt.Errorf("persist import binding target units: %w", err)
+		return false, fmt.Errorf("persist import binding target units: %w", err)
 	}
-	return nil
+	afterRevision, err := graph.ProjectionRevisionContext(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read post-semantic graph revision: %w", err)
+	}
+	return beforeRevision != afterRevision, nil
 }
 
 // countCrossRepoContracts counts matches crossing repository boundaries.

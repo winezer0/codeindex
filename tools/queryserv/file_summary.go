@@ -153,8 +153,8 @@ func (c *summaryCollector) collectImports(store graph_store.ContextReader, fileP
 			Kind: string(relation.Kind), FilePath: relation.FilePath, ImportSiteID: relation.ImportSiteID,
 			ImportPath: relation.ImportPath, LocalName: relation.LocalName, ImportedName: relation.ImportedName,
 			ExportedName: relation.ExportedName, TargetUnitID: relation.TargetUnitID,
-			CandidateUnitIDs: relation.CandidateUnitIDs, BindingKind: relation.BindingKind,
-			Line: relation.StartLine, ResolutionState: basetypes.ResolutionStateName(relation.ResolutionState),
+			CandidateUnitIDs: relation.CandidateUnitIDs,
+			Line:             relation.StartLine, ResolutionState: basetypes.ResolutionStateName(relation.ResolutionState),
 		})
 	}
 	return nil

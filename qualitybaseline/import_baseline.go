@@ -36,7 +36,7 @@ func SummarizeImports(_ []*basetypes.Node, edges []*basetypes.Edge, bindings []g
 		report.BindingResolutionStates[basetypes.ResolutionStateName(binding.ResolutionState)]++
 	}
 	for _, relation := range importbinding.ProjectRelations(bindings) {
-		if relation.Kind == importbinding.RelationReExports {
+		if relation.Kind == basetypes.RelationReExports {
 			report.ReExportRelationCount++
 		} else {
 			report.ImportRelationCount++

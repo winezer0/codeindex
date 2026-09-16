@@ -44,6 +44,26 @@ func TestDimensions(t *testing.T) {
 	require.Equal(t, "x", display("x"))
 }
 
+func TestUnresolvedEdgeStatsAndPackageGraphStats(t *testing.T) {
+	missing := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	nodes := []*basetypes.Node{
+		{ID: "caller", PkgName: "app", FilePath: "main.go"},
+		{ID: "helper", PkgName: "app", FilePath: "helper.go"},
+	}
+	edges := []*basetypes.Edge{
+		{From: "caller", To: missing, Kind: basetypes.EdgeCalls},
+		{From: "helper", To: missing, Kind: basetypes.EdgeReferences},
+	}
+	nodesByID := indexNodes(nodes)
+	kinds, packages, files := unresolvedEdgeStats(edges, nodesByID)
+	require.Equal(t, map[string]int{"calls": 1, "references": 1}, kinds)
+	require.Equal(t, map[string]int{"app": 2}, packages)
+	require.Equal(t, map[string]int{"helper.go": 1, "main.go": 1}, files)
+	nodeCounts, edgeCounts := topPackageGraphStats(nodes, edges, nodesByID)
+	require.Equal(t, map[string]int{"app": 2}, nodeCounts)
+	require.Equal(t, map[string]int{"app": 2}, edgeCounts)
+}
+
 // TestPackageCountsSeparateCalledExternalPackages verifies source-based package categories.
 func TestPackageCountsSeparateCalledExternalPackages(t *testing.T) {
 	unresolvedDependency := basetypes.ToNode{

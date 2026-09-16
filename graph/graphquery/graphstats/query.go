@@ -26,7 +26,8 @@ type Filter struct {
 // Result contains supplemental graph quality and health metrics.
 type Result struct {
 	EdgeKinds, EdgeOrigins, EdgeResolutionStates, EdgeResolutionSources, NodeResolutionStates map[string]int
-	TopPackages, TopFiles                                                                     map[string]int
+	TopPackages, TopFiles, TopPackageEdges                                                    map[string]int
+	UnresolvedEdgeKinds, TopUnresolvedPackages, TopUnresolvedFiles                            map[string]int
 	PackageCount, SourceNodeCount, SinkNodeCount, IsolatedNodeCount                           int
 	InternalPackageCount, StdlibCallPackageCount, DependencyCallPackageCount                  int
 	PackageStatsExact                                                                         bool
@@ -69,6 +70,8 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 		EdgeResolutionSources: countResolvedEdgeSources(edges),
 		NodeResolutionStates:  countNodes(nodes, func(node *basetypes.Node) string { return basetypes.ResolutionStateName(node.ResolutionState) }),
 	}
+	nodesByID := indexNodes(nodes)
+	result.UnresolvedEdgeKinds, result.TopUnresolvedPackages, result.TopUnresolvedFiles = unresolvedEdgeStats(edges, nodesByID)
 	quality, exact, err := queryEdgeQuality(ctx, reader, filter, edges, !edgeOverflow)
 	if err != nil {
 		return Result{}, err
@@ -76,6 +79,7 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 	applyEdgeQuality(&result, quality, exact)
 	result.VirtualTargetCount = countVirtualTargets(edges)
 	result.TopPackages, _ = topNodes(nodes, func(node *basetypes.Node) string { return node.PkgName })
+	_, result.TopPackageEdges = topPackageGraphStats(nodes, edges, nodesByID)
 	bindings, bindingsExact, err := queryImportBindings(ctx, reader, filter)
 	if err != nil {
 		return Result{}, err
@@ -300,6 +304,59 @@ func health(nodes []*basetypes.Node, edges []*basetypes.Edge) (int, int, int) {
 	return sources, sinks, isolated
 }
 
+// indexNodes maps graph node IDs for edge-owner statistics.
+func indexNodes(nodes []*basetypes.Node) map[string]*basetypes.Node {
+	result := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.ID != "" {
+			result[node.ID] = node
+		}
+	}
+	return result
+}
+
+// unresolvedEdgeStats groups unresolved edges by kind and source location.
+func unresolvedEdgeStats(edges []*basetypes.Edge, nodesByID map[string]*basetypes.Node) (map[string]int, map[string]int, map[string]int) {
+	kinds, packages, files := make(map[string]int), make(map[string]int), make(map[string]int)
+	for _, edge := range edges {
+		if edge == nil || edgeState(edge) != string(querypolicy.StateUnresolved) {
+			continue
+		}
+		kinds[display(string(edge.Kind))]++
+		source := nodesByID[edge.From]
+		if source == nil {
+			continue
+		}
+		if source.PkgName != "" {
+			packages[source.PkgName]++
+		}
+		if source.FilePath != "" {
+			files[source.FilePath]++
+		}
+	}
+	return kinds, topCounts(packages, 12), topCounts(files, 12)
+}
+
+// topPackageGraphStats ranks packages by their combined node and edge counts.
+func topPackageGraphStats(nodes []*basetypes.Node, edges []*basetypes.Edge, nodesByID map[string]*basetypes.Node) (map[string]int, map[string]int) {
+	nodeCounts := make(map[string]int)
+	for _, node := range nodes {
+		if node != nil && node.PkgName != "" {
+			nodeCounts[node.PkgName]++
+		}
+	}
+	edgeCounts := make(map[string]int)
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if source := nodesByID[edge.From]; source != nil && source.PkgName != "" {
+			edgeCounts[source.PkgName]++
+		}
+	}
+	return topCounts(nodeCounts, 12), topCounts(edgeCounts, 12)
+}
+
 // topNodes returns the twelve most frequent non-empty values and distinct count.
 func topNodes(nodes []*basetypes.Node, key func(*basetypes.Node) string) (map[string]int, int) {
 	counts := make(map[string]int)
@@ -318,14 +375,33 @@ func topNodes(nodes []*basetypes.Node, key func(*basetypes.Node) string) (map[st
 		}
 		return keys[i] < keys[j]
 	})
+	return topCountsFromKeys(counts, keys, 12), len(counts)
+}
+
+// topCounts returns the most frequent non-empty values.
+func topCounts(counts map[string]int, limit int) map[string]int {
+	keys := make([]string, 0, len(counts))
+	for value := range counts {
+		keys = append(keys, value)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if counts[keys[i]] != counts[keys[j]] {
+			return counts[keys[i]] > counts[keys[j]]
+		}
+		return keys[i] < keys[j]
+	})
+	return topCountsFromKeys(counts, keys, limit)
+}
+
+func topCountsFromKeys(counts map[string]int, keys []string, limit int) map[string]int {
 	result := make(map[string]int)
 	for _, value := range keys {
-		if len(result) == 12 {
+		if len(result) == limit {
 			break
 		}
 		result[value] = counts[value]
 	}
-	return result, len(counts)
+	return result
 }
 
 // countNodes groups nodes by a derived key.

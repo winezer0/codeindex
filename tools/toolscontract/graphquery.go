@@ -183,7 +183,6 @@ type ImportRelationInfo struct {
 	ExportedName     string   `json:"exported_name,omitempty"`
 	TargetUnitID     string   `json:"target_unit_id,omitempty"`
 	CandidateUnitIDs []string `json:"candidate_unit_ids,omitempty"`
-	BindingKind      string   `json:"binding_kind"`
 	Line             int      `json:"line"`
 	ResolutionState  string   `json:"resolution_state"`
 }
