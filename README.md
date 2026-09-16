@@ -193,8 +193,10 @@ resolver/
 ```
 indexer/
 ├── indexer.go               indexer 结构体 + New + IndexCtx + 生命周期
-├── phase0.go                Phase 0 预备扫描（模块/workspace/别名）
-├── phase2_resolve.go        Phase 2 边解析管线编排
+├── phase_0_prescan.go       Phase 0 预备扫描（模块/workspace/别名）
+├── phase_1_parse.go         Phase 1 基础语法索引
+├── phase_2_enrich.go        Phase 2 图增强与导入依赖物化
+├── phase_3_resolve.go       Phase 3 边解析与语义增强
 ├── phase3_passes.go         Phase 3 契约图级推导
 ├── multi.go                 MultiIndexer 多仓库编排
 ├── walk.go                 文件遍历 + 排除规则

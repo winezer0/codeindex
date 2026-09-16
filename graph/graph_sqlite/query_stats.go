@@ -67,6 +67,9 @@ func (s *Store) EdgeQualityStatsQueryContext(ctx context.Context, query graph_st
 				WHERE COALESCE(json_extract(support.value, '$.match_type'), '') != ?
 			) OR (COALESCE(json_extract(e.meta, '$.candidate_count'), 0) > 0
 				AND NOT EXISTS (SELECT 1 FROM json_each(e.meta, '$.candidate_evidence')))
+				OR COALESCE(json_extract(e.meta, '$.candidate_truncated'), 0) = 1
+				OR (json_type(e.meta, '$.candidate_evidence') IS NOT NULL
+					AND json_type(e.meta, '$.candidate_evidence') != 'array')
 			THEN 1 ELSE 0 END AS has_selection_candidates,
 			e.to_id, e.origin
 		FROM edges e JOIN nodes f ON f.id=e.from_id LEFT JOIN nodes t ON t.id=e.to_id

@@ -1,82 +1,71 @@
 # MCP Query Contract
 
-> Contract version: `codeindex-query-v2`
+> Contract version: `codeindex-query-v3`
 
 This contract defines the rule-neutral evidence returned by codeindex. Audit rules,
-source/sink/sanitizer semantics, vulnerability categories, findings, and SARIF belong
-to mgsast and are not part of this contract.
+source/sink/sanitizer semantics, findings, and SARIF remain mgsast concerns.
 
-## Version Discovery
+## Version and identity
 
-Consumers must read `query_contract_version` from `codeindex_status` before issuing
-queries. A consumer must reject an unknown major contract instead of guessing field
-semantics.
+Consumers must read `query_contract_version` from `codeindex_status` and reject an
+unknown major version. Node `id` is the only traversal identity; consumers must pass it
+back unchanged and must not construct IDs by concatenating strings.
 
-## Node Identity
+Import facts and resolver evidence may expose candidates, but a missing target never
+creates a synthetic self path.
 
-- Node `id` is the only traversal identity and must be passed back unchanged.
-- `name`, `qual_name`, and `file_path` are display or matching evidence, not identity.
-- Consumers must not construct node IDs by concatenating strings.
-- Missing source or target IDs produce no path; they never produce a synthetic self path.
+## Edge evidence
 
-## Edge Evidence
+Each returned edge contains `from`, `to`, `kind`, and optional source location and
+resolver evidence.
 
-Every returned path is ordered. Each edge records `from`, `to`, `kind`, and optional
-location and resolver evidence. Consumers must preserve distinct paths when node IDs are
-equal but edge evidence differs.
-
-- `origin` describes the evidence source used to resolve the edge.
-- `confidence` is `OriginScore(origin)` and is available only for display and ordering.
-- `state` describes target shape: `resolved`, `candidate`, or `unresolved`.
-- `via` describes an intermediate binding or resolution mechanism when available.
+- `origin` is the evidence source; `confidence` is derived from
+  `parser/basetypes.OriginScore(origin)` and is for ordering/display.
+- `resolution_state` uses `resolved`, `potential`, or `unresolved`.
+- `vias` is an optional list of intermediate binding or resolution mechanisms.
+- `candidate_node_ids` contains explicit candidate targets and never the unresolved
+  endpoint itself.
 - Edge and node kinds use parser `basetypes` values; consumers must not invent aliases.
 
-## Bounded Queries
+## Bounded queries
 
-Non-positive budget parameters use server defaults. Bounded traversal results return:
+Non-positive budget parameters use server defaults. Bounded results expose:
 
-| Field           | Meaning                                                             |
-|-----------------|---------------------------------------------------------------------|
-| `scanned_nodes` | Distinct traversal nodes observed by the query.                     |
-| `scanned_edges` | Adjacency records inspected, including records rejected by filters. |
-| `truncated`     | Whether additional evidence may exist beyond a configured bound.    |
-
-## Call-path gaps
-
-`TraceCallPath` returns `gaps` whenever traversal evidence is incomplete or an
-adjacent relation is intentionally filtered. A gap is not proof of
-unreachability or safety. Each gap may include the boundary nodes, edge kind,
-provenance (`origin`, `confidence`, `state`, `via`), dispatch reason, candidate node IDs,
-related evidence edges, and a `truncated` marker.
-
-Call-path requests may restrict `edge_kinds`, select `confidence.states` and
-`confidence.origins`, and request `include_evidence_edges`.
-Unknown state or Origin selectors produce diagnostics instead of being silently
-ignored. Call paths always include the query-time method dispatch projection; it is not
-an external request option.
-Only allowed call or projected dispatch edges become path hops; references and
-matches remain explanatory evidence.
-
-The primary gap codes are `source_not_found`, `target_not_found`,
-`source_no_out_edges`, `target_no_in_edges`, `filtered_edge`,
-`dynamic_dispatch_boundary`, `low_confidence_filtered`, `external_boundary`,
-`max_depth`, `scan_budget`, `result_limit`, and `no_path_within_bounds`.
-
-`lower_bound` is the shortest path length found so far. It is `null` when no
-path length has been established. A truncated result must be treated as
-incomplete evidence even when `paths` is empty. For a scan-budget gap, the
-value is the sum of the currently known forward and reverse frontier depths.
+| Field | Meaning |
+|---|---|
+| `scanned_nodes` | Distinct traversal nodes observed. |
+| `scanned_edges` | Adjacency records inspected, including filtered records. |
+| `truncated` | More evidence may exist beyond a configured bound. |
 | `truncation_reason` | `limit`, `max_depth`, or `scan_budget`. |
 
-Truncation is not an empty-result conclusion. Consumers must propagate it as incomplete
-evidence. When several bounds are encountered, `scan_budget` takes precedence over
-`limit`, and `limit` takes precedence over `max_depth`.
+## Call paths
 
-## Data-flow Query
+`TraceCallPath` accepts `source`, `target`, optional scope/package/language filters,
+`edge_kinds`, `confidence`, `include_potential_candidates`,
+`include_dynamic_candidates`, `include_evidence_edges`, `max_depth`, `limit`,
+`scan_budget`, and `max_candidate_branches`.
 
-`find_dataflow_paths` accepts explicit `source_ids` and `target_ids`, plus optional
-`max_depth`, `limit`, `scan_budget`, and `confidence`. It returns paths only; it does not
-classify sources, sinks, sanitizers, findings, or vulnerabilities.
+The query-time method-dispatch projection is always considered; there is no
+`include_method_dispatch` request field. References and matches may be returned as
+explanatory evidence, but only allowed call or projected-dispatch edges become path
+hops.
+
+The result contains ordered `paths`, bounded `potential_paths`, `gaps`, scan counters,
+`truncated`, `lower_bound`, and `truncation_reason`. A potential path is evidence that
+depends on unresolved or candidate branches and must not be reported as a confirmed
+path.
+
+Gaps such as `source_not_found`, `filtered_edge`, `dynamic_dispatch_boundary`,
+`external_boundary`, `max_depth`, `scan_budget`, `result_limit`, and
+`no_path_within_bounds` describe incomplete evidence. A gap is not proof of
+unreachability or safety. `lower_bound` is null when no path length is established.
+Truncation remains incomplete evidence even when `paths` is empty.
+
+## Data flow
+
+`find_dataflow_paths` accepts explicit `source_ids` and `target_ids`, plus bounded
+depth, result, scan, and confidence filters. It returns paths and evidence only; it
+does not classify vulnerabilities or findings.
 
 ```json
 {
@@ -92,12 +81,12 @@ classify sources, sinks, sanitizers, findings, or vulnerabilities.
 }
 ```
 
-Consumers should first match rule semantics in mgsast, resolve candidate nodes through
-codeindex search/context tools, and then submit exact IDs. Path confidence and resolver
-evidence remain audit inputs; they are not confirmed security conclusions.
+Consumers should resolve candidate nodes through codeindex search/context tools before
+submitting exact IDs. Resolver evidence and path confidence are audit inputs, not
+security conclusions.
 
 ## Stability
 
-Within `codeindex-query-v2`, field meanings, truncation reasons, path ordering, and
-basetypes values are stable. Optional fields may be absent when evidence is unavailable.
-Adding a new optional tool does not change this contract version.
+Within `codeindex-query-v3`, field meanings, resolution states, truncation reasons,
+path ordering, and basetypes values are stable. Optional fields may be absent when
+evidence is unavailable. Adding an optional tool does not change this contract version.

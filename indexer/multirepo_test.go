@@ -186,6 +186,43 @@ func TestMultiRepo_RerunsResolverAfterSemanticEnrichment(t *testing.T) {
 	require.True(t, semanticRelation, "semantic implementation edge must survive post-semantic resolution")
 }
 
+// TestMultiRepo_SkipsResolverAfterSemanticNoop verifies that unchanged semantic enrichment does not add a resolver round.
+func TestMultiRepo_SkipsResolverAfterSemanticNoop(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository semantic no-op integration fixture in short mode")
+	}
+	fixture := NewRepoFixture().SetGoMod("example.com/noop").AddGoFiles(map[string]string{
+		"main.go": "package main\n\nfunc Run() {}\n",
+	})
+	root := fixture.Write(t)
+	repoContext := precontext.Scan(precontext.ScanInput{RootPath: root, RepoPrefix: "noop", WorkspaceID: "app"})
+	baseConfig := DefaultConfig()
+	baseConfig.EnableGoAnalysis = false
+	baseConfig.EnableTSTypes = false
+	baseConfig.EnableLSP = false
+	baseConfig.EnableSCIP = false
+	baseConfig.EnableSemanticPhase = false
+	semanticNoopConfig := baseConfig
+	semanticNoopConfig.EnableSemanticPhase = true
+
+	baselineGraph := graph_memory.New()
+	baselineRegistry := tsmgr.NewRegistry()
+	baselineRegistry.RegisterAll()
+	baselineIndex := indexer.NewMultiIndexer(baselineGraph, baselineRegistry, nil)
+	baselineIndex.RegisterWorkspace("app", []string{repoContext.Repo.RepoPrefix})
+	baseline, err := baselineIndex.IndexAll(t.Context(), []indexer.RepoConfig{{Precontext: repoContext, Config: baseConfig}})
+	require.NoError(t, err)
+
+	noopGraph := graph_memory.New()
+	noopRegistry := tsmgr.NewRegistry()
+	noopRegistry.RegisterAll()
+	noopIndex := indexer.NewMultiIndexer(noopGraph, noopRegistry, nil)
+	noopIndex.RegisterWorkspace("app", []string{repoContext.Repo.RepoPrefix})
+	noOp, err := noopIndex.IndexAll(t.Context(), []indexer.RepoConfig{{Precontext: repoContext, Config: semanticNoopConfig}})
+	require.NoError(t, err)
+	require.Equal(t, baseline.ResolverPassCount, noOp.ResolverPassCount, "semantic no-op must not trigger a second Resolver round")
+}
+
 // TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	if testing.Short() {

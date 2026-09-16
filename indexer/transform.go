@@ -200,9 +200,11 @@ var csharpPreprocRe = regexp.MustCompile(`(?m)^[ \t]*#[ \t]*(?:if|elif|else|endi
 type csharpPreprocBlankTransform struct{}
 
 func (csharpPreprocBlankTransform) name() string { return "csharp-preproc-blank" }
+
 func (csharpPreprocBlankTransform) matches(path string) bool {
 	return strings.EqualFold(filepath.Ext(path), ".cs")
 }
+
 func (csharpPreprocBlankTransform) rewrite(_ string, src []byte) []byte {
 	return blankCSharpPreprocDirectives(src)
 }

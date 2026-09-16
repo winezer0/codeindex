@@ -3035,3 +3035,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Final normalization validates the edge semantic contract before repairing an old unresolved state. A concrete endpoint with the wrong node kind, a candidate endpoint, or a missing endpoint remains unresolved.
 - Dynamic-dispatch metadata is retained as audit evidence and is excluded from primary-target candidate residue. This keeps dynamic alternatives visible without making a confirmed target provisional.
 - The regression matrix covers parser evidence classification, default and semantic Go indexing, multi-repository semantic rerun ordering, final-state normalization, and quality-gate aggregation. No new production source file was added; existing package file-count baselines were recorded before implementation.
+- The quality gate now supports `-Rebuild`, which recreates fast and Go Analysis SQLite outputs from the selected source repository before checking quality. This prevents stale generated databases from being accepted as validation evidence.
+- Memory and SQLite edge-quality tests now compare mixed, dynamic-only, and truncated candidate evidence through the shared classification contract; SQLite treats incomplete or malformed candidate evidence conservatively as primary-target residue.
+
+### 2026-09-16: indexer phase file layout
+
+- Renamed the phase entry files to `phase_0_prescan.go`, `phase_1_parse.go`, and `phase_3_resolve.go`.
+- Split deterministic graph enrichment and module-binding dependency projection from the former combined Resolver file into `phase_2_enrich.go`.
+- The split is structural only: the public phase methods, execution order, resolution states, and diagnostics remain unchanged.
