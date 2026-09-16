@@ -6,6 +6,9 @@ import (
 )
 
 // ProjectRelations adapts graph-store bindings to the shared query projection.
+// ImportBinding remains the persistence/query binding contract; this package
+// only derives a relation projection and intentionally does not merge or
+// redefine ImportBinding with basetypes.Binding.
 func ProjectRelations(bindings []graph_store.ImportBinding) []basetypes.Relation {
 	inputs := make([]basetypes.Binding, 0, len(bindings))
 	for _, binding := range bindings {

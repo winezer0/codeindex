@@ -1,6 +1,7 @@
 package importbinding
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -38,5 +39,19 @@ func TestProjectRelationsDeduplicatesExactReExportBindings(t *testing.T) {
 	got := ProjectRelations([]graph_store.ImportBinding{binding, binding})
 	if len(got) != 1 {
 		t.Fatalf("relations = %#v, want one exact re-export relation", got)
+	}
+}
+
+func TestProjectRelationsDoesNotMutateAuthoritativeBindings(t *testing.T) {
+	bindings := []graph_store.ImportBinding{{
+		WorkspaceID: "w", ScopeID: "s", FilePath: "main.go", ImportSiteID: "site",
+		ImportPath: "fmt", LocalName: "fmt", BindingKind: basetypes.ImportBindingKindPackage,
+		CandidateUnitIDs: []string{"candidate"},
+	}}
+	want := append([]graph_store.ImportBinding(nil), bindings...)
+	want[0].CandidateUnitIDs = append([]string(nil), bindings[0].CandidateUnitIDs...)
+	_ = ProjectRelations(bindings)
+	if !reflect.DeepEqual(bindings, want) {
+		t.Fatalf("authoritative bindings mutated: got %#v, want %#v", bindings, want)
 	}
 }
