@@ -6,9 +6,10 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/incremental"
+	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
+	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/resolver"
-	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/parser/basetypes"
 )
 
 // ReindexFilesContext stages the changed files and their exact dependents in
@@ -29,7 +30,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if absRoot == "" {
 		absRoot = idx.rootPath
 	}
-	paths, err := normalizeInvalidationPaths(absRoot, files)
+	paths, err := incremental.NormalizeInvalidationPaths(absRoot, files)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +46,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if err != nil {
 		return nil, fmt.Errorf("expand incremental dependents: %w", err)
 	}
-	stage, err := idx.cloneIncrementalGraph(ctx)
+	stage, err := incremental.CloneGraph(ctx, idx.graph)
 	if err != nil {
 		return nil, fmt.Errorf("clone graph for incremental staging: %w", err)
 	}
@@ -53,7 +54,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if _, err := stageIdx.InvalidateFilesContext(ctx, absRoot, affected); err != nil {
 		return nil, fmt.Errorf("stage file invalidation: %w", err)
 	}
-	parsePaths, err := existingIncrementalFiles(absRoot, affected)
+	parsePaths, err := incremental.ExistingFiles(absRoot, affected)
 	if err != nil {
 		return nil, fmt.Errorf("inspect incremental files: %w", err)
 	}
@@ -62,7 +63,13 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if len(result.FailedFiles) > 0 || result.QuarantinedFiles > 0 {
 		return nil, fmt.Errorf("incremental parse failed for %d file(s)", len(result.FailedFiles)+result.QuarantinedFiles)
 	}
-	if err := stageIdx.enrichRouteMap(ctx, absRoot, parsePaths); err != nil {
+	if err := routeengine.Enrich(ctx, routeengine.Options{
+		Graph: stageIdx.graph, ModuleIndex: stageIdx.prectx.ModuleIndex, RepositoryRoot: absRoot,
+		RelativePaths: parsePaths, RepoPrefix: stageIdx.prectx.Repo.RepoPrefix,
+		WorkspaceID: stageIdx.prectx.Repo.WorkspaceID, RouteMapMode: stageIdx.config.RouteMapMode,
+		ProjectIDForRelPath: stageIdx.projectIDForRelPathLanguage, ScopeIDForProject: stageIdx.scopeIDForProject,
+		Logger: stageIdx.logger,
+	}); err != nil {
 		return nil, fmt.Errorf("incremental routemap enrichment: %w", err)
 	}
 	if err := stageIdx.Phase2EnrichGraph(ctx); err != nil {
@@ -77,7 +84,10 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
-	walked, err := idx.walkRepoContext(ctx, absRoot)
+	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
+		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
+		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
 	}
@@ -90,7 +100,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 		if err != nil {
 			return nil, fmt.Errorf("snapshot original sidecars: %w", err)
 		}
-		sidecars, err = mergeIncrementalSidecars(ctx, stage, sidecars, original, paths)
+		sidecars, err = incremental.MergeSidecars(ctx, stage, sidecars, original, paths)
 		if err != nil {
 			return nil, fmt.Errorf("merge incremental sidecars: %w", err)
 		}
@@ -104,85 +114,13 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if err != nil {
 		return nil, fmt.Errorf("build incremental resolution report: %w", err)
 	}
-	if err := idx.publishIncrementalGraph(ctx, stage, walked.files, sidecars); err != nil {
+	if err := idx.shadowManager().PublishGraph(ctx, stage, walked.Files, sidecars); err != nil {
 		return nil, fmt.Errorf("publish incremental graph: %w", err)
 	}
 	idx.resolver = stageIdx.resolver
+	idx.resolver.SetGraph(idx.graph)
 	result.Resolution = resolution
 	return result, nil
-}
-func (idx *Indexer) cloneIncrementalGraph(ctx context.Context) (*graph_memory.Graph, error) {
-	if source, ok := idx.graph.(*graph_memory.Graph); ok {
-		return source.CloneContext(ctx)
-	}
-	var nodes []*basetypes.Node
-	var edges []*basetypes.Edge
-	var err error
-	if snapshotReader, ok := idx.graph.(graph_store.ContextProjectionSnapshotReader); ok {
-		nodes, edges, err = snapshotReader.ProjectionInputsContext(ctx)
-	} else {
-		nodes, err = graph_store.ReadAllNodesStrict(ctx, idx.graph)
-		if err == nil {
-			edges, err = graph_store.ReadAllEdgesStrict(ctx, idx.graph)
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	stage := graph_memory.New()
-	if registry, ok := idx.graph.(graph_store.ScopeRegistry); ok {
-		scopes, err := registry.ListScopesContext(ctx, scope.ScopeFilter{})
-		if err != nil {
-			return nil, err
-		}
-		for _, value := range scopes {
-			if err := stage.RegisterScopeContext(ctx, value); err != nil {
-				return nil, err
-			}
-		}
-	}
-	clonedNodes := make([]*basetypes.Node, 0, len(nodes))
-	for _, node := range nodes {
-		clonedNodes = append(clonedNodes, graph_store.CloneNode(node))
-	}
-	clonedEdges := make([]*basetypes.Edge, 0, len(edges))
-	for _, edge := range edges {
-		clonedEdges = append(clonedEdges, graph_store.CloneEdge(edge))
-	}
-	if err := stage.AddBatchContext(ctx, clonedNodes, clonedEdges); err != nil {
-		return nil, err
-	}
-	if reader, ok := idx.graph.(graph_store.ContextSidecarSnapshotReader); ok {
-		snapshot, err := reader.SidecarSnapshotContext(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if err := stage.ApplySidecarSnapshotContext(ctx, snapshot); err != nil {
-			return nil, err
-		}
-	}
-	reader, ok := idx.graph.(graph_store.ScopedImportBindingSnapshotReader)
-	if !ok {
-		return stage, nil
-	}
-	if registry, ok := idx.graph.(graph_store.ScopeRegistry); ok {
-		scopes, err := registry.ListScopesContext(ctx, scope.ScopeFilter{})
-		if err != nil {
-			return nil, err
-		}
-		for _, codeScope := range scopes {
-			bindings, err := reader.ListAllImportBindingsInScopeContext(ctx, codeScope)
-			if err != nil {
-				return nil, err
-			}
-			for _, binding := range bindings {
-				if err := stage.UpsertImportBindingsInScopeContext(ctx, []graph_store.ImportBinding{binding}); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	return stage, nil
 }
 func (idx *Indexer) stagingIndexer(stage *graph_memory.Graph) *Indexer {
 	stageResolver := resolver.New(stage)
@@ -204,53 +142,4 @@ func (idx *Indexer) stagingIndexer(stage *graph_memory.Graph) *Indexer {
 		rootPath:    idx.rootPath,
 		importNames: idx.importNames,
 	}
-}
-func (idx *Indexer) publishIncrementalGraph(ctx context.Context, stage *graph_memory.Graph, files []walkedFile, sidecars graph_store.SidecarSnapshot) error {
-	if target, ok := idx.graph.(*graph_memory.Graph); ok {
-		return target.ReplaceFromContext(ctx, stage)
-	}
-	var err error
-	sidecars, err = repositorySidecarSnapshot(ctx, stage, sidecars, idx.workspaceID, idx.repoPrefix)
-	if err != nil {
-		return fmt.Errorf("filter repository sidecars: %w", err)
-	}
-	loader, ok := idx.graph.(graph_store.ShadowLoadCapable)
-	if !ok {
-		return fmt.Errorf("backend does not support atomic snapshot publication")
-	}
-	scopedLoader, ok := idx.graph.(graph_store.ScopedShadowLoadCapable)
-	if !ok {
-		return fmt.Errorf("backend does not support scoped atomic snapshot publication")
-	}
-	_, ok = idx.graph.(graph_store.ShadowBatchWriter)
-	if !ok {
-		return fmt.Errorf("backend does not support rollbackable snapshot batches")
-	}
-	if _, ok := idx.graph.(graph_store.ScopedShadowBatchWriter); !ok {
-		return fmt.Errorf("backend does not support atomic import-binding publication")
-	}
-	if _, ok := idx.graph.(graph_store.ScopedShadowSidecarWriter); !ok {
-		return fmt.Errorf("backend does not support atomic sidecar publication")
-	}
-	projection, err := repositoryProjection(ctx, stage, idx.workspaceID, idx.repoPrefix)
-	if err != nil {
-		return fmt.Errorf("build repository projection: %w", err)
-	}
-	metadataWriter, ok := idx.graph.(graph_store.ScopedShadowMetadataWriter)
-	if !ok {
-		return fmt.Errorf("backend does not support atomic freshness publication")
-	}
-	result := shadowSwapResult{
-		active:         true,
-		shadow:         projection,
-		disk:           idx.graph,
-		shadowLoader:   loader,
-		scopedLoader:   scopedLoader,
-		metadataWriter: metadataWriter,
-		sidecars:       &sidecars,
-	}
-	if err := idx.drainShadow(ctx, &result, files); err != nil {
-		return err
-	}
-	return nil
 }

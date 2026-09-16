@@ -3,10 +3,9 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/incremental"
 	"github.com/winezer0/codeindex/scope"
 )
 
@@ -49,7 +48,7 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 	if absRoot == "" {
 		return InvalidationResult{}, fmt.Errorf("incremental invalidation root is required")
 	}
-	paths, err := normalizeInvalidationPaths(absRoot, files)
+	paths, err := incremental.NormalizeInvalidationPaths(absRoot, files)
 	if err != nil {
 		return InvalidationResult{}, err
 	}
@@ -57,7 +56,9 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 		return InvalidationResult{}, nil
 	}
 	result := InvalidationResult{Files: append([]string(nil), paths...)}
-	scopes, err := invalidationScopesForPaths(idx, paths)
+	scopes, err := incremental.GroupByScope(paths, func(file string) (scope.CodeScope, error) {
+		return scopeForIndexerPath(idx, file)
+	})
 	if err != nil {
 		return result, err
 	}
@@ -66,9 +67,9 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 		return result, fmt.Errorf("incremental invalidation requires atomic file invalidation support")
 	}
 	for _, group := range scopes {
-		nodes, edges, err := writer.InvalidateFilesContext(ctx, group.scope, group.files)
+		nodes, edges, err := writer.InvalidateFilesContext(ctx, group.Scope, group.Files)
 		if err != nil {
-			return result, fmt.Errorf("invalidate files in project %s: %w", group.scope.ProjectID, err)
+			return result, fmt.Errorf("invalidate files in project %s: %w", group.Scope.ProjectID, err)
 		}
 		result.NodesRemoved += nodes
 		result.EdgesRemoved += edges
@@ -76,36 +77,6 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 	return result, nil
 }
 
-type invalidationScopeGroup struct {
-	scope scope.CodeScope
-	files []string
-}
-
-func invalidationScopesForPaths(idx *Indexer, paths []string) ([]invalidationScopeGroup, error) {
-	groups := make(map[string]*invalidationScopeGroup)
-	for _, file := range paths {
-		value, err := scopeForIndexerPath(idx, file)
-		if err != nil {
-			return nil, err
-		}
-		group := groups[value.ScopeID]
-		if group == nil {
-			group = &invalidationScopeGroup{scope: value}
-			groups[value.ScopeID] = group
-		}
-		group.files = append(group.files, file)
-	}
-	keys := make([]string, 0, len(groups))
-	for key := range groups {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	result := make([]invalidationScopeGroup, 0, len(keys))
-	for _, key := range keys {
-		result = append(result, *groups[key])
-	}
-	return result, nil
-}
 func scopeForIndexerPath(idx *Indexer, file string) (scope.CodeScope, error) {
 	projectID := "."
 	if idx != nil && idx.prectx != nil && idx.prectx.ProjectIndex != nil {
@@ -126,32 +97,4 @@ func scopeForIndexerProject(idx *Indexer, projectID string) (scope.CodeScope, er
 		return scope.CodeScope{}, fmt.Errorf("build incremental scope: %w", err)
 	}
 	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}, nil
-}
-func normalizeInvalidationPaths(root string, files []string) ([]string, error) {
-	seen := make(map[string]struct{}, len(files))
-	paths := make([]string, 0, len(files))
-	for _, file := range files {
-		if file == "" {
-			continue
-		}
-		path := file
-		if filepath.IsAbs(path) {
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return nil, fmt.Errorf("relative invalidation path %q: %w", file, err)
-			}
-			path = rel
-		}
-		path, err := scope.NormalizeRepositoryPath(path)
-		if err != nil {
-			return nil, fmt.Errorf("normalize invalidation path %q: %w", file, err)
-		}
-		if _, ok := seen[path]; ok {
-			continue
-		}
-		seen[path] = struct{}{}
-		paths = append(paths, path)
-	}
-	sort.Strings(paths)
-	return paths, nil
 }

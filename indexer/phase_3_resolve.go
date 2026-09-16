@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
@@ -51,7 +53,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	var lspHelper any
 	repo := idx.prectx.Repo
-	graph := idx.scopedGraph()
+	graph := graphboundary.NewScopedWriter(idx.graph, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID)
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
@@ -171,14 +173,14 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	if !idx.shouldRunSemanticEnrichment() {
 		return false, nil
 	}
-	graph := idx.scopedGraph()
+	graph := graphboundary.NewScopedWriter(idx.graph, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID)
 	beforeRevision, err := graph.ProjectionRevisionContext(ctx)
 	if err != nil {
 		return false, fmt.Errorf("read pre-semantic graph revision: %w", err)
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-	semanticGraph, err := newSemanticStore(idx.scopedGraph())
+	semanticGraph, err := newSemanticStore(graphboundary.NewScopedWriter(idx.graph, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID))
 	if err != nil {
 		return false, fmt.Errorf("semantic store unavailable: %w", err)
 	}
@@ -195,7 +197,15 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	} else {
 		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
-	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
+	scopes, err := incrementalScopes(ctx, idx)
+	if err != nil {
+		return false, fmt.Errorf("collect import binding scopes: %w", err)
+	}
+	if err := importgraph.PersistImportBindingTargetUnits(ctx, importgraph.TargetUnitOptions{
+		Graph: idx.graph, Scopes: scopes, TSAliasCache: idx.prectx.TSAliasCache,
+		RepoPrefix: idx.prectx.Repo.RepoPrefix, RootPath: idx.prectx.Repo.RootPath,
+		BuildParserContext: idx.buildParserContext,
+	}); err != nil {
 		return false, fmt.Errorf("persist import binding target units: %w", err)
 	}
 	afterRevision, err := graph.ProjectionRevisionContext(ctx)

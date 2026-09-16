@@ -3,9 +3,10 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/incremental"
+	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/scope"
@@ -74,33 +75,16 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 	if err != nil {
 		return nil, fmt.Errorf("read incremental file mtimes: %w", err)
 	}
-	walked, err := idx.walkRepoContext(ctx, idx.rootPath)
+	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
+		RootPath: idx.rootPath, MaxFileSize: idx.config.MaxFileSize,
+		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
 	}
-	current := make(map[string]int64, len(walked.files))
-	for _, file := range walked.files {
-		rel, err := scope.RepositoryFilePath(idx.rootPath, file.path)
-		if err != nil {
-			return nil, fmt.Errorf("normalize incremental file path: %w", err)
-		}
-		current[rel] = file.mtimeNano
+	paths, err := incremental.ChangedFiles(idx.rootPath, stored, walked.Files)
+	if err != nil {
+		return nil, fmt.Errorf("normalize incremental file path: %w", err)
 	}
-	changed := make(map[string]struct{})
-	for file, mtime := range current {
-		if stored[file] != mtime {
-			changed[file] = struct{}{}
-		}
-	}
-	for file := range stored {
-		if _, exists := current[file]; !exists {
-			changed[file] = struct{}{}
-		}
-	}
-	paths := make([]string, 0, len(changed))
-	for file := range changed {
-		paths = append(paths, file)
-	}
-	sort.Strings(paths)
 	return idx.ReindexFilesContext(ctx, idx.rootPath, paths)
 }

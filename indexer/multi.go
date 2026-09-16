@@ -13,6 +13,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/indexer/internal/dataflow"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
@@ -47,7 +48,7 @@ func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logg
 		graph:                g,
 		registry:             reg,
 		logger:               logger,
-		pendingDataflowStore: newPendingDataflowStore(),
+		pendingDataflowStore: dataflow.NewStore(),
 		workspaceIndex:       make(map[string]map[string]struct{}),
 		crossWorkspaceDeps:   make(map[string]map[string]struct{}),
 	}

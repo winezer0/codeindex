@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -49,6 +50,28 @@ func TestReindexFilesContextKeepsResolverWhenPublicationFails(t *testing.T) {
 	require.Contains(t, nodeNames(nodes), "Run")
 	require.NotContains(t, nodeNames(nodes), "RunV2")
 }
+
+// TestReindexFilesContextRebindsResolverToPublishedGraph verifies that a
+// successful staged publication does not leave the resolver attached to the
+// discarded staging graph.
+func TestReindexFilesContextRebindsResolverToPublishedGraph(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/rebind\ngo 1.21\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Run() {}\n"), 0644))
+
+	graph := graph_memory.New()
+	idx, err := New(graph, NewRegistry(), DefaultConfig(), nil)
+	require.NoError(t, err)
+	defer idx.Close()
+	_, err = idx.IndexCtx(t.Context(), root)
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc RunV2() {}\n"), 0644))
+	_, err = idx.ReindexFilesContext(t.Context(), root, []string{"main.go"})
+	require.NoError(t, err)
+	require.Same(t, graph, idx.resolver.Graph())
+}
+
 func nodeNames(nodes []*basetypes.Node) []string {
 	result := make([]string, 0, len(nodes))
 	for _, node := range nodes {

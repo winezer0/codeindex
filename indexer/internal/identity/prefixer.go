@@ -1,0 +1,297 @@
+package identity
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/callable"
+)
+
+// RepairStats classifies output normalized at the graph boundary.
+type RepairStats struct {
+	Nodes   int `json:"nodes,omitempty"`
+	Edges   int `json:"edges,omitempty"`
+	Targets int `json:"targets,omitempty"`
+	Paths   int `json:"paths,omitempty"`
+}
+
+// Total returns the total number of repaired graph facts.
+func (stats RepairStats) Total() int {
+	return stats.Nodes + stats.Edges + stats.Targets + stats.Paths
+}
+
+// ApplyOptions configures one repository-scoped identity rewrite.
+type ApplyOptions struct {
+	RepoPrefix            string
+	WorkspaceID           string
+	ProjectID             string
+	ScopeID               string
+	RepositoryRoot        string
+	ProjectRoot           string
+	BuildIdentityProvider buildidentity.Provider
+	FriendProjects        map[string][]string
+}
+
+// ApplyIdentityScope assigns canonical identity and rewrites local result references atomically.
+func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *basetypes.ExtractionResult) (RepairStats, []buildidentity.Resolution, error) {
+	if result == nil {
+		return RepairStats{}, nil, nil
+	}
+	repairs := countScopeRepairs(result, options.RepoPrefix, options.WorkspaceID, options.ProjectID, options.ScopeID)
+	idMap, issues, err := RewriteScopedNodes(ctx, result.Nodes, options)
+	if err != nil {
+		return RepairStats{}, nil, err
+	}
+	rewriteScopedEdges(result.Edges, idMap, options.RepoPrefix, options.WorkspaceID, options.ProjectID, options.ScopeID)
+	for index := range result.PendingDataflowFacts {
+		fact := &result.PendingDataflowFacts[index]
+		fact.SourceFile = ScopedFilePath(fact.SourceFile)
+		if id, ok := idMap[fact.SourceKey]; ok {
+			fact.SourceKey = id
+		} else if fact.SourceKey != "" && !dataflowFactIsExternal(fact) {
+			fact.SourceKey = basetypes.RescopeToNodeID(fact.SourceKey, options.ScopeID)
+		}
+		if id, ok := idMap[fact.TargetID]; ok {
+			fact.TargetID = id
+		} else if fact.TargetID != "" && !dataflowFactIsExternal(fact) {
+			fact.TargetID = basetypes.RescopeToNodeID(fact.TargetID, options.ScopeID)
+		}
+	}
+	rewriteScopedConstValues(result.ConstValues, idMap)
+	return repairs, issues, nil
+}
+func dataflowFactIsExternal(fact *basetypes.DataflowFact) bool {
+	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.CallBoundaryKind != basetypes.CallBoundaryCode)
+}
+func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID, scopeID string) RepairStats {
+	var stats RepairStats
+	for _, node := range result.Nodes {
+		if node == nil {
+			continue
+		}
+		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || node.ScopeID != scopeID {
+			stats.Nodes++
+		}
+		if node.FilePath != ScopedFilePath(node.FilePath) {
+			stats.Paths++
+		}
+	}
+	for _, edge := range result.Edges {
+		if edge == nil {
+			continue
+		}
+		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID, scopeID) || edge.SourceFile != ScopedFilePath(edge.SourceFile) {
+			stats.Edges++
+			if edge.SourceFile != ScopedFilePath(edge.SourceFile) {
+				stats.Paths++
+			}
+		}
+		if edge.To != "" && !basetypes.IsExternalEdge(edge) && repoutils.IsUnresolvedTarget(edge.To) {
+			toNode := basetypes.ToNodeFromID(edge.To)
+			if toNode.ID != "" && toNode.ScopeID != scopeID {
+				stats.Targets++
+			}
+		}
+	}
+	for _, value := range result.ConstValues {
+		if value != nil && value.FilePath != ScopedFilePath(value.FilePath) {
+			stats.Paths++
+		}
+	}
+	return stats
+}
+func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectID, scopeID string) bool {
+	return graphboundary.MetaString(meta, basetypes.MetaRepoPrefix) != repoPrefix ||
+		graphboundary.MetaString(meta, basetypes.MetaWorkspaceID) != workspaceID ||
+		graphboundary.MetaString(meta, basetypes.MetaScopeID) != scopeID ||
+		graphboundary.MetaString(meta, basetypes.MetaProjectID) != projectID
+}
+
+// RewriteScopedNodes applies identity to nodes and returns their old-to-new ID map.
+func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options ApplyOptions) (map[string]string, []buildidentity.Resolution, error) {
+	identity := IndexContext{WorkspaceID: options.WorkspaceID, RepoPrefix: options.RepoPrefix, ProjectID: options.ProjectID, ScopeID: options.ScopeID, RepositoryRoot: options.RepositoryRoot, ProjectRoot: options.ProjectRoot, BuildIdentityProvider: options.BuildIdentityProvider}
+	if err := identity.Validate(); err != nil {
+		return nil, nil, err
+	}
+	prepared := make([]*basetypes.Node, len(nodes))
+	idMap := make(map[string]string, len(nodes))
+	issues := make([]buildidentity.Resolution, 0, 1)
+	for index, node := range nodes {
+		if node == nil {
+			continue
+		}
+		oldID := node.ID
+		candidate := graph_store.CloneNode(node)
+		candidate.FilePath = ScopedFilePath(candidate.FilePath)
+		resolution, err := applyNodeScope(ctx, candidate, identity, options.FriendProjects)
+		if err != nil {
+			return nil, nil, err
+		}
+		if resolution.Status != "" && resolution.Status != buildidentity.ResolutionResolved {
+			issues = appendResolutionIssue(issues, resolution)
+		}
+		for _, issue := range resolution.Issues {
+			issues = appendResolutionIssue(issues, buildidentity.Resolution{Status: issue.Status, Message: issue.Message})
+		}
+		candidate.InitNodeID()
+		if candidate.Meta != nil {
+			if _, ok := candidate.Meta[basetypes.MetaContractNodeID].(string); ok {
+				candidate.Meta[basetypes.MetaContractNodeID] = candidate.ID
+			}
+		}
+		prepared[index] = candidate
+		if oldID != "" {
+			idMap[oldID] = candidate.ID
+		}
+	}
+	for index, candidate := range prepared {
+		if candidate != nil {
+			*nodes[index] = *candidate
+		}
+	}
+	return idMap, issues, nil
+}
+
+func appendResolutionIssue(issues []buildidentity.Resolution, incoming buildidentity.Resolution) []buildidentity.Resolution {
+	for _, issue := range issues {
+		if issue.Status == incoming.Status && issue.Message == incoming.Message {
+			return issues
+		}
+	}
+	return append(issues, incoming)
+}
+
+func applyNodeScope(ctx context.Context, node *basetypes.Node, identity IndexContext, friends map[string][]string) (buildidentity.Resolution, error) {
+	resolution, err := identity.ApplyNodeResolution(ctx, node)
+	if err != nil {
+		return buildidentity.Resolution{}, err
+	}
+	applyFriendProjectAccess(node, friends)
+	graphboundary.RemoveNodeScopeMeta(&node.Meta)
+	if node.TypeName == "" && node.Meta != nil {
+		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
+			node.TypeName = receiver
+		}
+	}
+	return resolution, nil
+}
+
+// applyFriendProjectAccess stamps canonical project identities from index configuration.
+func applyFriendProjectAccess(node *basetypes.Node, friends map[string][]string) {
+	if node == nil || len(friends) == 0 {
+		return
+	}
+	projectFriends := friends[node.ProjectID]
+	if len(projectFriends) == 0 {
+		return
+	}
+	canonical := make([]string, 0, len(friends))
+	seen := make(map[string]struct{}, len(friends))
+	for _, projectID := range projectFriends {
+		projectID = strings.TrimSpace(projectID)
+		if projectID == "" {
+			continue
+		}
+		identity := buildProjectAccessIdentity(node.WorkspaceID, node.RepoPrefix, projectID)
+		if _, ok := seen[identity]; ok {
+			continue
+		}
+		seen[identity] = struct{}{}
+		canonical = append(canonical, identity)
+	}
+	if len(canonical) == 0 {
+		return
+	}
+	boundaries := callable.AccessScopes(node)
+	for index := range boundaries {
+		if supportsAccessGrants(boundaries[index]) {
+			for _, identity := range canonical {
+				boundaries[index].Grants = appendUniqueGrant(boundaries[index].Grants, basetypes.AccessGrant{Identity: identity, Origin: basetypes.AccessGrantOriginConfiguration})
+			}
+		}
+	}
+	callable.SetAccessScopes(node, boundaries)
+	if err := callable.NormalizeAccessScopes(node); err != nil {
+		node.AccessScopeState = basetypes.AccessScopeStateIncomplete
+	}
+}
+
+// ApplyFriendProjectAccess applies configured project grants to a node.
+func ApplyFriendProjectAccess(node *basetypes.Node, friends map[string][]string) {
+	applyFriendProjectAccess(node, friends)
+}
+
+func appendUniqueGrant(current []basetypes.AccessGrant, incoming basetypes.AccessGrant) []basetypes.AccessGrant {
+	for _, grant := range current {
+		if grant.Identity == incoming.Identity && grant.Origin == incoming.Origin {
+			return current
+		}
+	}
+	return append(current, incoming)
+}
+
+func supportsAccessGrants(boundary basetypes.AccessScopeFact) bool {
+	return boundary.Origin == basetypes.AccessScopeOriginDeclaration && boundary.Scope == basetypes.AccessScopeProject
+}
+func rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, repoPrefix, workspaceID, projectID, scopeID string) {
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		edge.SourceFile = ScopedFilePath(edge.SourceFile)
+		if id, ok := idMap[edge.From]; ok {
+			edge.From = id
+		}
+		if edge.Meta != nil {
+			if contractNodeID, ok := edge.Meta[basetypes.MetaContractNodeID].(string); ok {
+				if id, exists := idMap[contractNodeID]; exists {
+					edge.Meta[basetypes.MetaContractNodeID] = id
+				}
+			}
+		}
+		graphboundary.RewriteCandidateMetadataIDs(edge, idMap)
+		graphboundary.ApplyScopeMeta(&edge.Meta, repoPrefix, workspaceID, projectID, scopeID)
+		rewriteScopedEdgeTarget(edge, idMap, scopeID)
+	}
+}
+func rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, scopeID string) {
+	if id, ok := idMap[edge.To]; ok {
+		edge.To = id
+		return
+	}
+	if edge.To == "" || basetypes.IsExternalEdge(edge) {
+		return
+	}
+	toNode := basetypes.ToNodeFromID(edge.To)
+	if toNode.ID == "" {
+		return
+	}
+	toNode.ScopeID = scopeID
+	edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
+}
+func rewriteScopedConstValues(values []*basetypes.ConstValue, idMap map[string]string) {
+	for _, value := range values {
+		if value == nil {
+			continue
+		}
+		value.FilePath = ScopedFilePath(value.FilePath)
+		if id, ok := idMap[value.NodeID]; ok {
+			value.NodeID = id
+		}
+	}
+}
+
+// ScopedFilePath returns a normalized repository-relative path for comparisons.
+func ScopedFilePath(filePath string) string {
+	if normalized, err := scope.NormalizeRepositoryPath(filePath); err == nil {
+		return normalized
+	}
+	return strings.TrimPrefix(filepath.ToSlash(filePath), "./")
+}

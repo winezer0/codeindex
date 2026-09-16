@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/indexer/internal/incremental"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -26,7 +27,7 @@ func TestIncrementalCandidateDependentsIncludesEdgesReferencingChangedTarget(t *
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{target, caller}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := incrementalCandidateDependents(ctx, graph, []string{"target.go"})
+	got, err := incremental.CandidateDependents(ctx, graph, []string{"target.go"})
 	if err != nil {
 		t.Fatal(err)
 	}

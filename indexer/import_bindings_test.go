@@ -3,6 +3,7 @@ package indexer
 import (
 	"testing"
 
+	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,7 +15,7 @@ func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {
 		ImportPath: "bs4", LocalName: "BeautifulSoup", ImportedName: "BeautifulSoup",
 		StartLine: 2, BindingKind: basetypes.ImportBindingKindNamed,
 	}}
-	bindings := importBindingFacts("main.py", basetypes.LanguagePython, pc, facts)
+	bindings := importgraph.ImportBindingFacts("main.py", basetypes.LanguagePython, pc, facts)
 	if len(bindings) != 1 {
 		t.Fatalf("binding count = %d", len(bindings))
 	}
@@ -31,7 +32,7 @@ func TestParserImportBindingsPreservesBindingMetadata(t *testing.T) {
 		ImportPath: "header.h", LocalName: "header.h", ImportedName: "header.h",
 		BindingKind: basetypes.ImportBindingKindSideEffect,
 	}}
-	bindings := importBindingFacts("main.c", basetypes.LanguageC, pc, facts)
+	bindings := importgraph.ImportBindingFacts("main.c", basetypes.LanguageC, pc, facts)
 	if len(bindings) != 1 || bindings[0].BindingKind != basetypes.ImportBindingKindSideEffect {
 		t.Fatalf("binding = %+v", bindings)
 	}
@@ -44,7 +45,7 @@ func TestParserImportBindingsCompletesStandardLibraryClassification(t *testing.T
 	facts := []basetypes.ImportBindingFact{{
 		ImportPath: "os/exec", LocalName: "exec", BindingKind: basetypes.ImportBindingKindPackage,
 	}}
-	bindings := importBindingFacts("main.go", basetypes.LanguageGo, pc, facts)
+	bindings := importgraph.ImportBindingFacts("main.go", basetypes.LanguageGo, pc, facts)
 	if len(bindings) != 1 || bindings[0].ModuleClass != basetypes.ModuleStandardLibrary || bindings[0].ResolutionState != basetypes.ResolutionExternal {
 		t.Fatalf("binding = %+v", bindings)
 	}

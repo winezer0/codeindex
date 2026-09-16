@@ -7,6 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/indexer/internal/identity"
+	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
@@ -16,8 +18,8 @@ import (
 func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 	first := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "internal/auth/a.go", PkgName: "auth", ScopeID: "scope", ProjectID: "."}
 	second := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "internal/auth/b.go", PkgName: "renamed", ScopeID: "scope", ProjectID: "."}
-	applyCodeUnitIdentity(first)
-	applyCodeUnitIdentity(second)
+	identity.ApplyCodeUnitIdentity(first)
+	identity.ApplyCodeUnitIdentity(second)
 	require.Equal(t, first.UnitID, second.UnitID)
 	require.Equal(t, basetypes.CodeUnitKindPackage, first.UnitKind)
 }
@@ -108,7 +110,7 @@ func TestDefaultConfigIncludesManifestIdentityProvider(t *testing.T) {
 }
 
 func TestIndexContextRejectsIncompleteIdentity(t *testing.T) {
-	tests := []IndexContext{{ScopeID: "scope"}, {ProjectID: "project"}}
+	tests := []identity.IndexContext{{ScopeID: "scope"}, {ProjectID: "project"}}
 	for _, context := range tests {
 		if err := context.ApplyNode(&basetypes.Node{}); err == nil {
 			t.Fatalf("context %+v was accepted", context)
@@ -133,7 +135,7 @@ func TestGoInternalAccessRoot(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.path, func(t *testing.T) {
-			root, restricted := goInternalAccessRoot(tt.path)
+			root, restricted := identity.GoInternalAccessRoot(tt.path)
 			require.Equal(t, tt.restricted, restricted)
 			require.Equal(t, tt.root, root)
 		})
@@ -143,7 +145,7 @@ func TestGoInternalAccessRoot(t *testing.T) {
 // TestApplyCodeUnitIdentityStampsGoInternalBoundary verifies persisted node metadata.
 func TestApplyCodeUnitIdentityStampsGoInternalBoundary(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "app/internal/service/run.go", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
-	applyCodeUnitIdentity(node)
+	identity.ApplyCodeUnitIdentity(node)
 	require.Equal(t, []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: "app", Identity: "workspace::repo::project", Origin: basetypes.AccessScopeOriginContainer}}, callable.AccessScopes(node))
 	require.Equal(t, basetypes.AccessScopeState(basetypes.AccessScopeStateComplete), node.AccessScopeState)
 }
@@ -152,7 +154,7 @@ func TestApplyCodeUnitIdentityDoesNotProjectNamespaceToAssembly(t *testing.T) {
 	node := parsedAccessNode(basetypes.LanguageCSharp, "service.cs", basetypes.AccessScopeAssembly)
 	node.PkgName, node.ScopeID, node.ProjectID = "Acme.Service", "scope", "project"
 	node.WorkspaceID, node.RepoPrefix = "workspace", "repo"
-	applyCodeUnitIdentity(node)
+	identity.ApplyCodeUnitIdentity(node)
 	boundaries := callable.AccessScopes(node)
 	require.Len(t, boundaries, 1)
 	require.Empty(t, boundaries[0].Identity)
@@ -172,7 +174,7 @@ func TestApplyCodeUnitIdentityResolvesRustModuleBoundaries(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs", ScopeID: "scope", ProjectID: "project", WorkspaceID: "workspace", RepoPrefix: "repo"}
 			callable.AppendAccessScope(node, basetypes.AccessScopeFact{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.marker, Origin: basetypes.AccessScopeOriginDeclaration})
-			applyCodeUnitIdentity(node)
+			identity.ApplyCodeUnitIdentity(node)
 			require.Equal(t, []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeDirectorySubtree, Root: test.want, Identity: "workspace::repo::project", Origin: basetypes.AccessScopeOriginDeclaration}}, callable.AccessScopes(node))
 		})
 	}
@@ -194,7 +196,7 @@ func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			idx := &Indexer{config: IndexConfig{FriendProjects: map[string][]string{"service": {"tests", "tests", ""}}}}
 			node := &basetypes.Node{ProjectID: "service", WorkspaceID: "workspace", RepoPrefix: "repo", AccessScopes: []basetypes.AccessScopeFact{{Scope: test.scope, Origin: basetypes.AccessScopeOriginDeclaration}}}
-			idx.applyFriendProjectAccess(node)
+			identity.ApplyFriendProjectAccess(node, idx.config.FriendProjects)
 			if test.wantGrant {
 				require.Equal(t, []basetypes.AccessGrant{{Identity: "workspace::repo::tests", Origin: basetypes.AccessGrantOriginConfiguration}}, callable.AccessScopes(node)[0].Grants)
 			} else {
@@ -204,11 +206,11 @@ func TestApplyFriendProjectAccessCanonicalizesConfiguredUnits(t *testing.T) {
 	}
 }
 
-func testIndexContext(t *testing.T, projectID string) IndexContext {
+func testIndexContext(t *testing.T, projectID string) identity.IndexContext {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", projectID)
 	require.NoError(t, err)
-	return IndexContext{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: projectID, ScopeID: scopeID}
+	return identity.IndexContext{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: projectID, ScopeID: scopeID}
 }
 
 // parsedAccessNode creates an explicit parser-boundary fixture for Indexer identity tests.
@@ -224,7 +226,7 @@ func parsedAccessNode(languageName, filePath string, scope basetypes.AccessScope
 func TestUniqueBindingTargetUnitUsesJavaNamespaceHint(t *testing.T) {
 	node := &basetypes.Node{Name: "List", Language: basetypes.LanguageJava, PkgName: "java.util", ScopeID: "scope", ProjectID: ".", UnitID: "java-util", UnitKind: basetypes.CodeUnitKindNamespace}
 	binding := graph_store.ImportBinding{Language: basetypes.LanguageJava, ScopeID: "scope", ProjectID: ".", ImportPath: "java/util/List", ImportedName: "List", BindingKind: basetypes.ImportBindingKindNamed, UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindNamespace, LogicalPath: "java/util"}}
-	require.Equal(t, "java-util", uniqueBindingTargetUnit(binding, []*basetypes.Node{node}))
+	require.Equal(t, "java-util", importgraph.UniqueBindingTargetUnit(binding, []*basetypes.Node{node}))
 }
 
 // TestCodeUnitCoordinatesCoversLanguageSpecificRoots verifies package, module, crate, and header ownership rules.
@@ -241,7 +243,7 @@ func TestCodeUnitCoordinatesCoversLanguageSpecificRoots(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			kind, logicalPath := codeUnitCoordinates(&basetypes.Node{Language: test.language, FilePath: test.filePath})
+			kind, logicalPath := identity.CodeUnitCoordinates(&basetypes.Node{Language: test.language, FilePath: test.filePath})
 			require.Equal(t, test.kind, kind)
 			require.Equal(t, test.logicalPath, logicalPath)
 		})
@@ -253,15 +255,15 @@ func TestBindingTargetUnitReportsAmbiguousAndUnresolved(t *testing.T) {
 	binding := graph_store.ImportBinding{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", ImportPath: "./service", UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, LogicalPath: "service"}}
 	first := &basetypes.Node{Language: basetypes.LanguageJavaScript, ScopeID: "scope", ProjectID: ".", UnitID: "first", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.js"}
 	second := &basetypes.Node{Language: basetypes.LanguageTypeScript, ScopeID: "scope", ProjectID: ".", UnitID: "second", UnitKind: basetypes.CodeUnitKindModule, FilePath: "service.ts"}
-	target, candidates, state := bindingTargetUnit(binding, []*basetypes.Node{first})
+	target, candidates, state := importgraph.BindingTargetUnit(binding, []*basetypes.Node{first})
 	require.Equal(t, "first", target)
 	require.Equal(t, []string{"first"}, candidates)
 	require.Equal(t, basetypes.ResolutionResolved, state)
-	target, candidates, state = bindingTargetUnit(binding, []*basetypes.Node{first, second})
+	target, candidates, state = importgraph.BindingTargetUnit(binding, []*basetypes.Node{first, second})
 	require.Empty(t, target)
 	require.Equal(t, []string{"first", "second"}, candidates)
 	require.Equal(t, basetypes.ResolutionAmbiguous, state)
-	target, candidates, state = bindingTargetUnit(binding, nil)
+	target, candidates, state = importgraph.BindingTargetUnit(binding, nil)
 	require.Empty(t, target)
 	require.Empty(t, candidates)
 	require.Equal(t, basetypes.ResolutionUnresolved, state)
@@ -271,14 +273,14 @@ func TestBindingTargetUnitReportsAmbiguousAndUnresolved(t *testing.T) {
 func TestBindingTargetUnitDoesNotCrossAuthoritativeModules(t *testing.T) {
 	binding := graph_store.ImportBinding{Language: basetypes.LanguageGo, ScopeID: "scope", ProjectID: ".", BindingKind: basetypes.ImportBindingKindPackage, UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindPackage, ModuleID: "example.com/wanted", LogicalPath: "service"}}
 	wrong := &basetypes.Node{Language: basetypes.LanguageGo, ScopeID: "scope", ProjectID: ".", UnitID: "wrong", UnitKind: basetypes.CodeUnitKindPackage, FilePath: "service/a.go", Meta: map[string]any{basetypes.MetaModuleName: "example.com/other"}}
-	target, candidates, state := bindingTargetUnit(binding, []*basetypes.Node{wrong})
+	target, candidates, state := importgraph.BindingTargetUnit(binding, []*basetypes.Node{wrong})
 	require.Empty(t, target)
 	require.Empty(t, candidates)
 	require.Equal(t, basetypes.ResolutionUnresolved, state)
 	withoutModule := *wrong
 	withoutModule.UnitID = "fallback"
 	withoutModule.Meta = nil
-	target, candidates, state = bindingTargetUnit(binding, []*basetypes.Node{wrong, &withoutModule})
+	target, candidates, state = importgraph.BindingTargetUnit(binding, []*basetypes.Node{wrong, &withoutModule})
 	require.Equal(t, "fallback", target)
 	require.Equal(t, []string{"fallback"}, candidates)
 	require.Equal(t, basetypes.ResolutionResolved, state)
@@ -296,7 +298,7 @@ func TestBindingTargetUnitHandlesConventionalModuleRoots(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			require.Equal(t, test.node.UnitID, uniqueBindingTargetUnit(test.binding, []*basetypes.Node{test.node}))
+			require.Equal(t, test.node.UnitID, importgraph.UniqueBindingTargetUnit(test.binding, []*basetypes.Node{test.node}))
 		})
 	}
 }
@@ -314,8 +316,8 @@ func TestInteroperableLanguagesShareCodeUnitIdentity(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			left := &basetypes.Node{Language: test.leftLanguage, FilePath: test.filePath, PkgName: test.pkgName, ScopeID: "scope", ProjectID: "."}
 			right := &basetypes.Node{Language: test.rightLanguage, FilePath: test.filePath, PkgName: test.pkgName, ScopeID: "scope", ProjectID: "."}
-			applyCodeUnitIdentity(left)
-			applyCodeUnitIdentity(right)
+			identity.ApplyCodeUnitIdentity(left)
+			identity.ApplyCodeUnitIdentity(right)
 			require.Equal(t, left.UnitID, right.UnitID)
 		})
 	}
@@ -336,7 +338,7 @@ func TestBindingLogicalPathResolvesRelativeImports(t *testing.T) {
 			if test.name == "go module prefix" {
 				binding.UnitHint.ModuleID = "example.com/app"
 			}
-			require.Equal(t, test.want, bindingLogicalPath(binding))
+			require.Equal(t, test.want, importgraph.BindingLogicalPath(binding))
 		})
 	}
 }

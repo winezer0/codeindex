@@ -11,6 +11,11 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/dataflow"
+	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/indexer/internal/preparse"
+	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
+	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
@@ -19,6 +24,7 @@ import (
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
@@ -34,7 +40,7 @@ type Indexer struct {
 	registry              *tsmgr.Registry
 	resolver              *resolver.Resolver
 	config                IndexConfig
-	transforms            *transformPipeline
+	transforms            *preparse.Pipeline
 	repoPrefix            string
 	workspaceID           string
 	logger                *slog.Logger
@@ -101,12 +107,12 @@ func New(
 		repoPrefix:            cfg.RepoPrefix,
 		workspaceID:           cfg.WorkspaceID,
 		logger:                logger,
-		pendingDataflowStore:  newPendingDataflowStore(),
+		pendingDataflowStore:  dataflow.NewStore(),
 		managePendingDataflow: true,
 	}
 	phaseStart := time.Now()
 	// Build transform pipeline
-	idx.transforms = newTransformPipeline(logger)
+	idx.transforms = preparse.NewPipeline(logger, reg)
 	idx.logPhase("new.transform_pipeline", phaseStart)
 	phaseStart = time.Now()
 	// Crash isolation pool
@@ -260,11 +266,14 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Total: 1})
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
-	wr, err := idx.walkRepoContext(ctx, absRoot)
+	wr, err := sourcewalk.Walk(ctx, sourcewalk.Options{
+		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
+		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
+	})
 	if err != nil {
 		return nil, err
 	}
-	files := wr.files
+	files := wr.Files
 	idx.logPhase("index.phase1_walk", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	swapRes, err := idx.maybeShadowSwap(ctx, len(files))
@@ -272,25 +281,47 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		return nil, err
 	}
 	defer idx.restoreShadow(swapRes)
-	if err := idx.registerPrecontextScopes(ctx); err != nil {
+	projectIDs := []string{"."}
+	if idx.prectx.ProjectIndex != nil {
+		projectIDs = projectIDs[:0]
+		for _, project := range idx.prectx.ProjectIndex.Projects() {
+			if project.ID == "" {
+				projectIDs = append(projectIDs, ".")
+			} else {
+				projectIDs = append(projectIDs, project.ID)
+			}
+		}
+	}
+	if err := graphboundary.RegisterScopes(ctx, idx.graph, idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepoPrefix, projectIDs); err != nil {
 		return nil, err
 	}
 	relPaths := make([]string, 0, len(files))
 	for _, wf := range files {
-		rel := wf.path
+		rel := wf.Path
 		if filepath.IsAbs(rel) && absRoot != "" {
-			rel, _ = filepath.Rel(absRoot, wf.path)
+			rel, _ = filepath.Rel(absRoot, wf.Path)
 		}
 		relPaths = append(relPaths, rel)
 	}
 	phaseStart = time.Now()
 	idx.parseFileBatch(ctx, absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
-	if err := idx.detachPreexistingDataflowEdges(ctx); err != nil {
+	if err := dataflow.DetachPreexistingDataflowEdges(ctx, idx.graph, idx.pendingDataflowStore, func(fact *basetypes.DataflowFact) {
+		dataflow.RescopePendingFact(fact, dataflow.ScopeOptions{
+			ProjectIDForFile:  idx.projectIDForRelPath,
+			ScopeIDForProject: idx.scopeIDForProject,
+		})
+	}); err != nil {
 		return nil, fmt.Errorf("prepare preexisting dataflow: %w", err)
 	}
 	phaseStart = time.Now()
-	if err := idx.enrichRouteMap(ctx, absRoot, relPaths); err != nil {
+	if err := routeengine.Enrich(ctx, routeengine.Options{
+		Graph: idx.graph, ModuleIndex: idx.prectx.ModuleIndex, RepositoryRoot: absRoot,
+		RelativePaths: relPaths, RepoPrefix: idx.prectx.Repo.RepoPrefix,
+		WorkspaceID: idx.prectx.Repo.WorkspaceID, RouteMapMode: idx.config.RouteMapMode,
+		ProjectIDForRelPath: idx.projectIDForRelPathLanguage, ScopeIDForProject: idx.scopeIDForProject,
+		Logger: idx.logger,
+	}); err != nil {
 		return nil, fmt.Errorf("routemap enrichment: %w", err)
 	}
 	idx.logPhase("index.phase1_route_map", phaseStart)
@@ -402,6 +433,15 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 
 // Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
+
+// ScopedGraph returns the repository-scoped graph view used by semantic consumers.
+func (idx *Indexer) ScopedGraph() (memstore.ContextStore, error) {
+	if idx == nil || idx.graph == nil || idx.prectx == nil {
+		return nil, fmt.Errorf("indexer scoped graph is unavailable")
+	}
+	writer := graphboundary.NewScopedWriter(idx.graph, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID)
+	return newSemanticStore(writer)
+}
 func (idx *Indexer) resetPendingDataflowFacts() error {
 	if idx == nil || idx.pendingDataflowStore == nil {
 		return nil

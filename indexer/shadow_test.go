@@ -1,12 +1,16 @@
 package indexer
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/winezer0/codeindex/indexer/internal/shadow"
+)
 
 // TestShadowDrainChunkSizePreservesDefault verifies the production default.
 func TestShadowDrainChunkSizePreservesDefault(t *testing.T) {
 	t.Setenv("GORTEX_SHADOW_BATCH_SIZE", "")
-	if got := shadowDrainChunkSize(); got != defaultShadowDrainChunkSize {
-		t.Fatalf("shadowDrainChunkSize() = %d, want %d", got, defaultShadowDrainChunkSize)
+	if got := shadow.DrainBatch(); got != 100000 {
+		t.Fatalf("shadow.DrainBatch() = %d, want %d", got, 100000)
 	}
 }
 
@@ -15,8 +19,8 @@ func TestShadowDrainChunkSizeAcceptsBoundedOverride(t *testing.T) {
 	for _, value := range []string{"10000", "50000", "100000"} {
 		t.Run(value, func(t *testing.T) {
 			t.Setenv("GORTEX_SHADOW_BATCH_SIZE", value)
-			if got := shadowDrainChunkSize(); got == defaultShadowDrainChunkSize && value != "100000" {
-				t.Fatalf("shadowDrainChunkSize() ignored %s", value)
+			if got := shadow.DrainBatch(); got == 100000 && value != "100000" {
+				t.Fatalf("shadow.DrainBatch() ignored %s", value)
 			}
 		})
 	}
@@ -27,8 +31,8 @@ func TestShadowDrainChunkSizeRejectsInvalidOverride(t *testing.T) {
 	for _, value := range []string{"bad", "1", "1000001"} {
 		t.Run(value, func(t *testing.T) {
 			t.Setenv("GORTEX_SHADOW_BATCH_SIZE", value)
-			if got := shadowDrainChunkSize(); got != defaultShadowDrainChunkSize {
-				t.Fatalf("shadowDrainChunkSize() = %d for invalid %s", got, value)
+			if got := shadow.DrainBatch(); got != 100000 {
+				t.Fatalf("shadow.DrainBatch() = %d for invalid %s", got, value)
 			}
 		})
 	}

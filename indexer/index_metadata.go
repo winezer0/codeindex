@@ -6,19 +6,20 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/scope"
 )
 
 // buildIndexMetadata prepares the complete file-time ledger and repository
 // freshness state for a graph snapshot.
-func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
+func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []sourcewalk.WalkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
 	mtimes := make(map[string]int64, len(files))
 	for _, file := range files {
-		rel, err := scope.RepositoryFilePath(idx.rootPath, file.path)
+		rel, err := scope.RepositoryFilePath(idx.rootPath, file.Path)
 		if err != nil {
 			return nil, graph_store.RepoIndexState{}, fmt.Errorf("index metadata relative path: %w", err)
 		}
-		mtimes[rel] = file.mtimeNano
+		mtimes[rel] = file.MtimeNano
 	}
 	stats, err := graph_store.ReadStatsStrict(ctx, graph)
 	if err != nil {
@@ -41,7 +42,7 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, 
 }
 
 // persistIndexMetadata stores the completed index's stable graph counts and file-time ledger.
-func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []walkedFile) error {
+func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []sourcewalk.WalkedFile) error {
 	mtimes, state, err := idx.buildIndexMetadata(ctx, files, idx.graph)
 	if err != nil {
 		return err

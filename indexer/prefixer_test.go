@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/indexer/internal/identity"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -35,7 +36,7 @@ func TestRewriteScopedNodesIsAtomicOnProviderFailure(t *testing.T) {
 	projectID := idx.projectIDForRelPath("src/first.cs")
 	scopeID, err := idx.scopeIDForProject(projectID)
 	require.NoError(t, err)
-	_, err = idx.rewriteScopedNodes(nodes, projectID, scopeID)
+	_, _, err = identity.RewriteScopedNodes(context.Background(), nodes, identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: projectID, ScopeID: scopeID, RepositoryRoot: idx.rootPath, ProjectRoot: idx.projectRootForID(projectID), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects})
 	require.ErrorIs(t, err, expected)
 	require.Equal(t, firstBefore, *nodes[0])
 	require.Equal(t, secondBefore, *nodes[1])
@@ -52,7 +53,7 @@ func TestRewriteScopedNodesPreservesNodesForManifestIssue(t *testing.T) {
 	projectID := idx.projectIDForRelPath("Service.cs")
 	scopeID, err := idx.scopeIDForProject(projectID)
 	require.NoError(t, err)
-	idMap, issues, err := idx.rewriteScopedNodesWithResolutions([]*basetypes.Node{node}, projectID, scopeID)
+	idMap, issues, err := identity.RewriteScopedNodes(context.Background(), []*basetypes.Node{node}, identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: projectID, ScopeID: scopeID, RepositoryRoot: idx.rootPath, ProjectRoot: idx.projectRootForID(projectID), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects})
 	require.NoError(t, err)
 	require.Equal(t, node.ID, idMap[oldID])
 	require.Equal(t, scopeID, node.ScopeID)
@@ -90,7 +91,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-	_, err := idx.applyIdentityScope(root, "services/order/main.go", result)
+	_, _, err := identity.ApplyIdentityScope(context.Background(), identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: idx.projectIDForRelPath("services/order/main.go"), ScopeID: testScopeID(t, idx, "services/order/main.go"), RepositoryRoot: root, ProjectRoot: idx.projectRootForID(idx.projectIDForRelPath("services/order/main.go")), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects}, result)
 	require.NoError(t, err)
 	parsedNode := basetypes.ToNodeFromID(node.ID)
 	require.NotEmpty(t, parsedNode.ScopeID)
@@ -114,7 +115,7 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
 	idx := &Indexer{repoPrefix: "repo-a", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-	_, err := idx.applyIdentityScope(root, "main.go", result)
+	_, _, err := identity.ApplyIdentityScope(context.Background(), identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: idx.projectIDForRelPath("main.go"), ScopeID: testScopeID(t, idx, "main.go"), RepositoryRoot: root, ProjectRoot: idx.projectRootForID(idx.projectIDForRelPath("main.go")), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects}, result)
 	require.NoError(t, err)
 	require.Equal(t, externalID, result.Edges[0].To)
 }
@@ -141,7 +142,7 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
-	_, err := idx.applyIdentityScope(root, node.FilePath, result)
+	_, _, err := identity.ApplyIdentityScope(context.Background(), identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: idx.projectIDForRelPath(node.FilePath), ScopeID: testScopeID(t, idx, node.FilePath), RepositoryRoot: root, ProjectRoot: idx.projectRootForID(idx.projectIDForRelPath(node.FilePath)), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects}, result)
 	require.NoError(t, err)
 	parsed := basetypes.ToNodeFromID(node.ID)
 	require.Equal(t, "services/order", node.ProjectID)
@@ -162,7 +163,7 @@ func TestApplyIdentityScopeCanonicalizesMethodNodeName(t *testing.T) {
 	node := &basetypes.Node{ID: methodID, Kind: basetypes.KindMethod, Name: "Run", FilePath: "main.go", TypeName: "Worker", Language: basetypes.LanguageGo}
 	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace"}
 	idx.Phase0PreScan(root)
-	_, err := idx.applyIdentityScope(root, "main.go", &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}})
+	_, _, err := identity.ApplyIdentityScope(context.Background(), identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: idx.projectIDForRelPath("main.go"), ScopeID: testScopeID(t, idx, "main.go"), RepositoryRoot: root, ProjectRoot: idx.projectRootForID(idx.projectIDForRelPath("main.go")), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects}, &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}})
 	require.NoError(t, err)
 	parsed := basetypes.ToNodeFromID(node.ID)
 	require.Empty(t, parsed.Method)
@@ -179,11 +180,19 @@ func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
 		Edges:       []*basetypes.Edge{{SourceFile: `services\order\main.go`}},
 		ConstValues: []*basetypes.ConstValue{{FilePath: `services\order\main.go`}},
 	}
-	repairs, err := idx.applyIdentityScope(root, "services/order/main.go", result)
+	repairs, _, err := identity.ApplyIdentityScope(context.Background(), identity.ApplyOptions{RepoPrefix: idx.repoPrefix, WorkspaceID: idx.workspaceID, ProjectID: idx.projectIDForRelPath("services/order/main.go"), ScopeID: testScopeID(t, idx, "services/order/main.go"), RepositoryRoot: root, ProjectRoot: idx.projectRootForID(idx.projectIDForRelPath("services/order/main.go")), BuildIdentityProvider: idx.config.BuildIdentityProvider, FriendProjects: idx.config.FriendProjects}, result)
 	require.NoError(t, err)
 	require.Equal(t, 3, repairs.Paths)
 	require.Greater(t, repairs.Total(), 0)
 	require.Equal(t, "services/order/main.go", result.Nodes[0].FilePath)
 	require.Equal(t, "services/order/main.go", result.Edges[0].SourceFile)
 	require.Equal(t, "services/order/main.go", result.ConstValues[0].FilePath)
+}
+
+func testScopeID(t *testing.T, idx *Indexer, relPath string) string {
+	t.Helper()
+	projectID := idx.projectIDForRelPath(relPath)
+	scopeID, err := idx.scopeIDForProject(projectID)
+	require.NoError(t, err)
+	return scopeID
 }

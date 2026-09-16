@@ -7,6 +7,8 @@ import (
 	"github.com/winezer0/codeindex/enrich"
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -31,7 +33,7 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 		return fmt.Errorf("acquire enrichment lock: %w", err)
 	}
 	defer release()
-	graph := idx.scopedGraph()
+	graph := graphboundary.NewScopedWriter(idx.graph, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID)
 	manifestSpecs := make([]moduleenrich.ManifestSpecGroup, 0)
 	if idx.prectx.ModuleIndex != nil {
 		for _, module := range idx.prectx.ModuleIndex.ModulesForProject(".") {
@@ -55,7 +57,15 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	}); err != nil {
 		return fmt.Errorf("graph enrichment: %w", err)
 	}
-	if err := idx.persistImportBindingTargetUnits(ctx); err != nil {
+	scopes, err := incrementalScopes(ctx, idx)
+	if err != nil {
+		return fmt.Errorf("collect import binding scopes: %w", err)
+	}
+	if err := importgraph.PersistImportBindingTargetUnits(ctx, importgraph.TargetUnitOptions{
+		Graph: idx.graph, Scopes: scopes, TSAliasCache: idx.prectx.TSAliasCache,
+		RepoPrefix: idx.prectx.Repo.RepoPrefix, RootPath: idx.prectx.Repo.RootPath,
+		BuildParserContext: idx.buildParserContext,
+	}); err != nil {
 		return fmt.Errorf("persist import binding target units: %w", err)
 	}
 	if err := idx.projectModuleBindingDependencies(ctx, graph, manifestSpecs); err != nil {

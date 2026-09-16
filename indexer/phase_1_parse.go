@@ -11,6 +11,11 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/indexer/internal/dataflow"
+	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/indexer/internal/identity"
+	"github.com/winezer0/codeindex/indexer/internal/importgraph"
+	"github.com/winezer0/codeindex/indexer/internal/preparse"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -122,11 +127,13 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		})
 		return
 	}
-	if idx.transforms != nil {
-		src = idx.transforms.run(ctx, relPath, src)
+	transforms := idx.transforms
+	if transforms == nil {
+		transforms = preparse.NewPipeline(idx.logger, idx.registry)
 	}
+	src = transforms.Run(ctx, relPath, src)
 	languageStarted := time.Now()
-	lang, _ := idx.effectiveLanguage(relPath, src)
+	lang, _ := transforms.EffectiveLanguage(relPath, src)
 	timing.language = time.Since(languageStarted)
 	if lang == "" {
 		quality := basetypes.NewFileQualitySummary(relPath, lang)
@@ -151,7 +158,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		idx.recordParseFailure(res, relPath, lang, nil, err)
 		return
 	}
-	if isContractOnlyLanguage(lang) {
+	if preparse.IsContractOnlyLanguage(lang) {
 		quality := basetypes.NewFileQualitySummary(relPath, lang)
 		quality.Finalize()
 		result = &basetypes.ExtractionResult{Quality: quality}
@@ -215,7 +222,18 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	edgededup.Normalize(result)
-	repairs, identityIssues, err := idx.applyIdentityScopeWithResolutionsContext(ctx, absRoot, relPath, result)
+	projectID := idx.projectIDForRelPath(relPath)
+	scopeID, err := idx.scopeIDForProject(projectID)
+	if err != nil {
+		idx.recordParseFailure(res, relPath, lang, result, err)
+		return
+	}
+	repairs, identityIssues, err := identity.ApplyIdentityScope(ctx, identity.ApplyOptions{
+		RepoPrefix: idx.prectx.Repo.RepoPrefix, WorkspaceID: idx.prectx.Repo.WorkspaceID,
+		ProjectID: projectID, ScopeID: scopeID, RepositoryRoot: absRoot,
+		ProjectRoot: idx.projectRootForID(projectID), BuildIdentityProvider: idx.config.BuildIdentityProvider,
+		FriendProjects: idx.config.FriendProjects,
+	}, result)
 	if err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
@@ -223,7 +241,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	addBuildIdentityResolutionDiagnostics(&result.Quality, result.Nodes, identityIssues, relPath)
 	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
-			res.ScopeRepairStats.Add(repairs)
+			res.ScopeRepairStats.Add(ScopeRepairStats{Nodes: repairs.Nodes, Edges: repairs.Edges, Targets: repairs.Targets, Paths: repairs.Paths})
 		})
 	}
 	// Scope rewriting can reintroduce parser-only target extensions on edges
@@ -234,12 +252,12 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	result.MaterializePersistedEndpoints()
 	basetypes.CanonicalizeKnownNodeEndpoints(result)
 	edgededup.DetachPendingDataflowFacts(result)
-	annotatePendingDataflowProducers(result)
+	dataflow.AnnotatePendingDataflowProducers(result)
 	if err := idx.addPendingDataflowFacts(ctx, result.PendingDataflowFacts); err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
 	}
-	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
+	if err := graphboundary.ValidateBeforeAddBatch(result, pc); err != nil {
 		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticExtractionFailed, err)
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)
@@ -260,7 +278,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
-	if err := idx.persistParserImportBindings(ctx, relPath, lang, pc, result); err != nil {
+	if err := importgraph.PersistParserImportBindings(ctx, idx.graph, relPath, lang, pc, result); err != nil {
 		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticBindingWriteFailed, err)
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)

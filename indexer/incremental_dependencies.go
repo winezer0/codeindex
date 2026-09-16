@@ -3,15 +3,11 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"path"
-	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/graphquery/traverse"
+	"github.com/winezer0/codeindex/indexer/internal/incremental"
 	"github.com/winezer0/codeindex/scope"
-	"github.com/winezer0/parser/basetypes"
 )
 
 // ExpandIncrementalDependentsContext returns source files that have exact
@@ -27,18 +23,18 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 	if absRoot == "" {
 		absRoot = idx.rootPath
 	}
-	paths, err := normalizeInvalidationPaths(absRoot, files)
+	paths, err := incremental.NormalizeInvalidationPaths(absRoot, files)
 	if err != nil {
 		return nil, err
 	}
-	packageDependents, err := incrementalPackageDependents(ctx, idx.graph, paths, graph_store.NodeQuery{
+	packageDependents, err := incremental.PackageDependents(ctx, idx.graph, paths, graph_store.NodeQuery{
 		WorkspaceIDs: []string{idx.prectx.Repo.WorkspaceID},
 		RepoPrefixes: []string{idx.prectx.Repo.RepoPrefix},
 	})
 	if err != nil {
 		return nil, err
 	}
-	candidateDependents, err := incrementalCandidateDependents(ctx, idx.graph, paths)
+	candidateDependents, err := incremental.CandidateDependents(ctx, idx.graph, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +54,7 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		}
 		bindings = append(bindings, rows...)
 	}
-	unitFiles, err := incrementalUnitFiles(ctx, idx.graph)
+	unitFiles, err := incremental.UnitFiles(ctx, idx.graph)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +87,7 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 			if _, exists := all[binding.FilePath]; exists || binding.FilePath == "" {
 				continue
 			}
-			if !idx.bindingTargetsFile(absRoot, binding, target, unitFiles) {
+			if !incremental.BindingTargetsFile(absRoot, binding, target, unitFiles, idx.prectx.ModuleIndex) {
 				continue
 			}
 			dependent, err := scope.NormalizeRepositoryPath(binding.FilePath)
@@ -113,136 +109,7 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 	return result, nil
 }
 
-// incrementalCandidateDependents maps a changed target file to source files
-// whose unresolved edges retain that target as structured candidate evidence.
-// Candidate evidence is a real dependency: deleting or changing the target
-// must invalidate the source edge so the resolver can rebuild the evidence.
-func incrementalCandidateDependents(ctx context.Context, reader graph_store.ContextReader, paths []string) (map[string][]string, error) {
-	if ctx == nil {
-		return nil, graph_store.ErrNilContext
-	}
-	targetIDs := make(map[string]string)
-	for _, path := range paths {
-		nodes, err := graph_store.ReadFileNodesStrict(ctx, reader, path)
-		if err != nil {
-			return nil, err
-		}
-		for _, node := range nodes {
-			if node == nil || node.ID == "" || node.FilePath == "" {
-				continue
-			}
-			file, err := scope.NormalizeRepositoryPath(node.FilePath)
-			if err != nil {
-				return nil, err
-			}
-			if _, ok := targetIDs[node.ID]; !ok {
-				targetIDs[node.ID] = file
-			}
-		}
-	}
-	result := make(map[string][]string)
-	if len(targetIDs) == 0 {
-		return result, nil
-	}
-	edges, err := graph_store.ReadEdgesWithUnresolvedTargetStrict(ctx, reader)
-	if err != nil {
-		return nil, err
-	}
-	seen := make(map[string]map[string]struct{})
-	for edge := range edges {
-		if edge == nil || edge.SourceFile == "" {
-			continue
-		}
-		source, err := scope.NormalizeRepositoryPath(edge.SourceFile)
-		if err != nil {
-			return nil, err
-		}
-		for _, candidateID := range traverse.CandidateNodeIDsFromEdge(edge) {
-			targetFile, ok := targetIDs[candidateID]
-			if !ok || source == targetFile {
-				continue
-			}
-			if seen[targetFile] == nil {
-				seen[targetFile] = make(map[string]struct{})
-			}
-			if _, exists := seen[targetFile][source]; exists {
-				continue
-			}
-			seen[targetFile][source] = struct{}{}
-			result[targetFile] = append(result[targetFile], source)
-		}
-	}
-	for target := range result {
-		sort.Strings(result[target])
-	}
-	return result, nil
-}
-
-type incrementalPackageKey struct {
-	scopeID, projectID, language, packageName string
-}
-
-func incrementalPackageDependents(ctx context.Context, reader graph_store.ContextReader, paths []string, query graph_store.NodeQuery) (map[string][]string, error) {
-	nodes, err := incrementalPackageNodes(ctx, reader, query)
-	if err != nil {
-		return nil, err
-	}
-	filesByPackage := make(map[incrementalPackageKey]map[string]struct{})
-	packagesByFile := make(map[string]map[incrementalPackageKey]struct{})
-	for _, node := range nodes {
-		if node == nil || node.FilePath == "" || node.PkgName == "" || node.ScopeID == "" {
-			continue
-		}
-		file, err := scope.NormalizeRepositoryPath(node.FilePath)
-		if err != nil {
-			return nil, err
-		}
-		key := incrementalPackageKey{scopeID: node.ScopeID, projectID: node.ProjectID, language: node.Language, packageName: node.PkgName}
-		if filesByPackage[key] == nil {
-			filesByPackage[key] = make(map[string]struct{})
-		}
-		filesByPackage[key][file] = struct{}{}
-		if packagesByFile[file] == nil {
-			packagesByFile[file] = make(map[incrementalPackageKey]struct{})
-		}
-		packagesByFile[file][key] = struct{}{}
-	}
-	result := make(map[string][]string)
-	for _, path := range paths {
-		seen := make(map[string]struct{})
-		for key := range packagesByFile[path] {
-			for file := range filesByPackage[key] {
-				if file != path {
-					seen[file] = struct{}{}
-				}
-			}
-		}
-		for file := range seen {
-			result[path] = append(result[path], file)
-		}
-		sort.Strings(result[path])
-	}
-	return result, nil
-}
-func incrementalPackageNodes(ctx context.Context, reader graph_store.ContextReader, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
-	if queryReader, ok := reader.(graph_store.ContextNodeQueryReader); ok {
-		return queryReader.QueryNodesContext(ctx, query)
-	}
-	return graph_store.ReadAllNodesStrict(ctx, reader)
-}
 func incrementalScopes(ctx context.Context, idx *Indexer) ([]scope.CodeScope, error) {
-	if registry, ok := idx.graph.(graph_store.ScopeRegistry); ok {
-		values, err := registry.ListScopesContext(ctx, scope.ScopeFilter{
-			WorkspaceID: idx.prectx.Repo.WorkspaceID,
-			RepoPrefix:  idx.prectx.Repo.RepoPrefix,
-		})
-		if err != nil {
-			return nil, err
-		}
-		if len(values) > 0 {
-			return values, nil
-		}
-	}
 	projectIDs := []string{"."}
 	if idx != nil && idx.prectx != nil && idx.prectx.ProjectIndex != nil {
 		projectIDs = projectIDs[:0]
@@ -263,68 +130,8 @@ func incrementalScopes(ctx context.Context, idx *Indexer) ([]scope.CodeScope, er
 		seen[value.ScopeID] = struct{}{}
 		values = append(values, value)
 	}
-	return values, nil
-}
-func incrementalUnitFiles(ctx context.Context, reader graph_store.ContextReader) (map[string]map[string]struct{}, error) {
-	nodes, err := graph_store.ReadNodesByKindStrict(ctx, reader, basetypes.KindFile)
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]map[string]struct{})
-	for node := range nodes {
-		if node == nil || node.UnitID == "" || node.FilePath == "" {
-			continue
-		}
-		paths := result[node.UnitID]
-		if paths == nil {
-			paths = make(map[string]struct{})
-			result[node.UnitID] = paths
-		}
-		paths[node.FilePath] = struct{}{}
-	}
-	return result, nil
-}
-
-func (idx *Indexer) bindingTargetsFile(absRoot string, binding graph_store.ImportBinding, target string, unitFiles map[string]map[string]struct{}) bool {
-	unitIDs := append([]string(nil), binding.CandidateUnitIDs...)
-	if binding.TargetUnitID != "" {
-		unitIDs = append(unitIDs, binding.TargetUnitID)
-	}
-	if len(unitIDs) > 0 {
-		for _, unitID := range unitIDs {
-			if _, ok := unitFiles[unitID][target]; ok {
-				return true
-			}
-		}
-		return false
-	}
-	importPath := strings.TrimSpace(binding.ImportPath)
-	if importPath == "" {
-		return false
-	}
-	if strings.HasPrefix(importPath, ".") {
-		base := path.Clean(path.Join(path.Dir(binding.FilePath), filepath.ToSlash(importPath)))
-		targetStem := strings.TrimSuffix(target, filepath.Ext(target))
-		if base == target || base == targetStem {
-			return true
-		}
-		return base == path.Dir(target) && strings.HasPrefix(path.Base(target), "index.")
-	}
-	if idx.prectx.ModuleIndex == nil {
-		return false
-	}
-	module, ok := idx.prectx.ModuleIndex.LookupRelPath(target, binding.Language)
-	if !ok || module.Name == "" {
-		return false
-	}
-	targetAbs := filepath.Join(absRoot, filepath.FromSlash(target))
-	relDir, err := filepath.Rel(module.Root, filepath.Dir(targetAbs))
-	if err != nil || relDir == ".." || strings.HasPrefix(filepath.ToSlash(relDir), "../") {
-		return false
-	}
-	modulePath := module.Name
-	if relDir != "." && relDir != "" {
-		modulePath += "/" + filepath.ToSlash(relDir)
-	}
-	return importPath == modulePath
+	return incremental.ListScopes(ctx, idx.graph, scope.ScopeFilter{
+		WorkspaceID: idx.prectx.Repo.WorkspaceID,
+		RepoPrefix:  idx.prectx.Repo.RepoPrefix,
+	}, values)
 }
