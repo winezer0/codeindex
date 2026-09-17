@@ -7,7 +7,31 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
+
+func TestNodeTextFilterSearchesUserVisibleFields(t *testing.T) {
+	where, args := buildNodeFilter(graph_store.NodeQuery{Text: "exec.go"})
+	require.Contains(t, where, "LOWER(name)")
+	require.Contains(t, where, "LOWER(qual_name)")
+	require.Contains(t, where, "LOWER(file_path)")
+	require.Equal(t, []any{"%exec.go%", "%exec.go%", "%exec.go%", "%exec.go%"}, args)
+}
+
+func TestNodeTextSearchRanksExactNameBeforePathMatch(t *testing.T) {
+	store, err := Open(t.TempDir() + "/query-ranking.sqlite")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{
+		{ID: "path", Kind: basetypes.KindFunction, Name: "Run", QualName: "pkg.Run", FilePath: "cmd/exec.go"},
+		{ID: "qualified", Kind: basetypes.KindFunction, Name: "Other", QualName: "exec", FilePath: "other.go"},
+		{ID: "name", Kind: basetypes.KindFunction, Name: "exec", QualName: "pkg.exec", FilePath: "main.go"},
+	}, nil))
+
+	nodes, err := store.QueryNodesContext(t.Context(), graph_store.NodeQuery{Text: "exec", Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, []string{"name", "qualified", "path"}, []string{nodes[0].ID, nodes[1].ID, nodes[2].ID})
+}
 
 // TestFilePathQueryUsesIndex verifies structured file filtering remains indexable.
 func TestFilePathQueryUsesIndex(t *testing.T) {

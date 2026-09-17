@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -122,7 +123,7 @@ func candidateExpansionEnabled(policy Policy) bool {
 	if !policy.IncludePotentialCandidates && !policy.IncludeDynamicCandidates {
 		return false
 	}
-	return len(policy.Confidence.States) == 0 || ContainsResolutionState(policy.Confidence.States, StatePotential)
+	return len(policy.Confidence.States) == 0 || ContainsResolutionState(policy.Confidence.States, querypolicy.StatePotential)
 }
 
 func candidateEdgeExpansionEnabled(policy Policy, edge *basetypes.Edge) bool {

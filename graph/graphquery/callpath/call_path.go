@@ -1,62 +1,11 @@
 package callpath
 
 import (
-	"context"
-
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/parser/basetypes"
 )
-
-// Tracer enriches canonical QueryContext results with call-path evidence DTOs.
-type Tracer struct{ query graphquery.TraversalQuery }
-
-// NewTracer creates a result enhancer over the canonical traversal query.
-func NewTracer(query graphquery.TraversalQuery) *Tracer { return &Tracer{query: query} }
-
-// Trace executes one canonical query and enriches its result.
-func (t *Tracer) Trace(ctx context.Context, sourceID, targetID string, policy querypolicy.Policy) (CallPathResult, error) {
-	if t == nil || t.query == nil {
-		return CallPathResult{}, nil
-	}
-	policy = callPolicy(policy)
-	result, err := t.query.QueryContext(ctx, graphquery.QueryRequest{
-		Starts: []string{sourceID}, Targets: []string{targetID}, Direction: querypolicy.DirectionBidirectional, Policy: policy,
-	})
-	if err != nil {
-		return CallPathResult{}, err
-	}
-	return Enhance(result, targetID, policy), nil
-}
-
-// TraceToTargets executes one canonical query for the complete target set.
-func (t *Tracer) TraceToTargets(ctx context.Context, sourceID string, targetIDs []string, policy querypolicy.Policy) (MultiTargetCallPathResult, error) {
-	output := MultiTargetCallPathResult{Paths: make(map[string][]CallPath)}
-	if t == nil || t.query == nil || sourceID == "" {
-		return output, nil
-	}
-	policy = callPolicy(policy)
-	if len(targetIDs) > 1 {
-		policy.Budget.MaxPaths *= len(targetIDs)
-	}
-	result, err := t.query.QueryContext(ctx, graphquery.QueryRequest{
-		Starts: []string{sourceID}, Targets: append([]string(nil), targetIDs...), Direction: querypolicy.DirectionForward, Policy: policy,
-	})
-	if err != nil {
-		return output, err
-	}
-	enriched := Enhance(result, "", policy)
-	for _, path := range enriched.Paths {
-		if len(path.Nodes) > 0 {
-			target := path.Nodes[len(path.Nodes)-1]
-			output.Paths[target] = append(output.Paths[target], path)
-		}
-	}
-	output.PotentialPaths, output.Gaps = enriched.PotentialPaths, enriched.Gaps
-	output.Stats, output.Truncated = enriched.Stats, enriched.Truncated
-	return output, nil
-}
 
 // Enhance converts one canonical query result without reading the graph again.
 func Enhance(result graphquery.QueryResult, targetID string, policy querypolicy.Policy) CallPathResult {
@@ -91,14 +40,6 @@ func pathEndsAtUnresolved(path graphquery.Path) bool {
 	}
 	edge := path.Edges[len(path.Edges)-1]
 	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
-}
-
-func callPolicy(policy querypolicy.Policy) querypolicy.Policy {
-	if policy.Profile == "" {
-		policy.Profile = basetypes.FlowCall
-	}
-	policy.ReturnMode = querypolicy.ReturnTopPaths
-	return querypolicy.Normalize(policy)
 }
 
 func callPathOf(path graphquery.Path) CallPath {

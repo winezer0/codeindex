@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -31,7 +32,7 @@ func TestSeedQueryBetweenUsesExactCallSites(t *testing.T) {
 	}, []SeedQuery{
 		{Text: "db.QueryContext", ContextNodeID: handler.ID, FilePath: "handler.go", Line: 31, ExactFilePath: "handler.go", ExactLine: 31, ExactSymbol: "database/sql.DB.QueryContext"},
 	}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true, ReturnMode: ReturnTopPaths,
+		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true, ReturnMode: querypolicy.ReturnTopPaths,
 	})
 	require.NoError(t, err)
 	require.Len(t, result.Sources, 1)

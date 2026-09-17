@@ -2456,6 +2456,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
   Go method-set 共用稳定去重、排序及候选元数据写入规则。
 - 普通名称、导入别名、显式/隐式 receiver 与类型关系的确定目标也通过 `ResolvedDecision` 写入结构化状态和证据，并统一清除旧候选投影。
 - ImportBinding 持久化索引是首选查询来源，Import/ReExport 图边是唯一兼容回退；删除 resolver 内重复的图查询实现。
+- Unified flow-query compilation now lives in `tools/flowquery.CompilePolicy`; caller/callee GraphQuery operations use the canonical QueryContext traversal and SearchSymbols resolver, preserving stable evidence IDs, endpoint-only filters, bounded depth, and multi-root fairness.
 - `ResolveAll` 暴露结果状态、候选规模、候选元数据字节数及 receiver/import/workspace 证据计数，pipeline
   返回最后一次解析轮次的指标，供真实项目漏报、误报和内存成本评估使用。
 - 名称、导入调用、receiver、workspace 与 re-export 候选提供器直接消费运行时 Request；Request 同时携带 caller package、持久化
@@ -3066,3 +3067,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - File routing now precedes file and total-byte admission. Frozen inventories are re-statted, total-byte reservations are conservative, long lines are matched without `bufio.Scanner`, and truncation diagnostics identify only the affected Pattern IDs.
 - Pattern-check work has its own deterministic budget and diagnostic counter; files are admitted only when all applicable Pattern checks fit the remaining allowance.
 - The package is intentionally independent of MCP, tool contracts, ScanEngine rules, findings, and AuditFlow types.
+
+## 2026-09-17 canonical flow query
+
+- `tools/flowquery` is the single profile-driven source-to-target execution service used by query services, MCP tools, and the mgsast adapter.
+- Graph identity scope is enforced during traversal; package, language, and node-kind filters remain endpoint filters.
+- Route-handler and method-dispatch projections have independent modes. Expected analysis revisions fail with a typed revision-mismatch error.
+- Multi-endpoint results include pair states and preserve zero-hop identity paths within the global path budget.
+- TraversalBoundary is enforced while expanding edges, including external modules, standard library, cross-language, synthetic, contract, and projection boundaries.
+- SQLite node text search now covers ID, name, qualified name, and file path; node-kind filtering can therefore expand a file-name hit directly into callable declarations.
+- Path-budget truncation marks unfinished endpoint pairs as `not_evaluated` instead of reporting a false `no_path` result.

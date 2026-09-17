@@ -225,17 +225,17 @@ func validateConfidenceFilter(filter ConfidenceFilter) []Diagnostic {
 // ResolutionStateOf derives target shape without storing state on an edge.
 func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	if edge == nil {
-		return StateUnresolved
+		return querypolicy.StateUnresolved
 	}
 	if edge.Meta != nil {
 		if candidate, ok := edge.Meta[basetypes.MetaQueryCandidateBranch].(bool); ok && candidate {
-			return StatePotential
+			return querypolicy.StatePotential
 		}
 	}
 	if basetypes.IsUnresolvedTarget(edge.To) {
-		return StateUnresolved
+		return querypolicy.StateUnresolved
 	}
-	return StateResolved
+	return querypolicy.StateResolved
 }
 
 // ConfidenceAllows applies the unified origin, score, and state policy.

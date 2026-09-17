@@ -79,16 +79,15 @@ func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
-	chains, err := mustRootChainService(t, store).QueryChains(
-		context.Background(),
-		graphquery.QueryRequest{
-			Starts:    []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
-			Targets:   []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")},
-			Direction: querypolicy.DirectionBidirectional,
-			Policy:    querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
-		},
-		graphquery.HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false},
-	)
+	engine := mustComposedEngine(t, store)
+	result := mustRootQueryContext(t, engine, context.Background(), graphquery.QueryRequest{
+		Starts:    []string{crossFileNodeID("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go")},
+		Targets:   []string{crossFileNodeID("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go")},
+		Direction: querypolicy.DirectionBidirectional,
+		Policy:    querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 4}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+	})
+	hydrator := chain.NewPathHydrator(store, nil, graphquery.HydrateOptions{IncludeDefinitions: false, IncludeCallSites: false})
+	chains, err := hydrator.HydrateResult(context.Background(), graphquery.RawVulnerabilityResult{QueryResult: result})
 	require.NoError(t, err)
 	require.Len(t, chains, 1)
 	require.Equal(t, "internal/handlers/handler.go", chains[0].Source.Node.FilePath)
@@ -133,14 +132,6 @@ func mustRootQueryContext(t testing.TB, engine *graphquery.QueryEngine, ctx cont
 	result, err := engine.Traverse.QueryContext(ctx, request)
 	require.NoError(t, err)
 	return result
-}
-
-func mustRootChainService(t testing.TB, reader graph_store.ContextQueryReader) *chain.Service {
-	t.Helper()
-	engine := mustComposedEngine(t, reader)
-	service, err := chain.NewService(context.Background(), reader, engine.Traverse, nil)
-	require.NoError(t, err)
-	return service
 }
 
 // newSQLiteTestStore creates a real SQLite-backed graph reader for integration tests.

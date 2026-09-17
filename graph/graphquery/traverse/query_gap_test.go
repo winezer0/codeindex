@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,13 +15,13 @@ func TestQueryBetweenReportsNoPathGap(t *testing.T) {
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source"})
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink"})
 	result, err := mustEngine(t, graph).QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 2}},
 	})
 	if err != nil {
 		t.Fatalf("QueryContext() error = %v", err)
 	}
-	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "no_path" {
+	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != graphquery.GapNoPath {
 		t.Fatalf("result = %+v, want one no_path gap", result)
 	}
 }
@@ -31,7 +33,7 @@ func TestQueryBetweenReportsBoundedGap(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 	result, err := mustEngine(t, graph).QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 1, MaxPaths: 2}},
 	})
 	if err != nil {

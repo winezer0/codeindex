@@ -25,21 +25,3 @@ type ReturnMode = querypolicy.ReturnMode
 type ProjectionMode = querypolicy.ProjectionMode
 type ResolutionState = querypolicy.ResolutionState
 type ConfidenceFilter = querypolicy.ConfidenceFilter
-
-const (
-	DirectionForward        = querypolicy.DirectionForward
-	DirectionReverse        = querypolicy.DirectionReverse
-	DirectionBidirectional  = querypolicy.DirectionBidirectional
-	ReturnBestPairs         = querypolicy.ReturnBestPairs
-	ReturnShortestPair      = querypolicy.ReturnShortestPair
-	ReturnTopPaths          = querypolicy.ReturnTopPaths
-	ProjectionAuto          = querypolicy.ProjectionAuto
-	ProjectionPersistedOnly = querypolicy.ProjectionPersistedOnly
-	ProjectionEnabled       = querypolicy.ProjectionEnabled
-	StateResolved           = querypolicy.StateResolved
-	StatePotential          = querypolicy.StatePotential
-	StateUnresolved         = querypolicy.StateUnresolved
-	DefaultMaxPaths         = querypolicy.DefaultMaxPaths
-	DefaultMaxEdges         = querypolicy.DefaultMaxEdges
-	TruncationMaxEdges      = graphquery.TruncationMaxEdges
-)

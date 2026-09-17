@@ -2,6 +2,10 @@ package flowquery
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"strconv"
+	"strings"
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -12,8 +16,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const truncationScanBudget = "scan_budget"
-
 func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest, policy querypolicy.Policy, revision analysiscontract.Revision, existing map[string]bool, traced flowresult.Result, filter toolscontract.ScopeFilter) (toolscontract.FlowPathResult, error) {
 	result := toolscontract.FlowPathResult{
 		Profile: req.Profile, Budget: projectBudget(policy.Budget), AnalysisRevision: revision,
@@ -23,7 +25,7 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 	if len(traced.Stats.TruncationReasons) > 0 {
 		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
 		if result.TruncationReason == graphquery.TruncationMaxEdges {
-			result.TruncationReason = truncationScanBudget
+			result.TruncationReason = toolscontract.TruncationReasonScanBudget
 		}
 	}
 	for _, path := range traced.Paths {
@@ -39,6 +41,7 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
 		}
+		converted.ID = stableEvidenceID("path", strings.Join(converted.NodeIDs, "\x00"), edgeInfoIdentity(converted.Edges))
 		result.Paths = append(result.Paths, converted)
 	}
 	for _, path := range traced.PotentialPaths {
@@ -57,6 +60,7 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 			boundary := edgeInfo(path.BoundaryEdge)
 			converted.BoundaryEdge = &boundary
 		}
+		converted.ID = stableEvidenceID("boundary", strings.Join(converted.PrefixNodes, "\x00"), edgeRefIdentity(converted.BoundaryRef))
 		result.PotentialPaths = append(result.PotentialPaths, converted)
 	}
 	for _, gap := range traced.Gaps {
@@ -67,7 +71,9 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 		if !matched {
 			continue
 		}
-		result.Gaps = append(result.Gaps, gapInfo(gap))
+		converted := gapInfo(gap)
+		converted.ID = stableEvidenceID("gap", converted.Code, converted.From, converted.To, converted.BreakpointNodeID, converted.TargetNodeID, string(converted.Kind))
+		result.Gaps = append(result.Gaps, converted)
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
 	return result, nil
@@ -112,7 +118,7 @@ func pairResults(sources, targets []string, existing map[string]bool, result too
 	pairs := make([]toolscontract.FlowPairResult, 0, len(sources)*len(targets))
 	for _, source := range sources {
 		for _, target := range targets {
-			state := toolscontract.FlowPairNotFoundWithinBudget
+			state := toolscontract.FlowPairNoPath
 			switch {
 			case !existing[source]:
 				state = toolscontract.FlowPairSourceMissing
@@ -120,13 +126,53 @@ func pairResults(sources, targets []string, existing map[string]bool, result too
 				state = toolscontract.FlowPairTargetMissing
 			case hasConfirmedPair(result.Paths, source, target):
 				state = toolscontract.FlowPairFound
+			case result.Truncated && result.TruncationReason == graphquery.TruncationPathBudget:
+				state = toolscontract.FlowPairNotEvaluated
 			case hasIncompleteEvidence(result):
 				state = toolscontract.FlowPairIncomplete
 			}
-			pairs = append(pairs, toolscontract.FlowPairResult{SourceID: source, TargetID: target, State: state})
+			pair := toolscontract.FlowPairResult{SourceID: source, TargetID: target, State: state}
+			for _, path := range result.Paths {
+				if len(path.NodeIDs) > 0 && path.NodeIDs[0] == source && path.NodeIDs[len(path.NodeIDs)-1] == target {
+					pair.PathIDs = append(pair.PathIDs, path.ID)
+				}
+			}
+			for _, gap := range result.Gaps {
+				if (gap.Truncated && gap.Code != graphquery.TruncationPathBudget) || ((gap.From == "" || gap.From == source) && (gap.To == "" || gap.To == target)) {
+					pair.GapIDs = append(pair.GapIDs, gap.ID)
+				}
+			}
+			for _, boundary := range result.PotentialPaths {
+				if len(boundary.PrefixNodes) == 0 || boundary.PrefixNodes[0] == source {
+					pair.BoundaryIDs = append(pair.BoundaryIDs, boundary.ID)
+				}
+			}
+			pairs = append(pairs, pair)
 		}
 	}
 	return pairs
+}
+
+func stableEvidenceID(parts ...string) string {
+	hash := sha256.New()
+	for _, part := range parts {
+		_, _ = hash.Write([]byte(strconv.Itoa(len(part))))
+		_, _ = hash.Write([]byte{':'})
+		_, _ = hash.Write([]byte(part))
+	}
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
+func edgeInfoIdentity(edges []toolscontract.EdgeInfo) string {
+	parts := make([]string, 0, len(edges))
+	for _, edge := range edges {
+		parts = append(parts, edge.From+"\x00"+edge.To+"\x00"+string(edge.Kind)+"\x00"+edge.SourceFile+"\x00"+strconv.Itoa(edge.Line)+"\x00"+string(edge.Origin))
+	}
+	return strings.Join(parts, "\x01")
+}
+
+func edgeRefIdentity(edge toolscontract.EdgeRef) string {
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.FilePath + "\x00" + strconv.Itoa(edge.Line)
 }
 
 func hasIncompleteEvidence(result toolscontract.FlowPathResult) bool {
@@ -134,7 +180,7 @@ func hasIncompleteEvidence(result toolscontract.FlowPathResult) bool {
 		return true
 	}
 	for _, gap := range result.Gaps {
-		if gap.Code != "no_path" {
+		if gap.Code != graphquery.GapNoPath {
 			return true
 		}
 	}

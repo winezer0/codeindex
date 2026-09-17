@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,13 +14,13 @@ func TestQueryBudgetPreservesHighestPriorityTruncation(t *testing.T) {
 	if !tracker.allowNode() || tracker.allowEdges(2) != 0 || !tracker.stats.truncated {
 		t.Fatalf("tracker = %#v", tracker)
 	}
-	tracker.stats.truncate(truncationMaxDepth)
-	if tracker.stats.truncationReason != truncationScanBudget || tracker.allowNode() {
+	tracker.stats.truncate(toolscontract.TruncationReasonMaxDepth)
+	if tracker.stats.truncationReason != toolscontract.TruncationReasonScanBudget || tracker.allowNode() {
 		t.Fatalf("priority/remaining = %#v", tracker)
 	}
 	tracker = newQueryBudgetTracker(4)
-	tracker.consumeResult(1, 1, true, truncationLimit)
-	if tracker.stats.scannedNodes != 1 || tracker.stats.scannedEdges != 1 || tracker.stats.truncationReason != truncationLimit {
+	tracker.consumeResult(1, 1, true, toolscontract.TruncationReasonLimit)
+	if tracker.stats.scannedNodes != 1 || tracker.stats.scannedEdges != 1 || tracker.stats.truncationReason != toolscontract.TruncationReasonLimit {
 		t.Fatalf("consumed tracker = %#v", tracker)
 	}
 }

@@ -33,9 +33,9 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 		wantNodes  int
 		wantEdges  int
 	}{
-		{name: "scan budget", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 1}, wantReason: truncationScanBudget, wantNodes: 2, wantEdges: 1},
-		{name: "result limit", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 1}, wantReason: truncationLimit, wantNodes: 2, wantEdges: 2},
-		{name: "maximum depth", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: truncationMaxDepth, wantNodes: 2, wantEdges: 1},
+		{name: "scan budget", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 1}, wantReason: toolscontract.TruncationReasonScanBudget, wantNodes: 2, wantEdges: 1},
+		{name: "result limit", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 1}, wantReason: toolscontract.TruncationReasonLimit, wantNodes: 2, wantEdges: 2},
+		{name: "maximum depth", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: toolscontract.TruncationReasonMaxDepth, wantNodes: 2, wantEdges: 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestCallPathsReportScanBudget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TraceCallPath: %v", err)
 	}
-	if len(result.Paths) != 0 || !result.Truncated || result.TruncationReason != truncationScanBudget ||
+	if len(result.Paths) != 0 || !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonScanBudget ||
 		result.ScannedNodes != 2 || result.ScannedEdges != 1 {
 		t.Fatalf("result = %+v, want canonical one-edge scan-budget truncation", result)
 	}
@@ -92,7 +92,7 @@ func TestFileSummaryRejectsMissingEdgeOrigin(t *testing.T) {
 }
 func assertSummaryBudgetState(t *testing.T, result toolscontract.FileSummaryResult) {
 	t.Helper()
-	if !result.Truncated || result.TruncationReason != truncationScanBudget ||
+	if !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonScanBudget ||
 		result.ScannedNodes != 7 || result.ScannedEdges != 3 {
 		t.Fatalf("summary = %+v, want stable scan-budget state", result)
 	}

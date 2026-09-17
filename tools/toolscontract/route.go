@@ -1,5 +1,8 @@
 package toolscontract
 
+// GapRouteNotFound reports that no requested route endpoint exists.
+const GapRouteNotFound = "route_not_found"
+
 // RouteQueryRequest selects routes within one frozen source scope.
 type RouteQueryRequest struct {
 	ScopeFilter

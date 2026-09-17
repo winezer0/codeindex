@@ -20,7 +20,7 @@ func matchingSourceNodes(nodes []*basetypes.Node, patterns []string, filter tool
 		}
 		out = append(out, node)
 		if len(out) >= limit {
-			tracker.stats.truncate(truncationLimit)
+			tracker.stats.truncate(toolscontract.TruncationReasonLimit)
 			break
 		}
 	}

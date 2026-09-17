@@ -22,12 +22,5 @@ type Policy = querypolicy.Policy
 type ConfidenceFilter = querypolicy.ConfidenceFilter
 type ResolutionState = querypolicy.ResolutionState
 
-const (
-	StateResolved    = querypolicy.StateResolved
-	StateUnresolved  = querypolicy.StateUnresolved
-	DirectionForward = querypolicy.DirectionForward
-	ReturnTopPaths   = querypolicy.ReturnTopPaths
-)
-
 var resolutionStateOf = traverse.ResolutionStateOf
 var relationContext = traverse.RelationContextOf

@@ -15,16 +15,17 @@ import (
 )
 
 func BenchmarkFlowCallBackends(b *testing.B) {
+	const nodeCount = 64
 	for _, backend := range []string{"memory", "sqlite"} {
 		b.Run(backend, func(b *testing.B) {
-			store := benchmarkCallPathStore(b, backend, 1024)
+			store := benchmarkCallPathStore(b, backend, nodeCount)
 			service, err := NewService(store)
 			if err != nil {
 				b.Fatalf("NewService: %v", err)
 			}
 			req := toolscontract.FlowPathRequest{
-				SourceIDs: []string{benchmarkScopedNodeID("node-0")}, TargetIDs: []string{benchmarkScopedNodeID("node-1023")}, Profile: basetypes.FlowCall,
-				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
+				SourceIDs: []string{benchmarkScopedNodeID("node-0")}, TargetIDs: []string{benchmarkScopedNodeID("node-63")}, Profile: basetypes.FlowCall,
+				MaxDepth: nodeCount - 1, Limit: 1, ScanBudget: 10000,
 			}
 			var result toolscontract.FlowPathResult
 			b.ReportAllocs()

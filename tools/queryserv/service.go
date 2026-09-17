@@ -8,7 +8,6 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
-	"github.com/winezer0/codeindex/graph/graphquery/callpath"
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
 	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
@@ -81,13 +80,6 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		grepSearcher:       grepSearcher,
 		fileService:        fileService,
 	}, nil
-}
-func (s *Service) newCallPathTracer(ctx context.Context) (*callpath.Tracer, error) {
-	engine, err := s.graphQueryEngine(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return callpath.NewTracer(engine.Traverse), nil
 }
 
 // graphQueryEngine returns the revision-scoped canonical graph-query engine.
@@ -232,34 +224,24 @@ func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 	}
 	return out
 }
-func (s *Service) resolveNodeWithFilter(ctx context.Context, query string, filter toolscontract.ScopeFilter) (*basetypes.Node, error) {
+func (s *Service) resolveNodeSearch(ctx context.Context, query string, filter toolscontract.ScopeFilter) (*basetypes.Node, error) {
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
 	}
-	if n, err := readNode(ctx, s.store, query); err != nil {
-		return nil, err
-	} else if n != nil {
-		if nodeMatchesScopeFilter(n, filter) {
-			return n, nil
-		}
-		return nil, toolscontract.ErrNodeNotFound
-	}
-	nodes, err := readScopedTextNodes(ctx, s.store, query, filter)
+	hits, err := s.SearchSymbols(ctx, toolscontract.SearchSymbolsRequest{
+		Query: query, Limit: defaultLimit, WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix,
+		ProjectID: filter.ProjectID, ScopeID: filter.ScopeID, Package: filter.Package, Language: filter.Language,
+	})
 	if err != nil {
 		return nil, err
 	}
-	for _, node := range nodes {
-		if node != nil && node.QualName == query {
-			return node, nil
+	for _, hit := range hits {
+		if hit.Recommended {
+			return readNode(ctx, s.store, hit.Node.ID)
 		}
 	}
-	for _, node := range nodes {
-		if node != nil && node.Name == query {
-			return node, nil
-		}
-	}
-	if len(nodes) > 0 {
-		return nodes[0], nil
+	if len(hits) > 0 {
+		return readNode(ctx, s.store, hits[0].Node.ID)
 	}
 	return nil, toolscontract.ErrNodeNotFound
 }

@@ -3,6 +3,7 @@ package traverse
 import (
 	"context"
 
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -112,12 +113,12 @@ func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	contexts := append(append([]RelationContext(nil), path.RelationContexts...), relationContext(edge))
 	state := path.State
 	if state == "" {
-		state = StateResolved
+		state = querypolicy.StateResolved
 	}
-	if edgeState := ResolutionStateOf(edge); edgeState == StatePotential {
-		state = StatePotential
-	} else if edgeState == StateUnresolved && state != StatePotential {
-		state = StateUnresolved
+	if edgeState := ResolutionStateOf(edge); edgeState == querypolicy.StatePotential {
+		state = querypolicy.StatePotential
+	} else if edgeState == querypolicy.StateUnresolved && state != querypolicy.StatePotential {
+		state = querypolicy.StateUnresolved
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: state}
 }
@@ -142,10 +143,10 @@ func combinePaths(left, right Path) Path {
 	edges := append(append([]*basetypes.Edge(nil), left.Edges...), right.Edges...)
 	contexts := append(append([]RelationContext(nil), left.RelationContexts...), right.RelationContexts...)
 	state := left.State
-	if right.State == StatePotential || state == StatePotential {
-		state = StatePotential
-	} else if right.State == StateUnresolved || state == StateUnresolved {
-		state = StateUnresolved
+	if right.State == querypolicy.StatePotential || state == querypolicy.StatePotential {
+		state = querypolicy.StatePotential
+	} else if right.State == querypolicy.StateUnresolved || state == querypolicy.StateUnresolved {
+		state = querypolicy.StateUnresolved
 	}
 	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: minConfidence(pathConfidence(left), pathConfidence(right)), State: state}
 }

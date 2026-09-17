@@ -120,11 +120,11 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 			return toolscontract.GraphQueryResult{}, toolscontract.ErrEmptyQuery
 		}
 		filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-		source, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
+		source, err := s.resolveNodeSearch(ctx, req.Symbol, filter)
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		target, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
+		target, err := s.resolveNodeSearch(ctx, req.Target, filter)
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}

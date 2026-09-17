@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -51,9 +52,9 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 		pathCount int
 		want      []string
 	}{
-		{name: "best pairs", mode: ReturnBestPairs, pathCount: 1, want: []string{"source", "short", "sink"}},
-		{name: "shortest pair", mode: ReturnShortestPair, pathCount: 1, want: []string{"source", "short", "sink"}},
-		{name: "top paths", mode: ReturnTopPaths, pathCount: 2, want: []string{"source", "short", "sink"}},
+		{name: "best pairs", mode: querypolicy.ReturnBestPairs, pathCount: 1, want: []string{"source", "short", "sink"}},
+		{name: "shortest pair", mode: querypolicy.ReturnShortestPair, pathCount: 1, want: []string{"source", "short", "sink"}},
+		{name: "top paths", mode: querypolicy.ReturnTopPaths, pathCount: 2, want: []string{"source", "short", "sink"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -5,12 +5,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const (
-	diagnosticStates    = "state_budget"
-	diagnosticFanout    = "fanout_budget"
-	diagnosticCancelled = "cancelled"
-)
-
 func filterOptions(policy Policy) FilterOptions {
 	return FilterOptions{
 		AllowedKinds:    policy.AllowedKinds,

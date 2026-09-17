@@ -12,12 +12,11 @@ import (
 func newScopeFilter(req toolscontract.FlowPathRequest) toolscontract.ScopeFilter {
 	return toolscontract.ScopeFilter{
 		WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID,
-		ScopeID: req.ScopeID, Package: strings.TrimSpace(req.Package),
-		Language: strings.ToLower(strings.TrimSpace(req.Language)),
+		ScopeID: req.ScopeID,
 	}
 }
 
-func (s *Service) existingNodeIDs(ctx context.Context, ids []string, filter toolscontract.ScopeFilter) (map[string]bool, error) {
+func (s *Service) existingNodeIDs(ctx context.Context, ids []string, filter toolscontract.ScopeFilter, req toolscontract.FlowPathRequest) (map[string]bool, error) {
 	nodes, err := s.store.GetNodesByIDsContext(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -25,10 +24,10 @@ func (s *Service) existingNodeIDs(ctx context.Context, ids []string, filter tool
 	existing := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		if nodes[id] != nil {
-			existing[id] = matchesScope(nodes[id], filter)
+			existing[id] = matchesScope(nodes[id], filter) && matchesEndpoint(nodes[id], req)
 			continue
 		}
-		existing[id], err = s.edgeEndpointExists(ctx, id, filter)
+		existing[id], err = s.edgeEndpointExists(ctx, id, filter, req)
 		if err != nil {
 			return nil, err
 		}
@@ -36,7 +35,13 @@ func (s *Service) existingNodeIDs(ctx context.Context, ids []string, filter tool
 	return existing, nil
 }
 
-func (s *Service) edgeEndpointExists(ctx context.Context, id string, filter toolscontract.ScopeFilter) (bool, error) {
+// ExistingEndpoints applies graph identity and endpoint filters before
+// traversal so rejected roots never consume traversal budget.
+func (s *Service) ExistingEndpoints(ctx context.Context, ids []string, req toolscontract.FlowPathRequest) (map[string]bool, error) {
+	return s.existingNodeIDs(ctx, ids, newScopeFilter(req), req)
+}
+
+func (s *Service) edgeEndpointExists(ctx context.Context, id string, filter toolscontract.ScopeFilter, req toolscontract.FlowPathRequest) (bool, error) {
 	out, err := graph_store.ReadOutEdgesStrict(ctx, s.store, id)
 	if err != nil {
 		return false, err
@@ -48,12 +53,9 @@ func (s *Service) edgeEndpointExists(ctx context.Context, id string, filter tool
 	if len(out) == 0 && len(in) == 0 {
 		return false, nil
 	}
-	if filter == (toolscontract.ScopeFilter{}) {
-		return true, nil
-	}
 	target := basetypes.ToNodeFromID(id)
 	pseudo := &basetypes.Node{ID: id, Kind: target.NodeKind, Name: target.SymbolName(), QualName: target.QualName, FilePath: target.FilePath, StartLine: target.StartLine, Language: target.Language, RepoPrefix: target.RepoPrefix, WorkspaceID: target.WorkspaceID, ProjectID: target.ProjectID, ScopeID: target.ScopeID}
-	return matchesScope(pseudo, filter), nil
+	return matchesScope(pseudo, filter) && matchesEndpoint(pseudo, req), nil
 }
 
 func (s *Service) pathMatchesScope(ctx context.Context, ids []string, filter toolscontract.ScopeFilter) (bool, error) {
@@ -68,7 +70,7 @@ func (s *Service) pathMatchesScope(ctx context.Context, ids []string, filter too
 		if node != nil && matchesScope(node, filter) {
 			continue
 		}
-		matched, endpointErr := s.edgeEndpointExists(ctx, id, filter)
+		matched, endpointErr := s.edgeEndpointExists(ctx, id, filter, toolscontract.FlowPathRequest{})
 		if endpointErr != nil {
 			return false, endpointErr
 		}
@@ -77,6 +79,46 @@ func (s *Service) pathMatchesScope(ctx context.Context, ids []string, filter too
 		}
 	}
 	return true, nil
+}
+
+func matchesEndpoint(node *basetypes.Node, req toolscontract.FlowPathRequest) bool {
+	if node == nil {
+		return false
+	}
+	packages := append([]string(nil), req.Packages...)
+	if value := strings.TrimSpace(req.Package); value != "" {
+		packages = append(packages, value)
+	}
+	languages := append([]string(nil), req.Languages...)
+	if value := strings.TrimSpace(req.Language); value != "" {
+		languages = append(languages, value)
+	}
+	return matchesString(packages, node.PkgName, false) &&
+		matchesString(languages, node.Language, true) && matchesNodeKind(req.NodeKinds, node.Kind)
+}
+
+func matchesString(values []string, actual string, fold bool) bool {
+	if len(values) == 0 {
+		return true
+	}
+	for _, value := range values {
+		if (fold && strings.EqualFold(strings.TrimSpace(value), actual)) || (!fold && strings.TrimSpace(value) == actual) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchesNodeKind(values []basetypes.NodeKind, actual basetypes.NodeKind) bool {
+	if len(values) == 0 {
+		return true
+	}
+	for _, value := range values {
+		if value == actual {
+			return true
+		}
+	}
+	return false
 }
 
 func matchesScope(node *basetypes.Node, filter toolscontract.ScopeFilter) bool {

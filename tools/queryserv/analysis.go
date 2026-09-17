@@ -152,11 +152,11 @@ func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEnt
 	findings = findings[start:end]
 	result := toolscontract.FindEntrypointsResult{Findings: findings, Total: total, TotalExact: !scanTruncated, ScannedNodes: scanned, Truncated: scanTruncated}
 	if scanTruncated {
-		result.TruncationReason = truncationScanBudget
+		result.TruncationReason = toolscontract.TruncationReasonScanBudget
 	}
 	if truncated {
 		result.Truncated = true
-		result.TruncationReason = truncationLimit
+		result.TruncationReason = toolscontract.TruncationReasonLimit
 	}
 	return result, nil
 }

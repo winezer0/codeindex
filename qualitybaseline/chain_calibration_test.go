@@ -65,7 +65,7 @@ func TestValidateChainLabelsRejectsInvalidStructure(t *testing.T) {
 		t.Fatal("expected chain without hops must fail validation")
 	}
 }
-func TestEvaluateObservedChainCalibrationUsesQueryChains(t *testing.T) {
+func TestEvaluateObservedChainCalibrationUsesObservedChains(t *testing.T) {
 	labels := []ChainLabel{
 		{ID: "path", Language: basetypes.LanguageGo, Expected: true,
 			ExpectedHops: []ChainHop{chainHop("a", "b", basetypes.OriginASTResolved, "")}},

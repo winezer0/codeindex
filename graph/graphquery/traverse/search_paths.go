@@ -4,11 +4,13 @@ import (
 	"context"
 	"sort"
 
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
 type pathState struct {
 	node  string
+	root  string
 	path  Path
 	seen  map[string]struct{}
 	depth int
@@ -59,11 +61,16 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			frontier = append(frontier, current[batchSize:]...)
 			current = current[:batchSize]
 		}
-		expandableIDs := expandablePathStateNodeIDs(current, targets)
+		expandableIDs := expandablePathStateNodeIDs(current, targets, policy.Budget.MaxDepth)
 		edgesByNode := make(map[string][]*basetypes.Edge, len(expandableIDs))
 		if len(expandableIDs) > 0 {
 			var err error
 			edgesByNode, err = e.traversalEdgesBatch(ctx, expandableIDs, reverse, policy)
+			if err != nil {
+				result.Error = err
+				return result
+			}
+			edgesByNode, err = e.scopeTraversalEdges(ctx, edgesByNode, reverse, policy.Scope, policy.TraversalBoundary)
 			if err != nil {
 				result.Error = err
 				return result
@@ -86,7 +93,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			observeEdges(&result, edges)
 			if state.depth >= policy.Budget.MaxDepth {
 				result.Truncated = true
-				e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy)
+				e.recordEnumeratedPath(&result, state, targets, true, reverse, policy)
 				continue
 			}
 			if len(edges) > policy.Budget.MaxFanout {
@@ -112,13 +119,95 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		if stop {
 			break
 		}
+		frontier = interleavePathStatesByRoot(frontier)
 	}
 	if len(frontier) > 0 {
 		result.Truncated = true
+		if len(targets) == 0 {
+			for _, state := range frontier {
+				e.recordEnumeratedPath(&result, state, targets, true, reverse, policy)
+				if len(result.Paths) >= policy.Budget.MaxPaths {
+					break
+				}
+			}
+		}
 	}
 	result.Visited = len(discovered)
 	result.Stats.VisitedStates = result.Visited
 	return result
+}
+
+func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string][]*basetypes.Edge, reverse bool, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) (map[string][]*basetypes.Edge, error) {
+	if scope == (querypolicy.GraphScope{}) && boundary == (querypolicy.TraversalBoundary{}) {
+		return edgesByNode, nil
+	}
+	ids := make([]string, 0)
+	for nodeID, edges := range edgesByNode {
+		ids = append(ids, nodeID)
+		for _, edge := range edges {
+			if edge == nil {
+				continue
+			}
+			id := edge.To
+			if reverse {
+				id = edge.From
+			}
+			if id != "" && !basetypes.IsUnresolvedTarget(id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	nodes, err := e.view.ContextReader().GetNodesByIDsContext(ctx, uniqueStrings(ids))
+	if err != nil {
+		return nil, err
+	}
+	for nodeID, edges := range edgesByNode {
+		filtered := edges[:0]
+		for _, edge := range edges {
+			if edge == nil {
+				continue
+			}
+			id := edge.To
+			if reverse {
+				id = edge.From
+			}
+			if basetypes.IsUnresolvedTarget(id) || traversalEdgeAllowed(nodes[nodeID], nodes[id], edge, scope, boundary) {
+				filtered = append(filtered, edge)
+			}
+		}
+		edgesByNode[nodeID] = filtered
+	}
+	return edgesByNode, nil
+}
+
+func traversalEdgeAllowed(current, next *basetypes.Node, edge *basetypes.Edge, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) bool {
+	if !nodeMatchesGraphScope(next, scope) {
+		return false
+	}
+	if boundary.ProjectionNodes == querypolicy.BoundaryDeny && basetypes.IsProjectionEdge(edge.Kind) {
+		return false
+	}
+	if boundary.ContractNodes == querypolicy.BoundaryDeny && next.Kind == basetypes.KindContract {
+		return false
+	}
+	if boundary.StandardLibrary == querypolicy.BoundaryDeny && next.ModuleClass == basetypes.ModuleStandardLibrary {
+		return false
+	}
+	if boundary.ExternalModules == querypolicy.BoundaryDeny && basetypes.IsExternalNode(next) && next.ModuleClass != basetypes.ModuleStandardLibrary {
+		return false
+	}
+	if boundary.SyntheticNodes == querypolicy.BoundaryDeny && (next.DeclarationOrigin == basetypes.DeclarationSynthetic || basetypes.IsSyntheticFilePath(next.FilePath)) {
+		return false
+	}
+	return boundary.CrossLanguage != querypolicy.BoundaryDeny || current == nil || current.Language == "" || next.Language == "" || current.Language == next.Language
+}
+
+func nodeMatchesGraphScope(node *basetypes.Node, scope querypolicy.GraphScope) bool {
+	return node != nil &&
+		(scope.WorkspaceID == "" || node.WorkspaceID == scope.WorkspaceID) &&
+		(scope.RepoPrefix == "" || node.RepoPrefix == scope.RepoPrefix) &&
+		(scope.ProjectID == "" || node.ProjectID == scope.ProjectID) &&
+		(scope.ScopeID == "" || node.ScopeID == scope.ScopeID)
 }
 
 func traversalBatchSize(frontier, remainingStates, remainingEdges int) int {
@@ -142,7 +231,33 @@ func initialPathStates(roots []string) []pathState {
 	result := make([]pathState, 0, len(unique))
 	for _, root := range unique {
 		if root != "" {
-			result = append(result, pathState{node: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}})
+			result = append(result, pathState{node: root, root: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}})
+		}
+	}
+	return result
+}
+
+func interleavePathStatesByRoot(states []pathState) []pathState {
+	if len(states) < 2 {
+		return states
+	}
+	order := make([]string, 0)
+	groups := make(map[string][]pathState)
+	for _, state := range states {
+		if _, ok := groups[state.root]; !ok {
+			order = append(order, state.root)
+		}
+		groups[state.root] = append(groups[state.root], state)
+	}
+	result := make([]pathState, 0, len(states))
+	for len(result) < len(states) {
+		for _, root := range order {
+			group := groups[root]
+			if len(group) == 0 {
+				continue
+			}
+			result = append(result, group[0])
+			groups[root] = group[1:]
 		}
 	}
 	return result
@@ -160,15 +275,17 @@ func pathStateNodeIDs(states []pathState) []string {
 	return result
 }
 
-func expandablePathStateNodeIDs(states []pathState, targets map[string]struct{}) []string {
-	if len(targets) != 1 {
-		return pathStateNodeIDs(states)
-	}
+func expandablePathStateNodeIDs(states []pathState, targets map[string]struct{}, maxDepth int) []string {
 	result := make([]pathState, 0, len(states))
 	for _, state := range states {
+		if state.depth >= maxDepth {
+			continue
+		}
 		if state.depth > 0 {
-			if _, terminal := targets[state.node]; terminal {
-				continue
+			if len(targets) == 1 {
+				if _, terminal := targets[state.node]; terminal {
+					continue
+				}
 			}
 		}
 		result = append(result, state)
@@ -188,7 +305,7 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool) []pa
 		}
 		seen := cloneStringSet(state.seen)
 		seen[next] = struct{}{}
-		result = append(result, pathState{node: next, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1})
+		result = append(result, pathState{node: next, root: state.root, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1})
 	}
 	return result
 }

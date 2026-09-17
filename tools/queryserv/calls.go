@@ -2,10 +2,12 @@ package queryserv
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/tools/flowquery"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -21,40 +23,77 @@ func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRe
 }
 func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequest, reverse bool) (toolscontract.CallQueryResult, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	root, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
+	root, err := s.resolveNodeSearch(ctx, req.Symbol, filter)
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
 	budget := normalizeBudget(req.Limit, req.Depth, req.ScanBudget)
-	engine, err := s.graphQueryEngine(ctx)
+	service, err := s.flowQueryService()
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	queried, err := engine.Traverse.QueryRelations(ctx, graphquery.RelationQueryRequest{
-		NodeID: root.ID, Profile: basetypes.FlowCall, Reverse: reverse,
-		Budget:     querypolicy.Budget{MaxDepth: budget.maxDepth, MaxEdges: budget.scanBudget, MaxCandidates: basetypes.DefaultPersistedCandidateLimit},
-		Confidence: toGraphQueryConfidence(req.Confidence), IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates,
-		Scope: graphquery.NodeScope{WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID, Package: filter.Package, Language: filter.Language},
-	})
+	direction := querypolicy.DirectionForward
+	if reverse {
+		direction = querypolicy.DirectionReverse
+	}
+	flowRequest := toolscontract.FlowPathRequest{
+		Profile: basetypes.FlowCall, WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
+		MaxDepth: budget.maxDepth, ScanBudget: budget.scanBudget, MaxCandidateBranches: basetypes.DefaultPersistedCandidateLimit,
+		Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+	}
+	neighborhood, err := service.QueryNeighborhood(ctx, flowquery.NeighborhoodRequest{RootIDs: []string{root.ID}, Direction: direction, Flow: flowRequest})
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	nodes, edges, boundaries, limited, err := s.mapCallRelations(ctx, root.ID, queried.Edges, filter, reverse, budget.limit)
+	queried := neighborhood.Query
+	traversalFilter := filter
+	traversalFilter.Package, traversalFilter.Language = "", ""
+	nodes, edges, boundaries, limited, err := s.mapCallRelations(ctx, root.ID, queryResultEdges(queried, reverse), traversalFilter, reverse, budget.limit)
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
 	reason := lastTruncationReason(queried.Truncation.Reasons)
 	if reason == graphquery.TruncationMaxEdges {
-		reason = truncationScanBudget
+		reason = toolscontract.TruncationReasonScanBudget
 	}
 	if limited {
-		reason = truncationLimit
+		reason = toolscontract.TruncationReasonLimit
 	}
 	return toolscontract.CallQueryResult{
 		Root: nodeInfo(root), Nodes: nodes, Edges: edges,
 		Boundaries: boundaries, ScannedNodes: 1 + len(nodes), ScannedEdges: queried.Truncation.ScannedEdges,
 		Truncated: queried.Truncation.Truncated || limited, TruncationReason: reason,
 	}, nil
+}
+
+func queryResultEdges(result graphquery.QueryResult, reverse bool) []*basetypes.Edge {
+	seen := make(map[string]struct{})
+	edges := make([]*basetypes.Edge, 0)
+	collect := func(paths []graphquery.Path) {
+		for _, path := range paths {
+			pathEdges := path.Edges
+			if reverse {
+				pathEdges = append([]*basetypes.Edge(nil), path.Edges...)
+				for left, right := 0, len(pathEdges)-1; left < right; left, right = left+1, right-1 {
+					pathEdges[left], pathEdges[right] = pathEdges[right], pathEdges[left]
+				}
+			}
+			for _, edge := range pathEdges {
+				if edge == nil {
+					continue
+				}
+				key := edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + fmt.Sprint(edge.Line)
+				if _, ok := seen[key]; ok {
+					continue
+				}
+				seen[key] = struct{}{}
+				edges = append(edges, edge)
+			}
+		}
+	}
+	collect(result.Paths)
+	collect(result.BoundaryPaths)
+	return edges
 }
 
 func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations []*basetypes.Edge, filter toolscontract.ScopeFilter, reverse bool, limit int) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo, []toolscontract.PotentialSinkInfo, bool, error) {

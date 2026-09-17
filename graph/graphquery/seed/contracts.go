@@ -17,12 +17,3 @@ type TraversalQuery = graphquery.TraversalQuery
 type Policy = querypolicy.Policy
 type Budget = querypolicy.Budget
 type ReturnMode = querypolicy.ReturnMode
-
-const (
-	DirectionForward       = querypolicy.DirectionForward
-	DirectionReverse       = querypolicy.DirectionReverse
-	DirectionBidirectional = querypolicy.DirectionBidirectional
-	ReturnBestPairs        = querypolicy.ReturnBestPairs
-	ReturnShortestPair     = querypolicy.ReturnShortestPair
-	ReturnTopPaths         = querypolicy.ReturnTopPaths
-)

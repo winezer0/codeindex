@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,7 +18,7 @@ func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "call", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "write", Kind: basetypes.EdgeWrites, Origin: basetypes.OriginASTResolved})
 	result := mustQueryContext(t, newEngine(graph), context.Background(), QueryRequest{
-		Starts: []string{"source"}, Direction: DirectionForward,
+		Starts: []string{"source"}, Direction: querypolicy.DirectionForward,
 		Policy: Policy{
 			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationFamily("typo")},
@@ -38,7 +39,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Vias: []string{basetypes.ViaSQLCallsite}, Meta: map[string]any{basetypes.MetaSemanticSource: "java-lsp", basetypes.MetaResolverReason: "semantic_confirmed"}}
 	graph.AddEdgeContext(context.Background(), edge)
 	result := mustQueryContext(t, newEngine(graph), context.Background(), QueryRequest{
-		Starts: []string{"sink"}, Direction: DirectionReverse,
+		Starts: []string{"sink"}, Direction: querypolicy.DirectionReverse,
 		Policy: Policy{AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution}},
 	})
 	require.Len(t, result.Paths, 1)
@@ -61,9 +62,9 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	result := mustQueryContext(t, newEngine(graph), context.Background(), QueryRequest{
-		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxPaths: 10}, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
-			ReturnMode: ReturnTopPaths,
+			ReturnMode: querypolicy.ReturnTopPaths,
 		},
 	})
 	require.Len(t, result.Paths, 2)

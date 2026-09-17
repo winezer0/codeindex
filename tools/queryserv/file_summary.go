@@ -86,7 +86,7 @@ func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) map[string]bool
 		if len(c.result.Symbols) < c.budget.limit {
 			c.result.Symbols = append(c.result.Symbols, nodeInfo(node))
 		} else {
-			c.stats.truncate(truncationLimit)
+			c.stats.truncate(toolscontract.TruncationReasonLimit)
 		}
 	}
 	return nodeIDs
@@ -145,7 +145,7 @@ func (c *summaryCollector) collectImports(store graph_store.ContextReader, fileP
 			break
 		}
 		if len(c.result.Imports) >= c.budget.limit {
-			c.stats.truncate(truncationLimit)
+			c.stats.truncate(toolscontract.TruncationReasonLimit)
 			break
 		}
 		c.result.Imports = append(c.result.Imports, toolscontract.ImportRelationInfo{
@@ -172,14 +172,14 @@ func matchingFileScopeCount(nodes []*basetypes.Node) int {
 }
 func (c *summaryCollector) appendEdge(target *[]toolscontract.EdgeInfo, edge *basetypes.Edge) {
 	if len(*target) >= c.budget.limit {
-		c.stats.truncate(truncationLimit)
+		c.stats.truncate(toolscontract.TruncationReasonLimit)
 		return
 	}
 	*target = append(*target, edgeInfo(edge))
 }
 func (c *summaryCollector) scanEdge() bool {
 	if c.stats.scannedEdges >= c.budget.scanBudget {
-		c.stats.truncate(truncationScanBudget)
+		c.stats.truncate(toolscontract.TruncationReasonScanBudget)
 		return false
 	}
 	c.stats.scannedEdges++

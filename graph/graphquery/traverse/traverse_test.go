@@ -166,7 +166,7 @@ func TestTraverseContextProjectionMode(t *testing.T) {
 	persisted, err := traverse.TraverseContext(context.Background(), reader, request)
 	require.NoError(t, err)
 	require.Empty(t, persisted.Edges)
-	request.ProjectionMode = traverse.ProjectionStandard
+	request.ProjectionMode = querypolicy.ProjectionEnabled
 	projected, err := traverse.TraverseContext(context.Background(), reader, request)
 	require.NoError(t, err)
 	require.Equal(t, []string{"route->handler:route_to_handler"}, edgeKeys(projected.Edges))

@@ -358,7 +358,7 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 //   - error：目标无法解析时返回错误。
 func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.DependencyImpactRequest) (toolscontract.DependencyImpactResult, error) {
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	root, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
+	root, err := s.resolveNodeSearch(ctx, req.Target, filter)
 	if err != nil {
 		return toolscontract.DependencyImpactResult{}, err
 	}
@@ -402,7 +402,7 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 			result.ScannedEdges++
 			if result.ScannedEdges > budget {
 				result.Truncated = true
-				result.TruncationReason = truncationScanBudget
+				result.TruncationReason = toolscontract.TruncationReasonScanBudget
 				return result, nil
 			}
 			if edge == nil || !impactKinds[edge.Kind] || seen[edge.From] {
@@ -424,7 +424,7 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 			if len(result.Affected) >= limit {
 				result.Truncated = len(queue) > 0
 				if result.Truncated {
-					result.TruncationReason = truncationLimit
+					result.TruncationReason = toolscontract.TruncationReasonLimit
 				}
 				break
 			}
@@ -432,7 +432,7 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 	}
 	if depthBound && !result.Truncated {
 		result.Truncated = true
-		result.TruncationReason = truncationMaxDepth
+		result.TruncationReason = toolscontract.TruncationReasonMaxDepth
 	}
 	return result, nil
 }
@@ -476,7 +476,7 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 		query = req.Query
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	node, err := s.resolveNodeWithFilter(ctx, query, filter)
+	node, err := s.resolveNodeSearch(ctx, query, filter)
 	if err != nil {
 		return toolscontract.ExplainNodeEdgesResult{}, err
 	}

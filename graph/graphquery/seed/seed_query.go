@@ -33,7 +33,7 @@ func (e *Service) QueryForward(ctx context.Context, sources []SeedQuery, policy 
 		return result, nil
 	}
 	result.QueryResult, err = e.traversal.QueryContext(ctx, QueryRequest{
-		Starts: candidateIDs(candidates), Direction: DirectionForward, Policy: policy,
+		Starts: candidateIDs(candidates), Direction: querypolicy.DirectionForward, Policy: policy,
 	})
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -58,7 +58,7 @@ func (e *Service) QueryReverse(ctx context.Context, sinks []SeedQuery, policy Po
 		return result, nil
 	}
 	result.QueryResult, err = e.traversal.QueryContext(ctx, QueryRequest{
-		Starts: candidateIDs(candidates), Direction: DirectionReverse, Policy: policy,
+		Starts: candidateIDs(candidates), Direction: querypolicy.DirectionReverse, Policy: policy,
 	})
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -88,7 +88,7 @@ func (e *Service) QueryBetween(ctx context.Context, sources, sinks []SeedQuery, 
 	}
 	result.QueryResult, err = e.traversal.QueryContext(ctx, QueryRequest{
 		Starts: candidateIDs(sourceCandidates), Targets: candidateIDs(targetCandidates),
-		Direction: DirectionBidirectional, Policy: policy,
+		Direction: querypolicy.DirectionBidirectional, Policy: policy,
 	})
 	if err != nil {
 		return SeedQueryResult{}, err

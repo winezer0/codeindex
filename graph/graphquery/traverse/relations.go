@@ -12,7 +12,6 @@ import (
 const (
 	defaultRelationDepth = 1
 	maxRelationDepth     = 64
-	defaultRelationEdges = DefaultMaxEdges
 )
 
 // MaxRelationDepth is the hard safety cap for relation traversal depth.
@@ -38,7 +37,7 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 	}
 	maxEdges := request.Budget.MaxEdges
 	if maxEdges <= 0 {
-		maxEdges = DefaultMaxEdges
+		maxEdges = querypolicy.DefaultMaxEdges
 	}
 	profile := request.Profile
 	if profile == "" {

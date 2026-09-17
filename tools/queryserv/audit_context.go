@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/callpath"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
+	"github.com/winezer0/codeindex/tools/flowquery"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -88,7 +89,7 @@ func (s *Service) auditAnchor(ctx context.Context, req toolscontract.AuditContex
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	query := firstNonEmpty(req.Entry, req.Symbol)
 	if query != "" {
-		node, err := s.resolveNodeWithFilter(ctx, query, filter)
+		node, err := s.resolveNodeSearch(ctx, query, filter)
 		return nodeInfo(node), err
 	}
 	if req.FilePath == "" {
@@ -112,7 +113,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		return toolscontract.ReachableSinksResult{}, toolscontract.ErrEmptyQuery
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	root, err := s.resolveNodeWithFilter(ctx, req.Entry, filter)
+	root, err := s.resolveNodeSearch(ctx, req.Entry, filter)
 	if err != nil {
 		return toolscontract.ReachableSinksResult{}, err
 	}
@@ -132,17 +133,42 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	}
 	var traced graphquery.MultiTargetCallPathResult
 	if tracker.remaining > 0 {
-		tracer, tracerErr := s.newCallPathTracer(ctx)
-		if tracerErr != nil {
-			return toolscontract.ReachableSinksResult{}, tracerErr
-		}
 		targetIDs := make([]string, 0, len(sinks))
 		for _, sink := range sinks {
 			targetIDs = append(targetIDs, sink.ID)
 		}
-		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: budget.maxDepth, MaxPaths: 1, MaxEdges: tracker.remaining}, IncludeMethodDispatch: true, IncludePotentialCandidates: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence)})
-		if err != nil {
-			return toolscontract.ReachableSinksResult{}, err
+		service, serviceErr := s.flowQueryService()
+		if serviceErr != nil {
+			return toolscontract.ReachableSinksResult{}, serviceErr
+		}
+		flowRequest := toolscontract.FlowPathRequest{
+			SourceIDs: []string{root.ID}, TargetIDs: targetIDs, Profile: basetypes.FlowCall,
+			WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
+			MaxDepth: budget.maxDepth, Limit: max(1, len(targetIDs)), ScanBudget: tracker.remaining,
+			IncludePotentialCandidates: true, IncludeDynamicCandidates: true, Confidence: req.Confidence,
+		}
+		var queryResult graphquery.QueryResult
+		var policy querypolicy.Policy
+		if len(targetIDs) == 0 {
+			neighborhood, queryErr := service.QueryNeighborhood(ctx, flowquery.NeighborhoodRequest{RootIDs: []string{root.ID}, Direction: querypolicy.DirectionForward, Flow: flowRequest})
+			if queryErr != nil {
+				return toolscontract.ReachableSinksResult{}, queryErr
+			}
+			queryResult, policy = neighborhood.Query, neighborhood.Policy
+		} else {
+			tracedResult, queryErr := service.Trace(ctx, flowRequest)
+			if queryErr != nil {
+				return toolscontract.ReachableSinksResult{}, queryErr
+			}
+			queryResult, policy = tracedResult.Query, tracedResult.Policy
+		}
+		enriched := callpath.Enhance(queryResult, "", policy)
+		traced = graphquery.MultiTargetCallPathResult{Paths: make(map[string][]graphquery.CallPath), PotentialPaths: enriched.PotentialPaths, Gaps: enriched.Gaps, Stats: enriched.Stats, Truncated: enriched.Truncated}
+		for _, path := range enriched.Paths {
+			if len(path.Nodes) > 0 {
+				targetID := path.Nodes[len(path.Nodes)-1]
+				traced.Paths[targetID] = append(traced.Paths[targetID], path)
+			}
 		}
 		tracker.consumeResult(traced.Stats.VisitedStates, traced.Stats.TraversedEdges, traced.Truncated, lastTruncationReason(traced.Stats.TruncationReasons))
 		for _, gap := range traced.Gaps {
@@ -171,9 +197,6 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 		result.TruncationReason = tracker.stats.truncationReason
 	}
 	return result, nil
-}
-func auditGraphConfidence(filter toolscontract.ConfidenceFilter) querypolicy.ConfidenceFilter {
-	return toGraphQueryConfidence(filter)
 }
 func potentialFindingsFromPaths(
 	paths []graphquery.PotentialPath, nodes map[string]*basetypes.Node,
@@ -304,7 +327,7 @@ func matchingNodes(nodes []*basetypes.Node, patterns []string, filter toolscontr
 		}
 		out = append(out, node)
 		if len(out) >= limit {
-			tracker.stats.truncate(truncationLimit)
+			tracker.stats.truncate(toolscontract.TruncationReasonLimit)
 			break
 		}
 	}

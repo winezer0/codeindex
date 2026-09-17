@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -32,7 +33,7 @@ func BenchmarkQueryRelationSelectors(b *testing.B) {
 			ctx := context.Background()
 			for i := 0; i < b.N; i++ {
 				result, err := engine.QueryContext(ctx, QueryRequest{
-					Starts: []string{"node-0"}, Direction: DirectionForward, Policy: benchmark.policy,
+					Starts: []string{"node-0"}, Direction: querypolicy.DirectionForward, Policy: benchmark.policy,
 				})
 				if err != nil {
 					b.Fatal(err)
@@ -70,7 +71,7 @@ func BenchmarkCandidateFrontierProjection(b *testing.B) {
 		starts = append(starts, start)
 	}
 	view := NewGraphView(graph)
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{querypolicy.StatePotential}}}
 	b.ReportAllocs()
 	for b.Loop() {
 		result, err := view.OutgoingContextBatch(context.Background(), starts, policy)

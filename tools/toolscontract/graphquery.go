@@ -99,6 +99,16 @@ type ConfidenceFilter struct {
 	States  []string `json:"states,omitempty"`
 }
 
+// TraversalBoundaryFilter controls non-local node and edge admission.
+type TraversalBoundaryFilter struct {
+	ExternalModules string `json:"external_modules,omitempty"`
+	StandardLibrary string `json:"standard_library,omitempty"`
+	CrossLanguage   string `json:"cross_language,omitempty"`
+	SyntheticNodes  string `json:"synthetic_nodes,omitempty"`
+	ContractNodes   string `json:"contract_nodes,omitempty"`
+	ProjectionNodes string `json:"projection_nodes,omitempty"`
+}
+
 // SymbolContextRequest identifies a symbol and limits edge expansion.
 type SymbolContextRequest struct {
 	ID          string               `json:"id,omitempty"`
@@ -223,24 +233,34 @@ type CallQueryResult struct {
 // SourceIDs and TargetIDs are graph node IDs; symbol resolution remains a
 // separate concern so callers can reuse one resolved candidate set.
 type FlowPathRequest struct {
-	SourceIDs                  []string              `json:"source_ids"`
-	TargetIDs                  []string              `json:"target_ids"`
-	Profile                    basetypes.FlowProfile `json:"profile"`
-	WorkspaceID                string                `json:"workspace_id,omitempty"`
-	RepoPrefix                 string                `json:"repo_prefix,omitempty"`
-	ProjectID                  string                `json:"project_id,omitempty"`
-	ScopeID                    string                `json:"scope_id,omitempty"`
-	Package                    string                `json:"package,omitempty"`
-	Language                   string                `json:"language,omitempty"`
-	EdgeKinds                  []basetypes.EdgeKind  `json:"edge_kinds,omitempty"`
-	IncludePotentialCandidates bool                  `json:"include_potential_candidates,omitempty"`
-	IncludeDynamicCandidates   bool                  `json:"include_dynamic_candidates,omitempty"`
-	Confidence                 ConfidenceFilter      `json:"confidence,omitempty"`
-	IncludeEvidenceEdges       bool                  `json:"include_evidence_edges,omitempty"`
-	MaxDepth                   int                   `json:"max_depth,omitempty"`
-	Limit                      int                   `json:"limit,omitempty"`
-	ScanBudget                 int                   `json:"scan_budget,omitempty"`
-	MaxCandidateBranches       int                   `json:"max_candidate_branches,omitempty"`
+	SourceIDs                  []string                `json:"source_ids"`
+	TargetIDs                  []string                `json:"target_ids"`
+	Profile                    basetypes.FlowProfile   `json:"profile"`
+	WorkspaceID                string                  `json:"workspace_id,omitempty"`
+	RepoPrefix                 string                  `json:"repo_prefix,omitempty"`
+	ProjectID                  string                  `json:"project_id,omitempty"`
+	ScopeID                    string                  `json:"scope_id,omitempty"`
+	Package                    string                  `json:"package,omitempty"`
+	Language                   string                  `json:"language,omitempty"`
+	Packages                   []string                `json:"packages,omitempty"`
+	Languages                  []string                `json:"languages,omitempty"`
+	NodeKinds                  []basetypes.NodeKind    `json:"node_kinds,omitempty"`
+	EdgeKinds                  []basetypes.EdgeKind    `json:"edge_kinds,omitempty"`
+	RouteHandlersProjection    string                  `json:"route_handlers_projection,omitempty"`
+	MethodDispatchProjection   string                  `json:"method_dispatch_projection,omitempty"`
+	IncludePotentialCandidates bool                    `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool                    `json:"include_dynamic_candidates,omitempty"`
+	Confidence                 ConfidenceFilter        `json:"confidence,omitempty"`
+	IncludeEvidenceEdges       bool                    `json:"include_evidence_edges,omitempty"`
+	MaxDepth                   int                     `json:"max_depth,omitempty"`
+	Limit                      int                     `json:"limit,omitempty"`
+	ScanBudget                 int                     `json:"scan_budget,omitempty"`
+	MaxNodes                   int                     `json:"max_nodes,omitempty"`
+	MaxStates                  int                     `json:"max_states,omitempty"`
+	MaxFanout                  int                     `json:"max_fanout,omitempty"`
+	MaxCandidateBranches       int                     `json:"max_candidate_branches,omitempty"`
+	ExpectedRevision           string                  `json:"expected_revision,omitempty"`
+	TraversalBoundary          TraversalBoundaryFilter `json:"traversal_boundary,omitempty"`
 }
 
 // FlowPairState describes one requested source-target pair without treating a
@@ -248,19 +268,23 @@ type FlowPathRequest struct {
 type FlowPairState string
 
 const (
-	FlowPairFound                FlowPairState = "found"
-	FlowPairNotFoundWithinBudget FlowPairState = "not_found_within_budget"
-	FlowPairIncomplete           FlowPairState = "incomplete"
-	FlowPairSourceMissing        FlowPairState = "source_missing"
-	FlowPairTargetMissing        FlowPairState = "target_missing"
-	FlowPairFailed               FlowPairState = "failed"
+	FlowPairFound         FlowPairState = "found"
+	FlowPairNoPath        FlowPairState = "no_path"
+	FlowPairNotEvaluated  FlowPairState = "not_evaluated"
+	FlowPairIncomplete    FlowPairState = "incomplete"
+	FlowPairSourceMissing FlowPairState = "source_missing"
+	FlowPairTargetMissing FlowPairState = "target_missing"
+	FlowPairFailed        FlowPairState = "failed"
 )
 
 // FlowPairResult records the outcome for one requested source-target pair.
 type FlowPairResult struct {
-	SourceID string        `json:"source_id"`
-	TargetID string        `json:"target_id"`
-	State    FlowPairState `json:"state"`
+	SourceID    string        `json:"source_id"`
+	TargetID    string        `json:"target_id"`
+	State       FlowPairState `json:"state"`
+	PathIDs     []string      `json:"path_ids,omitempty"`
+	GapIDs      []string      `json:"gap_ids,omitempty"`
+	BoundaryIDs []string      `json:"boundary_ids,omitempty"`
 }
 
 // FlowQueryBudget is the effective bounded-query policy returned to callers.

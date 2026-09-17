@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,7 +29,7 @@ func TestContextEngineCanBeSharedConcurrently(t *testing.T) {
 			defer wg.Done()
 			for i := 0; i < iterations; i++ {
 				result, queryErr := engine.QueryContext(context.Background(), QueryRequest{
-					Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+					Starts: []string{"source"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 					Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 				})
 				if queryErr != nil {

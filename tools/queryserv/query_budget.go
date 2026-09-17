@@ -2,12 +2,7 @@ package queryserv
 
 import toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 
-const (
-	defaultScanBudget    = 5000
-	truncationLimit      = toolscontract.TruncationReasonLimit
-	truncationMaxDepth   = toolscontract.TruncationReasonMaxDepth
-	truncationScanBudget = toolscontract.TruncationReasonScanBudget
-)
+const defaultScanBudget = 5000
 
 type queryBudget struct {
 	limit      int
@@ -30,7 +25,7 @@ func newQueryBudgetTracker(scanBudget int) *queryBudgetTracker {
 }
 func (t *queryBudgetTracker) allowNode() bool {
 	if t.remaining <= 0 {
-		t.stats.truncate(truncationScanBudget)
+		t.stats.truncate(toolscontract.TruncationReasonScanBudget)
 		return false
 	}
 	t.remaining--
@@ -41,7 +36,7 @@ func (t *queryBudgetTracker) allowEdges(count int) int {
 	if count > t.remaining {
 		t.stats.scannedEdges += t.remaining
 		t.remaining = 0
-		t.stats.truncate(truncationScanBudget)
+		t.stats.truncate(toolscontract.TruncationReasonScanBudget)
 		return 0
 	}
 	t.remaining -= count
@@ -77,11 +72,11 @@ func (s *queryStats) truncate(reason string) {
 }
 func truncationPriority(reason string) int {
 	switch reason {
-	case truncationScanBudget:
+	case toolscontract.TruncationReasonScanBudget:
 		return 3
-	case truncationLimit:
+	case toolscontract.TruncationReasonLimit:
 		return 2
-	case truncationMaxDepth:
+	case toolscontract.TruncationReasonMaxDepth:
 		return 1
 	default:
 		return 0

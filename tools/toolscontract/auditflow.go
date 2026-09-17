@@ -18,6 +18,7 @@ type EdgeRef struct {
 // possible call chain. BoundaryEdge is always retained; evidence_edges remain
 // optional query explanation data on Gap.
 type PotentialPath struct {
+	ID                string                        `json:"id,omitempty"`
 	PrefixNodes       []string                      `json:"prefix_nodes,omitempty"`
 	PrefixEdges       []EdgeInfo                    `json:"prefix_edges,omitempty"`
 	BoundaryEdge      *EdgeInfo                     `json:"boundary_edge,omitempty"`
@@ -31,6 +32,7 @@ type PotentialPath struct {
 // Gap explains incomplete call-path evidence. It must not be interpreted as
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
+	ID                string                        `json:"id,omitempty"`
 	Code              string                        `json:"code"`
 	From              string                        `json:"from,omitempty"`
 	To                string                        `json:"to,omitempty"`
@@ -51,6 +53,7 @@ type Gap struct {
 
 // GraphPath is an ordered graph traversal path.
 type GraphPath struct {
+	ID               string     `json:"id,omitempty"`
 	NodeIDs          []string   `json:"node_ids"`
 	Edges            []EdgeInfo `json:"edges,omitempty"`
 	Explanations     []string   `json:"explanations,omitempty"`

@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -91,7 +92,7 @@ func normalizeRequest(request Request) Request {
 		request.Direction = DirectionOutgoing
 	}
 	if request.ProjectionMode == "" {
-		request.ProjectionMode = ProjectionNone
+		request.ProjectionMode = querypolicy.ProjectionPersistedOnly
 	}
 	return request
 }
@@ -104,7 +105,7 @@ func validateRequest(request Request) error {
 		return fmt.Errorf("traverse: unsupported direction %q", request.Direction)
 	}
 	switch request.ProjectionMode {
-	case ProjectionNone, ProjectionStandard:
+	case querypolicy.ProjectionPersistedOnly, querypolicy.ProjectionEnabled:
 		return nil
 	default:
 		return fmt.Errorf("traverse: unsupported projection mode %q", request.ProjectionMode)
@@ -114,7 +115,7 @@ func validateRequest(request Request) error {
 // newEdgeSource selects persisted or projected adjacency reads.
 func newEdgeSource(ctx context.Context, reader graph_store.ContextQueryReader, request Request) (edgeSource, error) {
 	filter := FilterOptions{AllowedKinds: request.EdgeKinds, Confidence: request.Confidence}
-	if request.ProjectionMode == ProjectionNone {
+	if request.ProjectionMode == querypolicy.ProjectionPersistedOnly {
 		return persistedEdgeSource{reader: reader, filter: filter}, nil
 	}
 	engine, err := NewEngine(ctx, reader)

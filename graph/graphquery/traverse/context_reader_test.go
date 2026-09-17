@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +26,7 @@ func TestContextEnginePropagatesCancellation(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"source"}, Direction: DirectionForward}); !errors.Is(err, context.Canceled) {
+	if _, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"source"}, Direction: querypolicy.DirectionForward}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("query error = %v, want context.Canceled", err)
 	}
 }

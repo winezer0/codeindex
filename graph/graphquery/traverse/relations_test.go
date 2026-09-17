@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -79,7 +80,7 @@ func TestQueryRelationsPreservesCancellationAndBudget(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.Edges, 1)
 	require.True(t, result.Truncation.Truncated)
-	require.Equal(t, Truncation{Truncated: true, Reasons: []string{TruncationMaxEdges}, ScannedNodes: 1, ScannedEdges: 1}, result.Truncation)
+	require.Equal(t, Truncation{Truncated: true, Reasons: []string{graphquery.TruncationMaxEdges}, ScannedNodes: 1, ScannedEdges: 1}, result.Truncation)
 }
 
 func TestQueryRelationsEnforcesScopeBeforeTraversal(t *testing.T) {

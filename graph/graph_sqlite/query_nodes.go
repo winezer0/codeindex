@@ -15,8 +15,20 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		return nil, err
 	}
 	where, args := buildNodeFilter(query)
-	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + where +
-		` ORDER BY workspace_id, repo_prefix, project_id, language, id`
+	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + where
+	if text := strings.ToLower(strings.TrimSpace(query.Text)); text != "" {
+		querySQL += ` ORDER BY CASE
+			WHEN LOWER(name) = ? THEN 0
+			WHEN LOWER(qual_name) = ? THEN 1
+			WHEN LOWER(name) LIKE ? ESCAPE '\' THEN 2
+			WHEN LOWER(qual_name) LIKE ? ESCAPE '\' THEN 3
+			WHEN LOWER(file_path) LIKE ? ESCAPE '\' THEN 4
+			ELSE 5 END, workspace_id, repo_prefix, project_id, language, id`
+		escaped := escapeLikePattern(text)
+		args = append(args, text, text, escaped+"%", escaped+"%", "%"+escaped+"%")
+	} else {
+		querySQL += ` ORDER BY workspace_id, repo_prefix, project_id, language, id`
+	}
 	if query.Limit > 0 {
 		querySQL += " LIMIT ?"
 		args = append(args, query.Limit)
@@ -35,8 +47,9 @@ func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	args := make([]any, 0)
 	if query.Text != "" {
 		pattern := "%" + escapeLikePattern(query.Text) + "%"
-		parts = append(parts, `LOWER(id) LIKE ? ESCAPE '\'`)
-		args = append(args, strings.ToLower(pattern))
+		parts = append(parts, `(LOWER(id) LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\' OR LOWER(qual_name) LIKE ? ESCAPE '\' OR LOWER(file_path) LIKE ? ESCAPE '\')`)
+		value := strings.ToLower(pattern)
+		args = append(args, value, value, value, value)
 	}
 	appendStringInFilter(&parts, &args, "kind", query.Kinds)
 	appendStringInFilter(&parts, &args, "language", query.Languages)

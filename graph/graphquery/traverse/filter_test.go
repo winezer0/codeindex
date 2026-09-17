@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -24,7 +25,7 @@ func TestFilterEdgesOnlyPrecise(t *testing.T) {
 		{From: "a", To: "d", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred},
 	}
 	assert.Equal(t, edges[:2], FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{
-		States: []ResolutionState{StateResolved}, Origins: []string{basetypes.OriginLSPResolved, basetypes.OriginASTResolved},
+		States: []ResolutionState{querypolicy.StateResolved}, Origins: []string{basetypes.OriginLSPResolved, basetypes.OriginASTResolved},
 	}}))
 }
 func TestFilterEdgesOriginAllowlist(t *testing.T) {
@@ -111,7 +112,7 @@ func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T
 func TestValidateOptionsReportsUnknownConfidenceSelectors(t *testing.T) {
 	diagnostics := ValidateOptions(FilterOptions{Confidence: ConfidenceFilter{
 		Origins: []string{basetypes.OriginASTResolved, "unsupported", "unsupported"},
-		States:  []ResolutionState{StateResolved, ResolutionState("invalid"), ResolutionState("invalid")},
+		States:  []ResolutionState{querypolicy.StateResolved, ResolutionState("invalid"), ResolutionState("invalid")},
 	}})
 	assert.Equal(t, []Diagnostic{
 		{Code: DiagnosticUnknownOrigin, Message: `edge origin "unsupported" is not supported`, Count: 1},
@@ -130,10 +131,10 @@ func TestResolutionStateOfModuleUnresolvedTargetPreservesCandidateMeaning(t *tes
 			Language: basetypes.LanguageGo, Version: "v1.0.0",
 		}.ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
 	}
-	assert.Equal(t, StateUnresolved, ResolutionStateOf(withoutCandidates))
+	assert.Equal(t, querypolicy.StateUnresolved, ResolutionStateOf(withoutCandidates))
 	withCandidates := &basetypes.Edge{
 		From: "source", To: withoutCandidates.To, Kind: basetypes.EdgeDependsOnModule,
 		Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "NODE::candidate", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test candidate"}}}}},
 	}
-	assert.Equal(t, StateUnresolved, ResolutionStateOf(withCandidates))
+	assert.Equal(t, querypolicy.StateUnresolved, ResolutionStateOf(withCandidates))
 }

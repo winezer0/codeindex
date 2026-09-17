@@ -3,6 +3,8 @@ package traverse
 import (
 	"context"
 	"sort"
+
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 )
 
 func (e *Engine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
@@ -21,7 +23,7 @@ func (e *Engine) bidirectional(ctx context.Context, starts, targets []string, po
 }
 
 func selectReturnedPaths(result QueryResult, policy Policy) QueryResult {
-	if policy.ReturnMode == ReturnTopPaths || len(result.Paths) < 2 {
+	if policy.ReturnMode == querypolicy.ReturnTopPaths || len(result.Paths) < 2 {
 		return result
 	}
 	selected := make(map[string]Path)
@@ -56,7 +58,7 @@ func endpointPairKey(path Path) string {
 }
 
 func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
-	if mode == ReturnShortestPair {
+	if mode == querypolicy.ReturnShortestPair {
 		if len(candidate.Edges) != len(current.Edges) {
 			return len(candidate.Edges) < len(current.Edges)
 		}

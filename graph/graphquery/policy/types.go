@@ -36,6 +36,8 @@ const (
 	ProjectionPersistedOnly ProjectionMode = "persisted_only"
 	// ProjectionEnabled enables standard query-time projections.
 	ProjectionEnabled ProjectionMode = "enabled"
+	// ProjectionDisabled explicitly disables one projection family.
+	ProjectionDisabled ProjectionMode = "disabled"
 )
 
 // ResolutionState describes the query-time target shape of a relation.
@@ -71,11 +73,40 @@ type ConfidenceFilter struct {
 	States  []ResolutionState
 }
 
+// GraphScope restricts traversal to one persisted graph identity.
+type GraphScope struct {
+	WorkspaceID string
+	RepoPrefix  string
+	ProjectID   string
+	ScopeID     string
+}
+
+// BoundaryMode controls whether one traversal boundary is admitted.
+type BoundaryMode string
+
+const (
+	BoundaryAuto  BoundaryMode = "auto"
+	BoundaryAllow BoundaryMode = "allow"
+	BoundaryDeny  BoundaryMode = "deny"
+)
+
+// TraversalBoundary controls admission of non-local nodes and projected edges.
+type TraversalBoundary struct {
+	ExternalModules BoundaryMode
+	StandardLibrary BoundaryMode
+	CrossLanguage   BoundaryMode
+	SyntheticNodes  BoundaryMode
+	ContractNodes   BoundaryMode
+	ProjectionNodes BoundaryMode
+}
+
 // Policy controls filtering, projections, seed matching, and work budgets.
 type Policy struct {
 	Budget                     Budget
 	Profile                    basetypes.FlowProfile
 	Projection                 ProjectionMode
+	RouteHandlersProjection    ProjectionMode
+	MethodDispatchProjection   ProjectionMode
 	AllowedKinds               []basetypes.EdgeKind
 	AllowedFamilies            []basetypes.RelationFamily
 	AllowedLayers              []basetypes.RelationLayer
@@ -85,6 +116,8 @@ type Policy struct {
 	IncludeDynamicCandidates   bool
 	IncludeEvidenceEdges       bool
 	Confidence                 ConfidenceFilter
+	Scope                      GraphScope
+	TraversalBoundary          TraversalBoundary
 	ReturnMode                 ReturnMode
 	AllowFuzzySeeds            bool
 	MinSeedConfidence          float64
@@ -97,13 +130,19 @@ func Normalize(value Policy) Policy {
 	if value.Projection == "" {
 		value.Projection = ProjectionAuto
 	}
+	if value.RouteHandlersProjection == "" {
+		value.RouteHandlersProjection = ProjectionAuto
+	}
+	if value.MethodDispatchProjection == "" {
+		value.MethodDispatchProjection = ProjectionAuto
+	}
 	defaults := ForProfile(value.Profile)
 	if len(value.AllowedKinds) == 0 && len(value.AllowedFamilies) == 0 {
 		value.AllowedKinds = defaults.AllowedKinds
 	}
 	if value.Projection == ProjectionEnabled || value.Projection == ProjectionAuto {
-		value.IncludeRouteHandlers = value.IncludeRouteHandlers || defaults.IncludeRouteHandlers || value.Projection == ProjectionEnabled
-		value.IncludeMethodDispatch = value.IncludeMethodDispatch || defaults.IncludeMethodDispatch || value.Projection == ProjectionEnabled
+		value.IncludeRouteHandlers = projectionEnabled(value.RouteHandlersProjection, value.IncludeRouteHandlers, defaults.IncludeRouteHandlers, value.Projection == ProjectionEnabled)
+		value.IncludeMethodDispatch = projectionEnabled(value.MethodDispatchProjection, value.IncludeMethodDispatch, defaults.IncludeMethodDispatch, value.Projection == ProjectionEnabled)
 		value.AllowedKinds = includeProjectionKinds(value.AllowedKinds, value.IncludeRouteHandlers, value.IncludeMethodDispatch)
 	}
 	if value.Projection == ProjectionPersistedOnly {
@@ -124,6 +163,17 @@ func Normalize(value Policy) Policy {
 		value.SeedRelations = []basetypes.EdgeKind{basetypes.EdgeCalls}
 	}
 	return value
+}
+
+func projectionEnabled(mode ProjectionMode, requested, profileDefault, globalEnabled bool) bool {
+	switch mode {
+	case ProjectionEnabled:
+		return true
+	case ProjectionDisabled, ProjectionPersistedOnly:
+		return false
+	default:
+		return requested || profileDefault || globalEnabled
+	}
 }
 
 // includeProjectionKinds admits every projection edge enabled by the normalized policy.

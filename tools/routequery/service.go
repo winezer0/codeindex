@@ -49,7 +49,7 @@ func (s *Service) Query(ctx context.Context, req toolscontract.RouteSinkRequest)
 		}
 	}
 	if len(routeIDs) == 0 {
-		return toolscontract.RouteSinkResult{Flow: toolscontract.FlowPathResult{Profile: basetypes.FlowCall, Gaps: []toolscontract.Gap{{Code: "route_not_found"}}}}, nil
+		return toolscontract.RouteSinkResult{Flow: toolscontract.FlowPathResult{Profile: basetypes.FlowCall, Gaps: []toolscontract.Gap{{Code: toolscontract.GapRouteNotFound}}}}, nil
 	}
 	flow, err := s.flow.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
 		SourceIDs: routeIDs, TargetIDs: req.SinkIDs, Profile: basetypes.FlowCall,

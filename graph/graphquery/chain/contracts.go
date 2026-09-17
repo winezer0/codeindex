@@ -19,20 +19,12 @@ type VulnerabilityEndpoint = graphquery.VulnerabilityEndpoint
 type ChainHop = graphquery.ChainHop
 type VulnerabilityChain = graphquery.VulnerabilityChain
 type HydrateOptions = graphquery.HydrateOptions
-type QueryRequest = graphquery.QueryRequest
 type QueryResult = graphquery.QueryResult
 type Path = graphquery.Path
 type SeedCandidate = graphquery.SeedCandidate
 type SeedQueryResult = graphquery.SeedQueryResult
-type TraversalQuery = graphquery.TraversalQuery
 type Policy = querypolicy.Policy
 type Budget = querypolicy.Budget
-
-const (
-	DirectionForward       = querypolicy.DirectionForward
-	DirectionReverse       = querypolicy.DirectionReverse
-	DirectionBidirectional = querypolicy.DirectionBidirectional
-)
 
 // PathHydrator expands graph IDs into metadata and optional source snippets.
 type PathHydrator struct {

@@ -2,7 +2,6 @@ package traverse
 
 import (
 	"github.com/winezer0/codeindex/graph/graphquery"
-	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,13 +22,6 @@ const (
 	DirectionIncoming TraversalDirection = "backward"
 	// DirectionBoth follows incoming and outgoing edges.
 	DirectionBoth TraversalDirection = "both"
-)
-
-const (
-	// ProjectionNone traverses persisted edges only.
-	ProjectionNone ProjectionMode = querypolicy.ProjectionPersistedOnly
-	// ProjectionStandard includes the standard CodeIndex query projections.
-	ProjectionStandard ProjectionMode = querypolicy.ProjectionEnabled
 )
 
 // Request configures bounded subgraph traversal.

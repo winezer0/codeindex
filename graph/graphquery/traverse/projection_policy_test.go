@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -93,7 +94,7 @@ func TestMethodDispatchProjectionBuildsLazilyOnce(t *testing.T) {
 		t.Fatalf("constructor read projection snapshot: nodes=%d edges=%d", reader.allNodes, reader.allEdges)
 	}
 	persisted := QueryRequest{Starts: []string{"iface.Run"}, Policy: Policy{
-		Projection: ProjectionPersistedOnly, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8},
+		Projection: querypolicy.ProjectionPersistedOnly, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8},
 	}}
 	if _, err := engine.QueryContext(ctx, persisted); err != nil {
 		t.Fatal(err)
@@ -133,12 +134,14 @@ func TestTraversalReadsEachFrontierInBatch(t *testing.T) {
 	}
 	result, err := mustEngine(t, reader).QueryContext(ctx, QueryRequest{
 		Starts: []string{"a", "b"}, Targets: []string{"a.next", "b.next"},
-		Policy: Policy{Projection: ProjectionPersistedOnly, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8}},
+		Policy: Policy{Projection: querypolicy.ProjectionPersistedOnly, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Budget: Budget{MaxDepth: 1, MaxPaths: 4, MaxStates: 8}},
 	})
 	if err != nil || len(result.Paths) != 2 {
 		t.Fatalf("batch traversal result=%+v err=%v", result, err)
 	}
-	if reader.outSingle != 0 || reader.inSingle != 0 || reader.outBatch != 2 {
+	// Nodes already at MaxDepth are terminal budget boundaries and must not
+	// trigger an extra adjacency read.
+	if reader.outSingle != 0 || reader.inSingle != 0 || reader.outBatch != 1 {
 		t.Fatalf("adjacency reads: out-single=%d in-single=%d out-batch=%d in-batch=%d", reader.outSingle, reader.inSingle, reader.outBatch, reader.inBatch)
 	}
 }
@@ -164,7 +167,7 @@ func TestCandidateProjectionBatchesFrontierLookups(t *testing.T) {
 		}
 	}
 	view := NewGraphView(reader)
-	policy := Policy{IncludePotentialCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
+	policy := Policy{IncludePotentialCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{querypolicy.StatePotential}}}
 	outgoing, err := view.OutgoingContextBatch(ctx, []string{"a", "b"}, policy)
 	if err != nil || len(outgoing["a"]) != 1 || len(outgoing["b"]) != 1 || reader.nodeBatch != 1 {
 		t.Fatalf("outgoing=%v node-batches=%d err=%v", outgoing, reader.nodeBatch, err)
@@ -190,14 +193,14 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls})
 	without := mustEngine(t, graph)
 	result, err := without.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}},
 	})
 	if err != nil || len(result.Paths) != 0 {
 		t.Fatalf("route-disabled result = %+v, error = %v", result, err)
 	}
 	result, err = without.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 3}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteToHandler, basetypes.EdgeCalls}, IncludeRouteHandlers: true},
 	})
 	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteToHandler {
@@ -321,7 +324,7 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
 	engine := mustEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"iface-method"}, Targets: []string{"impl-method"}, Direction: DirectionBidirectional,
+		Starts: []string{"iface-method"}, Targets: []string{"impl-method"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 2}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeMethodDispatchTo}, IncludeMethodDispatch: true},
 	})
 	if err != nil || len(result.Paths) != 1 || result.Paths[0].Edges[0].Kind != basetypes.EdgeMethodDispatchTo {
@@ -329,14 +332,14 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
+		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}}},
 	})
 	if err != nil || len(result.Paths) != 0 {
 		t.Fatalf("speculative-disabled result = %+v, error = %v", result, err)
 	}
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
+		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 	if err != nil || len(result.Paths) != 1 {
@@ -373,7 +376,7 @@ func TestDataFlowProfileNormalizesReadDirection(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "reader", To: "value", Kind: basetypes.EdgeReads})
 	engine := mustEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"value"}, Targets: []string{"reader"}, Direction: DirectionForward,
+		Starts: []string{"value"}, Targets: []string{"reader"}, Direction: querypolicy.DirectionForward,
 		Policy: Policy{Budget: Budget{MaxDepth: 1}, Profile: basetypes.FlowData},
 	})
 	if err != nil || len(result.Paths) != 1 {

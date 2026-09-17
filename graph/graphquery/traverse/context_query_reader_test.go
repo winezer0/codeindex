@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -101,7 +102,7 @@ func TestContextEngineAcceptsReaderlessContextSource(t *testing.T) {
 		t.Fatalf("NewEngine() error = %v", err)
 	}
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: querypolicy.DirectionBidirectional,
 		Policy: Policy{Budget: Budget{MaxDepth: 2, MaxPaths: 1}, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -43,9 +44,9 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	}
 	var result QueryResult
 	switch request.Direction {
-	case DirectionReverse:
+	case querypolicy.DirectionReverse:
 		result = e.reverse(ctx, request.Starts, request.Targets, policy)
-	case DirectionBidirectional:
+	case querypolicy.DirectionBidirectional:
 		result = e.bidirectional(ctx, request.Starts, request.Targets, policy)
 	default:
 		result = e.forward(ctx, request.Starts, request.Targets, policy)
@@ -65,19 +66,21 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		}
 	}
 	if result.Truncated {
-		code := "truncated"
+		code := graphquery.TruncationGeneric
 		message := "query traversal was bounded"
 		switch {
 		case cancelled(ctx):
-			code, message = diagnosticCancelled, "query context was cancelled"
+			code, message = graphquery.TruncationCancelled, "query context was cancelled"
+		case resultDepth(result) >= policy.Budget.MaxDepth:
+			code, message = graphquery.TruncationMaxDepth, "query depth budget was exhausted"
 		case result.Stats.TraversedEdges >= policy.Budget.MaxEdges:
-			code, message = TruncationMaxEdges, "query edge budget was exhausted"
+			code, message = graphquery.TruncationMaxEdges, "query edge budget was exhausted"
 		case result.Stats.VisitedStates >= policy.Budget.MaxStates:
-			code, message = diagnosticStates, "query state budget was exhausted"
+			code, message = graphquery.TruncationStateBudget, "query state budget was exhausted"
 		case len(result.Paths) >= policy.Budget.MaxPaths:
-			code, message = "path_budget", "query path budget was exhausted"
+			code, message = graphquery.TruncationPathBudget, "query path budget was exhausted"
 		case result.Stats.MaxFanout > policy.Budget.MaxFanout:
-			code, message = diagnosticFanout, "query fan-out budget was exhausted"
+			code, message = graphquery.TruncationFanoutBudget, "query fan-out budget was exhausted"
 		}
 		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
@@ -88,7 +91,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	}
 	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
 		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
-			Code: "no_path", From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+			Code: graphquery.GapNoPath, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
 		})
 	}
 	result.Truncation = Truncation{
@@ -109,14 +112,14 @@ func resultDepth(result QueryResult) int {
 	return depth
 }
 func derivePathState(path Path) ResolutionState {
-	state := StateResolved
+	state := querypolicy.StateResolved
 	for _, edge := range path.Edges {
 		edgeState := ResolutionStateOf(edge)
-		if edgeState == StatePotential {
-			return StatePotential
+		if edgeState == querypolicy.StatePotential {
+			return querypolicy.StatePotential
 		}
-		if edgeState == StateUnresolved {
-			state = StateUnresolved
+		if edgeState == querypolicy.StateUnresolved {
+			state = querypolicy.StateUnresolved
 		}
 	}
 	return state

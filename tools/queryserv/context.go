@@ -22,7 +22,7 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 		query = req.Query
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	n, err := s.resolveNodeWithFilter(ctx, query, filter)
+	n, err := s.resolveNodeSearch(ctx, query, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
