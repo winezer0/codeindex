@@ -3054,3 +3054,15 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Removed the superseded `others/dataflow` engine and the `FlowBetween`, `FindDataflowPaths`, and source/sink-candidate service contracts after migrating their integration coverage to `QueryFlowPaths(FlowData)`. Data-flow endpoint validation now also recognizes query-only endpoints that exist through graph adjacency, preserving external API source/sink paths without materializing synthetic nodes.
 - `QueryPathContext` now accepts explicit source and sink anchor IDs independently from confirmed graph paths. Audit consumers can therefore load bounded whole-callable context for incomplete paths without fabricating source-to-sink reachability evidence.
 - Removed the final public `TraceCallPath` compatibility projection and its DTOs. Flow-call tests and benchmarks now target `QueryFlowPaths(FlowCall)` directly; the internal call-path enhancer remains available only behind canonical query composition.
+## 2026-09-17 shared text search engine
+
+- Added the root-level `textsearch` package as the shared bounded repository text-search capability.
+- `tools/grepcode` now adapts its existing request and response contract to `textsearch` line-mode execution while preserving path, glob, ignored-directory, binary-file, result-limit, and line-content semantics.
+- The shared engine provides deterministic ordering, bounded concurrent file reads, per-line and whole-file matching, strict or partial file-error policies, caller-frozen file lists, and optional content-digest validation.
+- Pattern routing is pre-indexed by normalized extension suffix before file reads; matching preserves stable Pattern ID order, rune-based columns, bounded reads, total/file/match budgets, and symlink-safe frozen paths.
+- Added a reproducible 100-file/64-pattern benchmark for allocation and latency tracking of the shared multi-pattern path.
+- `ExecuteTo` now drains worker results through an ordered collector and emits directly to the caller Sink; Sink failures cancel outstanding work and propagate without retaining the full flattened match set.
+- `grep_code` keeps its legacy search-root-relative result paths, path-aware glob behavior, and exact allowed-file inventory semantics; shared patterns expose exact files and prefixes separately.
+- File routing now precedes file and total-byte admission. Frozen inventories are re-statted, total-byte reservations are conservative, long lines are matched without `bufio.Scanner`, and truncation diagnostics identify only the affected Pattern IDs.
+- Pattern-check work has its own deterministic budget and diagnostic counter; files are admitted only when all applicable Pattern checks fit the remaining allowance.
+- The package is intentionally independent of MCP, tool contracts, ScanEngine rules, findings, and AuditFlow types.

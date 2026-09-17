@@ -48,3 +48,38 @@ func TestSearchRejectsTraversalAndBoundsResults(t *testing.T) {
 		t.Fatalf("bounded result = %+v", result)
 	}
 }
+
+func TestSearchPreservesPathGlobAndAllowedFileSemantics(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "src")
+	if err := os.MkdirAll(filepath.Join(source, "nested"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"main.go": "hit\n", "nested/other.go": "hit\n"} {
+		if err := os.WriteFile(filepath.Join(source, filepath.FromSlash(name)), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	searcher, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := searcher.Search(context.Background(), Request{
+		Pattern: "hit", Path: "src", Glob: "nested/*.go", AllowedPaths: []string{"nested/other.go"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Matches) != 1 || result.Matches[0].FilePath != "nested/other.go" {
+		t.Fatalf("matches = %+v", result.Matches)
+	}
+	result, err = searcher.Search(context.Background(), Request{
+		Pattern: "hit", Path: "src", AllowedPaths: []string{"nested"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Matches) != 0 {
+		t.Fatalf("directory unexpectedly treated as an allowed file: %+v", result.Matches)
+	}
+}
