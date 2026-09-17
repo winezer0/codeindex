@@ -39,44 +39,12 @@ func TestAuditNavigationQueries(t *testing.T) {
 				}
 			},
 		},
-		{
-			name: "source sink candidates use caller patterns",
-			run: func(t *testing.T) {
-				result, err := svc.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"input"}, SinkPatterns: []string{"cmd"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
-				if err != nil {
-					t.Fatalf("FindSourceToSinkCandidates: %v", err)
-				}
-				if len(result.Candidates) != 1 || result.Candidates[0].Source.ID != testHandleParamID || result.Candidates[0].Sink.ID != testRunParamID {
-					t.Fatalf("candidates = %+v", result)
-				}
-			},
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, test.run)
 	}
 }
 
-func TestSourceSinkCandidatesIncludeUnresolvedDataflowEndpoints(t *testing.T) {
-	source := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", FilePath: "handler.go", StartLine: 3, Language: basetypes.LanguageGo}.ToNodeID()
-	sink := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", FilePath: "handler.go", StartLine: 5, Language: basetypes.LanguageGo}.ToNodeID()
-	local := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value", FilePath: "handler.go", StartLine: 3, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	graph := graph_memory.New()
-	if err := graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: local, Kind: basetypes.KindLocal, Name: "value", FilePath: "handler.go", Language: basetypes.LanguageGo}}, []*basetypes.Edge{
-		{From: source, To: local, Kind: basetypes.EdgeReturnsTo, SourceFile: "handler.go", Line: 3, Origin: basetypes.OriginASTInferred},
-		{From: local, To: sink, Kind: basetypes.EdgeArgOf, SourceFile: "handler.go", Line: 5, Origin: basetypes.OriginASTInferred},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	service, err := NewService(graph)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := service.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"Query"}, SinkPatterns: []string{"Command"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
-	if err != nil || len(result.Candidates) != 1 || len(result.Candidates[0].Paths) != 1 {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-}
 func TestSearchResolutionAndPreparationState(t *testing.T) {
 	svc := newTestService(t)
 	hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Limit: 5})
@@ -102,13 +70,6 @@ func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 	}
 	if !auditResult.Truncated || auditResult.Callees == nil || len(auditResult.Uncertainties) != 1 {
 		t.Fatalf("context = %+v, want shared-budget truncation after canonical call queries", auditResult)
-	}
-	candidates, err := svc.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"put"}, SinkPatterns: []string{"cmd"}, ScanBudget: 90})
-	if err != nil {
-		t.Fatalf("FindSourceToSinkCandidates: %v", err)
-	}
-	if len(candidates.Candidates) != 0 {
-		t.Fatalf("substring pattern returned candidates = %+v", candidates)
 	}
 }
 

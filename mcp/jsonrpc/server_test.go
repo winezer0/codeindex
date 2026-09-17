@@ -61,9 +61,9 @@ func TestHandleToolsCallReturnsContentText(t *testing.T) {
 		t.Fatalf("tool text = %s, want Handle result", result.Content[0].Text)
 	}
 }
-func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
+func TestHandleToolsCallFlowQueryPreservesMissingPairContract(t *testing.T) {
 	server := newTestServer(t)
-	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"main.go","target":"missing","include_evidence_edges":true}}}`
+	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"code_flow_query","arguments":{"source_ids":["main.go::Handle"],"target_ids":["missing"],"profile":"call"}}}`
 	resp := callAndDecode(t, server, raw)
 	if resp.Error != nil {
 		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
@@ -75,17 +75,17 @@ func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 	if toolResult.IsError || len(toolResult.Content) != 1 {
 		t.Fatalf("tool result = %+v, want successful content", toolResult)
 	}
-	var result toolscontract.CallPathResult
+	var result toolscontract.FlowPathResult
 	if err := json.Unmarshal([]byte(toolResult.Content[0].Text), &result); err != nil {
 		t.Fatalf("decode call path result: %v text=%s", err, toolResult.Content[0].Text)
 	}
-	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "target_not_found" || result.Gaps[0].LowerBound != nil {
-		t.Fatalf("result = %+v, want target gap with null lower bound", result)
+	if len(result.Paths) != 0 || len(result.Pairs) != 1 || result.Pairs[0].State != toolscontract.FlowPairTargetMissing {
+		t.Fatalf("result = %+v, want target_missing pair", result)
 	}
 }
-func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
+func TestHandleToolsCallFlowQueryReturnsSuccessPathEvidence(t *testing.T) {
 	server := newCallPathServer(t)
-	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"source","target":"target"}}}`
+	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"code_flow_query","arguments":{"source_ids":["source"],"target_ids":["target"],"profile":"call"}}}`
 	resp := callAndDecode(t, server, raw)
 	if resp.Error != nil {
 		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
@@ -94,7 +94,7 @@ func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	if err := json.Unmarshal(resp.Result, &toolResult); err != nil {
 		t.Fatalf("decode tool result: %v", err)
 	}
-	var result toolscontract.CallPathResult
+	var result toolscontract.FlowPathResult
 	if len(toolResult.Content) != 1 || toolResult.IsError || json.Unmarshal([]byte(toolResult.Content[0].Text), &result) != nil {
 		t.Fatalf("tool result = %+v, want successful path content", toolResult)
 	}
@@ -346,10 +346,10 @@ func assertToolsList(t *testing.T, resp testResponse) {
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
-		"code_snippet", "codeindex_status", "dependency_impact",
-		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "find_reachable_sinks", "find_source_to_sink_candidates", "flow_between",
+		"code_flow_query", "code_path_context", "code_route_sink_query", "code_snippet", "codeindex_status", "dependency_impact",
+		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_entrypoints", "find_reachable_sinks",
 		"get_audit_context", "get_file_summary", "get_symbol_context", "graph_query",
-		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols", "trace_call_path",
+		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols",
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("tool count = %d, want %d", len(tools), len(want))

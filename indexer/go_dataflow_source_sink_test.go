@@ -32,26 +32,36 @@ func Read(c *gin.Context) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{
-		SourcePatterns: []string{"Query"}, SinkPatterns: []string{"Open"},
+	var sourceIDs, sinkIDs []string
+	for _, edge := range graphtestutil.AllEdges(t, context.Background(), graph) {
+		if edge == nil {
+			continue
+		}
+		if basetypes.ToNodeFromID(edge.From).SymbolName() == "Query" {
+			sourceIDs = append(sourceIDs, edge.From)
+		}
+		if basetypes.ToNodeFromID(edge.To).SymbolName() == "Open" {
+			sinkIDs = append(sinkIDs, edge.To)
+		}
+	}
+	result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+		SourceIDs: sourceIDs, TargetIDs: sinkIDs, Profile: basetypes.FlowData,
 		Language: "go", MaxDepth: 4, Limit: 4, ScanBudget: 200,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Candidates) != 2 {
-		t.Fatalf("candidates = %+v dataflow = %v", result.Candidates, dataflowSummary(t, graph))
+	if len(result.Paths) != 1 {
+		t.Fatalf("paths = %+v dataflow = %v", result.Paths, dataflowSummary(t, graph))
 	}
-	wantLengths := map[string]int{"Query": 3, "filePath": 2}
-	for _, candidate := range result.Candidates {
-		if len(candidate.Paths) != 1 {
-			t.Fatalf("candidate paths = %+v", candidate)
+	wantLengths := map[string]int{"Query": 3}
+	for _, path := range result.Paths {
+		sourceName := basetypes.ToNodeFromID(path.NodeIDs[0]).SymbolName()
+		want, ok := wantLengths[sourceName]
+		if !ok || len(path.NodeIDs) != want {
+			t.Fatalf("source=%q path=%+v", sourceName, path)
 		}
-		want, ok := wantLengths[candidate.Source.Name]
-		if !ok || len(candidate.Paths[0].IDs) != want {
-			t.Fatalf("source=%q path=%+v", candidate.Source.Name, candidate.Paths[0])
-		}
-		delete(wantLengths, candidate.Source.Name)
+		delete(wantLengths, sourceName)
 	}
 	if len(wantLengths) != 0 {
 		t.Fatalf("missing source anchors: %v", wantLengths)

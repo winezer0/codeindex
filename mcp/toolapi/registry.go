@@ -299,16 +299,6 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		Handler: wrapContext(service.FindReachableSinks),
 	})
 	r.register(Tool{
-		Name:        "find_source_to_sink_candidates",
-		Description: "Find static data-flow candidates from caller-specified source and sink patterns without built-in security rules.",
-		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"source_patterns": stringArraySchema("Source names, IDs, qualified names, or glob patterns."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
-			"repo_prefix": stringSchema("Optional repository prefix filter."), "language": stringSchema("Optional language filter."),
-			"max_depth": integerSchema("Maximum data-flow traversal depth."), "limit": integerSchema("Maximum candidate pairs."), "candidate_limit": integerSchema("Maximum source or sink candidates per pattern set."), "scan_budget": integerSchema("Maximum graph nodes and edges scanned."), "confidence": confidenceSchema(),
-		}), []string{"source_patterns", "sink_patterns"}),
-		Handler: wrapContext(service.FindSourceToSinkCandidates),
-	})
-	r.register(Tool{
 		Name:        "get_symbol_context",
 		Description: "Return a symbol definition with adjacent edges, callers, callees, and data-flow evidence.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
@@ -342,47 +332,36 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		Handler:     wrapContext(service.FindCallees),
 	})
 	r.register(Tool{
-		Name:        "trace_call_path",
-		Description: "Trace bounded call paths between two symbols.",
+		Name:        "code_flow_query",
+		Description: "Query bounded call, data, or taint paths with explicit pair outcomes and incomplete evidence.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"source":                     stringSchema("Source symbol query."),
-			"target":                     stringSchema("Target symbol query."),
-			"edge_kinds":                 stringArraySchema("Allowed path edge kinds."),
-			"confidence":                 confidenceSchema(),
-			"include_dynamic_candidates": booleanSchema("Include query-time dynamic candidate branches."),
-			"include_evidence_edges":     booleanSchema("Include filtered relation edges in gaps."),
-			"max_depth":                  integerSchema("Maximum call graph traversal depth."),
-			"limit":                      integerSchema("Maximum number of paths."),
-			"scan_budget":                integerSchema("Maximum number of inspected adjacency edges."),
-			"max_candidate_branches":     integerSchema("Maximum dynamic candidate branches."),
-		}), []string{"source", "target"}),
-		Handler: wrapContext(service.TraceCallPath),
+			"source_ids": stringArraySchema("Source node IDs."), "target_ids": stringArraySchema("Target node IDs."),
+			"profile": stringSchema("Flow profile: call, data, or taint."), "edge_kinds": stringArraySchema("Optional allowed edge kinds."),
+			"include_potential_candidates": booleanSchema("Include potential candidate branches."), "include_dynamic_candidates": booleanSchema("Include dynamic candidate branches."),
+			"include_evidence_edges": booleanSchema("Include evidence edges in gaps."), "max_depth": integerSchema("Maximum path depth."),
+			"limit": integerSchema("Maximum paths."), "scan_budget": integerSchema("Maximum inspected edges."), "max_candidate_branches": integerSchema("Maximum candidate branches."),
+		}), []string{"source_ids", "target_ids", "profile"}),
+		Handler: wrapContext(service.QueryFlowPaths),
 	})
 	r.register(Tool{
-		Name:        "flow_between",
-		Description: "Find data-flow paths between source and sink node IDs.",
-		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"source_id":   stringSchema("Source node ID."),
-			"sink_id":     stringSchema("Sink node ID."),
-			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
-			"limit":       integerSchema("Maximum number of paths."),
-			"scan_budget": integerSchema("Maximum number of scanned edges."),
-			"confidence":  confidenceSchema(),
-		}), []string{"source_id", "sink_id"}),
-		Handler: wrapContext(service.FlowBetween),
+		Name:        "code_route_sink_query",
+		Description: "Discover or select routes and verify direct route-to-sink execution paths.",
+		InputSchema: objectSchema(map[string]any{
+			"route_ids": stringArraySchema("Optional route node IDs; omitted IDs trigger route discovery."), "sink_ids": stringArraySchema("Sink callable node IDs."),
+			"paths": stringArraySchema("Optional repository paths for route discovery."), "languages": stringArraySchema("Optional route languages."),
+			"max_depth": integerSchema("Maximum path depth."), "limit": integerSchema("Maximum paths."), "scan_budget": integerSchema("Maximum inspected edges."),
+		}, []string{"sink_ids"}),
+		Handler: wrapContext(service.QueryRouteSinkPaths),
 	})
 	r.register(Tool{
-		Name:        "find_dataflow_paths",
-		Description: "Find bounded data-flow paths from source node IDs to target node IDs.",
-		InputSchema: objectSchema(withScopeFilter(map[string]any{
-			"source_ids":  stringArraySchema("Source node IDs."),
-			"target_ids":  stringArraySchema("Target node IDs."),
-			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
-			"limit":       integerSchema("Maximum number of paths."),
-			"scan_budget": integerSchema("Maximum number of scanned edges."),
-			"confidence":  confidenceSchema(),
-		}), []string{"source_ids", "target_ids"}),
-		Handler: wrapContext(service.FindDataflowPaths),
+		Name:        "code_path_context",
+		Description: "Return complete untrusted callable sources for an existing flow result or flow query.",
+		InputSchema: objectSchema(map[string]any{
+			"flow":          map[string]any{"type": "object", "description": "Existing code_flow_query result."},
+			"query":         map[string]any{"type": "object", "description": "Optional flow request when no result is supplied."},
+			"allowed_paths": stringArraySchema("Allowed repository paths."), "max_callables": integerSchema("Maximum complete callables."), "max_source_bytes": integerSchema("Maximum total source bytes."),
+		}, nil),
+		Handler: wrapContext(service.QueryPathContext),
 	})
 	r.register(Tool{
 		Name:        "find_entrypoints",

@@ -27,9 +27,9 @@ type GraphQueryService interface {
 	ResolveTypeEvidence(context.Context, TypeResolutionRequest) (TypeResolutionResult, error)
 	FindCallers(context.Context, CallQueryRequest) (CallQueryResult, error)
 	FindCallees(context.Context, CallQueryRequest) (CallQueryResult, error)
-	TraceCallPath(context.Context, CallPathRequest) (CallPathResult, error)
-	FlowBetween(context.Context, FlowBetweenRequest) (FlowBetweenResult, error)
-	FindDataflowPaths(context.Context, DataflowPathsRequest) (DataflowPathsResult, error)
+	QueryFlowPaths(context.Context, FlowPathRequest) (FlowPathResult, error)
+	QueryRouteSinkPaths(context.Context, RouteSinkRequest) (RouteSinkResult, error)
+	QueryPathContext(context.Context, PathContextRequest) (PathContextResult, error)
 }
 
 // AnalysisService is the application-facing structural analysis surface.
@@ -44,7 +44,6 @@ type AnalysisService interface {
 type AuditService interface {
 	GetAuditContext(context.Context, AuditContextRequest) (AuditContextResult, error)
 	FindReachableSinks(context.Context, ReachableSinksRequest) (ReachableSinksResult, error)
-	FindSourceToSinkCandidates(context.Context, SourceSinkCandidatesRequest) (SourceSinkCandidatesResult, error)
 }
 
 // QueryService is the composed application-facing query surface. It is

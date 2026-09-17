@@ -40,10 +40,10 @@ func TestHandlerHealthAndTools(t *testing.T) {
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
-		"code_snippet", "codeindex_status", "dependency_impact",
-		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "find_reachable_sinks", "find_source_to_sink_candidates", "flow_between",
+		"code_flow_query", "code_path_context", "code_route_sink_query", "code_snippet", "codeindex_status", "dependency_impact",
+		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_entrypoints", "find_reachable_sinks",
 		"get_audit_context", "get_file_summary", "get_symbol_context", "graph_query",
-		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols", "trace_call_path",
+		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols",
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("tool count = %d, want %d", len(tools), len(want))
@@ -70,24 +70,21 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 		t.Fatalf("status = %+v, want ready counts", result)
 	}
 }
-func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
+func TestHandlerFlowQueryPreservesMissingPairContract(t *testing.T) {
 	handler := newTestHandler(t)
-	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_evidence_edges":true}`))
-	var result toolscontract.CallPathResult
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/code_flow_query", []byte(`{"source_ids":["main.go::Handle"],"target_ids":["missing"],"profile":"call"}`))
+	var result toolscontract.FlowPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)
 	}
-	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "target_not_found" {
-		t.Fatalf("result = %+v, want target gap", result)
-	}
-	if result.Gaps[0].LowerBound != nil {
-		t.Fatalf("gap lower bound = %v, want null", result.Gaps[0].LowerBound)
+	if len(result.Paths) != 0 || len(result.Pairs) != 1 || result.Pairs[0].State != toolscontract.FlowPairTargetMissing {
+		t.Fatalf("result = %+v, want target_missing pair", result)
 	}
 }
-func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
+func TestHandlerFlowQueryReturnsSuccessPathEvidence(t *testing.T) {
 	handler := newCallPathHandler(t)
-	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target"}`))
-	var result toolscontract.CallPathResult
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/code_flow_query", []byte(`{"source_ids":["source"],"target_ids":["target"],"profile":"call"}`))
+	var result toolscontract.FlowPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)
 	}

@@ -4,7 +4,7 @@ import "github.com/winezer0/parser/basetypes"
 
 const (
 	// QueryContractVersion is the consumer contract version.
-	QueryContractVersion = "codeindex-query-v3"
+	QueryContractVersion = "codeindex-query-v4"
 	// TruncationReasonLimit indicates that the result limit was reached.
 	TruncationReasonLimit = "limit"
 	// TruncationReasonMaxDepth indicates traversal depth truncation.

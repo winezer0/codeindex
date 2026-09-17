@@ -6,7 +6,6 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery/importbinding"
-	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -109,7 +108,7 @@ func (c *summaryCollector) classifyEdge(edge *basetypes.Edge, nodeIDs map[string
 	switch {
 	case nodeIDs[edge.From] && edge.Kind == basetypes.EdgeCalls:
 		c.appendEdge(&c.result.Calls, edge)
-	case nodeIDs[edge.From] && dataflow.IsDataflowKind(edge.Kind):
+	case nodeIDs[edge.From] && basetypes.IsDataFlowKind(edge.Kind):
 		c.appendEdge(&c.result.DataFlows, edge)
 	}
 }

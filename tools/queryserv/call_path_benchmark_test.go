@@ -14,7 +14,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func BenchmarkTraceCallPathBackends(b *testing.B) {
+func BenchmarkFlowCallBackends(b *testing.B) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		b.Run(backend, func(b *testing.B) {
 			store := benchmarkCallPathStore(b, backend, 1024)
@@ -22,15 +22,15 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 			if err != nil {
 				b.Fatalf("NewService: %v", err)
 			}
-			req := toolscontract.CallPathRequest{
-				Source: benchmarkScopedNodeID("node-0"), Target: benchmarkScopedNodeID("node-1023"),
+			req := toolscontract.FlowPathRequest{
+				SourceIDs: []string{benchmarkScopedNodeID("node-0")}, TargetIDs: []string{benchmarkScopedNodeID("node-1023")}, Profile: basetypes.FlowCall,
 				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
 			}
-			var result toolscontract.CallPathResult
+			var result toolscontract.FlowPathResult
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				result, err = service.TraceCallPath(context.Background(), req)
+				result, err = service.QueryFlowPaths(context.Background(), req)
 				if err != nil || len(result.Paths) != 1 {
 					b.Fatalf("TraceCallPath() = %+v, %v", result, err)
 				}
@@ -40,7 +40,7 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 		})
 	}
 }
-func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
+func BenchmarkFlowCallBackendShapes(b *testing.B) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		for _, scenario := range []string{"high_fanout_reachable", "high_fanout_unreachable", "unbalanced_frontiers"} {
 			backend, scenario := backend, scenario
@@ -51,15 +51,15 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 				if err != nil {
 					b.Fatalf("NewService: %v", err)
 				}
-				req := toolscontract.CallPathRequest{
-					Source: nodes[0].ID, Target: nodes[1].ID,
+				req := toolscontract.FlowPathRequest{
+					SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[1].ID}, Profile: basetypes.FlowCall,
 					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
 				}
-				var result toolscontract.CallPathResult
+				var result toolscontract.FlowPathResult
 				b.ReportAllocs()
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					result, err = service.TraceCallPath(context.Background(), req)
+					result, err = service.QueryFlowPaths(context.Background(), req)
 					if err != nil {
 						b.Fatalf("TraceCallPath() = %+v, %v", result, err)
 					}
@@ -70,7 +70,7 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 		}
 	}
 }
-func TestTraceCallPathBackendScanBaselines(t *testing.T) {
+func TestFlowCallBackendScanBaselines(t *testing.T) {
 	tests := []struct {
 		name      string
 		wantPaths int
@@ -90,7 +90,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: nodes[0].ID, Target: nodes[1].ID, MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[1].ID}, Profile: basetypes.FlowCall, MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}

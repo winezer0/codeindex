@@ -114,17 +114,11 @@ func resultScanStats(result any) (int, int, string) {
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	case contract.CallQueryResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case contract.CallPathResult:
-		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case contract.FlowBetweenResult:
-		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case contract.DataflowPathsResult:
+	case contract.FlowPathResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	case contract.DependencyImpactResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	case contract.ReachableSinksResult:
-		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case contract.SourceSinkCandidatesResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	default:
 		return 0, 0, ""

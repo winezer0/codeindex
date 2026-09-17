@@ -3043,3 +3043,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Renamed the phase entry files to `phase_0_prescan.go`, `phase_1_parse.go`, and `phase_3_resolve.go`.
 - Split deterministic graph enrichment and module-binding dependency projection from the former combined Resolver file into `phase_2_enrich.go`.
 - The split is structural only: the public phase methods, execution order, resolution states, and diagnostics remain unchanged.
+## 2026-09-17 Unified flow-query package boundary
+
+- `graph/graphquery/flowresult` owns profile-neutral normalization of confirmed paths, unresolved boundaries, gaps, confidence, and truncation evidence. It has no protocol or audit semantics.
+- `tools/flowquery` owns `FlowCall`, `FlowData`, and `FlowTaint` request validation, traversal policy, scope enforcement, and tool-contract projection.
+- `tools/queryserv` remains the composition and compatibility facade. It owns revision-scoped engine reuse and delegates canonical flow execution to `tools/flowquery`; the new package does not depend on `queryserv`.
+- This split intentionally keeps route binding and source-context assembly out of `flowquery`; those capabilities will live in separate `tools/routequery` and `tools/pathcontext` packages.
+- `tools/routequery` composes route discovery and `FlowCall`; `tools/pathcontext` composes flow evidence, enclosing-callable lookup, and bounded whole-function reads over the same service instance.
+- Query contract v4 exposes `code_flow_query`, `code_route_sink_query`, and `code_path_context` consistently through MCP, HTTP, and JSON-RPC. Removed legacy protocol names are not aliases.
+- Removed the superseded `others/dataflow` engine and the `FlowBetween`, `FindDataflowPaths`, and source/sink-candidate service contracts after migrating their integration coverage to `QueryFlowPaths(FlowData)`. Data-flow endpoint validation now also recognizes query-only endpoints that exist through graph adjacency, preserving external API source/sink paths without materializing synthetic nodes.
+- `QueryPathContext` now accepts explicit source and sink anchor IDs independently from confirmed graph paths. Audit consumers can therefore load bounded whole-callable context for incomplete paths without fabricating source-to-sink reachability evidence.
+- Removed the final public `TraceCallPath` compatibility projection and its DTOs. Flow-call tests and benchmarks now target `QueryFlowPaths(FlowCall)` directly; the internal call-path enhancer remains available only behind canonical query composition.

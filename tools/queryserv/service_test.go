@@ -185,7 +185,7 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 		testHandleParamID + "-value_flow-" + testHandleLocalID,
 	})
 }
-func TestCallsAndTraceCallPath(t *testing.T) {
+func TestCallsAndFlowCall(t *testing.T) {
 	svc := newTestService(t)
 	callees, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5})
 	if err != nil {
@@ -207,9 +207,10 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::RunCommand",
 		"main.go::Handle",
 	})
-	path, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{
-		Source: "main.go::Handle",
-		Target: "std::os/exec::Command",
+	path, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+		SourceIDs: []string{"main.go::Handle"},
+		TargetIDs: []string{"std::os/exec::Command"},
+		Profile: basetypes.FlowCall,
 		Limit:  3,
 	})
 	if err != nil {
@@ -467,7 +468,7 @@ func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		t.Fatalf("dynamic candidates = %+v, want one candidate branch", with)
 	}
 }
-func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
+func TestFlowCallExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	ctx := context.Background()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
 	graph := graph_memory.New()
@@ -488,14 +489,14 @@ func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	without, err := svc.TraceCallPath(ctx, toolscontract.CallPathRequest{Source: "root", Target: "sink", MaxDepth: 3})
+	without, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{"root"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, MaxDepth: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(without.Paths) != 0 {
 		t.Fatalf("default dynamic paths = %#v, want none", without.Paths)
 	}
-	with, err := svc.TraceCallPath(ctx, toolscontract.CallPathRequest{Source: "root", Target: "sink", MaxDepth: 3, IncludeDynamicCandidates: true})
+	with, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{"root"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, MaxDepth: 3, IncludeDynamicCandidates: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,16 +504,7 @@ func TestTraceCallPathExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 		t.Fatalf("dynamic paths = %#v, result = %#v, want candidate projection", with.Paths, with)
 	}
 }
-func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
-	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "missing-source", Target: "missing-target"})
-	if err != nil {
-		t.Fatalf("TraceCallPath: %v", err)
-	}
-	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "source_not_found" {
-		t.Fatalf("result = %+v, want source-not-found gap", result)
-	}
-}
-func TestTraceCallPathIncludesDispatchByDefault(t *testing.T) {
+func TestFlowCallIncludesDispatchByDefault(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "caller", Kind: basetypes.KindFunction},
@@ -530,12 +522,12 @@ func TestTraceCallPathIncludesDispatchByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 2})
+	result, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 2})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 {
 		t.Fatalf("default dispatch result = %+v, err=%v", result, err)
 	}
 }
-func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
+func TestFlowCallCachesDispatchProjectionByRevision(t *testing.T) {
 	graph := &dispatchCountingGraph{Graph: graph_memory.New()}
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "caller", Kind: basetypes.KindFunction},
@@ -553,9 +545,9 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	req := toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
+	req := toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 1}
 	for i := 0; i < 2; i++ {
-		if result, traceErr := svc.TraceCallPath(context.Background(), req); traceErr != nil || len(result.Paths) != 1 {
+		if result, traceErr := svc.QueryFlowPaths(context.Background(), req); traceErr != nil || len(result.Paths) != 1 {
 			t.Fatalf("TraceCallPath(%d) = %+v, err=%v", i, result, traceErr)
 		}
 	}
@@ -563,7 +555,7 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 		t.Fatalf("projection snapshots = dispatch:%d nodes:%d edges:%d, want one focused build", graph.dispatchSnapshots, graph.nodeSnapshots, graph.edgeSnapshots)
 	}
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "new-method", Kind: basetypes.KindMethod, Name: "Run"})
-	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
+	if _, err := svc.QueryFlowPaths(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after projection revision: %v", err)
 	}
 	if graph.dispatchSnapshots != 2 {
@@ -571,21 +563,21 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	}
 	evidence := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
 	graph.AddEdgeContext(context.Background(), evidence)
-	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
+	if _, err := svc.QueryFlowPaths(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after evidence edge: %v", err)
 	}
 	if graph.dispatchSnapshots != 3 {
 		t.Fatalf("projection snapshots after evidence edge = %d, want rebuild", graph.dispatchSnapshots)
 	}
 	graph.SetEdgeProvenanceContext(context.Background(), evidence, basetypes.OriginASTResolved)
-	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
+	if _, err := svc.QueryFlowPaths(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after evidence provenance: %v", err)
 	}
 	if graph.dispatchSnapshots != 4 {
 		t.Fatalf("projection snapshots after provenance = %d, want rebuild", graph.dispatchSnapshots)
 	}
 }
-func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
+func TestFlowCallRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
 	graph.AddBatchContext(ctx, []*basetypes.Node{
@@ -603,13 +595,13 @@ func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	req := toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
-	before, err := svc.TraceCallPath(ctx, req)
+	req := toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 1}
+	before, err := svc.QueryFlowPaths(ctx, req)
 	if err != nil || len(before.Paths) != 0 {
 		t.Fatalf("TraceCallPath before Implements = %+v, err=%v", before, err)
 	}
 	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
-	after, err := svc.TraceCallPath(ctx, req)
+	after, err := svc.QueryFlowPaths(ctx, req)
 	if err != nil || len(after.Paths) != 1 {
 		t.Fatalf("TraceCallPath after Implements = %+v, err=%v", after, err)
 	}
@@ -660,32 +652,31 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		testHandleLocalID + "-arg_of-" + testRunParamID,
 		testHandleParamID + "-value_flow-" + testHandleLocalID,
 	})
-	flow, err := svc.FlowBetween(context.Background(), toolscontract.FlowBetweenRequest{
-		SourceID: testHandleParamID,
-		SinkID:   testRunParamID,
+	flow, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+		SourceIDs: []string{testHandleParamID}, TargetIDs: []string{testRunParamID}, Profile: basetypes.FlowData,
 	})
 	if err != nil {
-		t.Fatalf("FlowBetween: %v", err)
+		t.Fatalf("QueryFlowPaths: %v", err)
 	}
 	if len(flow.Paths) != 1 {
 		t.Fatalf("flow paths = %d, want 1", len(flow.Paths))
 	}
-	assertStringSlice(t, flow.Paths[0].IDs, []string{
+	assertStringSlice(t, flow.Paths[0].NodeIDs, []string{
 		testHandleParamID,
 		testHandleLocalID,
 		testRunParamID,
 	})
-	paths, err := svc.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
+	paths, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 		SourceIDs: []string{testHandleParamID, testHandleParamID},
-		TargetIDs: []string{testRunParamID},
+		TargetIDs: []string{testRunParamID}, Profile: basetypes.FlowData,
 	})
 	if err != nil {
-		t.Fatalf("FindDataflowPaths: %v", err)
+		t.Fatalf("QueryFlowPaths: %v", err)
 	}
 	if paths.Truncated || len(paths.Paths) != 1 || paths.ScannedEdges == 0 {
 		t.Fatalf("dataflow paths = %+v, want one complete bounded path", paths)
 	}
-	assertStringSlice(t, paths.Paths[0].IDs, []string{
+	assertStringSlice(t, paths.Paths[0].NodeIDs, []string{
 		testHandleParamID,
 		testHandleLocalID,
 		testRunParamID,

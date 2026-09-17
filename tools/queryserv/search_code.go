@@ -128,23 +128,12 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		flow, err := s.FlowBetween(ctx, toolscontract.FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth, Confidence: req.Confidence})
+		flow, err := s.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID}, Profile: basetypes.FlowTaint, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth, Confidence: req.Confidence})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		paths := make([]toolscontract.GraphPath, 0, len(flow.Paths))
-		for _, path := range flow.Paths {
-			graphPath := toolscontract.GraphPath{NodeIDs: path.IDs, Confidence: path.Confidence, ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy}
-			for _, edge := range path.Edges {
-				graphPath.Edges = append(graphPath.Edges, toolscontract.EdgeInfo{
-					From: edge.From, To: edge.To, Kind: basetypes.EdgeKind(edge.Kind), Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...),
-					Confidence: basetypes.OriginScore(edge.Origin), ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
-				})
-			}
-			paths = append(paths, graphPath)
-		}
 		return toolscontract.GraphQueryResult{
-			QueryType: "find_taint_paths", Paths: paths,
+			QueryType: "find_taint_paths", Paths: flow.Paths,
 			ScannedNodes: flow.ScannedNodes, ScannedEdges: flow.ScannedEdges,
 			Truncated: flow.Truncated, TruncationReason: flow.TruncationReason,
 		}, nil

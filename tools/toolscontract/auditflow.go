@@ -1,9 +1,6 @@
 package toolscontract
 
-import (
-	"github.com/winezer0/codeindex/others/dataflow"
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 // EdgeRef identifies one persisted edge without turning its target into a
 // confirmed node in a path result.
@@ -121,89 +118,6 @@ type ReachableSinksResult struct {
 	ScannedEdges      int                    `json:"scanned_edges"`
 	Truncated         bool                   `json:"truncated"`
 	TruncationReason  string                 `json:"truncation_reason,omitempty"`
-}
-
-// SourceSinkCandidatesRequest finds paths for caller-specified source and sink patterns.
-type SourceSinkCandidatesRequest struct {
-	SourcePatterns []string         `json:"source_patterns"`
-	SinkPatterns   []string         `json:"sink_patterns"`
-	WorkspaceID    string           `json:"workspace_id,omitempty"`
-	RepoPrefix     string           `json:"repo_prefix,omitempty"`
-	ProjectID      string           `json:"project_id,omitempty"`
-	ScopeID        string           `json:"scope_id,omitempty"`
-	Package        string           `json:"package,omitempty"`
-	Language       string           `json:"language,omitempty"`
-	MaxDepth       int              `json:"max_depth,omitempty"`
-	Limit          int              `json:"limit,omitempty"`
-	ScanBudget     int              `json:"scan_budget,omitempty"`
-	Confidence     ConfidenceFilter `json:"confidence,omitempty"`
-	CandidateLimit int              `json:"candidate_limit,omitempty"`
-}
-
-// SourceSinkCandidate is one source/sink pair with static data-flow evidence.
-type SourceSinkCandidate struct {
-	Source NodeInfo        `json:"source"`
-	Sink   NodeInfo        `json:"sink"`
-	Paths  []dataflow.Path `json:"paths,omitempty"`
-}
-
-// SourceSinkCandidatesResult contains bounded caller-defined source/sink matches.
-type SourceSinkCandidatesResult struct {
-	Candidates       []SourceSinkCandidate `json:"candidates,omitempty"`
-	ScannedNodes     int                   `json:"scanned_nodes"`
-	ScannedEdges     int                   `json:"scanned_edges"`
-	Truncated        bool                  `json:"truncated"`
-	TruncationReason string                `json:"truncation_reason,omitempty"`
-}
-
-// FlowBetweenRequest configures data-flow path lookup.
-type FlowBetweenRequest struct {
-	SourceID    string           `json:"source_id"`
-	SinkID      string           `json:"sink_id"`
-	WorkspaceID string           `json:"workspace_id,omitempty"`
-	RepoPrefix  string           `json:"repo_prefix,omitempty"`
-	ProjectID   string           `json:"project_id,omitempty"`
-	ScopeID     string           `json:"scope_id,omitempty"`
-	Package     string           `json:"package,omitempty"`
-	Language    string           `json:"language,omitempty"`
-	MaxDepth    int              `json:"max_depth,omitempty"`
-	Limit       int              `json:"limit,omitempty"`
-	ScanBudget  int              `json:"scan_budget,omitempty"`
-	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
-}
-
-// FlowBetweenResult contains data-flow paths.
-type FlowBetweenResult struct {
-	Paths            []dataflow.Path `json:"paths,omitempty"`
-	ScannedNodes     int             `json:"scanned_nodes"`
-	ScannedEdges     int             `json:"scanned_edges"`
-	Truncated        bool            `json:"truncated"`
-	TruncationReason string          `json:"truncation_reason,omitempty"`
-}
-
-// DataflowPathsRequest configures a multi-source to multi-target data-flow query.
-type DataflowPathsRequest struct {
-	SourceIDs   []string         `json:"source_ids"`
-	TargetIDs   []string         `json:"target_ids"`
-	WorkspaceID string           `json:"workspace_id,omitempty"`
-	RepoPrefix  string           `json:"repo_prefix,omitempty"`
-	ProjectID   string           `json:"project_id,omitempty"`
-	ScopeID     string           `json:"scope_id,omitempty"`
-	Package     string           `json:"package,omitempty"`
-	Language    string           `json:"language,omitempty"`
-	MaxDepth    int              `json:"max_depth,omitempty"`
-	Limit       int              `json:"limit,omitempty"`
-	ScanBudget  int              `json:"scan_budget,omitempty"`
-	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
-}
-
-// DataflowPathsResult contains paths, scan counters, and truncation state.
-type DataflowPathsResult struct {
-	Paths            []dataflow.Path `json:"paths,omitempty"`
-	ScannedNodes     int             `json:"scanned_nodes"`
-	ScannedEdges     int             `json:"scanned_edges"`
-	Truncated        bool            `json:"truncated"`
-	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
 
 // DependencyImpactRequest configures bounded reverse dependency traversal.

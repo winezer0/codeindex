@@ -1,6 +1,9 @@
 package toolscontract
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // TypeEvidenceQueryMode controls which type evidence is returned.
 type TypeEvidenceQueryMode string
@@ -216,35 +219,91 @@ type CallQueryResult struct {
 	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
-// CallPathRequest asks for bounded call paths between two symbols.
-type CallPathRequest struct {
-	Source                     string               `json:"source"`
-	Target                     string               `json:"target"`
-	WorkspaceID                string               `json:"workspace_id,omitempty"`
-	RepoPrefix                 string               `json:"repo_prefix,omitempty"`
-	ProjectID                  string               `json:"project_id,omitempty"`
-	ScopeID                    string               `json:"scope_id,omitempty"`
-	Package                    string               `json:"package,omitempty"`
-	Language                   string               `json:"language,omitempty"`
-	EdgeKinds                  []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
-	IncludePotentialCandidates bool                 `json:"include_potential_candidates,omitempty"`
-	IncludeDynamicCandidates   bool                 `json:"include_dynamic_candidates,omitempty"`
-	Confidence                 ConfidenceFilter     `json:"confidence,omitempty"`
-	IncludeEvidenceEdges       bool                 `json:"include_evidence_edges,omitempty"`
-	MaxDepth                   int                  `json:"max_depth,omitempty"`
-	Limit                      int                  `json:"limit,omitempty"`
-	ScanBudget                 int                  `json:"scan_budget,omitempty"`
-	MaxCandidateBranches       int                  `json:"max_candidate_branches,omitempty"`
+// FlowPathRequest asks for bounded paths under one canonical flow profile.
+// SourceIDs and TargetIDs are graph node IDs; symbol resolution remains a
+// separate concern so callers can reuse one resolved candidate set.
+type FlowPathRequest struct {
+	SourceIDs                  []string              `json:"source_ids"`
+	TargetIDs                  []string              `json:"target_ids"`
+	Profile                    basetypes.FlowProfile `json:"profile"`
+	WorkspaceID                string                `json:"workspace_id,omitempty"`
+	RepoPrefix                 string                `json:"repo_prefix,omitempty"`
+	ProjectID                  string                `json:"project_id,omitempty"`
+	ScopeID                    string                `json:"scope_id,omitempty"`
+	Package                    string                `json:"package,omitempty"`
+	Language                   string                `json:"language,omitempty"`
+	EdgeKinds                  []basetypes.EdgeKind  `json:"edge_kinds,omitempty"`
+	IncludePotentialCandidates bool                  `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool                  `json:"include_dynamic_candidates,omitempty"`
+	Confidence                 ConfidenceFilter      `json:"confidence,omitempty"`
+	IncludeEvidenceEdges       bool                  `json:"include_evidence_edges,omitempty"`
+	MaxDepth                   int                   `json:"max_depth,omitempty"`
+	Limit                      int                   `json:"limit,omitempty"`
+	ScanBudget                 int                   `json:"scan_budget,omitempty"`
+	MaxCandidateBranches       int                   `json:"max_candidate_branches,omitempty"`
 }
 
-// CallPathResult contains ordered node paths and call edges.
-type CallPathResult struct {
-	Paths            []GraphPath     `json:"paths,omitempty"`
-	PotentialPaths   []PotentialPath `json:"potential_paths,omitempty"`
-	Gaps             []Gap           `json:"gaps,omitempty"`
-	ScannedNodes     int             `json:"scanned_nodes"`
-	ScannedEdges     int             `json:"scanned_edges"`
-	Truncated        bool            `json:"truncated"`
-	LowerBound       *int            `json:"lower_bound"`
-	TruncationReason string          `json:"truncation_reason,omitempty"`
+// FlowPairState describes one requested source-target pair without treating a
+// bounded negative result as proof of non-reachability.
+type FlowPairState string
+
+const (
+	FlowPairFound                FlowPairState = "found"
+	FlowPairNotFoundWithinBudget FlowPairState = "not_found_within_budget"
+	FlowPairIncomplete           FlowPairState = "incomplete"
+	FlowPairSourceMissing        FlowPairState = "source_missing"
+	FlowPairTargetMissing        FlowPairState = "target_missing"
+	FlowPairFailed               FlowPairState = "failed"
+)
+
+// FlowPairResult records the outcome for one requested source-target pair.
+type FlowPairResult struct {
+	SourceID string        `json:"source_id"`
+	TargetID string        `json:"target_id"`
+	State    FlowPairState `json:"state"`
+}
+
+// FlowQueryBudget is the effective bounded-query policy returned to callers.
+type FlowQueryBudget struct {
+	MaxNodes      int `json:"max_nodes"`
+	MaxEdges      int `json:"max_edges"`
+	MaxDepth      int `json:"max_depth"`
+	MaxPaths      int `json:"max_paths"`
+	MaxStates     int `json:"max_states"`
+	MaxFanout     int `json:"max_fanout"`
+	MaxCandidates int `json:"max_candidates"`
+}
+
+// FlowQueryStats reports traversal and query-time projection work.
+type FlowQueryStats struct {
+	VisitedStates     int `json:"visited_states"`
+	TraversedEdges    int `json:"traversed_edges"`
+	ExpandedEdgeKinds int `json:"expanded_edge_kinds"`
+	MaxFanout         int `json:"max_fanout"`
+	UnresolvedEdges   int `json:"unresolved_edges"`
+	ProjectionEdges   int `json:"projection_edges"`
+	ProjectionInputs  int `json:"projection_inputs"`
+	CandidateBranches int `json:"candidate_branches"`
+	ReadEdges         int `json:"read_edges"`
+	EvaluatedEdges    int `json:"evaluated_edges"`
+	MaterializedEdges int `json:"materialized_edges"`
+}
+
+// FlowPathResult contains confirmed paths and explicit incomplete evidence.
+// An empty, non-truncated result means only that no path was found within the
+// selected profile and policy; it is not proof of non-reachability.
+type FlowPathResult struct {
+	Profile          basetypes.FlowProfile     `json:"profile"`
+	Budget           FlowQueryBudget           `json:"budget"`
+	AnalysisRevision analysiscontract.Revision `json:"analysis_revision"`
+	Pairs            []FlowPairResult          `json:"pairs"`
+	Stats            FlowQueryStats            `json:"stats"`
+	Paths            []GraphPath               `json:"paths,omitempty"`
+	PotentialPaths   []PotentialPath           `json:"potential_paths,omitempty"`
+	Gaps             []Gap                     `json:"gaps,omitempty"`
+	ScannedNodes     int                       `json:"scanned_nodes"`
+	ScannedEdges     int                       `json:"scanned_edges"`
+	Truncated        bool                      `json:"truncated"`
+	LowerBound       *int                      `json:"lower_bound"`
+	TruncationReason string                    `json:"truncation_reason,omitempty"`
 }

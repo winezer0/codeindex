@@ -19,6 +19,9 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 	reg := newTestRegistry(t)
 	got := reg.List()
 	want := []string{
+		"code_flow_query",
+		"code_path_context",
+		"code_route_sink_query",
 		"code_snippet",
 		"codeindex_status",
 		"dependency_impact",
@@ -28,11 +31,8 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"file_read",
 		"find_callees",
 		"find_callers",
-		"find_dataflow_paths",
 		"find_entrypoints",
 		"find_reachable_sinks",
-		"find_source_to_sink_candidates",
-		"flow_between",
 		"get_audit_context",
 		"get_file_summary",
 		"get_symbol_context",
@@ -42,7 +42,6 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"risk_hotspots",
 		"search_code",
 		"search_symbols",
-		"trace_call_path",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("tool count = %d, want %d", len(got), len(want))
@@ -56,13 +55,13 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		}
 	}
 }
-func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
-	tool := findToolInfo(t, newTestRegistry(t).List(), "find_dataflow_paths")
+func TestFlowQuerySchemaMatchesConsumerContract(t *testing.T) {
+	tool := findToolInfo(t, newTestRegistry(t).List(), "code_flow_query")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	wantProperties := []string{"confidence", "language", "limit", "max_depth", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
+	wantProperties := []string{"edge_kinds", "include_dynamic_candidates", "include_evidence_edges", "include_potential_candidates", "language", "limit", "max_candidate_branches", "max_depth", "package", "profile", "project_id", "repo_prefix", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
 	gotProperties := make([]string, 0, len(properties))
 	for name := range properties {
 		gotProperties = append(gotProperties, name)
@@ -72,8 +71,8 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 		t.Fatalf("properties = %v, want %v", gotProperties, wantProperties)
 	}
 	required, ok := tool.InputSchema["required"].([]string)
-	if !ok || !slices.Equal(required, []string{"source_ids", "target_ids"}) {
-		t.Fatalf("required = %#v, want source_ids and target_ids", tool.InputSchema["required"])
+	if !ok || !slices.Equal(required, []string{"source_ids", "target_ids", "profile"}) {
+		t.Fatalf("required = %#v, want source_ids, target_ids, and profile", tool.InputSchema["required"])
 	}
 }
 func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
@@ -95,13 +94,13 @@ func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 		t.Fatalf("required = %#v, want no required properties", tool.InputSchema["required"])
 	}
 }
-func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
-	tool := findToolInfo(t, newTestRegistry(t).List(), "trace_call_path")
+func TestRouteSinkSchemaMatchesEvidenceContract(t *testing.T) {
+	tool := findToolInfo(t, newTestRegistry(t).List(), "code_route_sink_query")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"confidence", "edge_kinds", "include_dynamic_candidates", "include_evidence_edges", "language", "limit", "max_candidate_branches", "max_depth", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
+	want := []string{"languages", "limit", "max_depth", "paths", "route_ids", "scan_budget", "sink_ids"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)
@@ -252,7 +251,7 @@ func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 		payload json.RawMessage
 	}{
 		{name: "entrypoints", tool: "find_entrypoints", payload: json.RawMessage(`{}`)},
-		{name: "dataflow paths", tool: "find_dataflow_paths", payload: json.RawMessage(`{"source_ids":["a"],"target_ids":["b"]}`)},
+		{name: "flow paths", tool: "code_flow_query", payload: json.RawMessage(`{"source_ids":["a"],"target_ids":["b"],"profile":"taint"}`)},
 		{name: "hotspots", tool: "risk_hotspots", payload: json.RawMessage(`{}`)},
 		{name: "impact", tool: "dependency_impact", payload: json.RawMessage(`{"target":"main.go::Handle"}`)},
 		{name: "edge explanation", tool: "explain_node_edges", payload: json.RawMessage(`{"id":"main.go::Handle"}`)},

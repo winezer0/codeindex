@@ -70,3 +70,36 @@ type RouteQueryResult struct {
 	AnalysisContract     string                `json:"analysis_contract"`
 	QueryContractVersion string                `json:"query_contract_version"`
 }
+
+// RouteSinkRequest asks for direct route-to-sink execution paths.
+type RouteSinkRequest struct {
+	RouteIDs                   []string         `json:"route_ids"`
+	SinkIDs                    []string         `json:"sink_ids"`
+	Scope                      ScopeFilter      `json:"scope"`
+	Paths                      []string         `json:"paths,omitempty"`
+	Languages                  []string         `json:"languages,omitempty"`
+	IncludePotentialCandidates bool             `json:"include_potential_candidates,omitempty"`
+	IncludeDynamicCandidates   bool             `json:"include_dynamic_candidates,omitempty"`
+	Confidence                 ConfidenceFilter `json:"confidence,omitempty"`
+	IncludeEvidenceEdges       bool             `json:"include_evidence_edges,omitempty"`
+	MaxDepth                   int              `json:"max_depth,omitempty"`
+	Limit                      int              `json:"limit,omitempty"`
+	ScanBudget                 int              `json:"scan_budget,omitempty"`
+	MaxCandidateBranches       int              `json:"max_candidate_branches,omitempty"`
+}
+
+// RouteSinkBinding identifies the route, projected handler, and sink proven by
+// one confirmed forward execution path.
+type RouteSinkBinding struct {
+	RouteID   string    `json:"route_id"`
+	HandlerID string    `json:"handler_id,omitempty"`
+	SinkID    string    `json:"sink_id"`
+	Path      GraphPath `json:"path"`
+}
+
+// RouteSinkResult combines confirmed bindings with complete bounded-query
+// diagnostics from the canonical FlowCall query.
+type RouteSinkResult struct {
+	Bindings []RouteSinkBinding `json:"bindings,omitempty"`
+	Flow     FlowPathResult     `json:"flow"`
+}

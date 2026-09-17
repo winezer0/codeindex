@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -116,7 +115,7 @@ func dataflowEdges(inEdges, outEdges []*basetypes.Edge, limit int) []toolscontra
 	out := make([]toolscontract.EdgeInfo, 0, limit)
 	add := func(edges []*basetypes.Edge) {
 		for _, e := range edges {
-			if e == nil || !dataflow.IsDataflowKind(e.Kind) {
+			if e == nil || !basetypes.IsDataFlowKind(e.Kind) {
 				continue
 			}
 			out = append(out, edgeInfo(e))

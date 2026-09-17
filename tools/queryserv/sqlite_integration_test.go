@@ -10,7 +10,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
@@ -177,27 +176,27 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := service.FindDataflowPaths(context.Background(), contract.DataflowPathsRequest{
+	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
 		SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID},
-		MaxDepth: 4, Limit: 4, ScanBudget: 100,
+		Profile: basetypes.FlowData, MaxDepth: 4, Limit: 4, ScanBudget: 100,
 	})
 	if err != nil {
-		t.Fatalf("FindDataflowPaths: %v", err)
+		t.Fatalf("QueryFlowPaths: %v", err)
 	}
 	if result.Truncated || result.ScannedNodes < 3 || result.ScannedEdges < 2 || len(result.Paths) != 1 {
 		t.Fatalf("dataflow result = %+v, want one complete indexed path", result)
 	}
 	path := result.Paths[0]
-	assertStrings(t, path.IDs, []string{source.ID, local.ID, target.ID})
+	assertStrings(t, path.NodeIDs, []string{source.ID, local.ID, target.ID})
 	if path.Confidence <= 0 || len(path.Edges) != 2 {
 		t.Fatalf("path = %+v, want positive confidence and two evidence edges", path)
 	}
 	assertDataflowStep(t, path.Edges[0], source.ID, local.ID, basetypes.EdgeValueFlow)
 	assertDataflowStep(t, path.Edges[1], local.ID, target.ID, basetypes.EdgeArgOf)
 }
-func assertDataflowStep(t *testing.T, step dataflow.EdgeStep, from, to string, kind basetypes.EdgeKind) {
+func assertDataflowStep(t *testing.T, step contract.EdgeInfo, from, to string, kind basetypes.EdgeKind) {
 	t.Helper()
-	if step.From != from || step.To != to || step.Kind != string(kind) || step.Origin == "" {
+	if step.From != from || step.To != to || step.Kind != kind || step.Origin == "" {
 		t.Fatalf("step = %+v, want %s --%s--> %s with origin", step, from, kind, to)
 	}
 }
@@ -258,6 +257,7 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	alpha := singleNodeByName(t, store, "Alpha")
 	beta := singleNodeByName(t, store, "Beta")
+	main := singleNodeByName(t, store, "main")
 	spy := &sqliteCapabilitySpy{ContextReader: store, store: store}
 	service, err := queryserv.NewService(spy)
 	if err != nil {
@@ -267,7 +267,9 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	if err != nil || len(summary.Symbols) < 3 || spy.fileSubgraphs != 1 {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
-	paths, err := service.TraceCallPath(context.Background(), contract.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
+	paths, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
+		SourceIDs: []string{main.ID}, TargetIDs: []string{beta.ID}, Profile: basetypes.FlowCall, MaxDepth: 3,
+	})
 	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated || len(paths.Gaps) != 0 {
 		t.Fatalf("call paths=%+v err=%v, want complete bounded path without unrelated gaps", paths, err)
 	}

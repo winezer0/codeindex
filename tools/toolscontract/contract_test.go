@@ -16,7 +16,7 @@ func TestQueryContractStableValues(t *testing.T) {
 		got  string
 		want string
 	}{
-		{name: "version", got: QueryContractVersion, want: "codeindex-query-v3"},
+		{name: "version", got: QueryContractVersion, want: "codeindex-query-v4"},
 		{name: "limit", got: TruncationReasonLimit, want: "limit"},
 		{name: "maximum depth", got: TruncationReasonMaxDepth, want: "max_depth"},
 		{name: "scan budget", got: TruncationReasonScanBudget, want: "scan_budget"},
@@ -164,15 +164,6 @@ func TestCallPathGapJSONPreservesEvidenceAndUnknownLowerBound(t *testing.T) {
 	}
 	if !strings.Contains(text, `"lower_bound":null`) {
 		t.Fatalf("JSON = %s, want null lower_bound", text)
-	}
-}
-func TestCallPathRequestOmitsDispatchOption(t *testing.T) {
-	encoded, err := json.Marshal(CallPathRequest{})
-	if err != nil {
-		t.Fatalf("Marshal request: %v", err)
-	}
-	if strings.Contains(string(encoded), "include_method_dispatch") {
-		t.Fatalf("request JSON = %s, want no include_method_dispatch field", encoded)
 	}
 }
 func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {

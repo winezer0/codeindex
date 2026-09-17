@@ -10,8 +10,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/callpath"
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
-	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/codeindex/tools/entrypoint"
 	"github.com/winezer0/codeindex/tools/fileops"
 	"github.com/winezer0/codeindex/tools/grepcode"
@@ -32,7 +32,6 @@ const (
 type Service struct {
 	store              graph_store.ContextReader
 	entrypointResolver *entrypoint.Resolver
-	flow               *dataflow.Engine
 	codeSearcher       *searchcode.Searcher
 	grepSearcher       *grepcode.Searcher
 	fileService        *fileops.Service
@@ -78,7 +77,6 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 	return &Service{
 		store:              store,
 		entrypointResolver: entrypoint.NewResolver(store),
-		flow:               dataflow.New(store),
 		codeSearcher:       codeSearcher,
 		grepSearcher:       grepSearcher,
 		fileService:        fileService,
@@ -143,7 +141,7 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		Line:              e.Line,
 		Origin:            e.Origin,
 		Vias:              append([]string(nil), e.Vias...),
-		Confidence:        callpath.EffectiveCallEdgeConfidence(e),
+		Confidence:        flowresult.EffectiveEdgeConfidence(e),
 		ConfidenceSource:  toolscontract.ConfidenceSourceOriginPolicy,
 		SemanticSource:    edgeMetaString(e, basetypes.MetaSemanticSource),
 		ResolverReason:    edgeMetaString(e, basetypes.MetaResolverReason),

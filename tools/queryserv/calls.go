@@ -2,7 +2,6 @@ package queryserv
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
@@ -95,88 +94,6 @@ func isUnresolvedCallBoundary(edge *basetypes.Edge) bool {
 	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
 }
 
-// TraceCallPath returns bounded call paths between two symbols.
-func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathRequest) (toolscontract.CallPathResult, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	source, err := s.resolveNodeWithFilter(ctx, req.Source, filter)
-	if errors.Is(err, toolscontract.ErrNodeNotFound) {
-		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
-	}
-	if err != nil {
-		return toolscontract.CallPathResult{}, err
-	}
-	target, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
-	if errors.Is(err, toolscontract.ErrNodeNotFound) {
-		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
-	}
-	if err != nil {
-		return toolscontract.CallPathResult{}, err
-	}
-	policy := querypolicy.Policy{Profile: basetypes.FlowCall, Budget: querypolicy.Budget{MaxDepth: req.MaxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget, MaxCandidates: req.MaxCandidateBranches}, AllowedKinds: req.EdgeKinds, IncludeRouteHandlers: true, IncludeMethodDispatch: true,
-		IncludeDynamicCandidates:   req.IncludeDynamicCandidates,
-		IncludePotentialCandidates: req.IncludePotentialCandidates,
-		Confidence:                 toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
-	}
-	tracer, err := s.newCallPathTracer(ctx)
-	if err != nil {
-		return toolscontract.CallPathResult{}, err
-	}
-	traced, err := tracer.Trace(ctx, source.ID, target.ID, policy)
-	if err != nil {
-		return toolscontract.CallPathResult{}, err
-	}
-	result := toolscontract.CallPathResult{
-		ScannedNodes: traced.Stats.VisitedStates,
-		ScannedEdges: traced.Stats.TraversedEdges,
-		Truncated:    traced.Truncated,
-		LowerBound:   traced.LowerBound,
-	}
-	if len(traced.Stats.TruncationReasons) > 0 {
-		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
-		if result.TruncationReason == graphquery.TruncationMaxEdges {
-			result.TruncationReason = truncationScanBudget
-		}
-	}
-	for _, path := range traced.Paths {
-		matched, pathErr := nodeIDsMatchScope(ctx, s.store, path.Nodes, filter)
-		if pathErr != nil {
-			return toolscontract.CallPathResult{}, pathErr
-		}
-		if !matched {
-			continue
-		}
-		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), LowerBound: traced.LowerBound}
-		for _, edge := range path.Edges {
-			converted.Edges = append(converted.Edges, edgeInfo(edge))
-			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
-		}
-		result.Paths = append(result.Paths, converted)
-	}
-	for _, path := range traced.PotentialPaths {
-		converted := toolscontract.PotentialPath{
-			PrefixNodes: append([]string(nil), path.PrefixNodes...),
-			Status:      path.Status, Confidence: path.Confidence, ResolverReason: path.ResolverReason,
-			CandidateEvidence: append([]basetypes.CandidateEvidence(nil), path.CandidateEvidence...),
-			BoundaryRef: toolscontract.EdgeRef{
-				From: path.BoundaryRef.From, To: path.BoundaryRef.To, Kind: path.BoundaryRef.Kind,
-				FilePath: path.BoundaryRef.FilePath, Line: path.BoundaryRef.Line,
-				ArgCount: path.BoundaryRef.ArgCount, Alias: path.BoundaryRef.Alias,
-			},
-		}
-		for _, edge := range path.PrefixEdges {
-			converted.PrefixEdges = append(converted.PrefixEdges, edgeInfo(edge))
-		}
-		if path.BoundaryEdge != nil {
-			boundary := edgeInfo(path.BoundaryEdge)
-			converted.BoundaryEdge = &boundary
-		}
-		result.PotentialPaths = append(result.PotentialPaths, converted)
-	}
-	for _, gap := range traced.Gaps {
-		result.Gaps = append(result.Gaps, callPathGapInfo(gap))
-	}
-	return result, nil
-}
 func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) querypolicy.ConfidenceFilter {
 	result := querypolicy.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
 	for _, state := range filter.States {

@@ -293,49 +293,6 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 	return info
 }
 
-// FindSourceToSinkCandidates finds static data-flow candidates from caller-specified patterns.
-func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontract.SourceSinkCandidatesRequest) (toolscontract.SourceSinkCandidatesResult, error) {
-	if len(req.SourcePatterns) == 0 || len(req.SinkPatterns) == 0 {
-		return toolscontract.SourceSinkCandidatesResult{}, toolscontract.ErrEmptyQuery
-	}
-	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
-	tracker := newQueryBudgetTracker(budget.scanBudget)
-	candidateLimit := positiveOrDefault(req.CandidateLimit, budget.limit)
-	allNodes, err := queryDataflowAnchorNodes(ctx, s.store)
-	if err != nil {
-		return toolscontract.SourceSinkCandidatesResult{}, err
-	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	sources := matchingSourceNodes(allNodes, req.SourcePatterns, filter, candidateLimit, tracker)
-	sinks := matchingNodes(allNodes, req.SinkPatterns, filter, candidateLimit, tracker)
-	result := toolscontract.SourceSinkCandidatesResult{ScannedNodes: tracker.stats.scannedNodes}
-	for _, source := range sources {
-		for _, sink := range sinks {
-			if len(result.Candidates) >= budget.limit || tracker.remaining == 0 {
-				reason := truncationLimit
-				if tracker.remaining == 0 {
-					reason = truncationScanBudget
-				}
-				result.Truncated, result.TruncationReason = true, reason
-				return result, nil
-			}
-			paths, err := s.FindDataflowPaths(ctx, toolscontract.DataflowPathsRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{sink.ID}, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: tracker.remaining, Confidence: req.Confidence})
-			if err != nil {
-				return result, err
-			}
-			result.ScannedNodes += paths.ScannedNodes
-			result.ScannedEdges += paths.ScannedEdges
-			tracker.consumeResult(paths.ScannedNodes, paths.ScannedEdges, paths.Truncated, paths.TruncationReason)
-			if len(paths.Paths) > 0 {
-				result.Candidates = append(result.Candidates, toolscontract.SourceSinkCandidate{Source: nodeInfo(source), Sink: nodeInfo(sink), Paths: paths.Paths})
-			}
-			if paths.Truncated {
-				result.Truncated, result.TruncationReason = true, paths.TruncationReason
-			}
-		}
-	}
-	return result, nil
-}
 func matchingNodes(nodes []*basetypes.Node, patterns []string, filter toolscontract.ScopeFilter, limit int, tracker *queryBudgetTracker) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0)
 	for _, node := range nodes {

@@ -51,8 +51,8 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 	}
 }
 func TestCallPathsReportScanBudget(t *testing.T) {
-	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{
-		Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1,
+	result, err := newTestService(t).QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+		SourceIDs: []string{"main.go::Handle"}, TargetIDs: []string{"std::os/exec::Command"}, Profile: basetypes.FlowCall, ScanBudget: 1,
 	})
 	if err != nil {
 		t.Fatalf("TraceCallPath: %v", err)
