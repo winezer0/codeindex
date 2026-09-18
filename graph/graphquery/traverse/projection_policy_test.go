@@ -387,6 +387,33 @@ func TestDataFlowProfileNormalizesReadDirection(t *testing.T) {
 		t.Fatalf("normalized read edge = %+v", edge)
 	}
 }
+
+func TestTaintProfileDoesNotUseRawReadWriteAsCarrier(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "value", "owner"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindVariable}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: "source", To: "value", Kind: basetypes.EdgeValueFlow}); err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: "owner", To: "value", Kind: basetypes.EdgeReads}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"owner"},
+		Policy: Policy{Budget: Budget{MaxDepth: 2}, Profile: basetypes.FlowTaint},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 0 {
+		t.Fatalf("raw read edge must not establish taint path: %+v", result.Paths)
+	}
+}
+
 func TestDerivedRelationProjector(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{
