@@ -56,7 +56,7 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	isRouteProvider := isDispatchableRouteType(dst.Type) && dst.Role == contractmodel.RoleProvider
 	dstRank, srcRank := routeResolutionRank(*dst), routeResolutionRank(src)
 	conflictingRouteSymbols := dst.SymbolID != "" && src.SymbolID != "" && dst.SymbolID != src.SymbolID && isRouteProvider
-	if dst.SymbolID == "" && src.SymbolID != "" && (!isRouteProvider || srcRank >= dstRank) {
+	if dst.SymbolID == "" && src.SymbolID != "" && (!isRouteProvider || routeFactAtLeastAsStrong(src, *dst)) {
 		dst.SymbolID = src.SymbolID
 		dst.Origin = src.Origin
 	}
@@ -74,9 +74,9 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	}
 	if conflictingRouteSymbols {
 		switch {
-		case srcRank > dstRank:
+		case routeFactStronger(src, *dst):
 			dst.SymbolID = src.SymbolID
-		case srcRank == dstRank:
+		case !routeFactStronger(*dst, src):
 			dst.SymbolID = ""
 		}
 	}
@@ -90,6 +90,20 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	if basetypes.OriginScore(contractOrigin(src)) > basetypes.OriginScore(contractOrigin(*dst)) {
 		dst.Origin = src.Origin
 	}
+}
+
+// routeFactStronger compares route facts by resolution state and then evidence origin.
+func routeFactStronger(src, dst contractmodel.Contract) bool {
+	srcRank, dstRank := routeResolutionRank(src), routeResolutionRank(dst)
+	if srcRank != dstRank {
+		return srcRank > dstRank
+	}
+	return basetypes.OriginScore(contractOrigin(src)) > basetypes.OriginScore(contractOrigin(dst))
+}
+
+// routeFactAtLeastAsStrong reports whether src can fill a missing route binding.
+func routeFactAtLeastAsStrong(src, dst contractmodel.Contract) bool {
+	return routeFactStronger(src, dst) || (!routeFactStronger(dst, src) && contractOrigin(src) == contractOrigin(dst))
 }
 
 // routeResolutionRank orders parser-confirmed facts above unclassified fallback facts.

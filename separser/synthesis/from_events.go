@@ -125,6 +125,9 @@ func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID s
 		return providerIDs[0]
 	}
 	if len(providerIDs) > 1 {
+		if endpoint := routeEndpointSymbolID(event, providerIDs, nodes); endpoint != "" {
+			return endpoint
+		}
 		return ""
 	}
 	handlers := routeHandlerCandidates(event)
@@ -140,6 +143,29 @@ func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID s
 		}
 	}
 	return ""
+}
+
+// routeEndpointSymbolID selects the last confirmed route callback as the endpoint handler.
+func routeEndpointSymbolID(event *basetypes.Node, providerIDs []string, nodes []*basetypes.Node) string {
+	handlers := routeHandlerCandidates(event)
+	for index := len(handlers) - 1; index >= 0; index-- {
+		candidate := findRouteHandlerNode(nodes, handlers[index])
+		if candidate == nil || !containsString(providerIDs, candidate.ID) {
+			continue
+		}
+		return candidate.ID
+	}
+	return ""
+}
+
+// containsString reports whether target occurs in values.
+func containsString(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 // appendUniqueString appends a non-empty candidate without changing discovery order.
