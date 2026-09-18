@@ -1,0 +1,288 @@
+// Package pathdedup provides deterministic semantic path retention.
+package pathdedup
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+)
+
+// RetentionPolicy controls how semantic paths are retained.
+type RetentionPolicy string
+
+const (
+	// RetentionAll keeps one representative for each group and semantic path.
+	RetentionAll RetentionPolicy = "all"
+	// RetentionBest keeps the best path for each group and endpoint pair.
+	RetentionBest RetentionPolicy = "best"
+	// RetentionConservative deduplicates globally and removes weaker contained paths.
+	RetentionConservative RetentionPolicy = "conservative"
+	// RetentionStrict deduplicates globally by nodes and ordered edge kinds.
+	RetentionStrict RetentionPolicy = "strict"
+)
+
+// Candidate is the policy-neutral input to path retention. Nodes are canonical
+// node keys, not edge identifiers; callers may use graph node IDs or hydrated
+// node identities when the IDs are not content-derived.
+type Candidate struct {
+	Nodes      []string
+	GroupKey   string
+	Confidence float64
+	State      string
+	Priority   int
+	PathLength int
+	StableKey  string
+	Edges      []string
+}
+
+// ErrUnsupportedPolicy reports an unknown retention policy.
+var ErrUnsupportedPolicy = errors.New("pathdedup: unsupported retention policy")
+
+// Valid reports whether the retention policy is supported.
+func (p RetentionPolicy) Valid() bool {
+	return p == RetentionAll || p == RetentionBest || p == RetentionConservative || p == RetentionStrict
+}
+
+// PathID returns a collision-resistant ID for an ordered semantic node path.
+func PathID(nodes []string) string {
+	normalized := NormalizeNodes(nodes)
+	if len(normalized) == 0 {
+		return ""
+	}
+	digest := sha256.New()
+	for _, node := range normalized {
+		fmt.Fprintf(digest, "%d:%s", len(node), node)
+	}
+	return "P:" + hex.EncodeToString(digest.Sum(nil))
+}
+
+// StrictPathID returns a short ID for an ordered node and edge-kind path.
+func StrictPathID(nodes, edges []string) string {
+	nodes = NormalizeNodes(nodes)
+	if len(nodes) == 0 {
+		return ""
+	}
+	digest := sha256.New()
+	writeSequence(digest, "nodes", nodes)
+	writeSequence(digest, "edges", edges)
+	encoded := hex.EncodeToString(digest.Sum(nil))
+	return "S:" + encoded[:16]
+}
+
+func writeSequence(digest interface{ Write([]byte) (int, error) }, name string, values []string) {
+	fmt.Fprintf(digest, "%d:%s:%d:", len(name), name, len(values))
+	for _, value := range values {
+		fmt.Fprintf(digest, "%d:%s", len(value), value)
+	}
+}
+
+// NormalizeNodes removes empty nodes and adjacent repeated nodes.
+func NormalizeNodes(nodes []string) []string {
+	if len(nodes) == 0 {
+		return nil
+	}
+	result := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		if node == "" || (len(result) > 0 && result[len(result)-1] == node) {
+			continue
+		}
+		result = append(result, node)
+	}
+	return result
+}
+
+// ContainsConsecutive reports whether shorter is a proper contiguous subpath of longer.
+func ContainsConsecutive(longer, shorter []string) bool {
+	longer = NormalizeNodes(longer)
+	shorter = NormalizeNodes(shorter)
+	if len(shorter) == 0 || len(shorter) >= len(longer) {
+		return false
+	}
+	for start := 0; start+len(shorter) <= len(longer); start++ {
+		matched := true
+		for offset := range shorter {
+			if longer[start+offset] != shorter[offset] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return true
+		}
+	}
+	return false
+}
+
+// Retain returns the input indexes that survive the selected retention policy.
+func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
+	if !policy.Valid() {
+		return nil, ErrUnsupportedPolicy
+	}
+	selected := selectExact(candidates, policy)
+	if policy == RetentionConservative {
+		selected = removeContained(candidates, selected)
+	}
+	sort.Slice(selected, func(i, j int) bool {
+		return candidateOrder(candidates[selected[i]], selected[i], candidates[selected[j]], selected[j])
+	})
+	return selected, nil
+}
+
+func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
+	selected := make(map[string]int, len(candidates))
+	result := make([]int, 0, len(candidates))
+	for index, candidate := range candidates {
+		nodes := NormalizeNodes(candidate.Nodes)
+		if len(nodes) == 0 {
+			result = append(result, index)
+			continue
+		}
+		key := PathID(nodes)
+		switch policy {
+		case RetentionAll:
+			key = candidate.GroupKey + "\x00" + key
+		case RetentionBest:
+			key = bestGroup(candidate, nodes) + "\x00" + endpointKey(nodes)
+		case RetentionStrict:
+			key = StrictPathID(nodes, candidate.Edges)
+		}
+		if existing, ok := selected[key]; !ok || preferred(candidate, candidates[existing], policy) {
+			selected[key] = index
+		}
+	}
+	for _, index := range selected {
+		result = append(result, index)
+	}
+	return result
+}
+
+func removeContained(candidates []Candidate, indexes []int) []int {
+	result := make([]int, 0, len(indexes))
+	for _, current := range indexes {
+		remove := false
+		for _, longer := range indexes {
+			if current == longer || len(NormalizeNodes(candidates[longer].Nodes)) <= len(NormalizeNodes(candidates[current].Nodes)) {
+				continue
+			}
+			if ContainsConsecutive(candidates[longer].Nodes, candidates[current].Nodes) && compareConfidence(candidates[current].Confidence, candidates[longer].Confidence) <= 0 {
+				remove = true
+				break
+			}
+		}
+		if !remove {
+			result = append(result, current)
+		}
+	}
+	return result
+}
+
+func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
+	if policy == RetentionBest {
+		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
+			return confidence > 0
+		}
+		if candidateLength(candidate) != candidateLength(current) {
+			return candidateLength(candidate) < candidateLength(current)
+		}
+		return stableKey(candidate) < stableKey(current)
+	}
+	if policy == RetentionStrict {
+		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
+			return confidence > 0
+		}
+		if state := stateRank(candidate.State) - stateRank(current.State); state != 0 {
+			return state > 0
+		}
+		if candidate.Priority != current.Priority {
+			return candidate.Priority < current.Priority
+		}
+		return stableKey(candidate) < stableKey(current)
+	}
+	if candidate.Priority != current.Priority {
+		return candidate.Priority < current.Priority
+	}
+	if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
+		return confidence > 0
+	}
+	if state := stateRank(candidate.State) - stateRank(current.State); state != 0 {
+		return state > 0
+	}
+	return stableKey(candidate) < stableKey(current)
+}
+
+func candidateOrder(left Candidate, leftIndex int, right Candidate, rightIndex int) bool {
+	if stableKey(left) != stableKey(right) {
+		return stableKey(left) < stableKey(right)
+	}
+	if pathID := candidatePathID(left); pathID != candidatePathID(right) {
+		return pathID < candidatePathID(right)
+	}
+	return leftIndex < rightIndex
+}
+
+func candidatePathID(candidate Candidate) string {
+	if len(candidate.Edges) > 0 {
+		return StrictPathID(candidate.Nodes, candidate.Edges)
+	}
+	return PathID(candidate.Nodes)
+}
+
+func bestGroup(candidate Candidate, nodes []string) string {
+	if candidate.GroupKey != "" {
+		return candidate.GroupKey
+	}
+	return endpointKey(nodes)
+}
+
+func endpointKey(nodes []string) string {
+	if len(nodes) == 0 {
+		return ""
+	}
+	return nodes[0] + "\x00" + nodes[len(nodes)-1]
+}
+
+func candidateLength(candidate Candidate) int {
+	if candidate.PathLength > 0 {
+		return candidate.PathLength
+	}
+	return len(NormalizeNodes(candidate.Nodes))
+}
+
+func stableKey(candidate Candidate) string {
+	if candidate.StableKey != "" {
+		return candidate.StableKey
+	}
+	return candidate.GroupKey + "\x00" + PathID(candidate.Nodes)
+}
+
+func stateRank(state string) int {
+	switch state {
+	case "resolved":
+		return 3
+	case "potential":
+		return 2
+	case "unresolved":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func compareConfidence(left, right float64) int {
+	if math.IsNaN(left) || math.IsInf(left, 0) {
+		left = -1
+	}
+	if math.IsNaN(right) || math.IsInf(right, 0) {
+		right = -1
+	}
+	if left > right {
+		return 1
+	}
+	if left < right {
+		return -1
+	}
+	return 0
+}

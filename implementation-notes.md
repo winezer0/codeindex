@@ -3077,3 +3077,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - TraversalBoundary is enforced while expanding edges, including external modules, standard library, cross-language, synthetic, contract, and projection boundaries.
 - SQLite node text search now covers ID, name, qualified name, and file path; node-kind filtering can therefore expand a file-name hit directly into callable declarations.
 - Path-budget truncation marks unfinished endpoint pairs as `not_evaluated` instead of reporting a false `no_path` result.
+
+## 2026-09-18 strict semantic path retention
+
+- Added strict retention keyed globally by the canonical ordered node sequence and ordered edge-kind sequence.
+- Strict IDs use `S:` plus the first 16 hexadecimal characters of SHA-256; confidence is excluded from the key and only selects the representative.
+
+## 2026-09-18 shared semantic path retention
+
+- Added `graph/graphquery/pathdedup` as the policy-neutral implementation for `all`, `best`, and `conservative` path retention.
+- The package hashes ordered canonical node keys and ignores edge metadata; callers adapt `graphquery.Path`, `toolscontract.GraphPath`, or scan findings without merging their transport structures.
+- Conservative retention globally removes an exact duplicate path and removes a weaker shorter contiguous path covered by a longer path. Tie-breaking is deterministic and independent of input order.
