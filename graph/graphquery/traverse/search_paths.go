@@ -4,6 +4,8 @@ import (
 	"context"
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -80,6 +82,14 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		for _, state := range current {
 			processedStates++
 			edges := edgesByNode[state.node]
+			if policy.Profile == basetypes.FlowTaint {
+				filtered, filterErr := e.filterTaintBindingEdges(ctx, state, edges)
+				if filterErr != nil {
+					result.Error = filterErr
+					return result
+				}
+				edges = filtered
+			}
 			remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
 			if remainingEdges <= 0 {
 				result.Truncated = true
@@ -135,6 +145,54 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	result.Visited = len(discovered)
 	result.Stats.VisitedStates = result.Visited
 	return result
+}
+
+// filterTaintBindingEdges prevents a shared callable node from binding a
+// return value to a different caller's local. The owner is established by the
+// persisted member_of fact; missing ownership is kept as a gap rather than
+// promoted to a verified taint transition.
+func (e *Engine) filterTaintBindingEdges(ctx context.Context, state pathState, edges []*basetypes.Edge) ([]*basetypes.Edge, error) {
+	if len(edges) == 0 || e == nil || e.view == nil {
+		return edges, nil
+	}
+	targets := make([]string, 0)
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == basetypes.EdgeReturnsTo && edge.To != "" && !basetypes.IsUnresolvedTarget(edge.To) {
+			targets = append(targets, edge.To)
+		}
+	}
+	if len(targets) == 0 {
+		return edges, nil
+	}
+	owners, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, e.view.ContextReader(), uniqueStrings(targets))
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]*basetypes.Edge, 0, len(edges))
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || basetypes.IsUnresolvedTarget(edge.To) {
+			filtered = append(filtered, edge)
+			continue
+		}
+		if returnTargetOwnedByPath(state.path, owners[edge.To]) {
+			filtered = append(filtered, edge)
+		}
+	}
+	return filtered, nil
+}
+
+func returnTargetOwnedByPath(path Path, ownerEdges []*basetypes.Edge) bool {
+	for _, edge := range ownerEdges {
+		if edge == nil || edge.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		for _, nodeID := range path.Nodes {
+			if nodeID == edge.To {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string][]*basetypes.Edge, reverse bool, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) (map[string][]*basetypes.Edge, error) {
@@ -330,6 +388,10 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 		if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
 			return false
 		}
+		if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !pathHasSourceBinding(state.path) {
+			result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: "source_binding_missing", From: state.root, To: state.node})
+			return false
+		}
 		path := state.path
 		if reverse {
 			path = reversePath(path)
@@ -342,6 +404,9 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 		return false
 	}
 	if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
+		return false
+	}
+	if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !pathHasSourceBinding(state.path) {
 		return false
 	}
 	path := state.path
@@ -363,6 +428,24 @@ func pathEndsAtUnresolved(path Path) bool {
 func pathHasDataFlow(path Path) bool {
 	for _, edge := range path.Edges {
 		if edge != nil && basetypes.IsDataFlowKind(edge.Kind) {
+			return true
+		}
+	}
+	return false
+}
+
+func isContractSource(nodeID string) bool {
+	return basetypes.ToNodeFromID(nodeID).NodeKind == basetypes.KindContract
+}
+
+func pathHasSourceBinding(path Path) bool {
+	for _, edge := range path.Edges {
+		if edge == nil || edge.Meta == nil {
+			continue
+		}
+		category, _ := edge.Meta[basetypes.MetaSemanticCategory].(string)
+		switch category {
+		case "query_get", "form_value", "path_value", "header_value", "request_binding":
 			return true
 		}
 	}

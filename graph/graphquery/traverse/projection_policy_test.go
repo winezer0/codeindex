@@ -414,6 +414,76 @@ func TestTaintProfileDoesNotUseRawReadWriteAsCarrier(t *testing.T) {
 	}
 }
 
+func TestTaintProfileKeepsSharedReturnBindingsInCallerContext(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "caller-a", "caller-b", "shared", "value-a", "value-b", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "caller-a", Kind: basetypes.EdgeCalls},
+		{From: "caller-a", To: "shared", Kind: basetypes.EdgeCalls},
+		{From: "shared", To: "value-a", Kind: basetypes.EdgeReturnsTo},
+		{From: "shared", To: "value-b", Kind: basetypes.EdgeReturnsTo},
+		{From: "value-a", To: "caller-a", Kind: basetypes.EdgeMemberOf},
+		{From: "value-b", To: "caller-b", Kind: basetypes.EdgeMemberOf},
+		{From: "value-a", To: "sink", Kind: basetypes.EdgeArgOf},
+		{From: "value-b", To: "sink", Kind: basetypes.EdgeArgOf},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 6}, Profile: basetypes.FlowTaint},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 {
+		t.Fatalf("shared return binding paths = %+v, want one caller-scoped path", result.Paths)
+	}
+	for _, node := range result.Paths[0].Nodes {
+		if node == "value-b" {
+			t.Fatalf("cross-caller return binding leaked into path: %+v", result.Paths[0].Nodes)
+		}
+	}
+}
+
+func TestTaintProfileRequiresBindingFromContractSource(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	source := &basetypes.Node{Kind: basetypes.KindContract, Name: "http::GET::/source"}
+	source.InitNodeID()
+	for _, node := range []*basetypes.Node{source, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction}, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction}} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "handler", To: source.ID, Kind: basetypes.EdgeProvides},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeCalls},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeArgOf},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{source.ID}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 3}, Profile: basetypes.FlowTaint},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 0 {
+		t.Fatalf("contract call-only path was verified: %+v", result.Paths)
+	}
+}
+
 func TestDerivedRelationProjector(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{
