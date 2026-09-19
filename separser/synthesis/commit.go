@@ -31,7 +31,21 @@ func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
 		result.AddNode(node)
 	}
 	for _, edge := range contractSymbolEdges(c, binding.ID) {
+		enrichExistingFrameworkBinding(result.Edges, edge)
 		result.AddEdge(edge)
+	}
+}
+
+func enrichExistingFrameworkBinding(edges []*basetypes.Edge, incoming *basetypes.Edge) {
+	binding, ok := basetypes.FrameworkBindingFromMeta(incoming.Meta)
+	if !ok || !binding.Valid() {
+		return
+	}
+	for _, edge := range edges {
+		if edge == nil || edge.From != incoming.From || edge.To != incoming.To || edge.Kind != incoming.Kind {
+			continue
+		}
+		edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta, binding)
 	}
 }
 

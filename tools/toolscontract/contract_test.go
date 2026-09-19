@@ -32,14 +32,14 @@ func TestQueryContractStableValues(t *testing.T) {
 func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 	input := EdgeInfo{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
-		Origin: basetypes.OriginSpeculative, Confidence: 0.2,
+		Origin: basetypes.OriginSpeculative, FactOrigin: "enriched_facts", AnalysisRevision: "r2", Confidence: 0.2,
 		SemanticSource: "java-lsp", ResolverReason: "speculative_dispatch", Speculative: true,
 	}
 	raw, err := json.Marshal(input)
 	if err != nil {
 		t.Fatalf("marshal EdgeInfo: %v", err)
 	}
-	for _, field := range []string{"\"origin\":\"speculative\"", "\"confidence\":0.2", "\"semantic_source\":\"java-lsp\"", "\"resolver_reason\":\"speculative_dispatch\"", "\"speculative\":true"} {
+	for _, field := range []string{"\"origin\":\"speculative\"", "\"fact_origin\":\"enriched_facts\"", "\"analysis_revision\":\"r2\"", "\"confidence\":0.2", "\"semantic_source\":\"java-lsp\"", "\"resolver_reason\":\"speculative_dispatch\"", "\"speculative\":true"} {
 		if !strings.Contains(string(raw), field) {
 			t.Fatalf("JSON %s missing field %s", raw, field)
 		}
@@ -48,8 +48,25 @@ func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatalf("unmarshal EdgeInfo: %v", err)
 	}
-	if decoded.SemanticSource != input.SemanticSource || decoded.ResolverReason != input.ResolverReason || !decoded.Speculative {
+	if decoded.SemanticSource != input.SemanticSource || decoded.ResolverReason != input.ResolverReason || decoded.FactOrigin != input.FactOrigin || decoded.AnalysisRevision != input.AnalysisRevision || !decoded.Speculative {
 		t.Fatalf("decoded EdgeInfo = %+v, want provenance fields", decoded)
+	}
+}
+
+func TestGraphQueryResultJSONPreservesFlowDiagnostics(t *testing.T) {
+	input := GraphQueryResult{
+		QueryType:      "find_taint_paths",
+		PotentialPaths: []PotentialPath{{Status: "candidate", BoundaryRef: EdgeRef{From: "a", To: "b"}}},
+		Gaps:           []Gap{{Code: "source_binding_missing", From: "a", To: "b"}},
+	}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{`"potential_paths"`, `"status":"candidate"`, `"gaps"`, `"code":"source_binding_missing"`} {
+		if !strings.Contains(string(raw), field) {
+			t.Fatalf("JSON %s missing field %s", raw, field)
+		}
 	}
 }
 

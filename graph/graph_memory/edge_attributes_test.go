@@ -43,6 +43,28 @@ func TestAddEdgePreservesViaWhenDuplicateIncomingEdgeOmitsIt(t *testing.T) {
 		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
 	}
 }
+
+func TestAddEdgePreservesAuthoritativeFrameworkBinding(t *testing.T) {
+	ctx := context.Background()
+	store := New()
+	first := &basetypes.Edge{From: "route", To: "handler", Kind: basetypes.EdgeProvides}
+	first.Meta = basetypes.ApplyFrameworkBinding(nil, basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, RegistrationID: "routes.go:7:/unsafe/dig",
+		RuntimeEntryID: "handler", SourceContractID: "route", TargetCallableID: "handler",
+		Status: basetypes.FrameworkBindingAuthoritative, Evidence: "router_ast",
+	})
+	if err := store.AddEdgeContext(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "route", To: "handler", Kind: basetypes.EdgeProvides}); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, store, "route")[0]
+	binding, ok := basetypes.FrameworkBindingFromMeta(got.Meta)
+	if !ok || !binding.Valid() || binding.Status != basetypes.FrameworkBindingAuthoritative {
+		t.Fatalf("framework binding = %#v, ok=%v", binding, ok)
+	}
+}
 func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store := New()

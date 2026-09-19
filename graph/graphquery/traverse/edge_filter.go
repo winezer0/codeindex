@@ -13,6 +13,198 @@ func filterOptions(policy Policy) FilterOptions {
 		Confidence:      policy.Confidence,
 	}
 }
+
+// filterTaintBindingEdges prevents a shared callable from returning through a
+// different invocation. Ownership and node reachability are not value proof.
+func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, []string) {
+	if len(edges) == 0 {
+		return edges, nil
+	}
+	filtered := make([]*basetypes.Edge, 0, len(edges))
+	bindingGaps := make(map[string]struct{})
+	for _, edge := range edges {
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
+			if gap := memoryBindingGap(edge); gap != "" {
+				bindingGaps[gap] = struct{}{}
+				continue
+			}
+			filtered = append(filtered, edge)
+			continue
+		}
+		if edge != nil && (edge.Kind == basetypes.EdgeSpawns || ((edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) && isAsyncCallMode(fact.Mode))) {
+			bindingGaps[gapAsyncContextUnsupported] = struct{}{}
+			continue
+		}
+		if edge != nil && state.source.valid() && (edge.Kind == basetypes.EdgeCaptures || isCallbackCandidate(edge)) {
+			bindingGaps[gapCallbackContextUnsupported] = struct{}{}
+			continue
+		}
+		if edge != nil && edge.Kind == basetypes.EdgeRouteToHandler && !validTaintRouteBinding(edge) {
+			bindingGaps[gapInvalidRouteBinding] = struct{}{}
+			continue
+		}
+		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || basetypes.IsUnresolvedTarget(edge.To) {
+			filtered = append(filtered, edge)
+			continue
+		}
+		if state.depth == 0 && edge.From == state.root {
+			if _, ok := sourceBindingForState(state, edge, policy); ok {
+				filtered = append(filtered, edge)
+				continue
+			}
+			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
+				bindingGaps[gapSlotConflict] = struct{}{}
+			}
+		}
+		if len(state.callFrames) > 0 {
+			actual := dataflowCallSite(fact)
+			expected := state.callFrames[len(state.callFrames)-1]
+			if expected.matchesReturn(edge, fact) {
+				filtered = append(filtered, edge)
+			} else if state.source.valid() {
+				code := gapCallSiteConflict
+				if actual == "" || expected.CallSiteID == "" {
+					code = gapCallSiteMissing
+				}
+				bindingGaps[code] = struct{}{}
+			}
+			continue
+		}
+		if state.source.valid() {
+			bindingGaps[gapCallSiteMissing] = struct{}{}
+		}
+	}
+	result := make([]string, 0, len(bindingGaps))
+	for code := range bindingGaps {
+		result = append(result, code)
+	}
+	return filtered, result
+}
+
+func isCallbackCandidate(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	for _, via := range edge.Vias {
+		if via == basetypes.ViaCallbackCandidate {
+			return true
+		}
+	}
+	context, _ := edge.Meta[basetypes.MetaRefContext].(string)
+	return context == basetypes.RefContextCallback
+}
+
+func isAsyncCallMode(mode string) bool {
+	return mode == "async" || mode == basetypes.MetaModeGoroutine
+}
+
+func hasBoundMemoryLocation(edge *basetypes.Edge) bool {
+	return memoryBindingGap(edge) == ""
+}
+
+func memoryBindingGap(edge *basetypes.Edge) string {
+	if edge == nil || edge.Meta == nil {
+		return gapMemoryBindingMissing
+	}
+	location, _ := edge.Meta[basetypes.MetaMemoryLocation].(string)
+	owner, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	if location == "" || owner == "" {
+		return gapMemoryBindingMissing
+	}
+	field, hasField := edge.Meta[basetypes.MetaFieldPath].(string)
+	key, hasKey := edge.Meta[basetypes.MetaContainerKey].(string)
+	if hasField {
+		if field == "" {
+			return gapFieldBindingMissing
+		}
+		return ""
+	}
+	if hasKey {
+		if key == "" {
+			return gapContainerBindingMissing
+		}
+		return ""
+	}
+	return ""
+}
+
+func validTaintRouteBinding(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeRouteToHandler || edge.Meta == nil {
+		return false
+	}
+	derived, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind)
+	if !ok {
+		value, _ := edge.Meta[basetypes.MetaDerivedFrom].(string)
+		derived = basetypes.EdgeKind(value)
+	}
+	binding, ok := basetypes.FrameworkBindingFromMeta(edge.Meta)
+	return derived == basetypes.EdgeProvides && ok && binding.Valid() && binding.Kind == basetypes.FrameworkBindingRoute &&
+		binding.SourceContractID == edge.From && binding.RuntimeEntryID == edge.To && binding.TargetCallableID == edge.To
+}
+
+func pathEndsAtUnresolved(path Path) bool {
+	if len(path.Edges) == 0 {
+		return false
+	}
+	edge := path.Edges[len(path.Edges)-1]
+	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
+}
+
+func isContractSource(nodeID string) bool {
+	return basetypes.ToNodeFromID(nodeID).NodeKind == basetypes.KindContract
+}
+
+func pathHasSourceBinding(path Path) bool {
+	for _, edge := range path.Edges {
+		if _, ok := sourceBindingFromEdge(edge, ""); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func taintTransitionAllowed(state pathState, edge *basetypes.Edge, reverse bool, policy Policy) bool {
+	if edge == nil || reverse || policy.Profile != basetypes.FlowTaint {
+		return edge != nil
+	}
+	if state.depth == 0 && edge.From == state.root {
+		if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
+			_, ok := explicitSourceBindingFromEdge(edge, state.root, policy.SourceReturnIndexes)
+			return ok
+		}
+		if _, ok := sourceBindingFromEdge(edge, ""); ok {
+			return true
+		}
+	}
+	if edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites {
+		return hasBoundMemoryLocation(edge)
+	}
+	if !state.source.valid() {
+		return true
+	}
+	return taintCarrierEdgeForEdge(edge)
+}
+
+func taintCarrierEdge(kind basetypes.EdgeKind) bool {
+	switch kind {
+	case basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
+		basetypes.EdgeCaptures, basetypes.EdgeSends, basetypes.EdgeRecvs:
+		return true
+	default:
+		return false
+	}
+}
+
+func taintCarrierEdgeForEdge(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	if edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites {
+		return hasBoundMemoryLocation(edge)
+	}
+	return taintCarrierEdge(edge.Kind)
+}
 func policyDiagnostics(policy Policy) []QueryDiagnostic {
 	diagnostics := ValidateOptions(filterOptions(policy))
 	result := make([]QueryDiagnostic, 0, len(diagnostics))

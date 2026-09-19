@@ -236,8 +236,12 @@ func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *baset
 // sameFileValueCandidate returns the value node candidate in the same file that is closest to the call site.
 func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) *basetypes.Node {
 	var found *basetypes.Node
+	callerID := edgeCallerCallableID(e)
 	for _, candidate := range ctx.nodesByName[name] {
 		if !isValueNodeCandidate(candidate) {
+			continue
+		}
+		if callerID != "" && !valueCandidateBelongsToCaller(ctx, candidate.ID, callerID) {
 			continue
 		}
 		if filepath.ToSlash(candidate.FilePath) != filepath.ToSlash(e.SourceFile) {
@@ -251,6 +255,29 @@ func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string
 		}
 	}
 	return found
+}
+
+func edgeCallerCallableID(edge *basetypes.Edge) string {
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	callerID, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	return callerID
+}
+
+func valueCandidateBelongsToCaller(ctx *ResolverContext, candidateID, callerID string) bool {
+	if ctx == nil || candidateID == "" || callerID == "" {
+		return false
+	}
+	for _, edge := range ctx.outEdgesByNode[candidateID] {
+		if edge == nil || (edge.Kind != basetypes.EdgeMemberOf && edge.Kind != basetypes.EdgeParamOf) {
+			continue
+		}
+		if edge.To == callerID {
+			return true
+		}
+	}
+	return false
 }
 
 // localReceiverFlowType reads the unique type supported by bounded receiver value flow.

@@ -69,3 +69,18 @@ func TestGraphQueryProjectsTaintPaths(t *testing.T) {
 		t.Fatalf("missing target error = %v", err)
 	}
 }
+
+func TestGraphQueryForwardsEndpointSlotBindings(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{
+		QueryType: "find_taint_paths", Symbol: "input", Target: "cmd", Depth: 8,
+		SourceReturnIndexes: map[string][]int{testHandleParamID: {0}},
+		TargetArgIndexes:    map[string][]int{testRunParamID: {2}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 0 || len(result.Gaps) == 0 || result.Gaps[0].Code != "no_path" {
+		t.Fatalf("slot-bound taint graph result = %#v, want constrained no_path", result)
+	}
+}

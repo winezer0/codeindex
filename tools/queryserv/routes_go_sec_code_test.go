@@ -1,6 +1,7 @@
 package queryserv_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections verifies the real Go fixture route contract.
@@ -66,6 +68,125 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 			if handler.StartLine <= 0 {
 				t.Errorf("route %q handler %q has no line: %#v", route.Path, handler.Name, handler)
 			}
+		}
+	}
+	edges, err := graph_store.ReadAllEdgesStrict(t.Context(), store)
+	if err != nil {
+		t.Fatalf("read edges: %v", err)
+	}
+	assertUnsafeDigTaintPath(t, service, nodes, edges, result.Routes)
+	assertGetQueryTaintPath(t, service, nodes)
+}
+
+func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []*basetypes.Node, graphEdges []*basetypes.Edge, routes []contract.RouteInfo) {
+	t.Helper()
+	var sourceID, sinkID string
+	for _, route := range routes {
+		if route.Path == "/unsafe/dig" {
+			sourceID = route.Route.ID
+			break
+		}
+	}
+	nodesByID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		nodesByID[node.ID] = node
+		if node.QualName == "os/exec.Command" {
+			sinkID = node.ID
+		}
+	}
+	if sourceID == "" || sinkID == "" {
+		t.Fatalf("unsafe/dig source=%q sink=%q", sourceID, sinkID)
+	}
+	foundBinding := false
+	for _, edge := range graphEdges {
+		if edge == nil || edge.Kind != basetypes.EdgeProvides || edge.To != sourceID {
+			continue
+		}
+		binding, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
+		if binding.Valid() {
+			foundBinding = true
+			break
+		}
+		t.Logf("unbound provides edge: from=%s to=%s file=%s line=%d origin=%s vias=%v meta=%#v", edge.From, edge.To, edge.SourceFile, edge.Line, edge.Origin, edge.Vias, edge.Meta)
+	}
+	if !foundBinding {
+		t.Fatal("unsafe/dig has no authoritative persisted framework binding")
+	}
+	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
+		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowTaint,
+		MaxDepth: 10, Limit: 8, ScanBudget: 1000,
+	})
+	if err != nil {
+		t.Fatalf("query unsafe/dig taint path: %v", err)
+	}
+	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
+		t.Fatalf("unsafe/dig paths=%d gaps=%+v, want one complete path", len(result.Paths), result.Gaps)
+	}
+	if result.Paths[0].Classification != contract.FlowPathCandidate {
+		t.Fatalf("unsafe/dig classification=%q, want candidate without explicit endpoint slots", result.Paths[0].Classification)
+	}
+	forbidden := map[string]struct{}{
+		"pkg.InitRouter": {}, "safe.DigHost": {}, "unsafe.BadTemplate1": {}, "unsafe.BadTemplate2": {},
+		"unsafe.BadFileRead1": {}, "unsafe.BadFileRead2": {}, "handler.Ping": {},
+	}
+	for _, nodeID := range result.Paths[0].NodeIDs {
+		if node := nodesByID[nodeID]; node != nil {
+			if _, found := forbidden[node.QualName]; found {
+				t.Fatalf("unsafe/dig taint path contains forbidden node %q: %+v", node.QualName, result.Paths[0].NodeIDs)
+			}
+		}
+	}
+	edges := result.Paths[0].Edges
+	if len(edges) == 0 || edges[len(edges)-1].Kind != basetypes.EdgeArgOf || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 2 {
+		t.Fatalf("unsafe/dig final edge = %+v, want arg_of sink binding at slot 2", edges)
+	}
+}
+
+func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*basetypes.Node) {
+	t.Helper()
+	var sourceID, sinkID string
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		switch node.QualName {
+		case "github.com/gin-gonic/gin.Context.GetQuery":
+			sourceID = node.ID
+		case "os/exec.Command":
+			sinkID = node.ID
+		}
+	}
+	if sourceID == "" || sinkID == "" {
+		t.Fatalf("GetQuery source=%q sink=%q", sourceID, sinkID)
+	}
+	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
+		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowTaint,
+		SourceReturnIndexes: map[string][]int{sourceID: {0}},
+		TargetArgIndexes:    map[string][]int{sinkID: {2}},
+		MaxDepth:            8, Limit: 8, ScanBudget: 1000,
+	})
+	if err != nil {
+		t.Fatalf("query GetQuery taint path: %v", err)
+	}
+	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
+		t.Fatalf("GetQuery paths=%d gaps=%+v, want one slot-bound path", len(result.Paths), result.Gaps)
+	}
+	if result.Paths[0].Classification != contract.FlowPathVerified {
+		t.Fatalf("GetQuery classification=%q, want verified", result.Paths[0].Classification)
+	}
+	edges := result.Paths[0].Edges
+	if len(edges) == 0 || edges[0].Kind != basetypes.EdgeReturnsTo || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 2 {
+		t.Fatalf("GetQuery path edges = %+v, want returns_to source and sink slot 2", edges)
+	}
+	if edges[0].CallSiteID == "" || edges[0].OccurrenceID == "" {
+		t.Fatalf("GetQuery source binding lacks canonical occurrence identity: %+v", edges[0])
+	}
+	for index := 0; index+1 < len(edges); index++ {
+		if edges[index].Kind == basetypes.EdgeArgOf && edges[index+1].Kind == basetypes.EdgeReturnsTo && edges[index].CallSiteID != edges[index+1].CallSiteID {
+			t.Fatalf("cross-process binding callsites differ: arg=%q return=%q", edges[index].CallSiteID, edges[index+1].CallSiteID)
 		}
 	}
 }

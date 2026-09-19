@@ -41,7 +41,7 @@ func BenchmarkDispatchProjectionScale(b *testing.B) {
 					b.Fatal(err)
 				}
 				request := graphquery.QueryRequest{
-					Starts: []string{"interface.Run"}, Direction: querypolicy.DirectionForward,
+					Starts: []string{benchmarkInterfaceMethodID()}, Direction: querypolicy.DirectionForward,
 					Policy: querypolicy.Policy{Budget: querypolicy.Budget{MaxDepth: 1, MaxPaths: 1, MaxFanout: 64, MaxStates: 128}, Profile: basetypes.FlowCall},
 				}
 				b.Run("cold_dispatch_query", func(b *testing.B) {
@@ -91,7 +91,11 @@ func graphBenchmarkSizes() []int {
 func benchmarkDispatchStore(b *testing.B, backend string, size int) (graph_store.ContextReader, func()) {
 	b.Helper()
 	ctx := context.Background()
-	nodes, edges := benchmarkDispatchFacts(size)
+	scopeID, err := scope.BuildScopeID("benchmark", "repo", ".")
+	if err != nil {
+		b.Fatal(err)
+	}
+	nodes, edges := benchmarkDispatchFacts(size, scopeID)
 	if backend == "memory" {
 		store := graph_memory.New()
 		if err := store.AddBatchContext(ctx, nodes, edges); err != nil {
@@ -103,15 +107,6 @@ func benchmarkDispatchStore(b *testing.B, backend string, size int) (graph_store
 	if err != nil {
 		b.Fatal(err)
 	}
-	if err := store.AddBatchContext(ctx, nodes, edges); err != nil {
-		_ = store.Close()
-		b.Fatal(err)
-	}
-	scopeID, err := scope.BuildScopeID("benchmark", "repo", ".")
-	if err != nil {
-		_ = store.Close()
-		b.Fatal(err)
-	}
 	if err := store.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
 		ScopeID: scopeID, WorkspaceID: "benchmark", RepoPrefix: "repo", ProjectID: ".",
 		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
@@ -119,31 +114,55 @@ func benchmarkDispatchStore(b *testing.B, backend string, size int) (graph_store
 		_ = store.Close()
 		b.Fatal(err)
 	}
+	for _, node := range nodes {
+		node.ScopeID, node.WorkspaceID, node.RepoPrefix, node.ProjectID = scopeID, "benchmark", "repo", "."
+	}
+	if err := store.AddBatchContext(ctx, nodes, edges); err != nil {
+		_ = store.Close()
+		b.Fatal(err)
+	}
 	return store, func() { _ = store.Close() }
 }
-func benchmarkDispatchFacts(size int) ([]*basetypes.Node, []*basetypes.Edge) {
+func benchmarkDispatchFacts(size int, scopeID string) ([]*basetypes.Node, []*basetypes.Edge) {
 	implementations := max(1, (size-2)/20)
 	nodes := make([]*basetypes.Node, 0, size)
 	edges := make([]*basetypes.Edge, 0, implementations*2+1)
+	interfaceID := benchmarkNodeID(scopeID, basetypes.KindType, "Runner", "", 1)
+	interfaceMethodID := benchmarkNodeID(scopeID, basetypes.KindMethod, "Run", "Runner", 2)
 	nodes = append(nodes,
-		&basetypes.Node{ID: "interface", Kind: basetypes.KindType, Name: "Runner"},
-		&basetypes.Node{ID: "interface.Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+		benchmarkNode(interfaceID, basetypes.KindType, "Runner", "", scopeID, 1),
+		benchmarkNode(interfaceMethodID, basetypes.KindMethod, "Run", "Runner", scopeID, 2),
 	)
-	edges = append(edges, &basetypes.Edge{From: "interface.Run", To: "interface", Kind: basetypes.EdgeMemberOf})
+	edges = append(edges, &basetypes.Edge{From: interfaceMethodID, To: interfaceID, Kind: basetypes.EdgeMemberOf})
 	for index := 0; index < implementations; index++ {
-		typeID := fmt.Sprintf("impl.%d", index)
-		methodID := typeID + ".Run"
+		typeName := fmt.Sprintf("Impl%d", index)
+		typeID := benchmarkNodeID(scopeID, basetypes.KindType, typeName, "", index+3)
+		methodID := benchmarkNodeID(scopeID, basetypes.KindMethod, "Run", typeName, index+3)
 		nodes = append(nodes,
-			&basetypes.Node{ID: typeID, Kind: basetypes.KindType, Name: typeID},
-			&basetypes.Node{ID: methodID, Kind: basetypes.KindMethod, Name: "Run", TypeName: typeID},
+			benchmarkNode(typeID, basetypes.KindType, typeName, "", scopeID, index+3),
+			benchmarkNode(methodID, basetypes.KindMethod, "Run", typeName, scopeID, index+3),
 		)
 		edges = append(edges,
-			&basetypes.Edge{From: typeID, To: "interface", Kind: basetypes.EdgeImplements},
+			&basetypes.Edge{From: typeID, To: interfaceID, Kind: basetypes.EdgeImplements},
 			&basetypes.Edge{From: methodID, To: typeID, Kind: basetypes.EdgeMemberOf},
 		)
 	}
 	for index := len(nodes); index < size; index++ {
-		nodes = append(nodes, &basetypes.Node{ID: fmt.Sprintf("function.%d", index), Kind: basetypes.KindFunction, Name: "Work"})
+		name := fmt.Sprintf("Work%d", index)
+		nodes = append(nodes, benchmarkNode(benchmarkNodeID(scopeID, basetypes.KindFunction, name, "", index+3), basetypes.KindFunction, name, "", scopeID, index+3))
 	}
 	return nodes, edges
+}
+
+func benchmarkNodeID(scopeID string, kind basetypes.NodeKind, name, typeName string, line int) string {
+	return (basetypes.ToNode{IsResolved: true, NodeKind: kind, Name: name, FilePath: "benchmark.go", StartLine: line, StartCol: 1, ScopeID: scopeID, TypeName: typeName, Language: "go"}).ToNodeID()
+}
+
+func benchmarkNode(id string, kind basetypes.NodeKind, name, typeName, scopeID string, line int) *basetypes.Node {
+	return &basetypes.Node{ID: id, Kind: kind, Name: name, TypeName: typeName, FilePath: "benchmark.go", StartLine: line, StartCol: 1, Language: "go", ScopeID: scopeID, WorkspaceID: "benchmark", RepoPrefix: "repo", ProjectID: "."}
+}
+
+func benchmarkInterfaceMethodID() string {
+	scopeID, _ := scope.BuildScopeID("benchmark", "repo", ".")
+	return benchmarkNodeID(scopeID, basetypes.KindMethod, "Run", "Runner", 2)
 }

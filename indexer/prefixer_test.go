@@ -70,12 +70,17 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	node := &basetypes.Node{
 		Kind:      basetypes.KindFunction,
 		Name:      "Run",
+		QualName:  "order.Run",
 		FilePath:  "services/order/main.go",
 		StartLine: 3,
 		StartCol:  1,
 		Language:  basetypes.LanguageGo,
 	}
 	oldID := node.InitNodeID()
+	callerWithoutQualName := *node
+	callerWithoutQualName.QualName = ""
+	callerWithoutQualName.ArgCount = nil
+	callerWithoutQualName.InitNodeID()
 	unresolvedID := basetypes.ToNode{
 		NodeKind:   basetypes.KindFunction,
 		Name:       "Missing",
@@ -84,10 +89,11 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	result := &basetypes.ExtractionResult{
 		Nodes: []*basetypes.Node{node},
 		Edges: []*basetypes.Edge{
-			{From: oldID, To: oldID, Kind: basetypes.EdgeCalls},
+			{From: oldID, To: oldID, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCallerCallable: callerWithoutQualName.ID}},
 			{From: oldID, To: unresolvedID, Kind: basetypes.EdgeCalls},
 		},
-		ConstValues: []*basetypes.ConstValue{{NodeID: oldID, FilePath: node.FilePath, Value: "value"}},
+		PendingDataflowFacts: []basetypes.DataflowFact{{SourceKey: unresolvedID, TargetID: oldID, CallerCallable: callerWithoutQualName.ID}},
+		ConstValues:          []*basetypes.ConstValue{{NodeID: oldID, FilePath: node.FilePath, Value: "value"}},
 	}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
@@ -98,6 +104,8 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	require.NotEqual(t, oldID, node.ID)
 	require.Equal(t, node.ID, result.Edges[0].From)
 	require.Equal(t, node.ID, result.Edges[0].To)
+	require.Equal(t, node.ID, result.Edges[0].Meta[basetypes.MetaCallerCallable])
+	require.Equal(t, node.ID, result.PendingDataflowFacts[0].CallerCallable)
 	require.Equal(t, node.ID, result.ConstValues[0].NodeID)
 	parsedUnresolved := basetypes.ToNodeFromID(result.Edges[1].To)
 	require.False(t, parsedUnresolved.IsResolved)

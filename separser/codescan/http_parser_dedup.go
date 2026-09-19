@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -18,7 +19,7 @@ func hasParserRouteBinding(ctx context.Context, store memstore.ContextStore, fil
 	if err != nil {
 		return false
 	}
-	edges, err := store.AllEdgesContext(ctx)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, store)
 	if err != nil {
 		return false
 	}

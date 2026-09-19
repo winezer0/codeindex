@@ -85,10 +85,6 @@ type edgeQueryer interface {
 func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer edgeQueryer, e *basetypes.Edge) error {
 	e.NormalizeEdge()
 	basetypes.NormalizeEdgeLocation(e)
-	metaBlob, err := encodeMeta(e.Meta)
-	if err != nil {
-		return err
-	}
 	var crossRepo int64
 	if e.CrossRepo {
 		crossRepo = 1
@@ -100,11 +96,12 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 		argCount = ""
 	}
 	var storedVias string
+	var storedMeta []byte
 	key := basetypes.EdgeKeyOf(e)
-	err = queryer.QueryRowContext(ctx,
-		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`,
+	err := queryer.QueryRowContext(ctx,
+		`SELECT vias, meta FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity,
-	).Scan(&storedVias)
+	).Scan(&storedVias, &storedMeta)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	} else if err != nil {
@@ -118,6 +115,17 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 		e.Vias = basetypes.MergeVias(oldVias, e.Vias)
 	} else {
 		e.Vias = basetypes.NormalizeVias(e.Vias)
+	}
+	if len(storedMeta) != 0 {
+		oldMeta, decodeErr := decodeMeta(storedMeta)
+		if decodeErr != nil {
+			return decodeErr
+		}
+		basetypes.MergeDuplicateEdge(e, &basetypes.Edge{Meta: oldMeta})
+	}
+	metaBlob, err := encodeMeta(e.Meta)
+	if err != nil {
+		return err
 	}
 	viasBlob, err := encodeVias(e.Vias)
 	if err != nil {

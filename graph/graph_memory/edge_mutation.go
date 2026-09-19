@@ -138,6 +138,16 @@ func (g *Graph) upsertMutationEdgeLocked(edge *basetypes.Edge) {
 	toShard := g.shardFor(edge.To)
 	key := basetypes.EdgeKeyOf(edge)
 	existing := g.mutationEdgeLocked(key)
+	if existing != nil && existing != edge {
+		// Explicit mutations have last-write-wins semantics. Remove the
+		// converging destination first so the ordinary AddEdge merge policy
+		// cannot retain provenance from the replaced edge.
+		edge.Vias = basetypes.MergeVias(existing.Vias, edge.Vias)
+		repo := g.nodeRepoLocked(existing.From)
+		removeEdgeFromBucket(fromShard.outEdges, fromShard.outEdgeKeys, fromShard.outEdgeIdx, existing.From, basetypes.HashEdgeKey(key))
+		removeEdgeFromBucket(toShard.inEdges, toShard.inEdgeKeys, toShard.inEdgeIdx, existing.To, basetypes.HashEdgeKey(key))
+		fromShard.repoEdgeRemove(repo, existing)
+	}
 	inserted, _ := addEdgeToBucket(fromShard.outEdges, fromShard.outEdgeKeys, fromShard.outEdgeIdx, edge.From, edge)
 	addEdgeToBucket(toShard.inEdges, toShard.inEdgeKeys, toShard.inEdgeIdx, edge.To, edge)
 	repo := g.nodeRepoLocked(edge.From)

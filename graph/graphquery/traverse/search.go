@@ -65,6 +65,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 			result.Paths[index].State = derivePathState(result.Paths[index])
 		}
 	}
+	reconcileSourceBindingGaps(&result, policy.Profile)
 	if result.Truncated {
 		code := graphquery.TruncationGeneric
 		message := "query traversal was bounded"

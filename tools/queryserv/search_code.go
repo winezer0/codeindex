@@ -128,12 +128,19 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		flow, err := s.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID}, Profile: basetypes.FlowTaint, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth, Confidence: req.Confidence})
+		flow, err := s.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
+			SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID}, Profile: basetypes.FlowTaint,
+			WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID,
+			ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth,
+			Confidence: req.Confidence, SourceReturnIndexes: req.SourceReturnIndexes,
+			TargetArgIndexes: req.TargetArgIndexes,
+		})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		return toolscontract.GraphQueryResult{
 			QueryType: "find_taint_paths", Paths: flow.Paths,
+			PotentialPaths: flow.PotentialPaths, Gaps: flow.Gaps,
 			ScannedNodes: flow.ScannedNodes, ScannedEdges: flow.ScannedEdges,
 			Truncated: flow.Truncated, TruncationReason: flow.TruncationReason,
 		}, nil
