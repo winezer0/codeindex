@@ -51,3 +51,37 @@ func TestClassifyCandidateScopedOverlayCannotBeVerified(t *testing.T) {
 		t.Fatalf("candidate-scoped overlay classification=%q", got)
 	}
 }
+
+func TestClassifyRouteSourceWithRequestBinding(t *testing.T) {
+	route := basetypes.ToNode{NodeKind: basetypes.KindContract, Name: "http::GET::/unsafe/dig", IsResolved: true}.ToNodeID()
+	meta := basetypes.ApplyFrameworkBinding(map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides}, basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, SourceContractID: route, RuntimeEntryID: "handler", TargetCallableID: "handler", Status: basetypes.FrameworkBindingAuthoritative,
+	})
+	path := graphquery.Path{
+		Nodes: []string{route, "handler", "request-api", "host", "sink"},
+		Edges: []*basetypes.Edge{
+			{From: route, To: "handler", Kind: basetypes.EdgeRouteToHandler, Meta: meta},
+			{From: "request-api", To: "host", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+				basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: "get-query",
+			}},
+			{From: "host", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCallSiteID: "exec-command"}},
+		},
+	}
+	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, TargetArgIndexes: map[string][]int{"sink": {2}}}
+	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathVerified {
+		t.Fatalf("route-bound path classification=%q", got)
+	}
+}
+
+func TestClassifyRequestBindingWithoutRouteRemainsCandidate(t *testing.T) {
+	path := graphquery.Path{Nodes: []string{"handler", "request-api", "host", "sink"}, Edges: []*basetypes.Edge{
+		{From: "request-api", To: "host", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+			basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: "get-query",
+		}},
+		{From: "host", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCallSiteID: "exec-command"}},
+	}}
+	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, TargetArgIndexes: map[string][]int{"sink": {2}}}
+	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathCandidate {
+		t.Fatalf("unbound route path classification=%q", got)
+	}
+}

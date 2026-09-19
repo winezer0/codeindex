@@ -141,7 +141,7 @@ func pathHasBoundSource(req toolscontract.FlowPathRequest, path graphquery.Path)
 	source := path.Nodes[0]
 	allowed, constrained := req.SourceReturnIndexes[source]
 	if !constrained || len(allowed) == 0 {
-		return false
+		return routePathHasRequestSource(source, path)
 	}
 	for _, edge := range path.Edges {
 		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.From != source {
@@ -153,6 +153,44 @@ func pathHasBoundSource(req toolscontract.FlowPathRequest, path graphquery.Path)
 		}
 	}
 	return false
+}
+
+func routePathHasRequestSource(routeID string, path graphquery.Path) bool {
+	runtimeEntry := ""
+	routeBound := false
+	for _, edge := range path.Edges {
+		if edge == nil {
+			continue
+		}
+		if edge.Kind == basetypes.EdgeRouteToHandler {
+			binding, ok := basetypes.FrameworkBindingFromMeta(edge.Meta)
+			if ok && binding.Valid() && binding.SourceContractID == routeID && binding.RuntimeEntryID == edge.To {
+				runtimeEntry = binding.TargetCallableID
+				routeBound = true
+			}
+			continue
+		}
+		if edge.Kind != basetypes.EdgeReturnsTo {
+			continue
+		}
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if !requestBindingCategory(fact.SemanticCategory) || !fact.HasReturnIndex || !dataflowEdgeHasCallSite(fact) {
+			continue
+		}
+		if routeBound && runtimeEntry != "" && fact.CallerCallable == runtimeEntry {
+			return true
+		}
+	}
+	return false
+}
+
+func requestBindingCategory(category string) bool {
+	switch category {
+	case "query_get", "form_value", "path_value", "header_value", "body_value", "cookie_value", "request_binding":
+		return true
+	default:
+		return false
+	}
 }
 
 func pathHasBoundTarget(req toolscontract.FlowPathRequest, path graphquery.Path) bool {
