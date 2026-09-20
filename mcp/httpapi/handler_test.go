@@ -40,8 +40,8 @@ func TestHandlerHealthAndTools(t *testing.T) {
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
-		"code_flow_query", "code_path_context", "code_route_sink_query", "code_snippet", "codeindex_status", "dependency_impact",
-		"explain_node_edges", "file_glob", "file_list", "file_read", "find_callees", "find_callers", "find_entrypoints", "find_reachable_sinks",
+		"code_flow_query", "code_path_context", "code_route_sink_query", "codeindex_status", "dependency_impact",
+		"explain_node_edges", "file_glob", "file_read", "find_callees", "find_callers", "find_entrypoints", "find_reachable_sinks",
 		"get_audit_context", "get_file_summary", "get_symbol_context", "graph_query",
 		"grep_code", "query_performance_report", "risk_hotspots", "search_code", "search_symbols",
 	}

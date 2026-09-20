@@ -223,35 +223,11 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		Name:        "file_read",
 		Description: "Read bounded source file content within the configured repository root.",
 		InputSchema: objectSchema(map[string]any{
-			"file_path":     stringSchema("Repository-relative source file path."),
-			"offset":        integerSchema("Start line number."),
-			"limit":         integerSchema("Maximum number of lines."),
-			"allowed_paths": stringArraySchema("Optional frozen repository-relative file paths."),
+			"file_path":  stringSchema("Repository-relative source file path."),
+			"start_line": integerSchema("First target line; defaults to 1."),
+			"end_line":   integerSchema("Last target line, inclusive; omit for a bounded page."),
 		}, []string{"file_path"}),
-		Handler: wrapContext(service.ReadFile),
-	})
-	r.register(Tool{
-		Name:        "code_snippet",
-		Description: "Read a bounded source range with surrounding context.",
-		InputSchema: objectSchema(map[string]any{
-			"file_path":     stringSchema("Repository-relative source file path."),
-			"start_line":    integerSchema("First target line."),
-			"end_line":      integerSchema("Last target line."),
-			"context":       integerSchema("Context lines before and after the target."),
-			"allowed_paths": stringArraySchema("Optional frozen repository-relative file paths."),
-		}, []string{"file_path", "start_line"}),
-		Handler: wrapContext(service.CodeSnippet),
-	})
-	r.register(Tool{
-		Name:        "file_list",
-		Description: "List bounded repository entries matching an optional pattern.",
-		InputSchema: objectSchema(map[string]any{
-			"path":          stringSchema("Repository-relative directory path."),
-			"pattern":       stringSchema("Optional file-name glob pattern."),
-			"limit":         integerSchema("Maximum number of entries."),
-			"allowed_paths": stringArraySchema("Optional frozen repository-relative paths."),
-		}, nil),
-		Handler: wrapContext(service.ListFiles),
+		Handler: wrapContext(defaultLineNumberedRead(service.ReadFile)),
 	})
 	r.register(Tool{
 		Name:        "file_glob",

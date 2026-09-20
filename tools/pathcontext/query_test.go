@@ -22,7 +22,7 @@ func (s *contextStub) GetEnclosingCallable(_ context.Context, req toolscontract.
 
 func (s *contextStub) ReadFile(_ context.Context, req toolscontract.ReadFileRequest) (toolscontract.ReadFileResult, error) {
 	content := s.sources[req.FilePath]
-	return toolscontract.ReadFileResult{FilePath: req.FilePath, Content: content, StartLine: req.Offset, EndLine: req.Offset + req.Limit - 1}, nil
+	return toolscontract.ReadFileResult{FilePath: req.FilePath, Content: content, StartLine: req.StartLine, EndLine: req.EndLine}, nil
 }
 
 func TestQueryPrioritizesEndpointsAndReturnsWholeUntrustedCallables(t *testing.T) {

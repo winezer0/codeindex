@@ -12,8 +12,6 @@ type SearchService interface {
 // FileService is the application-facing repository file surface.
 type FileService interface {
 	ReadFile(context.Context, ReadFileRequest) (ReadFileResult, error)
-	CodeSnippet(context.Context, CodeSnippetRequest) (CodeSnippetResult, error)
-	ListFiles(context.Context, ListFilesRequest) (ListFilesResult, error)
 	GlobFiles(context.Context, GlobFilesRequest) (GlobFilesResult, error)
 }
 

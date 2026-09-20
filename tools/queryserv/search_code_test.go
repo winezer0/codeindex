@@ -40,8 +40,6 @@ func TestRepositoryToolsRequireConfiguredRoot(t *testing.T) {
 	checks := []func() error{
 		func() error { _, err := svc.GrepCode(t.Context(), toolscontract.GrepCodeRequest{}); return err },
 		func() error { _, err := svc.ReadFile(t.Context(), toolscontract.ReadFileRequest{}); return err },
-		func() error { _, err := svc.CodeSnippet(t.Context(), toolscontract.CodeSnippetRequest{}); return err },
-		func() error { _, err := svc.ListFiles(t.Context(), toolscontract.ListFilesRequest{}); return err },
 		func() error { _, err := svc.GlobFiles(t.Context(), toolscontract.GlobFilesRequest{}); return err },
 	}
 	for _, check := range checks {

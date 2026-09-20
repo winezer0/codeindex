@@ -346,3 +346,194 @@ Candidate 必须显示 gap、缺失 binding、是否触发 FullValueFlow、预�
 - 不得为单一语言或框架增加传播特例；
 - 不得删除 reads/writes 来掩盖误报；
 - 不得将预算截断解释为不可达。
+
+## 15. 物理图与逻辑流边界
+
+不得把所有污点状态、临时 carrier 和候选路径都物化为数据库节点，否则会导致索引膨胀和路径爆炸。
+
+首期物理节点只增加 `CallSite`（具体调用点）；表达式、变量和返回值优先复用已有节点，并通过 `ValueBinding` 元数据表示逻辑 `FlowValue`。只有关系图谱确实需要独立检索值绑定时，才将 `FlowValue` 物化为节点。
+
+物理图保存可复用事实，查询期 `GraphView` 保存 `CurrentCarrier`、`CallContextSummary`、`SourceBinding` 和 FullValueFlow overlay。overlay 不得直接修改基础 Memory/SQLite 图。
+
+## 16. 节点、边和关系图谱搜索闭环
+
+### 16.1 节点类型
+
+新增节点类型必须同时注册到节点枚举、序列化、反序列化、Memory provider、SQLite provider、查询 DTO、CLI、API 和 WebUI。
+
+首期节点：
+
+- `CallSite`：具体调用表达式及其 owner、callee、source span；
+- `Contract`：HTTP、消息、RPC、CLI 等入口（已有类型时复用）；
+- `Callable`、`Expression`、`Variable`：优先复用已有节点，不重复建立同义节点。
+
+### 16.2 边类型
+
+新增或规范化边：
+
+| 边 | FlowData | FlowTaint candidate | FlowTaint verified |
+|---|---:|---:|---:|
+| `calls` | 是 | 是 | 仅用于调用上下文匹配 |
+| `route_to_handler` | 是 | 是 | 是 |
+| `callback_register` | 是 | 是 | 否 |
+| `function_value` | 是 | 是 | 通常否 |
+| `request_binding` | 是 | 是 | 是 |
+| `value_flow` | 是 | 是 | 是 |
+| `arg_of` | 是 | 是 | 是 |
+| `returns_to` | 是 | 是 | 是 |
+| `reads` / `writes` | 是 | 是 | 仅精确内存绑定 |
+| `captures`、`sends`、`recvs` | 是 | 是 | 按能力等级决定 |
+
+### 16.3 关系图谱查询接口
+
+关系图谱必须支持按节点类型、边类型和绑定元数据查询：
+
+```text
+findNodes(node_kind, filter)
+findEdges(edge_kind, filter)
+findPaths(path_kind, edge_kinds, options)
+```
+
+过滤条件至少包括：
+
+- `owner_callable`；
+- `call_site_id`；
+- `occurrence_id`；
+- `slot` / `return_slot`；
+- `semantic_category`；
+- `source_span`；
+- `state`。
+
+必须区分结构路径、数据流路径、污点路径和候选路径。禁止将所有边合并后使用无状态 BFS 作为统一关系查询。
+
+### 16.4 后端一致性
+
+Memory 和 SQLite 必须使用同一 DTO、同一边投影规则和同一状态传播器。SQLite 增加节点类型、边类型、`call_site_id`、`owner_callable`、`slot`、`semantic_category` 索引；Memory 使用等价的复合键。
+
+新增字段必须通过 insert、scan、update、reindex、round-trip 和 parity 测试。WebUI 只能消费查询结果，不能在前端通过节点名称删除错误路径。
+
+## 17. 稳定标识和 schema 版本
+
+标识定义：
+
+```text
+CallableID = language + normalized file identity + qualified name + signature
+CallSiteID = CallableID + normalized AST path + source span
+ValueID    = owner + expression span + binding kind
+```
+
+同一端点存在多个调用点、参数槽或返回槽时，`CallSiteID`、`OccurrenceID`、`Slot`、`FieldPath` 和适用时的 `ContainerID` 必须参与边 identity。
+
+数据库增加 `schema_version`、`edge_semantic_version` 和 `analysis_contract_revision`。旧数据库缺少新字段时按 unknown 处理，不得把旧 `calls` 自动推断为 `route_to_handler` 或 verified 数据流。必要时提供全量重建索引。
+
+## 18. 搜索性能与路径预算
+
+FlowTaint 和 FullValueFlow 必须配置：
+
+- `MaxDepth`；
+- `MaxStates`；
+- `MaxEdges`；
+- `MaxCandidates`；
+- `MaxFields`；
+- `MaxContainerExpansion`；
+- `MaxDuration`。
+
+状态去重键至少为：
+
+```text
+owner + value + call_site + slot + context_summary + resolution_state
+```
+
+循环、重复状态和反向返回必须停止扩展。预算耗尽只产生 `candidate + budget_exhausted`，不得解释为 `no_path` 或 `invalid`。
+
+## 19. 框架适配与多语言门禁
+
+核心查询器不得按函数名或语言名称硬编码 Source、Sink 和 route。框架适配器统一输出：
+
+```text
+FrameworkKind
+ContractID
+HandlerID
+InputKind
+InputSelector
+TargetValue
+EvidenceOrigin
+```
+
+语言能力声明至少包括 `local_value_flow`、`direct_call_binding`、`return_binding`、`field_flow`、`memory_flow`、`callback_binding`、`dynamic_dispatch` 和 `framework_binding`。
+
+能力不足时只能输出 FlowData 或 candidate，不得伪造 verified。无 LSP 时，AST parser 仍应提供直接调用、局部值流、参数槽位和返回绑定。
+
+## 20. 可观测性与结果诊断
+
+每条路径记录：
+
+- 接受的边；
+- 被拒绝的边；
+- 拒绝原因；
+- Source/Sink binding 状态；
+- 能力等级；
+- FullValueFlow 是否触发；
+- 预算使用情况；
+- 证据来源。
+
+例如：
+
+```text
+excluded edge: route_to_handler -> InitRouter
+reason: route edge is not an ordinary call
+```
+
+这类诊断必须能够从 CLI、API 和 WebUI 获取，不能只在调试日志中短暂输出。
+
+## 21. 目标案例最终验收
+
+对于 `http::GET::/unsafe/dig -> os/exec.Command`，期望结果为：
+
+```text
+paths = 1
+verified = 1
+gaps = 0
+```
+
+路径必须包含：
+
+```text
+HTTP contract
+ -> route_to_handler
+ -> unsafe.DigHost
+ -> request_binding / GetQuery callsite
+ -> returns_to host
+ -> value_flow / arg_of
+ -> os/exec.Command arg[2]
+```
+
+不得出现 `pkg.InitRouter`、`safe.DigHost`、`BadTemplate1/2`、`BadFileRead1/2` 或 `Ping`。
+
+关系图谱还必须能够单独查询：
+
+1. `CallSite` 节点；
+2. `route_to_handler`、`request_binding`、`returns_to`、`arg_of` 和 `value_flow` 边；
+3. 按 `CallSiteID` 和 `Slot` 过滤的路径；
+4. 被排除路径及其原因；
+5. Memory 与 SQLite 的相同结果。
+
+## 22. 实施拆分与完成条件
+
+实施顺序：
+
+1. 固化多语言 fixture 和 Memory/SQLite 基线；
+2. 增加节点/边类型、稳定标识和 schema 版本；
+3. 接入 AST callsite、slot、returns_to 和 route/callback 分离；
+4. 完成 Memory、SQLite、CLI、API、WebUI 的关系搜索接入；
+5. 实现 Source/Sink binding 和轻量状态化 FlowTaint；
+6. 增加 path-level gap、candidate/verified 和诊断；
+7. 接入按需 FullValueFlow overlay；
+8. 增加多语言能力门禁和完整回归测试；
+9. 删除旧的无状态 verified fallback。
+
+实施完成的判据不是“新增了边枚举”，而是每个新增节点和边都完成了：
+
+```text
+定义 -> 提取 -> 持久化 -> 索引 -> 查询 -> 展示 -> 测试
+```

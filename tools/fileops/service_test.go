@@ -10,19 +10,39 @@ import (
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
 
-func TestServiceReadAndSnippet(t *testing.T) {
+func TestServiceReadRange(t *testing.T) {
 	root := testRoot(t)
 	service, err := New(Config{RepoRoot: root})
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := service.ReadFile(context.Background(), contract.ReadFileRequest{FilePath: "main.go", Offset: 2, Limit: 1})
+	read, err := service.ReadFile(context.Background(), contract.ReadFileRequest{FilePath: "main.go", StartLine: 2, EndLine: 2})
 	if err != nil || read.Content != "func main() {}" || read.StartLine != 2 {
 		t.Fatalf("read = %#v, error = %v", read, err)
 	}
-	snippet, err := service.CodeSnippet(context.Background(), contract.CodeSnippetRequest{FilePath: "main.go", StartLine: 2, EndLine: 2, Context: 1})
-	if err != nil || !strings.Contains(snippet.Content, "package main") || !strings.Contains(snippet.Content, "func main") {
-		t.Fatalf("snippet = %#v, error = %v", snippet, err)
+	rangeRead, err := service.ReadFile(context.Background(), contract.ReadFileRequest{FilePath: "main.go", StartLine: 2, EndLine: 2, Context: 1})
+	if err != nil || !strings.Contains(rangeRead.Content, "package main") || !strings.Contains(rangeRead.Content, "func main") {
+		t.Fatalf("range read = %#v, error = %v", rangeRead, err)
+	}
+}
+
+func TestServiceRendersLineNumbersOnlyWhenRequested(t *testing.T) {
+	service, err := New(Config{RepoRoot: testRoot(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	include := true
+	read, err := service.ReadFile(context.Background(), contract.ReadFileRequest{
+		FilePath: "main.go", IncludeLineNumbers: &include,
+	})
+	if err != nil || read.Content != "1 | package main\n2 | func main() {}\n3 | " {
+		t.Fatalf("numbered read = %#v, error = %v", read, err)
+	}
+	snippet, err := service.ReadFile(context.Background(), contract.ReadFileRequest{
+		FilePath: "main.go", StartLine: 2, EndLine: 2, Context: 1, IncludeLineNumbers: &include,
+	})
+	if err != nil || !strings.Contains(snippet.Content, "1 | package main") || !strings.Contains(snippet.Content, "2 | func main() {}") {
+		t.Fatalf("numbered snippet = %#v, error = %v", snippet, err)
 	}
 }
 func TestServiceRejectsPathAndInventoryEscapes(t *testing.T) {

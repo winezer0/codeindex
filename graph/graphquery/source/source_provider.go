@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graphquery "github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // FileSourceOptions controls context and size limits for file-backed source reads.
@@ -85,7 +86,7 @@ func (p *FileSourceProvider) ReadSpan(ctx context.Context, file graphquery.Sourc
 	result := graphquery.SourceSnippet{Span: span, Available: true, Truncated: truncated}
 	result.Lines = make([]graphquery.SourceLine, 0, end-start+1)
 	for index := start; index <= end; index++ {
-		result.Lines = append(result.Lines, graphquery.SourceLine{Number: index + 1, Text: lines[index]})
+		result.Lines = append(result.Lines, graphquery.SourceLine{Number: basetypes.SourceLineFromTreeSitterRow(uint32(index)), Text: lines[index]})
 	}
 	result.Text = sourceLinesText(result.Lines)
 	return result, nil

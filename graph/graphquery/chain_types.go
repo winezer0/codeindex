@@ -23,7 +23,7 @@ type SourceFile struct {
 	Path        string `json:"path"`
 }
 
-// SourceSpan identifies an inclusive source line range.
+// SourceSpan identifies an inclusive source line range. Lines are one-based; columns are zero-based.
 type SourceSpan struct {
 	FilePath  string `json:"file_path,omitempty"`
 	StartLine int    `json:"start_line"`
@@ -32,7 +32,7 @@ type SourceSpan struct {
 	EndCol    int    `json:"end_col,omitempty"`
 }
 
-// SourceLine is one numbered line returned by a source provider.
+// SourceLine is one numbered line returned by a source provider. Number is one-based.
 type SourceLine struct {
 	Number int    `json:"number"`
 	Text   string `json:"text"`

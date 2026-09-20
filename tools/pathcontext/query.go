@@ -38,7 +38,7 @@ func (s *Service) Query(ctx context.Context, req toolscontract.PathContextReques
 			result.Omissions = append(result.Omissions, toolscontract.CallableOmission{NodeID: callable.ID, Reason: "source_range_missing"})
 			continue
 		}
-		read, readErr := s.source.ReadFile(ctx, toolscontract.ReadFileRequest{FilePath: callable.FilePath, Offset: callable.StartLine, Limit: lines, AllowedPaths: req.AllowedPaths})
+		read, readErr := s.source.ReadFile(ctx, toolscontract.ReadFileRequest{FilePath: callable.FilePath, StartLine: callable.StartLine, EndLine: callable.EndLine, MaxLines: lines, AllowedPaths: req.AllowedPaths})
 		if readErr != nil {
 			result.Omissions = append(result.Omissions, toolscontract.CallableOmission{NodeID: callable.ID, Reason: "source_read_failed"})
 			continue

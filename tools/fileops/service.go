@@ -77,87 +77,70 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 	if err != nil {
 		return toolscontract.ReadFileResult{}, err
 	}
-	start := req.Offset
+	targetStart := req.StartLine
+	if targetStart <= 0 {
+		targetStart = 1
+	}
+	targetEnd := req.EndLine
+	if targetEnd < targetStart {
+		targetEnd = targetStart
+	}
+	page := req.MaxLines
+	if page <= 0 || page > s.maxReadLines {
+		page = s.maxReadLines
+	}
+	if req.EndLine <= 0 {
+		targetEnd = targetStart + page - 1
+	}
+	start := targetStart
+	end := targetEnd
+	if req.EndLine > 0 && req.Context > 0 {
+		start = max(targetStart-req.Context, 1)
+		end += req.Context
+	}
 	if start <= 0 {
 		start = 1
 	}
-	limit := req.Limit
-	if limit <= 0 || limit > s.maxReadLines {
-		limit = s.maxReadLines
-	}
 	if start > len(lines) {
-		return toolscontract.ReadFileResult{FilePath: relative, StartLine: start, TotalLines: len(lines)}, nil
+		return toolscontract.ReadFileResult{FilePath: relative, StartLine: start, TargetStartLine: targetStart, TargetEndLine: targetEnd, TotalLines: len(lines)}, nil
 	}
-	end := min(start+limit-1, len(lines))
-	return toolscontract.ReadFileResult{
+	end = min(end, start+s.maxReadLines-1)
+	end = min(end, len(lines))
+	result := toolscontract.ReadFileResult{
 		FilePath: relative, Content: strings.Join(lines[start-1:end], "\n"),
-		StartLine: start, EndLine: end, TotalLines: len(lines), Truncated: end < len(lines),
-	}, nil
-}
-
-// CodeSnippet reads a source range and adds bounded surrounding context.
-func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippetRequest) (toolscontract.CodeSnippetResult, error) {
-	if err := ctx.Err(); err != nil {
-		return toolscontract.CodeSnippetResult{}, err
+		StartLine: start, EndLine: end, TargetStartLine: targetStart, TargetEndLine: min(targetEnd, len(lines)), TotalLines: len(lines), Truncated: end < len(lines),
 	}
-	full, relative, err := s.resolveFile(req.FilePath, req.AllowedPaths)
-	if err != nil {
-		return toolscontract.CodeSnippetResult{}, err
+	if result.Truncated {
+		result.NextStartLine = end + 1
 	}
-	lines, err := s.readLines(full)
-	if err != nil {
-		return toolscontract.CodeSnippetResult{}, err
-	}
-	start := max(req.StartLine, 1)
-	end := req.EndLine
-	if end < start {
-		end = start
-	}
-	if end > len(lines) {
-		end = len(lines)
-	}
-	contextLines := max(req.Context, 3)
-	actualStart := max(start-contextLines, 1)
-	actualEnd := min(end+contextLines, len(lines))
-	if actualStart > len(lines) {
-		return toolscontract.CodeSnippetResult{}, fmt.Errorf("file service: start line %d is out of range", start)
-	}
-	return toolscontract.CodeSnippetResult{
-		FilePath: relative, Content: strings.Join(lines[actualStart-1:actualEnd], "\n"),
-		StartLine: actualStart, EndLine: actualEnd, TotalLines: len(lines), Truncated: actualEnd < len(lines),
-	}, nil
-}
-
-// ListFiles lists entries in a repository directory.
-func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequest) (toolscontract.ListFilesResult, error) {
-	return s.list(ctx, req.Path, req.Pattern, req.Limit, req.AllowedPaths)
+	result.Content = RenderSource(result.Content, result.StartLine, includeLineNumbers(req.IncludeLineNumbers))
+	return result, nil
 }
 
 // GlobFiles lists entries matching a repository-relative glob pattern.
 func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequest) (toolscontract.GlobFilesResult, error) {
-	result, err := s.list(ctx, req.Path, req.Pattern, req.Limit, req.AllowedPaths)
-	return toolscontract.GlobFilesResult{Files: result.Files, Truncated: result.Truncated}, err
+	return s.list(ctx, req.Path, req.Pattern, req.Limit, req.AllowedPaths)
 }
-func (s *Service) list(ctx context.Context, pathValue, pattern string, limit int, allowed []string) (toolscontract.ListFilesResult, error) {
+func (s *Service) list(ctx context.Context, pathValue, pattern string, limit int, allowed []string) (toolscontract.GlobFilesResult, error) {
 	base, _, err := s.resolveDirectory(pathValue, allowed)
 	if err != nil {
-		return toolscontract.ListFilesResult{}, err
+		return toolscontract.GlobFilesResult{}, err
 	}
 	if strings.TrimSpace(pattern) == "" {
 		pattern = "*"
 	}
 	matches, err := filepath.Glob(filepath.Join(base, filepath.FromSlash(pattern)))
 	if err != nil {
-		return toolscontract.ListFilesResult{}, fmt.Errorf("file service: invalid glob: %w", err)
+		return toolscontract.GlobFilesResult{}, fmt.Errorf("file service: invalid glob: %w", err)
 	}
 	maxResults := limit
 	if maxResults <= 0 || maxResults > s.maxListLimit {
 		maxResults = s.maxListLimit
 	}
-	result := toolscontract.ListFilesResult{Files: make([]toolscontract.FileInfo, 0, min(len(matches), maxResults))}
+	result := toolscontract.GlobFilesResult{Files: make([]toolscontract.FileInfo, 0, min(len(matches), maxResults))}
 	for _, match := range matches {
 		if err := ctx.Err(); err != nil {
-			return toolscontract.ListFilesResult{}, err
+			return toolscontract.GlobFilesResult{}, err
 		}
 		_, relative, resolveErr := s.resolveAny(match, allowed)
 		if resolveErr != nil {

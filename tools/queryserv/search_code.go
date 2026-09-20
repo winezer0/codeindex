@@ -64,22 +64,6 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 	return s.fileService.ReadFile(ctx, req)
 }
 
-// CodeSnippet reads a source range with surrounding context.
-func (s *Service) CodeSnippet(ctx context.Context, req toolscontract.CodeSnippetRequest) (toolscontract.CodeSnippetResult, error) {
-	if s.fileService == nil {
-		return toolscontract.CodeSnippetResult{}, toolscontract.ErrSearchRootRequired
-	}
-	return s.fileService.CodeSnippet(ctx, req)
-}
-
-// ListFiles lists bounded repository entries.
-func (s *Service) ListFiles(ctx context.Context, req toolscontract.ListFilesRequest) (toolscontract.ListFilesResult, error) {
-	if s.fileService == nil {
-		return toolscontract.ListFilesResult{}, toolscontract.ErrSearchRootRequired
-	}
-	return s.fileService.ListFiles(ctx, req)
-}
-
 // GlobFiles lists bounded repository entries matching a glob pattern.
 func (s *Service) GlobFiles(ctx context.Context, req toolscontract.GlobFilesRequest) (toolscontract.GlobFilesResult, error) {
 	if s.fileService == nil {
