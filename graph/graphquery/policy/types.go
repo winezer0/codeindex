@@ -108,6 +108,8 @@ type Policy struct {
 	RouteHandlersProjection    ProjectionMode
 	MethodDispatchProjection   ProjectionMode
 	AllowedKinds               []basetypes.EdgeKind
+	SourceReturnIndexes        map[string][]int
+	TargetArgIndexes           map[string][]int
 	AllowedFamilies            []basetypes.RelationFamily
 	AllowedLayers              []basetypes.RelationLayer
 	IncludeRouteHandlers       bool

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	externalroutemap "github.com/emm5317/routemap"
@@ -240,12 +241,24 @@ func routeMapFact(options Options, moduleRoot string, snapshot *routeMapSnapshot
 			SourceFile: filePath, Line: route.Line, Origin: origin})
 	}
 	if handler != nil && state == basetypes.RouterResolutionResolved {
+		registrationID := strings.Join([]string{filePath, strconv.Itoa(route.Line), contractID}, ":")
+		eventMeta := basetypes.ApplyFrameworkBinding(nil, basetypes.FrameworkBinding{
+			Kind: basetypes.FrameworkBindingRoute, RegistrationID: registrationID, RuntimeEntryID: handler.ID,
+			SourceContractID: event.ID, TargetCallableID: handler.ID, DispatchID: contractID,
+			Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
+		})
 		edges = append(edges, &basetypes.Edge{From: handler.ID, To: event.ID, Kind: basetypes.EdgeProvides,
-			SourceFile: filePath, Line: route.Line, Origin: origin})
+			SourceFile: filePath, Line: route.Line, Origin: origin, Meta: eventMeta})
+		contractEdgeMeta := map[string]any{basetypes.MetaContractID: contractID, basetypes.MetaType: basetypes.ContractHTTP,
+			basetypes.MetaRole: "provider"}
+		contractEdgeMeta = basetypes.ApplyFrameworkBinding(contractEdgeMeta, basetypes.FrameworkBinding{
+			Kind: basetypes.FrameworkBindingRoute, RegistrationID: registrationID, RuntimeEntryID: handler.ID,
+			SourceContractID: contract.ID, TargetCallableID: handler.ID, DispatchID: contractID,
+			Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
+		})
 		edges = append(edges, &basetypes.Edge{From: handler.ID, To: contract.ID, Kind: basetypes.EdgeProvides,
 			SourceFile: filePath, Line: route.Line, Origin: origin, Vias: []string{basetypes.ViaContracts},
-			Meta: map[string]any{basetypes.MetaContractID: contractID, basetypes.MetaType: basetypes.ContractHTTP,
-				basetypes.MetaRole: "provider"}})
+			Meta: contractEdgeMeta})
 	}
 	return []*basetypes.Node{event, contract}, edges, true
 }

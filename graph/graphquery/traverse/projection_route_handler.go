@@ -83,7 +83,7 @@ func (p *RouteHandlerProjector) IncomingContextBatch(ctx context.Context, nodeID
 }
 func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
-	seen := make(map[string]struct{}, len(edges))
+	indexes := make(map[string]int, len(edges))
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeProvides {
 			continue
@@ -93,32 +93,33 @@ func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Ed
 				continue
 			}
 			projected := derivedRouteEdge(edge.To, edge.From, edge)
-			if addProjectedRouteEdge(seen, projected) {
-				out = append(out, projected)
-			}
+			out = appendProjectedRouteEdge(out, indexes, projected)
 			continue
 		}
 		if edge.From == endpoint {
 			projected := derivedRouteEdge(edge.To, edge.From, edge)
-			if addProjectedRouteEdge(seen, projected) {
-				out = append(out, projected)
-			}
+			out = appendProjectedRouteEdge(out, indexes, projected)
 		}
 	}
 	return out
 }
 
-// addProjectedRouteEdge suppresses duplicate dynamic reverse edges by logical identity.
-func addProjectedRouteEdge(seen map[string]struct{}, edge *basetypes.Edge) bool {
+// appendProjectedRouteEdge keeps the strongest binding for one logical projection.
+func appendProjectedRouteEdge(out []*basetypes.Edge, indexes map[string]int, edge *basetypes.Edge) []*basetypes.Edge {
 	if edge == nil {
-		return false
+		return out
 	}
 	key := string(edge.Kind) + "\x00" + edge.From + "\x00" + edge.To
-	if _, exists := seen[key]; exists {
-		return false
+	if index, exists := indexes[key]; exists {
+		current, _ := basetypes.FrameworkBindingFromMeta(out[index].Meta)
+		candidate, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
+		if !current.Valid() && candidate.Valid() {
+			out[index] = edge
+		}
+		return out
 	}
-	seen[key] = struct{}{}
-	return true
+	indexes[key] = len(out)
+	return append(out, edge)
 }
 
 // IsRouteNode reports whether a node is a dispatchable route endpoint.
@@ -146,6 +147,14 @@ func isDispatchableRouteContract(contractType string) bool {
 	}
 }
 func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basetypes.Edge {
+	meta := map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides}
+	if binding, ok := basetypes.FrameworkBindingFromMeta(source.Meta); ok {
+		binding.Kind = basetypes.FrameworkBindingRoute
+		binding.SourceContractID = routeID
+		binding.RuntimeEntryID = handlerID
+		binding.TargetCallableID = handlerID
+		meta = basetypes.ApplyFrameworkBinding(meta, binding)
+	}
 	return &basetypes.Edge{
 		From:               routeID,
 		To:                 handlerID,
@@ -158,7 +167,7 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		SourceFile:         source.SourceFile,
 		Line:               source.Line,
 		Origin:             source.Origin,
-		Meta:               map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
+		Meta:               meta,
 	}
 }
 

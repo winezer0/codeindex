@@ -25,7 +25,14 @@ func TestAppend_WritesContractNodeAndRouteToHandlerEdge(t *testing.T) {
 	require.Equal(t, 7, contract.EndLine)
 	require.Equal(t, "handler", contract.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, "http::GET::/users", contract.Meta[basetypes.MetaContractID])
-	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
+	provides := findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides)
+	require.NotNil(t, provides)
+	binding, ok := basetypes.FrameworkBindingFromMeta(provides.Meta)
+	require.True(t, ok)
+	require.True(t, binding.Valid())
+	require.Equal(t, basetypes.FrameworkBindingRoute, binding.Kind)
+	require.Equal(t, contract.ID, binding.SourceContractID)
+	require.Equal(t, "handler", binding.TargetCallableID)
 }
 
 // TestAppend_WritesGRPCAsContractNode verifies that gRPC protocol identity is

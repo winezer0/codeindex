@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"sort"
 
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -39,6 +40,7 @@ func containsString(values []string, target string) bool {
 	}
 	return false
 }
+
 func uniqueStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
@@ -191,4 +193,87 @@ func mergeQueryStats(left, right QueryStats) QueryStats {
 	}
 	left.TruncationReasons = append(left.TruncationReasons, right.TruncationReasons...)
 	return left
+}
+
+func reconcileSourceBindingGaps(result *QueryResult, profile basetypes.FlowProfile) {
+	if result == nil || profile != basetypes.FlowTaint || len(result.Gaps) == 0 || len(result.Paths) == 0 {
+		return
+	}
+	kept := result.Gaps[:0]
+	ignored := 0
+	for _, gap := range result.Gaps {
+		if isAlternativeTaintBranchGap(gap.Code) && hasBoundPathForPair(result.Paths, gap.From, gap.To) {
+			ignored++
+			continue
+		}
+		kept = append(kept, gap)
+	}
+	result.Gaps = kept
+	if ignored > 0 {
+		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{
+			Code:    diagnosticSourceBindingBranchIgnored,
+			Message: "unbound or conflicting branches were excluded because a fully bound path exists",
+			Count:   ignored,
+		})
+	}
+}
+
+func isAlternativeTaintBranchGap(code string) bool {
+	switch code {
+	case gapSourceBindingMissing, gapCallSiteMissing, gapCallSiteConflict, gapSlotConflict, gapScopeConflict, gapInvalidRouteBinding, gapAsyncContextUnsupported, gapCallbackContextUnsupported, gapMemoryBindingMissing, gapFieldBindingMissing, gapContainerBindingMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+func hasBoundPathForPair(paths []Path, source, target string) bool {
+	for _, path := range paths {
+		if len(path.Nodes) == 0 || path.Nodes[0] != source || path.Nodes[len(path.Nodes)-1] != target {
+			continue
+		}
+		if pathHasSourceBinding(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
+	result.Visited += part.Visited
+	result.Stats = mergeQueryStats(result.Stats, part.Stats)
+	result.BoundaryPaths = append(result.BoundaryPaths, part.BoundaryPaths...)
+	result.Truncated = result.Truncated || part.Truncated
+	if result.Error == nil {
+		result.Error = part.Error
+	}
+	seen := make(map[string]struct{}, len(result.Paths)+len(part.Paths))
+	for _, path := range result.Paths {
+		seen[pathKey(path)] = struct{}{}
+	}
+	for _, path := range part.Paths {
+		if len(result.Paths) >= policy.Budget.MaxPaths {
+			result.Truncated = true
+			break
+		}
+		key := pathKey(path)
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		result.Paths = append(result.Paths, path)
+		result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
+	}
+	sort.SliceStable(result.Paths, func(i, j int) bool {
+		return betterPath(result.Paths[i], result.Paths[j])
+	})
+	return result
+}
+
+func cloneStringSet(values map[string]struct{}) map[string]struct{} {
+	clone := make(map[string]struct{}, len(values)+1)
+	for value := range values {
+		clone[value] = struct{}{}
+	}
+	return clone
 }

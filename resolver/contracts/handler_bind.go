@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -110,13 +111,6 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter, actionNode, contractNode *basetypes.Node) error {
-	hasEdge, err := hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID)
-	if err != nil {
-		return err
-	}
-	if hasEdge {
-		return nil
-	}
 	origin := contractOrigin(contractNode)
 	edge := &basetypes.Edge{
 		From:       actionNode.ID,
@@ -133,20 +127,14 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 			basetypes.MetaRole:           string(contractmodel.RoleProvider),
 		},
 	}
+	contractID, _ := contractNode.Meta[basetypes.MetaContractID].(string)
+	edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta, basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, RegistrationID: strings.Join([]string{contractNode.FilePath, strconv.Itoa(contractNode.StartLine), contractID}, ":"),
+		RuntimeEntryID: actionNode.ID, SourceContractID: contractNode.ID, TargetCallableID: actionNode.ID,
+		DispatchID: contractID, Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
+	})
 	edge.NormalizeEdge()
 	return g.AddEdgeContext(ctx, edge)
-}
-func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, from, to string) (bool, error) {
-	edges, err := graph_store.ReadInEdgesStrict(ctx, g, to)
-	if err != nil {
-		return false, err
-	}
-	for _, e := range edges {
-		if e != nil && e.From == from && e.To == to && e.Kind == basetypes.EdgeProvides {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 func contractOrigin(n *basetypes.Node) string {
 	if n == nil || n.Meta == nil {

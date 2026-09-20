@@ -60,9 +60,16 @@ type GraphPath struct {
 	Confidence       float64    `json:"confidence,omitempty"`
 	ConfidenceSource string     `json:"confidence_source,omitempty"`
 	State            string     `json:"state,omitempty"`
+	Classification   string     `json:"classification,omitempty"`
 	Truncated        bool       `json:"truncated,omitempty"`
 	LowerBound       *int       `json:"lower_bound"`
 }
+
+const (
+	FlowPathVerified      = "verified"
+	FlowPathCandidate     = "candidate"
+	FlowPathExecutionOnly = "execution_only"
+)
 
 // AuditContextRequest configures a bounded audit-navigation context query.
 type AuditContextRequest struct {

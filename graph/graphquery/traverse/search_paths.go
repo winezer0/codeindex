@@ -2,18 +2,36 @@ package traverse
 
 import (
 	"context"
-	"sort"
 
+	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
 
+const (
+	gapSourceBindingMissing              = "source_binding_missing"
+	gapCallSiteMissing                   = "callsite_missing"
+	gapCallSiteConflict                  = "callsite_conflict"
+	gapSlotConflict                      = "slot_conflict"
+	gapScopeConflict                     = "scope_conflict"
+	gapInvalidRouteBinding               = "invalid_route_binding"
+	gapAsyncContextUnsupported           = "async_context_unsupported"
+	gapCallbackContextUnsupported        = "callback_context_unsupported"
+	gapMemoryBindingMissing              = "missing_memory_binding"
+	gapFieldBindingMissing               = "missing_field_binding"
+	gapContainerBindingMissing           = "missing_container_binding"
+	diagnosticSourceBindingBranchIgnored = "source_binding_branch_ignored"
+)
+
 type pathState struct {
-	node  string
-	root  string
-	path  Path
-	seen  map[string]struct{}
-	depth int
+	node       string
+	root       string
+	path       Path
+	seen       map[string]struct{}
+	depth      int
+	source     taintSourceBinding
+	callFrames []taintCallFrame
+	framework  basetypes.FrameworkBinding
 }
 
 // enumerateForward returns multiple source-to-target or source-to-leaf paths.
@@ -23,6 +41,9 @@ func (e *Engine) enumerateForward(ctx context.Context, starts, targets []string,
 
 // enumerateReverse returns multiple source-to-sink paths while starting from sinks.
 func (e *Engine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
+	if policy.Profile == basetypes.FlowTaint {
+		return e.enumerateRoots(ctx, sources, stringSet(sinks), false, policy)
+	}
 	return e.enumerateRoots(ctx, sinks, stringSet(sources), true, policy)
 }
 
@@ -39,6 +60,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	}
 	processedStates := 0
 	discovered := stringSet(roots)
+	bindingGapRoots := make(map[string]map[string]struct{})
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
@@ -63,6 +85,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		}
 		expandableIDs := expandablePathStateNodeIDs(current, targets, policy.Budget.MaxDepth)
 		edgesByNode := make(map[string][]*basetypes.Edge, len(expandableIDs))
+		scopeRejected := make(map[string]bool)
 		if len(expandableIDs) > 0 {
 			var err error
 			edgesByNode, err = e.traversalEdgesBatch(ctx, expandableIDs, reverse, policy)
@@ -70,7 +93,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				result.Error = err
 				return result
 			}
-			edgesByNode, err = e.scopeTraversalEdges(ctx, edgesByNode, reverse, policy.Scope, policy.TraversalBoundary)
+			edgesByNode, scopeRejected, err = e.scopeTraversalEdges(ctx, edgesByNode, reverse, policy.Scope, policy.TraversalBoundary)
 			if err != nil {
 				result.Error = err
 				return result
@@ -80,6 +103,16 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		for _, state := range current {
 			processedStates++
 			edges := edgesByNode[state.node]
+			if policy.Profile == basetypes.FlowTaint {
+				var bindingGaps []string
+				edges, bindingGaps = filterTaintBindingEdges(state, edges, policy)
+				for _, code := range bindingGaps {
+					recordRootGap(bindingGapRoots, state.root, code)
+				}
+				if scopeRejected[state.node] {
+					recordRootGap(bindingGapRoots, state.root, gapScopeConflict)
+				}
+			}
 			remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
 			if remainingEdges <= 0 {
 				result.Truncated = true
@@ -109,7 +142,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			if e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse, policy) {
 				continue
 			}
-			frontier = append(frontier, nextPathStates(state, edges, reverse)...)
+			frontier = append(frontier, nextPathStates(state, edges, reverse, policy)...)
 			if len(result.Paths) >= policy.Budget.MaxPaths {
 				result.Truncated = result.Truncated || len(frontier) > 0
 				stop = true
@@ -134,12 +167,14 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	}
 	result.Visited = len(discovered)
 	result.Stats.VisitedStates = result.Visited
+	appendBindingConflictGaps(&result, roots, targets, bindingGapRoots)
 	return result
 }
 
-func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string][]*basetypes.Edge, reverse bool, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) (map[string][]*basetypes.Edge, error) {
+func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string][]*basetypes.Edge, reverse bool, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) (map[string][]*basetypes.Edge, map[string]bool, error) {
+	rejected := make(map[string]bool)
 	if scope == (querypolicy.GraphScope{}) && boundary == (querypolicy.TraversalBoundary{}) {
-		return edgesByNode, nil
+		return edgesByNode, rejected, nil
 	}
 	ids := make([]string, 0)
 	for nodeID, edges := range edgesByNode {
@@ -159,7 +194,7 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 	}
 	nodes, err := e.view.ContextReader().GetNodesByIDsContext(ctx, uniqueStrings(ids))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for nodeID, edges := range edgesByNode {
 		filtered := edges[:0]
@@ -173,11 +208,13 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 			}
 			if basetypes.IsUnresolvedTarget(id) || traversalEdgeAllowed(nodes[nodeID], nodes[id], edge, scope, boundary) {
 				filtered = append(filtered, edge)
+			} else if !nodeMatchesGraphScope(nodes[id], scope) {
+				rejected[nodeID] = true
 			}
 		}
 		edgesByNode[nodeID] = filtered
 	}
-	return edgesByNode, nil
+	return edgesByNode, rejected, nil
 }
 
 func traversalEdgeAllowed(current, next *basetypes.Node, edge *basetypes.Edge, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) bool {
@@ -231,7 +268,7 @@ func initialPathStates(roots []string) []pathState {
 	result := make([]pathState, 0, len(unique))
 	for _, root := range unique {
 		if root != "" {
-			result = append(result, pathState{node: root, root: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{root: {}}})
+			result = append(result, pathState{node: root, root: root, path: Path{Nodes: []string{root}}, seen: map[string]struct{}{taintStateIdentity(root, nil, basetypes.FrameworkBinding{}): {}}})
 		}
 	}
 	return result
@@ -293,23 +330,6 @@ func expandablePathStateNodeIDs(states []pathState, targets map[string]struct{},
 	return pathStateNodeIDs(result)
 }
 
-func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool) []pathState {
-	result := make([]pathState, 0, len(edges))
-	for _, edge := range edges {
-		next := edge.To
-		if reverse {
-			next = edge.From
-		}
-		if _, exists := state.seen[next]; exists {
-			continue
-		}
-		seen := cloneStringSet(state.seen)
-		seen[next] = struct{}{}
-		result = append(result, pathState{node: next, root: state.root, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1})
-	}
-	return result
-}
-
 func (e *Engine) traversalEdgesBatch(ctx context.Context, nodeIDs []string, reverse bool, policy Policy) (map[string][]*basetypes.Edge, error) {
 	if reverse {
 		return e.view.IncomingContextBatch(ctx, nodeIDs, policy)
@@ -327,22 +347,38 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 			}
 			return false
 		}
-		if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
+		if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !state.source.valid() {
+			result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: gapSourceBindingMissing, From: state.root, To: state.node})
 			return false
+		}
+		if policy.Profile == basetypes.FlowTaint && !isContractSource(state.root) {
+			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) && !state.source.valid() {
+				result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: gapSourceBindingMissing, From: state.root, To: state.node})
+				return false
+			}
 		}
 		path := state.path
 		if reverse {
 			path = reversePath(path)
 		}
+		if policy.Profile == basetypes.FlowTaint && !targetArgIndexMatches(path, state.node, policy.TargetArgIndexes) {
+			result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: gapSlotConflict, From: state.root, To: state.node, Kind: basetypes.EdgeArgOf})
+			return false
+		}
 		result.Paths = append(result.Paths, path)
 		result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
-		return len(targets) == 1
+		return len(targets) == 1 && policy.ReturnMode != querypolicy.ReturnTopPaths
 	}
 	if state.depth == 0 || !leaf {
 		return false
 	}
-	if policy.Profile == basetypes.FlowTaint && !pathHasDataFlow(state.path) {
+	if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !state.source.valid() {
 		return false
+	}
+	if policy.Profile == basetypes.FlowTaint && !isContractSource(state.root) {
+		if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) && !state.source.valid() {
+			return false
+		}
 	}
 	path := state.path
 	if reverse {
@@ -351,57 +387,4 @@ func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targ
 	result.Paths = append(result.Paths, path)
 	result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
 	return false
-}
-
-func pathEndsAtUnresolved(path Path) bool {
-	if len(path.Edges) == 0 {
-		return false
-	}
-	edge := path.Edges[len(path.Edges)-1]
-	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
-}
-func pathHasDataFlow(path Path) bool {
-	for _, edge := range path.Edges {
-		if edge != nil && basetypes.IsDataFlowKind(edge.Kind) {
-			return true
-		}
-	}
-	return false
-}
-func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
-	result.Visited += part.Visited
-	result.Stats = mergeQueryStats(result.Stats, part.Stats)
-	result.BoundaryPaths = append(result.BoundaryPaths, part.BoundaryPaths...)
-	result.Truncated = result.Truncated || part.Truncated
-	if result.Error == nil {
-		result.Error = part.Error
-	}
-	seen := make(map[string]struct{}, len(result.Paths)+len(part.Paths))
-	for _, path := range result.Paths {
-		seen[pathKey(path)] = struct{}{}
-	}
-	for _, path := range part.Paths {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
-		key := pathKey(path)
-		if _, exists := seen[key]; exists {
-			continue
-		}
-		seen[key] = struct{}{}
-		result.Paths = append(result.Paths, path)
-		result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
-	}
-	sort.SliceStable(result.Paths, func(i, j int) bool {
-		return betterPath(result.Paths[i], result.Paths[j])
-	})
-	return result
-}
-func cloneStringSet(values map[string]struct{}) map[string]struct{} {
-	clone := make(map[string]struct{}, len(values)+1)
-	for value := range values {
-		clone[value] = struct{}{}
-	}
-	return clone
 }

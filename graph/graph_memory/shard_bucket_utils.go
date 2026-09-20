@@ -99,7 +99,7 @@ func addEdgeToBucket(
 			// Match: replace the edge while preserving all mechanisms discovered
 			// by earlier and current producers.
 			old := bucket[key][pos]
-			e.Vias = basetypes.MergeVias(old.Vias, e.Vias)
+			basetypes.MergeDuplicateEdge(e, old)
 			// Only flag originChanged when the old edge is non-nil, is not the same
 			// object as the new edge, and has a different Origin
 			originChanged = old != nil && old != e && old.Origin != e.Origin

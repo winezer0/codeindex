@@ -2,10 +2,12 @@ package traverse
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -228,13 +230,18 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 
 // TestRouteProjectionDeduplicatesRepeatedProvides verifies dynamic edges are not duplicated.
 func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
+	boundMeta := authoritativeRouteMeta("route", "handler")
 	edges := []*basetypes.Edge{
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
-		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTInferred},
+		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTInferred, Meta: boundMeta},
 	}
 	projected := projectRouteEdges(edges, "route")
 	if len(projected) != 1 || projected[0].Kind != basetypes.EdgeRouteToHandler {
 		t.Fatalf("projected edges = %#v", projected)
+	}
+	binding, _ := basetypes.FrameworkBindingFromMeta(projected[0].Meta)
+	if !binding.Valid() {
+		t.Fatalf("projection discarded authoritative binding: %#v", projected[0])
 	}
 }
 
@@ -387,6 +394,593 @@ func TestDataFlowProfileNormalizesReadDirection(t *testing.T) {
 		t.Fatalf("normalized read edge = %+v", edge)
 	}
 }
+
+func TestTaintProfileDoesNotUseRawReadWriteAsCarrier(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "value", "owner"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindVariable}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: "source", To: "value", Kind: basetypes.EdgeValueFlow}); err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: "owner", To: "value", Kind: basetypes.EdgeReads}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"owner"},
+		Policy: Policy{Budget: Budget{MaxDepth: 2}, Profile: basetypes.FlowTaint},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 0 {
+		t.Fatalf("raw read edge must not establish taint path: %+v", result.Paths)
+	}
+}
+
+func TestTaintProfileKeepsSharedReturnBindingsInCallerContext(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "caller-a", "caller-b", "shared", "value-a", "value-b", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "caller-a", Kind: basetypes.EdgeCalls},
+		{From: "caller-a", To: "shared", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 10, SourceCol: 4},
+		{From: "shared", To: "value-a", Kind: basetypes.EdgeReturnsTo, SourceFile: "a.go", Line: 10, SourceCol: 4},
+		{From: "shared", To: "value-b", Kind: basetypes.EdgeReturnsTo, SourceFile: "b.go", Line: 20, SourceCol: 4},
+		{From: "value-a", To: "caller-a", Kind: basetypes.EdgeMemberOf},
+		{From: "value-b", To: "caller-b", Kind: basetypes.EdgeMemberOf},
+		{From: "value-a", To: "sink", Kind: basetypes.EdgeArgOf},
+		{From: "value-b", To: "sink", Kind: basetypes.EdgeArgOf},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 6}, Profile: basetypes.FlowTaint},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 {
+		t.Fatalf("shared return binding paths = %+v, want one caller-scoped path", result.Paths)
+	}
+	for _, node := range result.Paths[0].Nodes {
+		if node == "value-b" {
+			t.Fatalf("cross-caller return binding leaked into path: %+v", result.Paths[0].Nodes)
+		}
+	}
+}
+
+func TestTaintProfileRequiresBindingFromContractSource(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	source := &basetypes.Node{Kind: basetypes.KindContract, Name: "http::GET::/source", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}}
+	source.InitNodeID()
+	for _, node := range []*basetypes.Node{source, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction}, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction}} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "handler", To: source.ID, Kind: basetypes.EdgeProvides, Meta: authoritativeRouteMeta(source.ID, "handler")},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeCalls},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeArgOf},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{source.ID}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 3}, Profile: basetypes.FlowTaint, IncludeRouteHandlers: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 0 {
+		t.Fatalf("contract call-only path was verified: %+v", result.Paths)
+	}
+	if len(result.Gaps) != 2 || result.Gaps[0].Code != gapSourceBindingMissing || result.Gaps[1].Code != graphquery.GapNoPath {
+		t.Fatalf("contract call-only gaps = %+v, want source binding and no-path evidence", result.Gaps)
+	}
+}
+
+func TestTaintProfileDoesNotAttachUnboundBranchGapToBoundPath(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	source := &basetypes.Node{Kind: basetypes.KindContract, Name: "http::GET::/source", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}}
+	source.InitNodeID()
+	for _, node := range []*basetypes.Node{
+		source,
+		{ID: "handler", Kind: basetypes.KindFunction},
+		{ID: "request-api", Kind: basetypes.KindMethod},
+		{ID: "request-value", Kind: basetypes.KindVariable},
+		{ID: "unrelated-call", Kind: basetypes.KindFunction},
+		{ID: "sink", Kind: basetypes.KindFunction},
+	} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "handler", To: source.ID, Kind: basetypes.EdgeProvides, Meta: authoritativeRouteMeta(source.ID, "handler")},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeArgOf},
+		{From: "handler", To: "request-api", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12, SourceCol: 8},
+		{From: "request-api", To: "request-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "handler.go", Line: 12, SourceCol: 8, Meta: map[string]any{basetypes.MetaSemanticCategory: "request_binding", basetypes.MetaCallerCallable: "handler"}},
+		{From: "request-value", To: "handler", Kind: basetypes.EdgeMemberOf},
+		{From: "request-value", To: "unrelated-call", Kind: basetypes.EdgeCalls},
+		{From: "unrelated-call", To: "sink", Kind: basetypes.EdgeCalls},
+		{From: "request-value", To: "sink", Kind: basetypes.EdgeArgOf},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{source.ID}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 5, MaxPaths: 4}, Profile: basetypes.FlowTaint, IncludeRouteHandlers: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 {
+		t.Fatalf("bound paths = %+v, want one source-bound path", result.Paths)
+	}
+	if len(result.Gaps) != 0 {
+		t.Fatalf("bound path inherited unrelated gaps: %+v", result.Gaps)
+	}
+	for _, nodeID := range result.Paths[0].Nodes {
+		if nodeID == "unrelated-call" {
+			t.Fatalf("bound carrier followed execution-only edge: %+v", result.Paths[0].Nodes)
+		}
+	}
+	if len(result.Diagnostics) == 0 || result.Diagnostics[len(result.Diagnostics)-1].Code != diagnosticSourceBindingBranchIgnored {
+		t.Fatalf("diagnostics = %+v, want rejected branch diagnostic", result.Diagnostics)
+	}
+}
+
+func authoritativeRouteMeta(routeID, handlerID string) map[string]any {
+	return basetypes.ApplyFrameworkBinding(nil, basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, SourceContractID: routeID, RuntimeEntryID: handlerID,
+		TargetCallableID: handlerID, Status: basetypes.FrameworkBindingAuthoritative,
+	})
+}
+
+func TestSourceBindingIdentitySeparatesCallSitesAndRequiresReturnBinding(t *testing.T) {
+	first := &basetypes.Edge{
+		From: "request-api", To: "first-value", Kind: basetypes.EdgeReturnsTo,
+		SourceFile: "handler.go", Line: 10, SourceCol: 4,
+		Meta: map[string]any{basetypes.MetaSemanticCategory: "request_binding", basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "request.Get"},
+	}
+	second := &basetypes.Edge{
+		From: "request-api", To: "second-value", Kind: basetypes.EdgeReturnsTo,
+		SourceFile: "handler.go", Line: 11, SourceCol: 4,
+		Meta: map[string]any{basetypes.MetaSemanticCategory: "request_binding", basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "request.Get"},
+	}
+	firstBinding, firstOK := sourceBindingFromEdge(first, "")
+	secondBinding, secondOK := sourceBindingFromEdge(second, "")
+	if !firstOK || !secondOK || firstBinding.ID == secondBinding.ID {
+		t.Fatalf("source bindings first=%+v second=%+v", firstBinding, secondBinding)
+	}
+	if firstBinding.CarrierID != "first-value" || firstBinding.CallSite == "" || !firstBinding.HasReturnSlot {
+		t.Fatalf("first source binding = %+v", firstBinding)
+	}
+	notReturn := *first
+	notReturn.Kind = basetypes.EdgeArgOf
+	if binding, ok := sourceBindingFromEdge(&notReturn, ""); ok {
+		t.Fatalf("argument edge created source binding: %+v", binding)
+	}
+}
+
+func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "request-api", Kind: basetypes.KindMethod},
+		{ID: "unsafe-handler", Kind: basetypes.KindFunction},
+		{ID: "safe-handler", Kind: basetypes.KindFunction},
+		{ID: "unsafe-value", Kind: basetypes.KindVariable},
+		{ID: "safe-value", Kind: basetypes.KindVariable},
+		{ID: "shared-transform", Kind: basetypes.KindFunction},
+		{ID: "unsafe-result", Kind: basetypes.KindVariable},
+		{ID: "safe-result", Kind: basetypes.KindVariable},
+		{ID: "sink", Kind: basetypes.KindFunction},
+	} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "request-api", To: "unsafe-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "unsafe.go", Line: 10, SourceCol: 8, Meta: map[string]any{basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 0}},
+		{From: "request-api", To: "safe-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "safe.go", Line: 20, SourceCol: 8, Meta: map[string]any{basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 1}},
+		{From: "unsafe-value", To: "unsafe-handler", Kind: basetypes.EdgeMemberOf},
+		{From: "safe-value", To: "safe-handler", Kind: basetypes.EdgeMemberOf},
+		{From: "unsafe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "unsafe.go", Line: 30, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "safe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "safe.go", Line: 40, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "shared-transform", To: "unsafe-result", Kind: basetypes.EdgeReturnsTo, SourceFile: "unsafe.go", Line: 30, SourceCol: 5, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "shared-transform", To: "safe-result", Kind: basetypes.EdgeReturnsTo, SourceFile: "safe.go", Line: 40, SourceCol: 5, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "unsafe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
+		{From: "safe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"request-api"}, Targets: []string{"sink"},
+		Policy: Policy{Budget: Budget{MaxDepth: 5, MaxPaths: 4}, Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{"request-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {2}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
+		t.Fatalf("shared API result = %+v, want one callsite-bound path", result)
+	}
+	want := []string{"request-api", "unsafe-value", "shared-transform", "unsafe-result", "sink"}
+	if !slices.Equal(result.Paths[0].Nodes, want) {
+		t.Fatalf("shared API path = %+v, want %+v", result.Paths[0].Nodes, want)
+	}
+}
+
+func TestTaintCallContextPushesAndPopsNestedCallSites(t *testing.T) {
+	state := pathState{node: "value", root: "value", path: Path{Nodes: []string{"value"}}, seen: map[string]struct{}{"value": {}}, source: taintSourceBinding{ID: "source", CarrierID: "value"}}
+	edge := func(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
+		return &basetypes.Edge{From: from, To: to, Kind: kind, SourceFile: "main.go", Line: line, SourceCol: 4, Meta: map[string]any{basetypes.MetaCalleeTarget: to}}
+	}
+	step := func(current pathState, relation *basetypes.Edge) pathState {
+		next := nextPathStates(current, []*basetypes.Edge{relation}, false, Policy{Profile: basetypes.FlowTaint})
+		if len(next) != 1 {
+			t.Fatalf("transition %+v produced %d states", relation, len(next))
+		}
+		return next[0]
+	}
+	state = step(state, edge("value", "outer", basetypes.EdgeArgOf, 10))
+	state = step(state, edge("outer", "inner", basetypes.EdgeArgOf, 20))
+	if len(state.callFrames) != 2 {
+		t.Fatalf("nested call context = %v, want two frames", state.callFrames)
+	}
+	if state.callFrames[0].Caller != "value" || state.callFrames[0].Callee != "outer" || state.callFrames[1].Callee != "inner" {
+		t.Fatalf("nested call frames = %+v", state.callFrames)
+	}
+	innerReturn := edge("inner", "inner-result", basetypes.EdgeReturnsTo, 20)
+	innerReturn.Meta[basetypes.MetaCalleeTarget] = "inner"
+	state = step(state, innerReturn)
+	outerReturn := edge("outer", "outer-result", basetypes.EdgeReturnsTo, 10)
+	outerReturn.Meta[basetypes.MetaCalleeTarget] = "outer"
+	state = step(state, outerReturn)
+	if len(state.callFrames) != 0 {
+		t.Fatalf("completed call context = %v, want empty stack", state.callFrames)
+	}
+}
+
+func TestTaintProfileBindsGenericStructuredSourceReturn(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "source-api", Kind: basetypes.KindFunction},
+		{ID: "source-value", Kind: basetypes.KindLocal},
+		{ID: "sink", Kind: basetypes.KindFunction},
+	} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source-api", To: "source-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.py", Line: 4, SourceCol: 8, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+		{From: "source-value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.py", Line: 5, SourceCol: 2, Meta: map[string]any{basetypes.MetaArgIndex: 1}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source-api"}, Targets: []string{"sink"},
+		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {1}}},
+	})
+	if err != nil || len(result.Paths) != 1 || len(result.Gaps) != 0 {
+		t.Fatalf("generic structured source result=%+v error=%v", result, err)
+	}
+}
+
+func TestTaintCarrierRejectsUnboundReadsAndWrites(t *testing.T) {
+	state := pathState{source: taintSourceBinding{ID: "bound", CarrierID: "value"}}
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeReads, basetypes.EdgeWrites} {
+		if taintTransitionAllowed(state, &basetypes.Edge{From: "value", To: "other", Kind: kind}, false, Policy{Profile: basetypes.FlowTaint}) {
+			t.Fatalf("unbound %s was accepted as a post-binding taint carrier", kind)
+		}
+	}
+}
+
+func TestTaintProfileReportsRelevantCallSiteConflict(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "value", "shared", "result", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, SourceCol: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+		{From: "value", To: "shared", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "call-a", basetypes.MetaArgIndex: 0}},
+		{From: "shared", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallSiteID: "call-b", basetypes.MetaReturnPosition: 0}},
+		{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "sink-call", basetypes.MetaArgIndex: 0}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 5}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
+	})
+	if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapCallSiteConflict) {
+		t.Fatalf("callsite conflict result=%+v error=%v", result, err)
+	}
+}
+
+func TestTaintCallFrameRejectsOccurrenceAndCalleeMismatch(t *testing.T) {
+	argument := &basetypes.Edge{From: "value", To: "callee", Kind: basetypes.EdgeArgOf, Meta: map[string]any{
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaArgIndex: 2, basetypes.MetaCallerCallable: "caller",
+	}}
+	fact := basetypes.DataflowFactFromEdge(argument)
+	frame, ok := callFrameFromEdge("caller", argument, fact, Policy{SourceReturnIndexes: map[string][]int{"callee": {0}}})
+	if !ok || frame.Caller != "caller" || frame.Callee != "callee" || !frame.HasArgumentSlot || frame.ArgumentSlot != 2 {
+		t.Fatalf("call frame = %+v, ok=%t", frame, ok)
+	}
+	wrongOccurrence := &basetypes.Edge{From: "callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "other-occurrence", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "caller",
+	}}
+	if frame.matchesReturn(wrongOccurrence, basetypes.DataflowFactFromEdge(wrongOccurrence)) {
+		t.Fatal("call frame accepted a different occurrence")
+	}
+	wrongCallee := &basetypes.Edge{From: "other-callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "caller",
+	}}
+	if frame.matchesReturn(wrongCallee, basetypes.DataflowFactFromEdge(wrongCallee)) {
+		t.Fatal("call frame accepted a different callee")
+	}
+	wrongSlot := &basetypes.Edge{From: "callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaReturnPosition: 1, basetypes.MetaCallerCallable: "caller",
+	}}
+	if frame.matchesReturn(wrongSlot, basetypes.DataflowFactFromEdge(wrongSlot)) {
+		t.Fatal("call frame accepted a different return slot")
+	}
+	wrongCaller := &basetypes.Edge{From: "callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "other-caller",
+	}}
+	if frame.matchesReturn(wrongCaller, basetypes.DataflowFactFromEdge(wrongCaller)) {
+		t.Fatal("call frame accepted a different caller callable")
+	}
+}
+
+func TestTaintStateIdentityKeepsRecursiveFramesDistinct(t *testing.T) {
+	first := taintCallFrame{Caller: "recursive", Callee: "recursive", CallSiteID: "recursive-call", OccurrenceID: "occ"}
+	one := taintStateIdentity("recursive", []taintCallFrame{first}, basetypes.FrameworkBinding{})
+	two := taintStateIdentity("recursive", []taintCallFrame{first, first}, basetypes.FrameworkBinding{})
+	if one == two {
+		t.Fatal("recursive stack depth collapsed into node-only identity")
+	}
+}
+
+func TestTaintAsyncAndCallbackTransitionsBecomeGaps(t *testing.T) {
+	state := pathState{source: taintSourceBinding{ID: "bound", CarrierID: "value"}}
+	async := &basetypes.Edge{From: "value", To: "worker", Kind: basetypes.EdgeArgOf, Meta: map[string]any{
+		basetypes.MetaMode: basetypes.MetaModeGoroutine, basetypes.MetaCallSiteID: "async-call", basetypes.MetaArgIndex: 0,
+	}}
+	filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{async}, Policy{Profile: basetypes.FlowTaint})
+	if len(filtered) != 0 || !containsString(gaps, gapAsyncContextUnsupported) {
+		t.Fatalf("async transition filtered=%v gaps=%v", filtered, gaps)
+	}
+	capture := &basetypes.Edge{From: "value", To: "closure", Kind: basetypes.EdgeCaptures}
+	filtered, gaps = filterTaintBindingEdges(state, []*basetypes.Edge{capture}, Policy{Profile: basetypes.FlowTaint})
+	if len(filtered) != 0 || !containsString(gaps, gapCallbackContextUnsupported) {
+		t.Fatalf("callback transition filtered=%v gaps=%v", filtered, gaps)
+	}
+	spawn := &basetypes.Edge{From: "value", To: "worker", Kind: basetypes.EdgeSpawns}
+	filtered, gaps = filterTaintBindingEdges(state, []*basetypes.Edge{spawn}, Policy{Profile: basetypes.FlowTaint})
+	if len(filtered) != 0 || !containsString(gaps, gapAsyncContextUnsupported) {
+		t.Fatalf("spawn transition filtered=%v gaps=%v", filtered, gaps)
+	}
+	callback := &basetypes.Edge{From: "value", To: "callback", Kind: basetypes.EdgeArgOf, Vias: []string{basetypes.ViaCallbackCandidate}}
+	filtered, gaps = filterTaintBindingEdges(state, []*basetypes.Edge{callback}, Policy{Profile: basetypes.FlowTaint})
+	if len(filtered) != 0 || !containsString(gaps, gapCallbackContextUnsupported) {
+		t.Fatalf("callback candidate filtered=%v gaps=%v", filtered, gaps)
+	}
+}
+
+func TestTaintReadsWritesRequireMemoryBinding(t *testing.T) {
+	state := pathState{root: "source", node: "carrier", source: taintSourceBinding{ID: "binding", CarrierID: "carrier"}}
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeReads, basetypes.EdgeWrites} {
+		edges, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{{From: "carrier", To: "field", Kind: kind}}, Policy{Profile: basetypes.FlowTaint})
+		if len(edges) != 0 || !containsString(gaps, gapMemoryBindingMissing) {
+			t.Fatalf("%s edges=%+v gaps=%v", kind, edges, gaps)
+		}
+	}
+}
+
+func TestTaintBoundMemoryLocationCanCarryValue(t *testing.T) {
+	state := pathState{root: "source", node: "carrier", source: taintSourceBinding{ID: "binding", CarrierID: "carrier"}}
+	edge := &basetypes.Edge{From: "carrier", To: "field", Kind: basetypes.EdgeReads, Meta: map[string]any{
+		basetypes.MetaMemoryLocation: "heap:object-1",
+		basetypes.MetaFieldPath:      "host",
+		basetypes.MetaCallerCallable: "handler",
+	}}
+	filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{edge}, Policy{Profile: basetypes.FlowTaint})
+	if len(filtered) != 1 || len(gaps) != 0 {
+		t.Fatalf("bound memory edge=%+v gaps=%v", filtered, gaps)
+	}
+	if !taintTransitionAllowed(state, edge, false, Policy{Profile: basetypes.FlowTaint}) {
+		t.Fatal("bound memory edge was not accepted as a taint carrier")
+	}
+}
+
+func TestTaintMemoryFieldAndContainerGapsAreSpecific(t *testing.T) {
+	state := pathState{root: "source", node: "carrier", source: taintSourceBinding{ID: "binding", CarrierID: "carrier"}}
+	for _, test := range []struct {
+		name string
+		meta map[string]any
+		want string
+	}{
+		{name: "field", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: ""}, want: gapFieldBindingMissing},
+		{name: "container", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaContainerKey: ""}, want: gapContainerBindingMissing},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			edges, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{{From: "carrier", To: "field", Kind: basetypes.EdgeReads, Meta: test.meta}}, Policy{Profile: basetypes.FlowTaint})
+			if len(edges) != 0 || !containsString(gaps, test.want) {
+				t.Fatalf("edges=%+v gaps=%v, want %s", edges, gaps, test.want)
+			}
+		})
+	}
+}
+
+func TestFrameworkSourceBindingRequiresRuntimeEntryOwnership(t *testing.T) {
+	framework := basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, SourceContractID: "route", RuntimeEntryID: "handler",
+		TargetCallableID: "handler", Status: basetypes.FrameworkBindingAuthoritative,
+	}
+	state := pathState{root: "route", framework: framework}
+	matching := &basetypes.Edge{From: "request.Get", To: "value", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaSemanticCategory: "query_get", basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: "get", basetypes.MetaReturnPosition: 0,
+	}}
+	if _, ok := sourceBindingForState(state, matching, Policy{Profile: basetypes.FlowTaint}); !ok {
+		t.Fatal("matching handler request value was not bound")
+	}
+	matching.Meta[basetypes.MetaCallerCallable] = "other-handler"
+	if _, ok := sourceBindingForState(state, matching, Policy{Profile: basetypes.FlowTaint}); ok {
+		t.Fatal("request value from another handler was bound to the route")
+	}
+}
+
+func TestTaintProfileReportsSourceAndSinkSlotConflicts(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "value", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 1}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 0}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	engine := mustEngine(t, graph)
+	sourceConflict, err := engine.QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
+	})
+	if err != nil || len(sourceConflict.Paths) != 0 || !hasGapCode(sourceConflict.Gaps, gapSlotConflict) {
+		t.Fatalf("source slot conflict result=%+v error=%v", sourceConflict, err)
+	}
+	sinkConflict, err := engine.QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {1}}, TargetArgIndexes: map[string][]int{"sink": {2}}},
+	})
+	if err != nil || len(sinkConflict.Paths) != 0 || !hasGapCode(sinkConflict.Gaps, gapSlotConflict) {
+		t.Fatalf("sink slot conflict result=%+v error=%v", sinkConflict, err)
+	}
+}
+
+func TestTaintReverseUsesForwardBindingSemantics(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "value", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	policy := Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {2}}}
+	engine := mustEngine(t, graph)
+	forward, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"source"}, Targets: []string{"sink"}, Policy: policy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reverse, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"sink"}, Targets: []string{"source"}, Direction: querypolicy.DirectionReverse, Policy: policy})
+	if err != nil || len(forward.Paths) != 1 || len(reverse.Paths) != 1 || pathKey(forward.Paths[0]) != pathKey(reverse.Paths[0]) {
+		t.Fatalf("forward=%+v reverse=%+v error=%v", forward, reverse, err)
+	}
+}
+
+func TestTaintProfileReportsScopeConflict(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "source", Kind: basetypes.KindFunction, WorkspaceID: "allowed"},
+		{ID: "value", Kind: basetypes.KindLocal, WorkspaceID: "allowed"},
+		{ID: "foreign", Kind: basetypes.KindLocal, WorkspaceID: "foreign"},
+		{ID: "sink", Kind: basetypes.KindFunction, WorkspaceID: "allowed"},
+	} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+		{From: "value", To: "foreign", Kind: basetypes.EdgeValueFlow},
+		{From: "foreign", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 0}},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"},
+		Policy: Policy{Profile: basetypes.FlowTaint, Scope: querypolicy.GraphScope{WorkspaceID: "allowed"}, Budget: Budget{MaxDepth: 4}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
+	})
+	if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapScopeConflict) {
+		t.Fatalf("scope conflict result=%+v error=%v", result, err)
+	}
+}
+
+func TestTaintProfileRejectsUnprovenRouteBinding(t *testing.T) {
+	state := pathState{node: "route", root: "route", path: Path{Nodes: []string{"route"}}, seen: map[string]struct{}{"route": {}}}
+	edges, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{{From: "route", To: "handler", Kind: basetypes.EdgeRouteToHandler}}, Policy{Profile: basetypes.FlowTaint})
+	if len(edges) != 0 || !containsString(gaps, gapInvalidRouteBinding) {
+		t.Fatalf("unproven route edges=%+v gaps=%v", edges, gaps)
+	}
+}
+
+func TestTaintProfileAcceptsAuthoritativeRouteBinding(t *testing.T) {
+	meta := basetypes.ApplyFrameworkBinding(map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides}, basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, SourceContractID: "route", RuntimeEntryID: "handler",
+		TargetCallableID: "handler", Status: basetypes.FrameworkBindingAuthoritative,
+	})
+	edge := &basetypes.Edge{From: "route", To: "handler", Kind: basetypes.EdgeRouteToHandler, Meta: meta}
+	edges, gaps := filterTaintBindingEdges(pathState{node: "route", root: "route"}, []*basetypes.Edge{edge}, Policy{Profile: basetypes.FlowTaint})
+	if len(edges) != 1 || len(gaps) != 0 {
+		t.Fatalf("authoritative route edges=%+v gaps=%v", edges, gaps)
+	}
+}
+
+func hasGapCode(gaps []QueryGap, code string) bool {
+	for _, gap := range gaps {
+		if gap.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
 func TestDerivedRelationProjector(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{

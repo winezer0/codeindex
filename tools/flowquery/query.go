@@ -145,6 +145,8 @@ func CompilePolicy(req toolscontract.FlowPathRequest) querypolicy.Policy {
 			MaxCandidates: req.MaxCandidateBranches,
 		},
 		AllowedKinds:               req.EdgeKinds,
+		SourceReturnIndexes:        req.SourceReturnIndexes,
+		TargetArgIndexes:           req.TargetArgIndexes,
 		RouteHandlersProjection:    projectionMode(req.RouteHandlersProjection),
 		MethodDispatchProjection:   projectionMode(req.MethodDispatchProjection),
 		IncludeDynamicCandidates:   req.IncludeDynamicCandidates,

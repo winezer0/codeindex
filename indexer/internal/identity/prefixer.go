@@ -53,6 +53,11 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 	for index := range result.PendingDataflowFacts {
 		fact := &result.PendingDataflowFacts[index]
 		fact.SourceFile = ScopedFilePath(fact.SourceFile)
+		if id, ok := idMap[fact.CallerCallable]; ok {
+			fact.CallerCallable = id
+		} else if fact.CallerCallable != "" {
+			fact.CallerCallable = basetypes.RescopeToNodeID(fact.CallerCallable, options.ScopeID)
+		}
 		if id, ok := idMap[fact.SourceKey]; ok {
 			fact.SourceKey = id
 		} else if fact.SourceKey != "" && !dataflowFactIsExternal(fact) {
@@ -150,6 +155,9 @@ func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options Ap
 		if oldID != "" {
 			idMap[oldID] = candidate.ID
 		}
+		for _, alias := range callableIdentityAliases(node) {
+			idMap[alias] = candidate.ID
+		}
 	}
 	for index, candidate := range prepared {
 		if candidate != nil {
@@ -157,6 +165,27 @@ func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options Ap
 		}
 	}
 	return idMap, issues, nil
+}
+
+func callableIdentityAliases(node *basetypes.Node) []string {
+	if node == nil {
+		return nil
+	}
+	aliases := make([]string, 0, 3)
+	for _, strip := range []struct{ qualName, argCount bool }{{qualName: true}, {argCount: true}, {qualName: true, argCount: true}} {
+		alias := graph_store.CloneNode(node)
+		if strip.qualName {
+			alias.QualName = ""
+		}
+		if strip.argCount {
+			alias.ArgCount = nil
+		}
+		alias.InitNodeID()
+		if alias.ID != "" {
+			aliases = append(aliases, alias.ID)
+		}
+	}
+	return aliases
 }
 
 func appendResolutionIssue(issues []buildidentity.Resolution, incoming buildidentity.Resolution) []buildidentity.Resolution {
@@ -250,9 +279,17 @@ func rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, repoPr
 			edge.From = id
 		}
 		if edge.Meta != nil {
-			if contractNodeID, ok := edge.Meta[basetypes.MetaContractNodeID].(string); ok {
-				if id, exists := idMap[contractNodeID]; exists {
-					edge.Meta[basetypes.MetaContractNodeID] = id
+			for _, key := range []string{
+				basetypes.MetaContractNodeID, basetypes.MetaFrameworkRuntimeEntryID,
+				basetypes.MetaFrameworkSourceContractID, basetypes.MetaFrameworkTargetCallableID,
+				basetypes.MetaFrameworkTargetValueID, basetypes.MetaCallerCallable,
+			} {
+				value, ok := edge.Meta[key].(string)
+				if !ok {
+					continue
+				}
+				if id, exists := idMap[value]; exists {
+					edge.Meta[key] = id
 				}
 			}
 		}

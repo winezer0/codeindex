@@ -257,6 +257,11 @@ func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *baset
 			if candidate := sameFileValueCandidate(ctx, e, baseName); candidate != nil {
 				return candidate.ID, nil
 			}
+		} else if candidate := sameFileValueCandidate(ctx, e, name); candidate != nil {
+			return candidate.ID, nil
+		}
+		if candidate := valueFlowTypeCandidate(ctx, e, name); candidate != nil {
+			return candidate.ID, nil
 		}
 		return r.resolveFromByCallsiteCandidate(ctx, e, name)
 	case basetypes.EdgeReturnsTo:

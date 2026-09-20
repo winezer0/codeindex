@@ -49,15 +49,19 @@ func TestResolvePendingDataflowFactsHandlesEmptyInput(t *testing.T) {
 // TestResolvePendingDataflowFactsResolvesSameFileValue verifies non-empty pending materialization.
 func TestResolvePendingDataflowFactsResolvesSameFileValue(t *testing.T) {
 	graph := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Driver", FilePath: "main.go"}
 	local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Name: "value", FilePath: "main.go", StartLine: 2}
 	target := &basetypes.Node{ID: "target", Kind: basetypes.KindParam, Name: "input", FilePath: "main.go"}
-	for _, node := range []*basetypes.Node{local, target} {
+	for _, node := range []*basetypes.Node{caller, local, target} {
 		if err := graph.AddNodeContext(context.Background(), node); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if err := graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf}); err != nil {
+		t.Fatal(err)
+	}
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value.member", FilePath: "main.go", IsResolved: false}.ToNodeID()
-	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: target.ID, SourceFile: "main.go", Line: 5}
+	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: target.ID, SourceFile: "main.go", Line: 5, CallerCallable: caller.ID}
 	remaining, count, err := New(graph).ResolvePendingDataflowFacts(context.Background(), []basetypes.DataflowFact{fact})
 	if err != nil || count != 1 || len(remaining) != 0 {
 		t.Fatalf("ResolvePendingDataflowFacts() = (%#v, %d, %v)", remaining, count, err)
@@ -66,9 +70,56 @@ func TestResolvePendingDataflowFactsResolvesSameFileValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(edges) != 1 || edges[0].To != target.ID || edges[0].Kind != basetypes.EdgeArgOf || edges[0].Origin != basetypes.OriginASTResolved {
+	if len(edges) != 2 {
 		t.Fatalf("materialized edges = %#v", edges)
 	}
+	var argument *basetypes.Edge
+	for _, edge := range edges {
+		if edge.Kind == basetypes.EdgeArgOf {
+			argument = edge
+		}
+	}
+	if argument == nil || argument.To != target.ID || argument.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("materialized argument edge = %#v", argument)
+	}
+}
+
+// TestResolvePendingDataflowFactsResolvesSimpleLocalArg verifies a bare local source.
+func TestResolvePendingDataflowFactsResolvesSimpleLocalArg(t *testing.T) {
+	graph := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Driver", FilePath: "main.go"}
+	local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Name: "complex", FilePath: "main.go", StartLine: 4}
+	target := &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "Sink", FilePath: "main.go"}
+	for _, node := range []*basetypes.Node{caller, local, target} {
+		if err := graph.AddNodeContext(context.Background(), node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf}); err != nil {
+		t.Fatal(err)
+	}
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: local.Name, FilePath: "main.go", IsResolved: false}.ToNodeID()
+	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: target.ID, SourceFile: "main.go", Line: 6, CallerCallable: caller.ID}
+	remaining, count, err := New(graph).ResolvePendingDataflowFacts(context.Background(), []basetypes.DataflowFact{fact})
+	if err != nil || count != 1 || len(remaining) != 0 {
+		t.Fatalf("ResolvePendingDataflowFacts() = (%#v, %d, %v)", remaining, count, err)
+	}
+	edges, err := graph_store.ReadOutEdgesStrict(context.Background(), graph, local.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasEdgeKindTo(edges, basetypes.EdgeArgOf, target.ID) {
+		t.Fatalf("materialized simple-local edge = %#v", edges)
+	}
+}
+
+func hasEdgeKindTo(edges []*basetypes.Edge, kind basetypes.EdgeKind, targetID string) bool {
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == kind && edge.To == targetID {
+			return true
+		}
+	}
+	return false
 }
 
 // TestResolvePendingDataflowFactsRetainsUnresolvableFacts verifies conservative fallback.

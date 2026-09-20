@@ -3078,6 +3078,17 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - SQLite node text search now covers ID, name, qualified name, and file path; node-kind filtering can therefore expand a file-name hit directly into callable declarations.
 - Path-budget truncation marks unfinished endpoint pairs as `not_evaluated` instead of reporting a false `no_path` result.
 
+## 2026-09-19 query-time enriched fact overlay
+
+- `graph/graphquery/traverse.NewGraphViewWithFacts` wraps a `ContextQueryReader` with immutable query-session nodes and edges. It merges base adjacency and enriched adjacency for forward, reverse, batch, and snapshot reads without writing to Memory or SQLite.
+- Logical edge identity uses `basetypes.EdgeKeyOf`; base facts win on conflicts, while enriched clones carry `MetaFactOrigin=enriched_facts` and optional `MetaAnalysisRevision`. The overlay never changes the base reader or its revision.
+- The wrapper is a reader/view composition only. Traversal, FlowData, FlowTaint, relation search, and WebUI continue to consume one `GraphView` policy engine rather than implementing overlay-specific propagation.
+
+## 2026-09-19 FlowTaint memory binding gaps
+
+- Once a FlowTaint carrier is bound, raw `reads` and `writes` are rejected from verified carrier propagation and produce `missing_memory_binding`. They remain available to FlowData and can be consumed by a future bounded FullValueFlow memory-location capability.
+- This is deliberately conservative: field names, container names, confidence, or reachability alone never prove a memory location. A future enriched `value_flow`/memory fact must carry the location identity and owner/scope evidence before it can participate in verified propagation.
+
 ## 2026-09-18 strict semantic path retention
 
 - Added strict retention keyed globally by the canonical ordered node sequence and ordered edge-kind sequence.
@@ -3088,3 +3099,47 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Added `graph/graphquery/pathdedup` as the policy-neutral implementation for `all`, `best`, and `conservative` path retention.
 - The package hashes ordered canonical node keys and ignores edge metadata; callers adapt `graphquery.Path`, `toolscontract.GraphPath`, or scan findings without merging their transport structures.
 - Conservative retention globally removes an exact duplicate path and removes a weaker shorter contiguous path covered by a longer path. Tie-breaking is deterministic and independent of input order.
+
+## 2026-09-19 FlowTaint source-binding gap reconciliation
+
+- A contract-to-sink traversal can enumerate both a source-bound value path and an execution branch that reaches the same sink without request binding. The latter remains rejected, but no longer marks the confirmed source-bound pair as incomplete.
+- `source_binding_missing` is retained when no source-bound path exists for the same source and target. When a bound path exists, rejected unbound branches are exposed as a deterministic diagnostic rather than a pair-level gap.
+- This is an incremental query-result correction. Continuous carrier state and path-level rejected-branch evidence remain required before removing the legacy `pathHasDataFlow` gate.
+- Contract-root FlowTaint traversal now carries an explicit `sourceBound` state. Before binding it may follow execution edges to locate a framework input; after binding it only follows data-flow edges, preventing a bound value from switching back to execution-only reachability.
+- Contract-root acceptance no longer uses the legacy "at least one data edge" predicate. Non-contract sources retain the legacy gate until source endpoint binding is introduced for rule-selected API sources.
+- Source state now retains the bound carrier, a deterministic callsite identity derived from the invocation occurrence, semantic category, and return slot. Only semantic `returns_to` edges can establish this state; attaching a request category to an execution or argument edge cannot seed verified contract flow.
+- Flow-query edge DTOs now expose source column, argument slot, and return slot with explicit presence flags. This lets relation search, audit consumers, and WebUI verify the dangerous sink slot without decoding parser metadata.
+- A rule-selected shared request API may seed FlowTaint from its root `returns_to` edges when those edges carry a recognized request-binding semantic. Each return edge creates its own callsite/carrier state.
+- Cross-function value propagation now pairs `calls`/`arg_of` and `returns_to` with a stack of canonical invocation identities. Identity uses graph scope plus the AST call-expression file/line/column and occurrence; it deliberately excludes the callee projection because resolver normalization may change that value. Legacy owner-in-path fallback was removed, so shared callables cannot return through another invocation merely because their owner appears in the path.
+- `FlowPathRequest.TargetArgIndexes` carries target-specific dangerous argument slots into the canonical traversal policy. FlowTaint accepts a constrained target only when the final `arg_of` edge has an allowed slot, so confidence or endpoint reachability cannot substitute for sink binding.
+- `ReturnTopPaths` no longer terminates merely because a query has one target. This is required to inspect later callsite branches when an earlier branch reaches the same function through a non-dangerous sink slot.
+- FlowTaint paths are classified as `verified` only when both source return slots and target argument slots are explicit. Paths without both endpoint bindings remain `candidate`; FlowCall paths are `execution_only`.
+- The mgsast TF adapter now supplies these target slot constraints from structured rule `sink_bindings`; the Go command-injection fixture binds `os/exec.Command` to slot 2 instead of treating any argument as dangerous.
+
+## 2026-09-19 authoritative framework binding
+
+- Route registration remains a `Provides` fact and is projected to `route_to_handler`; it is never converted into an ordinary `calls` edge.
+- Initial synthesis, RouteMap enrichment, and Phase 3 unique-handler resolution all emit the same authoritative `FrameworkBinding` contract.
+- Memory and SQLite duplicate writes merge authoritative binding metadata. A weaker later producer can no longer erase route dispatch evidence.
+- Identity scoping rewrites framework endpoints and `caller_callable`. Early callable identities that predate QualName or ArgCount completion are mapped to the final canonical callable.
+- FlowTaint accepts an HTTP helper return as a route source only when its `caller_callable` equals the bound runtime handler. Callback and async boundaries remain candidate gaps until dedicated dispatch/join facts exist.
+- The go-sec-code `/unsafe/dig` regression now returns one candidate path with zero gaps and excludes `InitRouter`, `safe.DigHost`, `BadTemplate1/2`, `BadFileRead1/2`, and `Ping`.
+
+## 2026-09-19 unresolved local arg_of binding
+
+- Pending `arg_of` facts now resolve a bare local/parameter name using the same-file value candidate before callsite/type fallback. When `caller_callable` is present, the candidate must be owned by that callable through `member_of` or `param_of`; same-name locals in another callable are rejected.
+- This keeps resolver repair conservative while preserving callsite and slot metadata. Parser extraction remains authoritative: resolver cannot create an `arg_of` when the parser emitted no fact.
+
+## 2026-09-19 WP10/WP11 Memory and taint-bound memory facts
+
+- Memory `ApplyEdgeMutation` now treats an explicit replacement as last-write-wins for provenance while preserving the union of `Vias`. This matches SQLite when multiple replacements converge on one logical edge and keeps ordinary `AddEdge` duplicate merging unchanged.
+- Taint traversal keeps raw `reads`/`writes` available to FlowData. FlowTaint admits them only when a non-empty memory location and callable owner are present, with non-empty field/container identity when those dimensions are declared; otherwise it emits `missing_memory_binding`.
+- Location equality, alias disambiguation, and callback/async joins remain capability gaps rather than being inferred from names or confidence.
+## 2026-09-19 Graph query provenance DTO
+
+- FlowQuery and QueryServ EdgeInfo carry `fact_origin` and `analysis_revision` so relation graph and WebUI consume the same overlay evidence as FlowTaint.
+- The propagation algorithm remains language-neutral and does not branch on framework or language names.
+
+## 2026-09-19 overlay binding identity
+
+- Facts-overlay merge now uses the parser-owned dataflow binding identity in addition to the structural edge key, so different call-site and slot bindings remain separate while base facts still win exact logical conflicts.

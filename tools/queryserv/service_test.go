@@ -114,6 +114,8 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
+			basetypes.MetaFactOrigin:         "enriched_facts",
+			basetypes.MetaAnalysisRevision:   "r2",
 			basetypes.MetaSemanticSource:    "java-lsp",
 			basetypes.MetaResolverReason:    "speculative_dispatch",
 			basetypes.MetaDynamicMechanism:  "reflection",
@@ -125,7 +127,7 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 		},
 	}
 	got := edgeInfo(edge)
-	if got.Origin != basetypes.OriginSpeculative || got.SemanticSource != "java-lsp" || got.ResolverReason != "speculative_dispatch" || !got.Speculative {
+	if got.Origin != basetypes.OriginSpeculative || got.FactOrigin != "enriched_facts" || got.AnalysisRevision != "r2" || got.SemanticSource != "java-lsp" || got.ResolverReason != "speculative_dispatch" || !got.Speculative {
 		t.Fatalf("edge info = %+v, want complete origin evidence", got)
 	}
 	if got.DynamicMechanism != "reflection" || got.DynamicKey != "Run" || got.DynamicReceiver != "value" || got.CandidateCount != 1 {

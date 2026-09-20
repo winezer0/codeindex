@@ -36,7 +36,7 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 		if !matched {
 			continue
 		}
-		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), LowerBound: traced.LowerBound}
+		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), Classification: classifyFlowPath(req, path), LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
@@ -77,6 +77,150 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
 	return result, nil
+}
+
+func classifyFlowPath(req toolscontract.FlowPathRequest, path graphquery.Path) string {
+	switch req.Profile {
+	case basetypes.FlowCall:
+		return toolscontract.FlowPathExecutionOnly
+	case basetypes.FlowTaint:
+		if pathHasCandidateDataflowEdge(path) {
+			if !pathHasTaintCarrier(path) {
+				return toolscontract.FlowPathExecutionOnly
+			}
+			return toolscontract.FlowPathCandidate
+		}
+		if pathHasBoundSource(req, path) && pathHasBoundTarget(req, path) {
+			return toolscontract.FlowPathVerified
+		}
+		if !pathHasTaintCarrier(path) {
+			return toolscontract.FlowPathExecutionOnly
+		}
+		return toolscontract.FlowPathCandidate
+	default:
+		return toolscontract.FlowPathCandidate
+	}
+}
+
+func pathHasCandidateDataflowEdge(path graphquery.Path) bool {
+	for _, edge := range path.Edges {
+		if edge == nil || !taintEvidenceEdge(edge.Kind) || edge.Meta == nil {
+			continue
+		}
+		if value, ok := edge.Meta[basetypes.MetaCandidate].(bool); ok && value {
+			return true
+		}
+	}
+	return false
+}
+
+func pathHasTaintCarrier(path graphquery.Path) bool {
+	for _, edge := range path.Edges {
+		if edge != nil && taintEvidenceEdge(edge.Kind) {
+			return true
+		}
+	}
+	return false
+}
+
+func taintEvidenceEdge(kind basetypes.EdgeKind) bool {
+	switch kind {
+	case basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
+		basetypes.EdgeCaptures, basetypes.EdgeSends, basetypes.EdgeRecvs,
+		basetypes.EdgeReads, basetypes.EdgeWrites:
+		return true
+	default:
+		return false
+	}
+}
+
+func pathHasBoundSource(req toolscontract.FlowPathRequest, path graphquery.Path) bool {
+	if len(path.Nodes) == 0 {
+		return false
+	}
+	source := path.Nodes[0]
+	allowed, constrained := req.SourceReturnIndexes[source]
+	if !constrained || len(allowed) == 0 {
+		return routePathHasRequestSource(source, path)
+	}
+	for _, edge := range path.Edges {
+		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.From != source {
+			continue
+		}
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if fact.HasReturnIndex && containsIndex(allowed, fact.ReturnIndex) && dataflowEdgeHasCallSite(fact) {
+			return true
+		}
+	}
+	return false
+}
+
+func routePathHasRequestSource(routeID string, path graphquery.Path) bool {
+	runtimeEntry := ""
+	routeBound := false
+	for _, edge := range path.Edges {
+		if edge == nil {
+			continue
+		}
+		if edge.Kind == basetypes.EdgeRouteToHandler {
+			binding, ok := basetypes.FrameworkBindingFromMeta(edge.Meta)
+			if ok && binding.Valid() && binding.SourceContractID == routeID && binding.RuntimeEntryID == edge.To {
+				runtimeEntry = binding.TargetCallableID
+				routeBound = true
+			}
+			continue
+		}
+		if edge.Kind != basetypes.EdgeReturnsTo {
+			continue
+		}
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if !requestBindingCategory(fact.SemanticCategory) || !fact.HasReturnIndex || !dataflowEdgeHasCallSite(fact) {
+			continue
+		}
+		if routeBound && runtimeEntry != "" && fact.CallerCallable == runtimeEntry {
+			return true
+		}
+	}
+	return false
+}
+
+func requestBindingCategory(category string) bool {
+	switch category {
+	case "query_get", "form_value", "path_value", "header_value", "body_value", "cookie_value", "request_binding":
+		return true
+	default:
+		return false
+	}
+}
+
+func pathHasBoundTarget(req toolscontract.FlowPathRequest, path graphquery.Path) bool {
+	if len(path.Nodes) == 0 || len(path.Edges) == 0 {
+		return false
+	}
+	target := path.Nodes[len(path.Nodes)-1]
+	allowed, constrained := req.TargetArgIndexes[target]
+	if !constrained || len(allowed) == 0 {
+		return false
+	}
+	edge := path.Edges[len(path.Edges)-1]
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edge.To != target {
+		return false
+	}
+	fact := basetypes.DataflowFactFromEdge(edge)
+	return fact.HasArgIndex && containsIndex(allowed, fact.ArgIndex) && dataflowEdgeHasCallSite(fact)
+}
+
+func dataflowEdgeHasCallSite(fact basetypes.DataflowFact) bool {
+	return fact.CallSiteID != "" || (fact.SourceFile != "" && fact.Line > 0)
+}
+
+func containsIndex(values []int, expected int) bool {
+	for _, value := range values {
+		if value == expected {
+			return true
+		}
+	}
+	return false
 }
 
 func scopeRelevantIDs(prefix []string, boundary *basetypes.Edge) []string {
@@ -166,7 +310,7 @@ func stableEvidenceID(parts ...string) string {
 func edgeInfoIdentity(edges []toolscontract.EdgeInfo) string {
 	parts := make([]string, 0, len(edges))
 	for _, edge := range edges {
-		parts = append(parts, edge.From+"\x00"+edge.To+"\x00"+string(edge.Kind)+"\x00"+edge.SourceFile+"\x00"+strconv.Itoa(edge.Line)+"\x00"+string(edge.Origin))
+		parts = append(parts, edge.From+"\x00"+edge.To+"\x00"+string(edge.Kind)+"\x00"+edge.SourceFile+"\x00"+strconv.Itoa(edge.Line)+"\x00"+strconv.Itoa(edge.SourceCol)+"\x00"+edge.CallSiteID+"\x00"+edge.OccurrenceID+"\x00"+edge.CallerCallable+"\x00"+strconv.Itoa(edge.ArgIndex)+"\x00"+strconv.FormatBool(edge.HasArgIndex)+"\x00"+strconv.Itoa(edge.ReturnPosition)+"\x00"+strconv.FormatBool(edge.HasReturnPosition)+"\x00"+string(edge.Origin))
 	}
 	return strings.Join(parts, "\x01")
 }
@@ -200,17 +344,36 @@ func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
 	if edge == nil {
 		return toolscontract.EdgeInfo{}
 	}
+	fact := basetypes.DataflowFactFromEdge(edge)
+	framework, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
+	candidate, candidateStatus := edgeCandidateMetadata(edge)
 	return toolscontract.EdgeInfo{
-		From: edge.From, To: edge.To, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line,
-		Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...),
+		From: edge.From, To: edge.To, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol,
+		ArgIndex: fact.ArgIndex, HasArgIndex: fact.HasArgIndex, ReturnPosition: fact.ReturnIndex, HasReturnPosition: fact.HasReturnIndex,
+		CallSiteID: fact.CallSiteID, OccurrenceID: fact.OccurrenceID, CallerCallable: fact.CallerCallable,
+		FrameworkBindingKind: string(framework.Kind), FrameworkRuntimeEntryID: framework.RuntimeEntryID,
+		FrameworkTargetCallableID: framework.TargetCallableID, FrameworkTargetValueID: framework.TargetValueID,
+		FrameworkTargetSlot: framework.TargetSlot, HasFrameworkTargetSlot: framework.HasTargetSlot,
+		FrameworkBindingStatus: string(framework.Status),
+		Origin:                 edge.Origin, Vias: append([]string(nil), edge.Vias...),
 		Confidence: flowresult.EffectiveEdgeConfidence(edge), ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
 		SemanticSource: metaString(edge, basetypes.MetaSemanticSource), ResolverReason: metaString(edge, basetypes.MetaResolverReason),
 		Speculative: edge.Origin == basetypes.OriginSpeculative, ResolutionState: string(traverse.ResolutionStateOf(edge)),
 		CandidateNodeIDs: traverse.ExplicitCandidateNodeIDsFromEdge(edge), CandidateEvidence: traverse.CandidateEvidenceFromEdge(edge),
-		CandidateCount: metaInt(edge, basetypes.MetaCandidateCount), DynamicMechanism: metaString(edge, basetypes.MetaDynamicMechanism),
+		CandidateCount: metaInt(edge, basetypes.MetaCandidateCount), Candidate: candidate, CandidateStatus: candidateStatus, DynamicMechanism: metaString(edge, basetypes.MetaDynamicMechanism),
 		DynamicExpression: metaString(edge, basetypes.MetaDynamicExpression), DynamicKey: metaString(edge, basetypes.MetaDynKey),
 		DynamicKeyKind: metaString(edge, basetypes.MetaDynamicKeyKind), DynamicReceiver: metaString(edge, basetypes.MetaDynReceiver),
+		FactOrigin: metaString(edge, basetypes.MetaFactOrigin), AnalysisRevision: metaString(edge, basetypes.MetaAnalysisRevision),
 	}
+}
+
+func edgeCandidateMetadata(edge *basetypes.Edge) (bool, string) {
+	if edge == nil || edge.Meta == nil {
+		return false, ""
+	}
+	candidate, _ := edge.Meta[basetypes.MetaCandidate].(bool)
+	status, _ := edge.Meta[basetypes.MetaCandidateStatus].(string)
+	return candidate, status
 }
 
 func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {

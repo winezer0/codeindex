@@ -76,21 +76,25 @@ type GraphQueryRequest struct {
 	Language                   string           `json:"language,omitempty"`
 	Depth                      int              `json:"depth,omitempty"`
 	Confidence                 ConfidenceFilter `json:"confidence,omitempty"`
+	SourceReturnIndexes        map[string][]int `json:"source_return_indexes,omitempty"`
+	TargetArgIndexes           map[string][]int `json:"target_arg_indexes,omitempty"`
 	IncludePotentialCandidates bool             `json:"include_potential_candidates,omitempty"`
 	IncludeDynamicCandidates   bool             `json:"include_dynamic_candidates,omitempty"`
 }
 
 // GraphQueryResult contains structured graph evidence for one operation.
 type GraphQueryResult struct {
-	QueryType        string      `json:"query_type"`
-	Node             *NodeInfo   `json:"node,omitempty"`
-	Nodes            []NodeInfo  `json:"nodes,omitempty"`
-	Edges            []EdgeInfo  `json:"edges,omitempty"`
-	Paths            []GraphPath `json:"paths,omitempty"`
-	ScannedNodes     int         `json:"scanned_nodes"`
-	ScannedEdges     int         `json:"scanned_edges"`
-	Truncated        bool        `json:"truncated"`
-	TruncationReason string      `json:"truncation_reason,omitempty"`
+	QueryType        string          `json:"query_type"`
+	Node             *NodeInfo       `json:"node,omitempty"`
+	Nodes            []NodeInfo      `json:"nodes,omitempty"`
+	Edges            []EdgeInfo      `json:"edges,omitempty"`
+	Paths            []GraphPath     `json:"paths,omitempty"`
+	PotentialPaths   []PotentialPath `json:"potential_paths,omitempty"`
+	Gaps             []Gap           `json:"gaps,omitempty"`
+	ScannedNodes     int             `json:"scanned_nodes"`
+	ScannedEdges     int             `json:"scanned_edges"`
+	Truncated        bool            `json:"truncated"`
+	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
 
 // ConfidenceFilter selects target shapes and evidence origins.
@@ -234,7 +238,9 @@ type CallQueryResult struct {
 // separate concern so callers can reuse one resolved candidate set.
 type FlowPathRequest struct {
 	SourceIDs                  []string                `json:"source_ids"`
+	SourceReturnIndexes        map[string][]int        `json:"source_return_indexes,omitempty"`
 	TargetIDs                  []string                `json:"target_ids"`
+	TargetArgIndexes           map[string][]int        `json:"target_arg_indexes,omitempty"`
 	Profile                    basetypes.FlowProfile   `json:"profile"`
 	WorkspaceID                string                  `json:"workspace_id,omitempty"`
 	RepoPrefix                 string                  `json:"repo_prefix,omitempty"`
