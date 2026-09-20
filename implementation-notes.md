@@ -3104,9 +3104,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - A contract-to-sink traversal can enumerate both a source-bound value path and an execution branch that reaches the same sink without request binding. The latter remains rejected, but no longer marks the confirmed source-bound pair as incomplete.
 - `source_binding_missing` is retained when no source-bound path exists for the same source and target. When a bound path exists, rejected unbound branches are exposed as a deterministic diagnostic rather than a pair-level gap.
-- This is an incremental query-result correction. Continuous carrier state and path-level rejected-branch evidence remain required before removing the legacy `pathHasDataFlow` gate.
+- This was an incremental query-result correction. The continuous carrier state and path-level rejected-branch evidence are now implemented; as of 2026-09-20, FlowTaint no longer uses the legacy `pathHasDataFlow` gate.
 - Contract-root FlowTaint traversal now carries an explicit `sourceBound` state. Before binding it may follow execution edges to locate a framework input; after binding it only follows data-flow edges, preventing a bound value from switching back to execution-only reachability.
-- Contract-root acceptance no longer uses the legacy "at least one data edge" predicate. Non-contract sources retain the legacy gate until source endpoint binding is introduced for rule-selected API sources.
+- Contract-root and rule-selected source acceptance no longer use the legacy "at least one data edge" predicate. Sources without authoritative endpoint binding remain candidate or execution-only rather than becoming verified through reachability.
 - Source state now retains the bound carrier, a deterministic callsite identity derived from the invocation occurrence, semantic category, and return slot. Only semantic `returns_to` edges can establish this state; attaching a request category to an execution or argument edge cannot seed verified contract flow.
 - Flow-query edge DTOs now expose source column, argument slot, and return slot with explicit presence flags. This lets relation search, audit consumers, and WebUI verify the dangerous sink slot without decoding parser metadata.
 - A rule-selected shared request API may seed FlowTaint from its root `returns_to` edges when those edges carry a recognized request-binding semantic. Each return edge creates its own callsite/carrier state.
@@ -3115,6 +3115,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `ReturnTopPaths` no longer terminates merely because a query has one target. This is required to inspect later callsite branches when an earlier branch reaches the same function through a non-dangerous sink slot.
 - FlowTaint paths are classified as `verified` only when both source return slots and target argument slots are explicit. Paths without both endpoint bindings remain `candidate`; FlowCall paths are `execution_only`.
 - The mgsast TF adapter now supplies these target slot constraints from structured rule `sink_bindings`; the Go command-injection fixture binds `os/exec.Command` to slot 2 instead of treating any argument as dangerous.
+
+## 2026-09-20 FlowTaint implementation status reconciliation
+
+- The public argument and Sink parameter-slot contract is 1-based; Source return slots and `MetaReturnPosition` retain the existing 0-based contract, and unknown values remain 0.
+- The workspace compile regression, static architecture checks, and full Parser, Semantic, CodeIndex, and Mgsast test suites passed after the current implementation changes.
+- This confirms the core FlowTaint path-state, binding, gap, overlay, and bounded-upgrade implementation, but does not close the final race/vet/fuzz/performance and complete multi-language capability gates.
 
 ## 2026-09-19 authoritative framework binding
 

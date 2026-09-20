@@ -368,6 +368,17 @@ Memory 与 SQLite 只实现事实读取接口；不得分别实现污点算法�
 
 完整 fixture 放入 `vulndemo/easy/<language>` 或 `vulndemo/others`，模块内仅保留孤立常量测试。
 
+## 16. 当前实施状态（2026-09-20）
+
+本方案已进入“核心闭环已实施、最终验收未完成”阶段：
+
+- 已完成结构化 Source/Sink binding、CallSiteID/OccurrenceID 调用上下文、carrier 约束、candidate/verified/execution-only 分级、gap 诊断、Memory/SQLite 主要 parity 及按需 FullValueFlow 升级链路。
+- 公开源码位置和参数/Sink 槽位使用 1-based；Source return slot / `MetaReturnPosition` 保持既有 0-based 契约；未知值为 0。
+- workspace 编译、静态架构检查及 Parser、Semantic、CodeIndex、Mgsast 全量测试已通过。
+- 仍未完成生产查询全面切换 query-time overlay、完整 Memory/SQLite conformance、memory/field/container/callback/async 的 verified 能力、全语言能力矩阵，以及 race/vet/fuzz/性能最终门禁。
+
+因此，当前实现可作为核心链路版本，不应标记为本方案的最终验收完成。
+
 ## 13. 验收标准
 
 1. `FlowTaint` 的确定路径均能输出 Source binding、每次跨过程 binding 和 Sink binding。

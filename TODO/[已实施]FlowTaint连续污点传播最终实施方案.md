@@ -537,7 +537,7 @@ HTTP contract
 ```text
 定义 -> 提取 -> 持久化 -> 索引 -> 查询 -> 展示 -> 测试
 ```
-## 23. 当前实施状态（2026-09-19）
+## 23. 当前实施状态（2026-09-20）
 
 状态定义：已完成表示已有生产实现和定向测试；部分完成表示主链路可用但能力或反例覆盖不完整；待实施表示尚不能满足本文验收语义。
 
@@ -563,6 +563,8 @@ HTTP contract
 2. `c.GetQuery("host") return slot 0 -> os/exec.Command argument slot 2` 返回一条 verified，Source 与 Sink 调用点证据完整。
 3. Memory 与 SQLite 对上述结构化污点证据返回一致结果。
 4. 四项静态架构检查、FlowTaint 定向测试和 WebUI 组件测试通过。
+
+参数口径说明：公开的参数、Sink 参数槽位和 `TargetArgIndexes` 使用 1-based；Source return slot / `MetaReturnPosition` 仍按既有契约使用 0-based。未知值仍使用 0。
 
 ## 16. 下一步实施规划
 
@@ -716,8 +718,8 @@ WP0 实施结果（2026-09-19）：
 
 1. Go data-flow identifier lookup now returns an existing lexical binding before checking builtin/keyword exclusions, preserving valid shadowing semantics.
 2. Resolver pending `arg_of` handling now supports a bare same-file local/parameter and checks `member_of`/`param_of` ownership when caller metadata is available.
-3. Added parser, resolver, and SQLite upgrade regression assertions for `complex -> Sink` with argument slot 0.
-4. Targeted parser, resolver, and mgsast tests pass; no full-workspace test has been run.
+3. Added parser, resolver, and SQLite upgrade regression assertions for `complex -> Sink` with public argument slot 1.
+4. Targeted parser, resolver, and mgsast tests pass; at the time of this historical record, the full-workspace test had not yet run.
 
 ### WP1：建立 BaseFacts/EnrichedFacts 查询视图
 
@@ -876,13 +878,13 @@ WP5/WP6 定向验证（2026-09-19）：
 
 - `go test ./tools/toolscontract ./tools/flowquery ./tools/queryserv -run 'TestEdgeInfoJSONPreservesOriginEvidence|TestEdgeInfoExposesOriginEvidenceMetadata|Test.*Flow|Test.*Overlay' -count=1` 通过。
 - `go test ./graph/graphquery/traverse -run 'TestGraphViewFactsOverlay' -count=1` 通过。
-- 多语言完整回归和 WP7 全量验收尚未执行。
+- 多语言完整能力矩阵和 WP7 最终验收尚未完成；workspace 编译与全量测试的后续复验见下文。
 
 ## 19. 任务级验收矩阵
 
 | 工作包 | 必须通过的正例 | 必须拒绝或降级的反例 | 主要产物 |
 |---|---|---|---|
-| WP0 | `Source -> input -> complex -> Sink(slot 0)` | 缺 `arg_of`、slot 冲突 | 事实丢失根因修复、跨层测试 |
+| WP0 | `Source -> input -> complex -> Sink(slot 1)` | 缺 `arg_of`、slot 冲突 | 事实丢失根因修复、跨层测试 |
 | WP1 | overlay 补边后 verified | BaseGraph 被修改、overlay 冲突覆盖基础事实 | GraphView/EnrichedFactSet |
 | WP2 | 同 revision 并发只升级一次 | 跨 revision/scope/candidate 复用 | 生命周期与并发测试 |
 | WP3 | 明确 memory location 传播 | alias、未知时序、callback 无 dispatch | capability/gap 实现 |
@@ -965,9 +967,11 @@ acceptance remain intentionally deferred until all work packages are done.
 | WP12 多语言 capability matrix | 增加语言无关 capability 常量和 11 种语言矩阵测试；未声明能力仍降级为 candidate/gap | 已完成定向项 |
 | WP13 清理既有全量失败 | Kotlin/Rust 快照已按有意的 callsite/dataflow 事实变化更新；既有 mgsast embed/provider 配置问题仍保留并记录 | 部分完成 |
 
-本轮定向验证：parser capability/dataflow/snapshot、CodeIndex taint/overlay/conformance、mgsast query/WebUI/graphprov 均通过。尚未执行最终 workspace 全量、race、性能验收；在 WP8 的事实生产者和剩余 gap 完成前不得宣称最终验收通过。
+本轮定向验证（截至 2026-09-19）：parser capability/dataflow/snapshot、CodeIndex taint/overlay/conformance、mgsast query/WebUI/graphprov 均通过；当时尚未执行最终 workspace 全量、race、性能验收。
+
+2026-09-20 当前复验：workspace 编译、静态架构检查及 Parser、Semantic、CodeIndex、Mgsast 全量测试均通过；race/vet/fuzz、性能验收、完整多语言能力矩阵和剩余事实生产者仍未完成，因此仍不得宣称最终验收通过。
 ## 2026-09-19 P10 定向实施记录
 
 - parser 新增第二梯队语言的提取边界夹具，确认 AST/节点提取可用但能力声明仍保持保守，不将不支持 FullValueFlow 的语言提升为 verified。
 - switchable provider 新增 overlay revision 替换回归，确认 r2 发布后 enriched/combined 查询不返回 r1，并保留 revision 与 fact-origin 元数据。
-- 本轮仅执行定向 parser、provider、WebUI、Memory/SQLite parity 测试；全量测试、race、性能验收继续延期。
+- 本轮仅执行定向 parser、provider、WebUI、Memory/SQLite parity 测试；全量测试、race、性能验收当时继续延期，后续 workspace 全量复验结果见上文。
