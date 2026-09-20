@@ -67,7 +67,7 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 			targetID := parityID(testRunParamID)
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 				SourceIDs: []string{parityID(testHandleParamID)}, TargetIDs: []string{targetID},
-				TargetArgIndexes: map[string][]int{targetID: {2}}, Profile: basetypes.FlowTaint, MaxDepth: 4, Limit: 4, ScanBudget: 20,
+				TargetArgIndexes: map[string][]int{targetID: {3}}, Profile: basetypes.FlowTaint, MaxDepth: 4, Limit: 4, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow depth truncation", query: func(service *Service) (any, error) {
@@ -113,7 +113,7 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 	}
 	edges := []*basetypes.Edge{
 		{From: "source-api", To: "source-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "source.go", Line: 2, SourceCol: 4, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler"}},
-		{From: "source-value", To: "sink-api", Kind: basetypes.EdgeArgOf, SourceFile: "sink.go", Line: 3, SourceCol: 6, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCallerCallable: "handler"}},
+		{From: "source-value", To: "sink-api", Kind: basetypes.EdgeArgOf, SourceFile: "sink.go", Line: 3, SourceCol: 6, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallerCallable: "handler"}},
 	}
 	for _, edge := range edges {
 		basetypes.EnsureCallSiteIdentity(edge)
@@ -139,7 +139,7 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 	}
 	request := toolscontract.FlowPathRequest{
 		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{sourceID: {0}}, TargetArgIndexes: map[string][]int{sinkID: {2}},
+		SourceReturnIndexes: map[string][]int{sourceID: {0}}, TargetArgIndexes: map[string][]int{sinkID: {3}},
 		MaxDepth: 3, Limit: 2, ScanBudget: 20,
 	}
 	memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
@@ -196,7 +196,7 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "access-source", To: "access-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "source.go", Line: 2, SourceCol: 4, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: callSite}},
 		{From: "access-value", To: "access-field", Kind: basetypes.EdgeWrites, SourceFile: "source.go", Line: 2, SourceCol: 8, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: "host", basetypes.MetaCallSiteID: callSite}},
-		{From: "access-field", To: "access-sink", Kind: basetypes.EdgeArgOf, SourceFile: "sink.go", Line: 3, SourceCol: 6, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: callSite}},
+		{From: "access-field", To: "access-sink", Kind: basetypes.EdgeArgOf, SourceFile: "sink.go", Line: 3, SourceCol: 6, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: callSite}},
 	}
 	for _, edge := range edges {
 		basetypes.EnsureCallSiteIdentity(edge)
@@ -221,7 +221,7 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	}
 	request := toolscontract.FlowPathRequest{
 		SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[3].ID}, Profile: basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[3].ID: {2}},
+		SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[3].ID: {3}},
 		MaxDepth: 4, Limit: 4, ScanBudget: 20,
 	}
 	memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
@@ -456,7 +456,7 @@ func parityNodes() []*basetypes.Node {
 }
 func parityEdges() []*basetypes.Edge {
 	edges := testEdges()
-	edges[len(edges)-1].Meta = map[string]any{basetypes.MetaArgIndex: 2}
+	edges[len(edges)-1].Meta = map[string]any{basetypes.MetaArgIndex: 3}
 	edges[len(edges)-1].Vias = []string{basetypes.ViaGRPCStub}
 	return append(edges, &basetypes.Edge{
 		From: testHandleParamID, To: testRunParamID,

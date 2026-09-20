@@ -3135,6 +3135,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Memory `ApplyEdgeMutation` now treats an explicit replacement as last-write-wins for provenance while preserving the union of `Vias`. This matches SQLite when multiple replacements converge on one logical edge and keeps ordinary `AddEdge` duplicate merging unchanged.
 - Taint traversal keeps raw `reads`/`writes` available to FlowData. FlowTaint admits them only when a non-empty memory location and callable owner are present, with non-empty field/container identity when those dimensions are declared; otherwise it emits `missing_memory_binding`.
 - Location equality, alias disambiguation, and callback/async joins remain capability gaps rather than being inferred from names or confidence.
+
+## 2026-09-20 1-based graph position and argument-index migration
+
+- Resolver parameter lookup now validates public parameter indexes and converts them to internal slice indexes only at the lookup boundary.
+- Query and projection DTOs preserve the public 1-based argument slot emitted by parser facts; return positions remain unchanged.
+- Existing generated CodeIndex databases are not migrated. The affected index must be rebuilt so old 0-based data cannot merge with new facts.
 ## 2026-09-19 Graph query provenance DTO
 
 - FlowQuery and QueryServ EdgeInfo carry `fact_origin` and `analysis_revision` so relation graph and WebUI consume the same overlay evidence as FlowTaint.

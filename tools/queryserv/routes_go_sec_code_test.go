@@ -140,8 +140,8 @@ func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []
 		}
 	}
 	edges := result.Paths[0].Edges
-	if len(edges) == 0 || edges[len(edges)-1].Kind != basetypes.EdgeArgOf || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 2 {
-		t.Fatalf("unsafe/dig final edge = %+v, want arg_of sink binding at slot 2", edges)
+	if len(edges) == 0 || edges[len(edges)-1].Kind != basetypes.EdgeArgOf || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 3 {
+		t.Fatalf("unsafe/dig final edge = %+v, want arg_of sink binding at slot 3", edges)
 	}
 }
 
@@ -165,7 +165,7 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
 		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowTaint,
 		SourceReturnIndexes: map[string][]int{sourceID: {0}},
-		TargetArgIndexes:    map[string][]int{sinkID: {2}},
+		TargetArgIndexes:    map[string][]int{sinkID: {3}},
 		MaxDepth:            8, Limit: 8, ScanBudget: 1000,
 	})
 	if err != nil {
@@ -178,8 +178,8 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 		t.Fatalf("GetQuery classification=%q, want verified", result.Paths[0].Classification)
 	}
 	edges := result.Paths[0].Edges
-	if len(edges) == 0 || edges[0].Kind != basetypes.EdgeReturnsTo || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 2 {
-		t.Fatalf("GetQuery path edges = %+v, want returns_to source and sink slot 2", edges)
+	if len(edges) == 0 || edges[0].Kind != basetypes.EdgeReturnsTo || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 3 {
+		t.Fatalf("GetQuery path edges = %+v, want returns_to source and sink slot 3", edges)
 	}
 	if edges[0].CallSiteID == "" || edges[0].OccurrenceID == "" {
 		t.Fatalf("GetQuery source binding lacks canonical occurrence identity: %+v", edges[0])

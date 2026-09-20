@@ -604,12 +604,12 @@ func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
 		{From: "request-api", To: "safe-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "safe.go", Line: 20, SourceCol: 8, Meta: map[string]any{basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 1}},
 		{From: "unsafe-value", To: "unsafe-handler", Kind: basetypes.EdgeMemberOf},
 		{From: "safe-value", To: "safe-handler", Kind: basetypes.EdgeMemberOf},
-		{From: "unsafe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "unsafe.go", Line: 30, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCalleeTarget: "shared-transform"}},
-		{From: "safe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "safe.go", Line: 40, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "unsafe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "unsafe.go", Line: 30, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCalleeTarget: "shared-transform"}},
+		{From: "safe-value", To: "shared-transform", Kind: basetypes.EdgeArgOf, SourceFile: "safe.go", Line: 40, SourceCol: 5, Meta: map[string]any{basetypes.MetaArgIndex: 2, basetypes.MetaCalleeTarget: "shared-transform"}},
 		{From: "shared-transform", To: "unsafe-result", Kind: basetypes.EdgeReturnsTo, SourceFile: "unsafe.go", Line: 30, SourceCol: 5, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "shared-transform"}},
 		{From: "shared-transform", To: "safe-result", Kind: basetypes.EdgeReturnsTo, SourceFile: "safe.go", Line: 40, SourceCol: 5, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCalleeTarget: "shared-transform"}},
-		{From: "unsafe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
-		{From: "safe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
+		{From: "unsafe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 3}},
+		{From: "safe-result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 3}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -617,7 +617,7 @@ func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
 	}
 	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
 		Starts: []string{"request-api"}, Targets: []string{"sink"},
-		Policy: Policy{Budget: Budget{MaxDepth: 5, MaxPaths: 4}, Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{"request-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {2}}},
+		Policy: Policy{Budget: Budget{MaxDepth: 5, MaxPaths: 4}, Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{"request-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {3}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -676,7 +676,7 @@ func TestTaintProfileBindsGenericStructuredSourceReturn(t *testing.T) {
 	}
 	for _, edge := range []*basetypes.Edge{
 		{From: "source-api", To: "source-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.py", Line: 4, SourceCol: 8, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
-		{From: "source-value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.py", Line: 5, SourceCol: 2, Meta: map[string]any{basetypes.MetaArgIndex: 1}},
+		{From: "source-value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.py", Line: 5, SourceCol: 2, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -684,7 +684,7 @@ func TestTaintProfileBindsGenericStructuredSourceReturn(t *testing.T) {
 	}
 	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
 		Starts: []string{"source-api"}, Targets: []string{"sink"},
-		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {1}}},
+		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source-api": {0}}, TargetArgIndexes: map[string][]int{"sink": {2}}},
 	})
 	if err != nil || len(result.Paths) != 1 || len(result.Gaps) != 0 {
 		t.Fatalf("generic structured source result=%+v error=%v", result, err)
@@ -710,9 +710,9 @@ func TestTaintProfileReportsRelevantCallSiteConflict(t *testing.T) {
 	}
 	for _, edge := range []*basetypes.Edge{
 		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, SourceCol: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
-		{From: "value", To: "shared", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "call-a", basetypes.MetaArgIndex: 0}},
+		{From: "value", To: "shared", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "call-a", basetypes.MetaArgIndex: 1}},
 		{From: "shared", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallSiteID: "call-b", basetypes.MetaReturnPosition: 0}},
-		{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "sink-call", basetypes.MetaArgIndex: 0}},
+		{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "sink-call", basetypes.MetaArgIndex: 1}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -729,11 +729,11 @@ func TestTaintProfileReportsRelevantCallSiteConflict(t *testing.T) {
 
 func TestTaintCallFrameRejectsOccurrenceAndCalleeMismatch(t *testing.T) {
 	argument := &basetypes.Edge{From: "value", To: "callee", Kind: basetypes.EdgeArgOf, Meta: map[string]any{
-		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaArgIndex: 2, basetypes.MetaCallerCallable: "caller",
+		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaArgIndex: 3, basetypes.MetaCallerCallable: "caller",
 	}}
 	fact := basetypes.DataflowFactFromEdge(argument)
 	frame, ok := callFrameFromEdge("caller", argument, fact, Policy{SourceReturnIndexes: map[string][]int{"callee": {0}}})
-	if !ok || frame.Caller != "caller" || frame.Callee != "callee" || !frame.HasArgumentSlot || frame.ArgumentSlot != 2 {
+	if !ok || frame.Caller != "caller" || frame.Callee != "callee" || !frame.HasArgumentSlot || frame.ArgumentSlot != 3 {
 		t.Fatalf("call frame = %+v, ok=%t", frame, ok)
 	}
 	wrongOccurrence := &basetypes.Edge{From: "callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
@@ -774,7 +774,7 @@ func TestTaintStateIdentityKeepsRecursiveFramesDistinct(t *testing.T) {
 func TestTaintAsyncAndCallbackTransitionsBecomeGaps(t *testing.T) {
 	state := pathState{source: taintSourceBinding{ID: "bound", CarrierID: "value"}}
 	async := &basetypes.Edge{From: "value", To: "worker", Kind: basetypes.EdgeArgOf, Meta: map[string]any{
-		basetypes.MetaMode: basetypes.MetaModeGoroutine, basetypes.MetaCallSiteID: "async-call", basetypes.MetaArgIndex: 0,
+		basetypes.MetaMode: basetypes.MetaModeGoroutine, basetypes.MetaCallSiteID: "async-call", basetypes.MetaArgIndex: 1,
 	}}
 	filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{async}, Policy{Profile: basetypes.FlowTaint})
 	if len(filtered) != 0 || !containsString(gaps, gapAsyncContextUnsupported) {
@@ -870,7 +870,7 @@ func TestTaintProfileReportsSourceAndSinkSlotConflicts(t *testing.T) {
 	}
 	for _, edge := range []*basetypes.Edge{
 		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 1}},
-		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 0}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 1}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -903,13 +903,13 @@ func TestTaintReverseUsesForwardBindingSemantics(t *testing.T) {
 	}
 	for _, edge := range []*basetypes.Edge{
 		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
-		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 2}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 3}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
 		}
 	}
-	policy := Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {2}}}
+	policy := Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {3}}}
 	engine := mustEngine(t, graph)
 	forward, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"source"}, Targets: []string{"sink"}, Policy: policy})
 	if err != nil {
@@ -937,7 +937,7 @@ func TestTaintProfileReportsScopeConflict(t *testing.T) {
 	for _, edge := range []*basetypes.Edge{
 		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
 		{From: "value", To: "foreign", Kind: basetypes.EdgeValueFlow},
-		{From: "foreign", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 0}},
+		{From: "foreign", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 1}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)

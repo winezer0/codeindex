@@ -73,7 +73,7 @@ func TestGraphQueryForwardsEndpointSlotBindings(t *testing.T) {
 	result, err := svc.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{
 		QueryType: "find_taint_paths", Symbol: "input", Target: "cmd", Depth: 8,
 		SourceReturnIndexes: map[string][]int{testHandleParamID: {0}},
-		TargetArgIndexes:    map[string][]int{testRunParamID: {2}},
+		TargetArgIndexes:    map[string][]int{testRunParamID: {3}},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -228,17 +228,18 @@ func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, owner
 	return "", nil
 }
 func paramNameAtPosition(owner *basetypes.Node, pos int) string {
-	if owner == nil || owner.Meta == nil || pos < 0 {
+	if owner == nil || owner.Meta == nil || !basetypes.IsKnownParameterIndex(pos) {
 		return ""
 	}
+	index := basetypes.ZeroBasedParameterIndexFromParameterIndex(pos)
 	switch params := owner.Meta[basetypes.MetaParams].(type) {
 	case []string:
-		if pos < len(params) {
-			return params[pos]
+		if index < len(params) {
+			return params[index]
 		}
 	case []any:
-		if pos < len(params) {
-			name, _ := params[pos].(string)
+		if index < len(params) {
+			name, _ := params[index].(string)
 			return name
 		}
 	}

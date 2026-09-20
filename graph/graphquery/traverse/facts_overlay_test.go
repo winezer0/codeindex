@@ -79,8 +79,8 @@ func TestGraphViewFactsOverlaySeparatesCallSiteBindings(t *testing.T) {
 		}
 	}
 	facts := EnrichedFactSet{Edges: []*basetypes.Edge{
-		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-1", basetypes.MetaArgIndex: 0}},
-		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-2", basetypes.MetaArgIndex: 1}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-1", basetypes.MetaArgIndex: 1}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-2", basetypes.MetaArgIndex: 2}},
 	}}
 	view, err := NewGraphViewWithFacts(base, facts)
 	if err != nil {
@@ -103,7 +103,7 @@ func TestGraphViewFactsOverlayBaseWinsAgainstEnrichedBinding(t *testing.T) {
 	if err := base.AddEdgeContext(ctx, &basetypes.Edge{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4}); err != nil {
 		t.Fatal(err)
 	}
-	view, err := NewGraphViewWithFacts(base, EnrichedFactSet{Edges: []*basetypes.Edge{{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-1", basetypes.MetaArgIndex: 0}}}})
+	view, err := NewGraphViewWithFacts(base, EnrichedFactSet{Edges: []*basetypes.Edge{{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallSiteID: "call-1", basetypes.MetaArgIndex: 1}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
