@@ -141,7 +141,7 @@ func pathHasBoundSource(req toolscontract.FlowPathRequest, path graphquery.Path)
 	source := path.Nodes[0]
 	allowed, constrained := req.SourceReturnIndexes[source]
 	if !constrained || len(allowed) == 0 {
-		return routePathHasRequestSource(source, path)
+		return routePathHasRequestSource(source, path) || callablePathHasRequestSource(source, path)
 	}
 	for _, edge := range path.Edges {
 		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.From != source {
@@ -149,6 +149,19 @@ func pathHasBoundSource(req toolscontract.FlowPathRequest, path graphquery.Path)
 		}
 		fact := basetypes.DataflowFactFromEdge(edge)
 		if fact.HasReturnIndex && containsIndex(allowed, fact.ReturnIndex) && dataflowEdgeHasCallSite(fact) {
+			return true
+		}
+	}
+	return false
+}
+
+func callablePathHasRequestSource(callableID string, path graphquery.Path) bool {
+	for _, edge := range path.Edges {
+		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo {
+			continue
+		}
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if fact.CallerCallable == callableID && requestBindingCategory(fact.SemanticCategory) && fact.HasReturnIndex && dataflowEdgeHasCallSite(fact) {
 			return true
 		}
 	}

@@ -73,7 +73,7 @@ func TestClassifyRouteSourceWithRequestBinding(t *testing.T) {
 	}
 }
 
-func TestClassifyRequestBindingWithoutRouteRemainsCandidate(t *testing.T) {
+func TestClassifyCallableSourceWithOwnedRequestBindingIsVerified(t *testing.T) {
 	path := graphquery.Path{Nodes: []string{"handler", "request-api", "host", "sink"}, Edges: []*basetypes.Edge{
 		{From: "request-api", To: "host", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
 			basetypes.MetaSemanticCategory: "query_get", basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: "get-query",
@@ -81,7 +81,7 @@ func TestClassifyRequestBindingWithoutRouteRemainsCandidate(t *testing.T) {
 		{From: "host", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallSiteID: "exec-command"}},
 	}}
 	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, TargetArgIndexes: map[string][]int{"sink": {3}}}
-	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathCandidate {
-		t.Fatalf("unbound route path classification=%q", got)
+	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathVerified {
+		t.Fatalf("callable-owned request path classification=%q", got)
 	}
 }

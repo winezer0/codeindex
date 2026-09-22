@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/winezer0/codeindex/textsearch"
+	"github.com/winezer0/codeindex/pkg/textsearch"
 )
 
 var skippedDirectories = []string{".git", "node_modules", "vendor", ".codegraph"}

@@ -137,14 +137,31 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 			source = binding
 		}
 		fact := basetypes.DataflowFactFromEdge(edge)
-		switch edge.Kind {
-		case basetypes.EdgeCalls, basetypes.EdgeArgOf:
-			if frame, ok := callFrameFromEdge(state.node, edge, fact, policy); ok {
-				callFrames = append(callFrames, frame)
+		if reverse {
+			switch edge.Kind {
+			case basetypes.EdgeReturnsTo:
+				if frame, ok := reverseCallFrameFromReturn(edge, fact); ok {
+					callFrames = append(callFrames, frame)
+				}
+			case basetypes.EdgeArgOf:
+				if len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesArgument(edge, fact) {
+					callFrames = callFrames[:len(callFrames)-1]
+				}
+			case basetypes.EdgeCalls:
+				if source.valid() && len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesCallContext(edge, fact) {
+					callFrames = callFrames[:len(callFrames)-1]
+				}
 			}
-		case basetypes.EdgeReturnsTo:
-			if len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesReturn(edge, fact) {
-				callFrames = callFrames[:len(callFrames)-1]
+		} else {
+			switch edge.Kind {
+			case basetypes.EdgeCalls, basetypes.EdgeArgOf:
+				if frame, ok := callFrameFromEdge(state.node, edge, fact, policy); ok {
+					callFrames = append(callFrames, frame)
+				}
+			case basetypes.EdgeReturnsTo:
+				if len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesReturn(edge, fact) {
+					callFrames = callFrames[:len(callFrames)-1]
+				}
 			}
 		}
 		identity := taintStateIdentity(next, callFrames, framework)

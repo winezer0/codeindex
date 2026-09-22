@@ -16,7 +16,7 @@ func filterOptions(policy Policy) FilterOptions {
 
 // filterTaintBindingEdges prevents a shared callable from returning through a
 // different invocation. Ownership and node reachability are not value proof.
-func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, []string) {
+func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) ([]*basetypes.Edge, []string) {
 	if len(edges) == 0 {
 		return edges, nil
 	}
@@ -24,6 +24,34 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, policy Po
 	bindingGaps := make(map[string]struct{})
 	for _, edge := range edges {
 		fact := basetypes.DataflowFactFromEdge(edge)
+		if reverse {
+			if edge == nil {
+				continue
+			}
+			if state.source.valid() {
+				if len(state.callFrames) > 0 {
+					if !state.callFrames[len(state.callFrames)-1].matchesCallContext(edge, fact) {
+						continue
+					}
+				} else if edge.Kind != basetypes.EdgeRouteToHandler || !validTaintRouteBinding(edge) || edge.To != state.node {
+					continue
+				}
+				filtered = append(filtered, edge)
+				continue
+			}
+			if state.depth == 0 && !targetArgumentEdgeMatches(edge, state.root, policy.TargetArgIndexes) {
+				bindingGaps[gapSlotConflict] = struct{}{}
+				continue
+			}
+			if len(state.callFrames) > 0 {
+				if edge.Kind != basetypes.EdgeArgOf || !state.callFrames[len(state.callFrames)-1].matchesArgument(edge, fact) {
+					bindingGaps[gapCallSiteConflict] = struct{}{}
+					continue
+				}
+			}
+			filtered = append(filtered, edge)
+			continue
+		}
 		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
 			if gap := memoryBindingGap(edge); gap != "" {
 				bindingGaps[gap] = struct{}{}

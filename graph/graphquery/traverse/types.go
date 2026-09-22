@@ -70,6 +70,46 @@ func (frame taintCallFrame) matchesReturn(edge *basetypes.Edge, fact basetypes.D
 	return false
 }
 
+// matchesArgument verifies the argument edge that entered a callable in a
+// reverse traversal after the corresponding return edge was observed.
+func (frame taintCallFrame) matchesArgument(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || edge.To != frame.Callee {
+		return false
+	}
+	if frame.HasCaller && fact.CallerCallable != frame.Caller {
+		return false
+	}
+	if frame.OccurrenceID != "" || fact.OccurrenceID != "" {
+		return frame.OccurrenceID != "" && frame.OccurrenceID == fact.OccurrenceID
+	}
+	return true
+}
+
+func (frame taintCallFrame) matchesCallContext(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.From != frame.Caller || edge.To != frame.Callee {
+		return false
+	}
+	callSite := dataflowCallSite(fact)
+	if callSite != "" && frame.CallSiteID != "" && callSite != frame.CallSiteID {
+		return false
+	}
+	if fact.OccurrenceID != "" && frame.OccurrenceID != "" && fact.OccurrenceID != frame.OccurrenceID {
+		return false
+	}
+	return true
+}
+
+func reverseCallFrameFromReturn(edge *basetypes.Edge, fact basetypes.DataflowFact) (taintCallFrame, bool) {
+	callSite := dataflowCallSite(fact)
+	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || callSite == "" {
+		return taintCallFrame{}, false
+	}
+	return taintCallFrame{
+		Caller: fact.CallerCallable, HasCaller: fact.CallerCallable != "", Callee: edge.From,
+		CallSiteID: callSite, OccurrenceID: fact.OccurrenceID,
+	}, true
+}
+
 func (binding taintSourceBinding) valid() bool {
 	return binding.ID != "" && binding.CarrierID != ""
 }
@@ -155,6 +195,26 @@ func targetArgIndexMatches(path Path, target string, constraints map[string][]in
 		return false
 	}
 	fact := basetypes.DataflowFactFromEdge(last)
+	if !fact.HasArgIndex {
+		return false
+	}
+	for _, index := range allowed {
+		if fact.ArgIndex == index {
+			return true
+		}
+	}
+	return false
+}
+
+func targetArgumentEdgeMatches(edge *basetypes.Edge, target string, constraints map[string][]int) bool {
+	allowed, constrained := constraints[target]
+	if !constrained || len(allowed) == 0 {
+		return true
+	}
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edge.To != target {
+		return false
+	}
+	fact := basetypes.DataflowFactFromEdge(edge)
 	if !fact.HasArgIndex {
 		return false
 	}

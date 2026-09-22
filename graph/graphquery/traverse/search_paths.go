@@ -39,9 +39,10 @@ func (e *Engine) enumerateForward(ctx context.Context, starts, targets []string,
 	return e.enumerateRoots(ctx, starts, stringSet(targets), false, policy)
 }
 
-// enumerateReverse returns multiple source-to-sink paths while starting from sinks.
+// enumerateReverse keeps bounded pair verification forward, while one-sided
+// taint exploration starts at the selected sinks and follows incoming edges.
 func (e *Engine) enumerateReverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
-	if policy.Profile == basetypes.FlowTaint {
+	if policy.Profile == basetypes.FlowTaint && len(sources) > 0 {
 		return e.enumerateRoots(ctx, sources, stringSet(sinks), false, policy)
 	}
 	return e.enumerateRoots(ctx, sinks, stringSet(sources), true, policy)
@@ -105,7 +106,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			edges := edgesByNode[state.node]
 			if policy.Profile == basetypes.FlowTaint {
 				var bindingGaps []string
-				edges, bindingGaps = filterTaintBindingEdges(state, edges, policy)
+				edges, bindingGaps = filterTaintBindingEdges(state, edges, reverse, policy)
 				for _, code := range bindingGaps {
 					recordRootGap(bindingGapRoots, state.root, code)
 				}
