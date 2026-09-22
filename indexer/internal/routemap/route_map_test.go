@@ -43,10 +43,22 @@ func TestRouteMapFactBuildsScopedRouteAndContract(t *testing.T) {
 	if route.ScopeID == "" || route.ProjectID != "." {
 		t.Fatalf("route scope = %q/%q", route.ScopeID, route.ProjectID)
 	}
+	var routeBindings int
 	for _, edge := range edges {
-		if edge.From == handler.ID && edge.Kind == basetypes.EdgeProvides && edge.Origin != basetypes.OriginASTInferred {
+		if edge.From != handler.ID || edge.Kind != basetypes.EdgeProvides {
+			continue
+		}
+		if edge.Origin != basetypes.OriginASTInferred {
 			t.Fatalf("handler edge origin = %q", edge.Origin)
 		}
+		binding, exists := basetypes.FrameworkBindingFromMeta(edge.Meta)
+		if !exists || !binding.Valid() || binding.RegistrationID == "" || binding.DispatchID == "" {
+			t.Fatalf("route binding = %+v", binding)
+		}
+		routeBindings++
+	}
+	if routeBindings != 2 {
+		t.Fatalf("route bindings = %d, want event and contract bindings", routeBindings)
 	}
 }
 

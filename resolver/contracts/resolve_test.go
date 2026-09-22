@@ -248,6 +248,11 @@ func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *tes
 	var provides int
 	for _, edge := range graph_testutil.AllEdges(t, ctx, store) {
 		if edge != nil && edge.From == handler.ID && edge.To == route.ID && edge.Kind == basetypes.EdgeProvides {
+			binding, exists := basetypes.FrameworkBindingFromMeta(edge.Meta)
+			require.True(t, exists)
+			require.True(t, binding.Valid())
+			require.NotEmpty(t, binding.RegistrationID)
+			require.NotEmpty(t, binding.DispatchID)
 			provides++
 		}
 	}

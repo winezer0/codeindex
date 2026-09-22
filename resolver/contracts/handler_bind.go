@@ -2,7 +2,6 @@ package contracts
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -128,11 +127,8 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 		},
 	}
 	contractID, _ := contractNode.Meta[basetypes.MetaContractID].(string)
-	edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta, basetypes.FrameworkBinding{
-		Kind: basetypes.FrameworkBindingRoute, RegistrationID: strings.Join([]string{contractNode.FilePath, strconv.Itoa(contractNode.StartLine), contractID}, ":"),
-		RuntimeEntryID: actionNode.ID, SourceContractID: contractNode.ID, TargetCallableID: actionNode.ID,
-		DispatchID: contractID, Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
-	})
+	edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta,
+		basetypes.NewAuthoritativeRouteBinding(contractNode.FilePath, contractNode.StartLine, contractID, contractNode.ID, actionNode.ID))
 	edge.NormalizeEdge()
 	return g.AddEdgeContext(ctx, edge)
 }

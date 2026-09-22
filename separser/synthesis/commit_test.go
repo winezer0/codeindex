@@ -31,6 +31,8 @@ func TestAppend_WritesContractNodeAndRouteToHandlerEdge(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, binding.Valid())
 	require.Equal(t, basetypes.FrameworkBindingRoute, binding.Kind)
+	require.NotEmpty(t, binding.RegistrationID)
+	require.NotEmpty(t, binding.DispatchID)
 	require.Equal(t, contract.ID, binding.SourceContractID)
 	require.Equal(t, "handler", binding.TargetCallableID)
 }

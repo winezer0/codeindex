@@ -73,6 +73,20 @@ func TestClassifyRouteSourceWithRequestBinding(t *testing.T) {
 	}
 }
 
+func TestEdgeInfoPreservesCompleteFrameworkBinding(t *testing.T) {
+	want := basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingRoute, RegistrationID: "routes.go:8:http::GET::/users",
+		RuntimeEntryID: "handler", SourceContractID: "route", TargetCallableID: "handler",
+		TargetValueID: "request", TargetSlot: 1, HasTargetSlot: true, DispatchID: "http::GET::/users",
+		Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
+	}
+	edge := &basetypes.Edge{From: "route", To: "handler", Kind: basetypes.EdgeRouteToHandler, Meta: basetypes.ApplyFrameworkBinding(nil, want)}
+	got := edgeInfo(edge)
+	if got.FrameworkBinding() != want {
+		t.Fatalf("edge info binding = %+v", got)
+	}
+}
+
 func TestClassifyCallableSourceWithOwnedRequestBindingIsVerified(t *testing.T) {
 	path := graphquery.Path{Nodes: []string{"handler", "request-api", "host", "sink"}, Edges: []*basetypes.Edge{
 		{From: "request-api", To: "host", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{

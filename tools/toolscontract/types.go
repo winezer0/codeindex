@@ -63,12 +63,16 @@ type EdgeInfo struct {
 	OccurrenceID              string             `json:"occurrence_id,omitempty"`
 	CallerCallable            string             `json:"caller_callable,omitempty"`
 	FrameworkBindingKind      string             `json:"framework_binding_kind,omitempty"`
+	FrameworkRegistrationID   string             `json:"framework_registration_id,omitempty"`
 	FrameworkRuntimeEntryID   string             `json:"framework_runtime_entry_id,omitempty"`
+	FrameworkSourceContractID string             `json:"framework_source_contract_id,omitempty"`
 	FrameworkTargetCallableID string             `json:"framework_target_callable_id,omitempty"`
 	FrameworkTargetValueID    string             `json:"framework_target_value_id,omitempty"`
 	FrameworkTargetSlot       int                `json:"framework_target_slot,omitempty"`
 	HasFrameworkTargetSlot    bool               `json:"has_framework_target_slot,omitempty"`
+	FrameworkDispatchID       string             `json:"framework_dispatch_id,omitempty"`
 	FrameworkBindingStatus    string             `json:"framework_binding_status,omitempty"`
+	FrameworkBindingEvidence  string             `json:"framework_binding_evidence,omitempty"`
 	Origin                    string             `json:"origin,omitempty"`
 	Vias                      []string           `json:"vias,omitempty"`
 	Confidence                float64            `json:"confidence,omitempty"`
@@ -91,4 +95,34 @@ type EdgeInfo struct {
 	DynamicKey        string                        `json:"dynamic_key,omitempty"`
 	DynamicKeyKind    string                        `json:"dynamic_key_kind,omitempty"`
 	DynamicReceiver   string                        `json:"dynamic_receiver,omitempty"`
+}
+
+// SetFrameworkBinding projects one framework binding onto the query DTO.
+func (e *EdgeInfo) SetFrameworkBinding(binding basetypes.FrameworkBinding) {
+	if e == nil {
+		return
+	}
+	e.FrameworkBindingKind = string(binding.Kind)
+	e.FrameworkRegistrationID = binding.RegistrationID
+	e.FrameworkRuntimeEntryID = binding.RuntimeEntryID
+	e.FrameworkSourceContractID = binding.SourceContractID
+	e.FrameworkTargetCallableID = binding.TargetCallableID
+	e.FrameworkTargetValueID = binding.TargetValueID
+	e.FrameworkTargetSlot = binding.TargetSlot
+	e.HasFrameworkTargetSlot = binding.HasTargetSlot
+	e.FrameworkDispatchID = binding.DispatchID
+	e.FrameworkBindingStatus = string(binding.Status)
+	e.FrameworkBindingEvidence = binding.Evidence
+}
+
+// FrameworkBinding returns the framework binding projected onto the query DTO.
+func (e EdgeInfo) FrameworkBinding() basetypes.FrameworkBinding {
+	return basetypes.FrameworkBinding{
+		Kind: basetypes.FrameworkBindingKind(e.FrameworkBindingKind), RegistrationID: e.FrameworkRegistrationID,
+		RuntimeEntryID: e.FrameworkRuntimeEntryID, SourceContractID: e.FrameworkSourceContractID,
+		TargetCallableID: e.FrameworkTargetCallableID, TargetValueID: e.FrameworkTargetValueID,
+		TargetSlot: e.FrameworkTargetSlot, HasTargetSlot: e.HasFrameworkTargetSlot,
+		DispatchID: e.FrameworkDispatchID, Status: basetypes.FrameworkBindingStatus(e.FrameworkBindingStatus),
+		Evidence: e.FrameworkBindingEvidence,
+	}
 }

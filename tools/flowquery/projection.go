@@ -360,15 +360,11 @@ func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
 	fact := basetypes.DataflowFactFromEdge(edge)
 	framework, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
 	candidate, candidateStatus := edgeCandidateMetadata(edge)
-	return toolscontract.EdgeInfo{
+	result := toolscontract.EdgeInfo{
 		From: edge.From, To: edge.To, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol,
 		ArgIndex: fact.ArgIndex, HasArgIndex: fact.HasArgIndex, ReturnPosition: fact.ReturnIndex, HasReturnPosition: fact.HasReturnIndex,
 		CallSiteID: fact.CallSiteID, OccurrenceID: fact.OccurrenceID, CallerCallable: fact.CallerCallable,
-		FrameworkBindingKind: string(framework.Kind), FrameworkRuntimeEntryID: framework.RuntimeEntryID,
-		FrameworkTargetCallableID: framework.TargetCallableID, FrameworkTargetValueID: framework.TargetValueID,
-		FrameworkTargetSlot: framework.TargetSlot, HasFrameworkTargetSlot: framework.HasTargetSlot,
-		FrameworkBindingStatus: string(framework.Status),
-		Origin:                 edge.Origin, Vias: append([]string(nil), edge.Vias...),
+		Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...),
 		Confidence: flowresult.EffectiveEdgeConfidence(edge), ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
 		SemanticSource: metaString(edge, basetypes.MetaSemanticSource), ResolverReason: metaString(edge, basetypes.MetaResolverReason),
 		Speculative: edge.Origin == basetypes.OriginSpeculative, ResolutionState: string(traverse.ResolutionStateOf(edge)),
@@ -378,6 +374,8 @@ func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
 		DynamicKeyKind: metaString(edge, basetypes.MetaDynamicKeyKind), DynamicReceiver: metaString(edge, basetypes.MetaDynReceiver),
 		FactOrigin: metaString(edge, basetypes.MetaFactOrigin), AnalysisRevision: metaString(edge, basetypes.MetaAnalysisRevision),
 	}
+	result.SetFrameworkBinding(framework)
+	return result
 }
 
 func edgeCandidateMetadata(edge *basetypes.Edge) (bool, string) {

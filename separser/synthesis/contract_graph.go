@@ -1,9 +1,6 @@
 package synthesis
 
 import (
-	"strconv"
-	"strings"
-
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -109,19 +106,13 @@ func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.E
 		},
 	}
 	if kind == basetypes.EdgeProvides && isDispatchableRouteType(c.Type) {
-		edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta, basetypes.FrameworkBinding{
-			Kind: basetypes.FrameworkBindingRoute, RegistrationID: frameworkRegistrationID(c), RuntimeEntryID: from,
-			SourceContractID: contractmodel.ContractNodeID(c), TargetCallableID: from,
-			DispatchID: c.ID, Status: basetypes.FrameworkBindingAuthoritative, Evidence: string(basetypes.EdgeProvides),
-		})
+		edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta,
+			basetypes.NewAuthoritativeRouteBinding(c.FilePath, c.Line, c.ID, contractmodel.ContractNodeID(c), from))
 	}
 	edge.NormalizeEdge()
 	return edge
 }
 
-func frameworkRegistrationID(c contractmodel.Contract) string {
-	return strings.Join([]string{c.FilePath, strconv.Itoa(c.Line), c.ID}, ":")
-}
 func contractOrigin(c contractmodel.Contract) string {
 	if c.Origin != "" {
 		return c.Origin
