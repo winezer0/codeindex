@@ -71,11 +71,17 @@ func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	if len(query.Packages) > 0 {
 		packageParts := make([]string, 0, len(query.Packages))
 		for _, pkg := range query.Packages {
-			packageParts = append(packageParts, `(LOWER(pkg_name) LIKE ? ESCAPE '\' OR LOWER(qual_name) LIKE ? ESCAPE '\')`)
+			pkg = strings.TrimSpace(pkg)
+			if pkg == "" {
+				continue
+			}
+			packageParts = append(packageParts, `(LOWER(pkg_name) LIKE ? ESCAPE '\')`)
 			pattern := "%" + escapeLikePattern(pkg) + "%"
-			args = append(args, strings.ToLower(pattern), strings.ToLower(pattern))
+			args = append(args, strings.ToLower(pattern))
 		}
-		parts = append(parts, "("+strings.Join(packageParts, " OR ")+")")
+		if len(packageParts) > 0 {
+			parts = append(parts, "("+strings.Join(packageParts, " OR ")+")")
+		}
 	}
 	return strings.Join(parts, " AND "), args
 }
@@ -172,11 +178,17 @@ func appendEndpointFilters(parts *[]string, args *[]any, alias string, query gra
 	}
 	packageParts := make([]string, 0, len(query.Packages))
 	for _, pkg := range query.Packages {
-		packageParts = append(packageParts, `(LOWER(`+alias+`.pkg_name) LIKE ? ESCAPE '\' OR LOWER(`+alias+`.qual_name) LIKE ? ESCAPE '\')`)
+		pkg = strings.TrimSpace(pkg)
+		if pkg == "" {
+			continue
+		}
+		packageParts = append(packageParts, `(LOWER(`+alias+`.pkg_name) LIKE ? ESCAPE '\')`)
 		pattern := "%" + escapeLikePattern(pkg) + "%"
-		*args = append(*args, strings.ToLower(pattern), strings.ToLower(pattern))
+		*args = append(*args, strings.ToLower(pattern))
 	}
-	*parts = append(*parts, "("+strings.Join(packageParts, " OR ")+")")
+	if len(packageParts) > 0 {
+		*parts = append(*parts, "("+strings.Join(packageParts, " OR ")+")")
+	}
 }
 
 // qualifiedEdgeColumns qualifies lookup columns for joined queries.

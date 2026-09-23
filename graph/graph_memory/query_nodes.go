@@ -61,11 +61,10 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 	if !matchesString(string(node.Kind), query.Kinds) || !matchesString(node.Language, query.Languages) {
 		return false
 	}
-	if len(query.Packages) > 0 {
+	if packages := normalizedPackages(query.Packages); len(packages) > 0 {
 		matched := false
-		for _, pkg := range query.Packages {
-			needle := strings.ToLower(pkg)
-			if strings.Contains(strings.ToLower(node.PkgName), needle) || strings.Contains(strings.ToLower(node.QualName), needle) {
+		for _, pkg := range packages {
+			if strings.Contains(strings.ToLower(node.PkgName), pkg) {
 				matched = true
 				break
 			}
@@ -191,16 +190,27 @@ func nodeMatchesEdgeQuery(node *basetypes.Node, query graph_store.EdgeQuery) boo
 	if !matchesString(node.WorkspaceID, query.WorkspaceIDs) || !matchesString(node.RepoPrefix, query.RepoPrefixes) || !matchesString(node.ProjectID, query.ProjectIDs) || !matchesString(node.ScopeID, query.ScopeIDs) {
 		return false
 	}
-	if len(query.Packages) == 0 {
+	packages := normalizedPackages(query.Packages)
+	if len(packages) == 0 {
 		return true
 	}
-	haystack := strings.ToLower(node.PkgName + " " + node.QualName)
-	for _, pkg := range query.Packages {
-		if strings.Contains(haystack, strings.ToLower(strings.TrimSpace(pkg))) {
+	haystack := strings.ToLower(node.PkgName)
+	for _, pkg := range packages {
+		if strings.Contains(haystack, pkg) {
 			return true
 		}
 	}
 	return false
+}
+
+func normalizedPackages(packages []string) []string {
+	result := make([]string, 0, len(packages))
+	for _, pkg := range packages {
+		if value := strings.ToLower(strings.TrimSpace(pkg)); value != "" {
+			result = append(result, value)
+		}
+	}
+	return result
 }
 
 // matchesEdgeKind reports whether kind belongs to an optional filter.

@@ -33,6 +33,48 @@ func TestNodeTextSearchRanksExactNameBeforePathMatch(t *testing.T) {
 	require.Equal(t, []string{"name", "qualified", "path"}, []string{nodes[0].ID, nodes[1].ID, nodes[2].ID})
 }
 
+func TestNodePackageFilterUsesPkgNameOnly(t *testing.T) {
+	store, err := Open(t.TempDir() + "/package-query.sqlite")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{
+		{ID: "package", Kind: basetypes.KindFunction, PkgName: "App/Network", QualName: "unrelated.Run"},
+		{ID: "qual-name", Kind: basetypes.KindFunction, PkgName: "vendor/other", QualName: "app/http.Run"},
+	}, nil))
+
+	nodes, err := store.QueryNodesContext(t.Context(), graph_store.NodeQuery{Packages: []string{"  app/  "}})
+	require.NoError(t, err)
+	require.Len(t, nodes, 1)
+	require.Equal(t, []string{"package"}, []string{nodes[0].ID})
+	nodes, err = store.QueryNodesContext(t.Context(), graph_store.NodeQuery{Packages: []string{"app/http"}})
+	require.NoError(t, err)
+	require.Empty(t, nodes)
+
+	nodes, err = store.QueryNodesContext(t.Context(), graph_store.NodeQuery{Packages: []string{"  "}})
+	require.NoError(t, err)
+	require.Len(t, nodes, 2)
+}
+
+func TestEdgePackageFilterUsesPkgNameAndAllowsMissingTarget(t *testing.T) {
+	store, err := Open(t.TempDir() + "/package-edge-query.sqlite")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{
+		{ID: "from", Kind: basetypes.KindFunction, PkgName: "APP/http", QualName: "unrelated.Source"},
+		{ID: "matching-to", Kind: basetypes.KindFunction, PkgName: "app/exec"},
+		{ID: "qual-to", Kind: basetypes.KindFunction, PkgName: "vendor/other", QualName: "app/exec.Sink"},
+	}, []*basetypes.Edge{
+		{From: "from", To: "matching-to", Kind: basetypes.EdgeValueFlow},
+		{From: "from", To: "qual-to", Kind: basetypes.EdgeValueFlow},
+		{From: "from", To: "missing-target", Kind: basetypes.EdgeValueFlow},
+	}))
+
+	edges, err := store.QueryEdgesContext(t.Context(), graph_store.EdgeQuery{Packages: []string{" app/ "}})
+	require.NoError(t, err)
+	require.Len(t, edges, 2)
+	require.Equal(t, []string{"matching-to", "missing-target"}, []string{edges[0].To, edges[1].To})
+}
+
 // TestFilePathQueryUsesIndex verifies structured file filtering remains indexable.
 func TestFilePathQueryUsesIndex(t *testing.T) {
 	store, err := Open(t.TempDir() + "/query-plan.sqlite")
