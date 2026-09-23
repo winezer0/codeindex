@@ -8,6 +8,18 @@ func TestPathIDIgnoresAdjacentDuplicateNodes(t *testing.T) {
 	}
 }
 
+func TestCandidateBudget(t *testing.T) {
+	if got := CandidateBudget(20, 4, 500); got != 80 {
+		t.Fatalf("CandidateBudget() = %d, want 80", got)
+	}
+	if got := CandidateBudget(200, 4, 500); got != 500 {
+		t.Fatalf("bounded CandidateBudget() = %d, want 500", got)
+	}
+	if got := CandidateBudget(0, 4, 500); got != 0 {
+		t.Fatalf("invalid CandidateBudget() = %d, want 0", got)
+	}
+}
+
 func TestRetainAllUsesGroupAndPathIdentity(t *testing.T) {
 	indexes, err := Retain([]Candidate{
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-a", Confidence: 0.8, StableKey: "z"},

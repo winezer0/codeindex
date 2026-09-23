@@ -46,6 +46,17 @@ func (p RetentionPolicy) Valid() bool {
 	return p == RetentionAll || p == RetentionBest || p == RetentionConservative || p == RetentionStrict
 }
 
+// CandidateBudget expands a display limit for retention while respecting a hard maximum.
+func CandidateBudget(displayLimit, multiplier, maximum int) int {
+	if displayLimit <= 0 || multiplier <= 0 || maximum <= 0 {
+		return 0
+	}
+	if displayLimit > maximum/multiplier {
+		return maximum
+	}
+	return displayLimit * multiplier
+}
+
 // PathID returns a collision-resistant ID for an ordered semantic node path.
 func PathID(nodes []string) string {
 	normalized := NormalizeNodes(nodes)
