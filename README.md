@@ -19,7 +19,7 @@
 ### 核心能力
 
 - **多语言解析**：当前验证支持
-  C、C++、C#、Go、Java、JavaScript、Kotlin、PHP、Python、Rust、TypeScript；完整边界见 [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md)
+  C、C++、C#、Go、Java、JavaScript、Kotlin、PHP、Python、Rust、TypeScript；完整边界见 [LANGUAGE_SUPPORT.md](docs/LANGUAGE_SUPPORT.md)
 - **语义图构建**：将代码结构（函数、类、接口、调用关系）持久化为知识图谱
 - **API 契约检测**：自动识别 HTTP/gRPC/GraphQL/WebSocket 等通信端点
 - **跨文件/跨仓库解析**：跨文件引用解析、多仓库符号匹配
