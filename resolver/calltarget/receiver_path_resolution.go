@@ -3,6 +3,7 @@ package calltarget
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -219,4 +220,178 @@ func qualifiedReceiverFieldType(raw, ownerPackage string) string {
 		return raw
 	}
 	return ownerPackage + "." + raw
+}
+
+// javaInheritedFieldEdge identifies an access whose superclass needs graph resolution.
+func javaInheritedFieldEdge(edge *basetypes.Edge) bool {
+	if edge == nil || (edge.Kind != basetypes.EdgeReads && edge.Kind != basetypes.EdgeWrites) || edgeLanguage(edge) != basetypes.LanguageJava {
+		return false
+	}
+	parent, _ := edge.Meta[basetypes.MetaScopeParent].(string)
+	return parent != ""
+}
+
+const javaMaxInheritanceDepth = 16
+
+// javaInheritedFieldCandidate resolves the nearest accessible superclass declaration.
+func javaInheritedFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
+	if ctx == nil || edge == nil {
+		return nil
+	}
+	parentName, _ := edge.Meta[basetypes.MetaScopeParent].(string)
+	name := toNodeSymbolName(basetypes.ToNodeFromID(edge.To))
+	return javaInheritedFieldCandidateFrom(ctx, edge.From, parentName, name)
+}
+
+// javaInheritedFieldSourceCandidate reads a structured unresolved field source.
+func javaInheritedFieldSourceCandidate(ctx *ResolverContext, edge *basetypes.Edge) (*basetypes.Node, bool) {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edgeLanguage(edge) != basetypes.LanguageJava {
+		return nil, false
+	}
+	source := basetypes.ToNodeFromID(edge.From)
+	if source.NodeKind != basetypes.KindField || source.TypeName == "" || source.Name == "" {
+		return nil, false
+	}
+	owner, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	return javaInheritedFieldCandidateFrom(ctx, owner, source.TypeName, source.Name), true
+}
+
+// javaInheritedFieldCandidateFrom follows a bounded direct-parent chain.
+func javaInheritedFieldCandidateFrom(ctx *ResolverContext, ownerID, parentName, name string) *basetypes.Node {
+	if ctx == nil || ownerID == "" || name == "" {
+		return nil
+	}
+	if parentName == "" {
+		return nil
+	}
+	owner := ctx.nodeByID[ownerID]
+	child := methodOwnerTypeNode(ctx, owner)
+	if child == nil {
+		return nil
+	}
+	seen := map[string]bool{child.ID: true}
+	packagePathClear := true
+	for depth := 0; depth < javaMaxInheritanceDepth; depth++ {
+		parent := javaUniqueParentType(ctx, child, parentName)
+		if parent == nil || seen[parent.ID] || !javaDeclaredParent(ctx, child, parent) {
+			return nil
+		}
+		seen[parent.ID] = true
+		packagePathClear = packagePathClear && callresolution.SameMethodSetNamespace(child, parent)
+		if field, declared := javaDeclaredMemberField(ctx, parent, name); declared {
+			if field == nil || !javaInheritedFieldVisible(field, packagePathClear) {
+				return nil
+			}
+			return field
+		}
+		child = parent
+		parentName, _ = parent.Meta[basetypes.MetaScopeParent].(string)
+		if parentName == "" {
+			return nil
+		}
+	}
+	return nil
+}
+
+// javaInheritedFieldVisible applies visibility to a proven subclass chain.
+func javaInheritedFieldVisible(field *basetypes.Node, samePackageChain bool) bool {
+	visibility, _ := field.Meta[basetypes.MetaVisibility].(string)
+	switch visibility {
+	case basetypes.VisibilityPrivate:
+		return false
+	case basetypes.VisibilityPublic, basetypes.VisibilityProtected:
+		return true
+	default:
+		return samePackageChain
+	}
+}
+
+// javaDeclaredParent checks the child's direct extends evidence.
+func javaDeclaredParent(ctx *ResolverContext, child, parent *basetypes.Node) bool {
+	for _, edge := range ctx.outEdgesByNode[child.ID] {
+		if edge == nil || edge.Kind != basetypes.EdgeExtends {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if toNodeSymbolName(target) != parent.Name {
+			continue
+		}
+		if target.IsResolved {
+			return edge.To == parent.ID
+		}
+		if target.PkgName == "" {
+			return callresolution.SameMethodSetNamespace(child, parent)
+		}
+		return javaImportedParentMatches(target.PkgName, parent)
+	}
+	return false
+}
+
+// javaUniqueParentType selects one type using the direct extends identity.
+func javaUniqueParentType(ctx *ResolverContext, child *basetypes.Node, name string) *basetypes.Node {
+	shortName := name[strings.LastIndex(name, ".")+1:]
+	var parent *basetypes.Node
+	for _, candidate := range ctx.nodesByName[shortName] {
+		if candidate == nil || candidate.Kind != basetypes.KindType || !javaSameGraphScope(child, candidate) ||
+			!javaParentNameMatches(ctx, child, name, candidate) || !javaDeclaredParent(ctx, child, candidate) {
+			continue
+		}
+		if parent != nil {
+			return nil
+		}
+		parent = candidate
+	}
+	return parent
+}
+
+// javaParentNameMatches checks the declaration's qualified or imported identity.
+func javaParentNameMatches(ctx *ResolverContext, child *basetypes.Node, name string, parent *basetypes.Node) bool {
+	if strings.Contains(name, ".") {
+		return javaImportedParentMatches(name, parent)
+	}
+	key := importBindingFileKey{scopeID: child.ScopeID, filePath: canonicalGraphPath(child.FilePath)}
+	if imported, ok := ctx.importAliasesByFile[key][name]; ok {
+		return javaImportedParentMatches(imported.importPath, parent)
+	}
+	return callresolution.SameMethodSetNamespace(child, parent)
+}
+
+// javaImportedParentMatches requires an exact imported class path.
+func javaImportedParentMatches(importPath string, parent *basetypes.Node) bool {
+	path := strings.ReplaceAll(importPath, "/", ".")
+	return parent != nil && path == parent.PkgName+"."+parent.Name
+}
+
+// javaSameGraphScope prevents a matching import path from crossing graph identities.
+func javaSameGraphScope(left, right *basetypes.Node) bool {
+	return left != nil && right != nil && left.ScopeID == right.ScopeID &&
+		left.WorkspaceID == right.WorkspaceID && left.RepoPrefix == right.RepoPrefix
+}
+
+// javaDeclaredMemberField finds one exact member and reports any declaration.
+func javaDeclaredMemberField(ctx *ResolverContext, parent *basetypes.Node, name string) (*basetypes.Node, bool) {
+	var field *basetypes.Node
+	for _, candidate := range ctx.nodesByName[name] {
+		if !javaFieldMemberOf(ctx, candidate, parent) {
+			continue
+		}
+		if field != nil {
+			return nil, true
+		}
+		field = candidate
+	}
+	return field, field != nil
+}
+
+// javaFieldMemberOf checks the exact declaration owner, including private members.
+func javaFieldMemberOf(ctx *ResolverContext, field, parent *basetypes.Node) bool {
+	if field == nil || parent == nil || (field.Kind != basetypes.KindField && field.Kind != basetypes.KindConstant) || !callresolution.SameMethodSetNamespace(parent, field) {
+		return false
+	}
+	for _, edge := range ctx.outEdgesByNode[field.ID] {
+		if edge != nil && edge.Kind == basetypes.EdgeMemberOf && edge.To == parent.ID {
+			return true
+		}
+	}
+	return false
 }

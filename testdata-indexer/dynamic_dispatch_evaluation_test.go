@@ -69,7 +69,7 @@ func dynamicEvaluationCases() []dynamicEvaluationCase {
 		{Name: "ts", Dir: "ts"},
 		{Name: "java-reflection-project", Dir: "Java_Vuln_Demo/DeserializationDemo/src/main/java", ExpectedDynamicEdges: 6, ExpectedBoundaryEdges: 6},
 		{Name: "go-sec-code", Dir: "go-sec-code", MinResolvedEdges: 1115, MinResolutionCoverage: 91},
-		{Name: "dvwa", Dir: "dvwa", ExpectedDynamicEdges: 6, ExpectedUnknownKeys: 6, ExpectedBoundaryEdges: 6},
+		{Name: "dvwa", Dir: "dvwa", ExpectedDynamicEdges: 14, ExpectedUnknownKeys: 12, ExpectedBoundaryEdges: 14},
 		{Name: "ts-backend", Dir: "ts-backend", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 2},
 		{Name: "ts-import-dispatch", Dir: "ts-import-dispatch", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 1},
 		{Name: "ts-import-shadow", Dir: "ts-import-shadow", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 1},
@@ -155,7 +155,7 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 			absRoot := fixturePath(tc.Dir)
 			result := collectDynamicEvaluationResult(t, tc, absRoot)
 			require.Zero(t, result.FailedFiles, "real testdata must not have failed files")
-			require.Equal(t, tc.ExpectedDynamicEdges, result.Dynamic.DynamicEdgeCount, "dynamic edge count")
+			require.Equal(t, tc.ExpectedDynamicEdges, result.Dynamic.DynamicEdgeCount, "dynamic edge count: %+v", result.DynamicEdges)
 			require.Equal(t, tc.ExpectedUnknownKeys, result.Dynamic.UnknownKeyCount, "unknown dynamic key count")
 			require.Equal(t, tc.ExpectedBoundaryEdges, result.BoundaryEdges, "dynamic boundary count")
 			require.Equal(t, tc.ExpectedCandidateEdges, result.CandidateBackedEdges, "candidate-backed dynamic edge count")

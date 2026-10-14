@@ -11,6 +11,30 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// recordParseFailure records a file-level parser or persistence failure.
+func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language string, result *basetypes.ExtractionResult, err error) {
+	if res == nil || err == nil {
+		return
+	}
+	quality := basetypes.FileQualitySummary{}
+	if result != nil {
+		quality = result.Quality
+	}
+	quality = failedFileQuality(relPath, language, quality, identityFailureDiagnostic(err), err)
+	idx.updateIndexResult(func() {
+		res.FailedFiles = append(res.FailedFiles, relPath)
+		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		res.Quality.AddFile(quality)
+	})
+}
+
+// updateIndexResult serially merges indexing statistics from parallel file tasks.
+func (idx *Indexer) updateIndexResult(update func()) {
+	idx.resultMu.Lock()
+	defer idx.resultMu.Unlock()
+	update()
+}
+
 // ScopeRepairStats classifies parser output normalized at the indexer graph
 // boundary.
 type ScopeRepairStats struct {

@@ -278,6 +278,10 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
+	if err := graphboundary.PersistConstValues(ctx, idx.graph, scopeID, result.ConstValues); err != nil {
+		idx.recordParseFailure(res, relPath, lang, result, fmt.Errorf("constant value persistence: %w", err))
+		return
+	}
 	if err := importgraph.PersistParserImportBindings(ctx, idx.graph, relPath, lang, pc, result); err != nil {
 		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticBindingWriteFailed, err)
 		idx.updateIndexResult(func() {
@@ -309,23 +313,6 @@ func releaseResultTree(result *basetypes.ExtractionResult) {
 	}
 	result.Tree.Release()
 	result.Tree = nil
-}
-
-// recordParseFailure records a production parsing precondition failure.
-func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language string, result *basetypes.ExtractionResult, err error) {
-	if res == nil || err == nil {
-		return
-	}
-	quality := basetypes.FileQualitySummary{}
-	if result != nil {
-		quality = result.Quality
-	}
-	quality = failedFileQuality(relPath, language, quality, identityFailureDiagnostic(err), err)
-	idx.updateIndexResult(func() {
-		res.FailedFiles = append(res.FailedFiles, relPath)
-		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
-		res.Quality.AddFile(quality)
-	})
 }
 
 // addBuildIdentityDiagnostics records non-fatal missing build identities once per file.
@@ -390,13 +377,6 @@ func failedFileQuality(relPath, language string, quality basetypes.FileQualitySu
 	}
 	quality.AddDiagnostic(basetypes.StageDiagnostic{Code: code, Message: message, FilePath: relPath})
 	return quality
-}
-
-// updateIndexResult serially merges indexing statistics from parallel file tasks.
-func (idx *Indexer) updateIndexResult(update func()) {
-	idx.resultMu.Lock()
-	defer idx.resultMu.Unlock()
-	update()
 }
 
 // extractFile performs in-process parsing of a single file.

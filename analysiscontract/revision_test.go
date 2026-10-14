@@ -37,6 +37,23 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 		}
 	}
 }
+
+// TestChangedExtractorRevisionInvalidatesStoredGraph verifies stale graph rejection.
+func TestChangedExtractorRevisionInvalidatesStoredGraph(t *testing.T) {
+	for _, language := range []string{"cpp", "csharp", "go", "java", "javascript", "kotlin", "php", "python", "rust", "typescript"} {
+		t.Run(language, func(t *testing.T) {
+			metadata := currentMetadata()
+			metadata.ExtractorRevisions[language]--
+			stored, err := json.Marshal(metadata)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !ContractStale(string(stored)) {
+				t.Fatalf("old %s extractor output was accepted", language)
+			}
+		})
+	}
+}
 func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
 	base := Current(1)
 	cases := []Revision{

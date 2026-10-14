@@ -156,36 +156,6 @@ func annotateRankedCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, in
 	}
 	return decision.Apply(e).Changed
 }
-func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
-	candidate := callresolution.ResolveTypeRelation(typeRelationRequest(ctx, e, ctx.nodesByName[targetName]))
-	if candidate == nil {
-		return false
-	}
-	setResolvedTypeRelation(ctx, e, candidate)
-	ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
-	ctx.addScopedTypeParent(ctx.nodeByID[e.From], candidate)
-	return true
-}
-func concreteCallHasStructuralEvidence(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) bool {
-	if ctx == nil || edge == nil || target == nil || target.Kind != basetypes.KindMethod || target.FilePath == "" {
-		return false
-	}
-	caller := ctx.nodeByID[edge.From]
-	if caller == nil || caller.ScopeID == "" || target.ScopeID == "" || caller.ScopeID != target.ScopeID {
-		return false
-	}
-	receiverType := edgeReceiverType(edge)
-	if receiverType != "" {
-		_, _, ok := receiverCandidateRank(ctx, target, receiverType, edge)
-		return ok
-	}
-	if caller.Kind != basetypes.KindMethod || caller.TypeName == "" {
-		return false
-	}
-	callerType := simpleTypeName(caller.TypeName)
-	_, _, ok := receiverCandidateRank(ctx, target, callerType, edge)
-	return ok
-}
 
 // scopedTypePathContains follows only same-scope type relation edges.
 func scopedTypePathContains(ctx *ResolverContext, current, target string, seen map[string]bool) bool {

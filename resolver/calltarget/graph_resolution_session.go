@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 // stabilizeCandidateCallTargets promotes compiler-confirmed external targets and rejects all other candidate targets.
@@ -148,6 +149,9 @@ func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *bas
 
 // resolveImplicitReceiverCall resolves implicit this method calls through the owning type of the call source method.
 func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
+	if dynamicdispatch.IsEdge(e) {
+		return false
+	}
 	receiverType := r.implicitReceiverType(ctx, e)
 	if receiverType == "" || methodName == "" {
 		return false
