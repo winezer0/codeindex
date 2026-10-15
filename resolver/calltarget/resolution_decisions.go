@@ -3,6 +3,7 @@ package calltarget
 
 import (
 	"context"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +14,28 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// concreteCallHasStructuralEvidence checks receiver evidence before promotion.
+func concreteCallHasStructuralEvidence(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) bool {
+	if ctx == nil || edge == nil || target == nil || target.Kind != basetypes.KindMethod || target.FilePath == "" {
+		return false
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil || caller.ScopeID == "" || target.ScopeID == "" || caller.ScopeID != target.ScopeID {
+		return false
+	}
+	receiverType := edgeReceiverType(edge)
+	if receiverType != "" {
+		_, _, ok := receiverCandidateRank(ctx, target, receiverType, edge)
+		return ok
+	}
+	if caller.Kind != basetypes.KindMethod || caller.TypeName == "" {
+		return false
+	}
+	callerType := simpleTypeName(caller.TypeName)
+	_, _, ok := receiverCandidateRank(ctx, target, callerType, edge)
+	return ok
+}
 
 // sortResolverContext makes candidate selection independent of graph storage iteration order.
 func sortResolverContext(ctx *ResolverContext) {
@@ -161,7 +184,33 @@ func clearCompilerConfirmedMeta(edge *basetypes.Edge) bool {
 	return changed
 }
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
-	request := typeRelationRequest(ctx, e, ctx.nodesByName[targetName])
+	if ctx == nil || e == nil {
+		return nil
+	}
+	candidates := ctx.nodesByName[targetName]
+	if language := edgeLanguage(e); language == basetypes.LanguageTypeScript || language == basetypes.LanguageJavaScript {
+		if e.Meta[basetypes.MetaImportShadowed] == true || e.Meta[basetypes.MetaReceiverEvidence] == basetypes.ReceiverEvidenceNone {
+			return nil
+		}
+		target := basetypes.ToNodeFromID(e.To)
+		callerFile := canonicalGraphPath(e.SourceFile)
+		importPath := ""
+		if target.PkgName != "" && strings.HasPrefix(target.PkgName, ".") {
+			importPath = path.Clean(path.Join(path.Dir(callerFile), target.PkgName))
+		}
+		filtered := make([]*basetypes.Node, 0, len(candidates))
+		for _, candidate := range candidates {
+			if candidate == nil {
+				continue
+			}
+			candidateFile := canonicalGraphPath(candidate.FilePath)
+			if target.PkgName == "" && callerFile != "" && candidateFile == callerFile || importPath != "" && moduleFileMatchesImport(candidateFile, importPath) {
+				filtered = append(filtered, candidate)
+			}
+		}
+		candidates = filtered
+	}
+	request := typeRelationRequest(ctx, e, candidates)
 	request.EdgeKind = basetypes.EdgeExtends
 	return callresolution.ResolveTypeRelation(request)
 }

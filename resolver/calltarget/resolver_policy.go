@@ -182,6 +182,7 @@ type unresolvedCallsiteKey struct {
 	from     string
 	file     string
 	line     int
+	col      int
 	method   string
 	receiver string
 	argCount string

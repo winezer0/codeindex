@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 // resolveImportedTypeReference applies imports before selecting an exact type target.
@@ -196,6 +197,12 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 }
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.Request, methodName string) (bool, error) {
 	e := request.Edge
+	if e != nil && e.Meta != nil && e.Meta[basetypes.MetaReceiverMayVary] == true {
+		return false, nil
+	}
+	if dynamicdispatch.IsEdge(e) {
+		return false, nil
+	}
 	receiverType := request.Receiver.TypeName
 	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
@@ -377,5 +384,6 @@ type resolvedCallsiteKey struct {
 	kind     basetypes.EdgeKind
 	file     string
 	line     int
+	col      int
 	argCount string
 }

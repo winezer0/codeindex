@@ -58,6 +58,30 @@ func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) 
 		t.Fatalf("receiver type = %#v, want UserService", got)
 	}
 }
+
+func TestImportBindingAliasesUsesExplicitLocalAliasEvidence(t *testing.T) {
+	target := &basetypes.ToNode{PkgName: "WorkerAlias"}
+	for _, tc := range []struct {
+		name string
+		meta map[string]any
+		want []string
+	}{
+		{name: "explicit alias", meta: map[string]any{basetypes.MetaImportLocalName: "WorkerAlias", basetypes.MetaReceiverType: "Worker"}, want: []string{"WorkerAlias"}},
+		{name: "explicitly out of scope", meta: map[string]any{basetypes.MetaImportLocalName: "", basetypes.MetaReceiverType: "WorkerAlias"}, want: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := importBindingAliases(&basetypes.Edge{Meta: tc.meta}, target)
+			if len(got) != len(tc.want) {
+				t.Fatalf("aliases=%v, want %v", got, tc.want)
+			}
+			for index := range got {
+				if got[index] != tc.want[index] {
+					t.Fatalf("aliases=%v, want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}
 func TestApplyImportBindingUsesReceiverAliasWhenTargetPackageIsIncomplete(t *testing.T) {
 	for _, targetPackage := range []string{"", "*"} {
 		t.Run("target_package="+targetPackage, func(t *testing.T) {

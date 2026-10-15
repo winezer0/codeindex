@@ -52,8 +52,15 @@ func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) er
 	for e := range retSeq {
 		retEdges = append(retEdges, e)
 	}
+	conflicts, err := duplicateArgumentBindings(ctx, g, argEdges)
+	if err != nil {
+		return err
+	}
 	// Apply rewrites after iteration completes.
 	for _, e := range argEdges {
+		if conflicts[e] {
+			continue
+		}
 		if err := rewriteArgOf(ctx, g, e); err != nil {
 			return err
 		}
@@ -64,6 +71,64 @@ func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) er
 		}
 	}
 	return nil
+}
+
+type argumentCallSite struct {
+	callee, file, caller string
+	line, col            int
+}
+
+// duplicateArgumentBindings finds positional and named edges that bind one parameter at the same call.
+func duplicateArgumentBindings(ctx context.Context, g graph_store.ContextReader, edges []*basetypes.Edge) (map[*basetypes.Edge]bool, error) {
+	groups := make(map[argumentCallSite][]*basetypes.Edge)
+	for _, edge := range edges {
+		if edge == nil || edge.Meta == nil || repoutils.IsUnresolvedTarget(edge.To) || basetypes.IsExternalEdge(edge) {
+			continue
+		}
+		caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+		key := argumentCallSite{callee: edge.To, file: edge.SourceFile, caller: caller, line: edge.Line, col: edge.SourceCol}
+		groups[key] = append(groups[key], edge)
+	}
+	conflicts := make(map[*basetypes.Edge]bool)
+	for key, group := range groups {
+		if len(group) < 2 {
+			continue
+		}
+		candidates := make(map[*basetypes.Edge]string)
+		roles := make(map[string]uint8)
+		for _, edge := range group {
+			position, ok := argPositionFromMeta(edge.Meta)
+			if !ok {
+				continue
+			}
+			name, _ := edge.Meta[basetypes.MetaArgumentName].(string)
+			var target string
+			var err error
+			if name != "" {
+				target, err = paramNodeByKeyword(ctx, g, key.callee, name)
+			} else if basetypes.IsKnownParameterIndex(position) {
+				target, err = paramNodeAtPosition(ctx, g, key.callee, position)
+			}
+			if err != nil {
+				return nil, err
+			}
+			if target == "" {
+				continue
+			}
+			candidates[edge] = target
+			if name != "" {
+				roles[target] |= 1
+			} else {
+				roles[target] |= 2
+			}
+		}
+		for edge, target := range candidates {
+			if roles[target] == 3 {
+				conflicts[edge] = true
+			}
+		}
+	}
+	return conflicts, nil
 }
 
 // rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
@@ -89,7 +154,12 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 		return nil
 	}
 	calleeID := to
-	paramID, err := paramNodeAtPosition(ctx, g, calleeID, pos)
+	var paramID string
+	if name, _ := e.Meta[basetypes.MetaArgumentName].(string); name != "" {
+		paramID, err = paramNodeByKeyword(ctx, g, calleeID, name)
+	} else {
+		paramID, err = paramNodeAtPosition(ctx, g, calleeID, pos)
+	}
 	if err != nil {
 		return err
 	}
@@ -98,6 +168,36 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	}
 	_, err = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
 	return err
+}
+
+// paramNodeByKeyword accepts only explicit keyword-capable declaration evidence.
+func paramNodeByKeyword(ctx context.Context, g graph_store.ContextReader, ownerID, name string) (string, error) {
+	in, err := graph_store.ReadInEdgesStrict(ctx, g, ownerID)
+	if err != nil {
+		return "", err
+	}
+	var found string
+	for _, edge := range in {
+		if edge.Kind != basetypes.EdgeParamOf {
+			continue
+		}
+		node, err := graph_store.ReadNodeStrict(ctx, g, edge.From)
+		if err != nil {
+			return "", err
+		}
+		if node == nil || node.Kind != basetypes.KindParam || node.Name != name {
+			continue
+		}
+		kind, _ := node.Meta[basetypes.MetaParameterKind].(string)
+		if kind != basetypes.ParameterPositionalOrKeyword && kind != basetypes.ParameterKeywordOnly {
+			continue
+		}
+		if found != "" && found != node.ID {
+			return "", nil
+		}
+		found = node.ID
+	}
+	return found, nil
 }
 
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
@@ -221,6 +321,10 @@ func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, owner
 			continue
 		}
 		p, ok := intFromMeta(n.Meta, basetypes.MetaPosition)
+		kind, _ := n.Meta[basetypes.MetaParameterKind].(string)
+		if kind == basetypes.ParameterKeywordOnly || kind == basetypes.ParameterVarKeyword {
+			continue
+		}
 		if (ok && p == pos) || (!ok && wantName != "" && n.Name == wantName) {
 			return n.ID, nil
 		}

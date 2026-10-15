@@ -74,7 +74,7 @@ func NewIndexerForTest(t *testing.T, cfg indexer.IndexConfig) (*indexer.Indexer,
 	cfg.EnableSemanticPhase = false
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
-	reg.RegisterAll()
+	reg.RegisterAllWithOptions(cfg.ParserOptions)
 	var logger *slog.Logger
 	idx, err := indexer.New(g, reg, cfg, logger)
 	if err != nil {

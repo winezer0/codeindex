@@ -115,6 +115,15 @@ func importBindingAliases(edge *basetypes.Edge, target *basetypes.ToNode) []stri
 		return nil
 	}
 	var aliases []string
+	if edge.Meta != nil {
+		if value, exists := edge.Meta[basetypes.MetaImportLocalName]; exists {
+			localName, _ := value.(string)
+			if localName == "" {
+				return nil
+			}
+			return []string{localName}
+		}
+	}
 	add := func(value string) {
 		value = strings.TrimSpace(value)
 		if value == "" || value == "*" || strings.Contains(value, "/") || containsString(aliases, value) {
@@ -373,7 +382,7 @@ func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Ed
 		return ""
 	}
 	for _, edge := range ctx.outEdgesByNode[call.From] {
-		if edge == nil || edge.Line != local.StartLine {
+		if edge == nil || edge.Line != local.StartLine || edge.Meta[basetypes.MetaReceiverEvidence] == basetypes.ReceiverEvidenceNone {
 			continue
 		}
 		if edge.Kind == basetypes.EdgeInstantiates {

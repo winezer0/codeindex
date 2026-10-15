@@ -165,11 +165,18 @@ func resolveRouteHandlerCandidate(nodes map[string]*basetypes.Node, value, repoP
 	if candidate == "" {
 		return nil
 	}
+	exact := make([]*basetypes.Node, 0, 1)
 	for _, node := range nodes {
-		if (node.ID == candidate || node.QualName == candidate || routeHandlerQualifiedName(node) == candidate) &&
+		if (node.ID == candidate || node.QualName == candidate || routeHandlerQualifiedName(node) == candidate || routeHandlerNamespacedName(node) == candidate) &&
 			isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
-			return node
+			exact = append(exact, node)
 		}
+	}
+	if len(exact) == 1 {
+		return exact[0]
+	}
+	if len(exact) > 1 {
+		return nil
 	}
 	name := candidate
 	if index := strings.LastIndexByte(candidate, '.'); index >= 0 {
@@ -223,6 +230,14 @@ func routeHandlerQualifiedName(node *basetypes.Node) string {
 		return node.PkgName + "." + node.Name
 	}
 	return node.Name
+}
+
+// routeHandlerNamespacedName includes the PHP namespace for imported controllers.
+func routeHandlerNamespacedName(node *basetypes.Node) string {
+	if node == nil || node.Language != basetypes.LanguagePHP || node.PkgName == "" || node.TypeName == "" || node.Name == "" {
+		return ""
+	}
+	return node.PkgName + "\\" + node.TypeName + "." + node.Name
 }
 
 // isProviderRouteContract reports whether a node is a provider route contract.

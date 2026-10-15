@@ -48,8 +48,12 @@ func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge,
 		if edge.ArgCount != nil {
 			argCount = edge.ArgCount.String()
 		}
+		col := 0
+		if edgeLanguage(edge) == basetypes.LanguageJava {
+			col = edge.SourceCol
+		}
 		key := unresolvedCallsiteKey{
-			from: edge.From, file: canonicalGraphPath(edge.SourceFile), line: edge.Line,
+			from: edge.From, file: canonicalGraphPath(edge.SourceFile), line: edge.Line, col: col,
 			method: method, receiver: simpleTypeName(receiver), argCount: argCount,
 		}
 		if winner, exists := seen[key]; exists {
@@ -252,18 +256,7 @@ func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, c
 func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) (string, error) {
 	switch e.Kind {
 	case basetypes.EdgeArgOf:
-		baseName := memberExpressionBase(name)
-		if baseName != "" {
-			if candidate := sameFileValueCandidate(ctx, e, baseName); candidate != nil {
-				return candidate.ID, nil
-			}
-		} else if candidate := sameFileValueCandidate(ctx, e, name); candidate != nil {
-			return candidate.ID, nil
-		}
-		if candidate := valueFlowTypeCandidate(ctx, e, name); candidate != nil {
-			return candidate.ID, nil
-		}
-		return r.resolveFromByCallsiteCandidate(ctx, e, name)
+		return r.resolveArgOfSourceCandidate(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
 		candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, name)
 		if err != nil || candidate != "" {

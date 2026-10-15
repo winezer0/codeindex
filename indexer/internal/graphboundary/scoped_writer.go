@@ -245,3 +245,19 @@ var _ graph_store.ContextResolutionCoordinator = (*ScopedWriter)(nil)
 var _ graph_store.ContextNodeQueryReader = (*ScopedWriter)(nil)
 var _ graph_store.ContextReadSessionProvider = (*ScopedWriter)(nil)
 var _ graph_store.ScopeRegistry = (*ScopedWriter)(nil)
+
+// PersistConstValues writes parser constant facts after scoped node identities exist.
+func PersistConstValues(ctx context.Context, graph graph_store.ContextGraphWriter, scopeID string, facts []*basetypes.ConstValue) error {
+	writer, ok := graph.(graph_store.ContextConstantValueWriter)
+	if !ok || len(facts) == 0 {
+		return nil
+	}
+	rows := make([]graph_store.ConstantValueRow, 0, len(facts))
+	for _, fact := range facts {
+		if fact == nil || fact.NodeID == "" {
+			continue
+		}
+		rows = append(rows, graph_store.ConstantValueRow{NodeID: fact.NodeID, FilePath: fact.FilePath, Value: fact.Value})
+	}
+	return writer.BulkSetConstantValuesContext(ctx, scopeID, rows)
+}

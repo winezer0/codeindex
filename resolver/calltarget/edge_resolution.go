@@ -94,8 +94,21 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	if dynamicdispatch.IsEdge(e) {
 		return false, nil
 	}
+	if javaReturnChainMarked(e) && (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites || e.Kind == basetypes.EdgeCalls) {
+		return false, nil
+	}
 	request := newResolutionRequest(ctx, e)
 	tn := request.Target
+	if (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField &&
+		e.Meta != nil && e.Meta[basetypes.MetaReceiverEvidence] == basetypes.ReceiverEvidenceNone {
+		return r.resolveSyntheticUnresolved(ctx, e, tn, tn.Name), nil
+	}
+	if javaInheritedFieldEdge(e) && !tn.IsResolved {
+		if target := javaInheritedFieldCandidate(ctx, e); target != nil {
+			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
+		}
+		return false, nil
+	}
 	if e.Kind == basetypes.EdgeCalls && e.TargetModuleClass == basetypes.ModuleStandardLibrary && !tn.IsResolved &&
 		stdlib.IsStdLib(tn.Language, tn.PkgName) {
 		// Keep structured standard-library calls unresolved until the external

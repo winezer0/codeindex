@@ -28,7 +28,21 @@ func TestIndexer_GoSecResolutionTruth(t *testing.T) {
 	edges, _, _, _, _, failed, skipped, _ := indexerRunWithConfig(t, otherFixturePath("go-sec-code"), newTestdataIndexerConfig())
 	require.Zero(t, failed)
 	require.Zero(t, skipped)
-	require.Empty(t, unresolvedSignatures(edges), "default mode must not retain UNRS endpoints")
+	var unexpectedUnresolved []string
+	knownUnknownField := false
+	for _, edge := range edges {
+		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if edge.SourceFile == "pkg/handler/unsafe/untar.go" && edge.Line == 87 && edge.SourceCol == 14 && edge.Kind == basetypes.EdgeReads && target.NodeKind == basetypes.KindField && target.Name == "Filename" && edge.Meta[basetypes.MetaReceiverPath] == "file" {
+			knownUnknownField = true
+			continue
+		}
+		unexpectedUnresolved = append(unexpectedUnresolved, fmt.Sprintf("%s:%d:%d:%s:%s", edge.SourceFile, edge.Line, edge.SourceCol, edge.Kind, edge.To))
+	}
+	require.True(t, knownUnknownField, "unknown external return receiver must retain its field read")
+	require.Empty(t, unexpectedUnresolved, "default mode must not retain other UNRS endpoints")
 	require.Empty(t, resolvedCandidateSignatures(edges), "confirmed targets must not retain candidate metadata")
 
 	truths := []goSecTargetTruth{

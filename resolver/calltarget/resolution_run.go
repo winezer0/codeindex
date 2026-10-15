@@ -6,10 +6,40 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// resolveTypeRelation applies scoped candidate selection to a type edge.
+func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
+	candidates := ctx.nodesByName[targetName]
+	if e.Kind == basetypes.EdgeExtends && edgeLanguage(e) == basetypes.LanguageJava {
+		child := ctx.nodeByID[e.From]
+		parentName := ""
+		if child != nil {
+			parentName, _ = child.Meta[basetypes.MetaScopeParent].(string)
+		}
+		if parentName != "" {
+			filtered := make([]*basetypes.Node, 0, len(candidates))
+			for _, candidate := range candidates {
+				if javaSameGraphScope(child, candidate) && javaParentNameMatches(ctx, child, parentName, candidate) {
+					filtered = append(filtered, candidate)
+				}
+			}
+			candidates = filtered
+		}
+	}
+	candidate := callresolution.ResolveTypeRelation(typeRelationRequest(ctx, e, candidates))
+	if candidate == nil {
+		return false
+	}
+	setResolvedTypeRelation(ctx, e, candidate)
+	ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
+	ctx.addScopedTypeParent(ctx.nodeByID[e.From], candidate)
+	return true
+}
 
 func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if runCtx == nil {
@@ -97,7 +127,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
-		if e.Kind != basetypes.EdgeCalls {
+		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) {
 			continue
 		}
 		if edgeReceiverType(e) != "" {
@@ -139,7 +169,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
-		if e.Kind != basetypes.EdgeCalls || !shouldResolveReceiverCall(ctx, e) {
+		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) || !shouldResolveReceiverCall(ctx, e) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
@@ -153,6 +183,23 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 		if resolved || (edgeReceiverType(e) == "" && r.resolveImplicitReceiverCall(ctx, e, targetName)) {
+			recordMutation(e, oldKey)
+			count++
+		}
+	}
+	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
+		if !javaReturnChainMarked(e) || (e.Kind != basetypes.EdgeReads && e.Kind != basetypes.EdgeWrites && e.Kind != basetypes.EdgeCalls) {
+			continue
+		}
+		oldKey := basetypes.EdgeKeyOf(e)
+		resolved, err := r.resolveJavaReturnChainEdge(ctx, e)
+		if err != nil {
+			return count, err
+		}
+		if resolved {
 			recordMutation(e, oldKey)
 			count++
 		}

@@ -1,8 +1,14 @@
 package indexer_test
 
-import "path/filepath"
+import (
+	"path/filepath"
+	"runtime"
+)
 
-const vulnDemoRoot = `C:\ISEC\Deving\mgcodesec\vulndemo`
+var vulnDemoRoot = func() string {
+	_, currentFile, _, _ := runtime.Caller(0)
+	return filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", "vulndemo"))
+}()
 
 func otherFixturePath(name string) string {
 	return filepath.Join(vulnDemoRoot, "others", name)

@@ -124,6 +124,34 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
 }
 
+// resolveArgOfSourceCandidate keeps structured Java field evidence ahead of name fallback.
+func (r *Resolver) resolveArgOfSourceCandidate(ctx *ResolverContext, edge *basetypes.Edge, name string) (string, error) {
+	if javaReturnChainMarked(edge) {
+		if candidate := javaReturnChainField(ctx, edge, name); candidate != nil {
+			return candidate.ID, nil
+		}
+		return "", nil
+	}
+	if candidate, marked := javaInheritedFieldSourceCandidate(ctx, edge); marked {
+		if candidate != nil {
+			return candidate.ID, nil
+		}
+		return "", nil
+	}
+	baseName := memberExpressionBase(name)
+	if baseName != "" {
+		if candidate := sameFileValueCandidate(ctx, edge, baseName); candidate != nil {
+			return candidate.ID, nil
+		}
+	} else if candidate := sameFileValueCandidate(ctx, edge, name); candidate != nil {
+		return candidate.ID, nil
+	}
+	if candidate := valueFlowTypeCandidate(ctx, edge, name); candidate != nil {
+		return candidate.ID, nil
+	}
+	return r.resolveFromByCallsiteCandidate(ctx, edge, name)
+}
+
 // resolveArgOfFromMemberBase resolves the member call argument source to the base object variable in the same file.
 func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes.Edge, exprName string) bool {
 	baseName := memberExpressionBase(exprName)
@@ -193,14 +221,20 @@ func sameTypeRelationScope(child, parent *basetypes.Node) bool {
 	}
 	return true
 }
+
 func resolvedCallsiteOf(edge *basetypes.Edge) resolvedCallsiteKey {
 	argCount := ""
+	col := 0
 	if edge != nil && edge.ArgCount != nil {
 		argCount = edge.ArgCount.String()
+	}
+	if edgeLanguage(edge) == basetypes.LanguageJava {
+		col = edge.SourceCol
 	}
 	return resolvedCallsiteKey{
 		from: edge.From, to: edge.To, kind: edge.Kind,
 		file: canonicalGraphPath(edge.SourceFile), line: edge.Line,
+		col:      col,
 		argCount: argCount,
 	}
 }
