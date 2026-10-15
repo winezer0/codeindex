@@ -3834,3 +3834,7 @@ Added `AnonymousFunction.kt` with two same-line anonymous functions. Parser and 
 ## 2026-10-15 Full workspace acceptance for callable-owner audit
 
 The full non-short workspace script passed after updating the Java FullValueFlow integration assertion to require at least one successful candidate and extending Kotlin contract expectations for the added same-line Spring and Ktor routes. The tests now verify each persisted contract ID and source line. The complete script passed parser, semantic, codeindex, and mgsast tests and vet, workspace compile regression, static checks, and all language coverage gates.
+
+## 2026-10-15 JavaScript and TypeScript loop-local flow scope
+
+`vulndemo/others/nested-loop-flow` reproduces lexical binding leakage through nested loop blocks in both JavaScript and TypeScript. The Phase 1-3 integration regression confirms that `arg_of` sources at the inner call, post-loop call, and post-loop shadowed-parameter call persist with the correct local/parameter identities. JavaScript and TypeScript extractor revisions advance to 11 and 98. The focused indexer integration test and full `go test ./... -count=1` and `go vet ./...` for codeindex pass.
