@@ -29,6 +29,21 @@ func TestCallsiteCallsUsesSourceColumn(t *testing.T) {
 	require.Equal(t, []*basetypes.Edge{inner, legacy}, matched)
 }
 
+func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testing.T) {
+	target := basetypes.ToNode{
+		Name: "Box", Language: basetypes.LanguageTypeScript, NodeKind: basetypes.KindType,
+		IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0)),
+	}.ToNodeID()
+	edges := []*basetypes.Edge{
+		{From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "ConstructorSites.ts", Line: 3, SourceCol: 31, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0))},
+		{From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "ConstructorSites.ts", Line: 3, SourceCol: 42, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0))},
+	}
+	active, duplicates := deduplicateUnresolvedCallsites(edges)
+	require.Len(t, active, 2)
+	require.Empty(t, duplicates)
+	require.NotEqual(t, resolvedCallsiteOf(edges[0]), resolvedCallsiteOf(edges[1]))
+}
+
 // TestIsResolvedCallEdgeRejectsConflictingReceiver verifies stale parser targets are re-resolved.
 func TestIsResolvedCallEdgeRejectsConflictingReceiver(t *testing.T) {
 	tests := []struct {

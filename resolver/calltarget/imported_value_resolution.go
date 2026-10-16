@@ -291,7 +291,7 @@ func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *ba
 		return false
 	}
 	for _, other := range edges {
-		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line {
+		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line || other.SourceCol != edge.SourceCol {
 			continue
 		}
 		if typeNameFromEdgeTarget(ctx, other.To) == targetName && !repoutils.IsUnresolvedTarget(other.To) {

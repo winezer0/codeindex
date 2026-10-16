@@ -228,7 +228,7 @@ func resolvedCallsiteOf(edge *basetypes.Edge) resolvedCallsiteKey {
 	if edge != nil && edge.ArgCount != nil {
 		argCount = edge.ArgCount.String()
 	}
-	if edgeLanguage(edge) == basetypes.LanguageJava {
+	if edge != nil {
 		col = edge.SourceCol
 	}
 	return resolvedCallsiteKey{
