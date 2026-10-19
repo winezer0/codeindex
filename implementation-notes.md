@@ -3841,3 +3841,11 @@ The full non-short workspace script passed after updating the Java FullValueFlow
 ## 2026-10-16 Constructor callsite identity
 
 `vulndemo/others/typescript-render-flow/ConstructorSites.ts` reproduced that same-line constructor calls with the same target and arity were collapsed before resolution. Unresolved and resolved callsite identity now includes `SourceCol` across languages, rather than only Java. Replacing a constructor call with an `instantiates` edge preserves `SourceCol` and `ArgCount`. Resolver unit tests and the Phase 1–3 TypeScript integration test pass; the latter confirms distinct persisted columns and arities. `ResolverRuleRevision` advances to 26. Full workspace acceptance after this change passed on 2026-10-16. The dynamic-dispatch baseline also records the additional distinct same-line DVWA callsite (15 edges, 13 unknown keys, 15 boundaries); focused and full tests pass.
+
+## 2026-10-16 Exact-column resolver callsite matching
+
+When a resolver edge has a known source column, callsite matching now uses exact-column calls first and falls back to legacy zero-column calls only when no exact match exists. A regression confirms that a same-line zero-column call cannot steal `returns_to` ownership from the exact call, while legacy-only callsites still resolve through fallback. Constructor deduplication also requires matching argument arity, so same-line legacy callsites with different arities are not collapsed. Resolver unit tests pass; `ResolverRuleRevision` advances to 27 so cached resolved graphs are rebuilt under the corrected callsite selection rule.
+
+## 2026-10-17 Return-edge callsite identity
+
+`returns_to` materialization now matches resolved calls by exact source column, with zero-column legacy calls as the only fallback. Calls at other known columns are never substituted, and ambiguous candidates remain unresolved. Regression coverage verifies two same-line same-name calls independently in memory and SQLite, plus legacy fallback and ambiguity behavior. `ResolverRuleRevision` advances from 27 to 28 so persisted resolved graphs are rebuilt under the corrected selection rule.

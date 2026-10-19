@@ -26,7 +26,8 @@ func TestCallsiteCallsUsesSourceColumn(t *testing.T) {
 	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{outer, inner, legacy})}
 
 	matched := ctx.callsiteCalls(&basetypes.Edge{SourceFile: "pkg/main.go", Line: 12, SourceCol: 14})
-	require.Equal(t, []*basetypes.Edge{inner, legacy}, matched)
+	require.Equal(t, []*basetypes.Edge{inner}, matched)
+	require.Equal(t, []*basetypes.Edge{legacy}, ctx.callsiteCalls(&basetypes.Edge{SourceFile: "pkg/main.go", Line: 12, SourceCol: 22}))
 }
 
 func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testing.T) {

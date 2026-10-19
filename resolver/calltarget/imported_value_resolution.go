@@ -294,12 +294,23 @@ func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *ba
 		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line || other.SourceCol != edge.SourceCol {
 			continue
 		}
+		if !sameCallArity(other.ArgCount, edge.ArgCount) {
+			continue
+		}
 		if typeNameFromEdgeTarget(ctx, other.To) == targetName && !repoutils.IsUnresolvedTarget(other.To) {
 			return true
 		}
 	}
 	return false
 }
+
+func sameCallArity(left, right *basetypes.ArityRange) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	return left.String() == right.String()
+}
+
 func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node) *basetypes.Node {
 	if ctx == nil || edge == nil || edge.Meta == nil {
 		return nil

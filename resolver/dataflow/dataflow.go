@@ -211,12 +211,8 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	if !markedCallResult && strings.TrimSpace(calleeText) == "" {
 		return nil
 	}
-	callLine, _ := intFromMeta(e.Meta, basetypes.MetaCallLine)
-	if callLine == 0 {
-		callLine = e.Line
-	}
 	callerID := e.From
-	resolvedCallee, err := findCallTarget(ctx, g, callerID, callLine, calleeText)
+	resolvedCallee, err := findCallTarget(ctx, g, callerID, e, calleeText)
 	if err != nil {
 		return err
 	}
@@ -235,16 +231,21 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	return nil
 }
 
-// findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.
-// When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
-// string used at extraction time, so that when two calls are on the same line, the wrong call is not
-// promoted. Otherwise falls back to the first match.
-func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID string, line int, calleeText string) (string, error) {
+// findCallTarget returns the resolved call target matching the returns_to callsite.
+// Exact source columns take precedence; legacy calls with unknown columns are a fallback.
+func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID string, returns *basetypes.Edge, calleeText string) (string, error) {
+	if returns == nil {
+		return "", nil
+	}
+	line, _ := intFromMeta(returns.Meta, basetypes.MetaCallLine)
+	if line == 0 {
+		line = returns.Line
+	}
 	out, err := graph_store.ReadOutEdgesStrict(ctx, g, callerID)
 	if err != nil {
 		return "", err
 	}
-	var fallback string
+	var exact, legacy []*basetypes.Edge
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls {
 			continue
@@ -252,17 +253,42 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 		if line != 0 && e.Line != line {
 			continue
 		}
+		if returns.SourceFile != "" && e.SourceFile != "" && basetypes.NormalizePhysicalPath(returns.SourceFile) != basetypes.NormalizePhysicalPath(e.SourceFile) {
+			continue
+		}
 		if repoutils.IsUnresolvedTarget(e.To) {
 			continue
 		}
-		if calleeText != "" && callTargetMatches(e, calleeText) {
-			return e.To, nil
-		}
-		if fallback == "" {
-			fallback = e.To
+		if returns.SourceCol > 0 && e.SourceCol == returns.SourceCol {
+			exact = append(exact, e)
+		} else if e.SourceCol == 0 {
+			legacy = append(legacy, e)
 		}
 	}
-	return fallback, nil
+	if len(exact) > 0 {
+		return uniqueCallTarget(exact, calleeText), nil
+	}
+	return uniqueCallTarget(legacy, calleeText), nil
+}
+
+func uniqueCallTarget(calls []*basetypes.Edge, calleeText string) string {
+	if len(calls) == 0 {
+		return ""
+	}
+	if len(calls) == 1 {
+		return calls[0].To
+	}
+	match := ""
+	for _, call := range calls {
+		if !callTargetMatches(call, calleeText) {
+			continue
+		}
+		if match != "" && match != call.To {
+			return ""
+		}
+		match = call.To
+	}
+	return match
 }
 
 // callTargetMatches reports whether the text shape of a resolved call edge matches the callee_target

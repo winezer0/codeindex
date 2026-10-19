@@ -18,10 +18,19 @@ func filterCallsiteCallsByColumn(calls []*basetypes.Edge, column int) []*basetyp
 		return calls
 	}
 	matched := make([]*basetypes.Edge, 0, len(calls))
+	legacy := make([]*basetypes.Edge, 0, 1)
 	for _, call := range calls {
-		if call != nil && (call.SourceCol == 0 || call.SourceCol == column) {
-			matched = append(matched, call)
+		if call == nil {
+			continue
 		}
+		if call.SourceCol == column {
+			matched = append(matched, call)
+		} else if call.SourceCol == 0 {
+			legacy = append(legacy, call)
+		}
+	}
+	if len(matched) == 0 {
+		return legacy
 	}
 	return matched
 }

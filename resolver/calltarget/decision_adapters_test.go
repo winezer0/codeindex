@@ -202,6 +202,52 @@ func TestReplaceConstructorCallWithInstantiation(t *testing.T) {
 	}
 }
 
+func TestReturnsToCalleePrefersExactSourceColumn(t *testing.T) {
+	legacyTarget := &basetypes.Node{ID: "legacy", Name: "Wrong", Kind: basetypes.KindFunction}
+	exactTarget := &basetypes.Node{ID: "exact", Name: "Right", Kind: basetypes.KindFunction}
+	binding := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 9, SourceCol: 24}
+	ctx := &ResolverContext{
+		nodeByID: map[string]*basetypes.Node{"legacy": legacyTarget, "exact": exactTarget},
+		callsBySite: buildCallsiteIndex([]*basetypes.Edge{
+			{To: "legacy", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 9},
+			{To: "exact", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 9, SourceCol: 24},
+		}),
+	}
+	if got := New(graph_memory.New()).returnsToCallee(ctx, binding); got != exactTarget {
+		t.Fatalf("returnsToCallee() = %#v, want exact-column target %#v", got, exactTarget)
+	}
+}
+
+func TestHasResolvedInstantiationTargetRequiresMatchingArity(t *testing.T) {
+	typeNode := &basetypes.Node{ID: "service", Kind: basetypes.KindType, Name: "Service"}
+	graph := graph_memory.New()
+	if err := graph.AddNodeContext(context.Background(), typeNode); err != nil {
+		t.Fatal(err)
+	}
+	instantiation := &basetypes.Edge{
+		From: "caller", To: typeNode.ID, Kind: basetypes.EdgeInstantiates,
+		SourceFile: "main.go", Line: 7, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1)),
+	}
+	if err := graph.AddEdgeContext(context.Background(), instantiation); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &ResolverContext{
+		context: context.Background(), nodeByID: map[string]*basetypes.Node{typeNode.ID: typeNode},
+	}
+	resolver := New(graph)
+	call := &basetypes.Edge{
+		From: "caller", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7,
+		ArgCount: basetypes.ArityPtr(basetypes.ExactArity(2)),
+	}
+	if resolver.hasResolvedInstantiationTarget(ctx, call, "Service") {
+		t.Fatal("a one-argument instantiation must not suppress a distinct two-argument call")
+	}
+	call.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(1))
+	if !resolver.hasResolvedInstantiationTarget(ctx, call, "Service") {
+		t.Fatal("matching arity should identify the existing instantiation")
+	}
+}
+
 // TestResolveUnmatchedReceiverCallPreservesCandidateEvidence verifies non-authoritative receiver handling.
 func TestResolveUnmatchedReceiverCallPreservesCandidateEvidence(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, UnitID: "unit"}
