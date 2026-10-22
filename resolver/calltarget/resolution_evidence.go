@@ -143,6 +143,12 @@ func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
 		return changed
 	}
+	if e.Origin == basetypes.OriginASTResolved && basetypes.IsResolvedTarget(e.To) && !basetypes.HasCandidateEvidence(e) {
+		if _, exists := e.Meta[basetypes.MetaSynthetic]; exists {
+			delete(e.Meta, basetypes.MetaSynthetic)
+			changed = true
+		}
+	}
 	if (e.Origin == basetypes.OriginASTResolved || e.Origin == basetypes.OriginLSPResolved) &&
 		e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonCrossFileOrDynamic {
 		delete(e.Meta, basetypes.MetaResolverReason)

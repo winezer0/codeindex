@@ -97,6 +97,13 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		if !isCanonicalUnresolvedTarget(e.To) {
+			if target := basetypes.ToNodeFromID(e.To); e.Kind == basetypes.EdgeCalls && target.SystemLayer == basetypes.SystemLayerBuiltin && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) {
+				oldKey := basetypes.EdgeKeyOf(e)
+				if r.resolveVisibleSourceCallable(ctx, e, target.Name) {
+					recordMutation(e, oldKey)
+					count++
+				}
+			}
 			continue
 		}
 		if r.removeDuplicateResolvedTypeEdge(ctx, e) {

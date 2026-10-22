@@ -10,13 +10,14 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/system"
 )
 
 func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
 		return false, nil
 	}
-	if tn.NodeKind == basetypes.KindMethod {
+	if e.Kind != basetypes.EdgeCalls && tn.NodeKind == basetypes.KindMethod {
 		return false, nil
 	}
 	language := tn.Language
@@ -31,6 +32,21 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		}
 	}
 	builtinKind, found := lookupBuiltinKind(language, targetName, tn.NodeKind)
+	if e.Kind == basetypes.EdgeCalls {
+		tn.Language = language
+		decision := system.ResolveBuiltinCall(tn, e, basetypes.HasCandidateEvidence(e))
+		if !decision.Resolved() {
+			return false, nil
+		}
+		if r.resolveVisibleSourceCallable(ctx, e, targetName) {
+			return true, nil
+		}
+		builtinKind, found = decision.Result.Kind, true
+		tn.NodeKind, tn.TypeName, tn.Method = builtinKind, "", ""
+		if builtinKind == basetypes.KindMethod {
+			tn.TypeName = decision.Result.ReceiverType
+		}
+	}
 	if !found {
 		return false, nil
 	}
@@ -79,14 +95,45 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err
 	}
-	e.Origin = basetypes.OriginASTResolved
-	changed := queueResolverRetarget(ctx, e, node.ID)
+	changed := applyResolvedDecision(ctx, e, node, basetypes.EvidenceSystemCatalog, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
 	if !changed {
 		if err := r.graph.PersistEdgeAttributesContext(ctx.context, e); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// resolveVisibleSourceCallable gives scoped source declarations precedence over catalog names.
+func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
+	if hasReceiverHint(edge) || edgeReceiverName(edge) != "" {
+		return false
+	}
+	result := callresolution.ResolveName(callresolution.NameRequest{
+		Target: name, Caller: ctx.nodeByID[edge.From], Index: nameResolutionIndex{ResolverContext: ctx},
+		Filter: func(nodes []*basetypes.Node, _ callresolution.NameMatch) []*basetypes.Node {
+			var source []*basetypes.Node
+			for _, node := range nodes {
+				if node != nil && node.FilePath != "" && !isSyntheticNode(node) && !isBuiltinNode(node) {
+					source = append(source, node)
+				}
+			}
+			return filterCallCandidates(ctx, edge, source, edgeLanguage(edge))
+		},
+	})
+	if result.Match != callresolution.MatchCurrentUnit && result.Match != callresolution.MatchImportedUnit {
+		return false
+	}
+	if result.Candidate != nil {
+		return applyResolvedDecision(ctx, edge, result.Candidate, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
+	}
+	if basetypes.IsResolvedTarget(edge.To) {
+		target := basetypes.ToNodeFromID(edge.To)
+		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
+		queueResolverRetarget(ctx, edge, target.ToNodeID())
+	}
+	annotateCandidateEvidence(ctx, edge, result.Candidates, basetypes.CandidateMatchCodeUnit, basetypes.ResolverReasonByNameCodeUnitAmbiguous, result.UnitID, name)
+	return true
 }
 
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.

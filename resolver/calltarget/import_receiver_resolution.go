@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/importresolve"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/dynamicdispatch"
@@ -228,10 +229,12 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	if receiverType == "" || methodName == "" {
 		return false, nil
 	}
-	// A confirmed standard-library receiver is authoritative. Resolve it
-	// before local same-name candidates so a project type cannot shadow it.
-	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
-		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
+	// Concrete catalog receivers keep their authoritative precedence; wildcard
+	// extensions are considered only after actual receiver members.
+	if !builtin.LookupKind(edgeLanguage(e), "*."+methodName, basetypes.KindMethod) {
+		if spec, ok := builtinMethod(receiverType, methodName, e); ok {
+			return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
+		}
 	}
 	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 		return r.resolveExternalMethod(ctx, e, spec)
@@ -240,6 +243,10 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType, origin, basetypes.ResolverReasonTypedReceiver)
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
+	}
+	// Real members take precedence over catalog wildcard extension methods.
+	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
+		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
 	}
 	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok {
 		return r.resolveExternalMethod(ctx, e, spec)

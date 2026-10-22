@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/system"
 )
 
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
@@ -71,7 +72,13 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 		if e.To == canonID {
 			continue
 		}
-		e.Origin = basetypes.OriginASTResolved
+		if basetypes.OriginScore(e.Origin) < basetypes.OriginScore(basetypes.OriginASTResolved) {
+			e.Origin = basetypes.OriginASTResolved
+		}
+		e.ResolutionEvidence |= basetypes.EvidenceSystemCatalog
+		basetypes.ClearCandidateEvidence(e)
+		delete(e.Meta, basetypes.MetaSynthetic)
+		delete(e.Meta, basetypes.MetaResolverReason)
 		changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 		if err != nil {
 			return count, stats, err
@@ -103,6 +110,15 @@ func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *
 	}
 	if lang == "" {
 		return basetypes.ToNode{}, false, nil
+	}
+	targetNode.Language = lang
+	decision := system.ResolveBuiltinCall(targetNode, e, basetypes.HasCandidateEvidence(e))
+	if !decision.Resolved() {
+		return basetypes.ToNode{}, false, nil
+	}
+	targetNode.NodeKind = decision.Result.Kind
+	if decision.Result.Kind == basetypes.KindFunction {
+		targetNode.Name, targetNode.Method, targetNode.TypeName = decision.Result.Name, "", ""
 	}
 	tn, ok := lookupLanguageBuiltinToNode(lang, targetNode)
 	return tn, ok, nil

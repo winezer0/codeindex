@@ -274,7 +274,7 @@ func compositionTargetCandidates(ctx *ResolverContext, edge *basetypes.Edge) []*
 func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (builtinMethodSpec, bool) {
 	language := edgeLanguage(e)
 	symbol := receiverType + "." + methodName
-	if !builtin.IsBuiltin(language, symbol) {
+	if !builtin.LookupKind(language, symbol, basetypes.KindMethod) {
 		if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
 			if _, ok := stdlib.LookupReceiverMethod(language, pkgName, receiverType, methodName); ok {
 				return builtinMethodSpec{pkgName: pkgName, name: symbol, layer: basetypes.SystemLayerStdlib}, true

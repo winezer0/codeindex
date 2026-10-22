@@ -11,6 +11,7 @@ import (
 
 type packageKey struct {
 	scopeID, projectID, language, packageName string
+	unitID                                    string
 }
 
 // PackageDependents maps files to other files in the same scoped package.
@@ -22,14 +23,18 @@ func PackageDependents(ctx context.Context, reader graph_store.ContextReader, pa
 	filesByPackage := make(map[packageKey]map[string]struct{})
 	packagesByFile := make(map[string]map[packageKey]struct{})
 	for _, node := range nodes {
-		if node == nil || node.FilePath == "" || node.PkgName == "" || node.ScopeID == "" {
+		if node == nil || node.FilePath == "" || node.PkgName == "" && node.UnitID == "" || node.ScopeID == "" {
 			continue
 		}
 		file, err := scope.NormalizeRepositoryPath(node.FilePath)
 		if err != nil {
 			return nil, err
 		}
-		key := packageKey{node.ScopeID, node.ProjectID, node.Language, node.PkgName}
+		key := packageKey{scopeID: node.ScopeID, projectID: node.ProjectID, language: node.Language, packageName: node.PkgName}
+		if node.PkgName == "" {
+			// An explicit code-unit identity also proves membership in an unnamed namespace.
+			key.unitID = node.UnitID
+		}
 		if filesByPackage[key] == nil {
 			filesByPackage[key] = make(map[string]struct{})
 		}
