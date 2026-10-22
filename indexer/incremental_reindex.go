@@ -57,9 +57,16 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if _, err := stageIdx.InvalidateFilesContext(ctx, absRoot, affected); err != nil {
 		return nil, fmt.Errorf("stage file invalidation: %w", err)
 	}
-	parsePaths, err := incremental.ExistingFiles(absRoot, affected)
+	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
+		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
+		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("inspect incremental files: %w", err)
+		return nil, fmt.Errorf("walk incremental repository: %w", err)
+	}
+	parsePaths, err := indexableAffectedPaths(absRoot, affected, walked.Files)
+	if err != nil {
+		return nil, err
 	}
 	result := &IndexResult{RepoPrefix: idx.repoPrefix}
 	stageIdx.parseFileBatch(ctx, absRoot, parsePaths, result)
@@ -87,13 +94,6 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
-	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
-		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
-		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("walk incremental repository: %w", err)
-	}
 	sidecars, err := stage.SidecarSnapshotContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot incremental sidecars: %w", err)
@@ -124,6 +124,29 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	idx.resolver.SetGraph(idx.graph)
 	result.Resolution = resolution
 	return result, nil
+}
+
+// indexableAffectedPaths restricts reparsing to the authoritative source walk.
+func indexableAffectedPaths(root string, affected []string, files []sourcewalk.WalkedFile) ([]string, error) {
+	paths := make([]string, 0, len(files))
+	for _, file := range files {
+		paths = append(paths, file.Path)
+	}
+	eligible, err := incremental.NormalizeInvalidationPaths(root, paths)
+	if err != nil {
+		return nil, fmt.Errorf("normalize indexable incremental files: %w", err)
+	}
+	changed := make(map[string]bool, len(affected))
+	for _, path := range affected {
+		changed[path] = true
+	}
+	selected := make([]string, 0, len(affected))
+	for _, path := range eligible {
+		if changed[path] {
+			selected = append(selected, path)
+		}
+	}
+	return selected, nil
 }
 
 // stagingIndexer isolates graph and pending dataflow state during publication.

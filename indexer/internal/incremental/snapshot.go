@@ -2,9 +2,6 @@ package incremental
 
 import (
 	"context"
-	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -44,22 +41,6 @@ func MergeSidecars(ctx context.Context, stage *graph_memory.Graph, current, orig
 	return graph_store.SidecarSnapshot{
 		ConstantValues: append(preserved.ConstantValues, current.ConstantValues...),
 	}, nil
-}
-
-// ExistingFiles returns the subset of paths that still exist below root.
-func ExistingFiles(root string, files []string) ([]string, error) {
-	result := make([]string, 0, len(files))
-	for _, file := range files {
-		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(file)))
-		if err == nil {
-			result = append(result, file)
-			continue
-		}
-		if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("stat %s: %w", file, err)
-		}
-	}
-	return result, nil
 }
 
 // RepositorySidecars filters sidecar rows to scopes belonging to one repository.

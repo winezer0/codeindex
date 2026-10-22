@@ -145,10 +145,13 @@ func runIndex(ctx context.Context, args cliArgs) (runErr error) {
 	logger := managedLogger.Slog()
 	progressReport := newProgressLogger(args.progress, logger).Report
 	phaseStarted := time.Now()
-	layout := precontext.ScanLayout(precontext.ScanInput{
+	cfg := buildConfig(args, &precontext.Context{}, logger)
+	exclusions := cfg.ExclusionSpec()
+	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRepo,
 		RepoPrefix:  args.repoPrefix,
 		WorkspaceID: args.workspace,
+		Exclusions:  &exclusions,
 	})
 	progressReport(indexer.IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStarted)})
 	if len(layout.Repos) == 0 {
