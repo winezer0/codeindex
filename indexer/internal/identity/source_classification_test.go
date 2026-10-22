@@ -7,8 +7,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestClassifySourceCallables verifies that only proven source callables change.
-func TestClassifySourceCallables(t *testing.T) {
+// TestClassifySourceNodes verifies that only proven parser declarations change.
+func TestClassifySourceNodes(t *testing.T) {
 	tests := []struct {
 		name string
 		file string
@@ -23,8 +23,7 @@ func TestClassifySourceCallables(t *testing.T) {
 		{name: "different file", edit: func(n *basetypes.Node) { n.FilePath = "other.go" }},
 		{name: "missing location", edit: func(n *basetypes.Node) { n.StartLine = 0 }},
 		{name: "missing path", edit: func(n *basetypes.Node) { n.FilePath = "" }},
-		{name: "file", edit: func(n *basetypes.Node) { n.Kind = basetypes.KindFile }},
-		{name: "closure", edit: func(n *basetypes.Node) { n.Kind = basetypes.KindClosure }},
+		{name: "file without line", edit: func(n *basetypes.Node) { n.Kind = basetypes.KindFile; n.StartLine = 0 }, want: basetypes.ModuleLocalProject},
 		{name: "external", edit: func(n *basetypes.Node) { n.ResolutionState = basetypes.ResolutionExternal }},
 		{name: "http boundary", edit: func(n *basetypes.Node) { n.CallBoundaryKind = basetypes.CallBoundaryHTTP }},
 		{name: "generated declaration", edit: func(n *basetypes.Node) { n.DeclarationOrigin = basetypes.DeclarationGenerated }},
@@ -34,6 +33,37 @@ func TestClassifySourceCallables(t *testing.T) {
 		{name: "absolute source", file: "/src/main.go"},
 		{name: "windows absolute source", file: "C:/src/main.go"},
 		{name: "synthetic source", file: "UNRS::Run"},
+	}
+	for _, kind := range []basetypes.NodeKind{
+		basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure,
+		basetypes.KindType, basetypes.KindInterface, basetypes.KindField,
+		basetypes.KindVariable, basetypes.KindConstant, basetypes.KindEnumMember,
+		basetypes.KindParam, basetypes.KindLocal, basetypes.KindGenericParam, basetypes.KindMacro,
+	} {
+		tests = append(tests, struct {
+			name string
+			file string
+			edit func(*basetypes.Node)
+			want basetypes.ModuleClass
+		}{name: "source " + string(kind), edit: func(n *basetypes.Node) { n.Kind = kind }, want: basetypes.ModuleLocalProject})
+		tests = append(tests, struct {
+			name string
+			file string
+			edit func(*basetypes.Node)
+			want basetypes.ModuleClass
+		}{name: "unlocated " + string(kind), edit: func(n *basetypes.Node) { n.Kind = kind; n.StartLine = 0 }})
+	}
+	for _, kind := range []basetypes.NodeKind{
+		basetypes.KindPackage, basetypes.KindModule, basetypes.KindEvent,
+		basetypes.KindContract, basetypes.KindConfigKey, basetypes.KindString,
+		basetypes.KindTable, basetypes.KindResource,
+	} {
+		tests = append(tests, struct {
+			name string
+			file string
+			edit func(*basetypes.Node)
+			want basetypes.ModuleClass
+		}{name: "excluded " + string(kind), edit: func(n *basetypes.Node) { n.Kind = kind }})
 	}
 	for _, class := range []basetypes.ModuleClass{basetypes.ModuleLocalProject, basetypes.ModuleWorkspace, basetypes.ModuleStandardLibrary, basetypes.ModuleSystem, basetypes.ModuleDependency, basetypes.ModuleGenerated} {
 		tests = append(tests, struct {
@@ -54,20 +84,44 @@ func TestClassifySourceCallables(t *testing.T) {
 			if file == "" {
 				file = "src/main.go"
 			}
-			ClassifySourceCallables([]*basetypes.Node{nil, node}, file)
+			ClassifySourceNodes([]*basetypes.Node{nil, node}, file)
 			before.ModuleClass = tt.want
 			if !reflect.DeepEqual(*node, before) {
 				t.Fatalf("node = %+v, want %+v", *node, before)
 			}
-			ClassifySourceCallables([]*basetypes.Node{node}, file)
+			ClassifySourceNodes([]*basetypes.Node{node}, file)
 			if !reflect.DeepEqual(*node, before) {
 				t.Fatal("classification is not idempotent")
 			}
 		})
 	}
 	unknown := &basetypes.Node{Kind: basetypes.KindFunction, FilePath: "src/main.go", StartLine: 1}
-	ClassifySourceCallables([]*basetypes.Node{unknown}, "")
+	ClassifySourceNodes([]*basetypes.Node{unknown}, "")
 	if unknown.ModuleClass != basetypes.ModuleUnknown {
 		t.Fatal("missing parser source context must remain unknown")
+	}
+}
+
+// TestClassifyDiscoveredFile checks the dedicated producer boundary without lines.
+func TestClassifyDiscoveredFile(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		node *basetypes.Node
+		want basetypes.ModuleClass
+	}{
+		{name: "nil"},
+		{name: "manifest", node: &basetypes.Node{Kind: basetypes.KindFile, FilePath: "go.mod"}, want: basetypes.ModuleLocalProject},
+		{name: "member", node: &basetypes.Node{Kind: basetypes.KindFile, FilePath: "packages/app/package.json"}, want: basetypes.ModuleLocalProject},
+		{name: "module", node: &basetypes.Node{Kind: basetypes.KindModule, FilePath: "go.mod"}},
+		{name: "outside", node: &basetypes.Node{Kind: basetypes.KindFile, FilePath: "../go.mod"}},
+		{name: "generated", node: &basetypes.Node{Kind: basetypes.KindFile, FilePath: "go.mod", DeclarationOrigin: basetypes.DeclarationGenerated}},
+		{name: "explicit", node: &basetypes.Node{Kind: basetypes.KindFile, FilePath: "go.mod", ModuleClass: basetypes.ModuleWorkspace}, want: basetypes.ModuleWorkspace},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ClassifyDiscoveredFile(tt.node)
+			if tt.node != nil && tt.node.ModuleClass != tt.want {
+				t.Fatalf("module class = %v, want %v", tt.node.ModuleClass, tt.want)
+			}
+		})
 	}
 }

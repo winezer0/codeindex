@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Input represents the context required for Phase2 enrich.
@@ -25,6 +26,8 @@ type Input struct {
 	RepoPrefix    string
 	RootPath      string
 	Logger        *slog.Logger
+	// ClassifyDiscoveredFile applies caller-owned classification at file production.
+	ClassifyDiscoveredFile func(*basetypes.Node)
 }
 
 // Run performs deterministic graph enrichment without resolving UNRS semantic placeholders.
@@ -41,11 +44,12 @@ func Run(input Input) (int, error) {
 	}
 	total := 0
 	if err := moduleenrich.MaterializeContext(moduleenrich.MaterializeInput{
-		Context:       ctx,
-		Graph:         input.Graph,
-		ManifestSpecs: input.ManifestSpecs,
-		Workspace:     input.Workspace,
-		Members:       input.Members,
+		Context:                ctx,
+		Graph:                  input.Graph,
+		ManifestSpecs:          input.ManifestSpecs,
+		Workspace:              input.Workspace,
+		Members:                input.Members,
+		ClassifyDiscoveredFile: input.ClassifyDiscoveredFile,
 	}); err != nil {
 		return total, err
 	}

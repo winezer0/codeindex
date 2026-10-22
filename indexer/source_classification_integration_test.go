@@ -9,15 +9,18 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestSourceCallableClassesSurviveIncremental verifies the shared parse boundary
+// TestSourceClassesSurviveIncremental verifies the shared parse boundary
 // and later enrichment/publication using the same real source for both backends.
 // It remains enabled in short mode as a core ownership/publication regression.
-func TestSourceCallableClassesSurviveIncremental(t *testing.T) {
+func TestSourceClassesSurviveIncremental(t *testing.T) {
 	root, err := filepath.Abs("../../vulndemo/others/go-sec-code")
 	require.NoError(t, err)
+	var memoryClasses map[string]basetypes.ModuleClass
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
 			var store graph_store.ContextGraphWriter = graph_memory.New()
@@ -38,31 +41,60 @@ func TestSourceCallableClassesSurviveIncremental(t *testing.T) {
 			result, indexErr := idx.IndexCtx(t.Context(), root)
 			require.NoError(t, indexErr)
 			require.Empty(t, result.FailedFiles)
-			before := sourceCallableClasses(t, store)
+			before := sourceClasses(t, store)
 			require.NotEmpty(t, before)
-			_, indexErr = idx.ReindexFilesContext(t.Context(), root, []string{"pkg/handler/unsafe/untar.go"})
+			if backend == "memory" {
+				memoryClasses = before
+			} else {
+				require.Equal(t, memoryClasses, before)
+			}
+			_, indexErr = idx.ReindexFilesContext(t.Context(), root, []string{"pkg/handler/unsafe/untar.go", "pkg/core/server.go", "pkg/handler/user.go"})
 			require.NoError(t, indexErr)
-			require.Equal(t, before, sourceCallableClasses(t, store))
+			require.Equal(t, before, sourceClasses(t, store))
 		})
 	}
 }
 
-// sourceCallableClasses captures complete callable identity and ownership.
-func sourceCallableClasses(t *testing.T, store graph_store.ContextGraphWriter) map[string]basetypes.ModuleClass {
+// sourceClasses captures complete source identity and ownership across backends.
+func sourceClasses(t *testing.T, store graph_store.ContextGraphWriter) map[string]basetypes.ModuleClass {
 	t.Helper()
 	reader, ok := store.(graph_store.ContextSnapshotReader)
 	require.True(t, ok)
 	nodes, err := reader.AllNodesContext(t.Context())
 	require.NoError(t, err)
 	classes := make(map[string]basetypes.ModuleClass)
+	kinds := make(map[basetypes.NodeKind]bool)
+	service, err := queryserv.NewService(store)
+	require.NoError(t, err)
 	for _, node := range nodes {
-		if node.Kind != basetypes.KindFunction && node.Kind != basetypes.KindMethod {
+		switch node.Kind {
+		case basetypes.KindFile, basetypes.KindFunction, basetypes.KindMethod,
+			basetypes.KindType, basetypes.KindInterface, basetypes.KindField,
+			basetypes.KindParam, basetypes.KindLocal, basetypes.KindVariable,
+			basetypes.KindConstant, basetypes.KindClosure:
+		default:
 			continue
 		}
-		if basetypes.HasSourceLocation(node) && !basetypes.IsExternalNode(node) && node.DeclarationOrigin == basetypes.DeclarationSource {
+		if (node.Kind == basetypes.KindFile || basetypes.HasSourceLocation(node)) && !basetypes.IsExternalNode(node) && node.DeclarationOrigin == basetypes.DeclarationSource {
 			classes[node.ID] = node.ModuleClass
+			if !kinds[node.Kind] || node.Name == "Server" || node.Name == "User" {
+				assertSourceClassAPI(t, service, node)
+			}
+			kinds[node.Kind] = true
 			require.Equal(t, basetypes.ModuleLocalProject, node.ModuleClass, "%s", node.ID)
 		}
 	}
+	for _, kind := range []basetypes.NodeKind{basetypes.KindFile, basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType, basetypes.KindField, basetypes.KindParam, basetypes.KindLocal, basetypes.KindClosure} {
+		require.True(t, kinds[kind], "missing source kind %s", kind)
+	}
 	return classes
+}
+
+// assertSourceClassAPI verifies ownership survives the public symbol projection.
+func assertSourceClassAPI(t *testing.T, service *queryserv.Service, node *basetypes.Node) {
+	t.Helper()
+	detail, err := service.GetSymbolContext(t.Context(), toolscontract.SymbolContextRequest{ID: node.ID, MaxEdges: 1})
+	require.NoError(t, err)
+	require.Equal(t, node.ID, detail.Node.ID)
+	require.Equal(t, basetypes.ModuleLocalProject, detail.Node.ModuleClass)
 }

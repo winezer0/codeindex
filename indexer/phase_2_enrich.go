@@ -8,6 +8,7 @@ import (
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
+	"github.com/winezer0/codeindex/indexer/internal/identity"
 	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
@@ -44,16 +45,17 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 		}
 	}
 	if _, err := enrich.Run(enrich.Input{
-		Context:       ctx,
-		Graph:         graph,
-		ManifestSpecs: manifestSpecs,
-		Workspace:     idx.prectx.Workspace,
-		Members:       idx.prectx.Members,
-		PackageIndex:  idx.prectx.PackageIndex,
-		TSAliasCache:  idx.prectx.TSAliasCache,
-		RepoPrefix:    idx.prectx.Repo.RepoPrefix,
-		RootPath:      idx.prectx.Repo.RootPath,
-		Logger:        idx.logger,
+		Context:                ctx,
+		Graph:                  graph,
+		ManifestSpecs:          manifestSpecs,
+		Workspace:              idx.prectx.Workspace,
+		Members:                idx.prectx.Members,
+		PackageIndex:           idx.prectx.PackageIndex,
+		TSAliasCache:           idx.prectx.TSAliasCache,
+		RepoPrefix:             idx.prectx.Repo.RepoPrefix,
+		RootPath:               idx.prectx.Repo.RootPath,
+		Logger:                 idx.logger,
+		ClassifyDiscoveredFile: identity.ClassifyDiscoveredFile,
 	}); err != nil {
 		return fmt.Errorf("graph enrichment: %w", err)
 	}

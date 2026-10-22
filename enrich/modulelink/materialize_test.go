@@ -13,17 +13,24 @@ import (
 
 func TestMaterializeContext(t *testing.T) {
 	graph := graph_memory.New()
+	var discoveredFiles []string
 	input := MaterializeInput{
 		Context: context.Background(), Graph: graph,
 		ManifestSpecs: []ManifestSpecGroup{{FilePath: "go.mod", Specs: []manifest.Spec{{Ecosystem: "go", Path: "example.com/dependency", Version: "v1.0.0"}}}},
 		Workspace:     &workspace.WorkspaceManifest{Ecosystem: workspace.WorkspaceNPM, ManifestPath: "package.json"},
 		Members:       []workspace.WorkspaceMember{{ManifestPath: "packages/app/package.json", Dir: "packages/app"}},
+		ClassifyDiscoveredFile: func(node *basetypes.Node) {
+			require.Equal(t, basetypes.KindFile, node.Kind)
+			discoveredFiles = append(discoveredFiles, node.FilePath)
+		},
 	}
 	require.NoError(t, MaterializeContext(input))
 	modules, err := graph.NodesByKindContext(t.Context(), basetypes.KindModule)
 	require.NoError(t, err)
 	require.Len(t, modules, 1)
 	require.Equal(t, "example.com/dependency", modules[0].PkgName)
+	require.Equal(t, basetypes.ModuleUnknown, modules[0].ModuleClass)
+	require.Equal(t, []string{"go.mod", "packages/app/package.json"}, discoveredFiles)
 	packages, err := graph.NodesByKindContext(t.Context(), basetypes.KindPackage)
 	require.NoError(t, err)
 	require.Len(t, packages, 1)

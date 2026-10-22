@@ -25,6 +25,8 @@ type MaterializeInput struct {
 	ManifestSpecs []ManifestSpecGroup
 	Workspace     *workspace.WorkspaceManifest
 	Members       []workspace.WorkspaceMember
+	// ClassifyDiscoveredFile is called only for known manifest/member file nodes.
+	ClassifyDiscoveredFile func(*basetypes.Node)
 }
 
 // MaterializeContext writes manifest and workspace context without projecting import dependencies.
@@ -36,16 +38,16 @@ func MaterializeContext(input MaterializeInput) error {
 	if ctx == nil {
 		return errors.New("modulelink: nil context")
 	}
-	_, _, err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSpecs)
+	_, _, err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSpecs, input.ClassifyDiscoveredFile)
 	if err != nil {
 		return err
 	}
-	if err := materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members); err != nil {
+	if err := materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members, input.ClassifyDiscoveredFile); err != nil {
 		return err
 	}
 	return nil
 }
-func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, groups []ManifestSpecGroup) (map[moduleTargetKey][]string, []manifest.Spec, error) {
+func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, groups []ManifestSpecGroup, classifyFile func(*basetypes.Node)) (map[moduleTargetKey][]string, []manifest.Spec, error) {
 	var allNodes []*basetypes.Node
 	var allEdges []*basetypes.Edge
 	var specs []manifest.Spec
@@ -57,6 +59,9 @@ func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphW
 			return nil, nil, fmt.Errorf("modulelink: manifest path is empty")
 		}
 		nodes, edges := BuildGraphArtifacts(group.FilePath, group.Specs)
+		if classifyFile != nil && len(nodes) > 0 {
+			classifyFile(nodes[0])
+		}
 		allNodes = append(allNodes, nodes...)
 		allEdges = append(allEdges, edges...)
 		specs = append(specs, group.Specs...)
@@ -70,12 +75,16 @@ func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphW
 	targets, err := moduleTargetIndexFromNodes(allNodes)
 	return targets, specs, err
 }
-func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
+func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember, classifyFile func(*basetypes.Node)) error {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
 		nodes := []*basetypes.Node{node}
 		for _, member := range members {
-			nodes = append(nodes, workspaceMemberNode(member.ManifestPath))
+			file := workspaceMemberNode(member.ManifestPath)
+			if classifyFile != nil {
+				classifyFile(file)
+			}
+			nodes = append(nodes, file)
 		}
 		return g.AddBatchContext(ctx, nodes, edges)
 	}
