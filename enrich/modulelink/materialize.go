@@ -16,6 +16,8 @@ import (
 type ManifestSpecGroup struct {
 	FilePath string
 	Specs    []manifest.Spec
+	// ParserContext shares the import classification facts for this manifest's module.
+	ParserContext *basetypes.ParserContext
 }
 
 // MaterializeInput represents the input required for module context graph enrichment.
@@ -58,7 +60,7 @@ func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphW
 		if strings.TrimSpace(group.FilePath) == "" {
 			return nil, nil, fmt.Errorf("modulelink: manifest path is empty")
 		}
-		nodes, edges := BuildGraphArtifacts(group.FilePath, group.Specs)
+		nodes, edges := BuildGraphArtifacts(group.FilePath, group.Specs, group.ParserContext)
 		if classifyFile != nil && len(nodes) > 0 {
 			classifyFile(nodes[0])
 		}

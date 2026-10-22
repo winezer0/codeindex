@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -31,11 +32,25 @@ func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, r
 	}
 	for _, contractNode := range candidates {
 		controller, action := railsRouteTarget(contractNode)
-		actionNode := findRailsActionNode(nodes, controller, action)
-		if actionNode == nil {
+		actions := findRailsActionNodes(nodes, contractNode, controller, action)
+		if len(actions) != 1 {
+			annotateRouteBindingDiagnostics(contractNode, actions)
+			status := basetypes.ContractBindingNotFound
+			if len(actions) > 1 {
+				status = basetypes.ContractBindingAmbiguous
+			}
+			contractNode.Meta[basetypes.MetaContractBindingStatus] = string(status)
+			if err := g.AddNodeContext(ctx, contractNode); err != nil {
+				return err
+			}
 			continue
 		}
-		setContractSymbol(contractNode, actionNode.ID)
+		actionNode := actions[0]
+		contractmodel.BindProvider(contractNode, actionNode)
+		clearRouteBindingDiagnostics(contractNode)
+		if err := g.AddNodeContext(ctx, contractNode); err != nil {
+			return err
+		}
 		if err := addHandlerProvideEdge(ctx, g, actionNode, contractNode); err != nil {
 			return err
 		}
@@ -84,30 +99,29 @@ func graphNodesInScope(ctx context.Context, g graph_store.ContextReader, repoPre
 	}
 	return graph_store.ReadNodesByQueryStrict(ctx, g, graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}})
 }
-func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
+
+// findRailsActionNodes retains all matching actions within the route's proven scope.
+func findRailsActionNodes(nodes []*basetypes.Node, route *basetypes.Node, controller, action string) []*basetypes.Node {
+	if route == nil || route.ScopeID == "" || controller == "" || action == "" {
+		return nil
+	}
 	controllerClass := railsControllerClass(controller)
 	controllerFile := railsControllerFile(controller)
+	var result []*basetypes.Node
 	for _, n := range nodes {
-		if n == nil || n.Name != action {
+		if n == nil || n.Name != action || !sameRouteScope(route, n) {
 			continue
 		}
 		if n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindFunction {
 			continue
 		}
-		qualName := strings.ToLower(n.QualName)
-		filePath := strings.ToLower(n.FilePath)
-		if strings.Contains(qualName, strings.ToLower(controllerClass)) ||
-			strings.Contains(filePath, controllerFile) {
-			return n
+		if n.QualName == controllerClass+"."+action || n.TypeName == controllerClass ||
+			n.FilePath == controllerFile || strings.HasSuffix(n.FilePath, "/"+controllerFile) {
+			result = appendUniqueRouteNodes(result, n)
 		}
 	}
-	return nil
-}
-func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
-	if contractNode.Meta == nil {
-		contractNode.Meta = make(map[string]any)
-	}
-	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
+	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
+	return result
 }
 func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter, actionNode, contractNode *basetypes.Node) error {
 	origin := contractOrigin(contractNode)

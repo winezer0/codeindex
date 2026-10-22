@@ -38,9 +38,14 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	manifestSpecs := make([]moduleenrich.ManifestSpecGroup, 0)
 	if idx.prectx.ModuleIndex != nil {
 		for _, module := range idx.prectx.ModuleIndex.ModulesForProject(".") {
+			pc, err := idx.buildParserContext(module.ManifestPath, module.Ecosystem)
+			if err != nil {
+				return fmt.Errorf("build manifest classification context: %w", err)
+			}
 			manifestSpecs = append(manifestSpecs, moduleenrich.ManifestSpecGroup{
-				FilePath: module.ManifestPath,
-				Specs:    module.Dependencies,
+				FilePath:      module.ManifestPath,
+				Specs:         module.Dependencies,
+				ParserContext: pc,
 			})
 		}
 	}

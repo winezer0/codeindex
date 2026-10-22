@@ -75,7 +75,7 @@ func TestBuildBindingDependenciesDisambiguatesEcosystemAndVersion(t *testing.T) 
 	file, firstModule, first := dependencyFixture(t)
 	second := first
 	second.Version = "v2.0.0"
-	nodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{second})
+	nodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{second}, nil)
 	secondModule := nodes[1]
 	secondModule.WorkspaceID, secondModule.RepoPrefix, secondModule.ProjectID, secondModule.ScopeID = file.WorkspaceID, file.RepoPrefix, file.ProjectID, file.ScopeID
 	secondModule.InitNodeID()
@@ -112,7 +112,7 @@ func dependencyFixture(t *testing.T) (*basetypes.Node, *basetypes.Node, manifest
 	spec := manifest.Spec{Ecosystem: "go", Path: "example.com/dependency", Version: "v1.0.0"}
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	require.NoError(t, err)
-	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, nil)
 	module := nodes[1]
 	module.WorkspaceID, module.RepoPrefix, module.ProjectID, module.ScopeID = "workspace", "repo", ".", scopeID
 	module.InitNodeID()

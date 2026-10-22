@@ -35,21 +35,15 @@ var railsResourceRoutes = []struct {
 func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }
-func (e *HandlerBindExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+// Extract records Rails route facts without resolving cross-file action symbols.
+func (e *HandlerBindExtractor) Extract(_ context.Context, filePath string, src []byte, _ memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, ".rb") {
 		return nil
 	}
-	var nodes []*basetypes.Node
-	if store != nil {
-		var err error
-		nodes, err = store.AllNodesContext(ctx)
-		if err != nil {
-			return nil
-		}
-	}
-	return e.extractRails(filePath, src, nodes)
+	// Extraction records route facts; only the scoped resolver confirms a handler.
+	return e.extractRails(filePath, src)
 }
-func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes []*basetypes.Node) []contractmodel.Contract {
+func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []contractmodel.Contract {
 	lines := strings.Split(string(src), "\n")
 	var out []contractmodel.Contract
 	for i, line := range lines {
@@ -72,7 +66,6 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 				}
 				out = append(out, contractmodel.Contract{
 					ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-					SymbolID: findRailsActionSymbol(nodes, resourceName, rr.action),
 					FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 				})
 			}
@@ -105,7 +98,6 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			}
 			out = append(out, contractmodel.Contract{
 				ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-				SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
 				FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 			})
 			continue
@@ -133,55 +125,10 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 		}
 		out = append(out, contractmodel.Contract{
 			ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-			SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
 			FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 		})
 	}
 	return out
-}
-func findRailsActionSymbol(nodes []*basetypes.Node, controller, action string) string {
-	if action == "" {
-		return ""
-	}
-	controllerClass := railsControllerClass(controller)
-	controllerFile := railsControllerFile(controller)
-	for _, n := range nodes {
-		if n == nil || n.Name != action {
-			continue
-		}
-		if n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindFunction {
-			continue
-		}
-		qual := strings.ToLower(n.QualName)
-		filePath := strings.ToLower(n.FilePath)
-		if strings.Contains(qual, strings.ToLower(controllerClass)) ||
-			strings.Contains(filePath, controllerFile) {
-			return n.ID
-		}
-	}
-	return ""
-}
-func railsControllerClass(controller string) string {
-	parts := strings.FieldsFunc(controller, func(r rune) bool {
-		return r == '_' || r == '/' || r == '-'
-	})
-	var b strings.Builder
-	for _, part := range parts {
-		if part == "" {
-			continue
-		}
-		b.WriteString(strings.ToUpper(part[:1]))
-		if len(part) > 1 {
-			b.WriteString(part[1:])
-		}
-	}
-	b.WriteString("Controller")
-	return b.String()
-}
-func railsControllerFile(controller string) string {
-	name := strings.ReplaceAll(controller, "/", "_")
-	name = strings.ReplaceAll(name, "-", "_")
-	return name + "_controller.rb"
 }
 func extractMatchPath(trimmed string) string {
 	start := strings.Index(trimmed, "match")

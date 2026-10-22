@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -40,13 +41,18 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 		if !isProviderRouteContract(contractNode) || !nodeInRepo(contractNode, repoPrefix) {
 			continue
 		}
-		handlers := metadataRouteHandlersFromNodes(nodes, contractNode, repoPrefix)
-		handlers = appendUniqueRouteNodes(handlers, providersFromEdges(edges, nodes, contractNode.ID)...)
+		// Rails controller/action binding is adjudicated by bindHandlerSymbols.
+		if controller, action := railsRouteTarget(contractNode); controller != "" && action != "" {
+			continue
+		}
+		scopedNodes := routeNodesInScope(nodes, contractNode)
+		handlers := metadataRouteHandlersFromNodes(scopedNodes, contractNode, repoPrefix)
+		handlers = appendUniqueRouteNodes(handlers, providersFromEdges(edges, scopedNodes, contractNode.ID)...)
 		if len(handlers) == 1 {
 			if err := addHandlerProvideEdge(ctx, g, handlers[0], contractNode); err != nil {
 				return err
 			}
-			setContractSymbol(contractNode, handlers[0].ID)
+			contractmodel.BindProvider(contractNode, handlers[0])
 			promoteResolvedRouteState(contractNode)
 			clearRouteBindingDiagnostics(contractNode)
 		} else {
@@ -79,7 +85,7 @@ func annotateRouteBindingDiagnostics(contractNode *basetypes.Node, handlers []*b
 	if contractNode.Meta == nil {
 		contractNode.Meta = map[string]any{}
 	}
-	setContractSymbol(contractNode, "")
+	contractNode.Meta[basetypes.MetaSymbolID] = ""
 	diagnostic := basetypes.RouterDiagnosticUnresolvedHandler
 	if len(handlers) > 1 {
 		diagnostic = basetypes.RouterDiagnosticAmbiguousHandler
@@ -274,4 +280,21 @@ func isCallableRouteNode(node *basetypes.Node) bool {
 // nodeInRepo applies the optional repository scope used by contract resolution.
 func nodeInRepo(node *basetypes.Node, repoPrefix string) bool {
 	return repoPrefix == "" || (node != nil && (node.RepoPrefix == repoPrefix || node.PkgName == repoPrefix))
+}
+
+// sameRouteScope requires the complete route identity rather than a repository-only match.
+func sameRouteScope(route, target *basetypes.Node) bool {
+	return route != nil && target != nil && route.ScopeID == target.ScopeID &&
+		route.WorkspaceID == target.WorkspaceID && route.RepoPrefix == target.RepoPrefix && route.ProjectID == target.ProjectID
+}
+
+// routeNodesInScope filters both metadata candidates and existing provider endpoints.
+func routeNodesInScope(nodes map[string]*basetypes.Node, route *basetypes.Node) map[string]*basetypes.Node {
+	result := make(map[string]*basetypes.Node)
+	for id, node := range nodes {
+		if sameRouteScope(route, node) {
+			result[id] = node
+		}
+	}
+	return result
 }

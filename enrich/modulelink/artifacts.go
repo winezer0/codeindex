@@ -11,7 +11,7 @@ import (
 )
 
 // BuildGraphArtifacts converts dependency manifests into module nodes and dependency edges.
-func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
+func BuildGraphArtifacts(filePath string, specs []manifest.Spec, pc *basetypes.ParserContext) ([]*basetypes.Node, []*basetypes.Edge) {
 	filePath = filepath.ToSlash(filePath)
 	if len(specs) == 0 || invalidManifestPath(filePath) {
 		return nil, nil
@@ -25,7 +25,9 @@ func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.N
 		id := manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version)
 		if _, ok := seen[id]; !ok {
 			seen[id] = struct{}{}
-			nodes = append(nodes, moduleNode(filePath, spec, id))
+			node := moduleNode(filePath, spec, id)
+			node.ModuleClass = pc.ClassifyImportModule(spec.Path)
+			nodes = append(nodes, node)
 		}
 		edges = append(edges, dependencyEdge(filePath, spec, id))
 	}

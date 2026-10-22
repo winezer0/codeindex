@@ -118,6 +118,9 @@ func supplementEventLine(node *basetypes.Node, eventLines map[string]int) *baset
 
 // routeSymbolID selects a confirmed route handler without falling back to the registration function.
 func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID string, nodes []*basetypes.Node) string {
+	if event != nil && event.Meta[basetypes.MetaRole] == basetypes.ContractRoleConsumer {
+		return registrationID
+	}
 	if event == nil || !isRouteEvent(event) {
 		return registrationID
 	}
@@ -322,8 +325,12 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 			meta[key] = value
 		}
 	}
+	role := contractmodel.RoleProvider
+	if n.Meta[basetypes.MetaRole] == basetypes.ContractRoleConsumer {
+		role = contractmodel.RoleConsumer
+	}
 	return &contractmodel.Contract{
-		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		ID: contractID, Type: contractmodel.ContractHTTP, Role: role,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),
 	}
 }
@@ -392,6 +399,11 @@ func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Con
 	path, _ := n.Meta[basetypes.MetaPath].(string)
 	if path == "" {
 		path = n.Name
+	}
+	// Registration calls may reference remote endpoints. A provider needs service evidence.
+	if n.Meta[basetypes.MetaRole] != basetypes.ContractRoleProvider &&
+		n.Meta[basetypes.MetaRouterFrameworkProof] == nil && len(routeHandlerCandidates(n)) == 0 {
+		symbolID = ""
 	}
 	return &contractmodel.Contract{
 		ID:   contractmodel.MakeContractID(contractmodel.ContractWS, path, "", "", ""),

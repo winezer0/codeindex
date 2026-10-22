@@ -27,6 +27,9 @@ func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
 	}
 	binding := bindContractSymbol(c, result.Nodes)
 	node := contractNode(c, binding)
+	if c.Role == contractmodel.RoleProvider && binding.Status == basetypes.ContractBindingResolved && routeProvidesAllowed(c) {
+		contractmodel.BindProvider(node, binding.Provider)
+	}
 	if !hasContractNode(result.Nodes, node.ID) {
 		result.AddNode(node)
 	}

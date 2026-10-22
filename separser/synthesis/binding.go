@@ -7,57 +7,54 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-type contractBindingStatus string
-
-const (
-	contractBindingResolved  contractBindingStatus = "resolved"
-	contractBindingAmbiguous contractBindingStatus = "ambiguous"
-	contractBindingNotFound  contractBindingStatus = "not_found"
-	contractBindingInvalid   contractBindingStatus = "invalid"
-)
-
 type contractSymbolBinding struct {
 	ID         string
-	Status     contractBindingStatus
+	Provider   *basetypes.Node
+	Status     basetypes.ContractBindingStatus
 	Candidates []string
 	Reason     string
 }
 
 func bindContractSymbol(c contractmodel.Contract, nodes []*basetypes.Node) contractSymbolBinding {
 	if c.SymbolID == "" {
-		return contractSymbolBinding{Status: contractBindingInvalid, Reason: "missing_symbol_id"}
+		return contractSymbolBinding{Status: basetypes.ContractBindingInvalid, Reason: "missing_symbol_id"}
 	}
-	var exact []string
-	var qualified []string
+	var exact, qualified []*basetypes.Node
 	for _, node := range nodes {
 		if node == nil || node.Kind == basetypes.KindContract || node.ID == "" {
 			continue
 		}
 		if node.ID == c.SymbolID {
-			exact = append(exact, node.ID)
+			exact = append(exact, node)
 			continue
 		}
 		if node.QualName == c.SymbolID && contractScopeMatches(c, node) {
-			qualified = append(qualified, node.ID)
+			qualified = append(qualified, node)
 		}
 	}
 	if len(exact) == 1 {
-		return contractSymbolBinding{ID: exact[0], Status: contractBindingResolved}
+		return contractSymbolBinding{ID: exact[0].ID, Provider: exact[0], Status: basetypes.ContractBindingResolved}
 	}
 	if len(exact) > 1 {
-		return ambiguousBinding(exact, "duplicate_source_id")
+		return ambiguousNodeBinding(exact, "duplicate_source_id")
 	}
 	if len(qualified) == 1 {
-		return contractSymbolBinding{ID: qualified[0], Status: contractBindingResolved}
+		return contractSymbolBinding{ID: qualified[0].ID, Provider: qualified[0], Status: basetypes.ContractBindingResolved}
 	}
 	if len(qualified) > 1 {
-		return ambiguousBinding(qualified, "multiple_qualified_sources")
+		return ambiguousNodeBinding(qualified, "multiple_qualified_sources")
 	}
-	return contractSymbolBinding{Status: contractBindingNotFound, Reason: "source_node_not_found"}
+	return contractSymbolBinding{Status: basetypes.ContractBindingNotFound, Reason: "source_node_not_found"}
 }
-func ambiguousBinding(ids []string, reason string) contractSymbolBinding {
+
+// ambiguousNodeBinding preserves all candidate identities without selecting an owner.
+func ambiguousNodeBinding(nodes []*basetypes.Node, reason string) contractSymbolBinding {
+	ids := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		ids = append(ids, node.ID)
+	}
 	sort.Strings(ids)
-	return contractSymbolBinding{Status: contractBindingAmbiguous, Candidates: ids, Reason: reason}
+	return contractSymbolBinding{Status: basetypes.ContractBindingAmbiguous, Candidates: ids, Reason: reason}
 }
 func contractScopeMatches(c contractmodel.Contract, node *basetypes.Node) bool {
 	if c.WorkspaceID != "" && node.WorkspaceID != "" && c.WorkspaceID != node.WorkspaceID {

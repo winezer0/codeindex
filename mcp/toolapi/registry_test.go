@@ -73,13 +73,15 @@ func TestFlowQuerySchemaMatchesConsumerContract(t *testing.T) {
 		t.Fatalf("required = %#v, want source_ids, target_ids, and profile", tool.InputSchema["required"])
 	}
 }
+
+// TestRiskHotspotsSchemaMatchesConsumerContract verifies optional filters and sorting metadata.
 func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 	tool := findToolInfo(t, newTestRegistry(t).List(), "risk_hotspots")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"entrypoint_only", "file", "include_external", "language", "limit", "node_kind", "package", "page", "page_size", "project_id", "repo_prefix", "scope_id", "workspace_id"}
+	want := []string{"entrypoint_only", "file", "include_external", "language", "limit", "node_kind", "package", "page", "page_size", "project_id", "repo_prefix", "scope_id", "sort_by", "sort_order", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)
@@ -90,6 +92,25 @@ func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 	}
 	if _, ok := tool.InputSchema["required"]; ok {
 		t.Fatalf("required = %#v, want no required properties", tool.InputSchema["required"])
+	}
+	for _, tc := range []struct {
+		name         string
+		values       []string
+		defaultValue string
+	}{
+		{"sort_by", []string{toolscontract.HotspotSortScore, toolscontract.HotspotSortFanIn, toolscontract.HotspotSortFanOut}, toolscontract.HotspotSortScore},
+		{"sort_order", []string{toolscontract.HotspotSortAscending, toolscontract.HotspotSortDescending}, toolscontract.HotspotSortDescending},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			property, ok := properties[tc.name].(map[string]any)
+			if !ok {
+				t.Fatalf("property type = %T, want map[string]any", properties[tc.name])
+			}
+			values, ok := property["enum"].([]string)
+			if !ok || !slices.Equal(values, tc.values) || property["type"] != "string" || property["default"] != tc.defaultValue {
+				t.Fatalf("sorting property = %#v, want string enum %v with default %q", property, tc.values, tc.defaultValue)
+			}
+		})
 	}
 }
 func TestRouteSinkSchemaMatchesEvidenceContract(t *testing.T) {

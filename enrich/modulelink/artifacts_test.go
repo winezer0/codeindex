@@ -4,6 +4,8 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
@@ -15,7 +17,7 @@ func TestBuildGraphArtifacts(t *testing.T) {
 		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0", Line: 6},
 		{Ecosystem: "go", Path: "go.uber.org/zap", Version: "v1.27.1", Indirect: true, Line: 7},
 	}
-	nodes, edges := BuildGraphArtifacts("go.mod", specs)
+	nodes, edges := BuildGraphArtifacts("go.mod", specs, nil)
 	if len(nodes) != 3 {
 		t.Fatalf("expected manifest plus 2 unique nodes, got %d", len(nodes))
 	}
@@ -32,11 +34,32 @@ func TestBuildGraphArtifacts(t *testing.T) {
 	}
 }
 
+// TestBuildGraphArtifactsUsesImportOwnership keeps module nodes aligned with import facts.
+func TestBuildGraphArtifactsUsesImportOwnership(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		pc   *basetypes.ParserContext
+		want basetypes.ModuleClass
+	}{
+		{name: "unknown without context"},
+		{name: "declared dependency", pc: &basetypes.ParserContext{Module: &basetypes.ModuleContext{Dependencies: map[string]string{"example.com/lib": "v1.0.0"}}}, want: basetypes.ModuleDependency},
+		{name: "known local package", pc: &basetypes.ParserContext{Module: &basetypes.ModuleContext{WorkspacePkgs: map[string]bool{"example.com/lib": true}}}, want: basetypes.ModuleLocalProject},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := manifest.Spec{Ecosystem: "go", Path: "example.com/lib", Version: "v1.0.0"}
+			nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, tt.pc)
+			require.Equal(t, tt.want, nodes[1].ModuleClass)
+			require.Equal(t, "go.mod", nodes[1].FilePath)
+			require.Equal(t, basetypes.ModuleUnknown, nodes[0].ModuleClass)
+		})
+	}
+}
+
 func TestBuildGraphArtifactsRejectsEmptyManifestPath(t *testing.T) {
 	nodes, edges := BuildGraphArtifacts("", []manifest.Spec{{
 		Ecosystem: "go",
 		Path:      "github.com/foo/bar",
-	}})
+	}}, nil)
 	if len(nodes) != 0 || len(edges) != 0 {
 		t.Fatalf("empty manifest path produced graph artifacts: nodes=%v edges=%v", nodes, edges)
 	}

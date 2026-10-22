@@ -81,6 +81,7 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			ScopeID:     scopeID,
 		},
 		Module: &basetypes.ModuleContext{
+			ModuleClass:        basetypes.ModuleLocalProject,
 			Root:               projectRoot,
 			Language:           moduleLanguage,
 			ModuleName:         moduleName,

@@ -48,7 +48,7 @@ func TestSourceClassesSurviveIncremental(t *testing.T) {
 			} else {
 				require.Equal(t, memoryClasses, before)
 			}
-			_, indexErr = idx.ReindexFilesContext(t.Context(), root, []string{"pkg/handler/unsafe/untar.go", "pkg/core/server.go", "pkg/handler/user.go"})
+			_, indexErr = idx.ReindexFilesContext(t.Context(), root, []string{"pkg/handler/unsafe/untar.go", "pkg/core/server.go", "pkg/handler/user.go", "main.go", "pkg/router.go", "pkg/conf/conf.go"})
 			require.NoError(t, indexErr)
 			require.Equal(t, before, sourceClasses(t, store))
 		})
@@ -67,6 +67,9 @@ func sourceClasses(t *testing.T, store graph_store.ContextGraphWriter) map[strin
 	service, err := queryserv.NewService(store)
 	require.NoError(t, err)
 	for _, node := range nodes {
+		if assertArtifactClass(t, node) {
+			classes[node.ID] = node.ModuleClass
+		}
 		switch node.Kind {
 		case basetypes.KindFile, basetypes.KindFunction, basetypes.KindMethod,
 			basetypes.KindType, basetypes.KindInterface, basetypes.KindField,
@@ -88,6 +91,30 @@ func sourceClasses(t *testing.T, store graph_store.ContextGraphWriter) map[strin
 		require.True(t, kinds[kind], "missing source kind %s", kind)
 	}
 	return classes
+}
+
+// assertArtifactClass verifies producer-specific ownership on the shared fixture.
+func assertArtifactClass(t *testing.T, node *basetypes.Node) bool {
+	t.Helper()
+	switch node.Kind {
+	case basetypes.KindModule:
+		require.Equal(t, basetypes.ModuleDependency, node.ModuleClass, "%s", node.ID)
+	case basetypes.KindEvent:
+		require.Equal(t, basetypes.ModuleLocalProject, node.ModuleClass, "%s", node.ID)
+	case basetypes.KindContract:
+		want := basetypes.ModuleUnknown
+		if node.Meta[basetypes.MetaRole] == "provider" {
+			want = basetypes.ModuleLocalProject
+			require.Equal(t, string(basetypes.ContractBindingResolved), node.Meta[basetypes.MetaContractBindingStatus], "%s", node.ID)
+			require.NotContains(t, node.Meta, basetypes.MetaContractBindingReason)
+		}
+		require.Equal(t, want, node.ModuleClass, "%s", node.ID)
+	case basetypes.KindConfigKey:
+		require.Equal(t, basetypes.ModuleUnknown, node.ModuleClass, "%s", node.ID)
+	default:
+		return false
+	}
+	return true
 }
 
 // assertSourceClassAPI verifies ownership survives the public symbol projection.

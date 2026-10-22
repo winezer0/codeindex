@@ -174,7 +174,7 @@ func applyPrefixesToContract(reg *contractmodel.Registry, c contractmodel.Contra
 	if method, ok := c.Meta[basetypes.MetaMethod].(string); ok {
 		c.ID = contractmodel.MakeContractID(c.Type, method+" "+path, method, "", path)
 	}
-	reg.ReplaceByID(originalID, []contractmodel.Contract{c})
+	reg.ReplaceInstance(originalID, c)
 }
 
 // cloneMeta deep-copies the Meta map.

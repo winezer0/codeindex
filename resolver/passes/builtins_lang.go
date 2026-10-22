@@ -129,6 +129,7 @@ func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetype
 		if !ok {
 			continue
 		}
+		declaredArity, _ := builtin.LookupArity(lang, name, kind)
 		return basetypes.ToNode{
 			NodeKind:    languageBuiltinNodeKind(kind, target),
 			Name:        name,
@@ -137,7 +138,7 @@ func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetype
 			PkgName:     target.PkgName,
 			SystemLayer: basetypes.SystemLayerBuiltin,
 			Language:    lang,
-			ArgCount:    target.ArgCount,
+			ArgCount:    declaredArity,
 			IsResolved:  true,
 		}, true
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
 )
@@ -236,10 +237,14 @@ func routeMapFact(options Options, moduleRoot string, snapshot *routeMapSnapshot
 
 	var edges []*basetypes.Edge
 	if owner != nil {
+		if event.ModuleClass == basetypes.ModuleUnknown {
+			event.ModuleClass = owner.ModuleClass
+		}
 		edges = append(edges, &basetypes.Edge{From: owner.ID, To: event.ID, Kind: basetypes.EdgeEmits,
 			SourceFile: filePath, Line: route.Line, Origin: origin})
 	}
 	if handler != nil && state == basetypes.RouterResolutionResolved {
+		contractmodel.BindProvider(contract, handler)
 		eventMeta := basetypes.ApplyFrameworkBinding(nil,
 			basetypes.NewAuthoritativeRouteBinding(filePath, route.Line, contractID, event.ID, handler.ID))
 		edges = append(edges, &basetypes.Edge{From: handler.ID, To: event.ID, Kind: basetypes.EdgeProvides,

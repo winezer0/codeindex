@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -193,6 +194,10 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 }
 func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users/{p1}", contractmodel.RoleProvider)
+	route.WorkspaceID, route.RepoPrefix, route.ProjectID = "ws", "repo", "project"
+	scopeID, err := scope.BuildScopeID(route.WorkspaceID, route.RepoPrefix, route.ProjectID)
+	require.NoError(t, err)
+	route.ScopeID = scopeID
 	route.Meta[basetypes.MetaSymbolID] = ""
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{
 		basetypes.MetaPath:       "/users/{p1}",
@@ -202,23 +207,31 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	}
 	action := &basetypes.Node{
 		ID: "UsersController.show", Kind: basetypes.KindMethod, Name: "show",
+		ScopeID: scopeID, WorkspaceID: route.WorkspaceID, RepoPrefix: route.RepoPrefix, ProjectID: route.ProjectID,
 		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
 	}
+	route.InitNodeID()
+	action.InitNodeID()
 	store := newContractTestStore([]*basetypes.Node{route, action}, nil)
-	_, err := Resolve(store, Options{Context: context.Background()})
+	_, err = Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
-	require.Equal(t, "UsersController.show", route.Meta[basetypes.MetaSymbolID])
-	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "UsersController.show", "route-contract", basetypes.EdgeProvides))
+	require.Equal(t, action.ID, route.Meta[basetypes.MetaSymbolID])
+	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), action.ID, route.ID, basetypes.EdgeProvides))
 }
 func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}}
-	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
+	route.Meta[basetypes.MetaContractBindingStatus] = string(basetypes.ContractBindingInvalid)
+	route.Meta[basetypes.MetaContractBindingReason] = "missing_symbol_id"
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go", ModuleClass: basetypes.ModuleLocalProject}
 	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
+	require.Equal(t, handler.ModuleClass, route.ModuleClass)
+	require.Equal(t, string(basetypes.ContractBindingResolved), route.Meta[basetypes.MetaContractBindingStatus])
+	require.NotContains(t, route.Meta, basetypes.MetaContractBindingReason)
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
 

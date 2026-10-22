@@ -50,7 +50,7 @@ func TestProjectBindingDependenciesUsesPersistedCanonicalTarget(t *testing.T) {
 	ctx := context.Background()
 	g := graph_memory.New()
 	spec := manifest.Spec{Ecosystem: "go", Path: "github.com/gin-gonic/gin", Version: "v1.9.0"}
-	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, nil)
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	assert.NoError(t, err)
 	module := nodes[1]
@@ -84,7 +84,7 @@ func TestProjectBindingDependenciesPreservesAmbiguousCanonicalTargets(t *testing
 	spec := manifest.Spec{Ecosystem: "go", Path: "github.com/gin-gonic/gin", Version: "v1.9.0"}
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	assert.NoError(t, err)
-	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, nil)
 	first := nodes[1]
 	first.WorkspaceID, first.RepoPrefix, first.ProjectID, first.ScopeID = "workspace", "repo", ".", scopeID
 	first.InitNodeID()
@@ -150,11 +150,11 @@ func TestModuleTargetIndexIgnoresUnscopedCandidate(t *testing.T) {
 	spec := manifest.Spec{Ecosystem: "go", Path: "gopkg.in/yaml.v3", Version: "v3.0.1"}
 	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	assert.NoError(t, err)
-	scopedNodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	scopedNodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, nil)
 	scoped := scopedNodes[1]
 	scoped.WorkspaceID, scoped.RepoPrefix, scoped.ProjectID, scoped.ScopeID = "workspace", "repo", ".", scopeID
 	scoped.InitNodeID()
-	unscopedNodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{spec})
+	unscopedNodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{spec}, nil)
 	unscoped := unscopedNodes[1]
 	targets, err := moduleTargetIndexFromNodes([]*basetypes.Node{scoped, unscoped})
 	assert.NoError(t, err)
@@ -171,7 +171,7 @@ func TestProjectBindingDependenciesIsolatesScopes(t *testing.T) {
 	secondScope, err := scope.BuildScopeID("workspace", "repo", "second")
 	assert.NoError(t, err)
 	makeNodes := func(projectID, scopeID string) (*basetypes.Node, *basetypes.Node) {
-		artifacts, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+		artifacts, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec}, nil)
 		module := artifacts[1]
 		module.WorkspaceID, module.RepoPrefix, module.ProjectID, module.ScopeID = "workspace", "repo", projectID, scopeID
 		module.InitNodeID()
