@@ -47,7 +47,8 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Main() {}\n"), 0o644))
-	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "index.sqlite"))
+	databasePath := filepath.Join(t.TempDir(), "index.sqlite")
+	store, err := graph_sqlite.Open(databasePath)
 	require.NoError(t, err)
 	defer store.Close()
 	repoPrefix := "repo|."
@@ -75,6 +76,19 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	require.True(t, found)
 	require.False(t, ContextContractStale(state.AnalysisContractSnapshot))
 	require.False(t, analysiscontract.RuntimeContractStale(state.AnalysisContractSnapshot, false))
+	require.NoError(t, store.Close())
+	reader, err := graph_sqlite.OpenReadOnly(databasePath)
+	require.NoError(t, err)
+	require.NoError(t, reader.Close())
+	reopened, err := graph_sqlite.Open(databasePath)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, reopened.Close()) })
+	secondIndexer, err := New(reopened, NewRegistry(), IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", EnableSemanticPhase: false}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, secondIndexer.Close()) })
+	second, err := secondIndexer.IndexCtx(t.Context(), root)
+	require.NoError(t, err)
+	require.False(t, second.ContextContractRebuilt)
 }
 
 func TestRuntimeContractDetectsCallableFallbackChange(t *testing.T) {

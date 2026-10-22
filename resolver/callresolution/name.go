@@ -66,7 +66,7 @@ func ResolveName(request NameRequest) NameResult {
 	return NameResult{Match: MatchGlobalName, Candidates: candidates}
 }
 
-// resolveImportedUnit selects a unique candidate from unnamed imported units.
+// resolveImportedUnit preserves unique or ambiguous candidates from unnamed imported units.
 func resolveImportedUnit(request NameRequest) NameResult {
 	if request.Caller == nil {
 		return NameResult{}
@@ -83,6 +83,9 @@ func resolveImportedUnit(request NameRequest) NameResult {
 	candidates = applyFilter(request, candidates, MatchImportedUnit)
 	if candidate := unique(candidates); candidate != nil {
 		return NameResult{Match: MatchImportedUnit, Candidate: candidate, Candidates: candidates, UnitID: candidate.UnitID}
+	}
+	if len(candidates) > 0 {
+		return NameResult{Match: MatchImportedUnit, Candidates: candidates}
 	}
 	return NameResult{}
 }

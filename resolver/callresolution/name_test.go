@@ -3,6 +3,8 @@ package callresolution
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -10,6 +12,24 @@ type nameIndexFixture struct {
 	bindings []NameBinding
 	units    map[string][]*basetypes.Node
 	names    map[string][]*basetypes.Node
+}
+
+// TestResolveNameKeepsImportedAmbiguity prevents a weaker local fallback from hiding import conflicts.
+func TestResolveNameKeepsImportedAmbiguity(t *testing.T) {
+	first := &basetypes.Node{ID: "first", UnitID: "first-unit"}
+	second := &basetypes.Node{ID: "second", UnitID: "second-unit"}
+	local := &basetypes.Node{ID: "local", UnitID: "local-unit"}
+	index := nameIndexFixture{
+		bindings: []NameBinding{{TargetUnitID: first.UnitID}, {TargetUnitID: second.UnitID}},
+		units: map[string][]*basetypes.Node{
+			"first-unit\x00len": {first}, "second-unit\x00len": {second}, "local-unit\x00len": {local},
+		},
+	}
+	got := ResolveName(NameRequest{Target: "len", Caller: local, Index: index})
+	require.Equal(t, MatchImportedUnit, got.Match)
+	require.Nil(t, got.Candidate)
+	require.Equal(t, []*basetypes.Node{first, second}, got.Candidates)
+	require.Empty(t, got.UnitID)
 }
 
 func (fixture nameIndexFixture) BindingsFor(*basetypes.Node) []NameBinding {

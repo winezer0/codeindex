@@ -4,8 +4,43 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestBuiltinRejectsArityMismatchedGoShadow preserves lexical binding despite invalid arguments.
+func TestBuiltinRejectsArityMismatchedGoShadow(t *testing.T) {
+	store := newTestStore()
+	caller := makeNode("caller", basetypes.KindFunction, "Caller", "main.go", "app")
+	caller.Language, caller.UnitID = basetypes.LanguageGo, "app"
+	var err error
+	caller.ScopeID, err = scope.BuildScopeID("test", "app", ".")
+	require.NoError(t, err)
+	caller.WorkspaceID, caller.RepoPrefix, caller.ProjectID = "test", "app", "."
+	caller.InitNodeID()
+	two, one := basetypes.ExactArity(2), basetypes.ExactArity(1)
+	local := makeNode("local", basetypes.KindFunction, "len", "local.go", "app")
+	local.Language, local.UnitID, local.ArgCount = basetypes.LanguageGo, "app", &two
+	local.ScopeID = caller.ScopeID
+	local.WorkspaceID, local.RepoPrefix, local.ProjectID = "test", "app", "."
+	local.InitNodeID()
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
+		To:     basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one}.ToNodeID(),
+		Origin: basetypes.OriginASTInferred, ResolutionState: basetypes.ResolutionUnresolved}
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, local}, []*basetypes.Edge{edge}))
+	mustResolveAll(t, New(store))
+	got := findCallEdge(store, caller.ID)
+	require.NotNil(t, got)
+	require.True(t, basetypes.IsUnresolvedTarget(got.To), "%#v", got)
+	require.Equal(t, basetypes.SystemLayerNone, basetypes.ToNodeFromID(got.To).SystemLayer)
+	require.Equal(t, basetypes.ResolutionUnresolved, got.ResolutionState)
+	require.Equal(t, true, got.Meta[basetypes.MetaBuiltinShadowed])
+	exclusions, err := basetypes.DecodeCandidateExclusions(got.Meta[basetypes.MetaCandidateExclusions])
+	require.NoError(t, err)
+	require.Equal(t, []basetypes.CandidateExclusion{{CandidateID: local.ID, Evidence: basetypes.EvidenceTypeInference, Reason: basetypes.CandidateExclusionArityConflict, Detail: basetypes.CandidateExclusionArityConflict}}, exclusions)
+}
 
 func TestResolveBuiltinSymbolRequiresIntrinsicBuiltinEvidence(t *testing.T) {
 	tests := []struct {
