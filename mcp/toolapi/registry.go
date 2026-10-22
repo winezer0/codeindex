@@ -357,6 +357,8 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		"node_kind":        stringSchema("Optional graph node kind filter."),
 		"entrypoint_only":  booleanSchema("Return only nodes reachable from an entry point."),
 		"include_external": booleanSchema("Include explicitly classified external, standard-library and builtin symbols; excluded by default."),
+		"sort_by":          map[string]any{"type": "string", "enum": []string{toolscontract.HotspotSortScore, toolscontract.HotspotSortFanIn, toolscontract.HotspotSortFanOut}, "default": toolscontract.HotspotSortScore, "description": "Numeric metric to sort before pagination."},
+		"sort_order":       map[string]any{"type": "string", "enum": []string{toolscontract.HotspotSortAscending, toolscontract.HotspotSortDescending}, "default": toolscontract.HotspotSortDescending, "description": "Ordering direction; equal metrics use ascending node ID."},
 		"limit":            integerSchema("Maximum number of results."),
 		"page":             integerSchema("One-based result page."),
 		"page_size":        integerSchema("Number of results per page."),

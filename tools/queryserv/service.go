@@ -280,3 +280,27 @@ func clampDepth(depth int) int {
 	}
 	return depth
 }
+
+// callerContext returns cancellation when a context is supplied.
+func callerContext(ctx context.Context) error {
+	if ctx == nil {
+		return nil
+	}
+	return ctx.Err()
+}
+
+var _ toolscontract.QueryService = (*Service)(nil)
+var _ toolscontract.SearchService = (*Service)(nil)
+var _ toolscontract.FileService = (*Service)(nil)
+var _ toolscontract.GraphQueryService = (*Service)(nil)
+var _ toolscontract.AnalysisService = (*Service)(nil)
+var _ toolscontract.AuditService = (*Service)(nil)
+
+// resolveCodeEntrypoints delegates to the shared entrypoint resolver.
+func (s *Service) resolveCodeEntrypoints(ctx context.Context, req toolscontract.FindEntrypointsRequest) ([]toolscontract.EntrypointFinding, int, bool, error) {
+	resolver := s.entrypointResolver
+	if resolver == nil {
+		resolver = entrypoint.NewResolver(s.store)
+	}
+	return resolver.Resolve(ctx, req)
+}

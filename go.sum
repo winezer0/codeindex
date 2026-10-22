@@ -81,6 +81,8 @@ github.com/winezer0/goignore v0.0.2 h1:dPXvQv59H6lIMebmyKoJwY0eFMbwRNE13ozMYeynG
 github.com/winezer0/goignore v0.0.2/go.mod h1:AJlkITdkJ7wo1WnXVkvMXltgN4/4r+7uFxNlWiF3b50=
 github.com/winezer0/slogs v0.1.0 h1:NOA977PxvWZvnnUp5nQgmpVXzLIYIUAbBwwBbX6FftM=
 github.com/winezer0/slogs v0.1.0/go.mod h1:d0zxOVPSnC8CUI9imzOVsJ5ki8Yf50vz4mqdJUvqtpQ=
+github.com/winezer0/slogs v0.1.2 h1:Y8zaA1nHQu1DDgWYJjPYwugw4dm9Io8pKEnfi48AJlc=
+github.com/winezer0/slogs v0.1.2/go.mod h1:d0zxOVPSnC8CUI9imzOVsJ5ki8Yf50vz4mqdJUvqtpQ=
 golang.org/x/mod v0.38.0 h1:MECBjubtXD7yj4HrhIUcywNaGeNVUdfVnxmPajOk4yk=
 golang.org/x/mod v0.38.0/go.mod h1:V6Xz0pq8TQ3dGqVQ1FVHuelZpAL0uNhSkk9ogYP3c40=
 golang.org/x/sync v0.22.0 h1:SZjpbeLmrCk4xhRSZFNZW5gFUeCeFgjekvI/+gfScek=

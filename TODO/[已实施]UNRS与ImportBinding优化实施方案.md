@@ -408,7 +408,7 @@ parser 的 Edge 构造迁移不再作为本方案提交。建议按以下阶段�
 测试前确认固定缓存：
 
 ```powershell
-$env:GOCACHE = 'C:\ISEC\Deving\mgcodesec\go-build'
+$env:GOCACHE = 'C:\ISEC\Deving\mgcodesec\gobuild'
 $env:GOMODCACHE = 'C:\ISEC\Deving\mgcodesec\gomod'
 go env GOCACHE GOMODCACHE
 ```

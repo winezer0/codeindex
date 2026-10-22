@@ -22,6 +22,8 @@ var (
 	ErrCapabilityUnavailable = errors.New("capability unavailable")
 	// ErrInvalidHotspotNodeKind indicates that a hotspot filter targets a non-callable node kind.
 	ErrInvalidHotspotNodeKind = errors.New("invalid hotspot node kind")
+	// ErrInvalidHotspotSort indicates an unsupported hotspot sort key or direction.
+	ErrInvalidHotspotSort = errors.New("invalid hotspot sort")
 	// ErrRevisionMismatch indicates that a continuation or request targets a stale analysis snapshot.
 	ErrRevisionMismatch = errors.New("revision mismatch")
 	// ErrBackendUnavailable indicates that the graph backend cannot serve the operation.
@@ -66,6 +68,8 @@ func ErrorCode(err error) string {
 		return "search_root_required"
 	case errors.Is(err, ErrInvalidHotspotNodeKind):
 		return "invalid_hotspot_node_kind"
+	case errors.Is(err, ErrInvalidHotspotSort):
+		return "invalid_hotspot_sort"
 	case errors.Is(err, ErrRevisionMismatch):
 		return "revision_mismatch"
 	default:

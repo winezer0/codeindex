@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/hotspot"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -21,6 +21,10 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 // RiskHotspots ranks structural review priorities and excludes explicitly external
 // symbols by default. Unknown classifications remain eligible; scores are not vulnerabilities.
 func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
+	sorting, err := hotspot.NormalizeSort(req.SortBy, req.SortOrder)
+	if err != nil {
+		return toolscontract.RiskHotspotsResult{}, err
+	}
 	for _, kind := range strings.Split(req.NodeKind, ",") {
 		kind = strings.TrimSpace(kind)
 		if kind != "" && kind != string(basetypes.KindFunction) && kind != string(basetypes.KindMethod) {
@@ -33,7 +37,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		return toolscontract.RiskHotspotsResult{}, err
 	}
 	nodes := filterHotspotNodes(scopeNodes, req)
-	fans, err := hotspotFans(ctx, s.store, nodes)
+	fans, err := hotspot.Collect(ctx, s.store, nodes)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -54,12 +58,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		}
 		hotspots = append(hotspots, makeHotspot(node, fan, entry))
 	}
-	sort.SliceStable(hotspots, func(i, j int) bool {
-		if hotspots[i].Score != hotspots[j].Score {
-			return hotspots[i].Score > hotspots[j].Score
-		}
-		return hotspots[i].Node.ID < hotspots[j].Node.ID
-	})
+	hotspot.Sort(hotspots, sorting)
 	page, pageSize := normalizeHotspotPage(req)
 	total := len(hotspots)
 	totalPages := max(1, (total+pageSize-1)/pageSize)
@@ -83,13 +82,15 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 		}
 	}
 	effectiveFilter := req
+	effectiveFilter.SortBy = sorting.By
+	effectiveFilter.SortOrder = sorting.Order
 	effectiveFilter.Limit = pageSize
 	effectiveFilter.Page = page
 	effectiveFilter.PageSize = pageSize
 	return toolscontract.RiskHotspotsResult{
 		Hotspots:           hotspots[start:end],
-		Formula:            "score = 2*fan_in + fan_out + 5*entrypoint_reachable",
-		ScoreVersion:       "v1",
+		Formula:            hotspot.Formula,
+		ScoreVersion:       hotspot.ScoreVersion,
 		GeneratedAt:        time.Now().UTC(),
 		Filter:             effectiveFilter,
 		Limit:              pageSize,
@@ -106,6 +107,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	}, nil
 }
 
+// normalizeHotspotPage applies the shared result limit and page defaults.
 func normalizeHotspotPage(req toolscontract.RiskHotspotsRequest) (int, int) {
 	page := req.Page
 	if page < 1 {
@@ -117,134 +119,8 @@ func normalizeHotspotPage(req toolscontract.RiskHotspotsRequest) (int, int) {
 	}
 	return page, pageSize
 }
-func (s *Service) entrypointReachability(ctx context.Context, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, int, error) {
-	reachable := make(map[string]bool)
-	if len(nodes) == 0 {
-		return reachable, false, 0, nil
-	}
-	queue := make([]string, 0)
-	scannedEdges := 0
-	entrypoints, _, entrypointTruncated, err := s.resolveCodeEntrypoints(ctx, toolscontract.FindEntrypointsRequest{
-		WorkspaceID: filter.WorkspaceID,
-		RepoPrefix:  filter.RepoPrefix,
-		ProjectID:   filter.ProjectID,
-		ScopeID:     filter.ScopeID,
-		Package:     filter.Package,
-		Language:    filter.Language,
-		// The hotspot node set intentionally excludes closures, so its size is
-		// not a safe upper bound for scanning route-handler facts.
-		ScanBudget: defaultScanBudget,
-	})
-	if err != nil {
-		return nil, false, scannedEdges, err
-	}
-	// A route Contract can be the root when its handler is a closure. Keep the
-	// Contract and closure in the traversal state, while hotspot output remains
-	// restricted to ordinary functions and methods.
-	routeEntrypoints := make(map[string]struct{})
-	for _, finding := range entrypoints {
-		if finding.Node.ID == "" {
-			continue
-		}
-		if finding.Node.Kind == basetypes.KindContract || finding.Node.Kind == basetypes.KindEvent {
-			routeEntrypoints[finding.Node.ID] = struct{}{}
-		}
-		if !reachable[finding.Node.ID] {
-			reachable[finding.Node.ID] = true
-			queue = append(queue, finding.Node.ID)
-		}
-	}
-	if budget < 0 {
-		budget = 0
-	}
-	truncated := false
-	for len(queue) > 0 {
-		if budget == 0 {
-			truncated = true
-			break
-		}
-		batchSize := min(len(queue), 64)
-		batch := append([]string(nil), queue[:batchSize]...)
-		queue = queue[batchSize:]
-		outEdges, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, s.store, batch)
-		if err != nil {
-			return nil, false, scannedEdges, err
-		}
-		routeIDs := make([]string, 0, len(batch))
-		for _, id := range batch {
-			if _, ok := routeEntrypoints[id]; ok {
-				routeIDs = append(routeIDs, id)
-			}
-		}
-		inEdges := make(map[string][]*basetypes.Edge)
-		if len(routeIDs) > 0 {
-			inEdges, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, s.store, routeIDs)
-			if err != nil {
-				return nil, false, scannedEdges, err
-			}
-		}
-		candidateIDs := make([]string, 0)
-		candidateSeen := make(map[string]struct{})
-		for _, id := range batch {
-			for _, edge := range inEdges[id] {
-				if budget == 0 {
-					truncated = true
-					break
-				}
-				budget--
-				scannedEdges++
-				if edge == nil || edge.Kind != basetypes.EdgeProvides || edge.From == "" {
-					continue
-				}
-				if _, seen := candidateSeen[edge.From]; seen {
-					continue
-				}
-				candidateSeen[edge.From] = struct{}{}
-				candidateIDs = append(candidateIDs, edge.From)
-			}
-			if truncated {
-				break
-			}
-			for _, edge := range outEdges[id] {
-				if budget == 0 {
-					truncated = true
-					break
-				}
-				budget--
-				scannedEdges++
-				if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == "" || reachable[edge.To] {
-					continue
-				}
-				if _, seen := candidateSeen[edge.To]; seen {
-					continue
-				}
-				candidateSeen[edge.To] = struct{}{}
-				candidateIDs = append(candidateIDs, edge.To)
-			}
-			if truncated {
-				break
-			}
-		}
-		if len(candidateIDs) > 0 {
-			nextNodes, err := s.store.GetNodesByIDsContext(ctx, candidateIDs)
-			if err != nil {
-				return nil, false, scannedEdges, err
-			}
-			for _, id := range candidateIDs {
-				next := nextNodes[id]
-				if !nodeMatchesScopeFilter(next, filter) || reachable[id] {
-					continue
-				}
-				reachable[id] = true
-				queue = append(queue, id)
-			}
-		}
-		if truncated {
-			break
-		}
-	}
-	return reachable, entrypointTruncated || truncated || len(queue) > 0 && budget == 0, scannedEdges, nil
-}
+
+// filterHotspotNodes selects candidates without restricting reachability traversal.
 func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsRequest) []*basetypes.Node {
 	filtered := nodes
 	if req.NodeKind != "" {
@@ -275,61 +151,20 @@ func filterHotspotNodes(nodes []*basetypes.Node, req toolscontract.RiskHotspotsR
 	}
 	return byFile
 }
-func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node) (map[string]graph_store.NodeFanRow, error) {
-	ids := make([]string, 0, len(nodes))
-	for _, node := range nodes {
-		ids = append(ids, node.ID)
-	}
-	out := make(map[string]graph_store.NodeFanRow, len(ids))
-	if agg, ok := store.(graph_store.ContextNodeFanAggregator); ok {
-		rows, err := agg.NodeFanCountsContext(ctx, ids, []basetypes.EdgeKind{basetypes.EdgeCalls}, []basetypes.EdgeKind{basetypes.EdgeCalls})
-		if err != nil {
-			return nil, err
+
+// makeHotspot projects the canonical call metrics and score contributions.
+func makeHotspot(node *basetypes.Node, fan hotspot.Metrics, entry bool) toolscontract.RiskHotspot {
+	score, details := hotspot.Score(fan, entry)
+	factors := make([]string, 0, len(details))
+	for _, detail := range details {
+		if detail.Contribution > 0 {
+			factors = append(factors, detail.Name)
 		}
-		for _, row := range rows {
-			out[row.NodeID] = row
-		}
-		return out, nil
-	}
-	for _, node := range nodes {
-		inEdges, err := readInEdges(ctx, store, node.ID)
-		if err != nil {
-			return nil, err
-		}
-		outEdges, err := readOutEdges(ctx, store, node.ID)
-		if err != nil {
-			return nil, err
-		}
-		out[node.ID] = graph_store.NodeFanRow{NodeID: node.ID, FanIn: countEdges(inEdges, basetypes.EdgeCalls), FanOut: countEdges(outEdges, basetypes.EdgeCalls)}
-	}
-	return out, nil
-}
-func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) toolscontract.RiskHotspot {
-	inValue := float64(fan.FanIn)
-	outValue := float64(fan.FanOut)
-	entryValue := 0.0
-	if entry {
-		entryValue = 1
-	}
-	score := 2*inValue + outValue + 5*entryValue
-	factors := []string{}
-	if fan.FanIn > 0 {
-		factors = append(factors, "fan_in")
-	}
-	if fan.FanOut > 0 {
-		factors = append(factors, "fan_out")
-	}
-	if entry {
-		factors = append(factors, "entrypoint_reachable")
-	}
-	details := []toolscontract.HotspotFactorDetail{
-		{Name: "fan_in", Value: inValue, Weight: 2, Contribution: 2 * inValue},
-		{Name: "fan_out", Value: outValue, Weight: 1, Contribution: outValue},
-		{Name: "entrypoint_reachable", Value: entryValue, Weight: 5, Contribution: 5 * entryValue},
 	}
 	return toolscontract.RiskHotspot{
-		External: basetypes.IsExternalNode(node),
-		Node:     nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut,
+		External: basetypes.IsExternalNode(node), Node: nodeInfo(node), Score: score,
+		FanIn: fan.FanIn, FanOut: fan.FanOut, ProjectFanOut: fan.ProjectFanOut,
+		ExternalFanOut: fan.ExternalFanOut, UnknownFanOut: fan.UnknownFanOut,
 		EntrypointReachable: entry, Factors: factors, FactorDetails: details,
 	}
 }

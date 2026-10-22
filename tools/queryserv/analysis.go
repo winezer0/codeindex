@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
@@ -197,4 +198,134 @@ func uniqueStrings(values []string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// entrypointReachability follows entrypoint call edges within a bounded scope.
+func (s *Service) entrypointReachability(ctx context.Context, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, bool, int, error) {
+	reachable := make(map[string]bool)
+	if len(nodes) == 0 {
+		return reachable, false, 0, nil
+	}
+	queue := make([]string, 0)
+	scannedEdges := 0
+	entrypoints, _, entrypointTruncated, err := s.resolveCodeEntrypoints(ctx, toolscontract.FindEntrypointsRequest{
+		WorkspaceID: filter.WorkspaceID,
+		RepoPrefix:  filter.RepoPrefix,
+		ProjectID:   filter.ProjectID,
+		ScopeID:     filter.ScopeID,
+		Package:     filter.Package,
+		Language:    filter.Language,
+		// The hotspot node set intentionally excludes closures, so its size is
+		// not a safe upper bound for scanning route-handler facts.
+		ScanBudget: defaultScanBudget,
+	})
+	if err != nil {
+		return nil, false, scannedEdges, err
+	}
+	// A route Contract can be the root when its handler is a closure. Keep the
+	// Contract and closure in the traversal state, while hotspot output remains
+	// restricted to ordinary functions and methods.
+	routeEntrypoints := make(map[string]struct{})
+	for _, finding := range entrypoints {
+		if finding.Node.ID == "" {
+			continue
+		}
+		if finding.Node.Kind == basetypes.KindContract || finding.Node.Kind == basetypes.KindEvent {
+			routeEntrypoints[finding.Node.ID] = struct{}{}
+		}
+		if !reachable[finding.Node.ID] {
+			reachable[finding.Node.ID] = true
+			queue = append(queue, finding.Node.ID)
+		}
+	}
+	if budget < 0 {
+		budget = 0
+	}
+	truncated := false
+	for len(queue) > 0 {
+		if budget == 0 {
+			truncated = true
+			break
+		}
+		batchSize := min(len(queue), 64)
+		batch := append([]string(nil), queue[:batchSize]...)
+		queue = queue[batchSize:]
+		outEdges, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, s.store, batch)
+		if err != nil {
+			return nil, false, scannedEdges, err
+		}
+		routeIDs := make([]string, 0, len(batch))
+		for _, id := range batch {
+			if _, ok := routeEntrypoints[id]; ok {
+				routeIDs = append(routeIDs, id)
+			}
+		}
+		inEdges := make(map[string][]*basetypes.Edge)
+		if len(routeIDs) > 0 {
+			inEdges, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, s.store, routeIDs)
+			if err != nil {
+				return nil, false, scannedEdges, err
+			}
+		}
+		candidateIDs := make([]string, 0)
+		candidateSeen := make(map[string]struct{})
+		for _, id := range batch {
+			for _, edge := range inEdges[id] {
+				if budget == 0 {
+					truncated = true
+					break
+				}
+				budget--
+				scannedEdges++
+				if edge == nil || edge.Kind != basetypes.EdgeProvides || edge.From == "" {
+					continue
+				}
+				if _, seen := candidateSeen[edge.From]; seen {
+					continue
+				}
+				candidateSeen[edge.From] = struct{}{}
+				candidateIDs = append(candidateIDs, edge.From)
+			}
+			if truncated {
+				break
+			}
+			for _, edge := range outEdges[id] {
+				if budget == 0 {
+					truncated = true
+					break
+				}
+				budget--
+				scannedEdges++
+				if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To == "" || reachable[edge.To] {
+					continue
+				}
+				if _, seen := candidateSeen[edge.To]; seen {
+					continue
+				}
+				candidateSeen[edge.To] = struct{}{}
+				candidateIDs = append(candidateIDs, edge.To)
+			}
+			if truncated {
+				break
+			}
+		}
+		if len(candidateIDs) > 0 {
+			nextNodes, err := s.store.GetNodesByIDsContext(ctx, candidateIDs)
+			if err != nil {
+				return nil, false, scannedEdges, err
+			}
+			for _, id := range candidateIDs {
+				next := nextNodes[id]
+				if !nodeMatchesScopeFilter(next, filter) || reachable[id] {
+					continue
+				}
+				reachable[id] = true
+				queue = append(queue, id)
+			}
+		}
+		if truncated {
+			break
+		}
+	}
+	return reachable, entrypointTruncated || truncated || len(queue) > 0 && budget == 0, scannedEdges, nil
 }

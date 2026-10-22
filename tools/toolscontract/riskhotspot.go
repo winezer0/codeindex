@@ -2,6 +2,15 @@ package toolscontract
 
 import "time"
 
+// Hotspot sort keys and directions are shared by all query transports.
+const (
+	HotspotSortScore      = "score"
+	HotspotSortFanIn      = "fan_in"
+	HotspotSortFanOut     = "fan_out"
+	HotspotSortAscending  = "asc"
+	HotspotSortDescending = "desc"
+)
+
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
 	RepoPrefix      string `json:"repo_prefix,omitempty"`
@@ -14,6 +23,8 @@ type RiskHotspotsRequest struct {
 	NodeKind        string `json:"node_kind,omitempty"`
 	EntrypointOnly  bool   `json:"entrypoint_only,omitempty"`
 	IncludeExternal bool   `json:"include_external,omitempty"`
+	SortBy          string `json:"sort_by,omitempty"`
+	SortOrder       string `json:"sort_order,omitempty"`
 	Limit           int    `json:"limit,omitempty"`
 	Page            int    `json:"page,omitempty"`
 	PageSize        int    `json:"page_size,omitempty"`
@@ -24,6 +35,7 @@ type HotspotFactorDetail struct {
 	Name         string  `json:"name"`
 	Value        float64 `json:"value"`
 	Weight       float64 `json:"weight"`
+	Transform    string  `json:"transform,omitempty"`
 	Contribution float64 `json:"contribution"`
 }
 
@@ -34,6 +46,9 @@ type RiskHotspot struct {
 	Score               float64               `json:"score"`
 	FanIn               int                   `json:"fan_in"`
 	FanOut              int                   `json:"fan_out"`
+	ProjectFanOut       int                   `json:"project_fan_out"`
+	ExternalFanOut      int                   `json:"external_fan_out"`
+	UnknownFanOut       int                   `json:"unknown_fan_out"`
 	EntrypointReachable bool                  `json:"entrypoint_reachable"`
 	Factors             []string              `json:"factors"`
 	FactorDetails       []HotspotFactorDetail `json:"factor_details"`

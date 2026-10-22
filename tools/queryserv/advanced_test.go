@@ -95,7 +95,7 @@ func TestAdvancedTools(t *testing.T) {
 	}{
 		{name: "hotspots", run: func() error {
 			result, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{})
-			if err == nil && result.Formula != "score = 2*fan_in + fan_out + 5*entrypoint_reachable" {
+			if err == nil && result.Formula != "score = 2*fan_in + project_fan_out + unknown_fan_out + min(log2(1+external_fan_out),3) + 5*entrypoint_reachable" {
 				t.Fatalf("formula = %q", result.Formula)
 			}
 			return err
@@ -129,7 +129,7 @@ func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RiskHotspots: %v", err)
 	}
-	if result.ScoreVersion != "v1" || result.Limit != 1 || result.GeneratedAt.IsZero() {
+	if result.ScoreVersion != "v2" || result.Limit != 1 || result.GeneratedAt.IsZero() {
 		t.Fatalf("metadata = %+v", result)
 	}
 	if result.ReachabilityBudget != 5000 || result.ScannedEdges < 0 {
@@ -141,8 +141,8 @@ func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
 	if result.Hotspots[0].Node.Kind != basetypes.KindFunction {
 		t.Fatalf("node kind = %q, want function", result.Hotspots[0].Node.Kind)
 	}
-	if len(result.Hotspots[0].FactorDetails) != 3 {
-		t.Fatalf("factor details = %+v, want three weighted factors", result.Hotspots[0].FactorDetails)
+	if len(result.Hotspots[0].FactorDetails) != 5 {
+		t.Fatalf("factor details = %+v, want five score contributions", result.Hotspots[0].FactorDetails)
 	}
 	if !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonLimit {
 		t.Fatalf("truncation = %v/%q, want limit truncation", result.Truncated, result.TruncationReason)

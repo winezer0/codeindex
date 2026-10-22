@@ -10,7 +10,7 @@ require (
 	github.com/winezer0/goignore v0.0.2
 	github.com/winezer0/parser v0.1.1
 	github.com/winezer0/semantic v0.0.3
-	github.com/winezer0/slogs v0.1.0
+	github.com/winezer0/slogs v0.1.2
 	golang.org/x/mod v0.38.0
 	golang.org/x/text v0.40.0
 	modernc.org/sqlite v1.54.0
