@@ -3,12 +3,89 @@ package queryserv
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestHotspotExternalCandidates keeps unknown and local symbols while filtering before pagination.
+func TestHotspotExternalCandidates(t *testing.T) {
+	ctx := context.Background()
+	g := graph_memory.New()
+	nodes := []*basetypes.Node{
+		node("a-local", basetypes.KindFunction, "Println", "local.go", 1),
+		node("b-unknown", basetypes.KindFunction, "Unknown", "", 0),
+		node("c-standard", basetypes.KindFunction, "Println", "std.go", 1),
+		node("d-dependency", basetypes.KindFunction, "JSON", "dependency.go", 1),
+		node("e-system", basetypes.KindFunction, "panic", "", 0),
+		node("f-external", basetypes.KindFunction, "Write", "", 0),
+		node("g-boundary", basetypes.KindFunction, "Send", "", 0),
+	}
+	nodes[0].ModuleClass = basetypes.ModuleLocalProject
+	nodes[2].ModuleClass = basetypes.ModuleStandardLibrary
+	nodes[3].ModuleClass = basetypes.ModuleDependency
+	nodes[4].ModuleClass = basetypes.ModuleSystem
+	nodes[5].ResolutionState = basetypes.ResolutionExternal
+	nodes[6].CallBoundaryKind = basetypes.CallBoundaryHTTP
+	if err := g.AddBatchContext(ctx, nodes, []*basetypes.Edge{edge("a-local", "c-standard", basetypes.EdgeCalls, 1)}); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name    string
+		include bool
+		want    []string
+	}{
+		{"default", false, []string{"a-local", "b-unknown"}},
+		{"include external", true, []string{"c-standard", "a-local", "b-unknown", "d-dependency", "e-system", "f-external", "g-boundary"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := svc.RiskHotspots(ctx, toolscontract.RiskHotspotsRequest{IncludeExternal: test.include, PageSize: 100})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, item := range result.Hotspots {
+				ids = append(ids, item.Node.ID)
+				if item.Node.ModuleClass != nodesIndex(nodes, item.Node.ID).ModuleClass {
+					t.Fatalf("module class lost: %+v", item.Node)
+				}
+				if item.External != basetypes.IsExternalNode(nodesIndex(nodes, item.Node.ID)) {
+					t.Fatalf("incorrect external flag: %+v", item)
+				}
+				if item.Score != float64(2*item.FanIn+item.FanOut) {
+					t.Fatalf("score changed: %+v", item)
+				}
+			}
+			if !reflect.DeepEqual(ids, test.want) || result.Total != len(test.want) {
+				t.Fatalf("got %v total=%d; want %v", ids, result.Total, test.want)
+			}
+		})
+	}
+	page, err := svc.RiskHotspots(ctx, toolscontract.RiskHotspotsRequest{Page: 2, PageSize: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.TotalPages != 2 || len(page.Hotspots) != 1 || page.Hotspots[0].Node.ID != "b-unknown" {
+		t.Fatalf("wrong filtered page: %+v", page)
+	}
+}
+
+// nodesIndex returns the matching test node for classification assertions.
+func nodesIndex(nodes []*basetypes.Node, id string) *basetypes.Node {
+	for _, node := range nodes {
+		if node.ID == id {
+			return node
+		}
+	}
+	return nil
+}
 
 func TestAdvancedTools(t *testing.T) {
 	svc := newTestService(t)

@@ -206,6 +206,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// parser normalization before scope rewriting; it must not create synthetic
 	// nodes or detach dataflow edges.
 	edgededup.Normalize(result)
+	// This shared full/incremental boundary still contains only parser output
+	// from the discovered repository file, before supplementary producers run.
+	identity.ClassifySourceCallables(result.Nodes, relPath)
 	timing.extract = time.Since(extractStarted)
 	timing.parser = result.Timing
 	defer releaseResultTree(result)

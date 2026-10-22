@@ -19,7 +19,7 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity
 	// semantics change.
-	ParserContractRevision = 23
+	ParserContractRevision = 24
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 6
 	// ResolverRuleRevision changes when resolver candidate decisions change.

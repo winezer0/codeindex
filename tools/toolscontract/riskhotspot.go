@@ -4,18 +4,19 @@ import "time"
 
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
-	RepoPrefix     string `json:"repo_prefix,omitempty"`
-	WorkspaceID    string `json:"workspace_id,omitempty"`
-	ProjectID      string `json:"project_id,omitempty"`
-	ScopeID        string `json:"scope_id,omitempty"`
-	Package        string `json:"package,omitempty"`
-	Language       string `json:"language,omitempty"`
-	File           string `json:"file,omitempty"`
-	NodeKind       string `json:"node_kind,omitempty"`
-	EntrypointOnly bool   `json:"entrypoint_only,omitempty"`
-	Limit          int    `json:"limit,omitempty"`
-	Page           int    `json:"page,omitempty"`
-	PageSize       int    `json:"page_size,omitempty"`
+	RepoPrefix      string `json:"repo_prefix,omitempty"`
+	WorkspaceID     string `json:"workspace_id,omitempty"`
+	ProjectID       string `json:"project_id,omitempty"`
+	ScopeID         string `json:"scope_id,omitempty"`
+	Package         string `json:"package,omitempty"`
+	Language        string `json:"language,omitempty"`
+	File            string `json:"file,omitempty"`
+	NodeKind        string `json:"node_kind,omitempty"`
+	EntrypointOnly  bool   `json:"entrypoint_only,omitempty"`
+	IncludeExternal bool   `json:"include_external,omitempty"`
+	Limit           int    `json:"limit,omitempty"`
+	Page            int    `json:"page,omitempty"`
+	PageSize        int    `json:"page_size,omitempty"`
 }
 
 // HotspotFactorDetail explains one weighted contribution to a hotspot score.
@@ -28,6 +29,7 @@ type HotspotFactorDetail struct {
 
 // RiskHotspot describes an explainable static-analysis priority signal, not a vulnerability.
 type RiskHotspot struct {
+	External            bool                  `json:"external"`
 	Node                NodeInfo              `json:"node"`
 	Score               float64               `json:"score"`
 	FanIn               int                   `json:"fan_in"`

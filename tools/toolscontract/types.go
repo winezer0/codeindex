@@ -32,19 +32,20 @@ type ScopeFilter struct {
 
 // NodeInfo is the compact node shape returned by query tools.
 type NodeInfo struct {
-	ID          string             `json:"id"`
-	Kind        basetypes.NodeKind `json:"kind"`
-	Name        string             `json:"name"`
-	QualName    string             `json:"qual_name,omitempty"`
-	Package     string             `json:"package,omitempty"`
-	FilePath    string             `json:"file_path,omitempty"`
-	StartLine   int                `json:"start_line,omitempty"`
-	EndLine     int                `json:"end_line,omitempty"`
-	Language    string             `json:"language,omitempty"`
-	RepoPrefix  string             `json:"repo_prefix,omitempty"`
-	WorkspaceID string             `json:"workspace_id,omitempty"`
-	ProjectID   string             `json:"project_id,omitempty"`
-	ScopeID     string             `json:"scope_id,omitempty"`
+	ModuleClass basetypes.ModuleClass `json:"module_class,omitempty"`
+	ID          string                `json:"id"`
+	Kind        basetypes.NodeKind    `json:"kind"`
+	Name        string                `json:"name"`
+	QualName    string                `json:"qual_name,omitempty"`
+	Package     string                `json:"package,omitempty"`
+	FilePath    string                `json:"file_path,omitempty"`
+	StartLine   int                   `json:"start_line,omitempty"`
+	EndLine     int                   `json:"end_line,omitempty"`
+	Language    string                `json:"language,omitempty"`
+	RepoPrefix  string                `json:"repo_prefix,omitempty"`
+	WorkspaceID string                `json:"workspace_id,omitempty"`
+	ProjectID   string                `json:"project_id,omitempty"`
+	ScopeID     string                `json:"scope_id,omitempty"`
 }
 
 // EdgeInfo is the compact edge shape returned by query tools.

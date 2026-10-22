@@ -18,14 +18,8 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 	basetypes.EdgeReferences: true,
 }
 
-// RiskHotspots 返回函数和方法的可解释静态审计优先级。
-//
-// 入参：
-//   - req：仓库范围和结果数量限制。
-//
-// 返回值：
-//   - toolscontract.RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
-//   - error：当前实现不产生运行时错误。
+// RiskHotspots ranks structural review priorities and excludes explicitly external
+// symbols by default. Unknown classifications remain eligible; scores are not vulnerabilities.
 func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
 	for _, kind := range strings.Split(req.NodeKind, ",") {
 		kind = strings.TrimSpace(kind)
@@ -50,6 +44,9 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	}
 	hotspots := make([]toolscontract.RiskHotspot, 0, len(nodes))
 	for _, node := range nodes {
+		if !req.IncludeExternal && basetypes.IsExternalNode(node) {
+			continue
+		}
 		fan := fans[node.ID]
 		entry := reachable[node.ID]
 		if req.EntrypointOnly && !entry {
@@ -331,7 +328,8 @@ func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) t
 		{Name: "entrypoint_reachable", Value: entryValue, Weight: 5, Contribution: 5 * entryValue},
 	}
 	return toolscontract.RiskHotspot{
-		Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut,
+		External: basetypes.IsExternalNode(node),
+		Node:     nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut,
 		EntrypointReachable: entry, Factors: factors, FactorDetails: details,
 	}
 }

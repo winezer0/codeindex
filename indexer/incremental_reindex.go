@@ -2,10 +2,12 @@ package indexer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/dataflow"
 	"github.com/winezer0/codeindex/indexer/internal/incremental"
 	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
 	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
@@ -16,7 +18,7 @@ import (
 // an isolated graph, runs enrichment and resolution there, and publishes the
 // completed repository snapshot atomically. A parse or resolver failure leaves
 // the published graph untouched.
-func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, files []string) (*IndexResult, error) {
+func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, files []string) (_ *IndexResult, retErr error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -51,6 +53,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 		return nil, fmt.Errorf("clone graph for incremental staging: %w", err)
 	}
 	stageIdx := idx.stagingIndexer(stage)
+	defer func() { retErr = errors.Join(retErr, stageIdx.pendingDataflowStore.Close()) }()
 	if _, err := stageIdx.InvalidateFilesContext(ctx, absRoot, affected); err != nil {
 		return nil, fmt.Errorf("stage file invalidation: %w", err)
 	}
@@ -61,7 +64,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result := &IndexResult{RepoPrefix: idx.repoPrefix}
 	stageIdx.parseFileBatch(ctx, absRoot, parsePaths, result)
 	if len(result.FailedFiles) > 0 || result.QuarantinedFiles > 0 {
-		return nil, fmt.Errorf("incremental parse failed for %d file(s)", len(result.FailedFiles)+result.QuarantinedFiles)
+		return nil, fmt.Errorf("incremental parse failed for %d file(s): %v", len(result.FailedFiles)+result.QuarantinedFiles, result.Errors)
 	}
 	if err := routeengine.Enrich(ctx, routeengine.Options{
 		Graph: stageIdx.graph, ModuleIndex: stageIdx.prectx.ModuleIndex, RepositoryRoot: absRoot,
@@ -122,24 +125,27 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.Resolution = resolution
 	return result, nil
 }
+
+// stagingIndexer isolates graph and pending dataflow state during publication.
 func (idx *Indexer) stagingIndexer(stage *graph_memory.Graph) *Indexer {
 	stageResolver := resolver.New(stage)
 	stageResolver.SetWorkspaceMembership(idx.workspaceFn)
 	return &Indexer{
-		graph:       stage,
-		registry:    idx.registry,
-		resolver:    stageResolver,
-		config:      idx.config,
-		transforms:  idx.transforms,
-		repoPrefix:  idx.repoPrefix,
-		workspaceID: idx.workspaceID,
-		logger:      idx.logger,
-		parsePool:   idx.parsePool,
-		parseQuar:   idx.parseQuar,
-		prectx:      idx.prectx,
-		workspaceFn: idx.workspaceFn,
-		semanticMgr: idx.semanticMgr,
-		rootPath:    idx.rootPath,
-		importNames: idx.importNames,
+		pendingDataflowStore: dataflow.NewStore(),
+		graph:                stage,
+		registry:             idx.registry,
+		resolver:             stageResolver,
+		config:               idx.config,
+		transforms:           idx.transforms,
+		repoPrefix:           idx.repoPrefix,
+		workspaceID:          idx.workspaceID,
+		logger:               idx.logger,
+		parsePool:            idx.parsePool,
+		parseQuar:            idx.parseQuar,
+		prectx:               idx.prectx,
+		workspaceFn:          idx.workspaceFn,
+		semanticMgr:          idx.semanticMgr,
+		rootPath:             idx.rootPath,
+		importNames:          idx.importNames,
 	}
 }

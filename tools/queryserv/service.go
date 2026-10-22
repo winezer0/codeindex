@@ -106,6 +106,7 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 		return toolscontract.NodeInfo{}
 	}
 	return toolscontract.NodeInfo{
+		ModuleClass: n.ModuleClass,
 		ID:          n.ID,
 		Kind:        n.Kind,
 		Name:        n.Name,

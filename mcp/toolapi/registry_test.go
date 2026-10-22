@@ -79,7 +79,7 @@ func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"entrypoint_only", "file", "language", "limit", "node_kind", "package", "page", "page_size", "project_id", "repo_prefix", "scope_id", "workspace_id"}
+	want := []string{"entrypoint_only", "file", "include_external", "language", "limit", "node_kind", "package", "page", "page_size", "project_id", "repo_prefix", "scope_id", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)
