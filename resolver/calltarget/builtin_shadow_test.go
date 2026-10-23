@@ -48,13 +48,21 @@ func TestVisibleSourceBuiltinBoundary(t *testing.T) {
 				edges = append(edges, &basetypes.Edge{From: parameter.ID, To: caller.ID, Kind: basetypes.EdgeParamOf})
 			}
 			require.NoError(t, store.AddBatchContext(t.Context(), nodes, edges))
+			if tc.language == basetypes.LanguageGo {
+				var bindings []basetypes.LexicalBindingFact
+				if tc.parameter {
+					at := basetypes.LexicalPosition{Line: 1, Column: 1}
+					bindings = append(bindings, basetypes.LexicalBindingFact{Name: "len", ScopeID: 1, Kind: basetypes.LexicalParameter, Declaration: at, VisibleFrom: at, InitializedAt: &at})
+				}
+				addLexicalFile(t, store, caller, bindings)
+			}
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			one := basetypes.ExactArity(1)
 			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: tc.language, ScopeID: caller.ScopeID, ArgCount: &one, IsResolved: tc.prebound}
 			if tc.prebound {
 				target.SystemLayer = basetypes.SystemLayerBuiltin
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, ArgCount: &one, Origin: basetypes.OriginASTInferred}
+			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one, Origin: basetypes.OriginASTInferred}
 			if tc.prebound {
 				edge.ResolutionState, edge.ResolutionEvidence = basetypes.ResolutionResolved, basetypes.EvidenceSystemCatalog
 			}

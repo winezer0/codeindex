@@ -252,9 +252,9 @@ function invoke(Alpha $worker) { $worker->run(); }`,
 			},
 			expected: truthRelation{
 				name: "PHP receiver calls Alpha.run", from: truthNode{fileSuffix: "invoke.php", name: "invoke", kind: basetypes.KindFunction},
-				to: truthNode{fileSuffix: "Alpha.php", name: "run", kind: basetypes.KindMethod, typeName: "Alpha"}, kind: basetypes.EdgeCalls,
+				to: truthNode{fileSuffix: "Alpha.php", name: "run", kind: basetypes.KindMethod, typeName: "alpha"}, kind: basetypes.EdgeCalls,
 				line: 2, origin: basetypes.OriginASTResolved,
-				forbidden: []truthNode{{fileSuffix: "Beta.php", name: "run", kind: basetypes.KindMethod, typeName: "Beta"}},
+				forbidden: []truthNode{{fileSuffix: "Beta.php", name: "run", kind: basetypes.KindMethod, typeName: "beta"}},
 			},
 		},
 		{

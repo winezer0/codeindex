@@ -54,6 +54,12 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	if e == nil || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
 		return candidates
 	}
+	if lang == basetypes.LanguageCpp {
+		candidates = cppVisibleCallCandidates(ctx, e, candidates)
+		if len(candidates) == 0 {
+			return applyCallableCandidateEvaluation(e, candidatepipeline.Evaluation{})
+		}
+	}
 	cacheKey := callCandidateCacheKey(ctx, e, candidates, lang, callArity, ok)
 	if ctx != nil && ctx.callCandidateCache != nil {
 		if cached, exists := ctx.callCandidateCache[cacheKey]; exists {
@@ -65,6 +71,13 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 		ArgumentTypes: argumentcompat.EdgeTypes(e),
 		IsCallable:    func(candidate *basetypes.Node) bool { return isCallableCandidate(candidate) },
 		PolicyDecision: func(candidate *basetypes.Node) callablepolicy.Decision {
+			// Catalog nodes have no source-container access boundary.
+			if isBuiltinNode(candidate) {
+				return callablepolicy.Decision{Compatibility: callablepolicy.Compatible}
+			}
+			if !lexicalCandidateVisible(ctx, e, candidate) {
+				return callablepolicy.Decision{Compatibility: callablepolicy.Rejected}
+			}
 			return callablePolicyDecision(ctx, e, candidate, lang)
 		},
 		DeclarationArity: func(candidate *basetypes.Node) (basetypes.ArityRange, bool) {
@@ -74,6 +87,15 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 			return argumentcompat.NodeTypes(candidate)
 		},
 	})
+	// Preserve rejected catalog diagnostics without admitting builtins as source candidates.
+	source := make([]*basetypes.Node, 0, len(result.Retained))
+	for _, candidate := range result.Retained {
+		if !isBuiltinNode(candidate) {
+			source = append(source, candidate)
+		}
+	}
+	result.Retained = source
+	result.Total = len(source)
 	if ctx != nil && ctx.callCandidateCache != nil {
 		ctx.callCandidateCache[cacheKey] = result.Clone()
 	}
@@ -83,7 +105,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node, language string, arity basetypes.ArityRange, hasArity bool) string {
 	target := basetypes.ToNodeFromID(edge.To)
 	parts := []string{
-		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language,
+		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language, fmt.Sprintf("%d:%d", edge.Line, edge.SourceCol),
 		edgeReceiverType(edge), fmt.Sprintf("%t:%d:%d", hasArity, arity.Min, arity.Max),
 	}
 	parts = append(parts, argumentcompat.EdgeTypes(edge)...)
@@ -238,15 +260,27 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	if r == nil || ctx == nil || e == nil || targetName == "" {
 		return false
 	}
-	var selected *basetypes.Edge
-	for _, call := range ctx.callsiteCalls(e) {
-		if !resolvedCallTargetMatches(call, targetName) {
-			continue
+	selected := lexicalProjectionCall(ctx, e)
+	if selected != nil && !basetypes.IsResolvedTarget(selected.To) {
+		return false
+	}
+	if selected != nil && basetypes.ToNodeFromID(e.To).NodeKind == basetypes.KindParam {
+		for _, ownership := range ctx.outEdgesByNode[e.To] {
+			if ownership.Kind == basetypes.EdgeParamOf && ownership.To == selected.To {
+				return false
+			}
 		}
-		if selected != nil && selected.To != call.To {
-			return false
+	}
+	if selected == nil {
+		for _, call := range ctx.callsiteCalls(e) {
+			if !resolvedCallTargetMatches(call, targetName) {
+				continue
+			}
+			if selected != nil && selected.To != call.To {
+				return false
+			}
+			selected = call
 		}
-		selected = call
 	}
 	if selected == nil {
 		return false

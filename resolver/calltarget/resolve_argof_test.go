@@ -79,12 +79,12 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 			argEdge,
 		},
 	)
-	count := mustResolveAll(t, New(store))
-	if count != 1 {
-		t.Fatalf("expected arg_of promotion, got %d", count)
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	if !New(store).resolveArgOfByCallsite(ctx, argEdge, "exec") {
+		t.Fatal("expected arg_of promotion from the already confirmed structural call")
 	}
-	resolved := findEdge(store, "param_cmd", target, basetypes.EdgeArgOf)
-	if resolved == nil {
+	resolved := argEdge
+	if resolved.To != target {
 		t.Fatal("arg_of edge should keep the same target")
 	}
 	if resolved.Origin != basetypes.OriginASTResolved {

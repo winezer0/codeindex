@@ -10,11 +10,11 @@ import (
 // TestIndexPHPRelativeScopedCalls checks self and parent targets while keeping static late bound.
 func TestIndexPHPRelativeScopedCalls(t *testing.T) {
 	graph, _, _ := IndexVulnDemoFixture(t, "php-relative-scoped", DefaultConfig())
-	want := map[int]string{7: "B", 8: "A", 9: "*"}
+	want := map[int]string{7: "b", 8: "a", 9: "*"}
 	seen := map[int]bool{}
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
 		if edge != nil && edge.Kind == basetypes.EdgeArgOf && edge.Line == 9 {
-			if target := basetypes.ToNodeFromID(edge.To); target.TypeName == "B" {
+			if target := basetypes.ToNodeFromID(edge.To); target.TypeName == "b" {
 				t.Errorf("late-bound argument resolved to B: %#v", edge)
 			}
 		}

@@ -18,7 +18,7 @@ func TestCppOwnerEvidenceSurvivesIndexing(t *testing.T) {
 		}
 		if node.Kind == basetypes.KindMethod {
 			seen[node.Name]++
-			if node.Meta[basetypes.MetaReceiver] != "InnerContract" {
+			if node.Meta[basetypes.MetaReceiver] != "OuterContract::InnerContract" {
 				t.Errorf("method=%s owner=%v", node.Name, node.Meta[basetypes.MetaReceiver])
 			}
 		}

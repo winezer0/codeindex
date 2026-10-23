@@ -173,7 +173,7 @@ func resolveRouteHandlerCandidate(nodes map[string]*basetypes.Node, value, repoP
 	}
 	exact := make([]*basetypes.Node, 0, 1)
 	for _, node := range nodes {
-		if (node.ID == candidate || node.QualName == candidate || routeHandlerQualifiedName(node) == candidate || routeHandlerNamespacedName(node) == candidate) &&
+		if (node.ID == candidate || routeHandlerNameMatches(node, candidate)) &&
 			isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
 			exact = append(exact, node)
 		}
@@ -243,7 +243,23 @@ func routeHandlerNamespacedName(node *basetypes.Node) string {
 	if node == nil || node.Language != basetypes.LanguagePHP || node.PkgName == "" || node.TypeName == "" || node.Name == "" {
 		return ""
 	}
+	if strings.Contains(node.TypeName, "\\") {
+		return node.TypeName + "." + node.Name
+	}
 	return node.PkgName + "\\" + node.TypeName + "." + node.Name
+}
+
+// routeHandlerNameMatches adapts PHP's case-insensitive class and method names at this boundary.
+func routeHandlerNameMatches(node *basetypes.Node, candidate string) bool {
+	if node == nil {
+		return false
+	}
+	for _, name := range []string{node.QualName, routeHandlerQualifiedName(node), routeHandlerNamespacedName(node)} {
+		if name == candidate || node.Language == basetypes.LanguagePHP && strings.EqualFold(name, candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 // isProviderRouteContract reports whether a node is a provider route contract.

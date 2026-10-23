@@ -7,7 +7,6 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
-	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
@@ -43,6 +42,7 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			return true, nil
 		}
 		builtinKind, found = decision.Result.Kind, true
+		targetName = decision.Result.Name
 		tn.NodeKind, tn.TypeName, tn.Method = builtinKind, "", ""
 		if builtinKind == basetypes.KindMethod {
 			tn.TypeName = decision.Result.ReceiverType
@@ -103,78 +103,6 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		}
 	}
 	return true, nil
-}
-
-// resolveVisibleSourceCallable gives scoped source declarations precedence over catalog names.
-func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if hasReceiverHint(edge) || edgeReceiverName(edge) != "" {
-		return false
-	}
-	if edgeLanguage(edge) == basetypes.LanguageGo && r.receiverLocalNode(ctx, edge, name) != nil {
-		if edge.Meta == nil {
-			edge.Meta = make(map[string]any)
-		}
-		edge.Meta[basetypes.MetaBuiltinShadowed] = true
-		edge.ResolutionEvidence &^= basetypes.EvidenceSystemCatalog
-		target := basetypes.ToNodeFromID(edge.To)
-		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
-		decision := resolution.CandidateDecision(nil, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
-		decision.Apply(edge)
-		return true
-	}
-	result := callresolution.ResolveName(callresolution.NameRequest{
-		Target: name, Caller: ctx.nodeByID[edge.From], Index: nameResolutionIndex{ResolverContext: ctx},
-		Filter: func(nodes []*basetypes.Node, _ callresolution.NameMatch) []*basetypes.Node {
-			var source []*basetypes.Node
-			for _, node := range nodes {
-				if node != nil && node.FilePath != "" && !isSyntheticNode(node) && !isBuiltinNode(node) {
-					source = append(source, node)
-				}
-			}
-			if edgeLanguage(edge) == basetypes.LanguageGo {
-				return visibleGoBuiltinShadows(ctx, edge, source)
-			}
-			return filterCallCandidates(ctx, edge, source, edgeLanguage(edge))
-		},
-	})
-	if result.Match != callresolution.MatchCurrentUnit && result.Match != callresolution.MatchImportedUnit {
-		return false
-	}
-	if edgeLanguage(edge) == basetypes.LanguageGo && len(result.Candidates) > 0 {
-		if edge.Meta == nil {
-			edge.Meta = make(map[string]any)
-		}
-		edge.Meta[basetypes.MetaBuiltinShadowed] = true
-		compatible := filterCallCandidates(ctx, edge, result.Candidates, basetypes.LanguageGo)
-		result.Candidate, result.Candidates = nil, compatible
-		if len(compatible) == 1 {
-			result.Candidate = compatible[0]
-		}
-	}
-	edge.ResolutionEvidence &^= basetypes.EvidenceSystemCatalog
-	if result.Candidate != nil {
-		return applyResolvedDecision(ctx, edge, result.Candidate, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
-	}
-	if basetypes.IsResolvedTarget(edge.To) {
-		target := basetypes.ToNodeFromID(edge.To)
-		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
-	}
-	edge.Origin = basetypes.OriginASTInferred
-	annotateCandidateEvidence(ctx, edge, result.Candidates, basetypes.CandidateMatchCodeUnit, basetypes.ResolverReasonByNameCodeUnitAmbiguous, result.UnitID, name)
-	return true
-}
-
-// visibleGoBuiltinShadows checks lexical visibility before call argument compatibility.
-func visibleGoBuiltinShadows(ctx *ResolverContext, edge *basetypes.Edge, nodes []*basetypes.Node) []*basetypes.Node {
-	var visible []*basetypes.Node
-	for _, node := range nodes {
-		if node.Kind == basetypes.KindFunction && node.TypeName == "" && isCallableCandidate(node) && callablePolicyDecision(ctx, edge, node, basetypes.LanguageGo).Compatibility != callablepolicy.Rejected {
-			visible = append(visible, node)
-		}
-	}
-	return visible
 }
 
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.

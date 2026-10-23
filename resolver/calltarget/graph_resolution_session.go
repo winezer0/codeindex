@@ -196,6 +196,9 @@ func materializeBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGrap
 	if err != nil {
 		return nil, err
 	}
+	// Catalog builtins have no source container visibility boundary.
+	node.AccessScopeState = basetypes.AccessScopeStateComplete
+	node.AccessScopes = []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeUnrestricted, Origin: basetypes.AccessScopeOriginDeclaration}}
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 		return nil, err

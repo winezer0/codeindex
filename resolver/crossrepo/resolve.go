@@ -50,7 +50,7 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}
-		if e == nil || isResolved(e.To) {
+		if e == nil || isResolved(e.To) || lexicalLookupBlocksFallback(e) {
 			continue
 		}
 		if e.Kind == basetypes.EdgeCalls {
@@ -228,4 +228,10 @@ func sameWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID, wsI
 		return false, nil
 	}
 	return n.WorkspaceID == wsID || (n.WorkspaceID == "" && n.PkgName == wsID), nil
+}
+
+// lexicalLookupBlocksFallback preserves parser-owned scope decisions across resolver passes.
+func lexicalLookupBlocksFallback(edge *basetypes.Edge) bool {
+	state, _ := edge.Meta[basetypes.MetaLexicalState].(string)
+	return state != "" && state != basetypes.LexicalAbsent
 }

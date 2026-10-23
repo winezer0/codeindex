@@ -83,6 +83,15 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}
+	if edgeLanguage(edge) == basetypes.LanguageKotlin {
+		selected := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
+		if imported, ok := kotlinLexicalImport(ctx, edge, selected); ok {
+			if edge.Meta == nil {
+				edge.Meta = make(map[string]any)
+			}
+			edge.Meta[basetypes.MetaImportLocalName] = imported.localName
+		}
+	}
 	return applyResolvedDecision(ctx, edge, candidate, basetypes.EvidenceExplicitImport|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonImportAlias)
 }
 

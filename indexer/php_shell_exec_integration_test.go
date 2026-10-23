@@ -39,7 +39,7 @@ func TestIndexPHPShellExecCall(t *testing.T) {
 		if node == nil {
 			continue
 		}
-		if node.Kind == basetypes.KindMethod && node.Name == "exec" && node.TypeName == "VulnParent" {
+		if node.Kind == basetypes.KindMethod && node.Name == "exec" && node.TypeName == "vulnparent" {
 			callerID = node.ID
 		}
 		if node.Kind == basetypes.KindFunction && node.Name == "shell_exec" {

@@ -41,8 +41,36 @@ func TestIndexer_PHPSimpleUploadLookup(t *testing.T) {
 	t.Run("phpvulnweb resolution coverage", func(t *testing.T) {
 		edges, _, _, _, _, failedFiles, _, _ := indexerRunWithConfig(t, simpleFixturePath("phpvulnweb"), newWebUICompatibleIndexerConfig())
 		require.Zero(t, failedFiles, "PHP vulnerability web fixture must index without failed files")
-		requireEdgeResolutionCoverage(t, "vulndemo/simple/phpvulnweb", edges, 155, 90)
+		assertPHPIncludeConstructBoundaries(t, edges)
+		requireEdgeResolutionCoverage(t, "vulndemo/simple/phpvulnweb", edges, 165, 90)
 	})
+}
+
+// assertPHPIncludeConstructBoundaries keeps reserved constructs resolvable while included symbols remain uncertain.
+func assertPHPIncludeConstructBoundaries(t *testing.T, edges []*basetypes.Edge) {
+	t.Helper()
+	constructs, unknown := 0, 0
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if target.Name == "isset" || target.Name == "empty" {
+			require.Equal(t, basetypes.KindFunction, target.NodeKind)
+			require.Equal(t, basetypes.SystemLayerBuiltin, target.SystemLayer)
+			require.Equal(t, basetypes.ResolutionResolved, basetypes.EffectiveEdgeResolutionState(edge))
+			require.NotZero(t, edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog)
+			require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
+			constructs++
+		}
+		if basetypes.IsUnresolvedTarget(edge.To) {
+			require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
+			require.Zero(t, edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog)
+			unknown++
+		}
+	}
+	require.Equal(t, 9, constructs)
+	require.Equal(t, 13, unknown)
 }
 
 // findPHPDeclaration finds a PHP class or interface declaration by name.
@@ -101,8 +129,8 @@ func assertPHPCallTarget(t *testing.T, edges []*basetypes.Edge, want phpCallExpe
 		}
 		from := basetypes.ToNodeFromID(edge.From)
 		to := basetypes.ToNodeFromID(edge.To)
-		if from.TypeName != want.fromType || targetSymbolName(from) != want.fromMethod ||
-			to.TypeName != want.targetType || targetSymbolName(to) != want.targetMethod {
+		if from.TypeName != strings.ToLower(want.fromType) || targetSymbolName(from) != want.fromMethod ||
+			to.TypeName != strings.ToLower(want.targetType) || targetSymbolName(to) != want.targetMethod {
 			continue
 		}
 		require.Equal(t, basetypes.ResolutionResolved, edge.ResolutionState)
@@ -121,8 +149,8 @@ func assertPHPCallAbsent(t *testing.T, edges []*basetypes.Edge, want phpCallExpe
 		}
 		from := basetypes.ToNodeFromID(edge.From)
 		to := basetypes.ToNodeFromID(edge.To)
-		if from.TypeName == want.fromType && targetSymbolName(from) == want.fromMethod &&
-			to.TypeName == want.targetType && targetSymbolName(to) == want.targetMethod {
+		if from.TypeName == strings.ToLower(want.fromType) && targetSymbolName(from) == want.fromMethod &&
+			to.TypeName == strings.ToLower(want.targetType) && targetSymbolName(to) == want.targetMethod {
 			t.Fatalf("unexpected PHP call %s.%s -> %s.%s in %s", want.fromType, want.fromMethod, want.targetType, want.targetMethod, want.sourceFile)
 		}
 	}

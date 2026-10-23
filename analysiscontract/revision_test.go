@@ -96,3 +96,108 @@ func TestContractStaleRejectsUnknownFields(t *testing.T) {
 		t.Fatal("contract with an unknown field was accepted")
 	}
 }
+
+// TestRuntimePolicyIdentity rejects missing and mismatched callable fallback policies.
+func TestRuntimePolicyIdentity(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		name := "disabled"
+		if enabled {
+			name = "enabled"
+		}
+		t.Run(name, func(t *testing.T) {
+			stored := ContractSnapshotWithStdlibCallableFallback(enabled)
+			if ContractStale(stored) || RuntimeContractStale(stored, enabled) {
+				t.Fatal("current runtime policy requires an unexpected rebuild")
+			}
+			if !RuntimeContractStale(stored, !enabled) {
+				t.Fatal("changed runtime policy did not invalidate the graph")
+			}
+		})
+	}
+	if !RuntimeContractStale(ContractSnapshot(), false) {
+		t.Fatal("missing runtime policy did not invalidate the graph")
+	}
+}
+
+// TestContractRejectsMalformedAndPreviousLexicalIdentity exercises rebuild boundaries.
+func TestContractRejectsMalformedAndPreviousLexicalIdentity(t *testing.T) {
+	for _, tc := range []struct{ name, stored string }{
+		{"empty", ""}, {"malformed", "{"}, {"missing", "{}"},
+		{"trailing object", ContractSnapshot() + " {}"},
+		{"trailing garbage", ContractSnapshot() + " invalid"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !ContractStale(tc.stored) || !RuntimeContractStale(tc.stored, false) {
+				t.Fatal("invalid analysis identity was accepted")
+			}
+		})
+	}
+	previous := currentMetadata()
+	previous.ParserContractRevision = 37
+	previous.ResolverRuleRevision = 39
+	wire, err := json.Marshal(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ContractStale(string(wire)) {
+		t.Fatal("previous lexical wire identity was accepted")
+	}
+}
+
+// TestKotlinImportResolverRevisionRejectsPriorGraph invalidates cached decisions from the blocked-alias rule.
+func TestKotlinImportResolverRevisionRejectsPriorGraph(t *testing.T) {
+	previous := currentMetadata()
+	previous.ResolverRuleRevision = 40
+	wire, err := json.Marshal(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ContractStale(string(wire)) {
+		t.Fatal("previous import resolution rule was accepted")
+	}
+}
+
+// TestCSharpLexicalProducerRevisionRejectsPriorGraph requires rebuilding files without lexical facts.
+func TestCSharpLexicalProducerRevisionRejectsPriorGraph(t *testing.T) {
+	previous := currentMetadata()
+	previous.ExtractorRevisions["csharp"] = 34
+	wire, err := json.Marshal(previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ContractStale(string(wire)) {
+		t.Fatal("C# extractor without lexical facts was accepted")
+	}
+}
+
+// TestCSharpConsumerRevisionsRejectPriorGraph invalidates graphs without exact callable owners and lookup gates.
+func TestCSharpConsumerRevisionsRejectPriorGraph(t *testing.T) {
+	for _, field := range []string{"parser", "resolver"} {
+		previous := currentMetadata()
+		if field == "parser" {
+			previous.ParserContractRevision = 38
+		} else {
+			previous.ResolverRuleRevision = 41
+		}
+		wire, err := json.Marshal(previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ContractStale(string(wire)) {
+			t.Fatalf("previous C# %s identity was accepted", field)
+		}
+	}
+}
+
+// TestRevisionSnapshotsAreDetached protects stored identities from mutable extractor maps.
+func TestRevisionSnapshotsAreDetached(t *testing.T) {
+	first := Current(1)
+	before := first.CacheKey()
+	first.ExtractorRevisions["java"] = 0
+	if before == first.CacheKey() {
+		t.Fatal("changed extractor identity did not change the cache key")
+	}
+	if second := Current(1); before != second.CacheKey() {
+		t.Fatal("mutating a returned revision changed the authoritative contract")
+	}
+}

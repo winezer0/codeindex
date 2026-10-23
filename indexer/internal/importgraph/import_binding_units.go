@@ -221,7 +221,14 @@ func bindingCanTargetWorkspaceUnit(binding graph_store.ImportBinding) bool {
 }
 
 func bindingLogicalPathAlternatives(binding graph_store.ImportBinding, logicalPath string) []string {
-	if !strings.EqualFold(binding.Language, basetypes.LanguageRust) || logicalPath == "" || strings.Contains(logicalPath, "/") {
+	if !strings.EqualFold(binding.Language, basetypes.LanguageRust) || logicalPath == "" {
+		return nil
+	}
+	// Standalone crates can place lib.rs and its modules directly at the root.
+	if strings.HasPrefix(binding.UnitHint.LogicalPath, "crate/") && strings.HasPrefix(logicalPath, "src/") {
+		return []string{strings.TrimPrefix(logicalPath, "src/")}
+	}
+	if strings.Contains(logicalPath, "/") {
 		return nil
 	}
 	return []string{path.Join(path.Dir(binding.FilePath), logicalPath), path.Join("src", logicalPath)}

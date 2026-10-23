@@ -99,6 +99,17 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	}
 	request := newResolutionRequest(ctx, e)
 	tn := request.Target
+	if !tn.IsResolved && edgeLanguage(e) == basetypes.LanguageCpp && (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField {
+		if target := cppFieldCandidate(ctx, e); target != nil {
+			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
+		}
+		return false, nil
+	}
+	if !tn.IsResolved {
+		if target := cFieldCandidate(ctx, e); target != nil {
+			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
+		}
+	}
 	if (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField &&
 		e.Meta != nil && e.Meta[basetypes.MetaReceiverEvidence] == basetypes.ReceiverEvidenceNone {
 		return r.resolveSyntheticUnresolved(ctx, e, tn, tn.Name), nil

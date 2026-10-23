@@ -96,6 +96,26 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
+		if lexicalProjectionCall(ctx, e) != nil {
+			continue
+		}
+		if refreshLexicalDecision(ctx, e) {
+			recordMutation(e, basetypes.EdgeKeyOf(e))
+		}
+		previousKey := basetypes.EdgeKeyOf(e)
+		if invalidateLexicalSourceTarget(ctx, e) {
+			recordMutation(e, previousKey)
+		}
+		target := basetypes.ToNodeFromID(e.To)
+		if (!target.IsResolved || target.SystemLayer == basetypes.SystemLayerBuiltin || supportsLexicalLanguage(edgeLanguage(e))) && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) && lexicalBuiltinShadow(ctx, e, target.Name) {
+			if _, builtin := lookupBuiltinKind(edgeLanguage(e), target.Name, basetypes.KindFunction); builtin || supportsLexicalLanguage(edgeLanguage(e)) {
+				oldKey := basetypes.EdgeKeyOf(e)
+				r.resolveVisibleSourceCallable(ctx, e, target.Name)
+				recordMutation(e, oldKey)
+				count++
+				continue
+			}
+		}
 		if !isCanonicalUnresolvedTarget(e.To) {
 			if target := basetypes.ToNodeFromID(e.To); e.Kind == basetypes.EdgeCalls && target.SystemLayer == basetypes.SystemLayerBuiltin && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) {
 				oldKey := basetypes.EdgeKeyOf(e)
@@ -143,6 +163,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		tn := basetypes.ToNodeFromID(e.To)
+		if lexicalBuiltinShadow(ctx, e, tn.Name) {
+			continue
+		}
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
 		}
@@ -181,6 +204,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
 		target := basetypes.ToNodeFromID(e.To)
+		if lexicalBuiltinShadow(ctx, e, target.Name) {
+			continue
+		}
 		if target.Method != "" {
 			targetName = target.Method
 		}
@@ -216,6 +242,14 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		if e.Kind != basetypes.EdgeArgOf {
+			continue
+		}
+		if call := lexicalProjectionCall(ctx, e); call != nil && basetypes.IsUnresolvedTarget(call.To) {
+			oldKey := basetypes.EdgeKeyOf(e)
+			if alignLexicalUnknownArgument(ctx, e) {
+				recordMutation(e, oldKey)
+				count++
+			}
 			continue
 		}
 		tn := basetypes.ToNodeFromID(e.To)
@@ -255,6 +289,13 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		return count, err
 	}
 	count += fromCount
+	for _, edge := range edges {
+		oldKey := basetypes.EdgeKeyOf(edge)
+		if alignLexicalCallResult(ctx, edge) {
+			recordMutation(edge, oldKey)
+			count++
+		}
+	}
 	if len(duplicateKeys) > 0 {
 		if _, err := r.graph.RemoveEdgesByKeyContext(runCtx, duplicateKeys); err != nil {
 			return count, err
@@ -361,6 +402,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		ctx.nodeByID[n.ID] = n
 		if n.Name != "" {
 			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
+			ctx.indexPHPNodeNames(n)
 			if n.UnitID != "" {
 				key := n.UnitID + "\x00" + n.Name
 				ctx.nodesByUnitAndName[key] = append(ctx.nodesByUnitAndName[key], n)
@@ -402,6 +444,9 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 			repo = n.RepoPrefix
 		}
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
+	}
+	if err := ctx.buildLexicalFacts(); err != nil {
+		return nil, err
 	}
 	sortResolverContext(ctx)
 	if err := ctx.buildReachabilityIndex(g); err != nil {

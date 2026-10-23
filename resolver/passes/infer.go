@@ -34,8 +34,15 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 		}
 	}
 	for _, impl := range index.types {
+		// Rust requires an explicit impl; matching method names cannot establish a trait relation.
+		if impl.Language == basetypes.LanguageRust {
+			continue
+		}
 		methods := index.methodSet(impl.ID)
 		for _, iface := range index.interfaces {
+			if iface.Language == basetypes.LanguageRust {
+				continue
+			}
 			ifaceM := index.methodSet(iface.ID)
 			if len(ifaceM) == 0 {
 				continue

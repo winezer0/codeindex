@@ -19,11 +19,11 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity
 	// semantics change.
-	ParserContractRevision = 31
+	ParserContractRevision = 44
 	// ImportSemanticsRevision changes when import or re-export facts change.
-	ImportSemanticsRevision = 6
+	ImportSemanticsRevision = 9
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 33
+	ResolverRuleRevision = 47
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.
@@ -31,19 +31,19 @@ const (
 )
 
 var extractorRevisions = map[string]int{
-	"c":          4,
-	"cpp":        21,
-	"csharp":     34,
+	"c":          5,
+	"cpp":        22,
+	"csharp":     36,
 	"elixir":     1,
-	"go":         54,
-	"java":       32,
-	"javascript": 11,
-	"kotlin":     16,
-	"php":        35,
-	"python":     47,
+	"go":         59,
+	"java":       33,
+	"javascript": 15,
+	"kotlin":     19,
+	"php":        36,
+	"python":     51,
 	"ruby":       1,
-	"rust":       41,
-	"typescript": 98,
+	"rust":       43,
+	"typescript": 102,
 }
 
 // Revision is the complete identity used by query and projection caches.

@@ -19,7 +19,7 @@ func TestPHPSwitchExitFactsPersist(t *testing.T) {
 	for _, name := range []string{"switchReturnExit", "switchThrowExit"} {
 		owners[name] = requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: name, kind: basetypes.KindFunction}).ID
 	}
-	aSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "A"})
+	aSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "a"})
 	paramOwner := map[string]bool{}
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge != nil && edge.Kind == basetypes.EdgeParamOf && edge.To == aSink.ID {
@@ -44,10 +44,10 @@ func TestPHPSwitchExitFactsPersist(t *testing.T) {
 				continue
 			}
 			counts[edge.Line][edge.Kind]++
-			if edge.SourceCol <= 0 || target.TypeName != "A" || !target.IsResolved {
+			if edge.SourceCol <= 0 || target.TypeName != "a" || !target.IsResolved {
 				t.Errorf("line %d: target/site=%#v target=%#v, want resolved A.sink", edge.Line, edge, target)
 			}
-			if edge.From != owners[ownerName] || edge.Meta[basetypes.MetaReceiverType] != "A" {
+			if edge.From != owners[ownerName] || edge.Meta[basetypes.MetaReceiverType] != "a" {
 				t.Errorf("line %d: call owner/receiver=%#v", edge.Line, edge)
 			}
 		} else if paramOwner[edge.To] {

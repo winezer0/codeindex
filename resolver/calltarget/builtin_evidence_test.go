@@ -27,9 +27,11 @@ func TestBuiltinRejectsArityMismatchedGoShadow(t *testing.T) {
 	local.WorkspaceID, local.RepoPrefix, local.ProjectID = "test", "app", "."
 	local.InitNodeID()
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
+		SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
 		To:     basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one}.ToNodeID(),
 		Origin: basetypes.OriginASTInferred, ResolutionState: basetypes.ResolutionUnresolved}
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, local}, []*basetypes.Edge{edge}))
+	addLexicalFile(t, store, caller, nil)
 	mustResolveAll(t, New(store))
 	got := findCallEdge(store, caller.ID)
 	require.NotNil(t, got)

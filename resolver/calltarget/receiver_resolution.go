@@ -267,6 +267,7 @@ func receiverResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge, recei
 }
 
 type ResolverContext struct {
+	lexical              *lexicalContext
 	context              context.Context
 	reader               graph_store.ContextGraphReader
 	edges                []*basetypes.Edge
@@ -370,6 +371,11 @@ func (ctx *ResolverContext) reExportBindingsForFile(fileID string) []graph_store
 }
 func applyReceiverImportBinding(edge *basetypes.Edge, localName, importPath string) {
 	if edge == nil || edge.Meta == nil || localName == "" || importPath == "" {
+		return
+	}
+	// Rust imports identify modules separately from the type selected by the
+	// lexical adapter. Replacing that type with the module loses the receiver.
+	if edgeLanguage(edge) == basetypes.LanguageRust {
 		return
 	}
 	if strings.HasPrefix(strings.TrimSpace(importPath), ".") {

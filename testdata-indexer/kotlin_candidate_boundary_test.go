@@ -75,7 +75,7 @@ func TestIndexer_KotlinCandidateBoundaries(t *testing.T) {
 				}
 				if !want.local && !want.builtin {
 					target := basetypes.ToNode{
-						Name: "run", Method: "run", TypeName: "*", NodeKind: basetypes.KindMethod,
+						Name: "run", NodeKind: basetypes.KindFunction,
 						Language: basetypes.LanguageKotlin, ScopeID: caller.ScopeID,
 						ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0)),
 					}
@@ -85,7 +85,7 @@ func TestIndexer_KotlinCandidateBoundaries(t *testing.T) {
 					target := byID[edge.To]
 					require.NotNil(t, target)
 					require.Equal(t, caller.ScopeID, target.ScopeID)
-					require.Equal(t, basetypes.ResolutionResolved, edge.ResolutionState)
+					require.Equal(t, basetypes.ResolutionResolved, basetypes.EffectiveEdgeResolutionState(edge))
 				}
 				require.Equal(t, expectedID, edge.To)
 				candidates, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])

@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/lexical"
 )
 
 func mustRun(t *testing.T, input Input) Result {
@@ -48,27 +49,53 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 		t.Fatalf("call edge lacks candidate evidence: %#v", edges[0].Meta)
 	}
 }
+
+// TestRunFiltersLanguageBuiltinAndReportsStats requires complete absence evidence before filtering.
 func TestRunFiltersLanguageBuiltinAndReportsStats(t *testing.T) {
-	g := graph_memory.New()
-	ctx := context.Background()
-	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.py", Language: basetypes.LanguagePython}
-	call := &basetypes.Edge{
-		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython}.ToNodeID(),
-		Kind: basetypes.EdgeCalls, SourceFile: "main.py", Line: 3,
-	}
-	if err := g.AddNodeContext(ctx, caller); err != nil {
-		t.Fatal(err)
-	}
-	if err := g.AddEdgeContext(ctx, call); err != nil {
-		t.Fatal(err)
-	}
-	result := mustRun(t, Input{Context: ctx, Graph: g})
-	if result.CallFilter.FilteredCallsTotal != 1 || result.CallFilter.FilteredCallsByRule["python-builtins-console-output"] != 1 {
-		t.Fatalf("call filter stats = %#v", result.CallFilter)
-	}
-	if edges := graph_testutil.OutEdges(t, ctx, g, "caller"); len(edges) != 0 {
-		t.Fatalf("filtered edges = %#v", edges)
+	for _, tc := range []struct {
+		name            string
+		facts, complete bool
+		filtered        int
+	}{{"complete", true, true, 1}, {"missing", false, false, 0}, {"incomplete", true, false, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := graph_memory.New()
+			ctx := t.Context()
+			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.py", Language: basetypes.LanguagePython}
+			call := &basetypes.Edge{
+				From: "caller",
+				To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython}.ToNodeID(),
+				Kind: basetypes.EdgeCalls, SourceFile: "main.py", Line: 3, SourceCol: 1,
+			}
+			if tc.facts {
+				facts := lexical.NewBuilder(basetypes.LexicalPosition{Line: 1, Column: 1}, basetypes.LexicalPosition{Line: 10, Column: 1})
+				facts.Snapshot.Complete = tc.complete
+				wire, err := lexical.Encode(facts.Snapshot)
+				if err != nil {
+					t.Fatal(err)
+				}
+				file := &basetypes.Node{ID: "file", Kind: basetypes.KindFile, FilePath: caller.FilePath, Language: caller.Language, Meta: map[string]any{basetypes.MetaLexicalSnapshot: wire}}
+				if err := g.AddNodeContext(ctx, file); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := g.AddNodeContext(ctx, caller); err != nil {
+				t.Fatal(err)
+			}
+			if err := g.AddEdgeContext(ctx, call); err != nil {
+				t.Fatal(err)
+			}
+			result := mustRun(t, Input{Context: ctx, Graph: g})
+			if result.CallFilter.FilteredCallsTotal != tc.filtered || result.CallFilter.FilteredCallsByRule["python-builtins-console-output"] != tc.filtered {
+				t.Fatalf("call filter stats = %#v", result.CallFilter)
+			}
+			edges := graph_testutil.OutEdges(t, ctx, g, "caller")
+			if len(edges) != 1-tc.filtered {
+				t.Fatalf("filtered edges = %#v", edges)
+			}
+			if tc.filtered == 0 && (edges[0].Meta[basetypes.MetaLexicalState] != basetypes.LexicalUnknown || !basetypes.IsUnresolvedTarget(edges[0].To)) {
+				t.Fatalf("uncertain call was promoted: %#v", edges[0])
+			}
+		})
 	}
 }
 

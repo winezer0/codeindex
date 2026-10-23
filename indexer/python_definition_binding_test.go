@@ -120,10 +120,10 @@ func assertFactoryChainFacts(t *testing.T, store graph_store.Store) {
 	}
 }
 
-// assertRepeatedImportFacts verifies import path and symbol are selected from one source binding.
+// assertRepeatedImportFacts keeps delayed reads of rebound module imports unresolved.
 func assertRepeatedImportFacts(t *testing.T, store graph_store.Store) {
 	t.Helper()
-	want := map[int][2]string{3: {"first", "execute"}, 6: {"second", "execute"}, 9: {"first", "older"}, 12: {"second", "newer"}}
+	want := map[int]string{3: "execute", 6: "execute", 9: "action", 12: "action"}
 	seen := map[int]int{}
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
 		if edge.SourceFile != "repeated_alias.py" || edge.Kind != basetypes.EdgeCalls {
@@ -131,7 +131,7 @@ func assertRepeatedImportFacts(t *testing.T, store graph_store.Store) {
 		}
 		seen[edge.Line]++
 		expected := want[edge.Line]
-		if edge.Meta[basetypes.MetaImportPath] != expected[0] || basetypes.ToNodeFromID(edge.To).Name != expected[1] || edge.SourceCol != 5 {
+		if edge.Meta[basetypes.MetaImportPath] != nil || basetypes.ToNodeFromID(edge.To).Name != expected || edge.SourceCol != 5 || basetypes.IsResolvedTarget(edge.To) {
 			t.Errorf("unexpected import call: %+v", edge)
 		}
 	}
@@ -142,7 +142,7 @@ func assertRepeatedImportFacts(t *testing.T, store graph_store.Store) {
 	}
 }
 
-// assertModuleImportFacts preserves the source-ordered module import evidence through indexing.
+// assertModuleImportFacts rejects source order as execution proof for delayed module reads.
 func assertModuleImportFacts(t *testing.T, store graph_store.Store) {
 	t.Helper()
 	seen := map[int]int{}
@@ -152,9 +152,6 @@ func assertModuleImportFacts(t *testing.T, store graph_store.Store) {
 		}
 		seen[edge.Line]++
 		want := ""
-		if edge.Line == 10 {
-			want = "external"
-		}
 		if got, _ := edge.Meta[basetypes.MetaImportPath].(string); got != want {
 			t.Errorf("line=%d import=%q want=%q", edge.Line, got, want)
 		}

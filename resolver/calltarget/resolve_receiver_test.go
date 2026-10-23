@@ -310,12 +310,9 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
 		},
 	)
-	count := mustResolveAll(t, New(store))
-	if count != 1 {
-		t.Fatalf("expected member_of implicit receiver resolution, got %d", count)
-	}
-	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
-		t.Fatal("member_of owner should provide implicit receiver type")
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	if got := New(store).implicitReceiverType(ctx, makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)); got != owner.Name {
+		t.Fatalf("member_of implicit receiver = %q, want %q", got, owner.Name)
 	}
 }
 

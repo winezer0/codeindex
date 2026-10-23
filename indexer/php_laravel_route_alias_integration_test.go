@@ -44,7 +44,7 @@ func TestIndexPHPLaravelRouteAlias(t *testing.T) {
 			contractID = node.ID
 		}
 		if node.Kind == basetypes.KindMethod && node.Name == "index" {
-			if node.PkgName == `App\Http\Controllers` && node.TypeName == "UserController" {
+			if node.PkgName == `App\Http\Controllers` && node.TypeName == `app\http\controllers\usercontroller` {
 				correctID = node.ID
 			} else {
 				wrongIDs[node.ID] = true

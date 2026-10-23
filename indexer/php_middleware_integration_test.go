@@ -11,7 +11,7 @@ import (
 // TestPHPMiddlewareActionFilterPersists checks static and dynamic filters after indexing.
 func TestPHPMiddlewareActionFilterPersists(t *testing.T) {
 	graph, _, _ := IndexVulnDemoFixture(t, "php-laravel-middleware", DefaultConfig())
-	staticIndex := requireTruthNode(t, graph, truthNode{fileSuffix: "Controllers.php", name: "index", kind: basetypes.KindMethod, typeName: "StaticController"})
+	staticIndex := requireTruthNode(t, graph, truthNode{fileSuffix: "Controllers.php", name: "index", kind: basetypes.KindMethod, typeName: "staticcontroller"})
 	seen := 0
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || edge.Meta[basetypes.MetaDispatchMacro] != "middleware" {
@@ -19,7 +19,7 @@ func TestPHPMiddlewareActionFilterPersists(t *testing.T) {
 		}
 		seen++
 		target := basetypes.ToNodeFromID(edge.To)
-		if edge.Kind != basetypes.EdgeCalls || edge.From != staticIndex.ID || edge.Line != 8 || edge.SourceCol == 0 || target.Name != "handle" || target.TypeName != "AuthMiddleware" {
+		if edge.Kind != basetypes.EdgeCalls || edge.From != staticIndex.ID || edge.Line != 8 || edge.SourceCol == 0 || target.Name != "handle" || target.TypeName != "authmiddleware" {
 			t.Errorf("unexpected middleware fact: edge=%#v target=%#v", edge, target)
 		}
 	}

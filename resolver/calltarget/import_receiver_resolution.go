@@ -198,6 +198,9 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 }
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.Request, methodName string) (bool, error) {
 	e := request.Edge
+	if candidate := rustModuleFunction(ctx, e, methodName); candidate != nil {
+		return applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceLexicalScope|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
+	}
 	if e != nil && e.Meta != nil && e.Meta[basetypes.MetaReceiverMayVary] == true {
 		return false, nil
 	}

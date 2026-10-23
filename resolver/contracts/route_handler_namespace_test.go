@@ -17,4 +17,11 @@ func TestResolvePHPRouteHandlerNamespace(t *testing.T) {
 	if got := resolveRouteHandlerCandidate(nodes, "UserController.index", ""); got != nil {
 		t.Fatalf("ambiguous short route target=%#v", got)
 	}
+	api.TypeName, admin.TypeName = `app\http\controllers\usercontroller`, `app\admin\controllers\usercontroller`
+	if got := resolveRouteHandlerCandidate(nodes, `App\Http\Controllers\UserController.INDEX`, ""); got != api {
+		t.Fatalf("canonical PHP route target=%#v, want api", got)
+	}
+	if got := resolveRouteHandlerCandidate(nodes, `App\Missing\UserController.index`, ""); got != nil {
+		t.Fatalf("unrelated namespace selected=%#v", got)
+	}
 }

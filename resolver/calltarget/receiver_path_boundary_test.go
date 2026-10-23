@@ -1,0 +1,104 @@
+package calltarget
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestReceiverPathValueSources checks typed, forwarded, return-bound and cyclic roots.
+func TestReceiverPathValueSources(t *testing.T) {
+	store := newTestStore()
+	caller := builtinBoundaryNode(t, "Caller", "source.go", basetypes.LanguageGo, basetypes.KindFunction)
+	root := builtinBoundaryNode(t, "root", "source.go", basetypes.LanguageGo, basetypes.KindLocal)
+	typed := builtinBoundaryNode(t, "typed", "source.go", basetypes.LanguageGo, basetypes.KindLocal)
+	factory := builtinBoundaryNode(t, "factory", "source.go", basetypes.LanguageGo, basetypes.KindFunction)
+	factory.Meta = map[string]any{basetypes.MetaReturnType: "*Root"}
+	factory.PkgName = "p"
+	factory.InitNodeID()
+	field := builtinBoundaryNode(t, "child", "source.go", basetypes.LanguageGo, basetypes.KindField)
+	field.PkgName, field.TypeName = "p", "Root"
+	field.Meta = map[string]any{basetypes.MetaFieldType: "*Leaf"}
+	field.InitNodeID()
+	rootType := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+	edges := []*basetypes.Edge{
+		{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
+		{From: typed.ID, To: rootType, Kind: basetypes.EdgeTypedAs},
+		{From: typed.ID, To: root.ID, Kind: basetypes.EdgeValueFlow},
+	}
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, root, typed, factory, field}, edges))
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	resolver := New(store)
+	call := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath, Line: 5, SourceCol: 1, Meta: map[string]any{basetypes.MetaReceiverPath: "root.child"}}
+	require.Equal(t, "p.Leaf", resolver.inferReceiverPathType(ctx, call))
+	require.Equal(t, basetypes.ReceiverEvidenceTyped, call.Meta[basetypes.MetaReceiverEvidence])
+	ctx.inEdgesByNode[root.ID] = []*basetypes.Edge{{From: factory.ID, To: root.ID, Kind: basetypes.EdgeReturnsTo}}
+	require.Equal(t, "p.Root", resolver.receiverNodeType(ctx, root, map[string]bool{}))
+	ctx.inEdgesByNode[root.ID][0].Meta = map[string]any{basetypes.MetaReturnPosition: 1}
+	require.Empty(t, resolver.receiverNodeType(ctx, root, map[string]bool{}))
+	ctx.inEdgesByNode[root.ID] = []*basetypes.Edge{{From: root.ID, To: root.ID, Kind: basetypes.EdgeValueFlow}}
+	require.Empty(t, resolver.receiverNodeType(ctx, root, map[string]bool{}))
+	require.Empty(t, resolver.inferReceiverPathType(nil, call))
+	call.Meta[basetypes.MetaReceiverPath] = "missing.child"
+	require.Empty(t, resolver.inferReceiverPathType(ctx, call))
+	call.Meta[basetypes.MetaReceiverPath] = "root"
+	require.Empty(t, resolver.inferReceiverPathType(ctx, call))
+	call.Meta[basetypes.MetaImportPath] = "p.Root"
+	require.Equal(t, "p.Root", resolver.receiverPathRootType(ctx, call, "root"))
+	require.Empty(t, resolver.receiverPathRootType(ctx, call, ""))
+}
+
+// TestReceiverPathImportedRoots checks aliases, persisted imports and package variables.
+func TestReceiverPathImportedRoots(t *testing.T) {
+	store := newTestStore()
+	caller := builtinBoundaryNode(t, "Caller", "source.go", basetypes.LanguageGo, basetypes.KindFunction)
+	variable := builtinBoundaryNode(t, "Default", "source.go", basetypes.LanguageGo, basetypes.KindVariable)
+	variable.PkgName = "p"
+	variable.InitNodeID()
+	typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, variable}, []*basetypes.Edge{{From: variable.ID, To: typeRef, Kind: basetypes.EdgeTypedAs}}))
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	edge := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath}
+	key := ctx.importBindingFileKeyForEdge(edge)
+	ctx.importAliasesByFile[key] = map[string]importedSymbol{"alias": {importPath: "p"}}
+	resolver := New(store)
+	require.Equal(t, "p", resolver.receiverPathRootType(ctx, edge, "alias"))
+	ctx.importAliasesByFile[key] = nil
+	ctx.bindingsByFile[key] = []graph_store.ImportBinding{{LocalName: "alias", ImportPath: "p"}}
+	require.Equal(t, "p", resolver.receiverPathRootType(ctx, edge, "alias"))
+	require.Equal(t, "p.Root", resolver.receiverPathFieldType(ctx, "p", "Default"))
+	require.Empty(t, resolver.receiverPathFieldType(ctx, "q", "Default"))
+	require.Empty(t, resolver.receiverPathFieldType(ctx, "p.Root", "missing"))
+}
+
+// TestReceiverPathNormalization checks source forms without guessing container element types.
+func TestReceiverPathNormalization(t *testing.T) {
+	for _, tc := range []struct{ raw, pkg, want string }{
+		{"*Leaf", "p", "p.Leaf"}, {"q.Leaf", "p", "q.Leaf"}, {"Leaf", "", "Leaf"},
+		{"[]Leaf", "p", ""}, {"map[string]Leaf", "p", ""}, {"", "p", ""},
+	} {
+		t.Run(tc.raw+tc.pkg, func(t *testing.T) {
+			require.Equal(t, tc.want, qualifiedReceiverFieldType(tc.raw, tc.pkg))
+		})
+	}
+	require.Equal(t, []string{"root", "leaf"}, splitReceiverPath(" root . .bad() . leaf "))
+	require.Empty(t, splitReceiverPath(nil))
+	require.Equal(t, "p.T", qualifiedReceiverType("p", "", "*T"))
+	require.Empty(t, qualifiedReceiverType("p", "", ""))
+	for _, tc := range []struct{ raw, pkg, name string }{
+		{"example.org/p.T", "example.org/p", "T"}, {"example.org/p", "example.org/p", ""}, {"T", "", "T"},
+	} {
+		pkg, name := splitReceiverType(tc.raw)
+		require.Equal(t, []string{tc.pkg, tc.name}, []string{pkg, name})
+	}
+	for _, value := range []any{int(2), int64(2), float64(2)} {
+		require.Equal(t, 2, edgeReturnPosition(&basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: value}}))
+	}
+	require.Zero(t, edgeReturnPosition(nil))
+	require.Zero(t, edgeReturnPosition(&basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: "2"}}))
+	require.True(t, sameReceiverPackage("p", "example/p", "T"))
+	require.False(t, sameReceiverPackage("q", "example/p", "T"))
+}

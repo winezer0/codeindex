@@ -212,6 +212,9 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 		return nil
 	}
 	callerID := e.From
+	if caller, ok := e.Meta[basetypes.MetaCallerCallable].(string); ok && caller != "" {
+		callerID = caller
+	}
 	resolvedCallee, err := findCallTarget(ctx, g, callerID, e, calleeText)
 	if err != nil {
 		return err

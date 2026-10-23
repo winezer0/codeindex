@@ -42,31 +42,31 @@ func TestKotlinReceiverJoinPersistsThroughIndexing(t *testing.T) {
 		if edge == nil || edge.SourceFile == "" {
 			continue
 		}
-		if edge.From == conflict.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 8 {
+		if edge.From == conflict.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 11 {
 			seenConflict = true
 			if edge.To == b.ID || edge.Meta[basetypes.MetaReceiverType] != nil {
 				t.Errorf("conflicting receiver was confirmed: %#v", edge)
 			}
 		}
-		if edge.From == same.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 14 {
+		if edge.From == same.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 17 {
 			seenSame = true
 			if edge.To != b.ID {
 				t.Errorf("same-type receiver call=%#v, want B.sink", edge)
 			}
 		}
-		if edge.Kind == basetypes.EdgeArgOf && edge.Line == 8 {
+		if edge.Kind == basetypes.EdgeArgOf && edge.Line == 11 {
 			seenArg = true
 			if edge.To == b.ID || basetypes.ToNodeFromID(edge.To).TypeName == "B" {
 				t.Errorf("conflicting receiver arg_of=%#v, must stay unresolved", edge)
 			}
 		}
-		if edge.From == wrapped.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 19 {
+		if edge.From == wrapped.ID && edge.Kind == basetypes.EdgeCalls && edge.Line == 22 {
 			seenWrappedCall = true
 			if edge.To != a.ID || edge.Meta[basetypes.MetaReceiverType] != "A" {
 				t.Errorf("wrapped call=%#v, want A.sink", edge)
 			}
 		}
-		if edge.Kind == basetypes.EdgeArgOf && edge.Line == 19 {
+		if edge.Kind == basetypes.EdgeArgOf && edge.Line == 22 {
 			seenWrappedArg = true
 			if edge.To != a.ID && !aParams[edge.To] {
 				t.Errorf("wrapped arg=%#v, want A receiver", edge)
@@ -125,7 +125,7 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 		t.Fatal("missing captured closure")
 	}
 	want := map[int]struct{ owner, receiver string }{
-		8: {closureID, "A"}, 11: {closureID, "B"}, 13: {outer.ID, "A"},
+		8: {closureID, "a"}, 11: {closureID, "b"}, 13: {outer.ID, "a"},
 	}
 	seen := map[int]int{}
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
@@ -140,7 +140,7 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 				}
 			}
 		}
-		if edge.Kind == basetypes.EdgeCalls && edge.Line == 9 && edge.From == closureID && edge.Meta[basetypes.MetaReceiverType] != "A" {
+		if edge.Kind == basetypes.EdgeCalls && edge.Line == 9 && edge.From == closureID && edge.Meta[basetypes.MetaReceiverType] != "a" {
 			t.Errorf("captured call=%#v, want A receiver", edge)
 		}
 	}
@@ -152,7 +152,7 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 	arrowReads := map[int]struct {
 		receiver string
 		col      int
-	}{18: {"A", 22}, 21: {"B", 31}}
+	}{18: {"a", 22}, 21: {"b", 31}}
 	readCount := map[int]int{}
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || edge.Kind != basetypes.EdgeReads {
@@ -173,18 +173,18 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 			t.Errorf("line %d arrow reads=%d, want 1", line, readCount[line])
 		}
 	}
-	branchCalls := map[int]string{26: "B", 27: "A", 28: "", 34: "B", 35: "A", 36: "A", 38: "", 45: "A", 47: "", 54: "", 56: ""}
-	aSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "A"})
-	bSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "B"})
+	branchCalls := map[int]string{26: "b", 27: "a", 28: "", 34: "b", 35: "a", 36: "a", 38: "", 45: "a", 47: "", 54: "", 56: ""}
+	aSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "a"})
+	bSink := requireTruthNode(t, graph, truthNode{fileSuffix: "Flow.php", name: "sink", kind: basetypes.KindMethod, typeName: "b"})
 	paramOwner := map[string]string{}
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || edge.Kind != basetypes.EdgeParamOf {
 			continue
 		}
 		if edge.To == aSink.ID {
-			paramOwner[edge.From] = "A"
+			paramOwner[edge.From] = "a"
 		} else if edge.To == bSink.ID {
-			paramOwner[edge.From] = "B"
+			paramOwner[edge.From] = "b"
 		}
 	}
 	callCount := map[int]int{}

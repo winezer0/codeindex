@@ -237,6 +237,9 @@ func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, c
 		}
 	}
 	caller := ctx.nodeByID[edge.From]
+	if matched, applicable := rustReceiverImportScopeMatches(ctx, edge, candidate, rawReceiverType); applicable {
+		return matched
+	}
 	if caller == nil {
 		qualifier := qualifiedReceiverPackage(rawReceiverType)
 		candidatePkg := pkgName(candidate)
