@@ -1,6 +1,6 @@
 # codeindex — 代码关系索引引擎
 
-Java、C#、Rust、PHP、C、C++ 已完成统一词法事实、消费者、resolver 及最终四 module 完整工作区验收。当前 parser 契约 44、resolver 规则 47、lexical wire 8、import semantics 9，旧索引需重建。最新 indexer 整包完整测试通过 291.348s；全量测试、vet 及语言覆盖率门禁全部通过，见[六语言实施方案](TODO/[已实施]Java及其余五语言词法绑定实施方案.md)和[C++ 验收记录](TODO/Cpp词法绑定实施记录.md)。
+Java、C#、Rust、PHP、C、C++ 已完成统一词法事实、消费者、resolver 及四 module 完整工作区验收，历史证据见[六语言实施方案](TODO/[已实施]Java及其余五语言词法绑定实施方案.md)和[C++ 验收记录](TODO/Cpp词法绑定实施记录.md)。真实项目首批评估随后修复了泛型 throws 契约，当前 parser 契约 45、Java extractor 34、resolver 规则 47、lexical wire 8、import semantics 9，旧索引需重建；本批质量结果及修复后验收见[首批评估记录](TODO/六语言真实项目评估首批记录.md)。
 
 Go、Python、JavaScript、TypeScript、Kotlin 已接入统一词法绑定及持久化。Kotlin 扩大回归问题已修复，见[Kotlin 验收记录](TODO/Kotlin词法绑定验收记录.md)和[修复记录](TODO/Kotlin扩大回归修复验收记录.md)。缺乏类型、导入、宏或依赖证据时保留 unknown，不凭同名候选确认源码或内置目标。
 
