@@ -172,7 +172,8 @@ func TestGoLexicalBlockMutations(t *testing.T) {
 			path := filepath.Join(root, "caller.go")
 			bytes, err := os.ReadFile(path)
 			require.NoError(t, err)
-			original := string(bytes)
+			original := strings.ReplaceAll(string(bytes), "\r\n", "\n")
+			require.NoError(t, os.WriteFile(path, []byte(original), 0600))
 			old := "len := 0\n\t\t_ = len\n\t\tlen(\"x\") // lexical:bound"
 			renamed := strings.Replace(original, old, "size := 0\n\t\t_ = size\n\t\tlen(\"x\") // lexical:absent", 1)
 			moved := strings.Replace(original, old, "len := 0\n\t\t_ = len\n\t}\n\t{\n\t\tlen(\"x\") // lexical:absent", 1)

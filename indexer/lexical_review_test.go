@@ -26,6 +26,8 @@ func TestLexicalReviewPersistence(t *testing.T) {
 		path := filepath.Join(root, fixture.file)
 		source, err := os.ReadFile(path)
 		require.NoError(t, err)
+		source = []byte(strings.ReplaceAll(string(source), "\r\n", "\n"))
+		require.NoError(t, os.WriteFile(path, source, 0600))
 		for _, backend := range []string{"memory", "sqlite"} {
 			t.Run(fixture.language+"/"+backend, func(t *testing.T) {
 				store := bindingMatrixStore(t, backend)
