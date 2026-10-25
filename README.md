@@ -1,6 +1,6 @@
 # codeindex — 代码关系索引引擎
 
-Java、C#、Rust、PHP、C、C++ 已完成统一词法事实、消费者、resolver 及四 module 完整工作区验收，历史证据见[六语言实施方案](TODO/[已实施]Java及其余五语言词法绑定实施方案.md)和[C++ 验收记录](TODO/Cpp词法绑定实施记录.md)。真实项目首批评估随后修复了泛型 throws 契约，当前 parser 契约 45、Java extractor 34、resolver 规则 47、lexical wire 8、import semantics 9，旧索引需重建；本批质量结果及修复后验收见[首批评估记录](TODO/六语言真实项目评估首批记录.md)。
+Java、C#、Rust、PHP、C、C++ 已完成统一词法事实、消费者、resolver 及四 module 完整工作区验收，历史证据见[六语言实施方案](TODO/[已实施]Java及其余五语言词法绑定实施方案.md)和[C++ 验收记录](TODO/Cpp词法绑定实施记录.md)。真实项目首批泛型 throws 修复见[首批评估记录](TODO/六语言真实项目评估首批记录.md)。后续 [C# 评估](TODO/CSharp真实项目词法绑定评估记录.md)修复接口继承、构造函数调用归属及恢复语法的参数计数；[Rust 评估](TODO/Rust真实项目词法绑定评估记录.md)修复 turbofish 泛型调用遗漏。当前 parser 契约 48、Java extractor 34、C# extractor 37、Rust extractor 44、PHP extractor 37、C extractor 6、C++ extractor 23、resolver 规则 47、lexical wire 8、import semantics 9，旧索引需重建；各批次质量结果及最终验收状态以关联记录为准。
 
 Go、Python、JavaScript、TypeScript、Kotlin 已接入统一词法绑定及持久化。Kotlin 扩大回归问题已修复，见[Kotlin 验收记录](TODO/Kotlin词法绑定验收记录.md)和[修复记录](TODO/Kotlin扩大回归修复验收记录.md)。缺乏类型、导入、宏或依赖证据时保留 unknown，不凭同名候选确认源码或内置目标。
 
