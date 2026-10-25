@@ -17,10 +17,25 @@ import (
 
 // callablePolicyDecision supplies graph ancestry and evaluates callable policy.
 func callablePolicyDecision(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, language string) callablepolicy.Decision {
+	if language == basetypes.LanguageCpp {
+		if declaration := cppCallDeclaration(ctx, edge, candidate); declaration != nil {
+			decision := callablePolicyDecision(ctx, edge, declaration, language)
+			if !cppSourceDeclarationProven(ctx, edge, declaration) {
+				return callablepolicy.MergeDecisions(decision, callablepolicy.Decision{Compatibility: callablepolicy.Indeterminate, Reason: callablepolicy.ReasonVisibilityContextUnknown})
+			}
+			return decision
+		}
+	}
 	caller := callerForPolicy(ctx, edge)
 	subtype := callerSubtypeFact(ctx, caller, candidate)
 	call := callablepolicy.ContextFromNodes(edge, caller, language, subtype)
 	container := methodOwnerTypeNode(ctx, candidate)
+	if language == basetypes.LanguageCSharp && csharpEnclosingPrivateOwner(ctx, caller, container) {
+		call.CallerOwner = callablepolicy.Owner(candidate)
+	}
+	if language == basetypes.LanguageCpp && cppSameDeclaredOwner(ctx, caller, candidate) {
+		call.CallerOwner = callablepolicy.Owner(candidate)
+	}
 	decision := callablepolicy.Evaluate(call, callablepolicy.FactsFromNode(candidate, container))
 	if candidate != nil && candidate.TypeName != "" && (candidate.AccessScopeState == basetypes.AccessScopeStateIncomplete || candidate.AccessScopeState == basetypes.AccessScopeStateUnknown || candidate.AccessScopeState == basetypes.AccessScopeStateParsed) && container == nil && candidate.ResolutionState != basetypes.ResolutionExternal && candidate.DeclarationOrigin != basetypes.DeclarationSynthetic && !isSyntheticNode(candidate) {
 		return callablepolicy.MergeDecisions(decision, callablepolicy.Decision{Compatibility: callablepolicy.Indeterminate, Reason: callablepolicy.ReasonContainerAccessUnknown})
@@ -199,6 +214,11 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
 	if ctx == nil || method == nil {
 		return nil
+	}
+	if method.Language == basetypes.LanguageCSharp {
+		if owner := csharpDirectOwner(ctx, method); owner != nil {
+			return owner
+		}
 	}
 	return uniqueMethodSetTypeNode(callresolution.FilterTypeNodes(ctx.nodesByName[simpleTypeName(method.TypeName)]), func(candidate *basetypes.Node) bool {
 		return callresolution.SameMethodSetNamespace(method, candidate)

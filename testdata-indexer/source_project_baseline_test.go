@@ -3,6 +3,7 @@ package testdata_indexer_test
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,14 +16,15 @@ import (
 )
 
 type sourceBaselineReport struct {
-	Counts        map[string]int             `json:"counts"`
-	CandidateHits int                        `json:"candidate_hits"`
-	Extras        int                        `json:"extra_candidates"`
-	TruthSites    int                        `json:"truth_sites"`
-	Files         int                        `json:"files"`
-	Skipped       int                        `json:"skipped"`
-	IndexSeconds  float64                    `json:"index_seconds"`
-	Resolution    resolver.ResolutionMetrics `json:"resolution"`
+	Counts          map[string]int             `json:"counts"`
+	CandidateHits   int                        `json:"candidate_hits"`
+	CandidateMisses []string                   `json:"candidate_misses,omitempty"`
+	Extras          int                        `json:"extra_candidates"`
+	TruthSites      int                        `json:"truth_sites"`
+	Files           int                        `json:"files"`
+	Skipped         int                        `json:"skipped"`
+	IndexSeconds    float64                    `json:"index_seconds"`
+	Resolution      resolver.ResolutionMetrics `json:"resolution"`
 }
 
 // runSourceBaseline reuses the source-position evaluator for each frozen project.
@@ -38,18 +40,59 @@ func runSourceBaseline(t *testing.T, root string, truths []sourceProjectCall, ex
 		byID[node.ID] = node
 	}
 	report := sourceBaselineReport{Counts: map[string]int{}, TruthSites: len(truths), Files: files, Skipped: skipped, IndexSeconds: timings.IndexCtx.Seconds(), Resolution: resolver.SummarizeResolutionMetrics(edges, 0)}
+	logCppCandidateDiagnostics(t, edges, nodes)
+	if extractor.Language() == basetypes.LanguageCpp {
+		assertCppNominalCandidates(t, edges, byID)
+		require.Zero(t, report.Resolution.CandidateTruncatedEdges)
+	}
 	for _, truth := range truths {
 		t.Run(fmt.Sprintf("%s:%d:%s", truth.File, truth.Line, truth.TargetName), func(t *testing.T) {
 			got := evaluateSourceProjectCall(t, root, truth, edges, byID)
+			if got.Status == "unknown" {
+				t.Logf("SOURCE_UNKNOWN %s:%d:%s", truth.File, truth.Line, truth.TargetName)
+			}
 			report.Counts[got.Status]++
 			if got.CandidateHit {
 				report.CandidateHits++
+			} else if got.Status == "candidate" {
+				report.CandidateMisses = append(report.CandidateMisses, fmt.Sprintf("%s:%d:%s", truth.File, truth.Line, truth.TargetName))
 			}
 			report.Extras += got.ExtraCandidates
 			require.True(t, raw[sourceProjectCallKey(t, root, truth)+":"+truth.TargetName], "source call missing before resolver")
 		})
 	}
 	return report
+}
+
+// logCppCandidateDiagnostics records stable overflow sites and source signatures for diagnosis.
+func logCppCandidateDiagnostics(t *testing.T, edges []*basetypes.Edge, nodes []*basetypes.Node) {
+	t.Helper()
+	var records []string
+	names := map[string]bool{}
+	for _, edge := range edges {
+		if edge.Kind != basetypes.EdgeCalls || edge.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusTruncated {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if target.Language != basetypes.LanguageCpp {
+			continue
+		}
+		name := target.Name
+		if name == "" {
+			name = target.Method
+		}
+		names[name] = true
+		records = append(records, fmt.Sprintf("%s:%d:%d %s receiver=%s path=%v lexical=%v total=%v limit=%v", edge.SourceFile, edge.Line, edge.SourceCol, name, target.TypeName, edge.Meta[basetypes.MetaReceiverPath], edge.Meta[basetypes.MetaLexicalState], edge.Meta[basetypes.MetaCandidateTotal], edge.Meta[basetypes.MetaCandidateLimit]))
+	}
+	for _, node := range nodes {
+		if node.Language == basetypes.LanguageCpp && (names[node.Name] || node.Name == "SetStr") {
+			records = append(records, fmt.Sprintf("NODE %s:%d %s owner=%s arity=%v identity=%v definition=%v signature=%v", node.FilePath, node.StartLine, node.QualName, node.TypeName, node.ArgCount, node.Meta[basetypes.MetaCPPCallableIdentity], node.Meta[basetypes.MetaCPPDefinition], node.Meta[basetypes.MetaSignature]))
+		}
+	}
+	sort.Strings(records)
+	for _, record := range records {
+		t.Logf("CPP_CANDIDATE_DIAGNOSTIC %s", record)
+	}
 }
 
 // TestIndexer_RemainingRealProjectTruth measures independently reviewed C, C++ and PHP calls.
@@ -75,12 +118,12 @@ func TestIndexer_RemainingRealProjectTruth(t *testing.T) {
 			require.Zero(t, report.Counts["wrong_binding"])
 			require.Zero(t, report.Counts["missing"])
 			expectedSites := map[string]int{"php": 8, "c": 34, "cpp": 32}
-			minimumHits := map[string]int{"php": 8, "c": 34, "cpp": 15}
-			maximumDeclarationGaps := map[string]int{"php": 0, "c": 0, "cpp": 15}
+			minimumHits := map[string]int{"php": 8, "c": 34, "cpp": 32}
+			maximumDeclarationGaps := map[string]int{"php": 0, "c": 0, "cpp": 0}
 			require.Equal(t, expectedSites[spec.language], report.TruthSites)
 			require.GreaterOrEqual(t, report.CandidateHits+report.Counts["confirmed"], minimumHits[spec.language])
 			require.LessOrEqual(t, report.Counts["declaration_missing"], maximumDeclarationGaps[spec.language])
-			require.Equal(t, report.Counts["candidate"], report.CandidateHits)
+			require.Empty(t, report.CandidateMisses)
 		})
 	}
 }

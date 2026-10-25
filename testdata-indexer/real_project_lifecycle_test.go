@@ -152,6 +152,9 @@ func realProjectTruthSnapshot(t *testing.T, root string, truths []sourceProjectC
 	for _, node := range nodes {
 		byID[node.ID] = node
 	}
+	if filepath.Base(root) == "tinyxml2" {
+		assertCppNominalCandidates(t, edges, byID)
+	}
 	observations := make([]sourceProjectObservation, 0, len(truths))
 	var identities []string
 	for _, truth := range truths {

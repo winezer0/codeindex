@@ -53,6 +53,9 @@ func cppLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *baset
 		return false, false
 	}
 	name := basetypes.ToNodeFromID(edge.To).Name
+	if declaration := cppCallDeclaration(ctx, edge, node); declaration != nil {
+		return cppLexicalCandidate(ctx, edge, declaration)
+	}
 	selected := lexicalLookup(ctx, edge, name)
 	if cppLexicalBlocked(ctx, edge, name) {
 		return true, true

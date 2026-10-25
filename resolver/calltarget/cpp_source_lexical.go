@@ -36,13 +36,7 @@ func cppSourceDeclarationProven(ctx *ResolverContext, edge *basetypes.Edge, node
 	if caller == nil || caller.ScopeID != node.ScopeID {
 		return false
 	}
-	visible := canonicalGraphPath(node.FilePath) == canonicalGraphPath(edge.SourceFile)
-	for _, binding := range ctx.bindingsByFile[ctx.importBindingFileKeyForEdge(edge)] {
-		if binding.Language == basetypes.LanguageCpp && binding.TargetUnitID != "" && binding.TargetUnitID == node.UnitID && binding.ResolutionState == basetypes.ResolutionResolved && binding.StartLine > 0 && binding.StartLine < edge.Line {
-			visible = true
-		}
-	}
-	if !visible {
+	if !cppFileSeesDeclaration(ctx, ctx.importBindingFileKeyForEdge(edge), edge.Line, node) {
 		return false
 	}
 	index := ctx.lexical.files[importBindingFileKey{scopeID: node.ScopeID, filePath: canonicalGraphPath(node.FilePath)}]
@@ -83,4 +77,17 @@ func cppSourceDeclarationProven(ctx *ResolverContext, edge *basetypes.Edge, node
 	}
 	positions := append([]basetypes.LexicalPosition{selected.Binding.Declaration}, selected.Binding.AdditionalDeclarations...)
 	return containsDeclaration(node, positions)
+}
+
+// cppFileSeesDeclaration checks same-file or explicit earlier inclusion of the exact declaration unit.
+func cppFileSeesDeclaration(ctx *ResolverContext, key importBindingFileKey, line int, node *basetypes.Node) bool {
+	if canonicalGraphPath(node.FilePath) == key.filePath {
+		return true
+	}
+	for _, binding := range ctx.bindingsByFile[key] {
+		if binding.Language == basetypes.LanguageCpp && node.UnitID != "" && binding.TargetUnitID == node.UnitID && binding.ResolutionState == basetypes.ResolutionResolved && binding.StartLine > 0 && binding.StartLine < line {
+			return true
+		}
+	}
+	return false
 }

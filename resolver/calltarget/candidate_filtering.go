@@ -55,6 +55,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 		return candidates
 	}
 	if lang == basetypes.LanguageCpp {
+		candidates = cppCallableCandidates(ctx, e, candidates)
 		candidates = cppVisibleCallCandidates(ctx, e, candidates)
 		if len(candidates) == 0 {
 			return applyCallableCandidateEvaluation(e, candidatepipeline.Evaluation{})
@@ -78,13 +79,19 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 			if !lexicalCandidateVisible(ctx, e, candidate) {
 				return callablepolicy.Decision{Compatibility: callablepolicy.Rejected}
 			}
+			if !csharpExtensionReceiverCompatible(ctx, e, candidate) {
+				return callablepolicy.Decision{Compatibility: callablepolicy.Rejected, Reason: basetypes.CandidateExclusionReceiverTypeConflict}
+			}
 			return callablePolicyDecision(ctx, e, candidate, lang)
 		},
 		DeclarationArity: func(candidate *basetypes.Node) (basetypes.ArityRange, bool) {
-			return declarationArity(ctx, candidate)
+			if lang == basetypes.LanguageCpp {
+				return cppCandidateArity(ctx, e, candidate)
+			}
+			return csharpCandidateArity(ctx, e, candidate)
 		},
 		DeclarationTypes: func(candidate *basetypes.Node) []string {
-			return argumentcompat.NodeTypes(candidate)
+			return csharpCandidateTypes(ctx, e, candidate, argumentcompat.NodeTypes(candidate))
 		},
 	})
 	// Preserve rejected catalog diagnostics without admitting builtins as source candidates.
