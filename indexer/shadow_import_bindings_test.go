@@ -38,6 +38,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		ImportPath:       "example.com/lib",
 		LocalName:        "lib",
 		ImportedName:     "lib",
+		CandidateUnitIDs: []string{},
 		StartLine:        3,
 		StartCol:         2,
 		BindingKind:      basetypes.ImportBindingKindPackage,

@@ -56,6 +56,11 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	var err error
+	contract, err = g.GetNodeContext(t.Context(), contract.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	meta := contract.Meta[basetypes.MetaContractMeta].(map[string]any)
 	if meta["response_type"] != "UserResponse" {
 		t.Fatalf("response_type = %#v, want UserResponse", meta["response_type"])

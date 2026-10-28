@@ -87,9 +87,6 @@ type Store struct {
 	stmtSelectEdgeOrigin   *sql.Stmt
 	stmtDeleteEdgeByKey    *sql.Stmt
 	stmtSelectFileNodeIDs  *sql.Stmt
-	stmtSelectRepoNodeIDs  *sql.Stmt
-	stmtDeleteNodeByFile   *sql.Stmt
-	stmtDeleteNodeByRepo   *sql.Stmt
 }
 
 // Compile-time static assertion: *Store fully implements graph_store.Store.
@@ -116,8 +113,8 @@ func OpenValidated(path string) (*Store, error) {
 }
 
 // OpenReadOnly opens an existing current-contract codeindex database without
-// applying schema writes or creating a second database/sql connection in the caller. The immutable
-// SQLite URI prevents accidental writes while keeping the same ContextReader methods.
+// applying schema writes or creating a second database/sql connection in the caller. The read-only
+// SQLite URI observes committed WAL frames without permitting database writes.
 func OpenReadOnly(path string) (*Store, error) {
 	return open(path, true, false)
 }
@@ -144,7 +141,7 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 	// issues, and even if that loop is not running.
 	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)"
 	if readOnly {
-		dsn = "file:" + path + "?immutable=1&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)"
+		dsn = "file:" + path + "?mode=ro&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)"
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -209,7 +206,7 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 	if !hasScopes {
 		if err := db.QueryRow(`SELECT
 			EXISTS(SELECT 1 FROM nodes) OR EXISTS(SELECT 1 FROM edges) OR
-			EXISTS(SELECT 1 FROM file_mtimes) OR EXISTS(SELECT 1 FROM repo_index_state) OR
+			EXISTS(SELECT 1 FROM file_mtimes) OR
 			EXISTS(SELECT 1 FROM constant_values) OR EXISTS(SELECT 1 FROM import_bindings) OR
 			EXISTS(SELECT 1 FROM import_binding_unit_candidates)`).Scan(&hasData); err != nil {
 			_ = db.Close()
@@ -308,8 +305,7 @@ func (s *Store) Close() error {
 		s.stmtInsertEdge, s.stmtOutEdges, s.stmtInEdges,
 		s.stmtAllEdges, s.stmtEdgeCount, s.stmtRemoveEdge,
 		s.stmtUpdateEdgeOrigin, s.stmtUpdateEdgeAttrs, s.stmtSelectEdgeOrigin, s.stmtDeleteEdgeByKey,
-		s.stmtSelectFileNodeIDs, s.stmtSelectRepoNodeIDs,
-		s.stmtDeleteNodeByFile, s.stmtDeleteNodeByRepo,
+		s.stmtSelectFileNodeIDs,
 	}
 	for _, st := range stmts {
 		if st != nil {

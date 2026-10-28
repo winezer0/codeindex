@@ -38,12 +38,16 @@ func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 		return matching.MatchResult{}, err
 	}
 	defer release()
-	return contracts.Resolve(input.Graph, contracts.Options{
+	result, err := contracts.Resolve(input.Graph, contracts.Options{
 		Context:           ctx,
 		RepoPrefix:        input.RepoPrefix,
 		ReadSourceForNode: reader.readSourceForNode,
 		ReadSourceForPath: reader.readSourceForPath,
 	})
+	if err != nil {
+		return result, err
+	}
+	return result, contracts.CanonicalizeRoutes(ctx, input.Graph)
 }
 
 type sourceReader struct {

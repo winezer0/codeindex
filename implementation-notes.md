@@ -4145,3 +4145,50 @@ The frozen TinyXML2 baseline initially had 104 overflows, all with unknown lexic
 - DefaultSymbolEdgeLimit is owned by toolscontract and reused by the query service and exact callable-target adapter. A result at the bound is conservatively treated as truncated, not globally unique.
 
 - Follow-up: SourceOperationRuntime separates parser-resource lifetime from temporary graph-reader Service lifetime. Sharing the runtime never retains the graph reader beyond its read session. Registry ownership belongs to the Session adapter.
+
+
+## 2026-10-28: Scope-owned SQLite index freshness (schema 15)
+
+- Folded the seven freshness fields into `code_scopes` and removed the physical `repo_index_state` table. Scope identity remains authoritative; public `RepoIndexState` interfaces and the Memory representation are unchanged. No new package or external dependency is introduced.
+- A CHECK constraint requires freshness fields to be either all NULL or all non-NULL. NULL represents absent/invalidated state; explicit zero timestamps, zero counts and empty snapshots retain their previous write semantics. Analysis-contract validation still rejects stale/empty snapshots on read and ignores registered scopes without freshness.
+- Writes update the registered scope rather than replacing its row. Direct writes and Shadow metadata now share one context-aware transaction helper. File invalidation clears freshness without removing scope registration. Repository eviction clears freshness even for scopes retained by user-configured import bindings.
+- Schema version advances from 14 to 15. Existing databases require rebuilding; no migration or compatibility branch is provided. This is only the scope-state consolidation portion of the broader SQLite storage-reduction plan; constant-value pipelines, unrelated indexes and route deduplication remain outside this change.
+- Validation: SQLite and Memory conformance/parity suites passed with race enabled (SQLite package 46.633 seconds); targeted `go vet` passed. Added regression coverage for absent and zero-valued state, scope re-registration, repeated invalidation/restoration, reopen persistence, retained user-binding scopes, partial-state rejection and read-only contract checks with unindexed scopes. Core correctness tests remain enabled without short-mode skipping.
+- The targeted indexer stale-contract rebuild test passed (0.783 seconds). An additional race regression verifies that aborting Shadow publication restores the complete previous freshness state (1.382 seconds). Test JSON logs are stored under the system temporary directory with the `mgcodesec-scope-state-` prefix. The full workspace suite was not run for this SQLite-only consolidation.
+
+
+## 2026-10-28: Remaining SQLite reduction items (schema 16)
+
+- Removed `code_scopes_by_repository` and `import_bindings_by_file`: the existing unique scope key and WITHOUT ROWID import primary key provide their complete access paths. EXPLAIN regression tests verify indexed lookup and ordering without a temporary sort.
+- Removed edges AUTOINCREMENT after auditing all integer edge-ID consumers: IDs stay inside SQLite candidate joins and triggers, while public edges use logical endpoint identities. A row-ID reuse regression verifies old candidate rows are deleted before a new edge reuses the number; `sqlite_sequence` is absent.
+- Dropped constant_values workspace_id/repo_prefix columns. Public snapshots reconstruct those dimensions by joining code_scopes; writes, Shadow imports, scope validation, eviction and schema contracts use the narrower physical representation. The public DTO and Memory representation are preserved.
+- Crashpool response, public Result, worker, pool and indexer reconstruction now preserve ConstValues and ImportBindingFacts. A real subprocess test compares both complete fact collections with direct Go extraction.
+- Import candidates are copied, trimmed, emptied and deduplicated in stable order at write boundaries. Memory and SQLite expose non-nil empty arrays. SQLite CHECK rejects non-array JSON; readers reject corrupt `null` values. Shadow expectations now reflect the explicit array contract.
+- Shared parser/graphrelations route identities include scope, project, language, canonical path, file and line; HTTP methods remain distinct. Resolver contract publication coalesces duplicate route events, retains stronger provider/contract facts, unions complementary metadata and emits the shared metadata-conflict diagnostic. Node references and framework binding metadata are rewritten together with edge endpoints through ReindexEdgesContext. Query defense and RouteMap lookup use the same registration identity. Missing source positions are not guessed. The common pass serves single-repo, multi-repo and incremental resolution under the existing coordinator.
+- Added a read-only SQLite storage API and `cmd/codeindex-storage`: logical pages, free pages, exact table counts, named/automatic index allocation, optional dbstat, input-contract provenance and optional representative read plans/P50/P95. It neither checkpoints nor vacuums. Repeated query timing uses minimum 2-ms batches to amortize coarse Windows clock resolution; first-read time is reported separately and is not described as an OS-cold measurement. New code stays in existing storage/contract/graph-relation packages; the command is only a composition entry point, with no new business layer or dependency.
+- Schema advances to 16 and ResolverRuleRevision to 51; old indices require rebuilding without migration or compatibility handling.
+- Rebuilt go-sec-code to a temporary output: 486 nodes, 1024 edges, 92 import bindings, 23 route events, zero constant values, no duplicate same-site/method route events, and integrity_check=ok. The original current fixture already has 23 routes, so the historical 23-duplicate-groups observation is not a current baseline and no route-size saving is claimed. On equally vacuumed copies containing identical facts, recreating only the two redundant indexes costs 16384 bytes (3604480 versus 3588096 bytes). The untouched rebuilt file is 3883008 bytes; compaction differences must not be attributed to index removal.
+- Validation evidence is saved outside the repository under the temporary `mgcodesec-shrink-` prefix: normal and race JSON suites, the complete indexer run, corrected Shadow expectation rerun, space/provenance reports and benchmark query plans. The initial complete indexer run had one nil-versus-empty expectation failure; its targeted corrected rerun passed. Full final integration coverage validation is recorded below after completion. No generated databases or binaries are committed.
+
+- A second complete go-sec-code rebuild with identical input/configuration produced exactly equal sorted node, logical-edge, import-binding, constant-sidecar and file-mtime rows (486/1024/92/0/24). The storage command's same-transaction provenance and read-plan output are included in the temporary JSON reports. The graph edge-read architecture gate, targeted vet and diff checks passed.
+
+- Final complete integration rerun passed all four selected packages (SQLite, indexer, queryserv and resolver/contracts), including the corrected Shadow test; indexer test execution was 378.570 seconds (617.124 seconds including final process/output cleanup). All targeted race suites, targeted vet, architecture and whitespace checks passed. The full four-module workspace/frontend gate was not run.
+- Coverage limitation is explicit: new SQLite statistics/benchmark files cover 130/154 statements (84.4%); the entire SQLite package covers 2462/3369 statements (73.1%) after merging integration coverage. That package-wide result remains below the repository's 80% requirement and is not claimed as a passed coverage gate. Resolver/contracts standalone race coverage is 86.8%; parser crashpool 82.2%; graphrelations 91.0%.
+
+## 2026-10-28：存储缩减收口与原子写入
+
+- 新增 `graph_store.GraphRewrite` 和版本冲突契约。路由归并在一个 SQLite 事务内更新节点、替换边和删除旧节点；内存后端复用隔离快照与条件发布。归并最多重算三次，失败或提交前取消不改变已发布图及其版本，成功提交后不再返回事后取消错误。更新只能覆盖原作用域中已存在的节点。
+- 事务边更新与节点删除均复用既有实现，删除无调用方的旧重建代码和预编译语句。图版本在对应写锁内推进；内存节点批量写入、Scope 注册和常量侧车也参与版本检测。内存 ImportBinding 写入调用内部 Scope 注册入口，避免快照锁递归读取在有等待写者时死锁。
+- 内存读取会话使用独立快照，SQLite 会话在读取版本时建立数据库快照。补齐数据流契约增强的显式节点写回，并修复内存后端对脱离存储指针的边属性与来源更新，保持两个后端的写入语义一致。测试从存储读取结果，不依赖输入指针的副作用。
+- 所有路由身份消费者共用方法、路径和位置规则，包括嵌套契约元数据。未知方法不并入已知方法；同一行以列号或明确 authoritative 注册身份区分，证据不足时保留原节点。元数据只改写声明的节点引用字段和类型化候选证据，保留描述、诊断原因和其他文本。
+- 常量新增按 Scope＋文件原子替换入口；空集合清除旧值。批量、替换和 Shadow 写入共用节点归属、文件、类型和重复冲突校验。`KindEnumMember` 也属于合法常量类别，保留 Go 枚举字面量语义。禁用常量时同步移除侧车事实；组合入口拒绝缺少替换能力的后端。完整性审计检查孤儿常量、错误类型和文件/Scope 错配。
+- 普通只读 SQLite 使用 `mode=ro`，读取当前 WAL 中的已提交数据。逻辑快照时间与文件大小采样时间分开记录。新增六类流水线基准和至少五次采样的 10% 持续退化检查，保存输入/源码摘要、配置、环境、分配量和包级进程峰值内存观测；不把数据库体积当作运行时内存。基准复用 `vulndemo/others/go-sec-code`，不新增业务包或测试 fixture 副本。
+- Schema 保持 16；ParserContractRevision、ResolverRuleRevision 为 52，Go 提取规则修订为 60。没有迁移或旧数据兼容分支。上述改动归属现有存储、图契约、路由及解析职责，未增加分层依赖。
+- 本轮相关测试覆盖 SQLite 原子写入各阶段失败、64 个取消检查点、版本冲突重试、读取会话、常量替换、真实子进程事实传输和同一行路由；相关包普通及 race 回归结果保存在系统临时目录 `shrink-*` 文件中。SQLite 单包覆盖率已达到 80%；项目级门禁结果在后续验收记录补充。
+- 首轮项目级测试发现导入查询的三处旧 `nil` 候选数组期望，以及组合关系未解析诊断依赖内存指针副作用的问题。前者按 `[]` 契约更新测试数据；后者在 Resolver 主循环中统一记录目标未解析成功时发生的属性变化，不改变“已解析”计数，沿原有批量属性提交路径显式持久化。Memory/SQLite 组合关系回归及相关 Resolver race 复测通过。WebUI 真实 HTTP 集成测试同步使用含真实列号的路由 ID，未削弱节点或路径断言。
+- 最新源码的两次同配置完整样例重建，其节点、逻辑边、导入绑定、常量和文件时间戳事实逐字段一致（486/1024/92/0/24）。重新生成的主库为 3,919,872 bytes；相同 VACUUM 条件下的副本为 3,575,808 bytes，恢复两个重复索引后的副本为 3,592,192 bytes，净差仍为 16,384 bytes。页分布波动不归因为表/索引缩减收益。
+
+- 最终项目级验收通过：前端安装/构建、四模块编译回归、完整 Go 测试与 vet、架构及诊断契约门禁、各语言覆盖率门禁均通过。完整 Go 门禁复跑耗时 1,940.57 秒，复用此前已通过且代码未变的前端/编译阶段；SQLite 独立覆盖率为 80.1%。先定向回归，再执行项目级测试。
+- 全量样例测试会在源目录生成被 Git 忽略的数据库文件。性能工具与基准输入复制统一使用 Git 源文件清单，排除这些产物，避免摘要漂移和输入污染；生成产物保留原处。
+- 性能比较严格拒绝了与旧报告不同的输入摘要；新清单下重新建立六场景、每场景五次的基线。旧报告不修改摘要以强行比较，本轮不声称相对历史版本无性能退化。大型工作区历史对照仍待建立，因此总体方案文档保留部分实施状态。
+- 最终独立性能采样成功退出，报告位于系统临时目录 `shrink-performance-final.json`。五次采样中位数：完整索引 2,044.6 ms、Resolver 2,012.2 ms、增量 1,900.6 ms、删除 1,797.2 ms、双仓库 10,829.4 ms、200 组路由归并 100.5 ms。最终四个仓库的差异格式检查通过。

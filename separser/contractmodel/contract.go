@@ -43,6 +43,7 @@ type Contract struct {
 	SymbolID    string         `json:"symbol_id"`
 	FilePath    string         `json:"file_path"`
 	Language    string         `json:"language,omitempty"`
+	Column      int            `json:"column,omitempty"`
 	Line        int            `json:"line"`
 	RepoPrefix  string         `json:"repo_prefix,omitempty"`
 	WorkspaceID string         `json:"workspace_id,omitempty"`

@@ -32,7 +32,7 @@ func TestDatabaseMetadataIsSingleton(t *testing.T) {
 	if schemaVersion != databaseSchemaVersion || identityVersion != scope.IdentityVersion || searchVersion != searchIndexVersion {
 		t.Fatalf("metadata versions = %d/%d/%d, want %d/%d/%d", schemaVersion, identityVersion, searchVersion, databaseSchemaVersion, scope.IdentityVersion, searchIndexVersion)
 	}
-	for _, table := range []string{"scope_identity_meta", "search_index_meta"} {
+	for _, table := range []string{"scope_identity_meta", "search_index_meta", "repo_index_state"} {
 		var name string
 		err := store.db.QueryRowContext(context.Background(), `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&name)
 		if err == nil {
@@ -268,5 +268,25 @@ func TestEdgeSchemaStoresOriginWithoutDerivedConfidence(t *testing.T) {
 	}
 	if !strings.Contains(table, "origin") {
 		t.Fatalf("edges table does not contain origin fact: %s", table)
+	}
+}
+
+// TestScopeFreshnessRejectsPartialState verifies state fields are absent or present together.
+func TestScopeFreshnessRejectsPartialState(t *testing.T) {
+	store, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RegisterScopeContext(context.Background(), codeScope); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`UPDATE code_scopes SET indexed_at=1 WHERE scope_id=?`, codeScope.ScopeID); err == nil {
+		t.Fatal("partial freshness state was accepted")
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 const (
@@ -162,7 +163,7 @@ func collectRoutes(
 func canonicalRouteNodes(nodes []*basetypes.Node, bindings map[string][]*basetypes.Edge) []*basetypes.Node {
 	groups := make(map[string][]*basetypes.Node)
 	for _, node := range nodes {
-		key := strings.Join([]string{strings.ToLower(node.Language), filepath.ToSlash(node.FilePath), routePath(node)}, "\x00")
+		key := graphrelations.RouteSiteKey(node)
 		groups[key] = append(groups[key], node)
 	}
 	result := make([]*basetypes.Node, 0, len(nodes))
@@ -183,12 +184,6 @@ func canonicalRouteGroup(nodes []*basetypes.Node, bindings map[string][]*basetyp
 			continue
 		}
 		known[methods] = strongerRouteNode(known[methods], node, bindings)
-	}
-	if len(known) == 1 && unknown != nil {
-		for methods, node := range known {
-			known[methods] = strongerRouteNode(node, unknown, bindings)
-		}
-		unknown = nil
 	}
 	result := make([]*basetypes.Node, 0, len(known)+1)
 	for _, node := range known {
@@ -277,28 +272,13 @@ func routeIssues(route *basetypes.Node, nodes map[string]*basetypes.Node) ([]too
 	return conflicts, diagnostics
 }
 func routeMethods(route *basetypes.Node) []string {
-	method := strings.ToUpper(strings.TrimSpace(routeMetaString(route, basetypes.MetaHTTPMethod)))
-	if method == "" {
-		contractID := routeMetaString(route, basetypes.MetaContractID)
-		parts := strings.SplitN(contractID, "::", 3)
-		if len(parts) == 3 && strings.EqualFold(parts[0], "http") {
-			method = strings.ToUpper(strings.TrimSpace(parts[1]))
-		}
-	}
+	method := graphrelations.RouteMethod(route)
 	if method == "" {
 		return nil
 	}
 	return []string{method}
 }
-func routePath(route *basetypes.Node) string {
-	if path := strings.TrimSpace(routeMetaString(route, basetypes.MetaPath)); path != "" {
-		return httpContractPath(path)
-	}
-	if route == nil {
-		return ""
-	}
-	return httpContractPath(route.Name)
-}
+func routePath(route *basetypes.Node) string { return graphrelations.RoutePath(route) }
 
 func routeParameters(route *basetypes.Node) []string {
 	if route == nil || route.Meta == nil {

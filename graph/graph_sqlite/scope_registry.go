@@ -50,7 +50,7 @@ func (s *Store) ensureScopedModeTransitionContext(ctx context.Context, exec scop
 	}
 	if err := exec.QueryRowContext(ctx, `SELECT
 		EXISTS(SELECT 1 FROM nodes) OR EXISTS(SELECT 1 FROM edges) OR
-		EXISTS(SELECT 1 FROM file_mtimes) OR EXISTS(SELECT 1 FROM repo_index_state) OR
+		EXISTS(SELECT 1 FROM file_mtimes) OR
 		EXISTS(SELECT 1 FROM constant_values) OR EXISTS(SELECT 1 FROM import_bindings) OR
 			EXISTS(SELECT 1 FROM import_binding_unit_candidates)`).Scan(&hasData); err != nil {
 		return err

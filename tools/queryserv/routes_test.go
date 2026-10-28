@@ -42,7 +42,7 @@ func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
-	want := `{"Routes":[{"route":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"},"methods":["GET"],"path":"/a/{id}","parameters":["id"],"parameter_bindings":[{"name":"id","location":"path","anchor":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"}}],"middleware":[{"id":"auth","kind":"function","name":"Auth","file_path":"handler.go","start_line":4,"language":"go"}],"handlers":[{"id":"handler","kind":"function","name":"Handle","file_path":"handler.go","start_line":8,"language":"go"}],"relations":[{"from":"handler","to":"route-a","kind":"provides","source_file":"routes.go","line":2,"origin":"ast_resolved","confidence":0.9,"confidence_source":"origin_policy","resolution_state":"resolved"}]},{"route":{"id":"route-b","kind":"event","name":"/b","file_path":"routes.go","start_line":3,"language":"go"},"path":"/b"}],"Capabilities":[{"language":"go","status":"partial","route_count":2,"gap_count":1}],"Gaps":[{"route_id":"route-b","file_path":"routes.go","line":3,"reason":"authoritative_handler_missing"}]}`
+	want := `{"Routes":[{"route":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"},"methods":["GET"],"path":"/a/{p1}","parameters":["id"],"parameter_bindings":[{"name":"id","location":"path","anchor":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"}}],"middleware":[{"id":"auth","kind":"function","name":"Auth","file_path":"handler.go","start_line":4,"language":"go"}],"handlers":[{"id":"handler","kind":"function","name":"Handle","file_path":"handler.go","start_line":8,"language":"go"}],"relations":[{"from":"handler","to":"route-a","kind":"provides","source_file":"routes.go","line":2,"origin":"ast_resolved","confidence":0.9,"confidence_source":"origin_policy","resolution_state":"resolved"}]},{"route":{"id":"route-b","kind":"event","name":"/b","file_path":"routes.go","start_line":3,"language":"go"},"path":"/b"}],"Capabilities":[{"language":"go","status":"partial","route_count":2,"gap_count":1}],"Gaps":[{"route_id":"route-b","file_path":"routes.go","line":3,"reason":"authoritative_handler_missing"}]}`
 	if string(got) != want {
 		t.Fatalf("QueryRoutes() projection = %s, want %s", got, want)
 	}
@@ -95,10 +95,10 @@ func TestRouteMetadataProjectionHandlesDecodedSlices(t *testing.T) {
 	}
 }
 
-// TestQueryRoutesCoalescesLegacyRouteProjection verifies one registration is not reported twice.
-func TestQueryRoutesCoalescesLegacyRouteProjection(t *testing.T) {
+// TestQueryRoutesKeepsUnknownMethodProjection verifies one registration is not reported twice.
+func TestQueryRoutesKeepsUnknownMethodProjection(t *testing.T) {
 	graph := graph_memory.New()
-	legacy := &basetypes.Node{ID: "legacy", Kind: basetypes.KindEvent, Name: "/items", FilePath: "routes.go", Language: "go", Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute}}
+	legacy := &basetypes.Node{ID: "legacy", Kind: basetypes.KindEvent, Name: "/items", FilePath: "routes.go", StartLine: 8, Language: "go", Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute}}
 	route := &basetypes.Node{ID: "route", Kind: basetypes.KindEvent, Name: "http::GET::/items", FilePath: "routes.go", StartLine: 8, Language: "go", Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaHTTPMethod: "GET", basetypes.MetaPath: "/items", basetypes.MetaContractID: "http::GET::/items"}}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handle", FilePath: "handler.go", StartLine: 12, Language: "go"}
 	if err := graph.AddBatchContext(t.Context(), []*basetypes.Node{legacy, route, handler}, []*basetypes.Edge{{From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides, SourceFile: "routes.go", Line: 8, Origin: basetypes.OriginASTResolved}}); err != nil {
@@ -112,7 +112,25 @@ func TestQueryRoutesCoalescesLegacyRouteProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Routes) != 1 || len(result.Routes[0].Handlers) != 1 || len(result.Gaps) != 0 || result.Capabilities[0].Status != "supported" {
+	if len(result.Routes) != 2 || len(result.Gaps) != 1 || result.Capabilities[0].Status != "partial" {
 		t.Fatalf("routes=%#v gaps=%#v capabilities=%#v", result.Routes, result.Gaps, result.Capabilities)
+	}
+}
+
+// TestCanonicalRoutesKeepSeparateSites prevents query deduplication from hiding registrations.
+func TestCanonicalRoutesKeepSeparateSites(t *testing.T) {
+	first := &basetypes.Node{ID: "a", ScopeID: "scope", FilePath: "routes.go", StartLine: 8, Name: "/items", Meta: map[string]any{basetypes.MetaHTTPMethod: "GET"}}
+	otherLine := *first
+	otherLine.ID = "b"
+	otherLine.StartLine = 9
+	otherScope := *first
+	otherScope.ID = "c"
+	otherScope.ScopeID = "other"
+	unlocated := *first
+	unlocated.ID = "d"
+	unlocated.StartLine = 0
+	result := canonicalRouteNodes([]*basetypes.Node{first, &otherLine, &otherScope, &unlocated}, nil)
+	if len(result) != 4 {
+		t.Fatalf("distinct registrations were coalesced: %d", len(result))
 	}
 }

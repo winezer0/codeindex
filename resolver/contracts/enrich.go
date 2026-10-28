@@ -21,14 +21,25 @@ const (
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
 func EnrichFromDataflow(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	var count int
+	var updates []*basetypes.Node
 	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
 		var err error
-		count, err = enrichFromDataflowReader(ctx, reader)
+		count, err = enrichFromDataflowReader(ctx, reader, &updates)
 		return err
 	})
-	return count, err
+	if err != nil {
+		return count, err
+	}
+	for _, node := range updates {
+		if err := g.AddNodeContext(ctx, node); err != nil {
+			return count, err
+		}
+	}
+	return count, nil
 }
-func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) (int, error) {
+
+// enrichFromDataflowReader stages contract metadata updates using one consistent read snapshot.
+func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader, updates *[]*basetypes.Node) (int, error) {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
 		return 0, err
@@ -88,6 +99,8 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 		if si == nil {
 			continue
 		}
+		n = graph_store.CloneNode(n)
+		*updates = append(*updates, n)
 		cm, _ := n.Meta[basetypes.MetaContractMeta].(map[string]any)
 		if cm == nil {
 			cm = map[string]any{}
@@ -104,7 +117,7 @@ func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) 
 			count++
 		}
 		if len(si.queries) > 0 {
-			cm["query_params"] = si.queries
+			cm[basetypes.MetaQueryParams] = si.queries
 			count++
 		}
 	}

@@ -86,7 +86,7 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 			return 0, 0, backendErr("invalidate_files_delete_mtimes", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM repo_index_state WHERE scope_id = ?`, codeScope.ScopeID); err != nil {
+	if _, err := tx.ExecContext(ctx, clearRepoIndexStateSQL, codeScope.ScopeID); err != nil {
 		return 0, 0, backendErr("invalidate_files_delete_state", err)
 	}
 	if err := tx.Commit(); err != nil {

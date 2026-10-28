@@ -47,4 +47,9 @@ func TestInvalidateFilesIsAtomicAcrossGraphAndFreshnessRows(t *testing.T) {
 	_, ok, err := store.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
 	require.NoError(t, err)
 	require.False(t, ok)
+	keptScope, found, err := store.GetScopeContext(ctx, codeScope.ScopeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, codeScope.ScopeID, keptScope.ScopeID)
+	require.NoError(t, store.ValidateScopeIntegrityContext(ctx))
 }

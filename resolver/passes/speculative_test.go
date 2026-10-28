@@ -71,14 +71,14 @@ func TestResolveSpeculativeDispatchResolvesCrossFileConstantKey(t *testing.T) {
 	graph := graph_memory.New()
 	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
 	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", IsResolved: false}.ToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "METHOD", KeyKind: basetypes.DynamicKeyConstant})
 	nodes := []*basetypes.Node{
 		{ID: callerID, Kind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo},
 		{ID: targetID, Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo},
-		{ID: constantID, Kind: basetypes.KindConstant, Name: "METHOD", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaValue: `"Run"`}},
+		{ID: constantID, Kind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaValue: `"Run"`}},
 	}
 	if err := graph.AddBatchContext(ctx, nodes, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
@@ -104,14 +104,14 @@ func TestResolveSpeculativeDispatchReadsConstantSidecar(t *testing.T) {
 	}
 	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
 	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
-	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
+	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: false}.ToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "METHOD", KeyKind: basetypes.DynamicKeyConstant})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: callerID, Kind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."},
 		{ID: targetID, Kind: basetypes.KindMethod, Name: "Run", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."},
-		{ID: constantID, Kind: basetypes.KindConstant, Name: "METHOD", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."},
+		{ID: constantID, Kind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."},
 	}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}

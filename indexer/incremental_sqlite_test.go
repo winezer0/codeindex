@@ -52,8 +52,8 @@ func TestReindexFilesContextPublishesSQLiteSnapshotAtomically(t *testing.T) {
 func TestReindexFilesContextPreservesSQLiteConstantValueSidecar(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/sidecars\ngo 1.21\n"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package sample\nfunc Main() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nconst LibValue = \"drop\"\nfunc Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package sample\nconst MainValue = \"keep\"\nfunc Main() {}\n"), 0644))
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
@@ -68,8 +68,8 @@ func TestReindexFilesContextPreservesSQLiteConstantValueSidecar(t *testing.T) {
 	codeScope := codeScopes[0]
 	mainNodes := testutil.FileNodes(t, t.Context(), store, "main.go")
 	libNodes := testutil.FileNodes(t, t.Context(), store, "lib.go")
-	mainID := nodeIDByName(mainNodes, "Main")
-	libID := nodeIDByName(libNodes, "Run")
+	mainID := nodeIDByName(mainNodes, "MainValue")
+	libID := nodeIDByName(libNodes, "LibValue")
 	require.NotEmpty(t, mainID)
 	require.NotEmpty(t, libID)
 	require.NoError(t, store.BulkSetConstantValuesContext(t.Context(), codeScope.ScopeID, []graph_store.ConstantValueRow{{NodeID: mainID, FilePath: "main.go", Value: "keep"}, {NodeID: libID, FilePath: "lib.go", Value: "drop"}}))

@@ -24,3 +24,12 @@ func TestApplyFiltersDisabledFunctionShape(t *testing.T) {
 		t.Fatalf("edges = %+v, want no dangling param edge", result.Edges)
 	}
 }
+
+// TestDisabledConstantsRemoveSidecarFacts prevents filtered nodes from leaving orphan constant values.
+func TestDisabledConstantsRemoveSidecarFacts(t *testing.T) {
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "constant", Kind: basetypes.KindConstant}}, ConstValues: []*basetypes.ConstValue{{NodeID: "constant", FilePath: "main.go", Value: "value"}}}
+	Apply("main.go", Config{}, result)
+	if len(result.Nodes) != 0 || result.ConstValues != nil {
+		t.Fatalf("constant filtering retained sidecar facts: %+v", result)
+	}
+}

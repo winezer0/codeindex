@@ -3,6 +3,7 @@ package calltarget
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -135,9 +136,14 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
+		before := graph_store.CloneEdge(e)
 		resolved, err := r.resolveEdge(ctx, e)
 		if err != nil {
 			return count, err
+		}
+		// Unsuccessful target selection can still produce persistent diagnostics or candidates.
+		if !resolved && !reflect.DeepEqual(before, e) {
+			recordMutation(e, oldKey)
 		}
 		if resolved {
 			if ctx.isFilteredCall(e) {

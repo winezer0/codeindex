@@ -331,7 +331,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 	}
 	return &contractmodel.Contract{
 		ID: contractID, Type: contractmodel.ContractHTTP, Role: role,
-		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),
+		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Column: n.StartCol, Meta: meta, Origin: parserContractOrigin(n),
 	}
 }
 

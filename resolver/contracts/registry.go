@@ -67,7 +67,7 @@ func ContractNodes(ctx context.Context, g graph_store.ContextReader, repoPrefix 
 	return out, nil
 }
 func contractFromNode(n *basetypes.Node) contractmodel.Contract {
-	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, QualName: n.QualName, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, QualName: n.QualName, FilePath: n.FilePath, Line: n.StartLine, Column: n.StartCol, Language: n.Language, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}

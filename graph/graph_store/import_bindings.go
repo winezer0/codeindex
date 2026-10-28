@@ -151,3 +151,18 @@ type ImportBindingPage struct {
 type ScopedImportBindingPageReader interface {
 	ListImportBindingsPageInScopeContext(context.Context, scope.CodeScope, ImportBindingPageQuery) (ImportBindingPage, error)
 }
+
+// NormalizeImportCandidates copies nonempty candidate IDs in stable first-seen order.
+func NormalizeImportCandidates(values []string) []string {
+	result := make([]string, 0, len(values))
+	seen := make(map[string]bool, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		result = append(result, value)
+	}
+	return result
+}

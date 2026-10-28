@@ -45,6 +45,15 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 		_ = store.Close()
 		t.Fatal(err)
 	}
+	// Registered scopes without index state must not invalidate another scope's contract.
+	pending := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "pending", ProjectID: "."}
+	pending.ScopeID, err = scope.BuildScopeID(pending.WorkspaceID, pending.RepoPrefix, pending.ProjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RegisterScopeContext(context.Background(), pending); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}

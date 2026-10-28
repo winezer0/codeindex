@@ -73,6 +73,7 @@ func stripTypeShapeArtifacts(result *basetypes.ExtractionResult) {
 // stripConstantArtifacts filters out constant/enum member nodes (KindConstant/KindEnumMember).
 // Called when EnableConstants=false.
 func stripConstantArtifacts(result *basetypes.ExtractionResult) {
+	result.ConstValues = nil
 	stripNodeKinds(result, map[basetypes.NodeKind]bool{
 		basetypes.KindConstant:   true,
 		basetypes.KindEnumMember: true,

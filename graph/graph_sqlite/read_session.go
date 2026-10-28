@@ -44,11 +44,20 @@ func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.
 	if fn == nil {
 		return graph_store.ErrContextReaderUnavailable
 	}
+	s.writeMu.Lock()
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
+		s.writeMu.Unlock()
 		return backendErr("read_session_begin", err)
 	}
+	var established int
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master`).Scan(&established)
 	reader := &readSessionReader{store: s, tx: tx, revision: s.projectionRev.Load()}
+	s.writeMu.Unlock()
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 	committed := false
 	defer func() {
 		reader.close()

@@ -17,6 +17,8 @@ var (
 	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
 
+const importCandidatesArrayError = "import candidates must be a JSON array; rebuild required"
+
 const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_site_id, raw_import_path, import_path, local_name, imported_name, exported_name, declared_package_name, unit_hint_kind, unit_hint_module_id, unit_hint_logical_path, unit_hint_display_name, target_unit_id, candidate_unit_ids, start_line, start_col, binding_ordinal, binding_kind, resolution_source, origin, module_class, resolution_state`
 
 func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
@@ -97,6 +99,7 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		return err
 	}
 	for _, binding := range bindings {
+		binding.CandidateUnitIDs = graph_store.NormalizeImportCandidates(binding.CandidateUnitIDs)
 		if err := validateImportBinding(binding); err != nil {
 			return err
 		}
@@ -178,6 +181,7 @@ func insertImportBindingsContext(ctx context.Context, exec interface {
 func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindings []graph_store.ImportBinding) error {
 	seen := make(map[string]struct{}, len(bindings))
 	for _, binding := range bindings {
+		binding.CandidateUnitIDs = graph_store.NormalizeImportCandidates(binding.CandidateUnitIDs)
 		if err := validateImportBinding(binding); err != nil {
 			return err
 		}
@@ -254,7 +258,7 @@ func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 }
 
 func importBindingArgs(b graph_store.ImportBinding) []any {
-	candidates, err := json.Marshal(b.CandidateUnitIDs)
+	candidates, err := json.Marshal(graph_store.NormalizeImportCandidates(b.CandidateUnitIDs))
 	if err != nil {
 		panic(fmt.Sprintf("encode import binding candidates: %v", err))
 	}
@@ -279,7 +283,13 @@ func scanImportBinding(scanner importBindingScanner, b *graph_store.ImportBindin
 		&b.ResolutionState); err != nil {
 		return err
 	}
-	return json.Unmarshal([]byte(candidates), &b.CandidateUnitIDs)
+	if err := json.Unmarshal([]byte(candidates), &b.CandidateUnitIDs); err != nil {
+		return err
+	}
+	if b.CandidateUnitIDs == nil {
+		return fmt.Errorf(importCandidatesArrayError)
+	}
+	return nil
 }
 
 // canonicalImportPath normalizes logical source paths before SQLite key operations.
@@ -292,6 +302,7 @@ type sqlExecutor interface {
 }
 
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
+	binding.CandidateUnitIDs = graph_store.NormalizeImportCandidates(binding.CandidateUnitIDs)
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
 		{"repo prefix", binding.RepoPrefix, codeScope.RepoPrefix},

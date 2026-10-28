@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
@@ -253,23 +255,41 @@ func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t 
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, localMethod.ID, basetypes.EdgeCalls))
 }
+
+// TestResolveComposition_AnnotatesUnresolvedTarget persists evidence independently of backend pointer aliases.
 func TestResolveComposition_AnnotatesUnresolvedTarget(t *testing.T) {
-	ctx := context.Background()
-	store := newTestStore()
-	wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "main.go", "demo")
-	compose := &basetypes.Edge{
-		From:       wrapper.ID,
-		To:         basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Missing", Language: basetypes.LanguageGo}.ToNodeID(),
-		Kind:       basetypes.EdgeComposes,
-		SourceFile: "main.go",
-		Meta:       map[string]any{basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded, basetypes.MetaPromotesMethods: true, basetypes.MetaEmbeddedPointer: false},
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			ctx := context.Background()
+			var store graph_store.Store = newTestStore()
+			if backend == "sqlite" {
+				sqlite, err := graph_sqlite.Open(":memory:")
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
+				store = sqlite
+			}
+			wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "main.go", "demo")
+			compose := &basetypes.Edge{
+				From:       wrapper.ID,
+				To:         basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Missing", Language: basetypes.LanguageGo}.ToNodeID(),
+				Kind:       basetypes.EdgeComposes,
+				SourceFile: "main.go",
+				Meta:       map[string]any{basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded, basetypes.MetaPromotesMethods: true, basetypes.MetaEmbeddedPointer: false},
+			}
+			require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{wrapper}, []*basetypes.Edge{compose}))
+			mustResolveAll(t, New(store))
+			var resolvedCompose *basetypes.Edge
+			for _, edge := range graph_testutil.OutEdges(t, ctx, store, wrapper.ID) {
+				if edge.Kind == basetypes.EdgeComposes && edge.To == compose.To {
+					resolvedCompose = edge
+				}
+			}
+			require.NotNil(t, resolvedCompose)
+			require.Equal(t, basetypes.ResolverReasonCompositionTargetUnresolved, resolvedCompose.Meta[basetypes.MetaResolverReason])
+		})
 	}
-	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{wrapper}, []*basetypes.Edge{compose}))
-	mustResolveAll(t, New(store))
-	resolvedCompose := findEdge(store, wrapper.ID, compose.To, basetypes.EdgeComposes)
-	require.NotNil(t, resolvedCompose)
-	require.Equal(t, basetypes.ResolverReasonCompositionTargetUnresolved, resolvedCompose.Meta[basetypes.MetaResolverReason])
 }
+
 func TestResolveMethodCall_RespectsEmbeddedPointerMethodSets(t *testing.T) {
 	tests := []struct {
 		name            string

@@ -178,6 +178,7 @@ type ContextResolutionCoordinator interface {
 
 // ContextConstantValueWriter persists constant values by scope and node ID.
 type ContextConstantValueWriter interface {
+	ReplaceConstantValuesContext(context.Context, string, string, []ConstantValueRow) error
 	BulkSetConstantValuesContext(context.Context, string, []ConstantValueRow) error
 	DeleteConstantValuesByFilesContext(context.Context, string, []string) error
 }

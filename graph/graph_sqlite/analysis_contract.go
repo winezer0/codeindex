@@ -17,7 +17,7 @@ func (s *Store) ValidateAnalysisContractContext(ctx context.Context) error {
 	}
 	rows, err := s.readQueryer(ctx).QueryContext(ctx, `
 		SELECT scope_id, analysis_contract_snapshot
-		FROM repo_index_state
+		FROM code_scopes WHERE indexed_at IS NOT NULL
 		ORDER BY scope_id`)
 	if err != nil {
 		return backendErr("analysis_contract_query", err)

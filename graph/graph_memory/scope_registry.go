@@ -21,6 +21,11 @@ func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	}
 	g.snapshotMu.RLock()
 	defer g.snapshotMu.RUnlock()
+	return g.registerScopeContext(ctx, value)
+}
+
+// registerScopeContext updates the registry while the caller holds the snapshot boundary.
+func (g *Graph) registerScopeContext(ctx context.Context, value scope.CodeScope) error {
 	if value.ScopeID == "" {
 		return errors.New("scope ID is required")
 	}
@@ -45,8 +50,12 @@ func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 			value.RepoPrefix = existing.RepoPrefix
 		}
 	}
+	previous, known := g.scopes[value.ScopeID]
 	g.scopes[value.ScopeID] = value
 	g.scopesByTuple[tuple] = value.ScopeID
+	if !known || previous != value {
+		g.edgeMutGen.Add(1)
+	}
 	g.scopesMu.Unlock()
 	return mutationContext(ctx)
 }

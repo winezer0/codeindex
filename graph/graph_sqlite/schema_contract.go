@@ -27,7 +27,7 @@ import (
 
 func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
-		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
+		"nodes", "edges", "code_scopes", "file_mtimes",
 		"constant_values", "import_bindings", "import_binding_unit_candidates", "edge_candidate_targets",
 		"node_search_fts", "codeindex_meta",
 	} {
@@ -40,12 +40,11 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for table, contract := range map[string][]string{
 		"nodes":                          {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "call_boundary_kind", "access_scopes_json", "access_scope_state"},
 		"edges":                          {"from_id", "to_id", "kind", "call_boundary_kind", "file_path"},
-		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id"},
+		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "dirty", "indexed_at", "workspace_fp", "node_count", "edge_count", "analysis_contract_snapshot"},
 		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version"},
 		"edge_candidate_targets":         {"edge_id", "target_id", "candidate_ordinal"},
 		"file_mtimes":                    {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
-		"repo_index_state":               {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "analysis_contract_snapshot"},
-		"constant_values":                {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
+		"constant_values":                {"scope_id", "node_id", "file_path", "value"},
 		"import_bindings":                {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "language", "import_site_id", "raw_import_path", "import_path", "local_name", "imported_name", "exported_name", "declared_package_name", "unit_hint_kind", "unit_hint_module_id", "unit_hint_logical_path", "unit_hint_display_name", "target_unit_id", "candidate_unit_ids", "start_line", "start_col", "binding_ordinal", "binding_kind", "resolution_source", "origin", "module_class", "resolution_state"},
 		"import_binding_unit_candidates": {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal", "unit_id", "candidate_ordinal"},
 	} {
@@ -58,7 +57,6 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"nodes":                          {"id"},
 		"code_scopes":                    {"scope_id"},
 		"file_mtimes":                    {"scope_id", "file_path"},
-		"repo_index_state":               {"scope_id"},
 		"constant_values":                {"scope_id", "node_id"},
 		"import_bindings":                {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
 		"import_binding_unit_candidates": {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal", "unit_id"},

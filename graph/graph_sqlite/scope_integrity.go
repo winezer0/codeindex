@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ValidateScopeIntegrityContext verifies persisted scope identities and the
@@ -27,7 +28,6 @@ func (s *Store) ValidateScopeIntegrityContext(ctx context.Context) error {
 		EXISTS(SELECT 1 FROM import_bindings WHERE scope_id<>'') OR
 		EXISTS(SELECT 1 FROM import_binding_unit_candidates WHERE scope_id<>'') OR
 		EXISTS(SELECT 1 FROM file_mtimes WHERE scope_id<>'') OR
-		EXISTS(SELECT 1 FROM repo_index_state WHERE scope_id<>'') OR
 		EXISTS(SELECT 1 FROM constant_values WHERE scope_id<>'')`).Scan(&scoped); err != nil {
 		return backendErr("scope_registry_presence", err)
 	}
@@ -82,12 +82,9 @@ func (s *Store) validatePersistedScopeReferences(ctx context.Context) error {
 		SELECT 'file_mtimes', f.scope_id FROM file_mtimes f LEFT JOIN code_scopes c ON c.scope_id=f.scope_id
 		WHERE c.scope_id IS NULL OR f.repo_prefix<>c.repo_prefix
 		UNION ALL
-		SELECT 'repo_index_state', r.scope_id FROM repo_index_state r LEFT JOIN code_scopes c ON c.scope_id=r.scope_id
-		WHERE c.scope_id IS NULL OR r.workspace_id<>c.workspace_id OR r.repo_prefix<>c.repo_prefix OR r.project_id<>c.project_id
-		UNION ALL
-		SELECT 'constant_values', v.scope_id FROM constant_values v LEFT JOIN code_scopes c ON c.scope_id=v.scope_id
-		WHERE c.scope_id IS NULL OR v.workspace_id<>c.workspace_id OR v.repo_prefix<>c.repo_prefix
-	) ORDER BY table_name, scope_id LIMIT 1`)
+		SELECT 'constant_values', v.scope_id FROM constant_values v LEFT JOIN code_scopes c ON c.scope_id=v.scope_id LEFT JOIN nodes n ON n.id=v.node_id
+		WHERE c.scope_id IS NULL OR n.id IS NULL OR n.kind NOT IN (?,?) OR n.scope_id<>v.scope_id OR n.file_path<>v.file_path
+	 ) ORDER BY table_name, scope_id LIMIT 1`, string(basetypes.KindConstant), string(basetypes.KindEnumMember))
 	var tableName, scopeID string
 	if err := row.Scan(&tableName, &scopeID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

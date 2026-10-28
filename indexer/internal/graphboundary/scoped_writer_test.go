@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	modulelink "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
@@ -115,4 +116,24 @@ func TestScopedWriterNormalizesReplacementWithoutMutatingCaller(t *testing.T) {
 	require.Len(t, edges, 1)
 	require.Equal(t, "repo", edges[0].Meta[basetypes.MetaRepoPrefix])
 	require.Equal(t, "workspace", edges[0].Meta[basetypes.MetaWorkspaceID])
+}
+
+// writerWithoutSidecars models a graph boundary that lacks constant persistence.
+type writerWithoutSidecars struct{ graph_store.ContextGraphWriter }
+
+// TestPersistConstValuesRequiresCapabilityAndClearsEmptyFacts verifies the composition boundary.
+func TestPersistConstValuesRequiresCapabilityAndClearsEmptyFacts(t *testing.T) {
+	graph := graph_memory.New()
+	require.ErrorIs(t, PersistConstValues(t.Context(), writerWithoutSidecars{graph}, "scope", "main.go", nil), graph_store.ErrConstantValueWriterUnavailable)
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	node := &basetypes.Node{Kind: basetypes.KindConstant, Name: "Value", FilePath: "main.go", ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+	node.InitNodeID()
+	require.NoError(t, graph.AddNodeContext(t.Context(), node))
+	require.NoError(t, PersistConstValues(t.Context(), graph, scopeID, "main.go", []*basetypes.ConstValue{{NodeID: node.ID, FilePath: "main.go", Value: "value"}}))
+	require.Error(t, PersistConstValues(t.Context(), graph, scopeID, "main.go", []*basetypes.ConstValue{{FilePath: "main.go", Value: "invalid"}}))
+	require.NoError(t, PersistConstValues(t.Context(), graph, scopeID, "main.go", nil))
+	values, err := graph.ConstantValuesByNodeIDsContext(t.Context(), scopeID, []string{node.ID})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{}, values)
 }

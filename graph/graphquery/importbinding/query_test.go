@@ -13,8 +13,12 @@ import (
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
+// completeTestBindings supplies parser provenance and the explicit empty candidate-array contract.
 func completeTestBindings(bindings []graph_store.ImportBinding) []graph_store.ImportBinding {
 	for i := range bindings {
+		if bindings[i].CandidateUnitIDs == nil {
+			bindings[i].CandidateUnitIDs = []string{}
+		}
 		bindings[i].ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
 		bindings[i].ImportSiteID = basetypes.BuildImportSiteID(bindings[i].ResolutionSource, bindings[i].FilePath, bindings[i].StartLine, bindings[i].StartCol)
 	}

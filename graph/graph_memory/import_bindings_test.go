@@ -235,6 +235,7 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 	got := g.DrainImportBindings()
 	for i := range rows {
 		rows[i].WorkspaceID = codeScope.WorkspaceID
+		rows[i].CandidateUnitIDs = graph_store.NormalizeImportCandidates(rows[i].CandidateUnitIDs)
 		rows[i].ScopeID = codeScope.ScopeID
 		rows[i].RepoPrefix = codeScope.RepoPrefix
 		rows[i].ProjectID = codeScope.ProjectID

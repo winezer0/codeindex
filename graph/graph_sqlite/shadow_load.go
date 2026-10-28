@@ -302,7 +302,7 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 	}
 	state.NodeCount = nodeCount
 	state.EdgeCount = edgeCount
-	if err := setRepoIndexStateTx(s.shadowTx, state); err != nil {
+	if err := setRepoIndexStateTxContext(ctx, s.shadowTx, state); err != nil {
 		err = backendErr("shadow_metadata_set_state", err)
 		s.shadowErr = err
 		return err

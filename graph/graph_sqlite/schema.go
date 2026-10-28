@@ -91,12 +91,28 @@ CREATE TABLE IF NOT EXISTS code_scopes (
     workspace_id     TEXT NOT NULL DEFAULT '',
     repo_prefix      TEXT NOT NULL DEFAULT '',
     project_id       TEXT NOT NULL DEFAULT '.',
+    -- Freshness is absent (all NULL) until an index state is explicitly written.
+    indexed_sha                TEXT,
+    dirty                      INTEGER,
+    indexed_at                 INTEGER,
+    workspace_fp               TEXT,
+    node_count                 INTEGER,
+    edge_count                 INTEGER,
+    analysis_contract_snapshot TEXT,
+    CHECK (
+        (indexed_sha IS NULL AND dirty IS NULL AND indexed_at IS NULL
+         AND workspace_fp IS NULL AND node_count IS NULL AND edge_count IS NULL
+         AND analysis_contract_snapshot IS NULL)
+        OR
+        (indexed_sha IS NOT NULL AND dirty IS NOT NULL AND indexed_at IS NOT NULL
+         AND workspace_fp IS NOT NULL AND node_count IS NOT NULL AND edge_count IS NOT NULL
+         AND analysis_contract_snapshot IS NOT NULL)
+    ),
     UNIQUE (workspace_id, repo_prefix, project_id)
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS code_scopes_by_repository ON code_scopes(workspace_id, repo_prefix, project_id);
 
 CREATE TABLE IF NOT EXISTS edges (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    id               INTEGER PRIMARY KEY,
     from_id          TEXT NOT NULL,
     to_id            TEXT NOT NULL,
     kind             TEXT NOT NULL,
@@ -162,27 +178,6 @@ CREATE TABLE IF NOT EXISTS file_mtimes (
     PRIMARY KEY (scope_id, file_path)
 ) WITHOUT ROWID;
 
--- repo_index_state records per-repo freshness provenance written at the
--- end of a (re)index: the git revision + dirty flag the graph reflects,
--- the Merkle workspace fingerprint (Tree.Root) that gates global-pass
--- short-circuiting, node/edge counts for the index-plausibility baseline,
--- and the JSON per-language extractor versions that produced the graph.
--- One row per scope_id; WITHOUT ROWID — the PK index IS the table,
--- like file_mtimes and the other scoped fact tables.
-CREATE TABLE IF NOT EXISTS repo_index_state (
-    scope_id           TEXT PRIMARY KEY,
-    workspace_id       TEXT NOT NULL DEFAULT '',
-    repo_prefix        TEXT NOT NULL DEFAULT '',
-    project_id         TEXT NOT NULL DEFAULT '.',
-    indexed_sha        TEXT NOT NULL DEFAULT '',
-    dirty              INTEGER NOT NULL DEFAULT 0,
-    indexed_at         INTEGER NOT NULL DEFAULT 0,
-    workspace_fp       TEXT NOT NULL DEFAULT '',
-    node_count         INTEGER NOT NULL DEFAULT 0,
-    edge_count         INTEGER NOT NULL DEFAULT 0,
-    analysis_contract_snapshot TEXT NOT NULL DEFAULT ''
-) WITHOUT ROWID;
-
 -- constant_values is the per-KindConstant literal-value sidecar: one row
 -- per constant whose RHS is a string / numeric literal, keyed by scope_id + node_id
 -- (the scoped join key back to nodes.id). Lifting the value out of the JSON Meta
@@ -194,8 +189,6 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
 CREATE TABLE IF NOT EXISTS constant_values (
     scope_id      TEXT NOT NULL,
     node_id       TEXT NOT NULL,
-    workspace_id  TEXT NOT NULL DEFAULT '',
-    repo_prefix   TEXT NOT NULL DEFAULT '',
     file_path     TEXT NOT NULL DEFAULT '',
     value         TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (scope_id, node_id)
@@ -221,7 +214,7 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     unit_hint_logical_path TEXT NOT NULL DEFAULT '',
     unit_hint_display_name TEXT NOT NULL DEFAULT '',
     target_unit_id        TEXT NOT NULL DEFAULT '',
-    candidate_unit_ids    TEXT NOT NULL DEFAULT '[]',
+    candidate_unit_ids    TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(candidate_unit_ids) AND json_type(candidate_unit_ids)='array'),
     start_line            INTEGER NOT NULL DEFAULT 0,
     start_col             INTEGER NOT NULL DEFAULT 0,
     binding_ordinal       INTEGER NOT NULL DEFAULT 0,
@@ -236,7 +229,6 @@ CREATE INDEX IF NOT EXISTS import_bindings_by_scope ON import_bindings(scope_id,
 CREATE INDEX IF NOT EXISTS import_bindings_by_local ON import_bindings(scope_id, project_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, project_id, import_path);
 CREATE INDEX IF NOT EXISTS import_bindings_by_target_unit ON import_bindings(scope_id, project_id, target_unit_id) WHERE target_unit_id <> '';
-CREATE INDEX IF NOT EXISTS import_bindings_by_file ON import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal);
 
 CREATE TABLE IF NOT EXISTS import_binding_unit_candidates (
     scope_id         TEXT NOT NULL,

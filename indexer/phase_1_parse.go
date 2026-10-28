@@ -192,6 +192,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		}
 		result = &basetypes.ExtractionResult{
 			Nodes: cr.Nodes, Edges: cr.Edges, PendingDataflowFacts: cr.PendingDataflowFacts,
+			ConstValues: cr.ConstValues, ImportBindingFacts: cr.ImportBindingFacts,
 			Timing: cr.Timing, FullValueFlow: cr.FullValueFlow, Quality: cr.Quality,
 		}
 	} else {
@@ -278,7 +279,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
-	if err := graphboundary.PersistConstValues(ctx, idx.graph, scopeID, result.ConstValues); err != nil {
+	if err := graphboundary.PersistConstValues(ctx, idx.graph, scopeID, relPath, result.ConstValues); err != nil {
 		idx.recordParseFailure(res, relPath, lang, result, fmt.Errorf("constant value persistence: %w", err))
 		return
 	}

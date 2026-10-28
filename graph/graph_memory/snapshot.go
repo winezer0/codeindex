@@ -78,6 +78,11 @@ func (g *Graph) ReplaceFromContext(ctx context.Context, source *Graph) error {
 	if err != nil {
 		return err
 	}
+	return g.publishSnapshot(ctx, clone, nil)
+}
+
+// publishSnapshot publishes a detached graph while optionally checking its source revision.
+func (g *Graph) publishSnapshot(ctx context.Context, clone *Graph, expected *uint64) error {
 	g.allEdgesCacheMu.Lock()
 	defer g.allEdgesCacheMu.Unlock()
 	g.snapshotMu.Lock()
@@ -90,6 +95,12 @@ func (g *Graph) ReplaceFromContext(ctx context.Context, source *Graph) error {
 			g.shards[i].mu.Unlock()
 		}
 	}()
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if expected != nil && g.edgeMutGen.Load() != *expected {
+		return graph_store.ErrGraphRevisionConflict
+	}
 	for i, target := range g.shards {
 		sourceShard := clone.shards[i]
 		target.nodes = sourceShard.nodes

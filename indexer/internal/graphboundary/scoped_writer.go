@@ -247,17 +247,26 @@ var _ graph_store.ContextReadSessionProvider = (*ScopedWriter)(nil)
 var _ graph_store.ScopeRegistry = (*ScopedWriter)(nil)
 
 // PersistConstValues writes parser constant facts after scoped node identities exist.
-func PersistConstValues(ctx context.Context, graph graph_store.ContextGraphWriter, scopeID string, facts []*basetypes.ConstValue) error {
+func PersistConstValues(ctx context.Context, graph graph_store.ContextGraphWriter, scopeID, file string, facts []*basetypes.ConstValue) error {
 	writer, ok := graph.(graph_store.ContextConstantValueWriter)
-	if !ok || len(facts) == 0 {
-		return nil
+	if !ok {
+		return graph_store.ErrConstantValueWriterUnavailable
 	}
 	rows := make([]graph_store.ConstantValueRow, 0, len(facts))
 	for _, fact := range facts {
-		if fact == nil || fact.NodeID == "" {
+		if fact == nil {
 			continue
 		}
 		rows = append(rows, graph_store.ConstantValueRow{NodeID: fact.NodeID, FilePath: fact.FilePath, Value: fact.Value})
 	}
-	return writer.BulkSetConstantValuesContext(ctx, scopeID, rows)
+	return writer.ReplaceConstantValuesContext(ctx, scopeID, file, rows)
+}
+
+// ApplyGraphRewriteContext forwards a revision-bound rewrite to the storage authority.
+func (w *ScopedWriter) ApplyGraphRewriteContext(ctx context.Context, rewrite graph_store.GraphRewrite) error {
+	writer, ok := w.ContextGraphWriter.(graph_store.ContextGraphRewriter)
+	if !ok {
+		return graph_store.ErrGraphRewriteUnavailable
+	}
+	return writer.ApplyGraphRewriteContext(ctx, rewrite)
 }

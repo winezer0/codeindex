@@ -68,6 +68,8 @@ type Indexer struct {
 	contextContractRebuild bool
 }
 
+const errConstantValueCapability = "indexer requires constant value replacement capability"
+
 // NewRegistry creates the standard parser registry owned by codeindex.
 func NewRegistry() *tsmgr.Registry {
 	return NewRegistryWithOptions(pipeline.DefaultExtractOptions())
@@ -93,6 +95,9 @@ func New(
 	cfg IndexConfig,
 	logger *slog.Logger,
 ) (*Indexer, error) {
+	if _, ok := g.(graph_store.ContextConstantValueWriter); !ok {
+		return nil, fmt.Errorf(errConstantValueCapability)
+	}
 	cfg = ApplyFullValueFlowCandidates(cfg, cfg.FullValueFlowCandidates)
 	if !basetypes.ValidRuntimeEnvironment(cfg.RuntimeEnvironment) {
 		return nil, fmt.Errorf("invalid runtime environment %q", cfg.RuntimeEnvironment)

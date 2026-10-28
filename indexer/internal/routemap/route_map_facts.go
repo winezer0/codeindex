@@ -152,10 +152,6 @@ func mergeRouteMapMeta(existing, incoming map[string]any) map[string]any {
 	return merged
 }
 
-func routeMapRouteKey(file string, line int, meta map[string]any) string {
-	return file + "\x00" + stringValue(meta[basetypes.MetaHTTPMethod]) + "\x00" + stringValue(meta[basetypes.MetaPath]) + "\x00" + intString(line)
-}
-
 func routeMapContractKey(file string, line int, meta map[string]any) string {
 	return file + "\x00" + stringValue(meta[basetypes.MetaContractID]) + "\x00" + intString(line)
 }

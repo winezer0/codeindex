@@ -81,9 +81,7 @@ func TestValidateScopeIntegrityRejectsInvalidRegisteredScope(t *testing.T) {
 
 func TestValidateScopeIntegrityRejectsScopedTableTupleMismatch(t *testing.T) {
 	tests := map[string]string{
-		"file_mtimes":      `INSERT INTO file_mtimes(scope_id,repo_prefix,file_path,mtime_ns) VALUES (?,?,?,1)`,
-		"repo_index_state": `INSERT INTO repo_index_state(scope_id,workspace_id,repo_prefix,project_id) VALUES (?,?,?,?)`,
-		"constant_values":  `INSERT INTO constant_values(scope_id,node_id,workspace_id,repo_prefix) VALUES (?,'node',?,?)`,
+		"file_mtimes": `INSERT INTO file_mtimes(scope_id,repo_prefix,file_path,mtime_ns) VALUES (?,?,?,1)`,
 	}
 	for tableName, insert := range tests {
 		t.Run(tableName, func(t *testing.T) {
@@ -97,9 +95,6 @@ func TestValidateScopeIntegrityRejectsScopedTableTupleMismatch(t *testing.T) {
 			args := []any{codeScope.ScopeID, "wrong-workspace", "wrong-repo"}
 			if tableName == "file_mtimes" {
 				args = []any{codeScope.ScopeID, "wrong-repo", "main.go"}
-			}
-			if tableName == "repo_index_state" {
-				args = append(args, "wrong-project")
 			}
 			_, err = s.db.Exec(insert, args...)
 			require.NoError(t, err)

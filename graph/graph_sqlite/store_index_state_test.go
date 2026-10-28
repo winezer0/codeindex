@@ -64,3 +64,63 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, ok)
 }
+
+// TestRepoIndexStateScopeLifecycle preserves registration across writes and invalidation.
+func TestRepoIndexStateScopeLifecycle(t *testing.T) {
+	ctx := context.Background()
+	s := openIndexStateStore(t)
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+	var err error
+	codeScope.ScopeID, err = scope.BuildScopeID(codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID)
+	require.NoError(t, err)
+	require.NoError(t, s.RegisterScopeContext(ctx, codeScope))
+	_, found, err := s.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
+	require.NoError(t, err)
+	require.False(t, found)
+	// Zero timestamps and empty snapshots remain valid explicitly written state.
+	want := graph_store.RepoIndexState{ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}
+	for i := 0; i < 2; i++ {
+		require.NoError(t, s.SetRepoIndexStateContext(ctx, want))
+		require.NoError(t, s.RegisterScopeContext(ctx, codeScope))
+		got, found, err := s.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, want, got)
+		require.NoError(t, s.InvalidateRepoIndexStateContext(ctx, codeScope.ScopeID))
+		_, found, err = s.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
+		require.NoError(t, err)
+		require.False(t, found)
+		gotScope, found, err := s.GetScopeContext(ctx, codeScope.ScopeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, codeScope.ScopeID, gotScope.ScopeID)
+	}
+}
+
+// TestRepoIndexStateReopen preserves state presence across persistence and invalidation.
+func TestRepoIndexStateReopen(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "state.sqlite")
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	want := graph_store.RepoIndexState{ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IndexedSHA: "revision"}
+	for stage := 0; stage < 3; stage++ {
+		s, err := graph_sqlite.Open(path)
+		require.NoError(t, err)
+		if stage == 0 {
+			require.NoError(t, s.SetRepoIndexStateContext(ctx, want))
+		} else {
+			got, found, err := s.GetRepoIndexStateContext(ctx, scopeID)
+			require.NoError(t, err)
+			require.Equal(t, stage == 1, found)
+			if found {
+				require.Equal(t, want, got)
+			}
+			_, registered, err := s.GetScopeContext(ctx, scopeID)
+			require.NoError(t, err)
+			require.True(t, registered)
+			require.NoError(t, s.InvalidateRepoIndexStateContext(ctx, scopeID))
+		}
+		require.NoError(t, s.Close())
+	}
+}

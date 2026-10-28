@@ -18,13 +18,12 @@ var (
 	_ graph_store.ContextConstantValueReader = (*Store)(nil)
 )
 
-// constValueChunk bounds rows per multi-row INSERT (7 params/row; 80 rows
-// = 560 host params, well under SQLite's 999 default).
+// constValueChunk bounds lookup and file-delete parameter lists.
 const constValueChunk = 80
 
 // BulkSetConstantValuesContext persists constant values for one scope in a
 // single transaction, chunked under the host-parameter limit. Idempotent
-// on the (scope_id, node_id) primary key. Empty input is a no-op.
+// on the (scope_id, node_id) primary key. Rows share the replacement validator; empty input is a no-op.
 func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string, rows []graph_store.ConstantValueRow) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -35,21 +34,8 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	if scopeID == "" {
 		return fmt.Errorf("constant values: scope ID is required")
 	}
-	codeScope, err := s.requireRegisteredScope(scopeID)
-	if err != nil {
+	if _, err := s.requireRegisteredScope(scopeID); err != nil {
 		return err
-	}
-	canonicalRows := make([]graph_store.ConstantValueRow, len(rows))
-	for i, row := range rows {
-		canonicalPath, err := scope.NormalizeRepositoryPath(row.FilePath)
-		if err != nil {
-			return err
-		}
-		row.ScopeID = codeScope.ScopeID
-		row.WorkspaceID = codeScope.WorkspaceID
-		row.RepoPrefix = codeScope.RepoPrefix
-		row.FilePath = canonicalPath
-		canonicalRows[i] = row
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -58,27 +44,18 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 		return backendErr("constant_values_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
-	for start := 0; start < len(canonicalRows); start += constValueChunk {
-		end := start + constValueChunk
-		if end > len(canonicalRows) {
-			end = len(canonicalRows)
-		}
-		batch := canonicalRows[start:end]
-		args := make([]any, 0, len(batch)*6)
-		stmt := make([]byte, 0, 96+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES "...)
-		for i, r := range batch {
-			if i > 0 {
-				stmt = append(stmt, ',')
-			}
-			stmt = append(stmt, "(?, ?, ?, ?, ?, ?)"...)
-			args = append(args, scopeID, r.NodeID, r.WorkspaceID, r.RepoPrefix, r.FilePath, r.Value)
-		}
-		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
-			return backendErr("constant_values_upsert", err)
-		}
+	canonicalRows, err := normalizeConstantsTx(ctx, tx, scopeID, rows)
+	if err != nil {
+		return err
 	}
-	return backendErr("constant_values_commit", tx.Commit())
+	if err := insertShadowConstants(ctx, tx, canonicalRows); err != nil {
+		return backendErr("constant_values_upsert", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return backendErr("constant_values_commit", err)
+	}
+	s.projectionRev.Add(1)
+	return nil
 }
 
 // DeleteConstantValuesByFilesContext drops all constant values sourced in the
@@ -134,7 +111,11 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 			return backendErr("constant_values_delete", err)
 		}
 	}
-	return backendErr("constant_values_delete_commit", tx.Commit())
+	if err := tx.Commit(); err != nil {
+		return backendErr("constant_values_delete_commit", err)
+	}
+	s.projectionRev.Add(1)
+	return nil
 }
 
 // ConstantValuesByNodeIDsContext returns the persisted values for the supplied

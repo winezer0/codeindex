@@ -144,7 +144,7 @@ func TestShadowSidecarsEnforceScopedMode(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, s.Close()) })
 		node := canonicalSQLiteTestNode(&basetypes.Node{
-			Kind: basetypes.KindConstant, Name: "Value", ScopeID: codeScope.ScopeID,
+			Kind: basetypes.KindConstant, Name: "Value", FilePath: "main.go", ScopeID: codeScope.ScopeID,
 			WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID,
 		})
 		require.NoError(t, s.BeginShadowLoadContext(context.Background()))

@@ -42,7 +42,7 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 		}
 		stored[i].FilePath = canonicalPath
 	}
-	if err := g.RegisterScopeContext(ctx, codeScope); err != nil {
+	if err := g.registerScopeContext(ctx, codeScope); err != nil {
 		return err
 	}
 	g.importBindingsMu.Lock()
@@ -128,6 +128,7 @@ func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		return err
 	}
 	for _, binding := range bindings {
+		binding.CandidateUnitIDs = graph_store.NormalizeImportCandidates(binding.CandidateUnitIDs)
 		if err := graph_store.ValidateImportBinding(binding); err != nil {
 			return err
 		}
@@ -239,6 +240,7 @@ func scopedImportBindingFileKey(scopeID, filePath string) string {
 	return "scope:" + scopeID + "\x00" + filePath
 }
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
+	binding.CandidateUnitIDs = graph_store.NormalizeImportCandidates(binding.CandidateUnitIDs)
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
 		{"repo prefix", binding.RepoPrefix, codeScope.RepoPrefix},

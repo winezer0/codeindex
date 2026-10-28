@@ -36,7 +36,43 @@ func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRem
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.evictByScopeLocked(ctx, s.stmtSelectFileNodeIDs, s.stmtDeleteNodeByFile, filePath)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer tx.Rollback()
+	stmt := tx.Stmt(s.stmtSelectFileNodeIDs)
+	defer stmt.Close()
+	rows, err := stmt.QueryContext(ctx, filePath)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return 0, 0, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, 0, err
+	}
+	if err := rows.Close(); err != nil {
+		return 0, 0, err
+	}
+	nodesRemoved, edgesRemoved, err = s.removeNodesTx(ctx, tx, ids)
+	if err != nil {
+		return 0, 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, 0, err
+	}
+	if nodesRemoved+edgesRemoved > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nodesRemoved, edgesRemoved, nil
 }
 
 // EvictRepo evicts all data for a given repository: deletes every node and its edges under
@@ -59,7 +95,10 @@ func (s *Store) evictRepoContext(ctx context.Context, repository scope.Repositor
 	if err := tx.Commit(); err != nil {
 		return 0, 0, err
 	}
-	return nodesRemoved, edgesRemoved, contextErr(ctx)
+	if nodesRemoved+edgesRemoved > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nodesRemoved, edgesRemoved, nil
 }
 
 // clearRepoDataTx removes all generated repository data while retaining
@@ -79,7 +118,7 @@ func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.Re
 	if err := deleteScopeRowsTxContext(ctx, tx, "import_bindings", scopeIDs, "resolution_source <> ?", basetypes.ImportBindingSourceUserConfig); err != nil {
 		return 0, 0, err
 	}
-	for _, table := range []string{"file_mtimes", "constant_values", "repo_index_state"} {
+	for _, table := range []string{"file_mtimes", "constant_values"} {
 		if err := deleteScopeRowsTxContext(ctx, tx, table, scopeIDs, ""); err != nil {
 			return 0, 0, err
 		}
@@ -89,6 +128,11 @@ func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.Re
 	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, repository.WorkspaceID, repository.RepoPrefix); err != nil {
 		return 0, 0, err
+	}
+	for _, scopeID := range scopeIDs {
+		if _, err := tx.ExecContext(ctx, clearRepoIndexStateSQL, scopeID); err != nil {
+			return 0, 0, err
+		}
 	}
 	if err := deleteCodeScopesTxContext(ctx, tx, scopeIDs); err != nil {
 		return 0, 0, err
@@ -112,11 +156,8 @@ func scopeIDsForRepoTxContext(ctx context.Context, tx *sql.Tx, repository scope.
 	rows, err := tx.QueryContext(ctx, `
 SELECT scope_id FROM code_scopes WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
 UNION SELECT DISTINCT scope_id FROM nodes WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
-UNION SELECT scope_id FROM repo_index_state WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
-UNION SELECT scope_id FROM constant_values WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
 
 UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''`,
-		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
 		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
 		repository.WorkspaceID, repository.RepoPrefix)
 	if err != nil {
@@ -149,64 +190,6 @@ func deleteScopeRowsTxContext(ctx context.Context, tx *sql.Tx, table string, sco
 	}
 	_, err := tx.ExecContext(ctx, query, args...)
 	return err
-}
-
-// evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
-// batch-deletes touching edges, then deletes the nodes. Must hold the write lock.
-func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *sql.Stmt, scope string) (int, int, error) {
-	rows, err := selectIDs.QueryContext(ctx, scope)
-	if err != nil {
-		return 0, 0, err
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return 0, 0, err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, 0, err
-	}
-	_ = rows.Close()
-	if len(ids) == 0 {
-		return 0, 0, nil
-	}
-	// Delete every edge touching one of these nodes. We run a single
-	// DELETE per node id to avoid bumping into SQLite's bound-variable
-	// limit on big batches; under the write lock this is a
-	// straight-line walk.
-	var edgesRemoved int
-	for _, id := range ids {
-		res, err := s.db.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? OR to_id = ?`, id, id)
-		if err != nil {
-			return 0, edgesRemoved, err
-		}
-		if n, err := res.RowsAffected(); err == nil {
-			edgesRemoved += int(n)
-		} else {
-			return 0, edgesRemoved, err
-		}
-	}
-	for _, id := range ids {
-		for _, table := range []string{"constant_values"} {
-			if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
-				return 0, edgesRemoved, err
-			}
-		}
-	}
-	res, err := deleteNodes.ExecContext(ctx, scope)
-	if err != nil {
-		return 0, edgesRemoved, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, edgesRemoved, err
-	}
-	return int(n), edgesRemoved, contextErr(ctx)
 }
 
 // -- memory estimation (advisory) ----------------------------------------

@@ -29,6 +29,18 @@ func (s *Store) applyEdgeMutationContext(ctx context.Context, mutation basetypes
 		return basetypes.EdgeMutationResult{}, err
 	}
 	defer tx.Rollback()
+	result, err := s.applyEdgeMutationTx(ctx, tx, prepared)
+	if err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return basetypes.EdgeMutationResult{}, err
+	}
+	return result, nil
+}
+
+// applyEdgeMutationTx reuses strict edge mutation semantics inside a caller-owned transaction.
+func (s *Store) applyEdgeMutationTx(ctx context.Context, tx *sql.Tx, prepared basetypes.EdgeMutation) (basetypes.EdgeMutationResult, error) {
 	oldKeys := edgemutation.OldKeys(prepared)
 	for _, key := range oldKeys {
 		exists, queryErr := edgeIdentityExists(ctx, tx, key)
@@ -73,9 +85,6 @@ func (s *Store) applyEdgeMutationContext(ctx context.Context, mutation basetypes
 		if err := s.insertEdgeLocked(ctx, insertStmt, tx, edge); err != nil {
 			return basetypes.EdgeMutationResult{}, err
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return basetypes.EdgeMutationResult{}, err
 	}
 	return result, nil
 }

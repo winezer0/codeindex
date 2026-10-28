@@ -36,20 +36,29 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	}}))
 	_, err = s.db.Exec(`
 		INSERT INTO file_mtimes(scope_id, repo_prefix, file_path, mtime_ns) VALUES (?, 'repo', 'file.go', 1);
-		INSERT INTO constant_values(scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES (?, 'repo:fn', ?, 'repo', 'file.go', '1');
-		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, analysis_contract_snapshot) VALUES (?, ?, 'repo', '.', '{}');`,
-		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID)
+		INSERT INTO constant_values(scope_id, node_id, file_path, value) VALUES (?, 'repo:fn', 'file.go', '1');`,
+		codeScope.ScopeID, codeScope.ScopeID)
 	require.NoError(t, err)
+	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
+		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID,
+	}))
 	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}
 	nodes, edges, err := s.EvictRepoContext(context.Background(), repository)
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
 	require.Equal(t, 0, len(graph_testutil.NodesByRepoPrefix(t, context.Background(), s, "repo")))
-	for _, table := range []string{"file_mtimes", "constant_values", "repo_index_state"} {
+	for _, table := range []string{"file_mtimes", "constant_values"} {
 		var count int
 		require.NoError(t, s.db.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE scope_id = ?", codeScope.ScopeID).Scan(&count))
 		require.Zero(t, count, table)
 	}
+	_, found, err := s.GetRepoIndexStateContext(context.Background(), codeScope.ScopeID)
+	require.NoError(t, err)
+	require.False(t, found)
+	keptScope, found, err := s.GetScopeContext(context.Background(), codeScope.ScopeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, codeScope.ScopeID, keptScope.ScopeID)
 	var userCount int
 	require.NoError(t, s.db.QueryRow(`SELECT COUNT(*) FROM import_bindings WHERE repo_prefix = 'repo' AND resolution_source = ?`, basetypes.ImportBindingSourceUserConfig).Scan(&userCount))
 	require.Equal(t, 1, userCount)
@@ -99,13 +108,22 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	otherNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
 	require.NoError(t, s.AddNodeContext(context.Background(), oldNode))
 	require.NoError(t, s.AddNodeContext(context.Background(), otherNode))
+	oldState := graph_store.RepoIndexState{ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, IndexedSHA: "old"}
+	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), oldState))
 	newNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{newNode}, nil))
+	newState := oldState
+	newState.IndexedSHA = "new"
+	require.NoError(t, s.AddShadowMetadataContext(context.Background(), nil, newState))
 	s.AbortShadowLoadContext(context.Background())
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))
 	require.Nil(t, graph_testutil.Node(t, context.Background(), s, newNode.ID))
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, otherNode.ID))
+	got, found, err := s.GetRepoIndexStateContext(context.Background(), codeScope.ScopeID)
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, oldState, got)
 }
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	s, err := Open(":memory:")

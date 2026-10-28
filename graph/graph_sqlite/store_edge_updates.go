@@ -20,7 +20,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -61,7 +60,8 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	// in-memory store which mutates the in-graph *Edge in place.
 	e.Origin = newOrigin
 	s.edgeIdentityRevs.Add(1)
-	return true, contextErr(ctx)
+	s.projectionRev.Add(1)
+	return true, nil
 }
 
 // PersistEdgeAttributes persists all stored non-key edge attributes. It updates the full row
@@ -110,104 +110,12 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	); err != nil {
 		return err
 	}
-	return contextErr(ctx)
-}
-func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
-	if e == nil || oldKey == basetypes.EdgeKeyOf(e) {
-		return contextErr(ctx)
-	}
-	if err := contextErr(ctx); err != nil {
-		return err
-	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.SourceCol, oldKey.ArgCount, oldKey.Alias, oldKey.RelationIdentity); err != nil {
-		return err
-	}
-	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, s.db, e); err != nil {
-		return err
-	}
-	return contextErr(ctx)
-}
-
-// reindexChunkSize bounds the number of edge re-binds per BEGIN/COMMIT.
-// Same shape as the bbolt sibling: large enough to amortise the
-// per-tx overhead (BEGIN+COMMIT plus WAL fsync) but small enough that
-// the WAL doesn't balloon and a crash mid-batch only loses ≤chunk
-// mutations.
-const reindexChunkSize = 5000
-
-// ReindexEdges rebuilds multiple edges in one transaction.
-func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
-	if len(batch) == 0 {
-		return contextErr(ctx)
-	}
-	if err := contextErr(ctx); err != nil {
-		restoreEdgeIdentities(batch)
-		return err
-	}
-	for _, r := range batch {
-		if r.Edge != nil && r.OldKey == nil {
-			restoreEdgeIdentities(batch)
-			return fmt.Errorf("edge reindex for %q is missing old key", r.Edge.From)
-		}
-	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		restoreEdgeIdentities(batch)
-		return err
-	}
-	defer tx.Rollback()
-	delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
-	insStmt := tx.Stmt(s.stmtInsertEdge)
-	for _, r := range batch {
-		if r.Edge == nil || r.OldKey == nil {
-			continue
-		}
-		oldKey := *r.OldKey
-		if oldKey == basetypes.EdgeKeyOf(r.Edge) {
-			continue
-		}
-		if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.SourceCol, oldKey.ArgCount, oldKey.Alias, oldKey.RelationIdentity); err != nil {
-			restoreEdgeIdentities(batch)
-			return err
-		}
-	}
-	for _, r := range batch {
-		if r.Edge == nil || r.OldKey == nil {
-			continue
-		}
-		oldKey := *r.OldKey
-		if oldKey == basetypes.EdgeKeyOf(r.Edge) {
-			continue
-		}
-		if err := s.insertEdgeLocked(ctx, insStmt, tx, r.Edge); err != nil {
-			restoreEdgeIdentities(batch)
-			return err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		restoreEdgeIdentities(batch)
-		return err
-	}
+	s.projectionRev.Add(1)
 	return nil
 }
-func restoreEdgeIdentities(batch []graph_store.EdgeReindex) {
-	for _, r := range batch {
-		if r.Edge == nil || r.OldKey == nil {
-			continue
-		}
-		old := *r.OldKey
-		r.Edge.From = old.From
-		r.Edge.To = old.To
-		r.Edge.Kind = old.Kind
-		r.Edge.SourceFile = old.FilePath
-		r.Edge.Line = old.Line
-		r.Edge.SourceCol = old.SourceCol
-	}
-}
+
+// reindexChunkSize bounds provenance batches under one transaction.
+const reindexChunkSize = 5000
 
 // SetEdgeProvenanceBatch updates provenance for multiple edges in bulk, executing in chunked
 // transactions, counting the total number of edges that actually changed and incrementing the
@@ -261,6 +169,7 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 		}
 		if chunkChanged > 0 {
 			s.edgeIdentityRevs.Add(int64(chunkChanged))
+			s.projectionRev.Add(1)
 		}
 		totalChanged += chunkChanged
 	}
@@ -289,7 +198,10 @@ func (s *Store) removeEdgeContext(ctx context.Context, from, to string, kind bas
 	if err != nil {
 		return false, err
 	}
-	return n > 0, contextErr(ctx)
+	if n > 0 {
+		s.projectionRev.Add(1)
+	}
+	return n > 0, nil
 }
 func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := contextErr(ctx); err != nil {
@@ -325,5 +237,8 @@ func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	return removed, contextErr(ctx)
+	if removed > 0 {
+		s.projectionRev.Add(1)
+	}
+	return removed, nil
 }

@@ -43,6 +43,7 @@ func (g *Graph) addNode(n *basetypes.Node) {
 	s := g.shardFor(n.ID)
 	s.mu.Lock()
 	g.addNodeLocked(s, n)
+	g.edgeMutGen.Add(1)
 	s.mu.Unlock()
 }
 
@@ -146,7 +147,7 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		}
 		s := g.shards[i]
 		s.mu.Lock()
-		var edgeMutations uint64
+		edgeMutations := uint64(len(nodesByShard[i]))
 		var identityRevisions int64
 		for _, n := range nodesByShard[i] {
 			g.addNodeLocked(s, n)

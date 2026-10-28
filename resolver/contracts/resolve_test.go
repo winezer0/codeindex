@@ -97,7 +97,7 @@ func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
 		graph_testutil.MaterializeParserNodes(result.Nodes)
 		require.NoError(t, store.AddBatchContext(ctx, result.Nodes, result.Edges))
 		for _, contract := range synthesis.ExtractFile(ctx, synthesis.Input{FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePHP, Nodes: result.Nodes, Edges: result.Edges}, nil) {
-			node := contractNode(contract.NodeID, contract.ID, contract.Role)
+			node := contractNode(contractmodel.ContractNodeID(contract), contract.ID, contract.Role)
 			node.FilePath, node.Language, node.Meta[basetypes.MetaContractMeta] = contract.FilePath, basetypes.LanguagePHP, contract.Meta
 			require.NoError(t, store.AddNodeContext(ctx, node))
 		}
@@ -215,6 +215,7 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{route, action}, nil)
 	_, err = Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
+	route = graph_testutil.Node(t, context.Background(), store, route.ID)
 	require.Equal(t, action.ID, route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), action.ID, route.ID, basetypes.EdgeProvides))
 }
@@ -228,6 +229,7 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
+	route = graph_testutil.Node(t, context.Background(), store, route.ID)
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, handler.ModuleClass, route.ModuleClass)
 	require.Equal(t, string(basetypes.ContractBindingResolved), route.Meta[basetypes.MetaContractBindingStatus])
@@ -282,6 +284,7 @@ func TestResolve_PromotesCandidateAfterUniqueHandlerBinding(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
+	route = graph_testutil.Node(t, context.Background(), store, route.ID)
 	meta := route.Meta[basetypes.MetaContractMeta].(map[string]any)
 	require.Equal(t, basetypes.RouterResolutionResolved, meta[basetypes.MetaRouterResolutionState])
 }
@@ -296,6 +299,7 @@ func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
 	store := newContractTestStore([]*basetypes.Node{route, auth, handler}, nil)
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
+	route = graph_testutil.Node(t, context.Background(), store, route.ID)
 	require.Empty(t, route.Meta[basetypes.MetaSymbolID])
 	require.Equal(t, []string{basetypes.RouterDiagnosticAmbiguousHandler}, route.Meta[basetypes.MetaRouterDiagnostics])
 	require.ElementsMatch(t, []string{auth.ID, handler.ID}, route.Meta[basetypes.MetaRouterCandidateIDs])

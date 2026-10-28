@@ -78,15 +78,16 @@ func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	}
 	unlock := g.lockTwoWrite(e.From, e.To)
 	defer unlock()
-	oldIdentity := e.IdentityHash()
-	newIdentity := basetypes.HashEdgeIdentity(basetypes.EdgeKeyOf(e), newOrigin)
-	if oldIdentity == newIdentity {
+	stored := g.mutationEdgeLocked(basetypes.EdgeKeyOf(e))
+	if stored == nil || stored.Origin == newOrigin {
 		return false
 	}
+	old := graph_store.CloneEdge(stored)
+	stored.Origin = newOrigin
 	e.Origin = newOrigin
-	// The same *Edge pointer lives in both the out-edge and in-edge buckets, so
-	// this Origin write is visible to every adjacency view.
+	g.shardFor(e.From).repoEdgeReplace(g.nodeRepoLocked(e.From), old, stored)
 	g.edgeIdentityRevisions.Add(1)
+	g.edgeMutGen.Add(1)
 	return true
 }
 
@@ -108,8 +109,15 @@ func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
 	if stored == nil || basetypes.EdgeKeyOf(stored) != basetypes.EdgeKeyOf(e) {
 		return
 	}
-	stored.Vias = basetypes.MergeVias(stored.Vias, e.Vias)
-	stored.NormalizeEdge()
+	old := graph_store.CloneEdge(stored)
+	next := graph_store.CloneEdge(e)
+	next.Vias = basetypes.MergeVias(stored.Vias, next.Vias)
+	*stored = *next
+	sFrom.repoEdgeReplace(g.nodeRepoLocked(e.From), old, stored)
+	if old.Origin != stored.Origin {
+		g.edgeIdentityRevisions.Add(1)
+	}
+	g.edgeMutGen.Add(1)
 }
 
 // RemoveEdge deletes the specified edge by source, target, and kind.

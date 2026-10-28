@@ -425,3 +425,16 @@ func (e staticExtractor) Extract(_ context.Context, _ string, _ []byte, _ memsto
 func (e staticExtractor) SupportedLanguages() []string {
 	return nil
 }
+
+// TestHTTPContractPreservesRegistrationColumn keeps same-line route projections distinguishable.
+func TestHTTPContractPreservesRegistrationColumn(t *testing.T) {
+	node := &basetypes.Node{ID: "route", Kind: basetypes.KindEvent, FilePath: "routes.go", StartLine: 3, StartCol: 29, Meta: map[string]any{basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaHTTPMethod: "GET", basetypes.MetaPath: "/items"}}
+	contract := httpContract(node, "handler", node.FilePath)
+	if contract == nil || contract.Column != 29 || contract.Line != 3 {
+		t.Fatalf("contract location=%+v", contract)
+	}
+	projected := contractNode(*contract, contractSymbolBinding{})
+	if projected.StartCol != 29 || basetypes.ToNodeFromID(projected.ID).StartCol != 29 {
+		t.Fatalf("projected location=%+v", projected)
+	}
+}

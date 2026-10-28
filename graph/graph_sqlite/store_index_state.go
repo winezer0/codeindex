@@ -11,6 +11,10 @@ import (
 
 var _ graph_store.RepoIndexStateInvalidator = (*Store)(nil)
 
+const clearRepoIndexStateSQL = `UPDATE code_scopes SET indexed_sha = NULL, dirty = NULL, indexed_at = NULL, workspace_fp = NULL, node_count = NULL, edge_count = NULL, analysis_contract_snapshot = NULL WHERE scope_id = ?`
+
+const writeRepoIndexStateSQL = `UPDATE code_scopes SET indexed_sha = ?, dirty = ?, indexed_at = ?, workspace_fp = ?, node_count = ?, edge_count = ?, analysis_contract_snapshot = ? WHERE scope_id = ?`
+
 // SetRepoIndexStateContext upserts freshness metadata for one project scope.
 func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.RepoIndexState) error {
 	if err := contextErr(ctx); err != nil {
@@ -60,9 +64,11 @@ func (s *Store) InvalidateRepoIndexStateContext(ctx context.Context, scopeID str
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	_, err := s.db.ExecContext(ctx, `DELETE FROM repo_index_state WHERE scope_id = ?`, scopeID)
+	_, err := s.db.ExecContext(ctx, clearRepoIndexStateSQL, scopeID)
 	return backendErr("repo_index_state_invalidate", err)
 }
+
+// setRepoIndexStateTxContext updates freshness without replacing the scope identity.
 func setRepoIndexStateTxContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, st graph_store.RepoIndexState) error {
@@ -70,39 +76,21 @@ func setRepoIndexStateTxContext(ctx context.Context, exec interface {
 	if st.Dirty {
 		dirty = 1
 	}
-	_, err := exec.ExecContext(ctx, `
-INSERT OR REPLACE INTO repo_index_state
-(scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, analysis_contract_snapshot)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.ScopeID, st.WorkspaceID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
-		st.NodeCount, st.EdgeCount, st.AnalysisContractSnapshot)
-	return err
-}
-func setRepoIndexStateTx(exec interface {
-	Exec(query string, args ...any) (sql.Result, error)
-}, st graph_store.RepoIndexState) error {
-	dirty := 0
-	if st.Dirty {
-		dirty = 1
-	}
-	_, err := exec.Exec(`
-INSERT OR REPLACE INTO repo_index_state
-(scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, analysis_contract_snapshot)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.ScopeID, st.WorkspaceID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
-		st.NodeCount, st.EdgeCount, st.AnalysisContractSnapshot)
+	_, err := exec.ExecContext(ctx, writeRepoIndexStateSQL,
+		st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP, st.NodeCount, st.EdgeCount,
+		st.AnalysisContractSnapshot, st.ScopeID)
 	return err
 }
 
 // GetRepoIndexStateContext returns the recorded freshness provenance for a scope.
-// The bool is false when no row exists yet.
+// The bool is false when the scope has no freshness state.
 func (s *Store) GetRepoIndexStateContext(ctx context.Context, scopeID string) (graph_store.RepoIndexState, bool, error) {
 	if err := contextErr(ctx); err != nil {
 		return graph_store.RepoIndexState{ScopeID: scopeID}, false, err
 	}
 	row := s.readQueryer(ctx).QueryRowContext(ctx, `
 SELECT scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, analysis_contract_snapshot
-  FROM repo_index_state WHERE scope_id = ?`, scopeID)
+  FROM code_scopes WHERE scope_id = ? AND indexed_at IS NOT NULL`, scopeID)
 	st := graph_store.RepoIndexState{ScopeID: scopeID}
 	var dirty int
 	err := row.Scan(&st.ScopeID, &st.WorkspaceID, &st.RepoPrefix, &st.ProjectID, &st.IndexedSHA, &dirty, &st.IndexedAt, &st.WorkspaceFP,

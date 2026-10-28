@@ -6,14 +6,15 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // BulkSetConstantValuesContext is the in-memory implementation of the cancellation-aware constant-data batch-write
 // interface. Bulk-stores constant data (node ID -> literal value) for the specified scope;
-// duplicate nodes overwrite existing data in place. An empty input performs no operation.
+// equal facts are deduplicated and conflicting facts are rejected. An empty input performs no operation.
 func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string, rows []graph_store.ConstantValueRow) error {
-	g.snapshotMu.RLock()
-	defer g.snapshotMu.RUnlock()
+	g.lockAllWrite()
+	defer g.unlockAllWrite()
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
@@ -26,20 +27,27 @@ func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	if _, err := g.requireRegisteredScope(scopeID); err != nil {
 		return err
 	}
+	nodes := make(map[string]*basetypes.Node, len(rows))
+	for _, row := range rows {
+		nodes[row.NodeID] = g.shardFor(row.NodeID).nodes[row.NodeID]
+	}
+	canonical, err := graph_store.NormalizeConstantValues(scopeID, rows, nodes)
+	if err != nil {
+		return err
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	g.constValuesMu.Lock()
 	defer g.constValuesMu.Unlock()
 	if g.constValues == nil {
-		g.constValues = make(map[scopedNodeKey]constValueEntry, len(rows))
+		g.constValues = make(map[scopedNodeKey]constValueEntry, len(canonical))
 	}
-	for _, r := range rows {
-		if r.NodeID == "" {
-			continue
-		}
-		canonicalPath, err := scope.NormalizeRepositoryPath(r.FilePath)
-		if err != nil {
-			return err
-		}
-		g.constValues[newScopedNodeKey(scopeID, r.NodeID)] = constValueEntry{scopeID: scopeID, filePath: canonicalPath, value: r.Value}
+	for _, row := range canonical {
+		g.constValues[newScopedNodeKey(scopeID, row.NodeID)] = constValueEntry{scopeID: scopeID, filePath: row.FilePath, value: row.Value}
+	}
+	if len(canonical) > 0 {
+		g.edgeMutGen.Add(1)
 	}
 	return nil
 }
@@ -87,6 +95,7 @@ func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 			delete(g.constValues, key)
 		}
 	}
+	g.edgeMutGen.Add(1)
 	return nil
 }
 

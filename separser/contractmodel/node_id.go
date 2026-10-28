@@ -30,6 +30,7 @@ func ContractNodeID(c Contract) string {
 		TypeName:   string(c.Role),
 		FilePath:   filepath.ToSlash(c.FilePath),
 		StartLine:  c.Line,
+		StartCol:   c.Column,
 		PkgName:    c.PkgName,
 		Language:   c.Language,
 		IsResolved: true,

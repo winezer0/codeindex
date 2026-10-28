@@ -115,12 +115,7 @@ func (s *Store) prepare() error {
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtSelectFileNodeIDs,
 		`SELECT id FROM nodes WHERE file_path = ?`)
-	prep(&s.stmtSelectRepoNodeIDs,
-		`SELECT id FROM nodes WHERE repo_prefix = ?`)
-	prep(&s.stmtDeleteNodeByFile,
-		`DELETE FROM nodes WHERE file_path = ?`)
-	prep(&s.stmtDeleteNodeByRepo,
-		`DELETE FROM nodes WHERE repo_prefix = ?`)
+
 	return err
 }
 

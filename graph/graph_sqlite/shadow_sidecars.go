@@ -27,7 +27,7 @@ func (s *Store) SidecarSnapshotContext(ctx context.Context) (graph_store.Sidecar
 	return result, contextErr(ctx)
 }
 func loadConstantsTx(ctx context.Context, tx *sql.Tx) ([]graph_store.ConstantValueRow, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT scope_id, node_id, workspace_id, repo_prefix, file_path, value FROM constant_values`)
+	rows, err := tx.QueryContext(ctx, `SELECT v.scope_id, v.node_id, c.workspace_id, c.repo_prefix, v.file_path, v.value FROM constant_values v JOIN code_scopes c ON c.scope_id=v.scope_id`)
 	if err != nil {
 		return nil, backendErr("shadow_sidecars_constants_query", err)
 	}
@@ -72,7 +72,19 @@ func (s *Store) AddShadowSidecarsContext(ctx context.Context, snapshot graph_sto
 	if err := validateShadowSidecarScopesContext(ctx, s.shadowTx, canonical); err != nil {
 		return s.shadowSidecarError(err)
 	}
-	if err := insertShadowConstants(ctx, s.shadowTx, canonical.ConstantValues); err != nil {
+	groups := make(map[string][]graph_store.ConstantValueRow)
+	for _, row := range canonical.ConstantValues {
+		groups[row.ScopeID] = append(groups[row.ScopeID], row)
+	}
+	validated := make([]graph_store.ConstantValueRow, 0, len(canonical.ConstantValues))
+	for scopeID, rows := range groups {
+		normalized, err := normalizeConstantsTx(ctx, s.shadowTx, scopeID, rows)
+		if err != nil {
+			return s.shadowSidecarError(err)
+		}
+		validated = append(validated, normalized...)
+	}
+	if err := insertShadowConstants(ctx, s.shadowTx, validated); err != nil {
 		return s.shadowSidecarError(err)
 	}
 	s.shadowScoped = true
@@ -141,8 +153,8 @@ func (s *Store) shadowSidecarError(err error) error {
 
 // insertShadowConstants writes canonical constant sidecars to the shadow transaction.
 func insertShadowConstants(ctx context.Context, tx *sql.Tx, rows []graph_store.ConstantValueRow) error {
-	return insertShadowRows(ctx, tx, "constant_values", "scope_id, node_id, workspace_id, repo_prefix, file_path, value", rows, func(row graph_store.ConstantValueRow) []any {
-		return []any{row.ScopeID, row.NodeID, row.WorkspaceID, row.RepoPrefix, row.FilePath, row.Value}
+	return insertShadowRows(ctx, tx, "constant_values", "scope_id, node_id, file_path, value", rows, func(row graph_store.ConstantValueRow) []any {
+		return []any{row.ScopeID, row.NodeID, row.FilePath, row.Value}
 	})
 }
 

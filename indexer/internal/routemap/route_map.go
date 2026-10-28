@@ -184,7 +184,7 @@ func (s *routeMapSnapshot) index(node *basetypes.Node) {
 		return
 	}
 	if node.Kind == basetypes.KindEvent && node.Meta[basetypes.MetaEventKind] == basetypes.EventKindRoute {
-		key := routeMapRouteKey(node.FilePath, node.StartLine, node.Meta)
+		key := graphrelations.RouteIdentityKey(node)
 		s.byRoute[key] = node
 	}
 	if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaContractType] == basetypes.ContractHTTP {
@@ -226,7 +226,7 @@ func routeMapFact(options Options, moduleRoot string, snapshot *routeMapSnapshot
 	meta := routeMapRouteMeta(method, canonicalPath, route, state, origin, handlers, middlewares, params)
 	meta[basetypes.MetaRouterScopeID] = nodeID(owner)
 
-	eventKey := routeMapRouteKey(filePath, route.Line, meta)
+	eventKey := graphrelations.RouteIdentityKey(&basetypes.Node{ScopeID: scopeID, ProjectID: projectID, Language: basetypes.LanguageGo, FilePath: filePath, StartLine: route.Line, Name: canonicalPath, Meta: meta})
 	event := snapshot.byRoute[eventKey]
 	contractID := graphrelations.BuildContractID("http", method, canonicalPath)
 	event = mergeRouteMapEvent(event, method, canonicalPath, filePath, route.Line, projectID, scopeID, options.RepoPrefix, options.WorkspaceID, meta)
