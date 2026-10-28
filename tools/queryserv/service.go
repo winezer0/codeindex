@@ -23,12 +23,13 @@ var ()
 
 const (
 	defaultLimit    = 20
-	defaultMaxEdges = 80
+	defaultMaxEdges = toolscontract.DefaultSymbolEdgeLimit
 	defaultMaxDepth = 6
 )
 
-// Service 提供基于数据库图产物的查询核心实现。
+// Service queries the persistent code graph through its shared reader.
 type Service struct {
+	*SourceOperationRuntime
 	store              graph_store.ContextReader
 	entrypointResolver *entrypoint.Resolver
 	codeSearcher       *searchcode.Searcher
@@ -74,11 +75,12 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		}
 	}
 	return &Service{
-		store:              store,
-		entrypointResolver: entrypoint.NewResolver(store),
-		codeSearcher:       codeSearcher,
-		grepSearcher:       grepSearcher,
-		fileService:        fileService,
+		SourceOperationRuntime: NewSourceOperationRuntime(),
+		store:                  store,
+		entrypointResolver:     entrypoint.NewResolver(store),
+		codeSearcher:           codeSearcher,
+		grepSearcher:           grepSearcher,
+		fileService:            fileService,
 	}, nil
 }
 

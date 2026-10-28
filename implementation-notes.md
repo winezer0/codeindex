@@ -4132,3 +4132,16 @@ The C++ calltarget adapter associates one explicit supported member declaration 
 Incomplete lexical snapshots may retain a candidate through a directly included explicit AST declaration, but shared callable policy remains indeterminate and cannot uniquely confirm it. Out-of-line member access uses the exact included class to reconcile file-unit owner identities, without weakening unrelated private access. The first supported equivalence domain deliberately excludes custom/alias/template types and complex return declarators. There is no second resolver or new production package. Parser 50, C++ 25 and resolver 49 invalidate old analysis identities; other language revisions are unchanged.
 
 The frozen TinyXML2 baseline initially had 104 overflows, all with unknown lexical lookup and 12–16 candidates. Supported declaration/body consolidation reduced this to 24 without raising the budget: Visit 4, Accept 14, ShallowClone 2 and ShallowEqual 4 remain. All 32 reviewed implementation identities are now reachable, including both SetStr default-argument calls. Unknown lookup is not replaced by guessed receiver selection. Complete workspace validation passed all 425 test packages, vet, build, architecture and actual language coverage gates in 2,030.17 seconds; C++ coverage is 1874/2076. Evidence and remaining boundaries are recorded in [the completed plan](TODO/[已实施]Cpp声明定义关联与候选截断治理方案.md).
+# Source operation query contract v5 (2026-10-27)
+
+- `SourceOperations` reads at most 4,000 lines using the existing inventory-confined file service, then delegates syntax range extraction to the registered parser. It does not open another graph or create a flow proof.
+- Query names and syntax availability/budget gap codes are defined once in `tools/toolscontract` and reused at the mgsast boundary.
+- Query contract version is `codeindex-query-v5`; Rule preparation uses its own version to invalidate stale prepared evidence.
+
+## Session syntax-query lifecycle (2026-10-27)
+
+- Query contract v6 exposes explicit operation-budget gaps. SourceOperations retains one parser registry per query service and serializes its use; CloseSourceOperations releases it independently of graph-store ownership.
+- mgsast closes syntax resources for both injected shared readers and owned SQLite stores. No verifier-specific graph connection is opened.
+- DefaultSymbolEdgeLimit is owned by toolscontract and reused by the query service and exact callable-target adapter. A result at the bound is conservatively treated as truncated, not globally unique.
+
+- Follow-up: SourceOperationRuntime separates parser-resource lifetime from temporary graph-reader Service lifetime. Sharing the runtime never retains the graph reader beyond its read session. Registry ownership belongs to the Session adapter.
