@@ -210,6 +210,7 @@ func nodesByID(nodes []*basetypes.Node) map[string]*basetypes.Node {
 	return out
 }
 func buildMethodDispatchIndexFrom(p *MethodDispatchProjector, nodes []*basetypes.Node, edges []*basetypes.Edge, nodesByID map[string]*basetypes.Node) {
+	javaSignatures := javaMethodDispatchSignatures(nodesByID, edges)
 	methodOwners := make(map[string][]string)
 	typeRelations := make(map[string][]string)
 	typeRelationsByScope := make(map[string][]methodDispatchTypeTarget)
@@ -277,7 +278,7 @@ func buildMethodDispatchIndexFrom(p *MethodDispatchProjector, nodes []*basetypes
 					candidates = methodsByTypeName[target.name]
 				}
 				for _, candidate := range candidates {
-					if sameMethod(method, candidate) && compatibleMethodScope(method, candidate) {
+					if sameMethod(method, candidate) && compatibleMethodScope(method, candidate) && compatibleJavaMethodDispatchSignature(method, candidate, javaSignatures) {
 						p.addRelation(method.ID, candidate.ID)
 					}
 				}
@@ -343,6 +344,9 @@ func addMethodDispatchSeen(index map[string]map[string]struct{}, key, value stri
 func sameMethod(left, right *basetypes.Node) bool {
 	if left == nil || right == nil || left.Name == "" || left.Name != right.Name {
 		return false
+	}
+	if left.Language == basetypes.LanguageJava || right.Language == basetypes.LanguageJava {
+		return left.Language == basetypes.LanguageJava && right.Language == basetypes.LanguageJava
 	}
 	return left.ArgCount == nil || right.ArgCount == nil || left.ArgCount.String() == right.ArgCount.String()
 }

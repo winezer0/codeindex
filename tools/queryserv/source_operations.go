@@ -65,7 +65,7 @@ func (s *Service) SourceOperations(ctx context.Context, req toolscontract.Source
 		return toolscontract.SourceOperationsResult{Gaps: []string{toolscontract.GapSyntaxLanguageUnavailable}}, nil
 	}
 	port, ok := extractor.(interface {
-		SourceOperationSpans(string, []byte) ([]basetypes.SyntaxFact, error)
+		SourceOperationSpans(string, []byte) ([]basetypes.SourceOperationFact, error)
 	})
 	if !ok {
 		return toolscontract.SourceOperationsResult{Gaps: []string{toolscontract.GapSyntaxOperationsUnavailable}}, nil
@@ -80,7 +80,7 @@ func (s *Service) SourceOperations(ctx context.Context, req toolscontract.Source
 		return out, err
 	}
 	for _, fact := range facts {
-		out.Operations = append(out.Operations, toolscontract.SourceOperation{Kind: fact.Type, Text: fact.Text, StartLine: fact.StartLine, EndLine: fact.EndLine})
+		out.Operations = append(out.Operations, toolscontract.SourceOperationFromFact(fact))
 	}
 	return out, nil
 }

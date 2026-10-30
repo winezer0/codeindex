@@ -107,7 +107,7 @@ func duplicateArgumentBindings(ctx context.Context, g graph_store.ContextReader,
 			if name != "" {
 				target, err = paramNodeByKeyword(ctx, g, key.callee, name)
 			} else if basetypes.IsKnownParameterIndex(position) {
-				target, err = paramNodeAtPosition(ctx, g, key.callee, position)
+				target, err = positionalArgumentTarget(ctx, g, edge, position)
 			}
 			if err != nil {
 				return nil, err
@@ -158,7 +158,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	if name, _ := e.Meta[basetypes.MetaArgumentName].(string); name != "" {
 		paramID, err = paramNodeByKeyword(ctx, g, calleeID, name)
 	} else {
-		paramID, err = paramNodeAtPosition(ctx, g, calleeID, pos)
+		paramID, err = positionalArgumentTarget(ctx, g, e, pos)
 	}
 	if err != nil {
 		return err
@@ -351,7 +351,7 @@ func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, owner
 		}
 		p, ok := intFromMeta(n.Meta, basetypes.MetaPosition)
 		kind, _ := n.Meta[basetypes.MetaParameterKind].(string)
-		if kind == basetypes.ParameterKeywordOnly || kind == basetypes.ParameterVarKeyword {
+		if kind == basetypes.ParameterKeywordOnly || kind == basetypes.ParameterVarKeyword || kind == basetypes.ParameterReceiver {
 			continue
 		}
 		if (ok && p == pos) || (!ok && wantName != "" && n.Name == wantName) {

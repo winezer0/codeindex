@@ -107,21 +107,32 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 	if n == nil {
 		return toolscontract.NodeInfo{}
 	}
+	parameterKind, _ := n.Meta[basetypes.MetaParameterKind].(string)
+	referenceMode, _ := n.Meta[basetypes.MetaReferenceMode].(string)
+	parameterSourceName, _ := n.Meta[basetypes.MetaParameterSourceName].(string)
+	variadic, _ := n.Meta[basetypes.MetaVariadic].(bool)
+	receiverBinding, _ := n.Meta[basetypes.MetaReceiverBinding].(string)
 	return toolscontract.NodeInfo{
-		ModuleClass: n.ModuleClass,
-		ID:          n.ID,
-		Kind:        n.Kind,
-		Name:        n.Name,
-		QualName:    n.QualName,
-		Package:     n.PkgName,
-		FilePath:    n.FilePath,
-		StartLine:   n.StartLine,
-		EndLine:     n.EndLine,
-		Language:    n.Language,
-		RepoPrefix:  n.RepoPrefix,
-		WorkspaceID: n.WorkspaceID,
-		ProjectID:   n.ProjectID,
-		ScopeID:     n.ScopeID,
+		ReferenceMode:       referenceMode,
+		ReceiverBinding:     receiverBinding,
+		ParameterPosition:   metadataInt(n.Meta, basetypes.MetaPosition),
+		ParameterKind:       parameterKind,
+		ParameterSourceName: parameterSourceName,
+		Variadic:            variadic,
+		ModuleClass:         n.ModuleClass,
+		ID:                  n.ID,
+		Kind:                n.Kind,
+		Name:                n.Name,
+		QualName:            n.QualName,
+		Package:             n.PkgName,
+		FilePath:            n.FilePath,
+		StartLine:           n.StartLine,
+		EndLine:             n.EndLine,
+		Language:            n.Language,
+		RepoPrefix:          n.RepoPrefix,
+		WorkspaceID:         n.WorkspaceID,
+		ProjectID:           n.ProjectID,
+		ScopeID:             n.ScopeID,
 	}
 }
 func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
@@ -131,6 +142,7 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 	fact := basetypes.DataflowFactFromEdge(e)
 	framework, _ := basetypes.FrameworkBindingFromMeta(e.Meta)
 	result := toolscontract.EdgeInfo{
+		CallReceiverMode:  edgeMetaString(e, basetypes.MetaCallReceiverMode),
 		From:              e.From,
 		To:                e.To,
 		Kind:              e.Kind,
@@ -187,7 +199,12 @@ func edgeMetaInt(edge *basetypes.Edge, key string) int {
 	if edge == nil || edge.Meta == nil {
 		return 0
 	}
-	switch value := edge.Meta[key].(type) {
+	return metadataInt(edge.Meta, key)
+}
+
+// metadataInt projects numeric metadata consistently for node and edge DTOs.
+func metadataInt(meta map[string]any, key string) int {
+	switch value := meta[key].(type) {
 	case int:
 		return value
 	case int64:

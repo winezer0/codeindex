@@ -88,7 +88,8 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 			if lang == basetypes.LanguageCpp {
 				return cppCandidateArity(ctx, e, candidate)
 			}
-			return csharpCandidateArity(ctx, e, candidate)
+			arity, known := csharpCandidateArity(ctx, e, candidate)
+			return receiverInvocationArity(e, candidate, arity), known
 		},
 		DeclarationTypes: func(candidate *basetypes.Node) []string {
 			return csharpCandidateTypes(ctx, e, candidate, argumentcompat.NodeTypes(candidate))
@@ -115,6 +116,8 @@ func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidate
 		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language, fmt.Sprintf("%d:%d", edge.Line, edge.SourceCol),
 		edgeReceiverType(edge), fmt.Sprintf("%t:%d:%d", hasArity, arity.Min, arity.Max),
 	}
+	mode, _ := edge.Meta[basetypes.MetaCallReceiverMode].(string)
+	parts = append(parts, mode)
 	parts = append(parts, argumentcompat.EdgeTypes(edge)...)
 	for _, candidate := range candidates {
 		if candidate != nil {

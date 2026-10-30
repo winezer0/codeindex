@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// assertPythonReceiverParameters verifies receiver filtering through persisted parameter ownership.
+// assertPythonReceiverParameters verifies independent receiver slots through persisted ownership.
 func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 	t.Helper()
 	var got []string
@@ -59,6 +59,7 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 				continue
 			}
 			aliasParams = append(aliasParams, fmt.Sprintf("%s:%v", param.Name, param.Meta[basetypes.MetaPosition]))
+			assertPythonReceiverSlot(t, param)
 		}
 		if edge.Kind == basetypes.EdgeParamOf && edge.To == builtinImportAliasMethod {
 			param := nodes[edge.From]
@@ -67,6 +68,7 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 				continue
 			}
 			builtinImportAliasParams = append(builtinImportAliasParams, fmt.Sprintf("%s:%v", param.Name, param.Meta[basetypes.MetaPosition]))
+			assertPythonReceiverSlot(t, param)
 		}
 		if edge.Kind == basetypes.EdgeParamOf && edge.To == chainedBuiltinImportAliasMethod {
 			param := nodes[edge.From]
@@ -75,19 +77,20 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 				continue
 			}
 			chainedBuiltinImportAliasParams = append(chainedBuiltinImportAliasParams, fmt.Sprintf("%s:%v", param.Name, param.Meta[basetypes.MetaPosition]))
+			assertPythonReceiverSlot(t, param)
 		}
 	}
 	slices.Sort(aliasParams)
-	if !slices.Equal(aliasParams, []string{"value:1"}) {
-		t.Errorf("classmethod alias params=%v, want [value:1]", aliasParams)
+	if !slices.Equal(aliasParams, []string{"owner:0", "value:1"}) {
+		t.Errorf("classmethod alias params=%v, want [owner:0 value:1]", aliasParams)
 	}
 	slices.Sort(builtinImportAliasParams)
-	if !slices.Equal(builtinImportAliasParams, []string{"value:1"}) {
-		t.Errorf("builtins classmethod import alias params=%v, want [value:1]", builtinImportAliasParams)
+	if !slices.Equal(builtinImportAliasParams, []string{"owner:0", "value:1"}) {
+		t.Errorf("builtins classmethod import alias params=%v, want [owner:0 value:1]", builtinImportAliasParams)
 	}
 	slices.Sort(chainedBuiltinImportAliasParams)
-	if !slices.Equal(chainedBuiltinImportAliasParams, []string{"value:1"}) {
-		t.Errorf("chained builtins classmethod import alias params=%v, want [value:1]", chainedBuiltinImportAliasParams)
+	if !slices.Equal(chainedBuiltinImportAliasParams, []string{"owner:0", "value:1"}) {
+		t.Errorf("chained builtins classmethod import alias params=%v, want [owner:0 value:1]", chainedBuiltinImportAliasParams)
 	}
 	for _, e := range graph_testutil.AllEdges(t, t.Context(), store) {
 		if e.SourceFile != "receiver_parameters.py" {
@@ -118,6 +121,13 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 			continue
 		}
 		from, to := basetypes.ToNodeFromID(e.From), basetypes.ToNodeFromID(e.To)
+		if target := map[int]string{78: "from_with_alias", 87: "from_type_alias", 96: "from_walrus_alias", 107: "from_match_capture"}[e.Line]; target != "" {
+			if from.NodeKind != basetypes.KindParam || !from.IsResolved || to.NodeKind != basetypes.KindMethod || to.Name != target || e.Meta[basetypes.MetaSynthetic] != true || e.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonUnresolvedTarget {
+				t.Errorf("shadowed descriptor argument was confirmed: %s -> %s metadata=%v", from.Name, to.Name, e.Meta)
+			}
+			got = append(got, fmt.Sprintf("%d:%s:%s:%v", e.Line, from.Name, to.Name, e.Meta[basetypes.MetaArgIndex]))
+			continue
+		}
 		if from.NodeKind != basetypes.KindParam || to.NodeKind != basetypes.KindParam || !from.IsResolved || !to.IsResolved {
 			t.Errorf("wrong endpoints: %+v", e)
 		}
@@ -129,10 +139,22 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 		}
 		got = append(got, fmt.Sprintf("%d:%s:%s:%v", e.Line, from.Name, to.Name, e.Meta[basetypes.MetaArgIndex]))
 	}
-	want := []string{"3:self:first:1", "3:cls:second:2", "3:_:third:3", "7:self:first:1", "7:cls:second:2", "9:value:first:1", "12:value:first:1", "18:self:first:1", "18:cls:second:2", "21:first:parameter_sink:1", "21:second:parameter_sink:0", "26:value:first:1", "28:value:value:1", "35:value:first:1", "38:value:value:1", "44:value:first:1", "47:value:value:1", "56:value:first:1", "58:value:value:1", "68:value:first:1", "76:value:first:1", "78:value:owner:1", "85:value:first:1", "87:value:owner:1", "94:value:first:1", "96:value:owner:1", "105:value:first:1", "107:value:owner:1"}
+	want := []string{"3:self:first:1", "3:cls:second:2", "3:_:third:3", "7:self:first:1", "7:cls:second:2", "9:value:first:1", "12:value:first:1", "18:self:first:1", "18:cls:second:2", "21:first:parameter_sink:1", "21:second:parameter_sink:0", "26:value:first:1", "28:value:value:1", "35:value:first:1", "38:value:value:1", "44:value:first:1", "47:value:value:1", "56:value:first:1", "58:value:value:1", "68:value:first:1", "76:value:first:1", "78:value:from_with_alias:1", "85:value:first:1", "87:value:from_type_alias:1", "94:value:first:1", "96:value:from_walrus_alias:1", "105:value:first:1", "107:value:from_match_capture:1"}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("edges=%v want=%v", got, want)
+	}
+}
+
+// assertPythonReceiverSlot keeps the source receiver separate from ordinary keyword-bindable parameters.
+func assertPythonReceiverSlot(t *testing.T, param *basetypes.Node) {
+	t.Helper()
+	wantKind := basetypes.ParameterPositionalOrKeyword
+	if param.Name == "owner" {
+		wantKind = basetypes.ParameterReceiver
+	}
+	if param.Meta[basetypes.MetaParameterKind] != wantKind {
+		t.Errorf("parameter %s kind=%v want=%s", param.Name, param.Meta[basetypes.MetaParameterKind], wantKind)
 	}
 }

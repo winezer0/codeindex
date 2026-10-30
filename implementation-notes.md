@@ -1,3 +1,78 @@
+## 2026-10-29 Java method dispatch signature filtering
+
+- Method-dispatch snapshots in Memory and SQLite now include formal parameter nodes and `param_of` edges. The projector matches Java methods by ordered, complete parameter signatures after generic erasure; varargs use array-form signatures. Unknown or malformed signatures produce no projected dispatch edge.
+- This prevents same-name, same-arity overloads with different parameter types from being reported as override targets. Simple versus qualified type-name equivalence and class-generic substitutions remain unresolved, so some valid dispatch relations may be omitted conservatively.
+- Added a four-file Java fixture and an indexer integration regression. It checks that parser parameter positions/types, implementation edges, and the interface call survive indexing; the real projector keeps both `String` implementations and filters the same-arity `Integer` overload.
+- Reused `ReceiverJava.java` for an indexer regression: the static caller's `value.receiverTarget()` resolves to the zero-argument method despite a same-name one-argument overload; CodeIndex SourceOperations retains the caller receiver and the callee's exact `this` range. The test joins evidence by indexed call target and owner span; it does not claim interprocedural value binding.
+- Validation: Java Parser/tsmgr receiver tests, CodeIndex queryserv receiver tests, targeted indexer receiver tests, and traverse/Memory/SQLite package tests passed. mgsast tests remain deferred to the final stage.
+
+## 2026-10-29 JavaScript/TypeScript 实例 receiver 查询
+
+- 复用既有 SourceOperations DTO 与查询路径，透传 class instance method 的真实 `this` 语法范围；不改 Query 结构，也不新增 schema。
+- JavaScript/TypeScript extractor revision 从 21/108 升至 22/109，避免复用缺少 receiver use 的旧索引。`TestSourceOperationsReceiverUses` 验证两种语言的精确范围及静态方法排除；mgsast 跨函数绑定留待最后阶段。
+
+## 2026-10-29 目标类别、稳定存储与目标级 BindingGaps（待验证）
+
+- SourceOperations DTO 双向传递 Result.TargetKind、Access.BaseStable 与 BindingGapFacts，复用原查询、克隆及 JSON 路径，不新增数据库 schema 或查询入口。
+- ParserContractRevision=63，11 个语言 extractor revision 各递增 1，Query 契约升至 v16，要求重建旧索引。`go build ./...` 通过；按本轮约束未运行测试，DTO/查询回归待执行。
+
+## 2026-10-29 接收者、引用方向与解构缺口查询
+
+- SourceOperations 双向传递 ReceiverUses、BindingGaps 与实参 ReferenceMode；NodeInfo 暴露声明的 reference_mode，继续使用既有查询与存储路径。克隆、JSON 和共享样例生产查询回归通过。
+- Query 契约升至 v15。analysiscontract/toolscontract/queryserv race 与定向 vet 通过；完整 indexer 包用时 432.730 秒并通过。testdata-indexer 在 8 分钟上限超时后单独按 20 分钟上限复查通过，测试输出 1061.913 秒、JSON 包总耗时 1141.878 秒，命令退出码 0。此前超时上限不足；包 PASS 后仍有约 80 秒收尾，未定位具体内部阶段，不判为解析失败或死锁。未再次执行单次全量命令。
+
+## 2026-10-29 值投影与读写事实查询
+
+- 既有 SourceOperations DTO 双向投影 ProjectedReturns、Results.ValuePath、Accesses，复用 Parser 深拷贝；嵌套路径、原始出现位置及写入标记经过克隆和 JSON 往返保持独立。没有新增查询入口或数据库 schema。
+- 六语言共享真实 fixture 的生产查询回归核查返回槽 0 下的路径 [1]、实际接收目标与解构成员写入，定向 race 通过。toolscontract/analysiscontract/queryserv 完整 race 通过；查询契约断言同步更新。
+- Parser 修订 61，11 个受影响 extractor 各提升 1；Query v14，Resolver 仍为 53。失效回归包含 C，不静默复用旧索引。本轮不重建 mgsast 索引或执行审计。
+
+
+## 2026-10-29 Go 多返回转发事实投影
+
+- 补充生产 SourceOperations 对共享 forwarded_returns.go 的查询回归，精确比对两层转发的调用/声明结果数、调用原始字节、普通/忽略接收槽，以及同一行两次调用分别对应的接收槽。定向 SourceOperations 回归通过；该结果不代替 mgsast 跨层验收。
+
+- 现有 SourceOperations DTO 双向投影 ForwardedReturns；复用 Parser 深拷贝，JSON 往返保留调用字节身份和外层声明结果数。不新增查询入口或数据库 schema。
+- Parser/Go 修订为 60/66，Query 为 codeindex-query-v13；旧索引须重建。新增此前 59/65 身份拒绝回归，本轮未执行 mgsast 索引、审计或测试。
+
+## 2026-10-29 扩展槽位事实的分析身份
+
+- 消费公共 Parser 固定序列、返回归属及 by_reference 参数类别，不新增图模型、数据库字段或查询入口。Query 契约提升至 v12，Parser 为 59，Resolver 仍为 53；新增旧修订拒绝回归，本地 go-sec-code 索引已重建。
+- analysiscontract/toolscontract/queryserv/dataflow 定向 race 共 312 项通过。Memory/SQLite 相同真实槽位矩阵由 mgsast adapter 验证；工作区最终门禁另录。
+
+## 2026-10-29 Python 固定字典展开身份
+
+- ParserContractRevision 升至 58，Python extractor 升至 55；此前 57/54 的索引不能复用。新增旧身份的持久化及运行时失效回归。
+- 固定映射复用既有具名实参事实及 SourceOperations 投影，未新增查询入口或 schema；Query v11、Resolver 53 保持不变。
+
+## 2026-10-29 显式返回值的透明包装身份
+
+- SourceOperations DTO 增加 TransparentReturns，映射内部真实表达式到原始返回槽位；Returns 原文保持不变。双向投影、深拷贝和 JSON 往返均保留该字段，没有新增查询入口或数据库 schema。
+- Parser 契约升至 57，Go/Python/JavaScript/TypeScript/Java/C#/PHP/Kotlin/Rust/C/C++ extractor 分别为 65/54/18/105/37/41/40/22/47/9/29。逐语言旧身份和 Parser 旧身份均验证持久化及运行时索引失效；Query 升至 v11，Resolver 仍为 53。
+
+## 2026-10-29 Go 具名结果声明投影
+
+- 现有 SourceOperations DTO 双向投影 NamedReturns，复用 Parser 深拷贝；不新增查询入口或数据库字段。查询契约升至 v10，Parser/Go 修订为 56/64。
+- DTO 往返、克隆隔离及旧分析身份失效回归通过。查询服务、toolscontract、analysiscontract 整包测试通过。
+
+## 2026-10-29 括号返回接收的分析身份
+
+- 复用 SourceOperations 查询及原有语法事实 DTO，无新增存储字段或查询入口。纯括号包装中的结果调用仍以内部真实调用范围关联图调用点。
+- Go/Python/JavaScript/TypeScript/Java/C#/PHP/Kotlin/Rust/C/C++ extractor 修订分别提升至 63/53/17/104/36/40/39/21/46/8/28。逐语言旧修订回归检查持久化和运行时契约均要求重建，不静默复用缺少接收关系的索引。
+
+## 2026-10-29 逐语言槽位补齐（实施中）
+
+- 查询契约 v8 增加调用边的 receiver convention，复用 Parser metadata，不在审计侧推断类型。ParserContractRevision=54、Go extractor=62；新增 receiver 参数类别不占普通位置。
+- 复核相邻生产路径发现 `resolver/dataflow` 也需消费方法表达式约定；现在按同一文件/行/列的调用边调整显式 receiver 位置，未知约定不把 receiver 错连普通形参。位置转换唯一归属 basetypes.ParameterPositionForCall；ResolverRuleRevision=53，旧索引必须重建。
+- 新代码继续归属现有语言、pipeline、basetypes、queryserv、dataflow 包，无新增业务包或反向依赖；真实跨层回归使用共享 fixture，并经过 Journal 和报告重验。
+
+## 2026-10-28 表达式身份查询契约
+
+- `SourceOperations` 原查询补齐列、字节、出现位置、所属函数、直接调用实参及接收槽位；以 Parser 事实为唯一来源，不新增查询入口、解析器或图遍历。`SourceOperationFromFact/SourceFact` 负责边界投影，深拷贝复用 basetypes。
+- `NodeInfo` 补齐已有参数声明的位置、类别和 variadic 标记；未知位置仍为 0，不猜测默认槽位。内存和 JSON/SQLite 数字投影使用同一 metadataInt。
+- 查询契约升至 `codeindex-query-v7`；真实可变参数回归进一步发现 Go 形参节点漏传 variadic 标记，已在 Parser 产生处补齐。ParserContractRevision=53、Go 提取修订=61 使旧索引失效，Schema 仍为 16；ResolverRuleRevision 仍为 52。真实 Session 索引与 DTO/JSON/克隆回归由对应单测及 mgsast 跨层用例覆盖。
+- 完整门禁仍在执行，未将定向通过表述为项目整体验收。
+
 ## 2026-10-25 C++ nominal declaration and definition candidates
 
 The existing matcher consumes nominal signature facts only when the declaration proves all referenced namespace class names. Exact includes, unique definitions, call positions, owner and incomplete-visibility safeguards remain authoritative. Nodes and original arities are preserved; no virtual-dispatch rule is added. Parser/C++/resolver revisions are 51/26/50. TinyXML2 retains all 32 reviewed targets, with five extras and zero overflow sites. All six clone/equality sites retain seven exact source identities and unresolved primary edges across Memory/SQLite lifecycle checks. Final CountOne non-short workspace acceptance passes in 2122.69s: 425 packages, four-module vet/compile, frontend build, architecture/contracts and all coverage gates. C++ coverage is 1982/2186 (90.66788655%). See TODO/[已实施]Cpp自定义类型声明定义关联实施方案.md.
@@ -4192,3 +4267,13 @@ The frozen TinyXML2 baseline initially had 104 overflows, all with unknown lexic
 - 全量样例测试会在源目录生成被 Git 忽略的数据库文件。性能工具与基准输入复制统一使用 Git 源文件清单，排除这些产物，避免摘要漂移和输入污染；生成产物保留原处。
 - 性能比较严格拒绝了与旧报告不同的输入摘要；新清单下重新建立六场景、每场景五次的基线。旧报告不修改摘要以强行比较，本轮不声称相对历史版本无性能退化。大型工作区历史对照仍待建立，因此总体方案文档保留部分实施状态。
 - 最终独立性能采样成功退出，报告位于系统临时目录 `shrink-performance-final.json`。五次采样中位数：完整索引 2,044.6 ms、Resolver 2,012.2 ms、增量 1,900.6 ms、删除 1,797.2 ms、双仓库 10,829.4 ms、200 组路由归并 100.5 ms。最终四个仓库的差异格式检查通过。
+## 2026-10-29 逐语言槽位契约续实施
+
+- Parser 55 与 Query v9 增加 ParameterSourceName；查询映射与 JSON 重放保留规范化符号名及原始参数标识符的区别。接收者调用约定仍由现有调用边及 DataflowFact 传递，不增加图查询入口。
+- 各语言 extractor revision 已同步更新；源码 receiver 的独立类别与调用元数修订参与既有版本身份。Rust 与 Go/Python 统一使用独立接收者和普通参数序号；无法唯一绑定的类型、展开或分派仍拒绝确定匹配。
+- 路由 backend parity 回归同步独立 receiver 参数契约，保留普通参数原序号；遮蔽装饰器反例必须留下 synthetic unresolved 实参关系，不能把首实参确证为 owner。断言同时覆盖 memory/SQLite 及三种流水线模式。
+
+## 2026-10-29 Python 固定序列投影缺口身份
+
+- Python extractor revision 从 57 升至 58，使旧索引不会复用缺少目标级星号解构 gap 的事实。既有 `SourceOperations` DTO 传递 `BindingGapFacts`，没有新增查询入口或数据库字段。
+- `TestExtendedSlotRevisionRejectsPriorGraph` 的 Python 旧 revision 用例通过；Memory/SQLite 真实证据查询验证 gap 目标及固定嵌套投影。

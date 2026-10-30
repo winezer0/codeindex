@@ -40,7 +40,7 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 
 // TestChangedExtractorRevisionInvalidatesStoredGraph verifies stale graph rejection.
 func TestChangedExtractorRevisionInvalidatesStoredGraph(t *testing.T) {
-	for _, language := range []string{"cpp", "csharp", "go", "java", "javascript", "kotlin", "php", "python", "rust", "typescript"} {
+	for _, language := range []string{"c", "cpp", "csharp", "go", "java", "javascript", "kotlin", "php", "python", "rust", "typescript"} {
 		t.Run(language, func(t *testing.T) {
 			metadata := currentMetadata()
 			metadata.ExtractorRevisions[language]--

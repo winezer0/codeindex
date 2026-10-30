@@ -62,16 +62,20 @@ func TestMethodDispatchInputsExcludeUnrelatedSQLiteFacts(t *testing.T) {
 	require.NoError(t, store.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "type", Kind: basetypes.KindType},
 		{ID: "method", Kind: basetypes.KindMethod},
+		{ID: "parameter", Kind: basetypes.KindParam, Meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "String"}},
+		{ID: "generic-parameter", Kind: basetypes.KindGenericParam},
 		{ID: "function", Kind: basetypes.KindFunction},
 	}, []*basetypes.Edge{
 		{From: "method", To: "type", Kind: basetypes.EdgeMemberOf},
+		{From: "parameter", To: "method", Kind: basetypes.EdgeParamOf},
+		{From: "generic-parameter", To: "method", Kind: basetypes.EdgeParamOf},
 		{From: "function", To: "method", Kind: basetypes.EdgeCalls},
 	}))
 	nodes, edges, err := store.MethodDispatchInputsContext(context.Background())
 	require.NoError(t, err)
-	require.Len(t, nodes, 2)
-	require.Len(t, edges, 1)
-	require.Equal(t, basetypes.EdgeMemberOf, edges[0].Kind)
+	require.Len(t, nodes, 4)
+	require.Len(t, edges, 3)
+	require.ElementsMatch(t, []basetypes.EdgeKind{basetypes.EdgeMemberOf, basetypes.EdgeParamOf, basetypes.EdgeParamOf}, []basetypes.EdgeKind{edges[0].Kind, edges[1].Kind, edges[2].Kind})
 }
 
 func TestCandidateTargetIndexExcludesUnrelatedSQLiteFacts(t *testing.T) {

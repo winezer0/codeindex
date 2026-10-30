@@ -140,13 +140,13 @@ func (g *Graph) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.N
 	var edges []*basetypes.Edge
 	for _, shard := range g.shards {
 		for _, node := range shard.nodes {
-			if node != nil && (node.Kind == basetypes.KindMethod || node.Kind == basetypes.KindType || node.Kind == basetypes.KindInterface) {
+			if node != nil && (node.Kind == basetypes.KindMethod || node.Kind == basetypes.KindType || node.Kind == basetypes.KindInterface || node.Kind == basetypes.KindParam || node.Kind == basetypes.KindGenericParam) {
 				nodes = append(nodes, node)
 			}
 		}
 		for _, adjacent := range shard.outEdges {
 			for _, edge := range adjacent {
-				if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeImplements || edge.Kind == basetypes.EdgeExtends) {
+				if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeImplements || edge.Kind == basetypes.EdgeExtends || edge.Kind == basetypes.EdgeParamOf) {
 					edges = append(edges, edge)
 				}
 			}
