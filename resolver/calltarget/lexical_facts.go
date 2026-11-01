@@ -7,13 +7,8 @@ import (
 	"github.com/winezer0/parser/modelutils/lexical"
 )
 
-type lexicalPackageKey struct{ scopeID, directory, packageName, language string }
-
-type lexicalPackage struct {
-	incomplete   bool
-	bindings     map[string]basetypes.LexicalBindingFact
-	declarations map[string]map[string][]basetypes.LexicalPosition
-}
+type lexicalPackageKey = lexical.PackageKey
+type lexicalPackage = lexical.Package
 
 type lexicalContext struct {
 	files                  map[importBindingFileKey]*lexical.Index
@@ -95,24 +90,8 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 		}
 		result = index.LookupNamespace(name, namespace, at)
 	}
-	packageFallback := result.State == basetypes.LexicalAbsent || edgeLanguage(call) == basetypes.LanguageKotlin && result.BoundaryKind == basetypes.LexicalFile
-	if !packageFallback || edgeLanguage(call) != basetypes.LanguageGo && edgeLanguage(call) != basetypes.LanguageKotlin {
-		return result
-	}
 	pkg := ctx.lexical.packages[lexicalPackageIdentity(caller.ScopeID, call.SourceFile, caller.PkgName, edgeLanguage(call))]
-	if pkg == nil || pkg.incomplete {
-		return unknown
-	}
-	if binding, exists := pkg.bindings[name]; exists {
-		if binding.Kind == basetypes.LexicalUnknown {
-			return basetypes.LexicalLookup{State: basetypes.LexicalUnknown, Binding: binding}
-		}
-		if edgeLanguage(call) == basetypes.LanguageKotlin && binding.Kind != basetypes.LexicalFunction && binding.Kind != basetypes.LexicalType {
-			return basetypes.LexicalLookup{State: basetypes.LexicalUnknown, Binding: binding, Deferred: true}
-		}
-		return basetypes.LexicalLookup{State: basetypes.LexicalBound, Binding: binding}
-	}
-	return result
+	return pkg.Lookup(name, edgeLanguage(call), result)
 }
 
 // refreshLexicalDecision clears derived blockers after authoritative facts change.

@@ -1,6 +1,8 @@
 package synthesis
 
 import (
+	"reflect"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -89,6 +91,9 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 		dst.Meta = make(map[string]any)
 	}
 	for key, value := range src.Meta {
+		if key == basetypes.MetaRouteParticipants || key == basetypes.MetaRouteParticipantState || key == basetypes.MetaRouteParticipantAlternatives {
+			continue
+		}
 		if key == basetypes.MetaRouteHandlers {
 			dst.Meta[key] = mergeRouteHandlers(dst.Meta[key], value)
 			continue
@@ -97,6 +102,7 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 			dst.Meta[key] = value
 		}
 	}
+	mergeRouteParticipants(dst.Meta, src.Meta)
 	if conflictingRouteSymbols {
 		switch {
 		case routeFactStronger(src, *dst):
@@ -114,6 +120,57 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	}
 	if basetypes.OriginScore(contractOrigin(src)) > basetypes.OriginScore(contractOrigin(*dst)) {
 		dst.Origin = src.Origin
+	}
+}
+
+// mergeRouteParticipants retains only matching registration sequences and persists conflicts.
+func mergeRouteParticipants(dst, src map[string]any) {
+	dstState, _ := dst[basetypes.MetaRouteParticipantState].(string)
+	srcState, _ := src[basetypes.MetaRouteParticipantState].(string)
+	if dstState == basetypes.RouteParticipantStateConflict || srcState == basetypes.RouteParticipantStateConflict {
+		preserveParticipantAlternatives(dst, src)
+		delete(dst, basetypes.MetaRouteParticipants)
+		dst[basetypes.MetaRouteParticipantState] = basetypes.RouteParticipantStateConflict
+		return
+	}
+	incoming, exists := src[basetypes.MetaRouteParticipants]
+	if !exists {
+		return
+	}
+	current, present := dst[basetypes.MetaRouteParticipants]
+	decodedIncoming, incomingValid := basetypes.DecodeRouteParticipants(incoming)
+	decodedCurrent, currentValid := basetypes.DecodeRouteParticipants(current)
+	if !incomingValid || present && (!currentValid || !reflect.DeepEqual(decodedCurrent, decodedIncoming)) {
+		preserveParticipantAlternatives(dst, src)
+		delete(dst, basetypes.MetaRouteParticipants)
+		dst[basetypes.MetaRouteParticipantState] = basetypes.RouteParticipantStateConflict
+		return
+	}
+	dst[basetypes.MetaRouteParticipants] = decodedIncoming
+	dst[basetypes.MetaRouteParticipantState] = basetypes.RouteParticipantStatePartial
+}
+
+// preserveParticipantAlternatives retains evidence without selecting a conflicting sequence.
+func preserveParticipantAlternatives(dst, src map[string]any) {
+	var alternatives [][]basetypes.RouteParticipant
+	appendSequence := func(sequence []basetypes.RouteParticipant) {
+		for _, existing := range alternatives {
+			if reflect.DeepEqual(existing, sequence) {
+				return
+			}
+		}
+		alternatives = append(alternatives, sequence)
+	}
+	for _, meta := range []map[string]any{dst, src} {
+		for _, sequence := range basetypes.DecodeRouteParticipantAlternatives(meta[basetypes.MetaRouteParticipantAlternatives]) {
+			appendSequence(sequence)
+		}
+		if sequence, valid := basetypes.DecodeRouteParticipants(meta[basetypes.MetaRouteParticipants]); valid {
+			appendSequence(sequence)
+		}
+	}
+	if len(alternatives) != 0 {
+		dst[basetypes.MetaRouteParticipantAlternatives] = alternatives
 	}
 }
 

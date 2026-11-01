@@ -1,8 +1,10 @@
 package analysiscontract
 
+import "github.com/winezer0/parser/basetypes"
+
 // GapAccessValueFlowUnproven means an access edge does not establish a value
 // transfer. It makes no claim about the underlying memory or alias binding.
-const GapAccessValueFlowUnproven = "access_value_flow_unproven"
+const GapAccessValueFlowUnproven = basetypes.GapAccessValueFlowUnproven
 
 type GapScope string
 

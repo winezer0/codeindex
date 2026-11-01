@@ -70,7 +70,7 @@ func BenchmarkCandidateFrontierProjection(b *testing.B) {
 		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: start, To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: candidate, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "benchmark candidate"}}}}}})
 		starts = append(starts, start)
 	}
-	view := NewGraphView(graph)
+	view := newContextGraphView(graph)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{querypolicy.StatePotential}}}
 	b.ReportAllocs()
 	for b.Loop() {

@@ -29,11 +29,6 @@ func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...Co
 	return &GraphView{contextReader: reader, projectors: projectors}
 }
 
-// NewGraphView creates a canonical persisted-and-projected graph view.
-func NewGraphView(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *GraphView {
-	return newContextGraphView(reader, projectors...)
-}
-
 // OutgoingContext returns outgoing edges and preserves backend query errors.
 func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	result, err := v.OutgoingContextBatch(ctx, []string{nodeID}, policy)

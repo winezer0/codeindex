@@ -1,5 +1,7 @@
 package toolscontract
 
+import "github.com/winezer0/parser/basetypes"
+
 // GapRouteNotFound reports that no requested route endpoint exists.
 const GapRouteNotFound = "route_not_found"
 
@@ -13,14 +15,17 @@ type RouteQueryRequest struct {
 
 // RouteInfo contains one route and its authoritative handler bindings.
 type RouteInfo struct {
-	Route             NodeInfo             `json:"route"`
-	Methods           []string             `json:"methods,omitempty"`
-	Path              string               `json:"path,omitempty"`
-	Parameters        []string             `json:"parameters,omitempty"`
-	ParameterBindings []RouteParameterInfo `json:"parameter_bindings,omitempty"`
-	Middleware        []NodeInfo           `json:"middleware,omitempty"`
-	Handlers          []NodeInfo           `json:"handlers,omitempty"`
-	Relations         []EdgeInfo           `json:"relations,omitempty"`
+	Route                   NodeInfo                       `json:"route"`
+	Methods                 []string                       `json:"methods,omitempty"`
+	Path                    string                         `json:"path,omitempty"`
+	Parameters              []string                       `json:"parameters,omitempty"`
+	ParameterBindings       []RouteParameterInfo           `json:"parameter_bindings,omitempty"`
+	Middleware              []NodeInfo                     `json:"middleware,omitempty"`
+	Participants            []basetypes.RouteParticipant   `json:"participants,omitempty"`
+	ParticipantState        string                         `json:"participant_state"`
+	ParticipantAlternatives [][]basetypes.RouteParticipant `json:"participant_alternatives,omitempty"`
+	Handlers                []NodeInfo                     `json:"handlers,omitempty"`
+	Relations               []EdgeInfo                     `json:"relations,omitempty"`
 }
 
 // RouteParameterInfo binds one HTTP parameter to frozen source evidence.

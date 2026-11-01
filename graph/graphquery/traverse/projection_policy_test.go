@@ -168,7 +168,7 @@ func TestCandidateProjectionBatchesFrontierLookups(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	view := NewGraphView(reader)
+	view := newContextGraphView(reader)
 	policy := Policy{IncludePotentialCandidates: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{States: []ResolutionState{querypolicy.StatePotential}}}
 	outgoing, err := view.OutgoingContextBatch(ctx, []string{"a", "b"}, policy)
 	if err != nil || len(outgoing["a"]) != 1 || len(outgoing["b"]) != 1 || reader.nodeBatch != 1 {

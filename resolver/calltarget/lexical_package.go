@@ -1,8 +1,6 @@
 package calltarget
 
 import (
-	"fmt"
-
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
 )
@@ -35,11 +33,7 @@ func kotlinImportedCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, 
 
 // lexicalPackageIdentity preserves Go directories while allowing Kotlin packages across files and directories.
 func lexicalPackageIdentity(scope, file, name, language string) lexicalPackageKey {
-	directory := canonicalGraphDir(file)
-	if language == basetypes.LanguageKotlin {
-		directory = ""
-	}
-	return lexicalPackageKey{scope, directory, name, language}
+	return lexical.PackageIdentity(scope, file, name, language)
 }
 
 // addLexicalPackageFile aggregates only parser-proven package declaration slots.
@@ -50,44 +44,15 @@ func (ctx *ResolverContext) addLexicalPackageFile(node *basetypes.Node, index *l
 	key := lexicalPackageIdentity(node.ScopeID, node.FilePath, node.PkgName, node.Language)
 	pkg := ctx.lexical.packages[key]
 	if pkg == nil {
-		pkg = &lexicalPackage{bindings: make(map[string]basetypes.LexicalBindingFact), declarations: make(map[string]map[string][]basetypes.LexicalPosition)}
+		pkg = lexical.NewPackage()
 		ctx.lexical.packages[key] = pkg
 	}
-	bindings, complete := index.FileBindings()
-	pkg.incomplete = pkg.incomplete || !complete
-	for _, binding := range bindings {
-		if binding.Kind == basetypes.LexicalImport {
-			continue
-		}
-		if previous, exists := pkg.bindings[binding.Name]; exists && previous.Kind != binding.Kind {
-			binding.Kind = basetypes.LexicalUnknown
-		}
-		pkg.bindings[binding.Name] = binding
-		if pkg.declarations[binding.Name] == nil {
-			pkg.declarations[binding.Name] = make(map[string][]basetypes.LexicalPosition)
-		}
-		file := canonicalGraphPath(node.FilePath)
-		positions := append([]basetypes.LexicalPosition{binding.Declaration}, binding.AdditionalDeclarations...)
-		pkg.declarations[binding.Name][file] = append(pkg.declarations[binding.Name][file], positions...)
-	}
+	pkg.AddFile(node.FilePath, index)
 }
 
 // containsDeclaration compares real source declarations without guessing by symbol name.
 func containsDeclaration(node *basetypes.Node, positions []basetypes.LexicalPosition) bool {
-	if identity, ok := node.Meta[basetypes.MetaLexicalDeclaration].(string); ok {
-		for _, at := range positions {
-			if identity == fmt.Sprintf("%d:%d", at.Line, at.Column) {
-				return true
-			}
-		}
-		return false
-	}
-	for _, at := range positions {
-		if node.StartLine == at.Line && node.StartCol <= at.Column && (node.EndLine == 0 || node.EndLine > at.Line || node.EndCol >= at.Column) {
-			return true
-		}
-	}
-	return false
+	return lexical.ContainsDeclaration(node, positions)
 }
 
 // kotlinPackageCandidate checks package overload identity after local lookup has selected that environment.
@@ -104,14 +69,13 @@ func kotlinPackageCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *ba
 	if pkg == nil {
 		return false, false
 	}
-	declarations := pkg.declarations[selected.Binding.Name]
 	file := canonicalGraphPath(edge.SourceFile)
 	index := ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: file}]
 	local := index.Lookup(selected.Binding.Name, basetypes.LexicalPosition{Line: edge.Line, Column: edge.SourceCol})
-	if local.State != basetypes.LexicalAbsent && local.BoundaryKind != basetypes.LexicalFile && !containsPosition(declarations[file], local.Binding.Declaration) {
+	if local.State != basetypes.LexicalAbsent && local.BoundaryKind != basetypes.LexicalFile && !containsPosition(pkg.Declarations(selected.Binding.Name, file), local.Binding.Declaration) {
 		return false, false
 	}
-	return true, node.ScopeID == caller.ScopeID && node.PkgName == caller.PkgName && containsDeclaration(node, declarations[canonicalGraphPath(node.FilePath)])
+	return true, node.ScopeID == caller.ScopeID && node.PkgName == caller.PkgName && containsDeclaration(node, pkg.Declarations(selected.Binding.Name, node.FilePath))
 }
 
 // containsPosition recognizes a selected declaration without comparing unrelated source ranges.

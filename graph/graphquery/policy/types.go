@@ -41,30 +41,25 @@ const (
 )
 
 // ResolutionState describes the query-time target shape of a relation.
-type ResolutionState string
+type ResolutionState = basetypes.QueryResolutionState
 
 const (
 	// StateResolved identifies an edge with one resolved target.
-	StateResolved ResolutionState = "resolved"
+	StateResolved ResolutionState = basetypes.QueryStateResolved
 	// StatePotential identifies a query-time possible relation branch.
-	StatePotential ResolutionState = "potential"
+	StatePotential ResolutionState = basetypes.QueryStatePotential
 	// StateUnresolved identifies an unresolved target.
-	StateUnresolved ResolutionState = "unresolved"
+	StateUnresolved ResolutionState = basetypes.QueryStateUnresolved
 )
 
 // ResolutionStates returns every supported target state.
 func ResolutionStates() []ResolutionState {
-	return []ResolutionState{StateResolved, StatePotential, StateUnresolved}
+	return basetypes.QueryResolutionStates()
 }
 
 // IsResolutionState reports whether state belongs to the policy contract.
 func IsResolutionState(state ResolutionState) bool {
-	for _, known := range ResolutionStates() {
-		if state == known {
-			return true
-		}
-	}
-	return false
+	return basetypes.IsQueryResolutionState(state)
 }
 
 // ConfidenceFilter selects evidence origins and resolution states.

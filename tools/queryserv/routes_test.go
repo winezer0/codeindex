@@ -42,7 +42,7 @@ func TestQueryRoutesReturnsVersionedBindingsAndGaps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
-	want := `{"Routes":[{"route":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"},"methods":["GET"],"path":"/a/{p1}","parameters":["id"],"parameter_bindings":[{"name":"id","location":"path","anchor":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"}}],"middleware":[{"id":"auth","kind":"function","name":"Auth","file_path":"handler.go","start_line":4,"language":"go"}],"handlers":[{"id":"handler","kind":"function","name":"Handle","file_path":"handler.go","start_line":8,"language":"go"}],"relations":[{"from":"handler","to":"route-a","kind":"provides","source_file":"routes.go","line":2,"origin":"ast_resolved","confidence":0.9,"confidence_source":"origin_policy","resolution_state":"resolved"}]},{"route":{"id":"route-b","kind":"event","name":"/b","file_path":"routes.go","start_line":3,"language":"go"},"path":"/b"}],"Capabilities":[{"language":"go","status":"partial","route_count":2,"gap_count":1}],"Gaps":[{"route_id":"route-b","file_path":"routes.go","line":3,"reason":"authoritative_handler_missing"}]}`
+	want := `{"Routes":[{"route":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"},"methods":["GET"],"path":"/a/{p1}","parameters":["id"],"parameter_bindings":[{"name":"id","location":"path","anchor":{"id":"route-a","kind":"event","name":"/a/{id}","file_path":"routes.go","start_line":2,"language":"go"}}],"middleware":[{"id":"auth","kind":"function","name":"Auth","file_path":"handler.go","start_line":4,"language":"go"}],"participant_state":"unknown","handlers":[{"id":"handler","kind":"function","name":"Handle","file_path":"handler.go","start_line":8,"language":"go"}],"relations":[{"from":"handler","to":"route-a","kind":"provides","source_file":"routes.go","line":2,"origin":"ast_resolved","confidence":0.9,"confidence_source":"origin_policy","resolution_state":"resolved"}]},{"route":{"id":"route-b","kind":"event","name":"/b","file_path":"routes.go","start_line":3,"language":"go"},"path":"/b","participant_state":"unknown"}],"Capabilities":[{"language":"go","status":"partial","route_count":2,"gap_count":1}],"Gaps":[{"route_id":"route-b","file_path":"routes.go","line":3,"reason":"authoritative_handler_missing"}]}`
 	if string(got) != want {
 		t.Fatalf("QueryRoutes() projection = %s, want %s", got, want)
 	}
@@ -86,7 +86,7 @@ func TestRouteMetadataProjectionHandlesDecodedSlices(t *testing.T) {
 	if got := routeParameters(route); len(got) != 1 || got[0] != "id" {
 		t.Fatalf("parameters = %v", got)
 	}
-	projected := routeMiddlewareNodes(route, []*basetypes.Node{middleware}, map[string]struct{}{"auth.go": {}})
+	projected := routeMiddlewareNodes(route, []*basetypes.Node{middleware}, map[string]struct{}{"auth.go": {}}, toolscontract.ScopeFilter{})
 	if len(projected) != 1 || projected[0].ID != "auth" {
 		t.Fatalf("middleware = %#v", projected)
 	}

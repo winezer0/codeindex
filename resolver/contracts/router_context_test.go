@@ -29,6 +29,7 @@ func TestResolveRouterContextsJoinsScopedGroups(t *testing.T) {
 		ID: "http::GET::/{p1}", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		FilePath: "routes.go", Meta: map[string]any{
 			basetypes.MetaPath: "/{p1}", basetypes.MetaMethod: "GET",
+			basetypes.MetaFramework:    basetypes.FrameworkGin,
 			basetypes.MetaRouterSymbol: "users", basetypes.MetaRouterScopeID: "setup",
 		},
 	})

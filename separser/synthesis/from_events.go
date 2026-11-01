@@ -340,7 +340,7 @@ func copyRouterEventMeta(target, source map[string]any) {
 	for _, key := range []string{
 		basetypes.MetaRouterOperation, basetypes.MetaRouterSymbol, basetypes.MetaRouterParent,
 		basetypes.MetaRouterScopeID, basetypes.MetaRouterFrameworkProof, basetypes.MetaRouterRawPath,
-		basetypes.MetaRouterResolutionState, basetypes.MetaRouteMiddlewares,
+		basetypes.MetaRouterResolutionState, basetypes.MetaRouteMiddlewares, basetypes.MetaRouteParticipants, basetypes.MetaRouteParticipantState, basetypes.MetaRouteParticipantAlternatives,
 	} {
 		if value, ok := source[key]; ok {
 			target[key] = value

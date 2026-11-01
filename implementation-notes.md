@@ -1,3 +1,21 @@
+## 2026-11-01 Graph contract ownership and construction boundary
+
+- Query policy aliases the shared basetypes query evidence vocabulary, including canonical state validation. The analysis-contract access/value proof gap also reuses the same constant. Serialized values and resolver/query behavior are unchanged; analysis and query revisions therefore remain unchanged.
+- Removed unused exported legacy GraphView/route-projector constructors. Existing internal context-only composition remains authoritative; two internal test/benchmark callers now use that composition directly. The unchanged MGSAST graph architecture script passes. No constructor allowlist or second graph instance is introduced.
+- Targeted policy/analysiscontract coverage is 86.7%/86.8%. Traverse's original isolated coverage was 73.6%; added overlay discovery regressions verify enriched facts remain discoverable without mutating the base and partial readers expose capability errors. Combined graphquery, flowquery and queryserv coverage reaches 81.43% (1943/2386 statements). Constructor removal does not add production traversal logic.
+
+## 2026-11-01 Route participant reference and composition phase (completed)
+
+- Extend the existing bounded router context traversal to collect registration evidence. Registration collections do not assert execution order or effective control.
+- Reuse persisted lexical snapshots and scoped import facts for reference projection. Missing, dynamic or ambiguous evidence remains explicit; unique names alone cannot establish binding.
+- Keep query logic in the existing route capability; no parallel graph traversal or audit-owned resolver.
+- Scope composition by workspace/project/repository/file/lexical owner. Persisted import units constrain mounts; unresolved imports block unrelated-name fallback. Name-only mounts remain candidates, and cross-file global use never propagates by name. Multiple parents retain possible ancestor registrations without claiming runtime order.
+- Fix temporary-registry-only projection: atomically rewrite stable Contract/Event instances and existing Provides dispatch metadata under the expected graph revision. Recompute original paths and local participants to keep repeated resolution idempotent. Real Memory/SQLite indexer tests check alias mounts, Go global/group registrations, exact bindings, canonical dispatch identity and complete repeated-query equality.
+- Queryserv has 22 production files after review; this remains the existing public query projection capability. Import/lexical authorities and the contracts traversal are reused; no new business package or reverse dependency. Resolver revision 54 and query contract v22 invalidate earlier projections.
+- Non-short contracts/queryserv/calltarget and expanded route indexer tests passed. Contracts coverage is 83.0%; queryserv coverage is 80.1%. Conflict alternatives retain separate sequences after binding; corrupt lexical snapshots fail only inside the selected frozen project boundary.
+- Expanded indexer regression exposed cross-framework same-name mount fallback. Context identities now include language/framework; framework-neutral returned-router exports specialize only within candidate mounts. TypeScript Express no longer inherits a Fastify prefix. Persisted routemap event state now matches the contract's existing unique-handler promotion, which does not prove authorization.
+- Full acceptance exposed cross-framework Contract/Event projection collisions in Hono; the event matcher now checks language and framework. The post-fix full indexer rerun passed 940 test items in 569.481 seconds. Every other package passed in the full module run, including testdata-indexer in 1177.720 seconds; final full vet passed. Workspace acceptance was closed by explicit fixes and reruns, not a fabricated single successful script run. Evidence is in ../TODO/[已实施]路由参与者引用绑定与传播实施方案.md.
+
 ## 2026-11-01 Access gap evidence
 
 - Access edges without proven value transfer use the shared `access_value_flow_unproven` code instead of asserting missing memory binding. Explicit malformed field/container metadata remains separately classified.
@@ -4309,3 +4327,34 @@ The frozen TinyXML2 baseline initially had 104 overflows, all with unknown lexic
 - Service now keeps its parser runtime private. NewServiceWithSyntaxRuntime explicitly borrows the Session-owned runtime; a borrowed service's CloseSourceOperations does not release it. Standalone services retain ownership, and Session Close remains authoritative and idempotent. SourceOperations checks cancellation after locking and after parsing, so cancellation never returns accepted partial facts.
 - Query contract v17 invalidates older consumer caches. Tests cover late CRLF functions, absolute offsets/owner identity, invalid ranges, whole-file parse errors, confinement, size limits, cancellation, borrowed closure and repeated owner closure. Existing JS/TS receiver tests now derive byte offsets from the actual fixture newline bytes while preserving exact line/column and source-slice assertions; their LF-only offsets were stale on CRLF checkouts.
 - Targeted normal and race source-query regressions passed; no full-workspace regression or model request was performed. The mgsast closure record lists the complete executed scope and retained limitations.
+# 2026-11-01 Route participant metadata (in progress)
+
+- Synthesis retains parser-owned route participant facts when constructing HTTP contracts; conflicting sequences are discarded with an explicit conflict state. QueryRoutes projects the partial sequence and unknown/conflict states, including SQLite-decoded metadata. The sequence must not be interpreted as a resolved or complete middleware execution chain. JavaScript extractor revision is 25 and the query contract is v21. Real parser-to-query Memory/SQLite checks pass for the existing Express fixture; other frameworks and the full acceptance matrix remain open.
+
+## Route participant conflict retention and acceptance (2026-11-01)
+
+- Supersedes the initial conflict-discard behavior above: incompatible observations are preserved as separate `participant_alternatives`, with a sticky conflict state and query diagnostic. Typed and persisted representations are normalized by the parser-owned decoder before comparison. Neither conflicting sequence is selected as authoritative.
+- QueryRoutes remains the only audit route query. Its v21 DTO carries registration candidates, property/source locations, unknown/partial/conflict state and alternative observations. Existing middleware node lookup remains a candidate mechanism rather than execution evidence.
+- Global parser revision 65 plus Go/JavaScript/TypeScript revisions 70/25/110 invalidate affected analysis caches. No database migration or old-index compatibility is introduced.
+- Production parser → indexer → Memory/SQLite → QueryRoutes → audit snapshot regression covers nine route languages and the existing framework matrix via shared vulndemo fixtures. C/C++ have no corresponding route extractor. Local hook syntax is exact where supported; other lifecycle propagation remains explicitly unproven.
+- Unify route metadata lookup for events and nested contract projections. The C# endpoint-filter E2E exposed middleware source loss on synthesized contracts; participant, middleware, method and parameter projections now use the same metadata boundary. Both stores preserve the named filter and its exact source location.
+- Named local middleware hooks, including conflicting alternatives, supply frozen-inventory source candidates. Candidate lookup enforces the query scope and defaults workspace/project/repository identity to the owning route, preventing same-name declarations in unrelated graphs from entering audit context. No candidate match establishes execution.
+
+## Route participant acceptance closure (2026-11-01)
+
+- The full workspace driver passed, including complete CodeIndex tests and vet (1564.09 seconds), architecture boundaries and all-module compilation. New conflict-merge/alternative-retention functions have 100% coverage; participant query and metadata functions have 83.3%–100% coverage. Shared Memory/SQLite acceptance covers 28 paths across nine route languages. No new module dependencies or database migration were introduced.
+# 路由生命周期：增量派生状态所有权
+
+- 全局注册按完整 workspace/project/repo/language/framework 边界保留；部署应用归属未证明时明确输出 `global_registration_scope_unknown`，包括没有 router 元数据的 Java/C# 路由。绝不基于全局注册候选驳回漏洞。
+- 适用性只做可复核的只读投影：同接收者 Express 字面路径不匹配、Gin 发生于该路由之后的 Use 可标注 excluded；跨文件/不同接收者/模式路径及其他框架时序保持 unknown。原始参与者仍全部保留，Middleware 展示不提升已排除候选。
+- 本轮公共图契约 67、解析规则 Go71/JS27/TS112/Python59/Java41/C#47/Kotlin27/PHP45/Rust52，import semantics10，resolver55，query-v23；旧索引要求重建，无迁移。
+
+- Go/Kotlin 包级声明聚合上移至 parser/modelutils/lexical 的 `Package`，调用解析与路由引用投影共用，前者不再保留第二套聚合规则。查询包新增 `route_reference_package.go` 只将已选声明投影为唯一源码节点，外层仍校验完整 CodeScope、语言、目录、包名和冻结文件集合。缺失库存使包级回退保持未知；局部遮蔽优先。
+
+- `resolver/contracts/router_context_metadata.go` 只负责路由组合元数据的原始/派生边界，不新增解析或存储业务包；既有 contracts 包职责保持收敛。
+- 原始诊断与参与者完整性状态保存在 `MetaRouterSourceMetadata`。每次组合先恢复原始值，再按当前图事实计算；删除挂载或注册不能保留上次组合诊断。Event 投影先清理受管理键再复制，确保缺席表示删除。
+- 原始文件重新索引会生成新元数据；不对旧图执行迁移。冲突备选仍由生产源的合并入口管理，不能仅因删除父挂载抹掉真实的解析器冲突。
+
+- 本轮包规模复核：queryserv 25 个、contracts 11 个生产文件，均无超过 500 行的文件。queryserv 保持既有只读查询投影职责；包级聚合和重导出遍历分别由 lexical.Package 与 graphquery/importbinding 统一提供，新增文件不持有另一套身份解析规则。超过约 20 文件的预警已评审，不按文件数量拆出无独立生命周期的小包。
+- 增补无本地 router 标识的全局注册删除回归，并保留另一个 workspace 的同名全局事实，验证清除旧参与者/诊断后不会跨 workspace 重新污染；Memory/SQLite 均通过。
+- 七语言生产链路回归发现旧 `routeMiddlewareNodes` 名字候选投影仍可能重新带入 excluded 目标。统一在最终 bound middleware 投影中按目标身份检查所有参与者和冲突备选：只有全部已绑定观察均 excluded 才清除旧候选；存在未知观察、绑定不明或纯旧元数据时继续保留。原始参与者不删除，不将候选视为安全控制。

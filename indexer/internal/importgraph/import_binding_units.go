@@ -43,6 +43,7 @@ func PersistImportBindingTargetUnits(ctx context.Context, options TargetUnitOpti
 		if readErr != nil {
 			return readErr
 		}
+		unitIndex.addExportedUnits(nodes, bindings)
 		changed := make([]graph_store.ImportBinding, 0)
 		for _, binding := range bindings {
 			originalHint := binding.UnitHint

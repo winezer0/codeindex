@@ -21,11 +21,6 @@ func newContextRouteHandlerProjector(reader graph_store.ContextQueryReader) *Rou
 	return &RouteHandlerProjector{reader: reader}
 }
 
-// NewRouteHandlerProjector creates a route-to-handler projector.
-func NewRouteHandlerProjector(reader graph_store.ContextQueryReader) *RouteHandlerProjector {
-	return newContextRouteHandlerProjector(reader)
-}
-
 // OutgoingContext derives route-to-handler edges with context propagation.
 func (p *RouteHandlerProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)

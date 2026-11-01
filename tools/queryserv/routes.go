@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	defaultRouteLimit = 500
-	maxRouteLimit     = 5000
-	routeGapNoHandler = "authoritative_handler_missing"
+	defaultRouteLimit       = 500
+	maxRouteLimit           = 5000
+	routeGapNoHandler       = "authoritative_handler_missing"
+	routeReferenceOperation = "route_references"
 )
 
 // QueryRoutes returns deterministic route bindings from one frozen graph revision.
@@ -48,6 +49,11 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_edges", err)
 	}
 	edges := slices.Collect(edgeSeq)
+	result := routeQueryResult(revision)
+	result.Routes, result.Gaps, result.Conflicts, result.Diagnostics, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
+	if err := s.bindRouteReferences(ctx, nodes, paths, result.Routes); err != nil {
+		return toolscontract.RouteQueryResult{}, wrapBackendError(routeReferenceOperation, err)
+	}
 	verifiedRevision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_revision_verify", err)
@@ -55,8 +61,6 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	if verifiedRevision.CacheKey() != revision.CacheKey() {
 		return toolscontract.RouteQueryResult{}, fmt.Errorf("query routes: graph revision changed during snapshot")
 	}
-	result := routeQueryResult(revision)
-	result.Routes, result.Gaps, result.Conflicts, result.Diagnostics, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
 	if result.Truncated {
 		result.TruncationReason = "route_limit_reached"
 		result.Diagnostics = append(result.Diagnostics, toolscontract.RouteDiagnosticInfo{Code: "route_limit_reached", Message: "route result truncated at the requested limit"})
@@ -133,7 +137,12 @@ func collectRoutes(
 			Route: nodeInfo(route), Methods: routeMethods(route), Path: routePath(route), Parameters: routeParameters(route),
 		}
 		info.ParameterBindings = routeParameterBindings(route)
-		info.Middleware = routeMiddlewareNodes(route, nodes, paths)
+		info.Middleware = routeMiddlewareNodes(route, nodes, paths, filter)
+		info.Participants, info.ParticipantState = routeParticipants(route)
+		info.ParticipantAlternatives = routeParticipantAlternatives(route)
+		if info.ParticipantState == basetypes.RouteParticipantStateConflict {
+			diagnostics = append(diagnostics, toolscontract.RouteDiagnosticInfo{RouteID: route.ID, Code: basetypes.RouteParticipantDiagnosticConflict})
+		}
 		for _, edge := range bindings[route.ID] {
 			handler := nodeByID[edge.From]
 			if handler == nil || !nodeMatchesScopeFilter(handler, filter) {
@@ -223,6 +232,35 @@ func routeNodeScore(node *basetypes.Node, bindings map[string][]*basetypes.Edge)
 	}
 	return score
 }
+
+// routeParticipants projects registration evidence without inferring execution order.
+func routeParticipants(route *basetypes.Node) ([]basetypes.RouteParticipant, string) {
+	if route == nil || route.Meta == nil {
+		return nil, basetypes.RouteParticipantStateUnknown
+	}
+	state, _ := routeMetaValue(route, basetypes.MetaRouteParticipantState).(string)
+	if state == basetypes.RouteParticipantStateConflict {
+		return nil, basetypes.RouteParticipantStateConflict
+	}
+	value := routeMetaValue(route, basetypes.MetaRouteParticipants)
+	if value == nil {
+		return nil, basetypes.RouteParticipantStateUnknown
+	}
+	participants, valid := basetypes.DecodeRouteParticipants(value)
+	if !valid {
+		return nil, basetypes.RouteParticipantStateUnknown
+	}
+	return participants, basetypes.RouteParticipantStatePartial
+}
+
+// routeParticipantAlternatives exposes incompatible observations without ordering them together.
+func routeParticipantAlternatives(route *basetypes.Node) [][]basetypes.RouteParticipant {
+	if route == nil {
+		return nil
+	}
+	return basetypes.DecodeRouteParticipantAlternatives(routeMetaValue(route, basetypes.MetaRouteParticipantAlternatives))
+}
+
 func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParameterInfo {
 	parameters := routeParameters(route)
 	result := make([]toolscontract.RouteParameterInfo, 0, len(parameters))
@@ -231,13 +269,28 @@ func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParamete
 	}
 	return result
 }
-func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths map[string]struct{}) []toolscontract.NodeInfo {
-	values := routeMetaStrings(route, basetypes.MetaRouteMiddlewares)
+func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths map[string]struct{}, filter toolscontract.ScopeFilter) []toolscontract.NodeInfo {
+	if filter.ScopeID == "" {
+		filter.ScopeID = route.ScopeID
+	}
+	if filter.Language == "" {
+		filter.Language = route.Language
+	}
+	if filter.WorkspaceID == "" {
+		filter.WorkspaceID = route.WorkspaceID
+	}
+	if filter.ProjectID == "" {
+		filter.ProjectID = route.ProjectID
+	}
+	if filter.RepoPrefix == "" {
+		filter.RepoPrefix = route.RepoPrefix
+	}
+	values := routeMiddlewareCandidateNames(route)
 	result := make([]toolscontract.NodeInfo, 0, len(values))
 	seen := make(map[string]struct{})
 	for _, value := range values {
 		for _, node := range nodes {
-			if node == nil || node.ID != value && node.Name != value && node.QualName != value {
+			if !nodeMatchesScopeFilter(node, filter) || node.ID != value && node.Name != value && node.QualName != value {
 				continue
 			}
 			if _, allowed := paths[filepath.ToSlash(node.FilePath)]; allowed {
@@ -251,6 +304,22 @@ func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths 
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result
+}
+
+// routeMiddlewareCandidateNames exposes named local hooks as context candidates, including conflicts.
+func routeMiddlewareCandidateNames(route *basetypes.Node) []string {
+	values := routeMetaStrings(route, basetypes.MetaRouteMiddlewares)
+	sequences := routeParticipantAlternatives(route)
+	participants, _ := routeParticipants(route)
+	sequences = append(sequences, participants)
+	for _, sequence := range sequences {
+		for _, participant := range sequence {
+			if participant.Role == basetypes.RouteParticipantRoleMiddleware && participant.Kind != basetypes.RouteParticipantUnknown {
+				values = append(values, participant.Expression)
+			}
+		}
+	}
+	return normalizedRouteStrings(values)
 }
 func routeIssues(route *basetypes.Node, nodes map[string]*basetypes.Node) ([]toolscontract.RouteConflictInfo, []toolscontract.RouteDiagnosticInfo) {
 	codes := routeMetaStrings(route, basetypes.MetaRouterDiagnostics)
@@ -284,7 +353,7 @@ func routeParameters(route *basetypes.Node) []string {
 	if route == nil || route.Meta == nil {
 		return nil
 	}
-	value := route.Meta[basetypes.MetaPathParams]
+	value := routeMetaValue(route, basetypes.MetaPathParams)
 	result := make([]string, 0)
 	switch typed := value.(type) {
 	case []string:
@@ -302,7 +371,7 @@ func routeMetaString(route *basetypes.Node, key string) string {
 	if route == nil || route.Meta == nil {
 		return ""
 	}
-	value, _ := route.Meta[key].(string)
+	value, _ := routeMetaValue(route, key).(string)
 	return value
 }
 func routeMetaStrings(route *basetypes.Node, key string) []string {
@@ -310,7 +379,7 @@ func routeMetaStrings(route *basetypes.Node, key string) []string {
 		return nil
 	}
 	var result []string
-	switch typed := route.Meta[key].(type) {
+	switch typed := routeMetaValue(route, key).(type) {
 	case []string:
 		result = append(result, typed...)
 	case []any:
@@ -321,6 +390,19 @@ func routeMetaStrings(route *basetypes.Node, key string) []string {
 		}
 	}
 	return normalizedRouteStrings(result)
+}
+
+// routeMetaValue reads parser facts from events and synthesized contract projections identically.
+func routeMetaValue(route *basetypes.Node, key string) any {
+	if route == nil {
+		return nil
+	}
+	if nested, ok := route.Meta[basetypes.MetaContractMeta].(map[string]any); ok {
+		if value, exists := nested[key]; exists {
+			return value
+		}
+	}
+	return route.Meta[key]
 }
 func normalizedRouteStrings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))

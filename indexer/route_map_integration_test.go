@@ -66,7 +66,8 @@ func TestIndexCtxRouteMapComparison(t *testing.T) {
 	if !ok {
 		t.Fatalf("routemap index missing cross-file route: %#v", with)
 	}
-	if users.proof != "routemap" || users.state != basetypes.RouterResolutionCandidate {
+	// Persisted events now agree with the contract after unique handler binding.
+	if users.proof != "routemap" || users.state != basetypes.RouterResolutionResolved {
 		t.Fatalf("cross-file route metadata = %#v", users)
 	}
 
