@@ -6,22 +6,40 @@ import (
 )
 
 type contractMergeKey struct {
-	id       string
-	typ      contractmodel.ContractType
-	role     contractmodel.Role
-	filePath string
-	line     int
-	symbolID string
+	id         string
+	typ        contractmodel.ContractType
+	role       contractmodel.Role
+	filePath   string
+	line       int
+	column     int
+	scope      string
+	framework  string
+	workspace  string
+	project    string
+	repository string
+	symbolID   string
 }
 
 // mergeContracts combines parser and fallback facts without collapsing independent consumers.
 func mergeContracts(contracts []contractmodel.Contract) []contractmodel.Contract {
+	contracts = alignRouteRegistrations(contracts)
 	merged := make([]contractmodel.Contract, 0, len(contracts))
 	indexes := make(map[contractMergeKey]int, len(contracts))
+	conflicts := make(map[int]contractmodel.Contract)
 	for _, contract := range contracts {
 		key := contractKey(contract)
 		if index, ok := indexes[key]; ok {
+			prior := merged[index]
+			conflict, unresolved := conflicts[index]
 			mergeContractFacts(&merged[index], contract)
+			if unresolved && !routeFactStronger(contract, conflict) {
+				merged[index].SymbolID = ""
+			} else if unresolved {
+				delete(conflicts, index)
+			}
+			if prior.SymbolID != "" && contract.SymbolID != "" && merged[index].SymbolID == "" {
+				conflicts[index] = prior
+			}
 			continue
 		}
 		indexes[key] = len(merged)
@@ -33,13 +51,20 @@ func mergeContracts(contracts []contractmodel.Contract) []contractmodel.Contract
 // contractKey keeps route providers mergeable while preserving independent consumer observations.
 func contractKey(contract contractmodel.Contract) contractMergeKey {
 	key := contractMergeKey{
-		id:       contract.ID,
-		typ:      contract.Type,
-		role:     contract.Role,
-		filePath: contract.FilePath,
+		id:         contract.ID,
+		typ:        contract.Type,
+		role:       contract.Role,
+		filePath:   contract.FilePath,
+		workspace:  contract.WorkspaceID,
+		project:    contract.ProjectID,
+		repository: contract.RepoPrefix,
 	}
-	if contract.Role != contractmodel.RoleProvider || !isDispatchableRouteType(contract.Type) {
-		key.line = contract.Line
+	key.line = contract.Line
+	if contract.Role == contractmodel.RoleProvider && isDispatchableRouteType(contract.Type) {
+		key.column = contract.Column
+		key.scope, _ = contract.Meta[basetypes.MetaRouterScopeID].(string)
+		key.framework, _ = contract.Meta[basetypes.MetaFramework].(string)
+	} else {
 		key.symbolID = contract.SymbolID
 	}
 	return key

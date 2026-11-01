@@ -8,12 +8,15 @@ const (
 	GapSyntaxLanguageUnavailable   = "syntax_language_unavailable"
 	GapSyntaxOperationsUnavailable = "syntax_operations_unavailable"
 	GapSyntaxOperationBudget       = "syntax_operation_budget_exhausted"
+	GapSyntaxInvalidRange          = "syntax_invalid_source_range"
 )
 
 // SourceOperationsRequest bounds syntax anchors to a repository file and inventory.
 type SourceOperationsRequest struct {
 	FilePath     string   `json:"file_path"`
 	AllowedPaths []string `json:"allowed_paths,omitempty"`
+	StartLine    int      `json:"start_line,omitempty"`
+	EndLine      int      `json:"end_line,omitempty"`
 }
 
 // SourceOperation is a parser-validated syntax range, not proof of propagation.

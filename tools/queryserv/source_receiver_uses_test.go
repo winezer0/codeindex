@@ -2,8 +2,10 @@ package queryserv
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -37,6 +39,19 @@ func TestSourceOperationsReceiverUses(t *testing.T) {
 		{file: "receiver.ts", receiver: "this", wantUses: []string{"this:42:46:2:19"}},
 	} {
 		t.Run(test.file, func(t *testing.T) {
+			if test.wantUses != nil {
+				source, err := os.ReadFile(filepath.Join(root, test.file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				// The first use remains at line 2, column 19; its byte offset follows the actual newline bytes.
+				lineEnd := strings.IndexByte(string(source), '\n')
+				start := lineEnd + 1 + 18
+				test.wantUses = []string{fmt.Sprintf("this:%d:%d:2:19", start, start+len(test.receiver))}
+				if string(source[start:start+len(test.receiver)]) != test.receiver {
+					t.Fatal("fixture receiver moved from the expected source position")
+				}
+			}
 			result, err := service.SourceOperations(t.Context(), toolscontract.SourceOperationsRequest{FilePath: test.file, AllowedPaths: []string{test.file}})
 			if err != nil || len(result.Gaps) != 0 {
 				t.Fatalf("gaps=%v error=%v", result.Gaps, err)

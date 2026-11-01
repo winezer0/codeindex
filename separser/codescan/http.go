@@ -96,7 +96,12 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			if pat.role == contractmodel.RoleConsumer {
 				contractID, canonicalPath, host, external, paramNames = contractmodel.MakeHTTPConsumerContractID(method, path)
 			}
-			if pat.role == contractmodel.RoleProvider && hasParserRouteBinding(ctx, store, filePath, lineNum, framework, method, canonicalPath) {
+			site := parserRouteSite{filePath: filePath, line: lineNum, framework: framework, method: method, path: canonicalPath}
+			if (lang == basetypes.LanguageJavaScript || lang == basetypes.LanguageTypeScript) && framework == basetypes.FrameworkExpress {
+				site.framework = ""
+				site.column = m[0] - strings.LastIndex(text[:m[0]], "\n")
+			}
+			if pat.role == contractmodel.RoleProvider && hasParserRouteBinding(ctx, store, site) {
 				continue
 			}
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)

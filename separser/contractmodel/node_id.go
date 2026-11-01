@@ -1,11 +1,27 @@
 package contractmodel
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+const routeInstanceTypeFormat = "%s:%q:%q"
+
+// ContractInstanceType keeps independently scoped route registrations distinct in storage.
+func ContractInstanceType(c Contract) string {
+	if c.Role != RoleProvider || (c.Type != ContractHTTP && c.Type != ContractWS) {
+		return string(c.Role)
+	}
+	scope, _ := c.Meta[basetypes.MetaRouterScopeID].(string)
+	framework, _ := c.Meta[basetypes.MetaFramework].(string)
+	if scope == "" && framework == "" {
+		return string(c.Role)
+	}
+	return fmt.Sprintf(routeInstanceTypeFormat, c.Role, scope, framework)
+}
 
 // ContractQualName returns the readable contract name used by graph nodes.
 // It is deliberately independent from SymbolID and the graph instance ID.
@@ -27,7 +43,7 @@ func ContractNodeID(c Contract) string {
 		NodeKind:   basetypes.KindContract,
 		Name:       c.ID,
 		QualName:   ContractQualName(c),
-		TypeName:   string(c.Role),
+		TypeName:   ContractInstanceType(c),
 		FilePath:   filepath.ToSlash(c.FilePath),
 		StartLine:  c.Line,
 		StartCol:   c.Column,

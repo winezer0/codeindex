@@ -2,6 +2,7 @@ package fileops
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,61 @@ import (
 
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
+
+// TestReadSourcePreservesBoundaries keeps parser input byte-exact and enforces the existing read policy.
+func TestReadSourcePreservesBoundaries(t *testing.T) {
+	root := t.TempDir()
+	const source = "package p\r\nfunc f() {}\r\n"
+	if err := os.WriteFile(filepath.Join(root, "source.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, file string
+		allowed    []string
+		maxBytes   int64
+		cancelled  bool
+		wantError  bool
+	}{
+		{"raw CRLF", "source.go", []string{"source.go"}, 0, false, false},
+		{"inventory", "source.go", []string{"other.go"}, 0, false, true},
+		{"escape", "../source.go", nil, 0, false, true},
+		{"size ceiling", "source.go", nil, 1, false, true},
+		{"cancelled", "source.go", nil, 0, true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service, err := New(Config{RepoRoot: root, MaxFileBytes: test.maxBytes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if test.cancelled {
+				cancel()
+			}
+			got, err := service.ReadSource(ctx, test.file, test.allowed)
+			if (err != nil) != test.wantError || !test.wantError && string(got) != source || test.wantError && got != nil {
+				t.Fatalf("source=%q error=%v", got, err)
+			}
+			if test.cancelled && !errors.Is(err, context.Canceled) {
+				t.Fatalf("cancellation error=%v", err)
+			}
+		})
+	}
+}
+
+// TestSourceByteReadErrors covers stat and directory-read failures at the shared byte boundary.
+func TestSourceByteReadErrors(t *testing.T) {
+	root := t.TempDir()
+	service, err := New(Config{RepoRoot: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(root, "missing.go"), root} {
+		if data, err := service.readSourceBytes(path); err == nil || data != nil {
+			t.Fatalf("path=%s data=%q error=%v", path, data, err)
+		}
+	}
+}
 
 func TestServiceReadRange(t *testing.T) {
 	root := testRoot(t)

@@ -2,6 +2,7 @@ package queryserv
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"sync"
 
@@ -29,7 +30,8 @@ const (
 
 // Service queries the persistent code graph through its shared reader.
 type Service struct {
-	*SourceOperationRuntime
+	syntaxRuntime      *SourceOperationRuntime
+	ownsSyntaxRuntime  bool
 	store              graph_store.ContextReader
 	entrypointResolver *entrypoint.Resolver
 	codeSearcher       *searchcode.Searcher
@@ -55,6 +57,19 @@ func NewService(store graph_store.ContextReader) (*Service, error) {
 
 // NewServiceWithRoot creates a query service with an optional raw-search root.
 func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service, error) {
+	return newServiceWithRuntime(store, root, NewSourceOperationRuntime(), true)
+}
+
+// NewServiceWithSyntaxRuntime borrows Session parser resources without transferring close ownership.
+func NewServiceWithSyntaxRuntime(store graph_store.ContextReader, root string, runtime *SourceOperationRuntime) (*Service, error) {
+	if runtime == nil {
+		return nil, errors.New(sourceOperationRuntimeRequired)
+	}
+	return newServiceWithRuntime(store, root, runtime, false)
+}
+
+// newServiceWithRuntime assembles graph queries with explicit parser resource ownership.
+func newServiceWithRuntime(store graph_store.ContextReader, root string, runtime *SourceOperationRuntime, owned bool) (*Service, error) {
 	if store == nil {
 		return nil, toolscontract.ErrNilStore
 	}
@@ -75,12 +90,13 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 		}
 	}
 	return &Service{
-		SourceOperationRuntime: NewSourceOperationRuntime(),
-		store:                  store,
-		entrypointResolver:     entrypoint.NewResolver(store),
-		codeSearcher:           codeSearcher,
-		grepSearcher:           grepSearcher,
-		fileService:            fileService,
+		syntaxRuntime:      runtime,
+		ownsSyntaxRuntime:  owned,
+		store:              store,
+		entrypointResolver: entrypoint.NewResolver(store),
+		codeSearcher:       codeSearcher,
+		grepSearcher:       grepSearcher,
+		fileService:        fileService,
 	}, nil
 }
 

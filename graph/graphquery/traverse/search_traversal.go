@@ -86,18 +86,24 @@ func appendBindingConflictGaps(result *QueryResult, roots []string, targets map[
 	}
 	sort.Strings(targetIDs)
 	for _, root := range roots {
-		if resultHasRootPath(result.Paths, root) {
-			continue
-		}
 		rootCodes := make([]string, 0, len(codes[root]))
 		for code := range codes[root] {
 			rootCodes = append(rootCodes, code)
 		}
 		sort.Strings(rootCodes)
 		for _, code := range rootCodes {
+			if len(targetIDs) == 0 {
+				result.Gaps = appendQueryGap(result.Gaps, QueryGap{Code: code, From: root})
+				continue
+			}
 			for _, target := range targetIDs {
+				if resultHasPairPath(result.Paths, root, target) {
+					continue
+				}
 				kind := basetypes.EdgeReturnsTo
-				if code == gapSlotConflict {
+				if code == gapMemoryBindingMissing || code == gapFieldBindingMissing || code == gapContainerBindingMissing {
+					kind = ""
+				} else if code == gapSlotConflict {
 					kind = basetypes.EdgeArgOf
 				}
 				result.Gaps = appendQueryGap(result.Gaps, QueryGap{Code: code, From: root, To: target, Kind: kind})
@@ -106,9 +112,10 @@ func appendBindingConflictGaps(result *QueryResult, roots []string, targets map[
 	}
 }
 
-func resultHasRootPath(paths []Path, root string) bool {
+// resultHasPairPath checks whether this exact endpoint pair has a returned path.
+func resultHasPairPath(paths []Path, root, target string) bool {
 	for _, path := range paths {
-		if len(path.Nodes) > 0 && path.Nodes[0] == root {
+		if len(path.Nodes) > 0 && path.Nodes[0] == root && path.Nodes[len(path.Nodes)-1] == target {
 			return true
 		}
 	}

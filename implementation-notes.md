@@ -1,3 +1,22 @@
+## 2026-11-01 Reverse taint memory binding
+
+- Taint traversal no longer treats read/write access edges as value carriers merely because location metadata is present. It retains a memory binding gap, or a more specific malformed field/container gap, for pair and one-sided queries. Other flow profiles retain their access semantics. Query contract v18 invalidates prior query cache identities.
+- Binding gaps are reconciled per endpoint pair so a path to one target cannot suppress another target's gap. Non-short targeted traverse, queryserv, flowquery and toolscontract tests passed; Memory/SQLite access parity, MGSAST graph providers, adapter and WebUI packages passed. Full workspace tests and real model scans were not run.
+- Sink-only reverse traversal now applies the same memory, field and container binding checks as forward traversal before accepting read/write edges. Focused and full traverse package tests passed without short mode.
+- Production Go extraction does not yet emit these memory binding facts. Field and index assignments still use coarse targets, so object identity and cross-location isolation require further implementation and real-source acceptance.
+
+## 2026-11-01 Hono route queries and mechanism baseline
+
+- Added real Hono parser→synthesis→Memory/SQLite→route projection checks, including same-method/path routers with distinct handlers. JavaScript extractor revision 24 rejects pre-binding graphs.
+- Added seven controlled query-fact mechanisms on both stores, explicit callback/async and missing-binding gaps, and negative sink slots. These tests validate query contracts, not complete language extraction support.
+- Four focused packages ordinary/race: 419 checks; indexer selection ordinary/race: 6 checks; relevant vet passed. Warm mechanism query baseline sampled three times. Evidence: ../mgsast/docs/根目录TODO四阶段收尾验收-20261101.md.
+
+## 2026-11-01 Route registration identity closure
+
+- Route synthesis now isolates registration positions, router scopes, frameworks and project boundaries; missing fallback identity aligns only to a unique compatible site. Scoped HTTP/WS node identities remain consistent with provider edge targets. Repeated equal-strength facts cannot resolve a genuine binding conflict.
+- Exact-site JavaScript/TypeScript parser bindings suppress duplicate generic Express fallback across frameworks. Added shared JavaScript fixture, synthesis regression and real Memory/SQLite indexer parity. Parser contract 64 / JavaScript extractor 23 invalidate old graphs.
+- Focused four-package tests and race: 219 passed; indexer selection: 13 passed; relevant vet passed. Detailed evidence: ../mgsast/docs/根目录三项正确性修复验收-20261101.md. Full local binding, middleware semantics and complete query coverage remain separate work.
+
 ## 2026-10-29 Java method dispatch signature filtering
 
 - Method-dispatch snapshots in Memory and SQLite now include formal parameter nodes and `param_of` edges. The projector matches Java methods by ordered, complete parameter signatures after generic erasure; varargs use array-form signatures. Unknown or malformed signatures produce no projected dispatch edge.
@@ -4277,3 +4296,11 @@ The frozen TinyXML2 baseline initially had 104 overflows, all with unknown lexic
 
 - Python extractor revision 从 57 升至 58，使旧索引不会复用缺少目标级星号解构 gap 的事实。既有 `SourceOperations` DTO 传递 `BindingGapFacts`，没有新增查询入口或数据库字段。
 - `TestExtendedSlotRevisionRejectsPriorGraph` 的 Python 旧 revision 用例通过；Memory/SQLite 真实证据查询验证 gap 目标及固定嵌套投影。
+
+## 2026-11-01 Scoped syntax queries and explicit runtime ownership
+
+- Extend the existing SourceOperations request with an optional complete source-line range. Scoped requests read unchanged full-file bytes through fileops under its existing 4 MiB ceiling, parse the complete file and return only operations inside the requested range. This preserves absolute byte offsets and callable ownership for functions beyond the legacy 4000-line whole-file paging bound. It does not parse fabricated fragments or salvage facts from a file with parse errors. Unscoped requests retain their previous source budget; invalid ranges remain explicit gaps.
+- Add fileops.ReadSource as the single confined raw-byte read boundary, sharing size checks with line reads. Source roots, inventory restrictions and cancellation remain enforced. No parser, graph traversal, database field or new production package is introduced.
+- Service now keeps its parser runtime private. NewServiceWithSyntaxRuntime explicitly borrows the Session-owned runtime; a borrowed service's CloseSourceOperations does not release it. Standalone services retain ownership, and Session Close remains authoritative and idempotent. SourceOperations checks cancellation after locking and after parsing, so cancellation never returns accepted partial facts.
+- Query contract v17 invalidates older consumer caches. Tests cover late CRLF functions, absolute offsets/owner identity, invalid ranges, whole-file parse errors, confinement, size limits, cancellation, borrowed closure and repeated owner closure. Existing JS/TS receiver tests now derive byte offsets from the actual fixture newline bytes while preserving exact line/column and source-slice assertions; their LF-only offsets were stale on CRLF checkouts.
+- Targeted normal and race source-query regressions passed; no full-workspace regression or model request was performed. The mgsast closure record lists the complete executed scope and retained limitations.

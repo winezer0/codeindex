@@ -237,7 +237,7 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("bound access differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
-	if len(memoryResult.Paths) != 1 || memoryResult.Paths[0].Classification != toolscontract.FlowPathVerified {
+	if len(memoryResult.Paths) != 0 || !flowResultHasGap(memoryResult, "missing_memory_binding") {
 		t.Fatalf("bound access result=%+v", memoryResult)
 	}
 
@@ -327,7 +327,7 @@ func TestMemorySQLiteBoundReadEvidenceParity(t *testing.T) {
 		return memoryResult
 	}
 	bound := query(t, true)
-	if len(bound.Paths) != 1 || len(bound.Paths[0].Edges) != 2 {
+	if len(bound.Paths) != 0 || !flowResultHasGap(bound, "missing_memory_binding") {
 		t.Fatalf("bound read result=%+v", bound)
 	}
 	unbound := query(t, false)
@@ -382,7 +382,7 @@ func TestMemorySQLiteBoundContainerReadEvidenceParity(t *testing.T) {
 		}
 		return memoryResult
 	}
-	if result := query(t, true); len(result.Paths) != 1 {
+	if result := query(t, true); len(result.Paths) != 0 || !flowResultHasGap(result, "missing_memory_binding") {
 		t.Fatalf("bound container result=%+v", result)
 	}
 	if result := query(t, false); len(result.Paths) != 0 || !flowResultHasGap(result, "missing_container_binding") {

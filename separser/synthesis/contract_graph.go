@@ -42,7 +42,7 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		StartLine:   c.Line,
 		StartCol:    c.Column,
 		EndLine:     c.Line,
-		TypeName:    string(c.Role),
+		TypeName:    contractmodel.ContractInstanceType(c),
 		Language:    c.Language,
 		RepoPrefix:  c.RepoPrefix,
 		WorkspaceID: c.WorkspaceID,

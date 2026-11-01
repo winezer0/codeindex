@@ -24,6 +24,15 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 	bindingGaps := make(map[string]struct{})
 	for _, edge := range edges {
 		fact := basetypes.DataflowFactFromEdge(edge)
+		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
+			if gap := memoryBindingGap(edge); gap != "" {
+				bindingGaps[gap] = struct{}{}
+			} else {
+				// Location and owner identify an access, not its written or read value.
+				bindingGaps[gapMemoryBindingMissing] = struct{}{}
+			}
+			continue
+		}
 		if reverse {
 			if edge == nil {
 				continue
@@ -48,14 +57,6 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 					bindingGaps[gapCallSiteConflict] = struct{}{}
 					continue
 				}
-			}
-			filtered = append(filtered, edge)
-			continue
-		}
-		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
-			if gap := memoryBindingGap(edge); gap != "" {
-				bindingGaps[gap] = struct{}{}
-				continue
 			}
 			filtered = append(filtered, edge)
 			continue
@@ -127,10 +128,6 @@ func isAsyncCallMode(mode string) bool {
 	return mode == "async" || mode == basetypes.MetaModeGoroutine
 }
 
-func hasBoundMemoryLocation(edge *basetypes.Edge) bool {
-	return memoryBindingGap(edge) == ""
-}
-
 func memoryBindingGap(edge *basetypes.Edge) string {
 	if edge == nil || edge.Meta == nil {
 		return gapMemoryBindingMissing
@@ -140,19 +137,19 @@ func memoryBindingGap(edge *basetypes.Edge) string {
 	if location == "" || owner == "" {
 		return gapMemoryBindingMissing
 	}
-	field, hasField := edge.Meta[basetypes.MetaFieldPath].(string)
-	key, hasKey := edge.Meta[basetypes.MetaContainerKey].(string)
+	fieldValue, hasField := edge.Meta[basetypes.MetaFieldPath]
+	keyValue, hasKey := edge.Meta[basetypes.MetaContainerKey]
 	if hasField {
-		if field == "" {
+		field, ok := fieldValue.(string)
+		if !ok || field == "" {
 			return gapFieldBindingMissing
 		}
-		return ""
 	}
 	if hasKey {
-		if key == "" {
+		key, ok := keyValue.(string)
+		if !ok || key == "" {
 			return gapContainerBindingMissing
 		}
-		return ""
 	}
 	return ""
 }
@@ -193,8 +190,14 @@ func pathHasSourceBinding(path Path) bool {
 }
 
 func taintTransitionAllowed(state pathState, edge *basetypes.Edge, reverse bool, policy Policy) bool {
-	if edge == nil || reverse || policy.Profile != basetypes.FlowTaint {
+	if edge == nil || policy.Profile != basetypes.FlowTaint {
 		return edge != nil
+	}
+	if edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites {
+		return false
+	}
+	if reverse {
+		return true
 	}
 	if state.depth == 0 && edge.From == state.root {
 		if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
@@ -204,9 +207,6 @@ func taintTransitionAllowed(state pathState, edge *basetypes.Edge, reverse bool,
 		if _, ok := sourceBindingFromEdge(edge, ""); ok {
 			return true
 		}
-	}
-	if edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites {
-		return hasBoundMemoryLocation(edge)
 	}
 	if !state.source.valid() {
 		return true
@@ -227,9 +227,6 @@ func taintCarrierEdge(kind basetypes.EdgeKind) bool {
 func taintCarrierEdgeForEdge(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
-	}
-	if edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites {
-		return hasBoundMemoryLocation(edge)
 	}
 	return taintCarrierEdge(edge.Kind)
 }

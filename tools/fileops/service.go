@@ -264,6 +264,34 @@ func (s *Service) allowed(relative string, allowed []string, ancestors bool) boo
 	return false
 }
 func (s *Service) readLines(pathValue string) ([]string, error) {
+	data, err := s.readSourceBytes(pathValue)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(string(data), "\n"), nil
+}
+
+// ReadSource returns unchanged bytes within the existing file-size and inventory boundaries.
+func (s *Service) ReadSource(ctx context.Context, filePath string, allowed []string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	full, _, err := s.resolveFile(filePath, allowed)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.readSourceBytes(full)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// readSourceBytes enforces the shared source-size ceiling before any file read.
+func (s *Service) readSourceBytes(pathValue string) ([]byte, error) {
 	info, err := os.Stat(pathValue)
 	if err != nil {
 		return nil, err
@@ -275,7 +303,7 @@ func (s *Service) readLines(pathValue string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return strings.Split(string(data), "\n"), nil
+	return data, nil
 }
 func normalize(value string) string {
 	clean := filepath.Clean(strings.TrimSpace(strings.ReplaceAll(value, "\\", "/")))

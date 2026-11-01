@@ -286,7 +286,7 @@ func TestMergeContracts_UnionsRouteHandlersAndClearsConflictingSymbol(t *testing
 			SymbolID: "first", FilePath: "routes.go", Line: 3,
 			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"first"}}},
 		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-			SymbolID: "second", FilePath: "routes.go", Line: 9,
+			SymbolID: "second", FilePath: "routes.go", Line: 3,
 			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"second"}}},
 	})
 	require.Len(t, contracts, 1)

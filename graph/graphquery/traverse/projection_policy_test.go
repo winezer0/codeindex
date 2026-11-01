@@ -807,7 +807,29 @@ func TestTaintReadsWritesRequireMemoryBinding(t *testing.T) {
 	}
 }
 
-func TestTaintBoundMemoryLocationCanCarryValue(t *testing.T) {
+// TestReverseTaintMemoryBinding preserves memory gaps for sink-only queries.
+func TestReverseTaintMemoryBinding(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		meta map[string]any
+		want string
+	}{
+		{name: "memory", want: gapMemoryBindingMissing},
+		{name: "field", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: ""}, want: gapFieldBindingMissing},
+		{name: "container", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaContainerKey: ""}, want: gapContainerBindingMissing},
+		{name: "bound location lacks value", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: "field"}, want: gapMemoryBindingMissing},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			edge := &basetypes.Edge{From: "value", To: "field", Kind: basetypes.EdgeReads, Meta: test.meta}
+			edges, gaps := filterTaintBindingEdges(pathState{root: "sink", node: "field", depth: 1}, []*basetypes.Edge{edge}, true, Policy{Profile: basetypes.FlowTaint})
+			if len(edges) != 0 || len(gaps) != 1 || gaps[0] != test.want {
+				t.Fatalf("edges=%v gaps=%v, want %s", edges, gaps, test.want)
+			}
+		})
+	}
+}
+
+func TestTaintBoundMemoryLocationDoesNotProveValue(t *testing.T) {
 	state := pathState{root: "source", node: "carrier", source: taintSourceBinding{ID: "binding", CarrierID: "carrier"}}
 	edge := &basetypes.Edge{From: "carrier", To: "field", Kind: basetypes.EdgeReads, Meta: map[string]any{
 		basetypes.MetaMemoryLocation: "heap:object-1",
@@ -815,11 +837,57 @@ func TestTaintBoundMemoryLocationCanCarryValue(t *testing.T) {
 		basetypes.MetaCallerCallable: "handler",
 	}}
 	filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{edge}, false, Policy{Profile: basetypes.FlowTaint})
-	if len(filtered) != 1 || len(gaps) != 0 {
+	if len(filtered) != 0 || len(gaps) != 1 || gaps[0] != gapMemoryBindingMissing {
 		t.Fatalf("bound memory edge=%+v gaps=%v", filtered, gaps)
 	}
-	if !taintTransitionAllowed(state, edge, false, Policy{Profile: basetypes.FlowTaint}) {
-		t.Fatal("bound memory edge was not accepted as a taint carrier")
+	if taintTransitionAllowed(state, edge, false, Policy{Profile: basetypes.FlowTaint}) {
+		t.Fatal("bound memory access was accepted without a value binding")
+	}
+}
+
+// TestTaintAccessWithoutValueBindingReportsGap verifies pair and one-sided traversal.
+func TestTaintAccessWithoutValueBindingReportsGap(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		direction querypolicy.Direction
+		targets   []string
+	}{
+		{name: "pair", targets: []string{"location"}},
+		{name: "forward neighborhood"},
+		{name: "reverse neighborhood", direction: querypolicy.DirectionReverse},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			graph := graph_memory.New()
+			for _, node := range []*basetypes.Node{{ID: "owner", Kind: basetypes.KindFunction}, {ID: "location", Kind: basetypes.KindField}} {
+				if err := graph.AddNodeContext(ctx, node); err != nil {
+					t.Fatal(err)
+				}
+			}
+			edge := &basetypes.Edge{From: "owner", To: "location", Kind: basetypes.EdgeWrites, Meta: map[string]any{
+				basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "owner", basetypes.MetaFieldPath: "field",
+			}}
+			if err := graph.AddEdgeContext(ctx, edge); err != nil {
+				t.Fatal(err)
+			}
+			root := "owner"
+			if test.direction == querypolicy.DirectionReverse {
+				root = "location"
+			}
+			result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{Starts: []string{root}, Targets: test.targets, Direction: test.direction, Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}}})
+			if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapMemoryBindingMissing) {
+				t.Fatalf("result=%+v error=%v", result, err)
+			}
+		})
+	}
+}
+
+// TestMemoryBindingGapPreservesOtherTarget ensures one valid pair cannot hide another pair's gap.
+func TestMemoryBindingGapPreservesOtherTarget(t *testing.T) {
+	result := QueryResult{Paths: []Path{{Nodes: []string{"source", "safe"}}}}
+	appendBindingConflictGaps(&result, []string{"source"}, map[string]struct{}{"safe": {}, "uncertain": {}}, map[string]map[string]struct{}{"source": {gapMemoryBindingMissing: {}}})
+	if len(result.Gaps) != 1 || result.Gaps[0].Code != gapMemoryBindingMissing || result.Gaps[0].From != "source" || result.Gaps[0].To != "uncertain" {
+		t.Fatalf("gaps=%+v", result.Gaps)
 	}
 }
 
@@ -832,6 +900,9 @@ func TestTaintMemoryFieldAndContainerGapsAreSpecific(t *testing.T) {
 	}{
 		{name: "field", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: ""}, want: gapFieldBindingMissing},
 		{name: "container", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaContainerKey: ""}, want: gapContainerBindingMissing},
+		{name: "malformed field", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: []string{"host"}}, want: gapFieldBindingMissing},
+		{name: "malformed container", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaContainerKey: 1}, want: gapContainerBindingMissing},
+		{name: "field and missing container", meta: map[string]any{basetypes.MetaMemoryLocation: "heap:object-1", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: "host", basetypes.MetaContainerKey: ""}, want: gapContainerBindingMissing},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			edges, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{{From: "carrier", To: "field", Kind: basetypes.EdgeReads, Meta: test.meta}}, false, Policy{Profile: basetypes.FlowTaint})
