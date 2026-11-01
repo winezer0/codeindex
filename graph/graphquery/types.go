@@ -4,6 +4,7 @@ package graphquery
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -47,12 +48,16 @@ type QueryResult struct {
 // target is unreachable. Adapters can preserve this information across
 // process or package boundaries.
 type QueryGap struct {
-	Code       string
-	From       string
-	To         string
-	Kind       basetypes.EdgeKind
-	Truncated  bool
-	LowerBound int
+	Code             string
+	Scope            analysiscontract.GapScope
+	From             string
+	To               string
+	BreakpointNodeID string
+	PrefixNodeIDs    []string
+	BoundaryEdge     *basetypes.Edge
+	Kind             basetypes.EdgeKind
+	Truncated        bool
+	LowerBound       int
 }
 
 // RelationContext carries the relation descriptor and query-time evidence.

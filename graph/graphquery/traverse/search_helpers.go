@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
@@ -220,7 +221,7 @@ func reconcileSourceBindingGaps(result *QueryResult, profile basetypes.FlowProfi
 
 func isAlternativeTaintBranchGap(code string) bool {
 	switch code {
-	case gapSourceBindingMissing, gapCallSiteMissing, gapCallSiteConflict, gapSlotConflict, gapScopeConflict, gapInvalidRouteBinding, gapAsyncContextUnsupported, gapCallbackContextUnsupported, gapMemoryBindingMissing, gapFieldBindingMissing, gapContainerBindingMissing:
+	case gapSourceBindingMissing, gapCallSiteMissing, gapCallSiteConflict, gapSlotConflict, gapScopeConflict, gapInvalidRouteBinding, gapAsyncContextUnsupported, gapCallbackContextUnsupported, gapMemoryBindingMissing, gapFieldBindingMissing, gapContainerBindingMissing, analysiscontract.GapAccessValueFlowUnproven:
 		return true
 	default:
 		return false

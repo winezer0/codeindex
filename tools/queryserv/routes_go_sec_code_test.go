@@ -122,8 +122,13 @@ func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []
 	if err != nil {
 		t.Fatalf("query unsafe/dig taint path: %v", err)
 	}
-	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
-		t.Fatalf("unsafe/dig paths=%d gaps=%+v, want one complete path", len(result.Paths), result.Gaps)
+	if len(result.Paths) != 1 || len(result.Gaps) == 0 {
+		t.Fatalf("unsafe/dig paths=%d gaps=%+v, want one path and branch gaps", len(result.Paths), result.Gaps)
+	}
+	for _, gap := range result.Gaps {
+		if gap.From != sourceID || gap.To != "" || gap.BreakpointNodeID == "" {
+			t.Fatalf("unsafe/dig incorrectly attributed gap: %+v", gap)
+		}
 	}
 	if result.Paths[0].Classification != contract.FlowPathCandidate {
 		t.Fatalf("unsafe/dig classification=%q, want candidate without explicit endpoint slots", result.Paths[0].Classification)
@@ -171,8 +176,13 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 	if err != nil {
 		t.Fatalf("query GetQuery taint path: %v", err)
 	}
-	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
-		t.Fatalf("GetQuery paths=%d gaps=%+v, want one slot-bound path", len(result.Paths), result.Gaps)
+	if len(result.Paths) != 1 || len(result.Gaps) == 0 {
+		t.Fatalf("GetQuery paths=%d gaps=%+v, want one slot-bound path and branch gaps", len(result.Paths), result.Gaps)
+	}
+	for _, gap := range result.Gaps {
+		if gap.From != sourceID || gap.To != "" || gap.BreakpointNodeID == "" {
+			t.Fatalf("GetQuery incorrectly attributed gap: %+v", gap)
+		}
 	}
 	if result.Paths[0].Classification != contract.FlowPathVerified {
 		t.Fatalf("GetQuery classification=%q, want verified", result.Paths[0].Classification)

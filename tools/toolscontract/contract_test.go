@@ -16,7 +16,7 @@ func TestQueryContractStableValues(t *testing.T) {
 		got  string
 		want string
 	}{
-		{name: "version", got: QueryContractVersion, want: "codeindex-query-v18"},
+		{name: "version", got: QueryContractVersion, want: "codeindex-query-v20"},
 		{name: "limit", got: TruncationReasonLimit, want: "limit"},
 		{name: "maximum depth", got: TruncationReasonMaxDepth, want: "max_depth"},
 		{name: "scan budget", got: TruncationReasonScanBudget, want: "scan_budget"},

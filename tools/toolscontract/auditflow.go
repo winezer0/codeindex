@@ -1,6 +1,9 @@
 package toolscontract
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // EdgeRef identifies one persisted edge without turning its target into a
 // confirmed node in a path result.
@@ -33,10 +36,12 @@ type PotentialPath struct {
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
 	ID                string                        `json:"id,omitempty"`
+	Scope             analysiscontract.GapScope     `json:"scope,omitempty"`
 	Code              string                        `json:"code"`
 	From              string                        `json:"from,omitempty"`
 	To                string                        `json:"to,omitempty"`
 	BreakpointNodeID  string                        `json:"breakpoint_node_id,omitempty"`
+	PrefixNodeIDs     []string                      `json:"prefix_node_ids,omitempty"`
 	TargetNodeID      string                        `json:"target_node_id,omitempty"`
 	Kind              basetypes.EdgeKind            `json:"kind,omitempty"`
 	Origin            string                        `json:"origin,omitempty"`

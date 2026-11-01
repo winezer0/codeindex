@@ -31,11 +31,11 @@ const (
 )
 
 var extractorRevisions = map[string]int{
-	"c":          12,
+	"c":          13,
 	"cpp":        33,
-	"csharp":     45,
+	"csharp":     46,
 	"elixir":     1,
-	"go":         68,
+	"go":         69,
 	"java":       40,
 	"javascript": 24,
 	"kotlin":     26,

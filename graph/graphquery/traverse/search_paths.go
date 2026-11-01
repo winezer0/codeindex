@@ -61,7 +61,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	}
 	processedStates := 0
 	discovered := stringSet(roots)
-	bindingGapRoots := make(map[string]map[string]struct{})
+	bindingGaps := make([]QueryGap, 0)
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
@@ -105,13 +105,13 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			processedStates++
 			edges := edgesByNode[state.node]
 			if policy.Profile == basetypes.FlowTaint {
-				var bindingGaps []string
-				edges, bindingGaps = filterTaintBindingEdges(state, edges, reverse, policy)
-				for _, code := range bindingGaps {
-					recordRootGap(bindingGapRoots, state.root, code)
+				var gaps []bindingGap
+				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+				for _, gap := range gaps {
+					bindingGaps = appendQueryGap(bindingGaps, QueryGap{Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
 				}
 				if scopeRejected[state.node] {
-					recordRootGap(bindingGapRoots, state.root, gapScopeConflict)
+					bindingGaps = appendQueryGap(bindingGaps, QueryGap{Code: gapScopeConflict, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...)})
 				}
 			}
 			remainingEdges := policy.Budget.MaxEdges - result.Stats.TraversedEdges
@@ -168,7 +168,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	}
 	result.Visited = len(discovered)
 	result.Stats.VisitedStates = result.Visited
-	appendBindingConflictGaps(&result, roots, targets, bindingGapRoots)
+	for _, gap := range bindingGaps {
+		result.Gaps = appendQueryGap(result.Gaps, gap)
+	}
 	return result
 }
 

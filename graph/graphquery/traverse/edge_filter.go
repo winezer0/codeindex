@@ -1,10 +1,18 @@
 package traverse
 
 import (
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
+type bindingGap struct {
+	Code string
+	Edge *basetypes.Edge
+}
+
+// Keep each rejected edge as evidence; a reason alone cannot identify the
+// branch that caused a gap.
 func filterOptions(policy Policy) FilterOptions {
 	return FilterOptions{
 		AllowedKinds:    policy.AllowedKinds,
@@ -17,19 +25,32 @@ func filterOptions(policy Policy) FilterOptions {
 // filterTaintBindingEdges prevents a shared callable from returning through a
 // different invocation. Ownership and node reachability are not value proof.
 func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) ([]*basetypes.Edge, []string) {
+	filtered, gaps := filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+	codes := make([]string, 0, len(gaps))
+	seen := make(map[string]bool, len(gaps))
+	for _, gap := range gaps {
+		if !seen[gap.Code] {
+			seen[gap.Code] = true
+			codes = append(codes, gap.Code)
+		}
+	}
+	return filtered, codes
+}
+
+func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) ([]*basetypes.Edge, []bindingGap) {
 	if len(edges) == 0 {
 		return edges, nil
 	}
 	filtered := make([]*basetypes.Edge, 0, len(edges))
-	bindingGaps := make(map[string]struct{})
+	var bindingGaps []bindingGap
 	for _, edge := range edges {
 		fact := basetypes.DataflowFactFromEdge(edge)
 		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
 			if gap := memoryBindingGap(edge); gap != "" {
-				bindingGaps[gap] = struct{}{}
+				bindingGaps = append(bindingGaps, bindingGap{Code: gap, Edge: edge})
 			} else {
 				// Location and owner identify an access, not its written or read value.
-				bindingGaps[gapMemoryBindingMissing] = struct{}{}
+				bindingGaps = append(bindingGaps, bindingGap{Code: analysiscontract.GapAccessValueFlowUnproven, Edge: edge})
 			}
 			continue
 		}
@@ -49,12 +70,12 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 				continue
 			}
 			if state.depth == 0 && !targetArgumentEdgeMatches(edge, state.root, policy.TargetArgIndexes) {
-				bindingGaps[gapSlotConflict] = struct{}{}
+				bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
 				continue
 			}
 			if len(state.callFrames) > 0 {
 				if edge.Kind != basetypes.EdgeArgOf || !state.callFrames[len(state.callFrames)-1].matchesArgument(edge, fact) {
-					bindingGaps[gapCallSiteConflict] = struct{}{}
+					bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteConflict, Edge: edge})
 					continue
 				}
 			}
@@ -62,15 +83,15 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 			continue
 		}
 		if edge != nil && (edge.Kind == basetypes.EdgeSpawns || ((edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) && isAsyncCallMode(fact.Mode))) {
-			bindingGaps[gapAsyncContextUnsupported] = struct{}{}
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapAsyncContextUnsupported, Edge: edge})
 			continue
 		}
 		if edge != nil && state.source.valid() && (edge.Kind == basetypes.EdgeCaptures || isCallbackCandidate(edge)) {
-			bindingGaps[gapCallbackContextUnsupported] = struct{}{}
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapCallbackContextUnsupported, Edge: edge})
 			continue
 		}
 		if edge != nil && edge.Kind == basetypes.EdgeRouteToHandler && !validTaintRouteBinding(edge) {
-			bindingGaps[gapInvalidRouteBinding] = struct{}{}
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapInvalidRouteBinding, Edge: edge})
 			continue
 		}
 		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || basetypes.IsUnresolvedTarget(edge.To) {
@@ -83,7 +104,7 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 				continue
 			}
 			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
-				bindingGaps[gapSlotConflict] = struct{}{}
+				bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
 			}
 		}
 		if len(state.callFrames) > 0 {
@@ -96,19 +117,15 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 				if actual == "" || expected.CallSiteID == "" {
 					code = gapCallSiteMissing
 				}
-				bindingGaps[code] = struct{}{}
+				bindingGaps = append(bindingGaps, bindingGap{Code: code, Edge: edge})
 			}
 			continue
 		}
 		if state.source.valid() {
-			bindingGaps[gapCallSiteMissing] = struct{}{}
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteMissing, Edge: edge})
 		}
 	}
-	result := make([]string, 0, len(bindingGaps))
-	for code := range bindingGaps {
-		result = append(result, code)
-	}
-	return filtered, result
+	return filtered, bindingGaps
 }
 
 func isCallbackCandidate(edge *basetypes.Edge) bool {
@@ -130,12 +147,7 @@ func isAsyncCallMode(mode string) bool {
 
 func memoryBindingGap(edge *basetypes.Edge) string {
 	if edge == nil || edge.Meta == nil {
-		return gapMemoryBindingMissing
-	}
-	location, _ := edge.Meta[basetypes.MetaMemoryLocation].(string)
-	owner, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
-	if location == "" || owner == "" {
-		return gapMemoryBindingMissing
+		return analysiscontract.GapAccessValueFlowUnproven
 	}
 	fieldValue, hasField := edge.Meta[basetypes.MetaFieldPath]
 	keyValue, hasKey := edge.Meta[basetypes.MetaContainerKey]
@@ -150,6 +162,11 @@ func memoryBindingGap(edge *basetypes.Edge) string {
 		if !ok || key == "" {
 			return gapContainerBindingMissing
 		}
+	}
+	location, _ := edge.Meta[basetypes.MetaMemoryLocation].(string)
+	owner, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	if location == "" || owner == "" {
+		return analysiscontract.GapAccessValueFlowUnproven
 	}
 	return ""
 }

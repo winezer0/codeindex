@@ -72,7 +72,11 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 			continue
 		}
 		converted := gapInfo(gap)
-		converted.ID = stableEvidenceID("gap", converted.Code, converted.From, converted.To, converted.BreakpointNodeID, converted.TargetNodeID, string(converted.Kind))
+		boundaryIdentity := ""
+		if converted.BoundaryEdge != nil {
+			boundaryIdentity = edgeInfoIdentity([]toolscontract.EdgeInfo{*converted.BoundaryEdge})
+		}
+		converted.ID = stableEvidenceID("gap", converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), boundaryIdentity)
 		result.Gaps = append(result.Gaps, converted)
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
@@ -250,7 +254,7 @@ func scopeRelevantIDs(prefix []string, boundary *basetypes.Edge) []string {
 }
 
 func gapScopeIDs(gap flowresult.Gap) []string {
-	values := []string{gap.From, gap.BreakpointNodeID, gap.TargetNodeID}
+	values := append([]string{gap.From, gap.BreakpointNodeID, gap.TargetNodeID}, gap.PrefixNodeIDs...)
 	if gap.To != "" && !basetypes.IsUnresolvedTarget(gap.To) {
 		values = append(values, gap.To)
 	}
@@ -295,7 +299,7 @@ func pairResults(sources, targets []string, existing map[string]bool, result too
 				}
 			}
 			for _, gap := range result.Gaps {
-				if (gap.Truncated && gap.Code != graphquery.TruncationPathBudget) || ((gap.From == "" || gap.From == source) && (gap.To == "" || gap.To == target)) {
+				if (gap.Truncated && gap.Code != graphquery.TruncationPathBudget) || (gap.To == target && (gap.From == "" || gap.From == source)) {
 					pair.GapIDs = append(pair.GapIDs, gap.ID)
 				}
 			}
@@ -399,7 +403,7 @@ func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {
 }
 
 func gapInfo(gap flowresult.Gap) toolscontract.Gap {
-	result := toolscontract.Gap{Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Vias: append([]string(nil), gap.Vias...), CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...), Confidence: gap.Confidence, Truncated: gap.Truncated, LowerBound: cloneInt(gap.LowerBound)}
+	result := toolscontract.Gap{Code: gap.Code, Scope: gap.Scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Vias: append([]string(nil), gap.Vias...), CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...), Confidence: gap.Confidence, Truncated: gap.Truncated, LowerBound: cloneInt(gap.LowerBound)}
 	for _, edge := range gap.EvidenceEdges {
 		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))
 	}

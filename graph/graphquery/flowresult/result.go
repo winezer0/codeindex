@@ -3,6 +3,7 @@
 package flowresult
 
 import (
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
@@ -22,9 +23,11 @@ type PotentialPath struct {
 // Gap describes incomplete path evidence without claiming non-reachability.
 type Gap struct {
 	Code              string
+	Scope             analysiscontract.GapScope
 	From              string
 	To                string
 	BreakpointNodeID  string
+	PrefixNodeIDs     []string
 	TargetNodeID      string
 	Kind              basetypes.EdgeKind
 	Origin            string
@@ -66,7 +69,11 @@ func Normalize(input graphquery.QueryResult, includeEvidenceEdges bool) Result {
 		output.Gaps = append(output.Gaps, gap)
 	}
 	for _, gap := range input.Gaps {
-		output.Gaps = append(output.Gaps, Gap{Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.From, Kind: gap.Kind, Truncated: gap.Truncated, LowerBound: optionalInt(gap.LowerBound)})
+		scope := gap.Scope
+		if scope == "" {
+			scope = analysiscontract.GapScopeForEndpoints(gap.From, gap.To)
+		}
+		output.Gaps = append(output.Gaps, Gap{Code: gap.Code, Scope: scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), BoundaryEdge: gap.BoundaryEdge, Kind: gap.Kind, Truncated: gap.Truncated, LowerBound: optionalInt(gap.LowerBound)})
 	}
 	if len(output.Paths) > 0 {
 		value := len(output.Paths[0].Edges)
@@ -94,7 +101,7 @@ func boundaryEvidence(path graphquery.Path, includeEvidence bool) (PotentialPath
 	}
 	confidence := BoundaryConfidence(edge)
 	potential := PotentialPath{PrefixNodes: append([]string(nil), path.Nodes[:len(path.Nodes)-1]...), PrefixEdges: append([]*basetypes.Edge(nil), path.Edges[:len(path.Edges)-1]...), BoundaryEdge: edge, Status: string(querypolicy.StateUnresolved), Confidence: confidence, ResolverReason: edgeMetaString(edge, basetypes.MetaResolverReason), CandidateEvidence: candidateEvidence(edge)}
-	gap := Gap{Code: "unresolved_symbol", From: edge.From, To: edge.To, BreakpointNodeID: edge.From, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidence, CandidateNodeIDs: candidateIDs(edge), CandidateEvidence: candidateEvidence(edge), BoundaryEdge: edge, Confidence: confidence}
+	gap := Gap{Code: "unresolved_symbol", Scope: analysiscontract.GapScopeQuery, From: edge.From, To: edge.To, BreakpointNodeID: edge.From, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidence, CandidateNodeIDs: candidateIDs(edge), CandidateEvidence: candidateEvidence(edge), BoundaryEdge: edge, Confidence: confidence}
 	return potential, gap
 }
 

@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/winezer0/codeindex/analysiscontract"
@@ -86,14 +87,16 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
 		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
-			Code: code, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+			Code: code, Scope: analysiscontract.GapScopeQuery,
 			Truncated: true, LowerBound: policy.Budget.MaxDepth + 1,
 		})
 	}
 	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
-		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
-			Code: graphquery.GapNoPath, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
-		})
+		gap := QueryGap{Code: graphquery.GapNoPath, Scope: analysiscontract.GapScopeQuery}
+		if len(request.Starts) == 1 && len(request.Targets) == 1 {
+			gap.From, gap.To, gap.Scope = request.Starts[0], request.Targets[0], analysiscontract.GapScopePair
+		}
+		result.Gaps = appendQueryGap(result.Gaps, gap)
 	}
 	result.Truncation = Truncation{
 		Truncated: result.Truncated, Reasons: append([]string(nil), result.Stats.TruncationReasons...),
@@ -125,19 +128,20 @@ func derivePathState(path Path) ResolutionState {
 	}
 	return state
 }
-func firstQueryID(ids []string) string {
-	if len(ids) == 0 {
-		return ""
-	}
-	return ids[0]
-}
 func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
 	for _, existing := range gaps {
-		if existing.Code == gap.Code && existing.From == gap.From && existing.To == gap.To && existing.Kind == gap.Kind {
+		if existing.Code == gap.Code && existing.Scope == gap.Scope && existing.From == gap.From && existing.To == gap.To && existing.BreakpointNodeID == gap.BreakpointNodeID && slices.Equal(existing.PrefixNodeIDs, gap.PrefixNodeIDs) && existing.Kind == gap.Kind && sameGapEdge(existing.BoundaryEdge, gap.BoundaryEdge) {
 			return gaps
 		}
 	}
 	return append(gaps, gap)
+}
+
+func sameGapEdge(a, b *basetypes.Edge) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return basetypes.EdgeOverlayIdentity(a) == basetypes.EdgeOverlayIdentity(b)
 }
 
 // QueryContext executes a directional graph query and propagates backend and

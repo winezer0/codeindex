@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/scope"
@@ -237,7 +238,7 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("bound access differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
-	if len(memoryResult.Paths) != 0 || !flowResultHasGap(memoryResult, "missing_memory_binding") {
+	if len(memoryResult.Paths) != 0 || !flowResultHasGap(memoryResult, analysiscontract.GapAccessValueFlowUnproven) {
 		t.Fatalf("bound access result=%+v", memoryResult)
 	}
 
@@ -269,8 +270,59 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("unbound access differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
-	if len(memoryResult.Paths) != 0 || !flowResultHasGap(memoryResult, "missing_memory_binding") {
+	if len(memoryResult.Paths) != 0 || !flowResultHasGap(memoryResult, analysiscontract.GapAccessValueFlowUnproven) {
 		t.Fatalf("unbound access result=%+v", memoryResult)
+	}
+}
+
+func TestMemorySQLiteCandidateValueFlowParity(t *testing.T) {
+	nodes := []*basetypes.Node{
+		node("candidate-source", basetypes.KindFunction, "Source", "source.go", 1),
+		node("candidate-value", basetypes.KindLocal, "value", "source.go", 2),
+		node("candidate-sink", basetypes.KindFunction, "Sink", "sink.go", 3),
+	}
+	edges := []*basetypes.Edge{
+		{From: "candidate-source", To: "candidate-value", Kind: basetypes.EdgeReturnsTo, SourceFile: "source.go", Line: 2, SourceCol: 4, Meta: map[string]any{basetypes.MetaReturnPosition: 0, basetypes.MetaCallerCallable: "handler"}},
+		{From: "candidate-value", To: "candidate-sink", Kind: basetypes.EdgeArgOf, SourceFile: "sink.go", Line: 3, SourceCol: 6, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallerCallable: "handler", basetypes.MetaCandidate: true}},
+	}
+	for _, edge := range edges {
+		basetypes.EnsureCallSiteIdentity(edge)
+	}
+	applyQuerySQLiteScope(t, nodes, edges)
+	memoryStore := graph_memory.New()
+	if err := memoryStore.AddBatchContext(context.Background(), nodes, edges); err != nil {
+		t.Fatal(err)
+	}
+	sqliteStore, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "candidate.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqliteStore.Close() })
+	registerQuerySQLiteContract(t, sqliteStore)
+	if err := sqliteStore.AddBatchContext(context.Background(), nodes, edges); err != nil {
+		t.Fatal(err)
+	}
+	memory, err := NewService(memoryStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlite, err := NewService(sqliteStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[2].ID}, Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[2].ID: {3}}, MaxDepth: 4, Limit: 4, ScanBudget: 20}
+	mr, err := memory.QueryFlowPaths(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sr, err := sqlite.QueryFlowPaths(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mr = normalizeParityRevision(mr).(toolscontract.FlowPathResult)
+	sr = normalizeParityRevision(sr).(toolscontract.FlowPathResult)
+	if !reflect.DeepEqual(mr, sr) || len(mr.Paths) != 1 || mr.Paths[0].Classification != toolscontract.FlowPathCandidate {
+		t.Fatalf("candidate evidence differs: memory=%+v sqlite=%+v", mr, sr)
 	}
 }
 
@@ -327,7 +379,7 @@ func TestMemorySQLiteBoundReadEvidenceParity(t *testing.T) {
 		return memoryResult
 	}
 	bound := query(t, true)
-	if len(bound.Paths) != 0 || !flowResultHasGap(bound, "missing_memory_binding") {
+	if len(bound.Paths) != 0 || !flowResultHasGap(bound, analysiscontract.GapAccessValueFlowUnproven) {
 		t.Fatalf("bound read result=%+v", bound)
 	}
 	unbound := query(t, false)
@@ -382,7 +434,7 @@ func TestMemorySQLiteBoundContainerReadEvidenceParity(t *testing.T) {
 		}
 		return memoryResult
 	}
-	if result := query(t, true); len(result.Paths) != 0 || !flowResultHasGap(result, "missing_memory_binding") {
+	if result := query(t, true); len(result.Paths) != 0 || !flowResultHasGap(result, analysiscontract.GapAccessValueFlowUnproven) {
 		t.Fatalf("bound container result=%+v", result)
 	}
 	if result := query(t, false); len(result.Paths) != 0 || !flowResultHasGap(result, "missing_container_binding") {

@@ -1,3 +1,8 @@
+## 2026-11-01 Access gap evidence
+
+- Access edges without proven value transfer use the shared `access_value_flow_unproven` code instead of asserting missing memory binding. Explicit malformed field/container metadata remains separately classified.
+- Traversal retains each rejected edge; normalized results carry its identity and root, pair, or query scope. Query contract v20 invalidates older query cache identities. Memory/SQLite and real-source focused checks cover this contract; it does not establish value propagation.
+
 ## 2026-11-01 Reverse taint memory binding
 
 - Taint traversal no longer treats read/write access edges as value carriers merely because location metadata is present. It retains a memory binding gap, or a more specific malformed field/container gap, for pair and one-sided queries. Other flow profiles retain their access semantics. Query contract v18 invalidates prior query cache identities.

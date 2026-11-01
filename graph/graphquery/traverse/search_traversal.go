@@ -69,59 +69,6 @@ func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
 	return betterPath(candidate, current)
 }
 
-func recordRootGap(codes map[string]map[string]struct{}, root, code string) {
-	if code == "" {
-		return
-	}
-	if codes[root] == nil {
-		codes[root] = make(map[string]struct{})
-	}
-	codes[root][code] = struct{}{}
-}
-
-func appendBindingConflictGaps(result *QueryResult, roots []string, targets map[string]struct{}, codes map[string]map[string]struct{}) {
-	targetIDs := make([]string, 0, len(targets))
-	for target := range targets {
-		targetIDs = append(targetIDs, target)
-	}
-	sort.Strings(targetIDs)
-	for _, root := range roots {
-		rootCodes := make([]string, 0, len(codes[root]))
-		for code := range codes[root] {
-			rootCodes = append(rootCodes, code)
-		}
-		sort.Strings(rootCodes)
-		for _, code := range rootCodes {
-			if len(targetIDs) == 0 {
-				result.Gaps = appendQueryGap(result.Gaps, QueryGap{Code: code, From: root})
-				continue
-			}
-			for _, target := range targetIDs {
-				if resultHasPairPath(result.Paths, root, target) {
-					continue
-				}
-				kind := basetypes.EdgeReturnsTo
-				if code == gapMemoryBindingMissing || code == gapFieldBindingMissing || code == gapContainerBindingMissing {
-					kind = ""
-				} else if code == gapSlotConflict {
-					kind = basetypes.EdgeArgOf
-				}
-				result.Gaps = appendQueryGap(result.Gaps, QueryGap{Code: code, From: root, To: target, Kind: kind})
-			}
-		}
-	}
-}
-
-// resultHasPairPath checks whether this exact endpoint pair has a returned path.
-func resultHasPairPath(paths []Path, root, target string) bool {
-	for _, path := range paths {
-		if len(path.Nodes) > 0 && path.Nodes[0] == root && path.Nodes[len(path.Nodes)-1] == target {
-			return true
-		}
-	}
-	return false
-}
-
 func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) []pathState {
 	result := make([]pathState, 0, len(edges))
 	for _, edge := range edges {

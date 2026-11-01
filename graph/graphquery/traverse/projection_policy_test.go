@@ -622,7 +622,7 @@ func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Paths) != 1 || len(result.Gaps) != 0 {
+	if len(result.Paths) != 1 || len(result.Gaps) != 1 || result.Gaps[0].Code != gapCallSiteConflict || result.Gaps[0].BreakpointNodeID != "shared-transform" {
 		t.Fatalf("shared API result = %+v, want one callsite-bound path", result)
 	}
 	want := []string{"request-api", "unsafe-value", "shared-transform", "unsafe-result", "sink"}
@@ -801,10 +801,71 @@ func TestTaintReadsWritesRequireMemoryBinding(t *testing.T) {
 	state := pathState{root: "source", node: "carrier", source: taintSourceBinding{ID: "binding", CarrierID: "carrier"}}
 	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeReads, basetypes.EdgeWrites} {
 		edges, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{{From: "carrier", To: "field", Kind: kind}}, false, Policy{Profile: basetypes.FlowTaint})
-		if len(edges) != 0 || !containsString(gaps, gapMemoryBindingMissing) {
+		if len(edges) != 0 || !containsString(gaps, analysiscontract.GapAccessValueFlowUnproven) {
 			t.Fatalf("%s edges=%+v gaps=%v", kind, edges, gaps)
 		}
 	}
+}
+
+func TestBindingGapsRetainDistinctEdges(t *testing.T) {
+	edges := []*basetypes.Edge{
+		{From: "carrier", To: "field", Kind: basetypes.EdgeReads, SourceFile: "a.go", Line: 4, SourceCol: 2},
+		{From: "carrier", To: "field", Kind: basetypes.EdgeReads, SourceFile: "a.go", Line: 4, SourceCol: 8},
+	}
+	_, evidence := filterTaintBindingEdgesWithEvidence(pathState{root: "source", node: "carrier"}, edges, false, Policy{Profile: basetypes.FlowTaint})
+	var gaps []QueryGap
+	for _, item := range evidence {
+		gaps = appendQueryGap(gaps, QueryGap{Code: item.Code, From: "source", BreakpointNodeID: "carrier", BoundaryEdge: item.Edge})
+	}
+	if len(gaps) != 2 || gaps[0].BoundaryEdge.SourceCol == gaps[1].BoundaryEdge.SourceCol {
+		t.Fatalf("distinct access boundaries lost: %+v", gaps)
+	}
+}
+
+func TestMultiEndpointNoPathHasQueryScope(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"source1", "source2", "sink"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{Starts: []string{"source1", "source2"}, Targets: []string{"sink"}, Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gap := range result.Gaps {
+		if gap.Code == graphquery.GapNoPath {
+			if gap.Scope != analysiscontract.GapScopeQuery || gap.From != "" || gap.To != "" {
+				t.Fatalf("multi-endpoint gap has misleading scope: %+v", gap)
+			}
+			return
+		}
+	}
+	t.Fatalf("no-path gap missing: %+v", result.Gaps)
+}
+
+func TestTruncationGapHasQueryScope(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, id := range []string{"a", "b"} {
+		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{Starts: []string{"a", "b"}, Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxStates: 1, MaxDepth: 3}}})
+	if err != nil || !result.Truncated {
+		t.Fatalf("result=%+v error=%v", result, err)
+	}
+	for _, gap := range result.Gaps {
+		if gap.Truncated {
+			if gap.Scope != analysiscontract.GapScopeQuery || gap.From != "" || gap.To != "" {
+				t.Fatalf("truncation attributed to one endpoint: %+v", gap)
+			}
+			return
+		}
+	}
+	t.Fatalf("truncation gap missing: %+v", result.Gaps)
 }
 
 // TestReverseTaintMemoryBinding preserves memory gaps for sink-only queries.
@@ -814,10 +875,10 @@ func TestReverseTaintMemoryBinding(t *testing.T) {
 		meta map[string]any
 		want string
 	}{
-		{name: "memory", want: gapMemoryBindingMissing},
+		{name: "memory", want: analysiscontract.GapAccessValueFlowUnproven},
 		{name: "field", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: ""}, want: gapFieldBindingMissing},
 		{name: "container", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaContainerKey: ""}, want: gapContainerBindingMissing},
-		{name: "bound location lacks value", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: "field"}, want: gapMemoryBindingMissing},
+		{name: "bound location lacks value", meta: map[string]any{basetypes.MetaMemoryLocation: "object", basetypes.MetaCallerCallable: "handler", basetypes.MetaFieldPath: "field"}, want: analysiscontract.GapAccessValueFlowUnproven},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			edge := &basetypes.Edge{From: "value", To: "field", Kind: basetypes.EdgeReads, Meta: test.meta}
@@ -837,7 +898,7 @@ func TestTaintBoundMemoryLocationDoesNotProveValue(t *testing.T) {
 		basetypes.MetaCallerCallable: "handler",
 	}}
 	filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{edge}, false, Policy{Profile: basetypes.FlowTaint})
-	if len(filtered) != 0 || len(gaps) != 1 || gaps[0] != gapMemoryBindingMissing {
+	if len(filtered) != 0 || len(gaps) != 1 || gaps[0] != analysiscontract.GapAccessValueFlowUnproven {
 		t.Fatalf("bound memory edge=%+v gaps=%v", filtered, gaps)
 	}
 	if taintTransitionAllowed(state, edge, false, Policy{Profile: basetypes.FlowTaint}) {
@@ -875,7 +936,7 @@ func TestTaintAccessWithoutValueBindingReportsGap(t *testing.T) {
 				root = "location"
 			}
 			result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{Starts: []string{root}, Targets: test.targets, Direction: test.direction, Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}}})
-			if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapMemoryBindingMissing) {
+			if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, analysiscontract.GapAccessValueFlowUnproven) {
 				t.Fatalf("result=%+v error=%v", result, err)
 			}
 		})
@@ -884,10 +945,12 @@ func TestTaintAccessWithoutValueBindingReportsGap(t *testing.T) {
 
 // TestMemoryBindingGapPreservesOtherTarget ensures one valid pair cannot hide another pair's gap.
 func TestMemoryBindingGapPreservesOtherTarget(t *testing.T) {
-	result := QueryResult{Paths: []Path{{Nodes: []string{"source", "safe"}}}}
-	appendBindingConflictGaps(&result, []string{"source"}, map[string]struct{}{"safe": {}, "uncertain": {}}, map[string]map[string]struct{}{"source": {gapMemoryBindingMissing: {}}})
-	if len(result.Gaps) != 1 || result.Gaps[0].Code != gapMemoryBindingMissing || result.Gaps[0].From != "source" || result.Gaps[0].To != "uncertain" {
-		t.Fatalf("gaps=%+v", result.Gaps)
+	gap := QueryGap{Code: gapMemoryBindingMissing, From: "source", BreakpointNodeID: "branch"}
+	gaps := appendQueryGap(nil, gap)
+	gaps = appendQueryGap(gaps, gap)
+	gaps = appendQueryGap(gaps, QueryGap{Code: gap.Code, From: gap.From, BreakpointNodeID: "other"})
+	if len(gaps) != 2 || gaps[0].To != "" || gaps[0].BreakpointNodeID != "branch" {
+		t.Fatalf("gaps=%+v", gaps)
 	}
 }
 

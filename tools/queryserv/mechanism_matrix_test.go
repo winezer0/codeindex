@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -22,9 +23,9 @@ type mechanismCase struct {
 // mechanismCases describes query-fact contracts, not parser support for every language.
 func mechanismCases() []mechanismCase {
 	return []mechanismCase{
-		{"field bound", "missing_memory_binding", basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaFieldPath: "host"}},
-		{"container bound", "missing_memory_binding", basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaContainerKey: "key"}},
-		{"memory absent", "missing_memory_binding", basetypes.EdgeWrites, nil},
+		{"field bound", analysiscontract.GapAccessValueFlowUnproven, basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaFieldPath: "host"}},
+		{"container bound", analysiscontract.GapAccessValueFlowUnproven, basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaContainerKey: "key"}},
+		{"memory absent", analysiscontract.GapAccessValueFlowUnproven, basetypes.EdgeWrites, nil},
 		{"field absent", "missing_field_binding", basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaFieldPath: ""}},
 		{"container absent", "missing_container_binding", basetypes.EdgeWrites, map[string]any{basetypes.MetaMemoryLocation: "heap:one", basetypes.MetaContainerKey: ""}},
 		{"callback unsupported", "callback_context_unsupported", basetypes.EdgeCaptures, nil},
@@ -53,6 +54,15 @@ func TestMechanismEvidenceBackendMatrix(t *testing.T) {
 				} else {
 					require.Empty(t, result.Paths)
 					require.True(t, flowResultHasGap(result, test.gap), "%+v", result)
+					foundBoundary := false
+					for _, gap := range result.Gaps {
+						if gap.Code == test.gap && gap.BoundaryEdge != nil {
+							require.Equal(t, analysiscontract.GapScopeRoot, gap.Scope)
+							require.Equal(t, test.kind, gap.BoundaryEdge.Kind)
+							foundBoundary = true
+						}
+					}
+					require.True(t, foundBoundary, "missing triggering edge for %s", test.gap)
 				}
 				// Wrong sink slots cannot borrow the otherwise valid propagation.
 				request.TargetArgIndexes = map[string][]int{request.TargetIDs[0]: {2}}

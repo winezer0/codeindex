@@ -3,9 +3,18 @@ package flowresult
 import (
 	"testing"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
+
+func TestNormalizePreservesGapBoundaryAndScope(t *testing.T) {
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeWrites}
+	result := Normalize(graphquery.QueryResult{Gaps: []graphquery.QueryGap{{Code: analysiscontract.GapAccessValueFlowUnproven, From: "a", BoundaryEdge: edge}, {Code: "bounded", Scope: analysiscontract.GapScopeQuery, Truncated: true}}}, false)
+	if len(result.Gaps) != 2 || result.Gaps[0].Scope != analysiscontract.GapScopeRoot || result.Gaps[0].BoundaryEdge != edge || result.Gaps[1].Scope != analysiscontract.GapScopeQuery {
+		t.Fatalf("gap evidence lost: %+v", result.Gaps)
+	}
+}
 
 func TestNormalizeSeparatesConfirmedAndUnresolvedBoundaryPaths(t *testing.T) {
 	confirmedEdge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginASTResolved}

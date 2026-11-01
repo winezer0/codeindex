@@ -93,17 +93,20 @@ func newFactsOverlayReader(base graph_store.ContextQueryReader, facts EnrichedFa
 			r.allNodes = append(r.allNodes, &clone)
 		}
 	}
-	seen := make(map[string]struct{})
+	seen := make(map[string]*basetypes.Edge)
 	for _, edge := range facts.Edges {
 		if edge == nil || edge.From == "" || edge.To == "" {
 			continue
 		}
 		clone := cloneOverlayEdge(edge, facts)
 		key := overlayEdgeKey(clone)
-		if _, exists := seen[key]; exists {
+		if existing := seen[key]; existing != nil {
+			if candidate, _ := clone.Meta[basetypes.MetaCandidate].(bool); candidate {
+				existing.Meta[basetypes.MetaCandidate] = true
+			}
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[key] = clone
 		r.out[clone.From] = append(r.out[clone.From], clone)
 		r.in[clone.To] = append(r.in[clone.To], clone)
 		r.allEdges = append(r.allEdges, clone)
@@ -233,7 +236,7 @@ func mergeOverlayNodes(base, extra []*basetypes.Node) []*basetypes.Node {
 func mergeOverlayEdges(base, extra []*basetypes.Edge) []*basetypes.Edge {
 	result := append([]*basetypes.Edge(nil), base...)
 	baseByStructural := make(map[string][]*basetypes.Edge, len(result))
-	seenExtra := make(map[string]struct{}, len(extra))
+	seenExtra := make(map[string]int, len(extra))
 	for _, edge := range result {
 		if edge != nil {
 			key := basetypes.EdgeStructuralIdentity(edge)
@@ -248,6 +251,19 @@ func mergeOverlayEdges(base, extra []*basetypes.Edge) []*basetypes.Edge {
 		conflict := false
 		for _, baseEdge := range baseByStructural[structural] {
 			if basetypes.EdgeOverlayConflict(baseEdge, edge) {
+				// A less precise observation must not be discarded in favour of a
+				// structurally identical unmarked edge.
+				if candidate, _ := edge.Meta[basetypes.MetaCandidate].(bool); candidate {
+					for i, existing := range result {
+						if existing == baseEdge {
+							clone := *existing
+							clone.Meta = cloneMeta(existing.Meta)
+							clone.Meta[basetypes.MetaCandidate] = true
+							result[i] = &clone
+							break
+						}
+					}
+				}
 				conflict = true
 				break
 			}
@@ -256,8 +272,15 @@ func mergeOverlayEdges(base, extra []*basetypes.Edge) []*basetypes.Edge {
 			continue
 		}
 		key := basetypes.EdgeOverlayIdentity(edge)
-		if _, exists := seenExtra[key]; !exists {
-			seenExtra[key] = struct{}{}
+		if index, exists := seenExtra[key]; exists {
+			if candidate, _ := edge.Meta[basetypes.MetaCandidate].(bool); candidate {
+				clone := *result[index]
+				clone.Meta = cloneMeta(result[index].Meta)
+				clone.Meta[basetypes.MetaCandidate] = true
+				result[index] = &clone
+			}
+		} else {
+			seenExtra[key] = len(result)
 			result = append(result, edge)
 		}
 	}
