@@ -28,6 +28,8 @@ type Input struct {
 	LSPHelper                     any
 	Logger                        *slog.Logger
 	DisableStdlibCallableFallback bool
+	LocationLimits                dataflow.LocationLimitResolver
+	AsyncLimits                   dataflow.AsyncLimitResolver
 }
 
 // Result represents the Phase3 resolver execution result.
@@ -124,7 +126,17 @@ func Run(input Input) (Result, error) {
 		pass func() (int, error)
 	}{
 		{"resolve_unresolved", runResolver},
-		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
+		{"materialize_params", func() (int, error) {
+			policy := dataflow.MaterializationPolicy{LocationLimits: input.LocationLimits, AsyncLimits: input.AsyncLimits}
+			if err := dataflow.MaterializeBindingsWithPolicy(ctx, input.Graph, policy); err != nil {
+				return 0, err
+			}
+			resolved, err := runResolver()
+			if err != nil {
+				return resolved, err
+			}
+			return resolved, dataflow.MaterializeExternalCallsWithPolicy(ctx, input.Graph, policy)
+		}},
 		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }},
 		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }},
 		{"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
@@ -169,6 +181,12 @@ func Run(input Input) (Result, error) {
 		return result, err
 	}
 	if err := runPendingDataflow("resolve_pending_dataflow_final"); err != nil {
+		return result, err
+	}
+	// Late receiver and pending-fact resolution can expose parameters after the first binding pass.
+	if err := runPass("materialize_final_params", func() (int, error) {
+		return 0, dataflow.MaterializeParamsWithPolicy(ctx, input.Graph, dataflow.MaterializationPolicy{LocationLimits: input.LocationLimits, AsyncLimits: input.AsyncLimits})
+	}); err != nil {
 		return result, err
 	}
 	if err := normalizeFinalEdgeQuality(ctx, input.Graph); err != nil {

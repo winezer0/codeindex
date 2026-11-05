@@ -19,6 +19,8 @@ var relations = []struct {
 	{kind: basetypes.EdgeImplements, weight: 3},
 	{kind: basetypes.EdgeExtends, weight: 3},
 	{kind: basetypes.EdgeCalls, weight: 2},
+	{kind: basetypes.EdgeMemberOf, weight: 1},
+	{kind: basetypes.EdgeValueFlow, weight: 1},
 }
 
 // Candidate describes one callable selected from graph evidence.
@@ -42,11 +44,20 @@ type scoredCandidate struct {
 }
 
 type candidateCollector struct {
-	reader       graph_store.ContextStructuredQueryReader
-	scored       map[string]*scoredCandidate
-	scannedEdges int
-	maxEdges     int
-	truncated    bool
+	reader        graph_store.ContextStructuredQueryReader
+	scored        map[string]*scoredCandidate
+	scannedEdges  int
+	maxEdges      int
+	truncated     bool
+	visited       map[string]bool
+	seeds         map[string]bool
+	seenEdges     map[basetypes.EdgeKey]bool
+	seenNodes     map[string]bool
+	fanout        map[string]map[string]bool
+	maxNodes      int
+	maxFanout     int
+	reasons       []string
+	depthBoundary bool
 }
 
 type candidateInput struct {
@@ -66,12 +77,20 @@ func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReade
 		return Result{}, graph_store.ErrContextReaderUnavailable
 	}
 	budget = normalizeBudget(budget)
-	endpoints, err := reader.GetNodesByIDsContext(ctx, endpointIDs)
+	seedIDs, seedsTruncated := boundedSeeds(endpointIDs, budget.MaxNodes)
+	endpoints, err := reader.GetNodesByIDsContext(ctx, seedIDs)
 	if err != nil {
 		return Result{}, err
 	}
-	collector := candidateCollector{reader: reader, scored: make(map[string]*scoredCandidate), maxEdges: budget.MaxEdges}
-	for _, endpointID := range endpointIDs {
+	collector := candidateCollector{reader: reader, scored: make(map[string]*scoredCandidate), maxEdges: budget.MaxEdges, visited: map[string]bool{}, seeds: map[string]bool{}, seenEdges: map[basetypes.EdgeKey]bool{}}
+	collector.seenNodes = map[string]bool{}
+	collector.fanout = map[string]map[string]bool{}
+	collector.maxNodes, collector.maxFanout = budget.MaxNodes, budget.MaxFanout
+	for _, id := range seedIDs {
+		collector.seeds[id] = true
+		collector.seenNodes[id] = true
+	}
+	for _, endpointID := range seedIDs {
 		if collector.truncated {
 			break
 		}
@@ -79,18 +98,25 @@ func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReade
 		if endpoint == nil {
 			continue
 		}
+		if !collector.admitNode(endpointID) {
+			break
+		}
+		collector.visited[endpointID] = true
 		if err := collector.collectEndpoint(ctx, endpointID, endpoint); err != nil {
 			return Result{}, err
 		}
+	}
+	if err := collector.collectDependencies(ctx, budget.MaxDepth); err != nil {
+		return Result{}, err
+	}
+	if seedsTruncated {
+		collector.truncate(graphquery.TruncationMaxNodes)
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
 	candidatesTruncated := len(collector.scored) > budget.MaxCandidates
-	result := Result{Candidates: finalize(collector.scored, budget.MaxCandidates), Truncation: graphquery.Truncation{Truncated: collector.truncated || candidatesTruncated, ScannedEdges: collector.scannedEdges}}
-	if collector.truncated {
-		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxEdges)
-	}
+	result := Result{Candidates: finalize(collector.scored, budget.MaxCandidates), Truncation: graphquery.Truncation{Truncated: collector.truncated || candidatesTruncated, ScannedEdges: collector.scannedEdges, ScannedNodes: len(collector.seenNodes), Reasons: collector.reasons}}
 	if candidatesTruncated {
 		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxCandidates)
 	}
@@ -118,9 +144,9 @@ func (c *candidateCollector) collectEndpoint(ctx context.Context, endpointID str
 	return nil
 }
 
-// queryEdges requests only the remaining budget plus one overflow sentinel.
+// queryEdges requests the global edge bound plus one sentinel because queries can overlap.
 func (c *candidateCollector) queryEdges(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {
-	query.Limit = c.maxEdges - c.scannedEdges + 1
+	query.Limit = c.maxEdges + 1
 	return c.reader.QueryEdgesContext(ctx, query)
 }
 
@@ -133,15 +159,20 @@ func (c *candidateCollector) collectEdges(ctx context.Context, edges []*basetype
 		if edge == nil || edge.Kind != relation.kind {
 			continue
 		}
+		key := basetypes.EdgeKeyOf(edge)
+		if c.seenEdges[key] {
+			continue
+		}
 		if c.scannedEdges >= c.maxEdges {
-			c.truncated = true
+			c.truncate(graphquery.TruncationMaxEdges)
 			return nil
 		}
+		c.seenEdges[key] = true
 		nodeID := edge.To
 		if incoming {
 			nodeID = edge.From
 		}
-		if err := c.addEdge(ctx, candidateInput{nodeID, endpointID, endpoint, edge, relation.kind, relation.weight}); err != nil {
+		if err := c.addEdge(ctx, candidateInput{nodeID, endpointID, endpoint, edge, relation.kind, relation.weight}); err != nil || c.truncated {
 			return err
 		}
 	}
@@ -151,11 +182,24 @@ func (c *candidateCollector) collectEdges(ctx context.Context, edges []*basetype
 // addEdge merges one eligible edge into the candidate index.
 func (c *candidateCollector) addEdge(ctx context.Context, input candidateInput) error {
 	c.scannedEdges++
+	if !c.admitNode(input.nodeID) {
+		return nil
+	}
 	node, err := c.reader.GetNodeContext(ctx, input.nodeID)
 	if err != nil {
 		return err
 	}
+	if c.seeds[input.nodeID] {
+		return nil
+	}
 	if node == nil || !sameScope(node, input.endpoint) || !isCallable(node.Kind) {
+		return nil
+	}
+	if !c.admitFanout(input.endpointID, node.ID) {
+		return nil
+	}
+	if c.depthBoundary && c.scored[node.ID] == nil {
+		c.truncate(graphquery.TruncationMaxDepth)
 		return nil
 	}
 	evidence := string(input.kind)
@@ -211,6 +255,15 @@ func finalize(scored map[string]*scoredCandidate, limit int) []Candidate {
 
 // normalizeBudget applies conservative production defaults.
 func normalizeBudget(budget querypolicy.Budget) querypolicy.Budget {
+	if budget.MaxNodes <= 0 {
+		budget.MaxNodes = 256
+	}
+	if budget.MaxFanout <= 0 {
+		budget.MaxFanout = 32
+	}
+	if budget.MaxDepth <= 0 {
+		budget.MaxDepth = 1
+	}
 	if budget.MaxCandidates <= 0 {
 		budget.MaxCandidates = 64
 	}
@@ -222,7 +275,8 @@ func normalizeBudget(budget querypolicy.Budget) querypolicy.Budget {
 
 // sameScope reports whether two nodes belong to one graph scope.
 func sameScope(left, right *basetypes.Node) bool {
-	return left.RepoPrefix == right.RepoPrefix && left.WorkspaceID == right.WorkspaceID && left.ProjectID == right.ProjectID
+	return left.RepoPrefix == right.RepoPrefix && left.WorkspaceID == right.WorkspaceID && left.ProjectID == right.ProjectID &&
+		left.ScopeID == right.ScopeID && left.Language == right.Language
 }
 
 // isCallable reports whether kind can own value-flow facts.

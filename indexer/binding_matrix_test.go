@@ -20,6 +20,7 @@ import (
 type bindingMatrixCase struct {
 	name, symbol, file, origin string
 	line                       int
+	kind                       basetypes.NodeKind
 	state                      basetypes.ResolutionState
 	candidates                 []int
 	builtin, excluded          bool
@@ -33,7 +34,7 @@ func bindingMatrixCases() []bindingMatrixCase {
 		{name: "go-grouped", symbol: "len", origin: basetypes.OriginTextMatched, state: unresolved, excluded: true},
 		{name: "go-grouped-match", symbol: "len", file: "local.go", line: 3, origin: ast, state: resolved},
 		{name: "go-local-before", symbol: "len", origin: ast, state: resolved, builtin: true},
-		{name: "go-local-after", symbol: "len", origin: fallback, state: unresolved},
+		{name: "go-local-after", symbol: "closure@4", file: "caller.go", line: 4, kind: basetypes.KindClosure, origin: ast, state: resolved},
 		{name: "go-import-alias", symbol: "len", origin: fallback, state: unresolved},
 		{name: "kotlin-overload", symbol: "run", file: "Local.kt", line: 1, origin: ast, state: resolved},
 		{name: "kotlin-ambiguous", symbol: "run", file: "Local.kt", origin: basetypes.OriginTextMatched, state: basetypes.ResolutionAmbiguous, candidates: []int{1, 2}},
@@ -42,9 +43,10 @@ func bindingMatrixCases() []bindingMatrixCase {
 		{name: "kotlin-extension", symbol: "run", file: "Caller.kt", origin: basetypes.OriginTextMatched, state: unresolved, candidates: []int{2}},
 		{name: "python-source", symbol: "len", file: "caller.py", line: 1, origin: basetypes.OriginASTInferred, state: resolved},
 	}
-	for _, name := range []string{"parameter", "local-before", "local-after"} {
+	for _, name := range []string{"parameter", "local-before"} {
 		cases = append(cases, bindingMatrixCase{name: "python-" + name, symbol: "len", origin: fallback, state: unresolved})
 	}
+	cases = append(cases, bindingMatrixCase{name: "python-local-after", symbol: "closure@2", file: "caller.py", line: 2, kind: basetypes.KindClosure, origin: ast, state: resolved})
 	cases = append(cases, bindingMatrixCase{name: "python-import", symbol: "measure", file: "local.py", line: 1, origin: ast, state: resolved})
 	for _, language := range []struct{ name, extension string }{{"javascript", "js"}, {"typescript", "ts"}} {
 		cases = append(cases, bindingMatrixCase{name: language.name + "-parameter", symbol: "parseInt", origin: fallback, state: unresolved})
@@ -54,6 +56,10 @@ func bindingMatrixCases() []bindingMatrixCase {
 		}{{"local-before", 3}, {"local-after", 2}, {"hoist", 3}} {
 			if local.name == "local-before" {
 				cases = append(cases, bindingMatrixCase{name: language.name + "-" + local.name, symbol: "parseInt", origin: fallback, state: unresolved})
+				continue
+			}
+			if language.name == "javascript" && local.name == "local-after" {
+				cases = append(cases, bindingMatrixCase{name: language.name + "-" + local.name, symbol: "closure@2", file: "caller.js", line: 2, kind: basetypes.KindClosure, origin: ast, state: resolved})
 				continue
 			}
 			cases = append(cases, bindingMatrixCase{name: language.name + "-" + local.name, symbol: "parseInt", file: "caller." + language.extension, line: local.line, origin: basetypes.OriginASTInferred, state: basetypes.ResolutionUnspecified})
@@ -143,7 +149,9 @@ func assertBindingMatrix(t *testing.T, store graph_store.ContextGraphWriter, fix
 			calls = append(calls, edge)
 		}
 	}
-	require.Len(t, calls, 1, "callsite must have exactly one authoritative edge")
+	wire, err := json.Marshal(calls)
+	require.NoError(t, err)
+	require.Len(t, calls, 1, "callsite must have exactly one authoritative edge: %s", wire)
 	edge := calls[0]
 	target := basetypes.ToNodeFromID(edge.To)
 	require.Equal(t, fixture.symbol, target.Name)
@@ -188,7 +196,7 @@ func matrixSourceID(t *testing.T, nodes map[string]*basetypes.Node, fixture bind
 	t.Helper()
 	var ids []string
 	for id, node := range nodes {
-		if node.Name == fixture.symbol && filepath.Base(node.FilePath) == fixture.file && node.StartLine == line && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod) {
+		if node.Name == fixture.symbol && filepath.Base(node.FilePath) == fixture.file && node.StartLine == line && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod || fixture.kind == basetypes.KindClosure && node.Kind == fixture.kind) {
 			require.Equal(t, basetypes.SystemLayerNone, node.SystemLayer)
 			ids = append(ids, id)
 		}

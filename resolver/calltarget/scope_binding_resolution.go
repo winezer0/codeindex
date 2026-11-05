@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
@@ -130,7 +131,18 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 	if err != nil || candidate == "" {
 		return false, err
 	}
-	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
+	if e.From == candidate {
+		return false, nil
+	}
+	oldKey := basetypes.EdgeKeyOf(e)
+	e.From, e.Origin = candidate, basetypes.OriginASTResolved
+	// Commit both endpoints together; an immediate source rewrite would leave a queued target's old edge behind.
+	ctx.pendingReindexes = append(ctx.pendingReindexes, graph_store.NewEdgeReindex(e, oldKey))
+	if ctx.retargetedEdges == nil {
+		ctx.retargetedEdges = make(map[*basetypes.Edge]struct{})
+	}
+	ctx.retargetedEdges[e] = struct{}{}
+	return true, nil
 }
 
 // resolveArgOfSourceCandidate keeps structured Java field evidence ahead of name fallback.
@@ -284,6 +296,13 @@ func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (b
 	language := edgeLanguage(e)
 	symbol := receiverType + "." + methodName
 	if !builtin.LookupKind(language, symbol, basetypes.KindMethod) {
+		if packagePath := exactImportPath(e); packagePath != "" && packagePath != "*" {
+			packagePath = catalogReceiverPackage(language, packagePath, receiverType)
+			if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
+				return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+			}
+			return builtinMethodSpec{}, false
+		}
 		if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
 			if _, ok := stdlib.LookupReceiverMethod(language, pkgName, receiverType, methodName); ok {
 				return builtinMethodSpec{pkgName: pkgName, name: symbol, layer: basetypes.SystemLayerStdlib}, true

@@ -198,6 +198,14 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 }
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.Request, methodName string) (bool, error) {
 	e := request.Edge
+	if imported, ok := rustImportedNamespace(ctx, e, request.Target); ok {
+		target := request.Target
+		target.TypeName, target.Method, target.PkgName = "", "", imported.importPath
+		e.ResolutionEvidence |= basetypes.EvidenceExplicitImport
+		if resolved, err := r.resolveCatalogImportedCallable(ctx, e, target, imported); resolved || err != nil {
+			return resolved, err
+		}
+	}
 	if candidate := rustModuleFunction(ctx, e, methodName); candidate != nil {
 		return applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceLexicalScope|basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
 	}
@@ -209,6 +217,11 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	receiverType := request.Receiver.TypeName
 	mode := receiverConstraintModeFor(ctx, e)
+	if mode != receiverConstraintHard {
+		if inferred := r.inferFieldFactoryReceiverType(ctx, e, methodName); inferred != "" {
+			receiverType, mode = inferred, receiverConstraintHard
+		}
+	}
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
 			applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonInterfaceReceiver)
@@ -231,6 +244,13 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	if receiverType == "" || methodName == "" {
 		return false, nil
+	}
+	if importPath := r.inferReceiverImportPath(ctx, e, receiverType, methodName); importPath != "" {
+		markResolvedImportPath(e, importPath)
+	}
+	// An import-qualified concrete receiver cannot bind a source homonym or a different catalog package.
+	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleDependency {
+		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	// Concrete catalog receivers keep their authoritative precedence; wildcard
 	// extensions are considered only after actual receiver members.

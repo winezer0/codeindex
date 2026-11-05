@@ -221,7 +221,7 @@ func reconcileSourceBindingGaps(result *QueryResult, profile basetypes.FlowProfi
 
 func isAlternativeTaintBranchGap(code string) bool {
 	switch code {
-	case gapSourceBindingMissing, gapCallSiteMissing, gapCallSiteConflict, gapSlotConflict, gapScopeConflict, gapInvalidRouteBinding, gapAsyncContextUnsupported, gapCallbackContextUnsupported, gapMemoryBindingMissing, gapFieldBindingMissing, gapContainerBindingMissing, analysiscontract.GapAccessValueFlowUnproven:
+	case gapSourceBindingMissing, gapCallSiteMissing, gapCallSiteConflict, gapSlotConflict, gapScopeConflict, gapInvalidRouteBinding, gapAsyncContextUnsupported, basetypes.GapCallbackContextUnsupported, gapMemoryBindingMissing, gapFieldBindingMissing, gapContainerBindingMissing, analysiscontract.GapAccessValueFlowUnproven:
 		return true
 	default:
 		return false

@@ -4,25 +4,31 @@ import "github.com/winezer0/parser/basetypes"
 
 // FactoryCallee describes the resolved callable that produced a receiver value.
 type FactoryCallee struct {
-	Language    string
-	PackagePath string
-	Name        string
-	ArgCount    *basetypes.ArityRange
+	ReceiverType string
+	Language     string
+	PackagePath  string
+	Name         string
+	ArgCount     *basetypes.ArityRange
 }
 
 // FactoryBindingFact describes one receiver assignment and its factory callee.
 type FactoryBindingFact struct {
-	Identity string
-	Line     int
-	Callee   FactoryCallee
+	Succeeded bool
+	Awaited   bool
+	Identity  string
+	Line      int
+	Callee    FactoryCallee
 }
 
 // FactorySpec describes a catalog factory return contract.
 type FactorySpec struct {
-	Language    string
-	PackagePath string
-	ReturnType  string
-	ArgCount    *basetypes.ArityRange
+	ResultProjection  string
+	AwaitedReturnType string
+	ReturnPackage     string
+	Language          string
+	PackagePath       string
+	ReturnType        string
+	ArgCount          *basetypes.ArityRange
 }
 
 // FactoryMethodSpec describes a method supported by a factory return type.
@@ -32,12 +38,18 @@ type FactoryMethodSpec struct {
 
 // FactoryCatalog exposes the catalog facts required by factory receiver inference.
 type FactoryCatalog interface {
-	LookupFactory(language, packagePath, name string) (FactorySpec, bool)
+	LookupFactory(language, packagePath, name, receiverType string) (FactorySpec, bool)
 	LookupMethod(language, packagePath, receiverType, methodName string) (FactoryMethodSpec, bool)
+}
+
+// FactoryFieldCatalog optionally supplies an exact field type of a proven factory result.
+type FactoryFieldCatalog interface {
+	LookupField(language, packagePath, receiverType, field string) (FactoryReceiverResult, bool)
 }
 
 // FactoryReceiverRequest contains one factory receiver inference query.
 type FactoryReceiverRequest struct {
+	FieldName  string
 	Bindings   []FactoryBindingFact
 	MethodName string
 	CallArity  *basetypes.ArityRange
@@ -60,15 +72,37 @@ func InferFactoryReceiver(request FactoryReceiverRequest) FactoryReceiverResult 
 	if callee.Language == "" || callee.PackagePath == "" || callee.Name == "" {
 		return FactoryReceiverResult{}
 	}
-	factory, ok := request.Catalog.LookupFactory(callee.Language, callee.PackagePath, callee.Name)
+	factory, ok := request.Catalog.LookupFactory(callee.Language, callee.PackagePath, callee.Name, callee.ReceiverType)
 	if !ok || !arityCompatible(factory.ArgCount, callee.ArgCount) || factory.Language == "" || factory.PackagePath == "" || factory.ReturnType == "" {
 		return FactoryReceiverResult{}
 	}
-	method, ok := request.Catalog.LookupMethod(factory.Language, factory.PackagePath, factory.ReturnType, request.MethodName)
+	if !basetypes.ContentResultProjectionSatisfied(factory.ResultProjection, binding.Awaited, binding.Succeeded) {
+		return FactoryReceiverResult{}
+	}
+	returnType := factory.ReturnType
+	if binding.Awaited && factory.AwaitedReturnType != "" {
+		returnType = factory.AwaitedReturnType
+	}
+	returnPackage := factory.ReturnPackage
+	if returnPackage == "" {
+		returnPackage = factory.PackagePath
+	}
+	if request.FieldName != "" {
+		catalog, supportsFields := request.Catalog.(FactoryFieldCatalog)
+		if !supportsFields {
+			return FactoryReceiverResult{}
+		}
+		field, found := catalog.LookupField(factory.Language, returnPackage, returnType, request.FieldName)
+		if !found || field.ReceiverType == "" || field.PackagePath == "" {
+			return FactoryReceiverResult{}
+		}
+		returnType, returnPackage = field.ReceiverType, field.PackagePath
+	}
+	method, ok := request.Catalog.LookupMethod(factory.Language, returnPackage, returnType, request.MethodName)
 	if !ok || !arityCompatible(method.ArgCount, request.CallArity) {
 		return FactoryReceiverResult{}
 	}
-	return FactoryReceiverResult{ReceiverType: factory.ReturnType, PackagePath: factory.PackagePath}
+	return FactoryReceiverResult{ReceiverType: returnType, PackagePath: returnPackage}
 }
 
 // selectFactoryBinding returns the latest assignment when all facts identify one target.

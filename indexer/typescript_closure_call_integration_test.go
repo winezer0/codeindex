@@ -64,7 +64,7 @@ func TestTypeScriptClosureCallsPersist(t *testing.T) {
 // TestTypeScriptCapturedFieldFlowPersists checks closure and outer field sources after indexing.
 func TestTypeScriptCapturedFieldFlowPersists(t *testing.T) {
 	graph, _, _ := IndexVulnDemoFixture(t, "typescript-render-flow", DefaultConfig())
-	var fieldID, outerID, closureID string
+	var fieldID, outerID, closureID, parameterID string
 	for _, node := range graph_testutil.AllNodes(t, t.Context(), graph) {
 		if node == nil || !strings.HasSuffix(node.FilePath, "ClosureCalls.ts") {
 			continue
@@ -76,13 +76,20 @@ func TestTypeScriptCapturedFieldFlowPersists(t *testing.T) {
 			outerID = node.ID
 		case node.Kind == basetypes.KindClosure && node.StartLine == 8:
 			closureID = node.ID
+		case node.Kind == basetypes.KindParam && node.Name == "b" && node.StartLine == 8:
+			parameterID = node.ID
 		}
 	}
-	if fieldID == "" || outerID == "" || closureID == "" {
+	if fieldID == "" || outerID == "" || closureID == "" || parameterID == "" {
 		t.Fatalf("missing endpoints: field=%q outer=%q closure=%q", fieldID, outerID, closureID)
 	}
 	reads := map[int]string{}
 	var argCols map[int]bool = make(map[int]bool)
+	nodes := map[string]*basetypes.Node{}
+	for _, node := range graph_testutil.AllNodes(t, t.Context(), graph) {
+		nodes[node.ID] = node
+	}
+	var arguments []*basetypes.Node
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
 		if edge == nil || !strings.HasSuffix(edge.SourceFile, "ClosureCalls.ts") || edge.Line != 8 {
 			continue
@@ -90,12 +97,18 @@ func TestTypeScriptCapturedFieldFlowPersists(t *testing.T) {
 		if edge.Kind == basetypes.EdgeReads && edge.To == fieldID {
 			reads[edge.SourceCol] = edge.From
 		}
-		if edge.Kind == basetypes.EdgeArgOf && edge.From == fieldID {
+		if value := nodes[edge.From]; edge.Kind == basetypes.EdgeArgOf && value != nil && value.Meta[basetypes.MetaContainerKey] == (basetypes.ValueKey{Kind: basetypes.ValueKeyString, Value: "value"}).Identity() {
 			argCols[edge.SourceCol] = true
+			arguments = append(arguments, value)
 		}
 	}
 	if len(reads) != 2 || len(argCols) != 2 {
 		t.Fatalf("field reads=%v arg_of sites=%v", reads, argCols)
+	}
+	for _, value := range arguments {
+		if value.Kind != basetypes.KindLocal || value.StartLine != 8 || value.Meta[basetypes.MetaValueAccess] != basetypes.ValueAccessRead || value.Meta[basetypes.MetaCallerCallable] != reads[value.StartCol] || value.Meta[basetypes.MetaMemoryLocation] != parameterID {
+			t.Fatalf("argument source does not match its exact field read: %#v", value)
+		}
 	}
 	var inner, outer bool
 	for _, owner := range reads {

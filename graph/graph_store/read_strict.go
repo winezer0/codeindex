@@ -11,7 +11,8 @@ import (
 
 // These helpers preserve backend errors for callers that use the graph-store
 // read surface without depending on a concrete backend.
-func ReadNodeStrict(ctx context.Context, r ContextReader, id string) (*basetypes.Node, error) {
+// ReadNodeStrict preserves backend errors through the minimal node-read contract.
+func ReadNodeStrict(ctx context.Context, r ContextNodeReader, id string) (*basetypes.Node, error) {
 	return r.GetNodeContext(ctx, id)
 }
 func ReadNodeByQualNameStrict(ctx context.Context, r ContextReader, name string) (*basetypes.Node, error) {

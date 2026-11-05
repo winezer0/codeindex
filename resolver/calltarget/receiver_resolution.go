@@ -291,6 +291,7 @@ type ResolverContext struct {
 	callsBySite          map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode       map[string][]*basetypes.Edge
 	inEdgesByNode        map[string][]*basetypes.Edge
+	referencesByObject   map[string][]*basetypes.Node
 	filteredCalls        []passes.FilteredCall
 	filteredKeys         map[basetypes.EdgeKey]struct{}
 	pendingReindexes     []graph_store.EdgeReindex

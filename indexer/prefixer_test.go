@@ -92,7 +92,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 			{From: oldID, To: oldID, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCallerCallable: callerWithoutQualName.ID}},
 			{From: oldID, To: unresolvedID, Kind: basetypes.EdgeCalls},
 		},
-		PendingDataflowFacts: []basetypes.DataflowFact{{SourceKey: unresolvedID, TargetID: oldID, CallerCallable: callerWithoutQualName.ID}},
+		PendingDataflowFacts: []basetypes.DataflowFact{{SourceKey: unresolvedID, TargetID: oldID, CallerCallable: callerWithoutQualName.ID, CallReceiverValues: []string{oldID}, AsyncCallbackTarget: callerWithoutQualName.ID}},
 		ConstValues:          []*basetypes.ConstValue{{NodeID: oldID, FilePath: node.FilePath, Value: "value"}},
 	}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
@@ -106,6 +106,8 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	require.Equal(t, node.ID, result.Edges[0].To)
 	require.Equal(t, node.ID, result.Edges[0].Meta[basetypes.MetaCallerCallable])
 	require.Equal(t, node.ID, result.PendingDataflowFacts[0].CallerCallable)
+	require.Equal(t, []string{node.ID}, result.PendingDataflowFacts[0].CallReceiverValues)
+	require.Equal(t, result.PendingDataflowFacts[0].CallerCallable, result.PendingDataflowFacts[0].AsyncCallbackTarget)
 	require.Equal(t, node.ID, result.ConstValues[0].NodeID)
 	parsedUnresolved := basetypes.ToNodeFromID(result.Edges[1].To)
 	require.False(t, parsedUnresolved.IsResolved)

@@ -18,14 +18,16 @@ type taintSourceBinding struct {
 }
 
 type taintCallFrame struct {
-	Caller          string
-	HasCaller       bool
-	Callee          string
-	CallSiteID      string
-	OccurrenceID    string
-	ArgumentSlot    int
-	HasArgumentSlot bool
-	ReturnSlots     []int
+	Caller            string
+	HasCaller         bool
+	Callee            string
+	CallSiteID        string
+	OccurrenceID      string
+	ArgumentSlot      int
+	HasArgumentSlot   bool
+	ReturnSlots       []int
+	Creator           basetypes.CallableCreator
+	IndependentReturn bool
 }
 
 func callFrameFromEdge(caller string, edge *basetypes.Edge, fact basetypes.DataflowFact, policy Policy) (taintCallFrame, bool) {
@@ -40,11 +42,21 @@ func callFrameFromEdge(caller string, edge *basetypes.Edge, fact basetypes.Dataf
 		Caller: caller, Callee: edge.To, CallSiteID: callSite, OccurrenceID: fact.OccurrenceID,
 		HasCaller: fact.CallerCallable != "", ArgumentSlot: fact.ArgIndex, HasArgumentSlot: fact.HasArgIndex,
 	}
+	if (basetypes.ToNodeFromID(edge.To).NodeKind == basetypes.KindParam || fact.ValueAccess == basetypes.ValueAccessRead) && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != "" {
+		frame.Callee = fact.CalleeTarget
+	}
 	frame.ReturnSlots = append(frame.ReturnSlots, policy.SourceReturnIndexes[edge.To]...)
 	return frame, true
 }
 
+// matchesReturn checks the invocation or its exact recorded creator environment.
 func (frame taintCallFrame) matchesReturn(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if basetypes.HasIndependentContentReturn(edge) {
+		return false
+	}
+	if frame.matchesCreatorReturn(edge) {
+		return true
+	}
 	if edge == nil || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || edge.From != frame.Callee {
 		return false
 	}
@@ -73,7 +85,13 @@ func (frame taintCallFrame) matchesReturn(edge *basetypes.Edge, fact basetypes.D
 // matchesArgument verifies the argument edge that entered a callable in a
 // reverse traversal after the corresponding return edge was observed.
 func (frame taintCallFrame) matchesArgument(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
-	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || edge.To != frame.Callee {
+	if frame.IndependentReturn {
+		return false
+	}
+	if frame.Creator.Valid() && creatorCallFrame(frame.Creator).matchesArgument(edge, fact) {
+		return true
+	}
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || (edge.To != frame.Callee && fact.CalleeTarget != frame.Callee) {
 		return false
 	}
 	if frame.HasCaller && fact.CallerCallable != frame.Caller {
@@ -104,10 +122,16 @@ func reverseCallFrameFromReturn(edge *basetypes.Edge, fact basetypes.DataflowFac
 	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || callSite == "" {
 		return taintCallFrame{}, false
 	}
-	return taintCallFrame{
+	frame := taintCallFrame{
 		Caller: fact.CallerCallable, HasCaller: fact.CallerCallable != "", Callee: edge.From,
 		CallSiteID: callSite, OccurrenceID: fact.OccurrenceID,
-	}, true
+		Creator:           basetypes.CallableCreatorFromEdge(edge),
+		IndependentReturn: basetypes.HasIndependentContentReturn(edge),
+	}
+	if fact.HasReturnIndex {
+		frame.ReturnSlots = []int{fact.ReturnIndex}
+	}
+	return frame, true
 }
 
 func (binding taintSourceBinding) valid() bool {

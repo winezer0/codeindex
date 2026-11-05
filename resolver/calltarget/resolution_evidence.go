@@ -346,7 +346,8 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 	if language == "" || packagePath == "" {
 		return resolverMethodSpec{}, false
 	}
-	if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
+	packagePath = catalogReceiverPackage(language, packagePath, receiverType)
+	if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok && method.ReceiverPackage == "" {
 		return resolverMethodSpec{
 			language: method.Language, packagePath: method.PackagePath,
 			receiverType: method.ReceiverType, name: method.Name,
@@ -354,7 +355,7 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 			origin: basetypes.OriginASTResolved,
 		}, true
 	}
-	if method, ok := externalapi.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
+	if method, ok := externalapi.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok && method.ReceiverPackage == "" {
 		return resolverMethodSpec{
 			language: method.Language, packagePath: method.PackagePath,
 			receiverType: method.ReceiverType, name: method.Name,

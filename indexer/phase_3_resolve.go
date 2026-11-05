@@ -17,6 +17,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/parser/basetypes"
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
+	"github.com/winezer0/parser/modelutils/valueflow"
 )
 
 // Phase3Report summarizes resolver and contract work completed for one graph.
@@ -66,6 +67,10 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		LSPHelper:                     lspHelper,
 		Logger:                        idx.logger,
 		DisableStdlibCallableFallback: !idx.config.EnableStdlibCallableFallback,
+		AsyncLimits:                   func(_ string) (int, error) { return idx.config.ParserOptions.MaxAsyncBindings, nil },
+		LocationLimits: func(_ string) (valueflow.Limits, error) {
+			return valueflow.NormalizeLimits(idx.config.ParserOptions.ValueFlowLimits)
+		},
 	})
 	if err != nil {
 		return Phase3Report{}, err

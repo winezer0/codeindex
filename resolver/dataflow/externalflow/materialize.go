@@ -1,0 +1,237 @@
+// Package externalflow materializes finite external content effects over actual invocation facts.
+package externalflow
+
+import (
+	"context"
+	"errors"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/externalapi"
+	"github.com/winezer0/parser/langmeta/stdlib"
+	"github.com/winezer0/parser/modelutils/valueflow"
+)
+
+// Invocation contains only facts already matched to one actual source invocation.
+type Invocation struct {
+	Call               *basetypes.Edge
+	Arguments, Results []*basetypes.Edge
+}
+
+// Policy supplies existing caller budgets and complete-scope validation without importing the parent package.
+type Policy struct {
+	Limits           func(string) (valueflow.Limits, error)
+	ValuesMatchOwner func(context.Context, string, []string) (bool, error)
+	Admit            func(string) error
+	CallbackLimit    func(string) (int, error)
+	BindCapture      func(context.Context, *basetypes.Edge) error
+}
+
+// Coverage records precisely which actual return facts have complete content dependencies.
+type Coverage map[string]bool
+
+type materializer struct {
+	graph             graph_store.ContextGraphWriter
+	policy            Policy
+	used              map[string]int
+	fields            map[string][]*basetypes.Edge
+	files             map[string][]*basetypes.Node
+	outputs           map[outputSite][]*basetypes.Node
+	callbacks         map[string]int
+	stateOrigins      map[string][]Invocation
+	stateReceivers    map[string][]Invocation
+	stateSites        map[outputSite]Invocation
+	stateDependencies map[string]map[string]bool
+}
+
+// Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.
+func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, calls []Invocation, policy Policy) (Coverage, error) {
+	covered := Coverage{}
+	pass := materializer{graph: graph, policy: policy, used: map[string]int{}, files: map[string][]*basetypes.Node{}, callbacks: map[string]int{}}
+	pass.indexReceiverState(calls)
+	if err := pass.opaqueOutputCalls(ctx); err != nil {
+		return nil, err
+	}
+	if err := pass.opaqueCallbacks(ctx, calls); err != nil {
+		return nil, err
+	}
+	for _, invocation := range calls {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		model := modelForCall(invocation.Call)
+		if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
+			continue
+		}
+		available, err := pass.modelInputsAvailable(ctx, invocation, model)
+		if err != nil {
+			return nil, err
+		}
+		if !available {
+			continue
+		}
+		valid, err := pass.invocationValuesValid(ctx, invocation)
+		if err != nil {
+			return nil, err
+		}
+		if !valid {
+			continue
+		}
+		knownOrigins, err := pass.requiredOrigins(ctx, invocation, model.RequiredOrigins, 1)
+		if err != nil {
+			return nil, err
+		}
+		if !knownOrigins {
+			if err := pass.bindStateDependencies(ctx, invocation); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if model.RequiresDefaultReceiver {
+			known, err := pass.defaultReceiver(ctx, invocation)
+			if err != nil {
+				return nil, err
+			}
+			if !known {
+				if err := pass.bindStateDependencies(ctx, invocation); err != nil {
+					return nil, err
+				}
+				continue
+			}
+		}
+		if err := pass.apply(ctx, invocation, model); err != nil {
+			return nil, err
+		}
+		for _, result := range invocation.Results {
+			fact := basetypes.DataflowFactFromEdge(result)
+			if fact.HasReturnIndex && containsSlot(model.CompleteReturns, fact.ReturnIndex) {
+				covered[basetypes.StableEdgeSignature(result)] = true
+				if err := pass.coverReturn(ctx, result, model); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return covered, nil
+}
+
+// invocationValuesValid prevents incomplete or foreign scope facts from suppressing conservative fallback.
+func (pass *materializer) invocationValuesValid(ctx context.Context, invocation Invocation) (bool, error) {
+	if invocation.Call == nil || pass.policy.ValuesMatchOwner == nil {
+		return false, nil
+	}
+	values := []string{invocation.Call.From}
+	for _, argument := range invocation.Arguments {
+		values = append(values, argument.From)
+	}
+	for _, result := range invocation.Results {
+		values = append(values, result.To)
+	}
+	values = append(values, basetypes.CallReceiverValues(invocation.Call.Meta)...)
+	return pass.policy.ValuesMatchOwner(ctx, invocation.Call.From, values)
+}
+
+// modelForCall requires a resolved exact package, receiver and declared signature.
+func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
+	if call == nil {
+		return nil
+	}
+	target := basetypes.ToNodeFromID(call.To)
+	if !target.IsResolved || target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
+		return nil
+	}
+	standard := target.SystemLayer == basetypes.SystemLayerStdlib || call.TargetModuleClass == basetypes.ModuleStandardLibrary
+	if !standard && call.TargetModuleClass != basetypes.ModuleDependency {
+		return nil
+	}
+	var model *basetypes.ContentModel
+	var arity *basetypes.ArityRange
+	if target.NodeKind == basetypes.KindMethod {
+		if !standard {
+			method, ok := externalapi.LookupReceiverMethod(target.Language, target.PkgName, target.TypeName, target.Name)
+			if !ok {
+				return nil
+			}
+			model, arity = method.ContentModel, method.ArgCount
+		} else {
+			method, ok := stdlib.LookupReceiverMethod(target.Language, target.PkgName, target.TypeName, target.Name)
+			if !ok {
+				return nil
+			}
+			model, arity = method.ContentModel, method.ArgCount
+		}
+	} else {
+		if !standard {
+			function, ok := externalapi.LookupFunction(target.Language, target.PkgName, target.Name)
+			if !ok {
+				return nil
+			}
+			model, arity = function.ContentModel, function.ArgCount
+		} else {
+			function, ok := stdlib.LookupFunction(target.Language, target.PkgName, target.Name)
+			if !ok {
+				return nil
+			}
+			model, arity = function.ContentModel, function.ArgCount
+		}
+	}
+	if call.ArgCount == nil || !call.ArgCount.IsExact() || arity == nil || !arity.Contains(call.ArgCount.Min) {
+		return nil
+	}
+	return model
+}
+
+// supportedModel avoids discharging a partially executable model.
+func supportedModel(model *basetypes.ContentModel) bool {
+	for _, effect := range model.Effects {
+		if effect.From.Kind == basetypes.ContentPortExternal && effect.To.Kind == basetypes.ContentPortReturn {
+			continue
+		}
+		if effect.From.Kind == basetypes.ContentPortExternal && effect.To.Kind == basetypes.ContentPortArgument && effect.To.Field == basetypes.ContentStorageField {
+			continue
+		}
+		input := effect.From.Kind == basetypes.ContentPortArgument || effect.From.Kind == basetypes.ContentPortReceiver
+		if input && effect.To.Kind == basetypes.ContentPortReturn && effect.To.Field == "" {
+			continue
+		}
+		if input && effect.From.Field == "" && (effect.To.Kind == basetypes.ContentPortArgument || effect.To.Kind == basetypes.ContentPortReceiver) && effect.To.Field == basetypes.ContentStorageField {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// containsSlot preserves zero-based result identity without inferring missing slots.
+func containsSlot(slots []int, position int) bool {
+	for _, slot := range slots {
+		if slot == position {
+			return true
+		}
+	}
+	return false
+}
+
+// admit shares the unchanged caller state bound across model-produced operations.
+func (pass *materializer) admit(owner string) error {
+	if pass.policy.Admit != nil {
+		return pass.policy.Admit(owner)
+	}
+	limits := valueflow.DefaultLimits()
+	var err error
+	if pass.policy.Limits != nil {
+		limits, err = pass.policy.Limits(owner)
+	}
+	if err != nil {
+		return err
+	}
+	limits, err = valueflow.NormalizeLimits(limits)
+	if err != nil {
+		return err
+	}
+	if pass.used[owner] >= limits.MaxStates {
+		return errors.New(basetypes.GapValueBindingBudget)
+	}
+	pass.used[owner]++
+	return nil
+}

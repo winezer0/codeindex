@@ -10,6 +10,14 @@ import (
 
 type queryWorkStats struct {
 	readEdges, evaluatedEdges, materializedEdges int
+	candidateLowerBound                          int
+}
+
+// recordCandidateOverflow retains a query-local lower bound without modifying graph evidence.
+func recordCandidateOverflow(ctx context.Context, count int) {
+	if stats, ok := ctx.Value(queryWorkStatsKey{}).(*queryWorkStats); ok && count > stats.candidateLowerBound {
+		stats.candidateLowerBound = count
+	}
 }
 
 type queryWorkStatsKey struct{}
@@ -102,16 +110,28 @@ func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wan
 		}
 		candidateIDs := CandidateNodeIDsFromEdge(edge)
 		if len(candidateIDs) > limit {
+			if candidateTouchesTarget(candidateIDs, wanted) {
+				recordCandidateOverflow(ctx, len(candidateIDs))
+			}
 			continue
 		}
 		for _, candidateID := range candidateIDs {
 			if _, exists := wanted[candidateID]; exists {
 				result[candidateID] = append(result[candidateID], incomingCandidateProjection{edge: edge, id: candidateID})
-				break
 			}
 		}
 	}
 	return result
+}
+
+// candidateTouchesTarget avoids attributing unrelated fallback-reader candidates to this frontier.
+func candidateTouchesTarget(ids []string, wanted map[string]struct{}) bool {
+	for _, id := range ids {
+		if _, exists := wanted[id]; exists {
+			return true
+		}
+	}
+	return false
 }
 
 type incomingCandidateProjection struct {

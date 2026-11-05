@@ -49,14 +49,34 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 	if err != nil {
 		return RepairStats{}, nil, err
 	}
+	for _, node := range result.Nodes {
+		if node != nil {
+			rewriteScopedMetadataIDs(node.Meta, idMap)
+		}
+	}
 	rewriteScopedEdges(result.Edges, idMap, options.RepoPrefix, options.WorkspaceID, options.ProjectID, options.ScopeID)
 	for index := range result.PendingDataflowFacts {
 		fact := &result.PendingDataflowFacts[index]
 		fact.SourceFile = ScopedFilePath(fact.SourceFile)
+		if id, ok := idMap[fact.AsyncCallbackTarget]; ok {
+			fact.AsyncCallbackTarget = id
+		} else if fact.AsyncCallbackTarget != "" {
+			fact.AsyncCallbackTarget = basetypes.RescopeToNodeID(fact.AsyncCallbackTarget, options.ScopeID)
+		}
+		for receiverIndex, receiver := range fact.CallReceiverValues {
+			if id, ok := idMap[receiver]; ok {
+				fact.CallReceiverValues[receiverIndex] = id
+			} else {
+				fact.CallReceiverValues[receiverIndex] = basetypes.RescopeToNodeID(receiver, options.ScopeID)
+			}
+		}
 		if id, ok := idMap[fact.CallerCallable]; ok {
 			fact.CallerCallable = id
 		} else if fact.CallerCallable != "" {
 			fact.CallerCallable = basetypes.RescopeToNodeID(fact.CallerCallable, options.ScopeID)
+		}
+		if id, ok := idMap[fact.MemoryLocation]; ok {
+			fact.MemoryLocation = id
 		}
 		if id, ok := idMap[fact.SourceKey]; ok {
 			fact.SourceKey = id
@@ -278,24 +298,30 @@ func rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, repoPr
 		if id, ok := idMap[edge.From]; ok {
 			edge.From = id
 		}
-		if edge.Meta != nil {
-			for _, key := range []string{
-				basetypes.MetaContractNodeID, basetypes.MetaFrameworkRuntimeEntryID,
-				basetypes.MetaFrameworkSourceContractID, basetypes.MetaFrameworkTargetCallableID,
-				basetypes.MetaFrameworkTargetValueID, basetypes.MetaCallerCallable,
-			} {
-				value, ok := edge.Meta[key].(string)
-				if !ok {
-					continue
-				}
-				if id, exists := idMap[value]; exists {
-					edge.Meta[key] = id
-				}
-			}
-		}
+		rewriteScopedMetadataIDs(edge.Meta, idMap)
 		graphboundary.RewriteCandidateMetadataIDs(edge, idMap)
 		graphboundary.ApplyScopeMeta(&edge.Meta, repoPrefix, workspaceID, projectID, scopeID)
 		rewriteScopedEdgeTarget(edge, idMap, scopeID)
+	}
+}
+
+// rewriteScopedMetadataIDs keeps node and edge binding references in the same identity domain.
+func rewriteScopedMetadataIDs(meta map[string]any, idMap map[string]string) {
+	basetypes.RewriteValueBindingReferences(meta, func(value string) string {
+		if id, exists := idMap[value]; exists {
+			return id
+		}
+		return value
+	})
+	for _, key := range []string{
+		basetypes.MetaContractNodeID, basetypes.MetaFrameworkRuntimeEntryID,
+		basetypes.MetaFrameworkSourceContractID, basetypes.MetaFrameworkTargetCallableID,
+		basetypes.MetaFrameworkTargetValueID,
+	} {
+		value, _ := meta[key].(string)
+		if id, exists := idMap[value]; exists {
+			meta[key] = id
+		}
 	}
 }
 func rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, scopeID string) {

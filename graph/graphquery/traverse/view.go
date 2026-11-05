@@ -14,10 +14,20 @@ import (
 type GraphView struct {
 	contextReader graph_store.ContextQueryReader
 	projectors    []ContextProjector
+	gapCodes      []string
 }
 
 type projectorApplicability interface {
 	Applies(Policy) bool
+}
+
+type valueFlowGapSource interface {
+	ValueFlowGapCodes() []string
+}
+
+// ValueFlowGapCodes preserves immutable overlay completeness when callers rebuild a query view.
+func (r *factsOverlayReader) ValueFlowGapCodes() []string {
+	return append([]string(nil), r.gapCodes...)
 }
 
 // newContextGraphView creates a query view over the minimal context-only
@@ -26,7 +36,11 @@ func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...Co
 	if reader == nil {
 		return &GraphView{}
 	}
-	return &GraphView{contextReader: reader, projectors: projectors}
+	view := &GraphView{contextReader: reader, projectors: projectors}
+	if source, ok := reader.(valueFlowGapSource); ok {
+		view.gapCodes = source.ValueFlowGapCodes()
+	}
+	return view
 }
 
 // OutgoingContext returns outgoing edges and preserves backend query errors.
@@ -60,6 +74,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			}
 			candidates := CandidateNodeIDsFromEdge(edge)
 			if len(candidates) > maxCandidates {
+				recordCandidateOverflow(ctx, len(candidates))
 				continue
 			}
 			for _, id := range candidates {
@@ -159,6 +174,10 @@ func (v *GraphView) contextBatch(ctx context.Context, nodeIDs []string, policy P
 	policy = querypolicy.Normalize(policy)
 	evidence, err := v.evidenceContextBatch(ctx, nodeIDs, policy, reverse)
 	if err != nil {
+		return nil, err
+	}
+	callbacks := callbackFlowQuery{reader: v.contextReader, policy: policy, reverse: reverse}
+	if err := callbacks.expand(ctx, nodeIDs, evidence); err != nil {
 		return nil, err
 	}
 	recordQueryWork(ctx, 0, edgeMapSize(evidence), 0)

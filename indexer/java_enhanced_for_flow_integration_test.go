@@ -33,10 +33,25 @@ func TestIndexJavaEnhancedForFields(t *testing.T) {
 			want := map[int]string{7: "Box", 8: "Other"}
 			args := map[int]string{7: boxField.ID, 8: otherField.ID}
 			seenArgs := map[int]bool{}
-			for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
+			nodes := map[string]*basetypes.Node{}
+			for _, node := range graph_testutil.AllNodes(t, t.Context(), graph) {
+				nodes[node.ID] = node
+			}
+			edges := graph_testutil.AllEdges(t, t.Context(), graph)
+			reads := map[int]*basetypes.Edge{}
+			for _, edge := range edges {
+				if edge.Kind == basetypes.EdgeReads && edge.To == args[edge.Line] {
+					reads[edge.Line] = edge
+				}
+			}
+			for _, edge := range edges {
 				if edge != nil && edge.Kind == basetypes.EdgeArgOf && args[edge.Line] != "" {
-					if seenArgs[edge.Line] || edge.From != args[edge.Line] || edge.To != sinkParam.ID || edge.Meta[basetypes.MetaArgIndex] != 1 || edge.Meta[basetypes.MetaCallerCallable] != run.ID || edge.SourceCol <= 0 {
-						t.Fatalf("line %d argument = %#v, want field to sink parameter at slot 1", edge.Line, edge)
+					value, read := nodes[edge.From], reads[edge.Line]
+					if value == nil || read == nil || value.Kind != basetypes.KindLocal || value.StartLine != edge.Line || value.StartCol != read.SourceCol || value.Meta[basetypes.MetaValueAccess] != basetypes.ValueAccessRead || value.Meta[basetypes.MetaFieldPath] != "x" || value.Meta[basetypes.MetaCallerCallable] != run.ID {
+						t.Fatalf("line %d argument source = %#v, want the exact field read operation", edge.Line, value)
+					}
+					if seenArgs[edge.Line] || edge.To != sinkParam.ID || edge.Meta[basetypes.MetaArgIndex] != 1 || edge.Meta[basetypes.MetaCallerCallable] != run.ID || edge.SourceCol <= 0 {
+						t.Fatalf("line %d argument = %#v, want read value to sink parameter at slot 1", edge.Line, edge)
 					}
 					seenArgs[edge.Line] = true
 				}

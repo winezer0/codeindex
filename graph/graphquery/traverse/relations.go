@@ -143,6 +143,11 @@ func (e *Engine) QueryRelations(ctx context.Context, request RelationQueryReques
 	if reason != "" {
 		result.Truncation.Reasons = []string{reason}
 	}
+	if work.candidateLowerBound > 0 {
+		result.Truncation.Truncated = true
+		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxCandidates)
+		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, graphquery.TruncationMaxCandidates)
+	}
 	return result, nil
 }
 

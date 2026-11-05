@@ -152,6 +152,7 @@ func Normalize(value Policy) Policy {
 	value.Budget = value.Budget.WithDefaults(Budget{
 		MaxDepth: 32, MaxPaths: DefaultMaxPaths, MaxEdges: DefaultMaxEdges, MaxFanout: 100,
 		MaxStates: 10000, MaxCandidates: basetypes.DefaultPersistedCandidateLimit,
+		MaxContextDepth: DefaultMaxContextDepth,
 	})
 	if value.ReturnMode != ReturnBestPairs && value.ReturnMode != ReturnShortestPair && value.ReturnMode != ReturnTopPaths {
 		value.ReturnMode = ReturnBestPairs

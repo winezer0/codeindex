@@ -31,14 +31,16 @@ func TestFilterCallCandidatesUsesArityRanges(t *testing.T) {
 func TestFilterCallCandidatesRejectsNonCallableNameMatches(t *testing.T) {
 	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls}
 	callable := &basetypes.Node{ID: "function", Kind: basetypes.KindFunction, Name: "Run"}
+	closure := &basetypes.Node{ID: "closure", Kind: basetypes.KindClosure, Name: "Run"}
 	candidates := []*basetypes.Node{
 		callable,
+		closure,
 		{ID: "field", Kind: basetypes.KindField, Name: "Run"},
 		{ID: "type", Kind: basetypes.KindType, Name: "Run"},
 	}
 	got := filterCallCandidates(&ResolverContext{}, edge, candidates, basetypes.LanguageGo)
-	if len(got) != 1 || got[0] != callable {
-		t.Fatalf("call candidates = %#v, want only callable", got)
+	if len(got) != 2 || got[0] != callable || got[1] != closure {
+		t.Fatalf("call candidates = %#v, want function and closure", got)
 	}
 }
 func mustResolverArity(t *testing.T, raw string) basetypes.ArityRange {

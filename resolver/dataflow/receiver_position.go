@@ -8,7 +8,7 @@ import (
 )
 
 // positionalArgumentTarget consults the exact indexed call before selecting its declaration slot.
-func positionalArgumentTarget(ctx context.Context, graph graph_store.ContextReader, argument *basetypes.Edge, position int) (string, error) {
+func positionalArgumentTarget(ctx context.Context, graph graph_store.ContextGraphReader, argument *basetypes.Edge, position int) (string, error) {
 	mode, err := argumentReceiverMode(ctx, graph, argument)
 	if err != nil {
 		return "", err
@@ -44,7 +44,7 @@ func positionalArgumentTarget(ctx context.Context, graph graph_store.ContextRead
 }
 
 // argumentReceiverMode requires a single convention at the same concrete call occurrence.
-func argumentReceiverMode(ctx context.Context, graph graph_store.ContextReader, argument *basetypes.Edge) (string, error) {
+func argumentReceiverMode(ctx context.Context, graph graph_store.ContextGraphReader, argument *basetypes.Edge) (string, error) {
 	owner, err := graph_store.ReadNodeStrict(ctx, graph, argument.To)
 	if err != nil {
 		return "", err

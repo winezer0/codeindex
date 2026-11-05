@@ -18,6 +18,7 @@ import (
 	"github.com/winezer0/codeindex/tools/searchcode"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 var ()
@@ -157,7 +158,11 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 	}
 	fact := basetypes.DataflowFactFromEdge(e)
 	framework, _ := basetypes.FrameworkBindingFromMeta(e.Meta)
+	candidate, _ := e.Meta[basetypes.MetaCandidate].(bool)
 	result := toolscontract.EdgeInfo{
+		Meta:              graphcopy.CloneMeta(e.Meta),
+		Candidate:         candidate,
+		CandidateStatus:   edgeMetaString(e, basetypes.MetaCandidateStatus),
 		CallReceiverMode:  edgeMetaString(e, basetypes.MetaCallReceiverMode),
 		From:              e.From,
 		To:                e.To,

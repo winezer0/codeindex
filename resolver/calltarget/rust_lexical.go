@@ -1,10 +1,45 @@
 package calltarget
 
 import (
+	"go/token"
 	"strings"
 
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// rustImportedNamespace proves an explicitly imported crate root before catalog free-function dispatch.
+func rustImportedNamespace(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (importedSymbol, bool) {
+	if ctx == nil || edge == nil || edgeLanguage(edge) != basetypes.LanguageRust || edge.Kind != basetypes.EdgeCalls ||
+		target.NodeKind != basetypes.KindFunction || target.TypeName == "" || target.Name == "" {
+		return importedSymbol{}, false
+	}
+	parts := strings.Split(target.TypeName, "::")
+	for _, part := range parts {
+		if !token.IsIdentifier(part) {
+			return importedSymbol{}, false
+		}
+	}
+	if len(parts) > 1 && edge.Meta[basetypes.MetaRustPath] != target.TypeName+"::"+target.Name {
+		return importedSymbol{}, false
+	}
+	root := parts[0]
+	lookup := *edge
+	lookup.Meta = map[string]any{basetypes.MetaLexicalName: root, basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceType}
+	selected := lexicalLookup(ctx, &lookup, root)
+	if selected.State != basetypes.LexicalBound || selected.Binding.Kind != basetypes.LexicalImport || !selected.Binding.Stable || selected.Deferred || selected.Dynamic {
+		return importedSymbol{}, false
+	}
+	imported, ok := receiverPathImport(ctx, edge, root)
+	if !ok || imported.localName != root || imported.importPath == "" || imported.targetUnitID != "" || imported.resolutionState == basetypes.ResolutionAmbiguous {
+		return importedSymbol{}, false
+	}
+	if len(parts) > 1 {
+		imported.importPath += "::" + strings.Join(parts[1:], "::")
+	}
+	imported.name = target.Name
+	return imported, true
+}
 
 // rustLexicalBlocked keeps uncertain lexical slots out of dispatch heuristics.
 func rustLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
@@ -29,7 +64,11 @@ func rustLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string)
 		return result.Binding.Kind != basetypes.LexicalFunction && result.Binding.Kind != basetypes.LexicalType
 	}
 	if result.Binding.TypeName == "" {
-		return true
+		if result.Deferred || result.Dynamic || !result.Binding.Stable {
+			return true
+		}
+		request := (&Resolver{}).factoryReceiverRequest(ctx, edge, name)
+		return callresolution.InferFactoryReceiver(request).ReceiverType == ""
 	}
 	return rustGenericReceiver(ctx, edge, result.Binding) || rustAmbiguousReceiver(ctx, edge, result.Binding.TypeName)
 }

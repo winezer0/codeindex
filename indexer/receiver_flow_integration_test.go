@@ -258,8 +258,17 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 		}
 	}
 	returnCount := 0
+	obligationCount := 0
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.Line != 47 {
+			continue
+		}
+		if edge.Meta[basetypes.MetaValueAssumption] == basetypes.ValueAssumptionOpaqueCall {
+			obligationCount++
+			fact := basetypes.DataflowFactFromEdge(edge)
+			if edge.From != fact.CallerCallable || edge.Meta[basetypes.MetaValueProof] != basetypes.ValueProofCandidate || edge.Meta[basetypes.MetaCandidate] != true || !fact.ReturnsToCall || !fact.HasReturnIndex || fact.ReturnIndex != 0 || edge.SourceCol != callCols[47] || basetypes.ToNodeFromID(edge.To).Name != "q" {
+				t.Errorf("invalid match result obligation: %#v", edge)
+			}
 			continue
 		}
 		returnCount++
@@ -269,6 +278,9 @@ func TestPHPClosureCapturePersistsThroughIndexing(t *testing.T) {
 	}
 	if returnCount != 0 {
 		t.Errorf("unresolved match returns_to persisted=%d, want 0", returnCount)
+	}
+	if obligationCount != 1 {
+		t.Errorf("candidate match result obligations=%d, want 1", obligationCount)
 	}
 	pendingReturns := 0
 	for _, fact := range result.UnresolvedDataflowEvidence {

@@ -6,7 +6,7 @@ const (
 	// DefaultSymbolEdgeLimit bounds each direction of symbol search context.
 	DefaultSymbolEdgeLimit = 80
 	// QueryContractVersion is the consumer contract version.
-	QueryContractVersion = "codeindex-query-v23"
+	QueryContractVersion = "codeindex-query-v33"
 	// TruncationReasonLimit indicates that the result limit was reached.
 	TruncationReasonLimit = "limit"
 	// TruncationReasonMaxDepth indicates traversal depth truncation.
@@ -58,6 +58,8 @@ type NodeInfo struct {
 
 // EdgeInfo is the compact edge shape returned by query tools.
 type EdgeInfo struct {
+	// Meta retains parser-owned model and value evidence across query consumers.
+	Meta                      map[string]any     `json:"meta,omitempty"`
 	CallReceiverMode          string             `json:"call_receiver_mode,omitempty"`
 	From                      string             `json:"from"`
 	To                        string             `json:"to"`

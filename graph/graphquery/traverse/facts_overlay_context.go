@@ -46,8 +46,11 @@ func (r *factsOverlayReader) GetNodeByQualNameContext(ctx context.Context, qualN
 		return nil, err
 	}
 	node, err := base.GetNodeByQualNameContext(ctx, qualName)
-	if err == nil && node != nil {
-		return node, nil
+	if err != nil {
+		return nil, err
+	}
+	if node != nil {
+		return mergeOverlayNode(node, r.byID[node.ID])
 	}
 	for _, candidate := range r.allNodes {
 		if candidate != nil && candidate.QualName == qualName {
@@ -75,7 +78,14 @@ func (r *factsOverlayReader) GetNodesByQualNamesContext(ctx context.Context, nam
 		}
 		for _, name := range names {
 			if node.QualName == name {
-				result[name] = node
+				if existing := result[name]; existing != nil && existing.ID != node.ID {
+					continue
+				}
+				merged, err := mergeOverlayNode(result[name], node)
+				if err != nil {
+					return nil, err
+				}
+				result[name] = merged
 			}
 		}
 	}
@@ -91,7 +101,7 @@ func (r *factsOverlayReader) FindNodesByNameContext(ctx context.Context, name st
 	if err != nil {
 		return nil, err
 	}
-	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Name == name })), nil
+	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Name == name }))
 }
 
 func (r *factsOverlayReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
@@ -105,7 +115,7 @@ func (r *factsOverlayReader) FindNodesByNameContainingContext(ctx context.Contex
 	}
 	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool {
 		return strings.Contains(strings.ToLower(node.Name), strings.ToLower(name))
-	})), nil
+	}))
 }
 
 func (r *factsOverlayReader) FindNodesByNamesContext(ctx context.Context, names []string) (map[string][]*basetypes.Node, error) {
@@ -121,7 +131,11 @@ func (r *factsOverlayReader) FindNodesByNamesContext(ctx context.Context, names 
 		result = make(map[string][]*basetypes.Node)
 	}
 	for _, name := range names {
-		result[name] = mergeOverlayNodes(result[name], matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Name == name }))
+		merged, err := mergeOverlayNodes(result[name], matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Name == name }))
+		if err != nil {
+			return nil, err
+		}
+		result[name] = merged
 	}
 	return result, nil
 }
@@ -135,7 +149,7 @@ func (r *factsOverlayReader) GetFileNodesContext(ctx context.Context, filePath s
 	if err != nil {
 		return nil, err
 	}
-	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.FilePath == filePath })), nil
+	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.FilePath == filePath }))
 }
 
 func (r *factsOverlayReader) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
@@ -147,7 +161,7 @@ func (r *factsOverlayReader) NodesByKindContext(ctx context.Context, kind basety
 	if err != nil {
 		return nil, err
 	}
-	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Kind == kind })), nil
+	return mergeOverlayNodes(result, matchingOverlayNodes(r.allNodes, func(node *basetypes.Node) bool { return node.Kind == kind }))
 }
 
 func (r *factsOverlayReader) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {

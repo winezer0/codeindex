@@ -304,13 +304,16 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 }
 
 type resolverFactorySpec struct {
-	language    string
-	packagePath string
-	name        string
-	returnType  string
-	argCount    *basetypes.ArityRange
-	moduleClass basetypes.ModuleClass
-	origin      string
+	resultProjection  string
+	awaitedReturnType string
+	returnPackage     string
+	language          string
+	packagePath       string
+	name              string
+	returnType        string
+	argCount          *basetypes.ArityRange
+	moduleClass       basetypes.ModuleClass
+	origin            string
 }
 type resolverMethodSpec struct {
 	language     string

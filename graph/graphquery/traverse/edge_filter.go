@@ -4,6 +4,7 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 type bindingGap struct {
@@ -45,6 +46,14 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 	var bindingGaps []bindingGap
 	for _, edge := range edges {
 		fact := basetypes.DataflowFactFromEdge(edge)
+		if !reverse && returnedValueIntoSiblingCall(state, edge) {
+			bindingGaps = append(bindingGaps, bindingGap{Code: basetypes.GapValueDefinitionMissing, Edge: edge})
+			continue
+		}
+		if exceedsValueContextBudget(state, edge, reverse, policy) {
+			bindingGaps = append(bindingGaps, bindingGap{Code: basetypes.GapValueContextBudget, Edge: edge})
+			continue
+		}
 		if edge != nil && (edge.Kind == basetypes.EdgeReads || edge.Kind == basetypes.EdgeWrites) {
 			if gap := memoryBindingGap(edge); gap != "" {
 				bindingGaps = append(bindingGaps, bindingGap{Code: gap, Edge: edge})
@@ -52,6 +61,14 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 				// Location and owner identify an access, not its written or read value.
 				bindingGaps = append(bindingGaps, bindingGap{Code: analysiscontract.GapAccessValueFlowUnproven, Edge: edge})
 			}
+			continue
+		}
+		if edge != nil && (edge.Kind == basetypes.EdgeCaptures || isCallbackCandidate(edge)) && !validCallbackProjection(edge) {
+			bindingGaps = append(bindingGaps, bindingGap{Code: basetypes.GapCallbackContextUnsupported, Edge: edge})
+			continue
+		}
+		if edge != nil && (edge.Kind == basetypes.EdgeSpawns || ((edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) && isAsyncCallMode(fact.Mode))) {
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapAsyncContextUnsupported, Edge: edge})
 			continue
 		}
 		if reverse {
@@ -74,20 +91,24 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 				continue
 			}
 			if len(state.callFrames) > 0 {
-				if edge.Kind != basetypes.EdgeArgOf || !state.callFrames[len(state.callFrames)-1].matchesArgument(edge, fact) {
+				frame := state.callFrames[len(state.callFrames)-1]
+				if edge.Kind == basetypes.EdgeArgOf && frame.IndependentReturn {
+					continue
+				}
+				if localCaptureInvocation(edge) && !frame.matchesCaptureInvocation(edge, fact) {
+					bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteConflict, Edge: edge})
+					continue
+				}
+				if edge.Kind == basetypes.EdgeValueFlow && edge.To == frame.Callee && fact.HasReturnIndex && !returnSlotMatches(frame.ReturnSlots, fact.ReturnIndex) {
+					bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
+					continue
+				}
+				if edge.Kind == basetypes.EdgeArgOf && !state.callFrames[len(state.callFrames)-1].matchesArgument(edge, fact) {
 					bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteConflict, Edge: edge})
 					continue
 				}
 			}
 			filtered = append(filtered, edge)
-			continue
-		}
-		if edge != nil && (edge.Kind == basetypes.EdgeSpawns || ((edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) && isAsyncCallMode(fact.Mode))) {
-			bindingGaps = append(bindingGaps, bindingGap{Code: gapAsyncContextUnsupported, Edge: edge})
-			continue
-		}
-		if edge != nil && state.source.valid() && (edge.Kind == basetypes.EdgeCaptures || isCallbackCandidate(edge)) {
-			bindingGaps = append(bindingGaps, bindingGap{Code: gapCallbackContextUnsupported, Edge: edge})
 			continue
 		}
 		if edge != nil && edge.Kind == basetypes.EdgeRouteToHandler && !validTaintRouteBinding(edge) {
@@ -108,6 +129,9 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			}
 		}
 		if len(state.callFrames) > 0 {
+			if basetypes.HasIndependentContentReturn(edge) {
+				continue
+			}
 			actual := dataflowCallSite(fact)
 			expected := state.callFrames[len(state.callFrames)-1]
 			if expected.matchesReturn(edge, fact) {
@@ -121,6 +145,20 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			}
 			continue
 		}
+		if asyncInternalReturn(state, edge, fact) {
+			filtered = append(filtered, edge)
+			continue
+		}
+		if internalSourceReturn(state, edge, fact) {
+			candidate := graphcopy.CloneEdge(edge)
+			candidate.Meta = graphcopy.CloneMeta(candidate.Meta)
+			candidate.Meta[basetypes.MetaCandidate] = true
+			candidate.Meta[basetypes.MetaValueProof] = basetypes.ValueProofCandidate
+			candidate.Meta[basetypes.MetaValueAssumption] = basetypes.ValueAssumptionOpaqueCall
+			filtered = append(filtered, candidate)
+			bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteMissing, Edge: edge})
+			continue
+		}
 		if state.source.valid() {
 			bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteMissing, Edge: edge})
 		}
@@ -128,6 +166,57 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 	return filtered, bindingGaps
 }
 
+// internalSourceReturn retains a possible caller when the source was created inside its callee.
+func internalSourceReturn(state pathState, edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if !state.source.valid() || edge == nil || fact.CalleeTarget != edge.From || fact.CallerCallable == "" ||
+		dataflowCallSite(fact) == "" || fact.OccurrenceID == "" || len(state.path.Edges) == 0 {
+		return false
+	}
+	previous := state.path.Edges[len(state.path.Edges)-1]
+	if previous == nil || previous.To != edge.From {
+		return false
+	}
+	returnFact := basetypes.DataflowFactFromEdge(previous)
+	if previous.Kind == basetypes.EdgeReturnsTo {
+		return returnFact.CallerCallable == edge.From && dataflowCallSite(returnFact) != "" && returnFact.OccurrenceID != ""
+	}
+	if previous.Kind != basetypes.EdgeValueFlow {
+		return false
+	}
+	return !returnFact.HasReturnIndex || !fact.HasReturnIndex || returnFact.ReturnIndex == fact.ReturnIndex
+}
+
+// asyncInternalReturn permits a source inside an admitted callback to reach its own result.
+func asyncInternalReturn(state pathState, edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if edge == nil || edge.Meta[basetypes.MetaAsyncCallbackInvocation] != true || edge.Meta[basetypes.MetaCandidate] != true ||
+		fact.CalleeTarget != edge.From || fact.CallerCallable == "" || dataflowCallSite(fact) == "" || fact.OccurrenceID == "" || len(state.path.Edges) == 0 {
+		return false
+	}
+	previous := state.path.Edges[len(state.path.Edges)-1]
+	return previous != nil && previous.Kind == basetypes.EdgeValueFlow && previous.To == edge.From
+}
+
+// returnSlotMatches accepts only the requested return alternative when one is bound.
+func returnSlotMatches(slots []int, actual int) bool {
+	if len(slots) == 0 {
+		return true
+	}
+	for _, slot := range slots {
+		if slot == actual {
+			return true
+		}
+	}
+	return false
+}
+
+// validCallbackProjection accepts only owned, temporary argument and return alternatives.
+func validCallbackProjection(edge *basetypes.Edge) bool {
+	return edge != nil && (edge.Kind == basetypes.EdgeArgOf || edge.Kind == basetypes.EdgeReturnsTo) &&
+		edge.Meta[basetypes.MetaQueryCallbackContext] == true && edge.Meta[basetypes.MetaQueryCandidateBranch] == true &&
+		edge.Meta[basetypes.MetaCallableParameterCandidate] == true
+}
+
+// isCallbackCandidate identifies explicit callback evidence without guessing callable names.
 func isCallbackCandidate(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
@@ -229,6 +318,19 @@ func taintTransitionAllowed(state pathState, edge *basetypes.Edge, reverse bool,
 		return true
 	}
 	return taintCarrierEdgeForEdge(edge)
+}
+
+// returnedValueIntoSiblingCall identifies a return being reused as an unrelated call execution.
+func returnedValueIntoSiblingCall(state pathState, edge *basetypes.Edge) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeCalls || len(state.path.Edges) == 0 {
+		return false
+	}
+	previous := state.path.Edges[len(state.path.Edges)-1]
+	if previous == nil || previous.Kind != basetypes.EdgeValueFlow || previous.To != edge.From {
+		return false
+	}
+	kind := basetypes.ToNodeFromID(previous.From).NodeKind
+	return (kind == basetypes.KindLocal || kind == basetypes.KindParam) && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(previous.To).NodeKind)
 }
 
 func taintCarrierEdge(kind basetypes.EdgeKind) bool {

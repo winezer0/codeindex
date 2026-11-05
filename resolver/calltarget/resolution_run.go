@@ -94,7 +94,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if err := runCtx.Err(); err != nil {
 			return count, err
 		}
-		if ctx.isFilteredCall(e) {
+		if ctx.isFilteredCall(e) || e.Meta[basetypes.MetaAsyncCallbackInvocation] == true {
 			continue
 		}
 		if lexicalProjectionCall(ctx, e) != nil {
@@ -103,11 +103,38 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if refreshLexicalDecision(ctx, e) {
 			recordMutation(e, basetypes.EdgeKeyOf(e))
 		}
+		if refreshLiteralArguments(ctx, e) {
+			recordMutation(e, basetypes.EdgeKeyOf(e))
+		}
 		previousKey := basetypes.EdgeKeyOf(e)
 		if invalidateLexicalSourceTarget(ctx, e) {
 			recordMutation(e, previousKey)
 		}
+		if canonical := canonicalCallableTarget(ctx, e); canonical != nil {
+			oldKey := basetypes.EdgeKeyOf(e)
+			if e.Meta == nil {
+				e.Meta = make(map[string]any)
+			}
+			e.Meta[basetypes.MetaLexicalName] = ctx.nodeByID[e.To].Name
+			if applyResolvedDecision(ctx, e, canonical, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget) {
+				recordMutation(e, oldKey)
+				count++
+				continue
+			}
+		}
 		target := basetypes.ToNodeFromID(e.To)
+		if e.Kind == basetypes.EdgeCalls && !target.IsResolved && edgeLanguage(e) == basetypes.LanguageCpp && hasReceiverHint(e) {
+			oldKey := basetypes.EdgeKeyOf(e)
+			resolved, err := r.resolveIncludedCatalogMethod(ctx, e, target, target.Name)
+			if err != nil {
+				return count, err
+			}
+			if resolved {
+				recordMutation(e, oldKey)
+				count++
+				continue
+			}
+		}
 		if (!target.IsResolved || target.SystemLayer == basetypes.SystemLayerBuiltin || supportsLexicalLanguage(edgeLanguage(e))) && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) && lexicalBuiltinShadow(ctx, e, target.Name) {
 			if _, builtin := lookupBuiltinKind(edgeLanguage(e), target.Name, basetypes.KindFunction); builtin || supportsLexicalLanguage(edgeLanguage(e)) {
 				oldKey := basetypes.EdgeKeyOf(e)
@@ -172,6 +199,18 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if lexicalBuiltinShadow(ctx, e, tn.Name) {
 			continue
 		}
+		if tn.IsResolved && tn.NodeKind == basetypes.KindMethod && tn.TypeName == basetypes.ReceiverTypeWildcard && basetypes.IsExternalEdge(e) {
+			oldKey := basetypes.EdgeKeyOf(e)
+			resolved, err := r.resolveImportedExtension(ctx, e, resolvedEdgeTargetName(ctx, e))
+			if err != nil {
+				return count, err
+			}
+			if resolved {
+				recordMutation(e, oldKey)
+				count++
+				continue
+			}
+		}
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
 		}
@@ -179,7 +218,15 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		request.Target = tn
 		if imported, ok := importedSymbolFromRequest(request); ok {
 			oldKey := basetypes.EdgeKeyOf(e)
-			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
+			resolved := r.resolveImportedSymbol(ctx, e, imported)
+			if !resolved {
+				var err error
+				resolved, err = r.resolveCatalogImportedCallable(ctx, e, tn, imported)
+				if err != nil {
+					return count, err
+				}
+			}
+			if resolved || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
 				recordMutation(e, oldKey)
 				count++
 				continue
@@ -380,6 +427,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		methodSetParents:     make(map[string][]methodSetRelation),
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
+		referencesByObject:   make(map[string][]*basetypes.Node),
 		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
 		callCandidateCache:   make(map[string]candidatepipeline.Evaluation),
 		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
@@ -406,6 +454,9 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 			continue
 		}
 		ctx.nodeByID[n.ID] = n
+		if object, ok := n.Meta[basetypes.MetaMemoryLocation].(string); ok && object != "" && n.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessBind {
+			ctx.referencesByObject[object] = append(ctx.referencesByObject[object], n)
+		}
 		if n.Name != "" {
 			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
 			ctx.indexPHPNodeNames(n)

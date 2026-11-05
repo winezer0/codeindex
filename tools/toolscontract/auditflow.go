@@ -35,6 +35,7 @@ type PotentialPath struct {
 // Gap explains incomplete call-path evidence. It must not be interpreted as
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
+	Diagnostic        *basetypes.StageDiagnostic    `json:"diagnostic,omitempty"`
 	ID                string                        `json:"id,omitempty"`
 	Scope             analysiscontract.GapScope     `json:"scope,omitempty"`
 	Code              string                        `json:"code"`
@@ -71,8 +72,8 @@ type GraphPath struct {
 }
 
 const (
-	FlowPathVerified      = "verified"
-	FlowPathCandidate     = "candidate"
+	FlowPathVerified      = basetypes.ValueProofVerified
+	FlowPathCandidate     = basetypes.ValueProofCandidate
 	FlowPathExecutionOnly = "execution_only"
 )
 

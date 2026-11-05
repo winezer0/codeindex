@@ -179,7 +179,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err != nil {
 		return res, err
 	}
-	global, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
+	global, err := mi.runGlobalResolve(ctx, repos, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
 	if err != nil {
 		return res, err
 	}
@@ -206,7 +206,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		}
 	}
 	if semanticChanged {
-		postSemantic, err := mi.runGlobalResolve(ctx, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
+		postSemantic, err := mi.runGlobalResolve(ctx, repos, len(repos) > 0 && !repos[0].Config.EnableStdlibCallableFallback)
 		if err != nil {
 			return res, fmt.Errorf("post-semantic global resolve: %w", err)
 		}
@@ -389,12 +389,16 @@ func repoPrefixOf(repo RepoConfig) string {
 	}
 	return repo.Precontext.Repo.RepoPrefix
 }
-func (mi *MultiIndexer) runGlobalResolve(ctx context.Context, disableStdlibCallableFallback bool) (resolverpipeline.Result, error) {
+
+// runGlobalResolve retains each repository's caller-owned location limits in the shared graph.
+func (mi *MultiIndexer) runGlobalResolve(ctx context.Context, repos []RepoConfig, disableStdlibCallableFallback bool) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
 		Context:                       ctx,
 		Graph:                         mi.graph,
 		PendingDataflow:               mi.pendingDataflowStore,
 		DisableStdlibCallableFallback: disableStdlibCallableFallback,
+		LocationLimits:                repositoryLocationLimits(ctx, repos, mi.graph),
+		AsyncLimits:                   repositoryAsyncLimits(ctx, repos, mi.graph),
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},

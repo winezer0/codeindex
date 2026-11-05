@@ -129,6 +129,7 @@ func TestCppRefreshPreservesLookupRoot(t *testing.T) {
 	// Parser uncertainty survives fresh ordinary lookup evidence.
 	require.False(t, refreshLexicalDecision(ctx, edge))
 	require.True(t, cppLexicalBlocked(ctx, edge, "choose"))
+	require.True(t, lexicalBuiltinShadow(ctx, edge, "choose"))
 	edge.Meta[basetypes.MetaLexicalState] = basetypes.LexicalBound
 	for range 2 {
 		require.True(t, refreshLexicalDecision(ctx, edge))

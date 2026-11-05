@@ -169,10 +169,14 @@ func (g *Graph) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs 
 	all := g.allEdges()
 	result := make([]*basetypes.Edge, 0)
 	for _, edge := range all {
-		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+		if edge == nil {
 			continue
 		}
-		for _, id := range candidateTargetIDs(edge.Meta) {
+		candidates := candidateTargetIDs(edge.Meta)
+		if len(candidates) == 0 || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		for _, id := range candidates {
 			if _, exists := wanted[id]; exists {
 				result = append(result, edge)
 				break

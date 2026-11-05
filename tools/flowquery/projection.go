@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest, policy querypolicy.Policy, revision analysiscontract.Revision, existing map[string]bool, traced flowresult.Result, filter toolscontract.ScopeFilter) (toolscontract.FlowPathResult, error) {
@@ -76,7 +77,7 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 		if converted.BoundaryEdge != nil {
 			boundaryIdentity = edgeInfoIdentity([]toolscontract.EdgeInfo{*converted.BoundaryEdge})
 		}
-		converted.ID = stableEvidenceID("gap", converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), boundaryIdentity)
+		converted.ID = stableEvidenceID("gap", basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), boundaryIdentity)
 		result.Gaps = append(result.Gaps, converted)
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
@@ -111,7 +112,7 @@ func pathHasCandidateDataflowEdge(path graphquery.Path) bool {
 		if edge == nil || !taintEvidenceEdge(edge.Kind) || edge.Meta == nil {
 			continue
 		}
-		if value, ok := edge.Meta[basetypes.MetaCandidate].(bool); ok && value {
+		if basetypes.IsCandidateValueEdge(edge) {
 			return true
 		}
 	}
@@ -365,6 +366,7 @@ func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
 	framework, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
 	candidate, candidateStatus := edgeCandidateMetadata(edge)
 	result := toolscontract.EdgeInfo{
+		Meta: graphcopy.CloneMeta(edge.Meta),
 		From: edge.From, To: edge.To, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol,
 		ArgIndex: fact.ArgIndex, HasArgIndex: fact.HasArgIndex, ReturnPosition: fact.ReturnIndex, HasReturnPosition: fact.HasReturnIndex,
 		CallSiteID: fact.CallSiteID, OccurrenceID: fact.OccurrenceID, CallerCallable: fact.CallerCallable,
@@ -403,7 +405,7 @@ func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {
 }
 
 func gapInfo(gap flowresult.Gap) toolscontract.Gap {
-	result := toolscontract.Gap{Code: gap.Code, Scope: gap.Scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Vias: append([]string(nil), gap.Vias...), CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...), Confidence: gap.Confidence, Truncated: gap.Truncated, LowerBound: cloneInt(gap.LowerBound)}
+	result := toolscontract.Gap{Diagnostic: gap.Diagnostic, Code: gap.Code, Scope: gap.Scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Vias: append([]string(nil), gap.Vias...), CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...), Confidence: gap.Confidence, Truncated: gap.Truncated, LowerBound: cloneInt(gap.LowerBound)}
 	for _, edge := range gap.EvidenceEdges {
 		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))
 	}

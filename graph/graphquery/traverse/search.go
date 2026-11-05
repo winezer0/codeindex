@@ -12,6 +12,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+const candidateBudgetMessage = "query candidate budget was exhausted"
+
 // NewEngine builds the complete default query engine under ctx.
 func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*Engine, error) {
 	if err := contextError(ctx); err != nil {
@@ -40,6 +42,9 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	}
 	ctx, work := withQueryWorkStats(ctx)
 	policy := querypolicy.Normalize(request.Policy)
+	if policy.Profile == basetypes.FlowTaint {
+		ctx = withValueFlowGapCache(ctx, policy.Budget.MaxNodes)
+	}
 	if err := e.refreshProjectionRevision(ctx, policy); err != nil {
 		return QueryResult{Error: err}
 	}
@@ -67,12 +72,32 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		}
 	}
 	reconcileSourceBindingGaps(&result, policy.Profile)
+	for _, code := range e.view.gapCodes {
+		result.Gaps = appendQueryGap(result.Gaps, QueryGap{Code: code, Scope: analysiscontract.GapScopeQuery})
+	}
+	if policy.Profile == basetypes.FlowTaint {
+		result.Gaps = structuralCallThroughGaps(result.Gaps, result.Paths)
+		ids := append(append([]string(nil), request.Starts...), request.Targets...)
+		ids = append(ids, resultNodeIDs(result)...)
+		gaps, err := e.valueFlowCompletenessGaps(ctx, ids)
+		if err != nil {
+			result.Error = err
+			return result
+		}
+		for _, gap := range gaps {
+			result.Gaps = appendQueryGap(result.Gaps, gap)
+		}
+	}
+	result.Truncated = result.Truncated || work.candidateLowerBound > 0
 	if result.Truncated {
 		code := graphquery.TruncationGeneric
 		message := "query traversal was bounded"
+		lowerBound := policy.Budget.MaxDepth + 1
 		switch {
 		case cancelled(ctx):
 			code, message = graphquery.TruncationCancelled, "query context was cancelled"
+		case work.candidateLowerBound > 0:
+			code, message, lowerBound = graphquery.TruncationMaxCandidates, candidateBudgetMessage, work.candidateLowerBound
 		case resultDepth(result) >= policy.Budget.MaxDepth:
 			code, message = graphquery.TruncationMaxDepth, "query depth budget was exhausted"
 		case result.Stats.TraversedEdges >= policy.Budget.MaxEdges:
@@ -88,7 +113,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
 		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
 			Code: code, Scope: analysiscontract.GapScopeQuery,
-			Truncated: true, LowerBound: policy.Budget.MaxDepth + 1,
+			Truncated: true, LowerBound: lowerBound,
 		})
 	}
 	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
@@ -130,7 +155,7 @@ func derivePathState(path Path) ResolutionState {
 }
 func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
 	for _, existing := range gaps {
-		if existing.Code == gap.Code && existing.Scope == gap.Scope && existing.From == gap.From && existing.To == gap.To && existing.BreakpointNodeID == gap.BreakpointNodeID && slices.Equal(existing.PrefixNodeIDs, gap.PrefixNodeIDs) && existing.Kind == gap.Kind && sameGapEdge(existing.BoundaryEdge, gap.BoundaryEdge) {
+		if basetypes.ValueFlowDiagnosticIdentity(existing.Diagnostic) == basetypes.ValueFlowDiagnosticIdentity(gap.Diagnostic) && existing.Code == gap.Code && existing.Scope == gap.Scope && existing.From == gap.From && existing.To == gap.To && existing.BreakpointNodeID == gap.BreakpointNodeID && slices.Equal(existing.PrefixNodeIDs, gap.PrefixNodeIDs) && existing.Kind == gap.Kind && sameGapEdge(existing.BoundaryEdge, gap.BoundaryEdge) {
 			return gaps
 		}
 	}

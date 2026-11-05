@@ -31,16 +31,18 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 	}
 	if factory, ok := stdlib.LookupFactoryReturn(language, packagePath, name); ok {
 		return resolverFactorySpec{
-			language: factory.Language, packagePath: factory.PackagePath,
-			name: factory.Name, returnType: factory.ReturnType,
+			resultProjection: factoryResultProjection(factory.ContentModel),
+			language:         factory.Language, packagePath: factory.PackagePath,
+			name: factory.Name, returnType: factory.ReturnType, awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
 			argCount: factory.ArgCount, moduleClass: basetypes.ModuleStandardLibrary,
 			origin: basetypes.OriginASTResolved,
 		}, true
 	}
 	if factory, ok := externalapi.LookupFactoryReturn(language, packagePath, name); ok {
 		return resolverFactorySpec{
-			language: factory.Language, packagePath: factory.PackagePath,
-			name: factory.Name, returnType: factory.ReturnType,
+			resultProjection: factoryResultProjection(factory.ContentModel),
+			language:         factory.Language, packagePath: factory.PackagePath,
+			name: factory.Name, returnType: factory.ReturnType, awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
 			argCount: factory.ArgCount, moduleClass: basetypes.ModuleDependency,
 			origin: basetypes.OriginASTInferred,
 		}, true
@@ -175,6 +177,12 @@ func importBindingAliases(edge *basetypes.Edge, target *basetypes.ToNode) []stri
 
 // resolveUnmatchedImportedSymbol preserves the authoritative import alias to avoid falling back to a local same-name symbol.
 func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
+	if edgeLanguage(edge) == basetypes.LanguageKotlin && target.NodeKind == basetypes.KindMethod && target.Name != "" && target.Name != imported.name {
+		if edge.Meta == nil {
+			edge.Meta = map[string]any{}
+		}
+		edge.Meta[basetypes.MetaImportLocalName] = target.Name
+	}
 	target.Name = imported.name
 	if target.Method != "" {
 		target.Method = imported.name
@@ -407,17 +415,29 @@ func (facts *receiverVariableFacts) receiverLocal() *basetypes.Node {
 	}
 	return facts.local
 }
+
+// inferReceiverImportPath requires a unique imported API and preserves visible source types.
 func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes.Edge, receiverType, methodName string) string {
 	if r == nil || ctx == nil || edge == nil || receiverType == "" || methodName == "" || exactImportPath(edge) != "" {
 		return ""
 	}
-	key := ctx.importBindingFileKeyForEdge(edge)
-	for _, binding := range ctx.bindingsByFile[key] {
-		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), binding.ImportPath, receiverType, methodName); ok {
-			return binding.ImportPath
+	caller := ctx.nodeByID[edge.From]
+	for _, candidate := range callresolution.FilterTypeNodes(ctx.nodesByName[simpleTypeName(receiverType)]) {
+		if candidate.FilePath != "" && receiverCallerScopeAllows(caller, candidate) && !receiverTypePackageMismatch(receiverType, candidate) {
+			return ""
 		}
 	}
-	return ""
+	key := ctx.importBindingFileKeyForEdge(edge)
+	matched := ""
+	for _, binding := range ctx.bindingsByFile[key] {
+		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), binding.ImportPath, receiverType, methodName); ok {
+			if matched != "" && matched != binding.ImportPath {
+				return ""
+			}
+			matched = binding.ImportPath
+		}
+	}
+	return matched
 }
 
 // localConstructorType infers the type name from the constructor call on the same line as the local variable declaration.

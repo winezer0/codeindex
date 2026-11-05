@@ -122,8 +122,22 @@ func assertPythonReceiverParameters(t *testing.T, store graph_store.Store) {
 		}
 		from, to := basetypes.ToNodeFromID(e.From), basetypes.ToNodeFromID(e.To)
 		if target := map[int]string{78: "from_with_alias", 87: "from_type_alias", 96: "from_walrus_alias", 107: "from_match_capture"}[e.Line]; target != "" {
-			if from.NodeKind != basetypes.KindParam || !from.IsResolved || to.NodeKind != basetypes.KindMethod || to.Name != target || e.Meta[basetypes.MetaSynthetic] != true || e.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonUnresolvedTarget {
-				t.Errorf("shadowed descriptor argument was confirmed: %s -> %s metadata=%v", from.Name, to.Name, e.Meta)
+			exclusions, err := basetypes.DecodeCandidateExclusions(e.Meta[basetypes.MetaCandidateExclusions])
+			if err != nil {
+				t.Errorf("shadowed descriptor argument exclusions: %v", err)
+			}
+			arityConflict := false
+			for _, exclusion := range exclusions {
+				if exclusion.Reason == basetypes.CandidateExclusionArityConflict && basetypes.ToNodeFromID(exclusion.CandidateID).Name == target {
+					arityConflict = true
+					break
+				}
+			}
+			// The operand edge is a real source fact. Require its descriptor call
+			// target to stay unresolved because the explicit receiver convention
+			// cannot be proven after the decorator name was rebound.
+			if from.NodeKind != basetypes.KindParam || !from.IsResolved || to.NodeKind != basetypes.KindMethod || to.Name != target || to.IsResolved || e.ResolutionState != basetypes.ResolutionUnresolved || e.Meta[basetypes.MetaCandidateStatus] != basetypes.CandidateStatusUnresolved || !arityConflict {
+				t.Errorf("shadowed descriptor argument target must remain unresolved: %s -> %s state=%v metadata=%v", from.Name, to.Name, e.ResolutionState, e.Meta)
 			}
 			got = append(got, fmt.Sprintf("%d:%s:%s:%v", e.Line, from.Name, to.Name, e.Meta[basetypes.MetaArgIndex]))
 			continue

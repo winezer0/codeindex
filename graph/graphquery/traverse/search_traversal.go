@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -25,6 +26,11 @@ func (e *Engine) bidirectional(ctx context.Context, starts, targets []string, po
 }
 
 func selectReturnedPaths(result QueryResult, policy Policy) QueryResult {
+	if policy.Profile == basetypes.FlowTaint {
+		for i := range result.Paths {
+			result.Paths[i].ValueProof = graphquery.ValueProofOf(result.Paths[i])
+		}
+	}
 	if policy.ReturnMode == querypolicy.ReturnTopPaths || len(result.Paths) < 2 {
 		return result
 	}
@@ -91,6 +97,10 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 			source = binding
 		}
 		fact := basetypes.DataflowFactFromEdge(edge)
+		callFrames = transitionCaptureFrames(callFrames, edge, reverse, state.node, policy)
+		if !reverse && len(callFrames) > 0 && edge.Kind == basetypes.EdgeValueFlow && fact.HasReturnIndex && edge.To == callFrames[len(callFrames)-1].Callee {
+			callFrames[len(callFrames)-1].ReturnSlots = []int{fact.ReturnIndex}
+		}
 		if reverse {
 			switch edge.Kind {
 			case basetypes.EdgeReturnsTo:
@@ -132,6 +142,8 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 	return result
 }
 
+const independentReturnIdentity = "\x00independent-return"
+
 func taintStateIdentity(node string, frames []taintCallFrame, framework basetypes.FrameworkBinding) string {
 	identity := node
 	if framework.Valid() {
@@ -139,6 +151,12 @@ func taintStateIdentity(node string, frames []taintCallFrame, framework basetype
 	}
 	for _, frame := range frames {
 		identity += "\x00" + frame.Caller + "\x00" + frame.Callee + "\x00" + frame.CallSiteID + "\x00" + frame.OccurrenceID
+		if frame.IndependentReturn {
+			identity += independentReturnIdentity
+		}
+		if frame.Creator.Valid() {
+			identity += "\x00" + frame.Creator.Caller + "\x00" + frame.Creator.Callee + "\x00" + frame.Creator.CallSite + "\x00" + frame.Creator.Occurrence
+		}
 		if frame.HasArgumentSlot {
 			identity += "\x00arg:" + strconv.Itoa(frame.ArgumentSlot)
 		}

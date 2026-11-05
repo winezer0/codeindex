@@ -61,6 +61,10 @@ func ResolveReceiverValueFlow(ctx context.Context, reader graph_store.ContextGra
 			if edge == nil || (edge.Kind != basetypes.EdgeValueFlow && edge.Kind != basetypes.EdgeArgOf && edge.Kind != basetypes.EdgeReturnsTo) {
 				continue
 			}
+			// An argument's type does not define the result type of its callee.
+			if edge.Kind == basetypes.EdgeArgOf && node != nil && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod || node.Kind == basetypes.KindClosure) {
+				continue
+			}
 			if _, seen := visited[edge.From]; seen {
 				continue
 			}

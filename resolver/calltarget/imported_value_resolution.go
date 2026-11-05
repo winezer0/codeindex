@@ -371,6 +371,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
+	candidates = filterImpossibleStaticReceivers(ctx, e, receiverType, candidates)
 	annotateCandidateEvidence(ctx, e, candidates, basetypes.CandidateMatchReceiverType,
 		basetypes.ResolverReasonCrossFileOrDynamic, tn.PkgName, methodName)
 	if e.Meta == nil {
@@ -378,6 +379,20 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 	}
 	e.Meta[basetypes.MetaReceiverType] = receiverType
 	return true, nil
+}
+
+// filterImpossibleStaticReceivers removes private static receiver conflicts while retaining dynamic candidates.
+func filterImpossibleStaticReceivers(ctx *ResolverContext, edge *basetypes.Edge, receiver string, candidates []*basetypes.Node) []*basetypes.Node {
+	retained := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate != nil && candidate.Language == basetypes.LanguageJava && candidate.Meta[basetypes.MetaIsStatic] == true && candidate.Meta[basetypes.MetaVisibility] == basetypes.VisibilityPrivate && candidate.TypeName != "" {
+			if _, _, compatible := receiverCandidateRank(ctx, candidate, receiver, edge); !compatible {
+				continue
+			}
+		}
+		retained = append(retained, candidate)
+	}
+	return retained
 }
 func syntheticNodeKind(edgeKind basetypes.EdgeKind, targetKind basetypes.NodeKind) basetypes.NodeKind {
 	if targetKind != "" {

@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// CollectResultNodesContext captures path and seed-candidate nodes in one reader snapshot.
+// CollectResultNodesContext captures path, incomplete-boundary and seed nodes in one reader snapshot.
 func CollectResultNodesContext(
 	ctx context.Context,
 	reader graph_store.ContextNodeReader,
@@ -25,6 +25,7 @@ func CollectResultNodesContext(
 	return cloneResultNodes(nodes), nil
 }
 
+// resultNodeIDs retains evidence identities even when no complete path was materialized.
 func resultNodeIDs(result QueryResult, candidateGroups ...[]graphquery.SeedCandidate) []string {
 	ids := make([]string, 0)
 	seen := make(map[string]struct{})
@@ -38,9 +39,23 @@ func resultNodeIDs(result QueryResult, candidateGroups ...[]graphquery.SeedCandi
 		seen[id] = struct{}{}
 		ids = append(ids, id)
 	}
-	for _, path := range result.Paths {
-		for _, id := range path.Nodes {
+	for _, paths := range [][]Path{result.Paths, result.BoundaryPaths} {
+		for _, path := range paths {
+			for _, id := range path.Nodes {
+				add(id)
+			}
+		}
+	}
+	for _, gap := range result.Gaps {
+		for _, id := range []string{gap.From, gap.To, gap.BreakpointNodeID} {
 			add(id)
+		}
+		for _, id := range gap.PrefixNodeIDs {
+			add(id)
+		}
+		if gap.BoundaryEdge != nil {
+			add(gap.BoundaryEdge.From)
+			add(gap.BoundaryEdge.To)
 		}
 	}
 	for _, candidates := range candidateGroups {
@@ -53,6 +68,7 @@ func resultNodeIDs(result QueryResult, candidateGroups ...[]graphquery.SeedCandi
 	return ids
 }
 
+// cloneResultNodes detaches all mutable node fields through the shared graph copy contract.
 func cloneResultNodes(nodes map[string]*basetypes.Node) map[string]*basetypes.Node {
 	if len(nodes) == 0 {
 		return nil
@@ -62,22 +78,7 @@ func cloneResultNodes(nodes map[string]*basetypes.Node) map[string]*basetypes.No
 		if node == nil {
 			continue
 		}
-		copyNode := *node
-		if node.ArgCount != nil {
-			arity := *node.ArgCount
-			if node.ArgCount.Max != nil {
-				max := *node.ArgCount.Max
-				arity.Max = &max
-			}
-			copyNode.ArgCount = &arity
-		}
-		if node.Meta != nil {
-			copyNode.Meta = make(map[string]any, len(node.Meta))
-			for key, value := range node.Meta {
-				copyNode.Meta[key] = value
-			}
-		}
-		result[id] = &copyNode
+		result[id] = graph_store.CloneNode(node)
 	}
 	return result
 }

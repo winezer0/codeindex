@@ -5,17 +5,20 @@ const (
 	DefaultMaxPaths = 100
 	// DefaultMaxEdges is the shared default edge work bound.
 	DefaultMaxEdges = 10000
+	// DefaultMaxContextDepth bounds invocation-sensitive frame nesting.
+	DefaultMaxContextDepth = 4
 )
 
 // Budget provides common bounds for graph-query work and output.
 type Budget struct {
-	MaxNodes      int
-	MaxEdges      int
-	MaxDepth      int
-	MaxPaths      int
-	MaxStates     int
-	MaxFanout     int
-	MaxCandidates int
+	MaxNodes        int
+	MaxEdges        int
+	MaxDepth        int
+	MaxPaths        int
+	MaxStates       int
+	MaxFanout       int
+	MaxCandidates   int
+	MaxContextDepth int
 }
 
 // WithDefaults fills non-positive limits from defaults.
@@ -40,6 +43,9 @@ func (b Budget) WithDefaults(defaults Budget) Budget {
 	}
 	if b.MaxCandidates <= 0 {
 		b.MaxCandidates = defaults.MaxCandidates
+	}
+	if b.MaxContextDepth <= 0 {
+		b.MaxContextDepth = defaults.MaxContextDepth
 	}
 	return b
 }

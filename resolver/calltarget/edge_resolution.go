@@ -99,6 +99,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	}
 	request := newResolutionRequest(ctx, e)
 	tn := request.Target
+	if e.Kind == basetypes.EdgeCalls && !tn.IsResolved && resolveLexicalCallableValue(ctx, e, toNodeSymbolName(tn)) {
+		return true, nil
+	}
 	if !tn.IsResolved && edgeLanguage(e) == basetypes.LanguageCpp && (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField {
 		if target := cppFieldCandidate(ctx, e); target != nil {
 			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
@@ -166,8 +169,16 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if resolved {
 				return true, nil
 			}
+			if resolved, err := r.resolveImportedExtension(ctx, e, receiverMethod); resolved || err != nil {
+				return resolved, err
+			}
 			if receiverConstraintModeFor(ctx, e) != receiverConstraintInactive {
 				return r.resolveUnmatchedReceiverCall(ctx, e, tn, receiverMethod)
+			}
+		}
+		if e.Kind == basetypes.EdgeCalls && !hasReceiverHint(e) {
+			if resolved, err := r.resolveImportedExtension(ctx, e, targetName); resolved || err != nil {
+				return resolved, err
 			}
 		}
 		if e.Kind == basetypes.EdgeCalls && r.resolveImportedFileCall(ctx, e, targetName) {
@@ -178,6 +189,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				return true, nil
 			}
 			return r.resolveSyntheticTypeRelation(ctx, e, tn, targetName), nil
+		}
+		if r.resolveIncludedCatalogCall(ctx, e) {
+			return true, nil
 		}
 		if imported, ok := importedSymbolFromRequest(request); ok {
 			if r.resolveImportedSymbol(ctx, e, imported) {
@@ -195,6 +209,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			return false, err
 		} else if resolved {
 			return true, nil
+		}
+		if resolved, err := r.resolveCatalogPreludeCallable(ctx, e, tn); resolved || err != nil {
+			return resolved, err
 		}
 		if e.Kind == basetypes.EdgeArgOf {
 			if r.resolveArgOfByCallsite(ctx, e, targetName) {
@@ -385,7 +402,10 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	}
 	packagePath := stdlib.CanonicalPackagePath(language, imported.importPath)
 	name := imported.name
-	kind := target.NodeKind
+	kind := catalogNamespaceCallableKind(edge, target, language, packagePath, name)
+	if kind == basetypes.KindFunction {
+		target.TypeName = ""
+	}
 	if packagePath == "" || name == "" || (kind != basetypes.KindFunction && kind != basetypes.KindMethod) {
 		return false, nil
 	}
@@ -414,11 +434,17 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 		if target.TypeName == "" {
 			return false, nil
 		}
-		if method, ok := stdlib.LookupReceiverMethod(language, packagePath, target.TypeName, name); ok {
+		packagePath = catalogReceiverPackage(language, packagePath, target.TypeName)
+		if method, ok := stdlib.LookupReceiverMethod(language, packagePath, target.TypeName, name); ok && method.ReceiverPackage == "" {
 			if !stdlib.ArityCompatible(method.ArgCount, receiverCallArgCount(edge)) {
 				return false, nil
 			}
 			arity, exact = method.ArgCount, true
+		} else if method, ok := externalapi.LookupReceiverMethod(language, packagePath, target.TypeName, name); ok && method.ReceiverPackage == "" {
+			if !stdlib.ArityCompatible(method.ArgCount, receiverCallArgCount(edge)) {
+				return false, nil
+			}
+			arity, exact, moduleClass = method.ArgCount, true, basetypes.ModuleDependency
 		}
 	}
 	fallbackAllowed := moduleClass == basetypes.ModuleStandardLibrary && r.stdlibCallableFallbackEnabled && stdlib.AllowsCallableFallback(language, packagePath, kind)
@@ -459,6 +485,9 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	persisted.ResolutionState = basetypes.ResolutionExternal
 	persisted.DeclarationOrigin = basetypes.DeclarationSynthetic
 	persisted.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true})
+	if kind == basetypes.KindMethod && name == target.TypeName && edgeHasBoolMeta(edge, basetypes.MetaIsConstructor) {
+		persisted.Meta[basetypes.MetaIsConstructor] = true
+	}
 	persisted.InitNodeID()
 	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
 		return false, err
@@ -593,7 +622,10 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		ModuleClass:       spec.moduleClass,
 		ResolutionState:   basetypes.ResolutionExternal,
 		DeclarationOrigin: basetypes.DeclarationSynthetic,
-		Meta:              syntheticNodeMeta(map[string]any{"external_call": true}),
+		Meta:              syntheticNodeMeta(map[string]any{basetypes.MetaExternalCall: true}),
+	}
+	if spec.name == spec.receiverType && edgeHasBoolMeta(edge, basetypes.MetaIsConstructor) {
+		node.Meta[basetypes.MetaIsConstructor] = true
 	}
 	fallback := ctx.nodeByID[edge.From]
 	if fallback == nil {
@@ -661,5 +693,5 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 
 // isCallableCandidate reports whether a node can be selected as a call target.
 func isCallableCandidate(node *basetypes.Node) bool {
-	return node != nil && !basetypes.IsCandidateNode(node) && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod)
+	return node != nil && !basetypes.IsCandidateNode(node) && (node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod || node.Kind == basetypes.KindClosure)
 }

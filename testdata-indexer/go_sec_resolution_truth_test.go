@@ -69,7 +69,7 @@ func TestIndexer_GoSecResolutionTruth(t *testing.T) {
 	}
 }
 
-// TestIndexer_GoResolutionModeMonotonicity verifies optional flow does not rewrite fast targets.
+// TestIndexer_GoResolutionModeMonotonicity verifies optional flow and compiler refinements preserve fast targets.
 func TestIndexer_GoResolutionModeMonotonicity(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping repeated Go fixture mode-matrix indexing in short mode")
@@ -82,7 +82,7 @@ func TestIndexer_GoResolutionModeMonotonicity(t *testing.T) {
 	require.Subset(t, resolvedSemanticSignatures(full), resolvedSemanticSignatures(base), "full value flow must preserve every fast resolved target")
 	require.Empty(t, resolvedCandidateSignatures(full))
 	semantic, _, _, _, _, _, _, _ := indexerRunWithConfig(t, root, newWebUICompatibleIndexerConfig())
-	require.Subset(t, resolvedSemanticSignatures(semantic), resolvedSemanticSignatures(base), "Go Analysis must preserve every fast resolved target")
+	require.Subset(t, resolvedCompilerSignatures(semantic), resolvedSemanticSignatures(base), "Go Analysis must preserve every fast resolved target and source occurrence")
 	require.Empty(t, resolvedCandidateSignatures(semantic))
 }
 
@@ -113,6 +113,68 @@ func resolvedSemanticSignatures(edges []*basetypes.Edge) []string {
 	return filteredGoEdgeSignatures(edges, func(edge *basetypes.Edge) bool {
 		return edge != nil && !basetypes.IsUnresolvedTarget(edge.To) && edge.Kind != basetypes.EdgeValueFlow
 	})
+}
+
+// resolvedCompilerSignatures admits only compiler-proven lexical refinements at the exact original target and position.
+func resolvedCompilerSignatures(edges []*basetypes.Edge) []string {
+	result := resolvedSemanticSignatures(edges)
+	for _, edge := range edges {
+		if !compilerProvenLexicalReference(edge) {
+			continue
+		}
+		read := *edge
+		read.Kind = basetypes.EdgeReads
+		result = append(result, filteredGoEdgeSignatures([]*basetypes.Edge{&read}, func(*basetypes.Edge) bool { return true })...)
+	}
+	sort.Strings(result)
+	return result
+}
+
+// compilerProvenLexicalReference excludes storage accesses and speculative or unconfirmed references.
+func compilerProvenLexicalReference(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeReferences || edge.Origin != basetypes.OriginLSPResolved || edge.Meta[basetypes.MetaSemanticSource] != "go-typecheck" || basetypes.IsUnresolvedTarget(edge.To) || edge.Meta[basetypes.MetaCandidate] == true || basetypes.HasCandidateEvidence(edge) {
+		return false
+	}
+	kind := basetypes.ToNodeFromID(edge.To).NodeKind
+	return kind == basetypes.KindLocal || kind == basetypes.KindParam
+}
+
+// TestCompilerReferenceRefinement requires exact occurrence identity and never relaxes field or global reads.
+func TestCompilerReferenceRefinement(t *testing.T) {
+	tests := []struct {
+		name, origin, provider string
+		kind                   basetypes.NodeKind
+		line, col              int
+		candidate, want        bool
+	}{
+		{"local", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindLocal, 2, 4, false, true},
+		{"parameter", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindParam, 2, 4, false, true},
+		{"field", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindField, 2, 4, false, false},
+		{"global", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindVariable, 2, 4, false, false},
+		{"unconfirmed", basetypes.OriginASTResolved, "go-typecheck", basetypes.KindLocal, 2, 4, false, false},
+		{"other provider", basetypes.OriginLSPResolved, "other", basetypes.KindLocal, 2, 4, false, false},
+		{"candidate", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindLocal, 2, 4, true, false},
+		{"other line", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindLocal, 3, 4, false, false},
+		{"other column", basetypes.OriginLSPResolved, "go-typecheck", basetypes.KindLocal, 2, 5, false, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			target := basetypes.ToNode{NodeKind: test.kind, Name: "value", FilePath: "unit.go", StartLine: 1, StartCol: 1, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+			read := &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeReads, SourceFile: "unit.go", Line: 2, SourceCol: 4}
+			proof := *read
+			proof.Kind, proof.Origin, proof.Line, proof.SourceCol = basetypes.EdgeReferences, test.origin, test.line, test.col
+			proof.Meta = map[string]any{basetypes.MetaSemanticSource: test.provider, basetypes.MetaCandidate: test.candidate}
+			got := resolvedCompilerSignatures([]*basetypes.Edge{&proof})
+			key := resolvedSemanticSignatures([]*basetypes.Edge{read})[0]
+			if test.want {
+				require.Contains(t, got, key)
+			} else {
+				require.NotContains(t, got, key)
+			}
+			require.Contains(t, got, resolvedSemanticSignatures([]*basetypes.Edge{&proof})[0])
+		})
+	}
+	require.Empty(t, resolvedCompilerSignatures([]*basetypes.Edge{nil}))
 }
 
 func filteredGoEdgeSignatures(edges []*basetypes.Edge, keep func(*basetypes.Edge) bool) []string {

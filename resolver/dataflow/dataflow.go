@@ -8,7 +8,20 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/valueflow"
 )
+
+// LocationLimitResolver selects the caller's actual repository abstraction policy.
+type LocationLimitResolver func(ownerID string) (valueflow.Limits, error)
+
+// AsyncLimitResolver selects the caller repository's independent task binding budget.
+type AsyncLimitResolver func(ownerID string) (int, error)
+
+// MaterializationPolicy carries caller-owned limits for distinct value abstractions.
+type MaterializationPolicy struct {
+	LocationLimits LocationLimitResolver
+	AsyncLimits    AsyncLimitResolver
+}
 
 // MaterializeParams runs after the normal call resolver pass,
 // promoting placeholder targets carried by EdgeArgOf and EdgeReturnsTo edges to concrete graph IDs.
@@ -33,6 +46,24 @@ import (
 // consistent with the new (From, To, Kind, Line) tuple. Edges whose metadata no longer matches their
 // state are stripped of dataflow markers, making re-running this pass a no-op.
 func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) error {
+	return MaterializeParamsWithLimits(ctx, g, nil)
+}
+
+// MaterializeParamsWithLimits uses the same rewrite authority with explicit caller-owned state limits.
+func MaterializeParamsWithLimits(ctx context.Context, g graph_store.ContextGraphWriter, limits LocationLimitResolver) error {
+	return MaterializeParamsWithPolicy(ctx, g, MaterializationPolicy{LocationLimits: limits})
+}
+
+// MaterializeParamsWithPolicy materializes actual call facts under independent bounded policies.
+func MaterializeParamsWithPolicy(ctx context.Context, g graph_store.ContextGraphWriter, policy MaterializationPolicy) error {
+	if err := MaterializeBindingsWithPolicy(ctx, g, policy); err != nil {
+		return err
+	}
+	return MaterializeExternalCallsWithPolicy(ctx, g, policy)
+}
+
+// MaterializeBindingsWithPolicy completes actual parameter and return bindings before opaque effects.
+func MaterializeBindingsWithPolicy(ctx context.Context, g graph_store.ContextGraphWriter, policy MaterializationPolicy) error {
 	if g == nil {
 		return nil
 	}
@@ -69,6 +100,15 @@ func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) er
 		if err := rewriteReturnsTo(ctx, g, e); err != nil {
 			return err
 		}
+	}
+	if err := materializeContainerFactories(ctx, g, retEdges, argEdges, policy.LocationLimits); err != nil {
+		return err
+	}
+	if err := materializeAsyncPayloads(ctx, g, retEdges, argEdges, policy.AsyncLimits); err != nil {
+		return err
+	}
+	if err := materializeLocationArguments(ctx, g, policy.LocationLimits); err != nil {
+		return err
 	}
 	return nil
 }
@@ -166,12 +206,20 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	if paramID == "" {
 		return nil
 	}
-	_, err = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
-	return err
+	reindex, changed := graph_store.PrepareRetargetEdge(e, paramID)
+	if !changed {
+		return nil
+	}
+	reindex.Edge.Meta[basetypes.MetaCalleeTarget] = calleeID
+	if err := g.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{reindex}); err != nil {
+		return err
+	}
+	*e = *reindex.Edge
+	return nil
 }
 
 // paramNodeByKeyword accepts only explicit keyword-capable declaration evidence.
-func paramNodeByKeyword(ctx context.Context, g graph_store.ContextReader, ownerID, name string) (string, error) {
+func paramNodeByKeyword(ctx context.Context, g graph_store.ContextGraphReader, ownerID, name string) (string, error) {
 	in, err := graph_store.ReadInEdgesStrict(ctx, g, ownerID)
 	if err != nil {
 		return "", err
@@ -203,7 +251,7 @@ func paramNodeByKeyword(ctx context.Context, g graph_store.ContextReader, ownerI
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
 func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
-	if e == nil || e.Meta == nil {
+	if e == nil || e.Meta == nil || e.Meta[basetypes.MetaAsyncCallbackInvocation] == true {
 		return nil
 	}
 	_, markedCallResult := e.Meta[basetypes.MetaReturnsToCall]
@@ -225,6 +273,12 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	oldKey := basetypes.EdgeKeyOf(e)
 	replacement := *e
 	replacement.From = resolvedCallee
+	if err := inheritCallableCreator(ctx, g, &replacement, resolvedCallee); err != nil {
+		return err
+	}
+	if err := materializeLocalCaptureInvocation(ctx, g, &replacement); err != nil {
+		return err
+	}
 	if _, err := g.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{
 		Replacements: []basetypes.EdgeReplacement{{OldKey: oldKey, New: &replacement}},
 	}); err != nil {
@@ -328,7 +382,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
-func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, ownerID string, pos int) (string, error) {
+func paramNodeAtPosition(ctx context.Context, g graph_store.ContextGraphReader, ownerID string, pos int) (string, error) {
 	in, err := graph_store.ReadInEdgesStrict(ctx, g, ownerID)
 	if err != nil {
 		return "", err
@@ -338,6 +392,7 @@ func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, owner
 		return "", err
 	}
 	wantName := paramNameAtPosition(owner, pos)
+	selected := ""
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
@@ -355,10 +410,13 @@ func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, owner
 			continue
 		}
 		if (ok && p == pos) || (!ok && wantName != "" && n.Name == wantName) {
-			return n.ID, nil
+			if selected != "" && selected != n.ID {
+				return "", nil
+			}
+			selected = n.ID
 		}
 	}
-	return "", nil
+	return selected, nil
 }
 func paramNameAtPosition(owner *basetypes.Node, pos int) string {
 	if owner == nil || owner.Meta == nil || !basetypes.IsKnownParameterIndex(pos) {

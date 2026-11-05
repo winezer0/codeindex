@@ -72,3 +72,26 @@ func TestResolveReceiverValueFlowUsesReturnAndArgumentBindings(t *testing.T) {
 		t.Fatalf("return/argument flow = %#v, %v", resolution, err)
 	}
 }
+
+// TestReceiverReturnDoesNotInheritArgumentType separates unknown result types from call inputs.
+func TestReceiverReturnDoesNotInheritArgumentType(t *testing.T) {
+	for _, kind := range []basetypes.NodeKind{basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure} {
+		t.Run(string(kind), func(t *testing.T) {
+			graph := graph_memory.New()
+			ctx := t.Context()
+			input := &basetypes.Node{ID: "input", Kind: basetypes.KindParam}
+			callee := &basetypes.Node{ID: "callee", Kind: kind}
+			result := &basetypes.Node{ID: "result", Kind: basetypes.KindLocal}
+			text := &basetypes.Node{ID: "text", Kind: basetypes.KindType, Name: "string"}
+			graph.AddBatchContext(ctx, []*basetypes.Node{input, callee, result, text}, []*basetypes.Edge{
+				{From: input.ID, To: text.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
+				{From: input.ID, To: callee.ID, Kind: basetypes.EdgeArgOf},
+				{From: callee.ID, To: result.ID, Kind: basetypes.EdgeReturnsTo},
+			})
+			resolution, err := ResolveReceiverValueFlow(ctx, graph, result.ID)
+			if err != nil || resolution.Truncated || len(resolution.Resolution.Effective) != 0 {
+				t.Fatalf("argument type escaped into result: %+v, %v", resolution, err)
+			}
+		})
+	}
+}

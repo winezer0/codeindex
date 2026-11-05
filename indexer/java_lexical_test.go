@@ -139,7 +139,7 @@ func javaAssertCallFlowTargets(t *testing.T, edges []*basetypes.Edge) {
 			checked = append(checked, "return:"+basetypes.ToNodeFromID(edge.From).Name)
 		}
 	}
-	require.ElementsMatch(t, []string{"arg:pick", "arg:consume", "return:pick"}, checked)
+	require.ElementsMatch(t, []string{"arg:pick", "arg:consume", "return:pick", "return:pick"}, checked)
 }
 
 // TestJavaLexicalLifecycle keeps deterministic Memory/SQLite edits and lifecycle checks in short mode.

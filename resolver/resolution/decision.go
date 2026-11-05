@@ -4,6 +4,7 @@ import (
 	"reflect"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 // CandidateRefinementState classifies a monotonic candidate-set update.
@@ -289,6 +290,27 @@ func setResolverReason(edge *basetypes.Edge, reason string) {
 }
 func clearCandidateMeta(edge *basetypes.Edge) {
 	basetypes.ClearCandidateEvidence(edge)
+}
+
+// CopyTargetSelectionEvidence replaces owned decision metadata while detaching nested candidate records.
+func CopyTargetSelectionEvidence(target, source *basetypes.Edge) bool {
+	if target == nil || source == nil {
+		return false
+	}
+	before := decisionEdgeStateOf(target)
+	owned := decisionEdgeStateOf(graphcopy.CloneEdge(source)).Meta
+	if target.Meta == nil {
+		target.Meta = make(map[string]any)
+	}
+	for key := range decisionEdgeStateOf(&basetypes.Edge{Meta: map[string]any{}}).Meta {
+		delete(target.Meta, key)
+	}
+	for key, value := range owned {
+		if value != nil {
+			target.Meta[key] = value
+		}
+	}
+	return !reflect.DeepEqual(before, decisionEdgeStateOf(target))
 }
 
 type decisionEdgeState struct {

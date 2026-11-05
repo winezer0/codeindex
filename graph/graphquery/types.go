@@ -27,6 +27,8 @@ type Path struct {
 	RelationContexts []RelationContext
 	// Confidence is the effective path confidence when seed candidates are involved.
 	Confidence float64
+	// ValueProof is independent of relation resolution and whole-query completeness.
+	ValueProof string
 }
 
 // QueryResult contains paths and traversal diagnostics.
@@ -48,6 +50,7 @@ type QueryResult struct {
 // target is unreachable. Adapters can preserve this information across
 // process or package boundaries.
 type QueryGap struct {
+	Diagnostic       *basetypes.StageDiagnostic
 	Code             string
 	Scope            analysiscontract.GapScope
 	From             string

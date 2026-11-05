@@ -117,7 +117,7 @@ func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexCon
 			options.EnabledStages = make(map[pipeline.StageID]bool)
 		}
 		options.EnabledStages[pipeline.StageFullValueFlow] = true
-		options.FullValueFlowCandidates = normalizeParserCandidates(localCandidateIDs(candidates))
+		options.FullValueFlowCandidates = normalizeParserCandidates(candidates)
 		cfg.ParserOptions = options
 	}
 	return cfg
@@ -132,6 +132,8 @@ func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions
 		MaxFullValueFlowCandidates: options.MaxFullValueFlowCandidates,
 		MaxFullValueFlowComplexity: options.MaxFullValueFlowComplexity,
 		MaxFullValueFlowLoopDepth:  options.MaxFullValueFlowLoopDepth,
+		ValueFlowLimits:            options.ValueFlowLimits,
+		MaxAsyncBindings:           options.MaxAsyncBindings,
 		FullValueFlowCandidates:    append([]string(nil), options.FullValueFlowCandidates...),
 	}
 	for stage, disabled := range options.DisabledStages {
@@ -156,25 +158,6 @@ func normalizeParserCandidates(candidates []string) []string {
 		}
 		seen[candidate] = struct{}{}
 		result = append(result, candidate)
-	}
-	return result
-}
-
-// localCandidateIDs converts post-index node IDs into parser owner IDs.
-func localCandidateIDs(candidates []string) []string {
-	result := make([]string, 0, len(candidates))
-	for _, candidate := range candidates {
-		toNode := basetypes.ToNodeFromID(candidate)
-		if toNode.Name == "" || toNode.FilePath == "" {
-			result = append(result, candidate)
-			continue
-		}
-		toNode.ID = ""
-		toNode.QualName = ""
-		toNode.Language = ""
-		toNode.ArgCount = nil
-		toNode.IsResolved = true
-		result = append(result, toNode.ToNodeID())
 	}
 	return result
 }

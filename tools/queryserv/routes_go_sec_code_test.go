@@ -125,9 +125,27 @@ func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []
 	if len(result.Paths) != 1 || len(result.Gaps) == 0 {
 		t.Fatalf("unsafe/dig paths=%d gaps=%+v, want one path and branch gaps", len(result.Paths), result.Gaps)
 	}
+	pathNodeIDs := make(map[string]struct{}, len(result.Paths[0].NodeIDs))
+	for _, nodeID := range result.Paths[0].NodeIDs {
+		pathNodeIDs[nodeID] = struct{}{}
+	}
 	for _, gap := range result.Gaps {
-		if gap.From != sourceID || gap.To != "" || gap.BreakpointNodeID == "" {
-			t.Fatalf("unsafe/dig incorrectly attributed gap: %+v", gap)
+		if gap.From == sourceID && gap.To == "" && gap.BreakpointNodeID != "" {
+			continue
+		}
+		boundary := gap.BoundaryEdge
+		if gap.Code != basetypes.GapOpaqueValueFlow || boundary == nil || boundary.Kind != basetypes.EdgeArgOf ||
+			gap.From != boundary.From || gap.To == "" || gap.BreakpointNodeID != boundary.To || gap.Diagnostic == nil {
+			t.Fatalf("unsafe/dig gap is not rooted at the source or a concrete unknown call on its path: %+v", gap)
+		}
+		for _, nodeID := range []string{gap.From, gap.To, gap.BreakpointNodeID} {
+			if _, onPath := pathNodeIDs[nodeID]; !onPath {
+				t.Fatalf("unsafe/dig gap references a node outside its candidate path: gap=%+v path=%v", gap, result.Paths[0].NodeIDs)
+			}
+		}
+		breakpoint := nodesByID[gap.BreakpointNodeID]
+		if breakpoint == nil || breakpoint.QualName != "fmt.Sprintf" || gap.Diagnostic.Message != "call argument-to-return propagation has no semantic evidence" {
+			t.Fatalf("unsafe/dig unknown call gap lost its concrete operation identity: gap=%+v breakpoint=%+v", gap, breakpoint)
 		}
 	}
 	if result.Paths[0].Classification != contract.FlowPathCandidate {
@@ -153,10 +171,12 @@ func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []
 func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*basetypes.Node) {
 	t.Helper()
 	var sourceID, sinkID string
+	nodesByID := make(map[string]*basetypes.Node, len(nodes))
 	for _, node := range nodes {
 		if node == nil {
 			continue
 		}
+		nodesByID[node.ID] = node
 		switch node.QualName {
 		case "github.com/gin-gonic/gin.Context.GetQuery":
 			sourceID = node.ID
@@ -179,9 +199,27 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 	if len(result.Paths) != 1 || len(result.Gaps) == 0 {
 		t.Fatalf("GetQuery paths=%d gaps=%+v, want one slot-bound path and branch gaps", len(result.Paths), result.Gaps)
 	}
+	pathNodeIDs := make(map[string]struct{}, len(result.Paths[0].NodeIDs))
+	for _, nodeID := range result.Paths[0].NodeIDs {
+		pathNodeIDs[nodeID] = struct{}{}
+	}
 	for _, gap := range result.Gaps {
-		if gap.From != sourceID || gap.To != "" || gap.BreakpointNodeID == "" {
-			t.Fatalf("GetQuery incorrectly attributed gap: %+v", gap)
+		if gap.From == sourceID && gap.To == "" && gap.BreakpointNodeID != "" {
+			continue
+		}
+		boundary := gap.BoundaryEdge
+		if gap.Code != basetypes.GapOpaqueValueFlow || boundary == nil || boundary.Kind != basetypes.EdgeArgOf ||
+			gap.From != boundary.From || gap.To == "" || gap.BreakpointNodeID != boundary.To || gap.Diagnostic == nil {
+			t.Fatalf("GetQuery gap is not rooted at the source or a concrete unknown call on its path: %+v", gap)
+		}
+		for _, nodeID := range []string{gap.From, gap.To, gap.BreakpointNodeID} {
+			if _, onPath := pathNodeIDs[nodeID]; !onPath {
+				t.Fatalf("GetQuery gap references a node outside its candidate path: gap=%+v path=%v", gap, result.Paths[0].NodeIDs)
+			}
+		}
+		breakpoint := nodesByID[gap.BreakpointNodeID]
+		if breakpoint == nil || breakpoint.QualName != "fmt.Sprintf" || gap.Diagnostic.Message != "call argument-to-return propagation has no semantic evidence" {
+			t.Fatalf("GetQuery unknown call gap lost its concrete operation identity: gap=%+v breakpoint=%+v", gap, breakpoint)
 		}
 	}
 	if result.Paths[0].Classification != contract.FlowPathVerified {

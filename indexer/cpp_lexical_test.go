@@ -105,7 +105,7 @@ func cppLexicalGraph(t *testing.T, store graph_store.ContextGraphWriter, edited 
 			}
 		case "boundaries.cpp":
 			uncertain = true
-			require.True(t, basetypes.IsUnresolvedTarget(edge.To), "dependent/indirect call must remain uncertain: %s:%d %s", file, edge.Line, edge.To)
+			require.True(t, basetypes.IsUnresolvedTarget(edge.To), "dependent/indirect call must remain uncertain: %s:%d %s meta=%v", file, edge.Line, edge.To, edge.Meta)
 		default:
 			t.Fatalf("unexpected call in %s:%d", file, edge.Line)
 		}

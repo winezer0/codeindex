@@ -264,6 +264,33 @@ func TestResolveUnmatchedReceiverCallPreservesCandidateEvidence(t *testing.T) {
 	}
 }
 
+// TestFilterImpossibleStaticReceivers retains uncertain and dynamically dispatched methods.
+func TestFilterImpossibleStaticReceivers(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", ScopeID: "scope", Language: basetypes.LanguageJava}
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
+	for _, test := range []struct {
+		name, owner string
+		static      bool
+		visibility  string
+		want        bool
+	}{
+		{"private static conflict", "Wrapper", true, basetypes.VisibilityPrivate, false},
+		{"public static unknown inheritance", "Wrapper", true, basetypes.VisibilityPublic, true},
+		{"private dynamic", "Wrapper", false, basetypes.VisibilityPrivate, true},
+		{"unknown owner", "", true, basetypes.VisibilityPrivate, true},
+		{"matching receiver", "Client", true, basetypes.VisibilityPrivate, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			candidate := &basetypes.Node{ID: "method", Kind: basetypes.KindMethod, TypeName: test.owner, ScopeID: "scope", Language: basetypes.LanguageJava, Meta: map[string]any{basetypes.MetaIsStatic: test.static, basetypes.MetaVisibility: test.visibility}}
+			got := filterImpossibleStaticReceivers(ctx, edge, "Client", []*basetypes.Node{candidate})
+			if (len(got) > 0) != test.want {
+				t.Fatalf("retained = %v, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 // TestResolveTypeRelationAppliesScopedDecision verifies read-only selection and graph-state application.
 func TestResolveTypeRelationAppliesScopedDecision(t *testing.T) {
 	child := &basetypes.Node{ID: "child", Kind: basetypes.KindType, Name: "Child", ScopeID: "scope"}

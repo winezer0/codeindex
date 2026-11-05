@@ -16,7 +16,6 @@ const (
 	gapScopeConflict                     = "scope_conflict"
 	gapInvalidRouteBinding               = "invalid_route_binding"
 	gapAsyncContextUnsupported           = "async_context_unsupported"
-	gapCallbackContextUnsupported        = "callback_context_unsupported"
 	gapMemoryBindingMissing              = "missing_memory_binding"
 	gapFieldBindingMissing               = "missing_field_binding"
 	gapContainerBindingMissing           = "missing_container_binding"
@@ -83,6 +82,16 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		if batchSize < len(current) {
 			frontier = append(frontier, current[batchSize:]...)
 			current = current[:batchSize]
+		}
+		if policy.Profile == basetypes.FlowTaint {
+			gaps, err := e.valueFlowCompletenessGaps(ctx, pathStateNodeIDs(current))
+			if err != nil {
+				result.Error = err
+				return result
+			}
+			for _, gap := range gaps {
+				bindingGaps = appendQueryGap(bindingGaps, gap)
+			}
 		}
 		expandableIDs := expandablePathStateNodeIDs(current, targets, policy.Budget.MaxDepth)
 		edgesByNode := make(map[string][]*basetypes.Edge, len(expandableIDs))

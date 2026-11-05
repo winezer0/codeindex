@@ -30,7 +30,7 @@ func assertRepeatedCallEndpoints(t *testing.T, store graph_store.Store, result *
 		t.Fatal("missing repeated call")
 	}
 	assertRepeatedCandidates(t, call)
-	args, returns := 0, 0
+	args, returns, obligations := 0, 0, 0
 	for _, edge := range edges {
 		if edge.SourceFile != "repeated_call.py" || edge.Line != 6 {
 			continue
@@ -47,6 +47,15 @@ func assertRepeatedCallEndpoints(t *testing.T, store graph_store.Store, result *
 				t.Errorf("argument target=%q call=%q owner=%v/%q states=%v/%v counts=%v/%v", target, call.To, edge.Meta[basetypes.MetaCallerCallable], call.From, edge.ResolutionState, call.ResolutionState, edge.Meta[basetypes.MetaCandidateCount], call.Meta[basetypes.MetaCandidateCount])
 			}
 		case basetypes.EdgeReturnsTo:
+			if edge.From == call.From && edge.Meta[basetypes.MetaValueAssumption] == basetypes.ValueAssumptionOpaqueCall {
+				obligations++
+				if edge.SourceCol != 14 || basetypes.ToNodeFromID(edge.To).Name != "output" ||
+					edge.Meta[basetypes.MetaValueProof] != basetypes.ValueProofCandidate || edge.Meta[basetypes.MetaReturnsToCall] != true ||
+					edge.Meta[basetypes.MetaCallSiteID] != call.Meta[basetypes.MetaCallSiteID] {
+					t.Errorf("opaque result obligation mismatch: %+v", edge)
+				}
+				continue
+			}
 			returns++
 			if edge.From != call.To || edge.SourceCol != 14 || basetypes.ToNodeFromID(edge.To).Name != "output" {
 				t.Errorf("return mismatch: %+v", edge)
@@ -68,6 +77,17 @@ func assertRepeatedCallEndpoints(t *testing.T, store graph_store.Store, result *
 	}
 	if returns != 0 || pending != 1 {
 		t.Errorf("ambiguous return must remain pending: returns=%d pending=%d", returns, pending)
+	}
+	owner, err := graph_store.ReadNodeStrict(t.Context(), store, call.From)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantObligations := 0
+	if owner != nil && owner.Meta[basetypes.MetaConservativeValueFlow] == true {
+		wantObligations = 1
+	}
+	if obligations != wantObligations {
+		t.Errorf("opaque obligations=%d want=%d", obligations, wantObligations)
 	}
 }
 

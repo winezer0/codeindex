@@ -35,7 +35,7 @@ func assertLexicalCallFlow(t *testing.T, edges []*basetypes.Edge) {
 		if edge.Kind == basetypes.EdgeParamOf {
 			owners[edge.From] = edge.To
 		}
-		if edge.Kind == basetypes.EdgeCalls {
+		if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeInstantiates {
 			key := lexicalFlowCallsite{edge.From, edge.SourceFile, edge.Line, edge.SourceCol}
 			if previous := calls[key]; previous != nil {
 				require.Equal(t, previous.To, edge.To, "one structural callsite cannot select different callees")

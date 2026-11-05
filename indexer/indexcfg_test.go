@@ -21,14 +21,18 @@ func TestDefaultConfigUsesLogicalCPUCount(t *testing.T) {
 
 // TestApplyFullValueFlowCandidatesPreservesScopedIDs verifies parser-local candidate conversion.
 func TestApplyFullValueFlowCandidatesPreservesScopedIDs(t *testing.T) {
+	arity := basetypes.ExactArity(2)
 	id := (basetypes.ToNode{
 		Name: "Run", FilePath: "pkg/run.go", NodeKind: basetypes.KindFunction,
-		StartLine: 3, StartCol: 1, Language: basetypes.LanguageGo,
+		StartLine: 3, StartCol: 1, Language: basetypes.LanguageGo, QualName: "pkg.Run", ScopeID: "scope", ArgCount: &arity,
 		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectID: "project", IsResolved: true,
 	}).ToNodeID()
 	cfg := ApplyFullValueFlowCandidates(DefaultConfig(), []string{id})
 	if len(cfg.FullValueFlowCandidates) != 1 || !cfg.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
 		t.Fatalf("candidate config = %#v", cfg)
+	}
+	if cfg.FullValueFlowCandidates[0] != id || cfg.ParserOptions.FullValueFlowCandidates[0] != id {
+		t.Fatalf("native callable identity changed: config=%v parser=%v want=%s", cfg.FullValueFlowCandidates, cfg.ParserOptions.FullValueFlowCandidates, id)
 	}
 }
 

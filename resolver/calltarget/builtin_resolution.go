@@ -10,8 +10,42 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/system"
 )
+
+// resolveCatalogPreludeCallable requires complete lexical absence before applying a visible prelude or qualified catalog callable.
+func (r *Resolver) resolveCatalogPreludeCallable(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (bool, error) {
+	if edge.Kind != basetypes.EdgeCalls || target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindType || target.PkgName != "" || hasReceiverHint(edge) || edgeReceiverName(edge) != "" {
+		return false, nil
+	}
+	lookup := lexicalLookup(ctx, edge, target.Name)
+	if lookup.State != basetypes.LexicalAbsent || lookup.Deferred || lookup.Dynamic {
+		return false, nil
+	}
+	request := system.ResolveRequest{Language: edgeLanguage(edge), Name: target.Name, Kind: target.NodeKind}
+	if request.Language == basetypes.LanguageCpp {
+		path := cppQualifiedCallName(edge, lookup.Binding)
+		if split := strings.LastIndex(path, cppCatalogQualifierSeparator); split >= 0 {
+			request.Qualifier, request.Name = path[:split], path[split+len(cppCatalogQualifierSeparator):]
+		}
+	}
+	decision := system.Resolve(request)
+	if !decision.Resolved() || decision.Result.Layer != basetypes.SystemLayerStdlib || decision.Result.Evidence != system.EvidencePrelude && decision.Result.Evidence != system.EvidenceQualified {
+		return false, nil
+	}
+	if target.NodeKind == basetypes.KindType {
+		return r.resolveCatalogConstructorType(ctx, edge, target, decision.Result)
+	}
+	hadExplicitImport := edge.ResolutionEvidence&basetypes.EvidenceExplicitImport != 0
+	resolved, err := r.resolveCatalogImportedCallable(ctx, edge, target, importedSymbol{name: decision.Result.Name, importPath: decision.Result.PackagePath, moduleClass: basetypes.ModuleStandardLibrary})
+	if resolved && !hadExplicitImport {
+		edge.ResolutionEvidence &^= basetypes.EvidenceExplicitImport
+	}
+	return resolved, err
+}
+
+const cppCatalogQualifierSeparator = "::"
 
 func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
@@ -34,6 +68,9 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	builtinKind, found := lookupBuiltinKind(language, targetName, tn.NodeKind)
 	if e.Kind == basetypes.EdgeCalls {
 		tn.Language = language
+		if receiver := lexicalCatalogBuiltinReceiver(ctx, e, tn); receiver != "" {
+			tn.TypeName = receiver
+		}
 		decision := system.ResolveBuiltinCall(tn, e, basetypes.HasCandidateEvidence(e))
 		if !decision.Resolved() {
 			return false, nil
@@ -105,14 +142,38 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	return true, nil
 }
 
+// lexicalCatalogBuiltinReceiver requires exact catalog type identity and complete absence of a source binding.
+func lexicalCatalogBuiltinReceiver(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) string {
+	if edge == nil || target.NodeKind != basetypes.KindMethod || target.TypeName != "" && target.TypeName != "*" {
+		return ""
+	}
+	receiver, _ := edge.Meta[basetypes.MetaReceiver].(string)
+	if receiver == "" || strings.ContainsAny(receiver, ".[]() ") || !builtin.LookupKind(target.Language, receiver, basetypes.KindType) {
+		return ""
+	}
+	lookupEdge := graph_store.CloneEdge(edge)
+	lookupEdge.Meta[basetypes.MetaLexicalName] = receiver
+	delete(lookupEdge.Meta, basetypes.MetaImportLocalName)
+	selected := lexicalLookup(ctx, lookupEdge, receiver)
+	if selected.State != basetypes.LexicalAbsent || selected.Deferred || selected.Dynamic {
+		return ""
+	}
+	return receiver
+}
+
 // inferFactoryReceiverType infers a receiver type from a local bound to a factory result.
 func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetypes.Edge, methodName string) string {
-	if r == nil || r.graph == nil || ctx == nil || call == nil || methodName == "" {
-		return ""
+	return inferBoundFactoryReceiverType(call, r.factoryReceiverRequest(ctx, call, methodName))
+}
+
+// factoryReceiverRequest shares actual receiver bindings with imported extension selection.
+func (r *Resolver) factoryReceiverRequest(ctx *ResolverContext, call *basetypes.Edge, methodName string) callresolution.FactoryReceiverRequest {
+	if r == nil || ctx == nil || call == nil || methodName == "" {
+		return callresolution.FactoryReceiverRequest{}
 	}
 	caller := ctx.nodeByID[call.From]
 	if caller == nil {
-		return ""
+		return callresolution.FactoryReceiverRequest{}
 	}
 	bindings := make(map[*basetypes.Edge]struct{})
 	for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
@@ -138,15 +199,15 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 			bindings[binding] = struct{}{}
 		}
 	}
-	result := callresolution.InferFactoryReceiver(callresolution.FactoryReceiverRequest{
-		Bindings: factoryBindingFacts(r, ctx, bindings), MethodName: methodName,
-		CallArity: receiverCallArgCount(call), Catalog: factoryCatalogAdapter{},
-	})
-	if result.ReceiverType == "" {
-		return ""
+	field := ""
+	if len(bindings) == 0 {
+		bindings, field = fieldFactoryBindings(ctx, call)
 	}
-	markResolvedImportPath(call, result.PackagePath)
-	return result.ReceiverType
+	return callresolution.FactoryReceiverRequest{
+		FieldName: field,
+		Bindings:  factoryBindingFacts(r, ctx, bindings), MethodName: methodName,
+		CallArity: receiverCallArgCount(call), Catalog: factoryCatalogAdapter{},
+	}
 }
 
 // factoryBindingFacts adapts graph assignments into stable inference facts.
@@ -157,9 +218,9 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 		if node := ctx.nodeByID[binding.To]; node != nil && node.ID != "" {
 			identity = node.ID
 		}
-		fact := callresolution.FactoryBindingFact{Identity: identity, Line: binding.Line}
+		fact := callresolution.FactoryBindingFact{Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
 		if callee := r.returnsToCallee(ctx, binding); callee != nil {
-			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ArgCount: callee.ArgCount}
+			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: callee.ArgCount}
 		}
 		result = append(result, fact)
 	}
@@ -169,11 +230,15 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 type factoryCatalogAdapter struct{}
 
 // LookupFactory adapts a factory catalog entry to resolution facts.
-func (factoryCatalogAdapter) LookupFactory(language, packagePath, name string) (callresolution.FactorySpec, bool) {
+func (factoryCatalogAdapter) LookupFactory(language, packagePath, name, receiverType string) (callresolution.FactorySpec, bool) {
 	spec, ok := lookupFactoryAPI(language, packagePath, name)
+	if receiverType != "" {
+		spec, ok = lookupMethodResultAPI(language, packagePath, receiverType, name)
+	}
 	result := callresolution.FactorySpec{
-		Language: spec.language, PackagePath: spec.packagePath,
-		ReturnType: spec.returnType, ArgCount: spec.argCount,
+		ResultProjection: spec.resultProjection,
+		Language:         spec.language, PackagePath: spec.packagePath,
+		ReturnType: spec.returnType, AwaitedReturnType: spec.awaitedReturnType, ReturnPackage: spec.returnPackage, ArgCount: spec.argCount,
 	}
 	return result, ok
 }
@@ -402,6 +467,9 @@ func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []base
 			continue
 		}
 		finalEdge := fact.ToEdge(from)
+		if finalEdge.Kind == basetypes.EdgeReturnsTo && finalEdge.Meta[basetypes.MetaReturnsToCall] == true {
+			finalEdge.Meta[basetypes.MetaCalleeTarget] = from
+		}
 		if finalEdge.Origin == "" {
 			finalEdge.Origin = basetypes.OriginASTResolved
 		}

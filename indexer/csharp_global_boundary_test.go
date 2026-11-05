@@ -103,11 +103,11 @@ func TestCSharpGlobalBoundaryLifecycle(t *testing.T) {
 					_, err = calltarget.New(store).ResolveAllResult(t.Context())
 					require.NoError(t, err)
 					actual := csharpGlobalGraph(t, store, blocked)
-					require.Equal(t, sha256.Sum256([]byte(want)), sha256.Sum256([]byte(actual)))
+					require.Equal(t, want, actual)
 				}
 			}
 			after := csharpGlobalGraph(t, store, true)
-			require.Equal(t, sha256.Sum256([]byte(before)), sha256.Sum256([]byte(after)))
+			require.Equal(t, before, after)
 		})
 	}
 }

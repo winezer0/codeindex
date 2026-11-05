@@ -29,3 +29,22 @@ func TestPHPLexicalRevisionsRejectPreviousGraph(t *testing.T) {
 		})
 	}
 }
+
+// TestPHPOpaqueMutationRevisionRejectsPreviousGraph prevents reusing graphs without mutable call effects.
+func TestPHPOpaqueMutationRevisionRejectsPreviousGraph(t *testing.T) {
+	previous := currentMetadata()
+	previous.ExtractorRevisions["php"] = 64
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+}
+
+// TestPHPCurlContentModeRevisionRejectsPreviousGraph prevents reuse without literal option-array facts.
+func TestPHPCurlContentModeRevisionRejectsPreviousGraph(t *testing.T) {
+	previous := currentMetadata()
+	previous.ExtractorRevisions["php"] = 68
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+	require.True(t, RuntimeContractStale(string(wire), false))
+}

@@ -622,8 +622,11 @@ func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Paths) != 1 || len(result.Gaps) != 1 || result.Gaps[0].Code != gapCallSiteConflict || result.Gaps[0].BreakpointNodeID != "shared-transform" {
+	if len(result.Paths) != 1 || len(result.Gaps) != 2 || result.Gaps[0].Code != gapCallSiteConflict || result.Gaps[0].BreakpointNodeID != "shared-transform" || result.Gaps[1].Code != basetypes.GapOpaqueValueFlow {
 		t.Fatalf("shared API result = %+v, want one callsite-bound path", result)
+	}
+	if result.Paths[0].ValueProof != basetypes.ValueProofCandidate {
+		t.Fatal("structural argument-to-return path must remain a candidate")
 	}
 	want := []string{"request-api", "unsafe-value", "shared-transform", "unsafe-result", "sink"}
 	if !slices.Equal(result.Paths[0].Nodes, want) {
@@ -697,6 +700,74 @@ func TestTaintCarrierRejectsUnboundReadsAndWrites(t *testing.T) {
 		if taintTransitionAllowed(state, &basetypes.Edge{From: "value", To: "other", Kind: kind}, false, Policy{Profile: basetypes.FlowTaint}) {
 			t.Fatalf("unbound %s was accepted as a post-binding taint carrier", kind)
 		}
+	}
+}
+
+// TestTaintReturnDoesNotExecuteSiblingCalls keeps returned values out of unrelated calls.
+func TestTaintReturnDoesNotExecuteSiblingCalls(t *testing.T) {
+	owner := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "owner", IsResolved: true}).ToNodeID()
+	local := (basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "result", IsResolved: true}).ToNodeID()
+	parameter := (basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "result", IsResolved: true}).ToNodeID()
+	callable := (basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "callback", IsResolved: true}).ToNodeID()
+	call := &basetypes.Edge{From: owner, To: callable, Kind: basetypes.EdgeCalls}
+	for _, test := range []struct {
+		name     string
+		previous *basetypes.Edge
+		want     bool
+	}{
+		{"returned_value", &basetypes.Edge{From: local, To: owner, Kind: basetypes.EdgeValueFlow}, false},
+		{"returned_parameter", &basetypes.Edge{From: parameter, To: owner, Kind: basetypes.EdgeValueFlow}, false},
+		{"callable_value", &basetypes.Edge{From: callable, To: owner, Kind: basetypes.EdgeValueFlow}, true},
+		{"unknown_kind", &basetypes.Edge{From: "unknown", To: owner, Kind: basetypes.EdgeValueFlow}, true},
+		{"other_edge", &basetypes.Edge{From: local, To: owner, Kind: basetypes.EdgeArgOf}, true},
+		{"missing_history", nil, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := pathState{}
+			if test.previous != nil {
+				state.path.Edges = []*basetypes.Edge{test.previous}
+			}
+			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{call}, false, Policy{Profile: basetypes.FlowTaint})
+			if got := len(filtered) > 0; got != test.want {
+				t.Fatalf("allowed=%v, want %v", got, test.want)
+			}
+			if !test.want && (len(gaps) != 1 || gaps[0].Code != basetypes.GapValueDefinitionMissing) {
+				t.Fatalf("missing incomplete evidence: %+v", gaps)
+			}
+		})
+	}
+}
+
+// TestInternalSourceReturnIsCandidate retains missing caller context without verifying it.
+func TestInternalSourceReturnIsCandidate(t *testing.T) {
+	previous := &basetypes.Edge{From: "source", To: "callee", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCallerCallable: "callee", basetypes.MetaCallSiteID: "inner", basetypes.MetaOccurrenceID: "inner.1",
+	}}
+	returned := &basetypes.Edge{From: "callee", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{
+		basetypes.MetaCalleeTarget: "callee", basetypes.MetaCallerCallable: "caller", basetypes.MetaCallSiteID: "outer", basetypes.MetaOccurrenceID: "outer.1",
+	}}
+	for _, test := range []struct {
+		name     string
+		previous *basetypes.Edge
+		want     bool
+	}{
+		{"direct-return", previous, true},
+		{"unrelated-return", &basetypes.Edge{From: "source", To: "callee", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallerCallable: "other"}}, false},
+		{"other-edge", &basetypes.Edge{From: "source", To: "callee", Kind: basetypes.EdgeArgOf}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := pathState{source: taintSourceBinding{ID: "source", CarrierID: "callee"}, path: Path{Edges: []*basetypes.Edge{test.previous}}}
+			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{returned}, false, Policy{Profile: basetypes.FlowTaint})
+			if (len(filtered) != 0) != test.want {
+				t.Fatalf("filtered=%v, want candidate=%v", filtered, test.want)
+			}
+			if len(gaps) != 1 || gaps[0].Code != gapCallSiteMissing {
+				t.Fatalf("missing caller-context evidence: %+v", gaps)
+			}
+			if test.want && (filtered[0].Meta[basetypes.MetaValueProof] != basetypes.ValueProofCandidate || returned.Meta[basetypes.MetaCandidate] != nil) {
+				t.Fatalf("candidate mutated persisted edge or lacks proof: %+v", filtered[0])
+			}
+		})
 	}
 }
 
@@ -782,7 +853,7 @@ func TestTaintAsyncAndCallbackTransitionsBecomeGaps(t *testing.T) {
 	}
 	capture := &basetypes.Edge{From: "value", To: "closure", Kind: basetypes.EdgeCaptures}
 	filtered, gaps = filterTaintBindingEdges(state, []*basetypes.Edge{capture}, false, Policy{Profile: basetypes.FlowTaint})
-	if len(filtered) != 0 || !containsString(gaps, gapCallbackContextUnsupported) {
+	if len(filtered) != 0 || !containsString(gaps, basetypes.GapCallbackContextUnsupported) {
 		t.Fatalf("callback transition filtered=%v gaps=%v", filtered, gaps)
 	}
 	spawn := &basetypes.Edge{From: "value", To: "worker", Kind: basetypes.EdgeSpawns}
@@ -792,7 +863,7 @@ func TestTaintAsyncAndCallbackTransitionsBecomeGaps(t *testing.T) {
 	}
 	callback := &basetypes.Edge{From: "value", To: "callback", Kind: basetypes.EdgeArgOf, Vias: []string{basetypes.ViaCallbackCandidate}}
 	filtered, gaps = filterTaintBindingEdges(state, []*basetypes.Edge{callback}, false, Policy{Profile: basetypes.FlowTaint})
-	if len(filtered) != 0 || !containsString(gaps, gapCallbackContextUnsupported) {
+	if len(filtered) != 0 || !containsString(gaps, basetypes.GapCallbackContextUnsupported) {
 		t.Fatalf("callback candidate filtered=%v gaps=%v", filtered, gaps)
 	}
 }

@@ -15,11 +15,18 @@ type lexicalContext struct {
 	packages               map[lexicalPackageKey]*lexicalPackage
 	csharpGlobalBoundaries map[string]bool
 	phpFunctions           map[string][]*basetypes.Node
+	callables              map[lexicalCallableKey][]*basetypes.Node
+}
+
+type lexicalCallableKey struct {
+	scopeID, filePath, language string
+	position                    string
 }
 
 // buildLexicalFacts loads file snapshots once per resolver session and analysis scope.
 func (ctx *ResolverContext) buildLexicalFacts() error {
 	ctx.lexical = &lexicalContext{files: make(map[importBindingFileKey]*lexical.Index), packages: make(map[lexicalPackageKey]*lexicalPackage), csharpGlobalBoundaries: make(map[string]bool)}
+	ctx.lexical.callables = make(map[lexicalCallableKey][]*basetypes.Node)
 	ids := make([]string, 0, len(ctx.nodeByID))
 	for id := range ctx.nodeByID {
 		ids = append(ids, id)
@@ -27,6 +34,14 @@ func (ctx *ResolverContext) buildLexicalFacts() error {
 	sort.Strings(ids)
 	for _, id := range ids {
 		node := ctx.nodeByID[id]
+		if isCallableCandidate(node) {
+			position := (basetypes.LexicalPosition{Line: node.StartLine, Column: node.StartCol}).Identity()
+			if declaration, ok := node.Meta[basetypes.MetaLexicalDeclaration].(string); ok && declaration != "" {
+				position = declaration
+			}
+			key := lexicalCallableKey{node.ScopeID, canonicalGraphPath(node.FilePath), node.Language, position}
+			ctx.lexical.callables[key] = append(ctx.lexical.callables[key], node)
+		}
 		if node.Kind != basetypes.KindFile || !supportsLexicalLanguage(node.Language) {
 			continue
 		}
@@ -60,6 +75,9 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 		return unknown
 	}
 	index := ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(call.SourceFile)}]
+	if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
+		name = local
+	}
 	if local, ok := call.Meta[basetypes.MetaImportLocalName].(string); ok && local != "" {
 		name = local
 	}
@@ -108,11 +126,20 @@ func refreshLexicalDecision(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	result := lexicalLookup(ctx, edge, name)
+	if result.State == basetypes.LexicalBound && !result.Deferred && !result.Dynamic && lexicalSelectedCallable(edge, result.Binding, ctx.nodeByID[edge.To]) {
+		return false
+	}
 	if result.State != basetypes.LexicalAbsent && !(result.State == basetypes.LexicalBound && (result.Binding.Kind == basetypes.LexicalFunction || result.Binding.Kind == basetypes.LexicalImport)) {
 		return false
 	}
 	delete(edge.Meta, basetypes.MetaBuiltinShadowed)
 	delete(edge.Meta, basetypes.MetaLexicalState)
+	if edge.Meta[basetypes.MetaCallableParameterCandidate] == true {
+		delete(edge.Meta, basetypes.MetaCallableParameterCandidate)
+		delete(edge.Meta, basetypes.MetaFnValueName)
+		delete(edge.Meta, basetypes.MetaRefContext)
+		basetypes.ClearCandidateEvidence(edge)
+	}
 	// C++ qualified calls retain the original namespace alias across resolver sessions.
 	if edgeLanguage(edge) != basetypes.LanguageCpp {
 		delete(edge.Meta, basetypes.MetaLexicalName)
@@ -172,6 +199,9 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 		return true
 	}
 	selected := lexicalLookup(ctx, edge, target.Name)
+	if selected.State == basetypes.LexicalBound && !selected.Deferred && !selected.Dynamic && lexicalSelectedCallable(edge, selected.Binding, node) {
+		return true
+	}
 	if selected.State == basetypes.LexicalUnknown {
 		return true
 	}

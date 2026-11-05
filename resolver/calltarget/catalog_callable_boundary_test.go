@@ -54,6 +54,24 @@ func TestCatalogCallableBoundaries(t *testing.T) {
 	}
 }
 
+// TestImportedJavaConstructorCatalog normalizes a named type import before exact method lookup.
+func TestImportedJavaConstructorCatalog(t *testing.T) {
+	store := newTestStore()
+	caller := builtinBoundaryNode(t, "Caller", "source.java", basetypes.LanguageJava, basetypes.KindMethod)
+	require.NoError(t, store.AddNodeContext(t.Context(), caller))
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	arity := basetypes.ExactArity(0)
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "OkHttpClient", TypeName: "OkHttpClient", Language: basetypes.LanguageJava, ArgCount: &arity}
+	edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{basetypes.MetaIsConstructor: true}}
+	got, err := New(store).resolveCatalogImportedCallable(ctx, edge, target, importedSymbol{importPath: "okhttp3/OkHttpClient", name: "OkHttpClient", moduleClass: basetypes.ModuleDependency})
+	require.NoError(t, err)
+	require.True(t, got)
+	resolved := basetypes.ToNodeFromID(edge.To)
+	require.Equal(t, "okhttp3", resolved.PkgName)
+	require.Equal(t, basetypes.ModuleDependency, edge.TargetModuleClass)
+	require.Equal(t, true, ctx.nodeByID[edge.To].Meta[basetypes.MetaIsConstructor])
+}
+
 // TestPublicPassNilContexts checks that invalid requests preserve the graph and return explicit errors.
 func TestPublicPassNilContexts(t *testing.T) {
 	resolver := New(newTestStore())

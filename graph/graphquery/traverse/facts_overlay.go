@@ -69,6 +69,7 @@ type factsOverlayReader struct {
 	in       map[string][]*basetypes.Edge
 	allNodes []*basetypes.Node
 	allEdges []*basetypes.Edge
+	gapCodes []string
 }
 
 func newFactsOverlayReader(base graph_store.ContextQueryReader, facts EnrichedFactSet) (*factsOverlayReader, error) {
@@ -83,13 +84,23 @@ func newFactsOverlayReader(base graph_store.ContextQueryReader, facts EnrichedFa
 	}
 	fullBase, _ := base.(graph_store.ContextReader)
 	r := &factsOverlayReader{base: base, fullBase: fullBase, byID: make(map[string]*basetypes.Node), out: make(map[string][]*basetypes.Edge), in: make(map[string][]*basetypes.Edge)}
+	r.gapCodes = uniqueStrings(facts.GapCodes)
+	positions := make(map[string]int, len(facts.Nodes))
 	for _, node := range facts.Nodes {
 		if node == nil || node.ID == "" {
 			continue
 		}
-		if _, exists := r.byID[node.ID]; !exists {
+		if existing, exists := r.byID[node.ID]; exists {
+			merged, err := mergeOverlayNode(existing, node)
+			if err != nil {
+				return nil, err
+			}
+			r.byID[node.ID] = merged
+			r.allNodes[positions[node.ID]] = merged
+		} else {
 			clone := *node
 			r.byID[node.ID] = &clone
+			positions[node.ID] = len(r.allNodes)
 			r.allNodes = append(r.allNodes, &clone)
 		}
 	}
@@ -138,10 +149,10 @@ func overlayEdgeKey(edge *basetypes.Edge) string {
 
 func (r *factsOverlayReader) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	node, err := r.base.GetNodeContext(ctx, id)
-	if err != nil || node != nil {
-		return node, err
+	if err != nil {
+		return nil, err
 	}
-	return r.byID[id], nil
+	return mergeOverlayNode(node, r.byID[id])
 }
 
 func (r *factsOverlayReader) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
@@ -153,8 +164,12 @@ func (r *factsOverlayReader) GetNodesByIDsContext(ctx context.Context, ids []str
 		result = make(map[string]*basetypes.Node)
 	}
 	for _, id := range ids {
-		if _, exists := result[id]; !exists {
-			result[id] = r.byID[id]
+		merged, err := mergeOverlayNode(result[id], r.byID[id])
+		if err != nil {
+			return nil, err
+		}
+		if merged != nil {
+			result[id] = merged
 		}
 	}
 	return result, nil
@@ -165,7 +180,7 @@ func (r *factsOverlayReader) AllNodesContext(ctx context.Context) ([]*basetypes.
 	if err != nil {
 		return nil, err
 	}
-	return mergeOverlayNodes(base, r.allNodes), nil
+	return mergeOverlayNodes(base, r.allNodes)
 }
 
 func (r *factsOverlayReader) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
@@ -214,23 +229,56 @@ func (r *factsOverlayReader) GetInEdgesByNodeIDsContext(ctx context.Context, ids
 	return result, nil
 }
 
-func mergeOverlayNodes(base, extra []*basetypes.Node) []*basetypes.Node {
+func mergeOverlayNodes(base, extra []*basetypes.Node) ([]*basetypes.Node, error) {
 	result := append([]*basetypes.Node(nil), base...)
-	seen := make(map[string]struct{}, len(result))
-	for _, node := range result {
+	seen := make(map[string]int, len(result))
+	for i, node := range result {
 		if node != nil {
-			seen[node.ID] = struct{}{}
+			seen[node.ID] = i
 		}
 	}
 	for _, node := range extra {
 		if node != nil {
-			if _, exists := seen[node.ID]; !exists {
-				seen[node.ID] = struct{}{}
+			if i, exists := seen[node.ID]; exists {
+				merged, err := mergeOverlayNode(result[i], node)
+				if err != nil {
+					return nil, err
+				}
+				result[i] = merged
+			} else {
+				seen[node.ID] = len(result)
 				result = append(result, node)
 			}
 		}
 	}
-	return result
+	return result, nil
+}
+
+// mergeOverlayNode preserves base identity and combines only completeness evidence without mutating either input.
+func mergeOverlayNode(base, extra *basetypes.Node) (*basetypes.Node, error) {
+	if base == nil {
+		return extra, nil
+	}
+	if extra == nil {
+		return base, nil
+	}
+	diagnostics, err := basetypes.ValueFlowDiagnostics(extra)
+	if err != nil {
+		return nil, err
+	}
+	codes := basetypes.ValueFlowGapCodes(extra)
+	if len(diagnostics) == 0 && len(codes) == 0 {
+		return base, nil
+	}
+	clone := *base
+	clone.Meta = cloneMeta(base.Meta)
+	for _, diagnostic := range diagnostics {
+		if err := basetypes.AddValueFlowDiagnostic(&clone, diagnostic); err != nil {
+			return nil, err
+		}
+	}
+	clone.Meta[basetypes.MetaValueFlowGaps] = uniqueStrings(append(basetypes.ValueFlowGapCodes(&clone), codes...))
+	return &clone, nil
 }
 
 func mergeOverlayEdges(base, extra []*basetypes.Edge) []*basetypes.Edge {

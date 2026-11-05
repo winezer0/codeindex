@@ -13,9 +13,9 @@ func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name strin
 	if call != nil && system.IsLanguageConstructCall(basetypes.ToNodeFromID(call.To), call) {
 		return false
 	}
-	if ctx != nil && call != nil && (edgeLanguage(call) == basetypes.LanguageRust || edgeLanguage(call) == basetypes.LanguagePHP || edgeLanguage(call) == basetypes.LanguageCpp) {
+	if ctx != nil && call != nil && supportsLexicalLanguage(edgeLanguage(call)) {
 		selected := lexicalLookup(ctx, call, name)
-		if selected.State == basetypes.LexicalBound && lexicalSelectedClosure(call, selected.Binding, ctx.nodeByID[call.To]) {
+		if selected.State == basetypes.LexicalBound && !selected.Deferred && !selected.Dynamic && !cppLexicalBlocked(ctx, call, name) && lexicalSelectedCallable(call, selected.Binding, ctx.nodeByID[call.To]) {
 			return false
 		}
 	}
@@ -57,6 +57,12 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 	if edge != nil && system.IsLanguageConstructCall(basetypes.ToNodeFromID(edge.To), edge) {
 		return false
 	}
+	if resolveLexicalCallableValue(ctx, edge, name) {
+		return true
+	}
+	if resolveLexicalCallableParameter(ctx, edge, name) {
+		return true
+	}
 	if resolvePHPSourceFunction(ctx, edge, name) {
 		return true
 	}
@@ -70,7 +76,9 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 		edge.Meta[basetypes.MetaBuiltinShadowed] = true
 		if supportsLexicalLanguage(edgeLanguage(edge)) {
 			result := lexicalLookup(ctx, edge, name)
-			edge.Meta[basetypes.MetaLexicalState] = result.State
+			if edgeLanguage(edge) != basetypes.LanguageCpp || edge.Meta[basetypes.MetaLexicalState] != basetypes.LexicalUnknown {
+				edge.Meta[basetypes.MetaLexicalState] = result.State
+			}
 			if selected, _ := edge.Meta[basetypes.MetaLexicalName].(string); selected == "" {
 				edge.Meta[basetypes.MetaLexicalName] = name
 			}
