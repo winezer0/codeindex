@@ -363,6 +363,19 @@ func (r *readSessionReader) ProjectionRevisionContext(ctx context.Context) (uint
 	}
 	return r.revision, nil
 }
+
+// SnapshotIdentityContext preserves backend ownership and the transaction's frozen revision.
+func (r *readSessionReader) SnapshotIdentityContext(ctx context.Context) (string, error) {
+	if _, err := r.bind(ctx); err != nil {
+		return "", err
+	}
+	return graph_store.NamespacedSnapshotIdentity(ctx, r, r.store.snapshotNamespace)
+}
+
+// SnapshotIdentityContext identifies this open backend and its local revision.
+func (s *Store) SnapshotIdentityContext(ctx context.Context) (string, error) {
+	return graph_store.NamespacedSnapshotIdentity(ctx, s, s.snapshotNamespace)
+}
 func (r *readSessionReader) ValidateAnalysisContractContext(ctx context.Context) error {
 	ctx, err := r.bind(ctx)
 	if err != nil {

@@ -334,7 +334,7 @@ func unresolvedEdgeStats(edges []*basetypes.Edge, nodesByID map[string]*basetype
 			files[source.FilePath]++
 		}
 	}
-	return kinds, topCounts(packages, 12), topCounts(files, 12)
+	return kinds, TopCounts(packages, 12), TopCounts(files, 12)
 }
 
 // topPackageGraphStats ranks packages by their combined node and edge counts.
@@ -354,7 +354,7 @@ func topPackageGraphStats(nodes []*basetypes.Node, edges []*basetypes.Edge, node
 			edgeCounts[source.PkgName]++
 		}
 	}
-	return topCounts(nodeCounts, 12), topCounts(edgeCounts, 12)
+	return TopCounts(nodeCounts, 12), TopCounts(edgeCounts, 12)
 }
 
 // topNodes returns the twelve most frequent non-empty values and distinct count.
@@ -378,8 +378,11 @@ func topNodes(nodes []*basetypes.Node, key func(*basetypes.Node) string) (map[st
 	return topCountsFromKeys(counts, keys, 12), len(counts)
 }
 
-// topCounts returns the most frequent non-empty values.
-func topCounts(counts map[string]int, limit int) map[string]int {
+// TopCounts returns deterministic frequency-ranked display counts with lexical tie handling.
+func TopCounts(counts map[string]int, limit int) map[string]int {
+	if limit <= 0 {
+		return map[string]int{}
+	}
 	keys := make([]string, 0, len(counts))
 	for value := range counts {
 		keys = append(keys, value)

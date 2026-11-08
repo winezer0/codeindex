@@ -50,6 +50,56 @@ func TestOutEdgesReportsBudgetTruncation(t *testing.T) {
 	require.Equal(t, []string{graphquery.TruncationMaxEdges}, result.Truncation.Reasons)
 }
 
+// TestOutEdgesBudgetCountsOnlyOutgoingFlow prevents incoming context from hiding actual outgoing evidence.
+func TestOutEdgesBudgetCountsOnlyOutgoingFlow(t *testing.T) {
+	reader := graph_memory.New()
+	nodes := []*basetypes.Node{{ID: "caller"}, {ID: "source"}, {ID: "sink"}}
+	edges := []*basetypes.Edge{
+		{From: "caller", To: "source", Kind: basetypes.EdgeValueFlow, Line: 1},
+		{From: "caller", To: "source", Kind: basetypes.EdgeValueFlow, Line: 2},
+		{From: "caller", To: "source", Kind: basetypes.EdgeValueFlow, Line: 3},
+		{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow},
+		{From: "source", To: "sink", Kind: basetypes.EdgeArgOf},
+		{From: "source", To: "sink", Kind: basetypes.EdgeReturnsTo},
+		{From: "source", To: "sink", Kind: basetypes.EdgeReads},
+		{From: "source", To: "sink", Kind: basetypes.EdgeReturns},
+		{From: "source", To: "sink", Kind: basetypes.EdgeCalls},
+	}
+	require.NoError(t, reader.AddBatchContext(t.Context(), nodes, edges))
+	for _, tc := range []struct {
+		name      string
+		limit     int
+		want      []basetypes.EdgeKind
+		truncated bool
+	}{
+		{"one", 1, []basetypes.EdgeKind{basetypes.EdgeValueFlow}, true},
+		{"three", 3, []basetypes.EdgeKind{basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo}, true},
+		{"complete", 5, []basetypes.EdgeKind{basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo, basetypes.EdgeReads, basetypes.EdgeReturns}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := dataflow.OutEdges(t.Context(), reader, "source", querypolicy.Budget{MaxEdges: tc.limit})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, edgeKinds(result.Edges))
+			require.Equal(t, tc.truncated, result.Truncation.Truncated)
+			require.Equal(t, 6, result.Truncation.ScannedEdges)
+		})
+	}
+}
+
+// TestOutEdgesIncomingContextCannotProveAbsence covers a complete-empty false negative at an exact context limit.
+func TestOutEdgesIncomingContextCannotProveAbsence(t *testing.T) {
+	reader := graph_memory.New()
+	flow := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow}
+	require.NoError(t, reader.AddBatchContext(t.Context(), []*basetypes.Node{{ID: "caller"}, {ID: "source"}, {ID: "sink"}}, []*basetypes.Edge{
+		{From: "caller", To: "source", Kind: basetypes.EdgeValueFlow}, flow,
+	}))
+	result, err := dataflow.OutEdges(t.Context(), reader, "source", querypolicy.Budget{MaxEdges: 1})
+	require.NoError(t, err)
+	require.Equal(t, []*basetypes.Edge{flow}, result.Edges)
+	require.False(t, result.Truncation.Truncated)
+	require.Equal(t, 1, result.Truncation.ScannedEdges)
+}
+
 // edgeKinds returns edge kinds in result order.
 func edgeKinds(edges []*basetypes.Edge) []basetypes.EdgeKind {
 	result := make([]basetypes.EdgeKind, 0, len(edges))

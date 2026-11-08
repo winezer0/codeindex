@@ -78,10 +78,6 @@ func (r *SeedResolver) addNameCandidates(ctx context.Context, candidates map[str
 	}
 	for _, candidate := range candidatesFound {
 		mergeCandidate(candidates, candidate)
-		// Exact location filtering must see every fuzzy candidate before truncation.
-		if len(candidates) >= policy.MaxCandidates && !hasExactSeedLocation(query) {
-			return nil
-		}
 	}
 	return nil
 }
@@ -94,11 +90,39 @@ func (r *SeedResolver) findCandidateNodes(ctx context.Context, query SeedQuery, 
 	for _, node := range nodes {
 		score, reason, ok := scoreSeedNode(node, query, parts, caller, bindings, receiver, allowFuzzy)
 		if ok {
-			result = append(result, SeedCandidate{Node: node, Score: score, Reason: reason})
+			result = append(result, SeedCandidate{
+				Node: node, Score: score, Reason: reason,
+				IdentityConstrained: seedCandidateIdentityConstrained(node, query, parts, bindings, receiver),
+			})
 		}
 	}
 	sortSeedCandidates(result)
 	return result, nil
+}
+
+func seedCandidateIdentityConstrained(node *basetypes.Node, query SeedQuery, parts seedParts, bindings []graph_store.ImportBinding, receiver receiverInfo) bool {
+	if node == nil || node.Name != parts.method {
+		return false
+	}
+	if parts.packagePath != "" {
+		return node.PkgName == parts.packagePath && (parts.typeName == "" || node.TypeName == parts.typeName)
+	}
+	if query.Package != "" {
+		return node.PkgName == query.Package && (parts.typeName == "" || node.TypeName == parts.typeName)
+	}
+	if parts.typeName != "" && node.TypeName == parts.typeName {
+		return true
+	}
+	if receiver.typeName != "" && node.TypeName == receiver.typeName && (receiver.pkgName == "" || node.PkgName == receiver.pkgName) {
+		return true
+	}
+	if parts.receiver != "" {
+		if binding, found := seedImportBinding(bindings, parts.receiver); found {
+			_, exact := importBindingMatchesNode(binding, node)
+			return exact
+		}
+	}
+	return false
 }
 func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, allowFuzzy bool) (float64, string, bool) {
 	if node == nil || (node.Kind != basetypes.KindFunction && node.Kind != basetypes.KindMethod) || node.Name != parts.method {

@@ -15,5 +15,12 @@ func (g *Graph) WithContextReadSession(ctx context.Context, fn func(graph_store.
 	if err != nil {
 		return err
 	}
+	// A read lease preserves its owner's identity; writable staging clones do not.
+	snapshot.snapshotNamespace = g.snapshotNamespace
 	return fn(snapshot)
+}
+
+// SnapshotIdentityContext identifies this backend and its current analysis revision.
+func (g *Graph) SnapshotIdentityContext(ctx context.Context) (string, error) {
+	return graph_store.NamespacedSnapshotIdentity(ctx, g, g.snapshotNamespace)
 }

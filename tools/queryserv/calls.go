@@ -37,9 +37,18 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 		direction = querypolicy.DirectionReverse
 	}
 	flowRequest := toolscontract.FlowPathRequest{
-		Profile: basetypes.FlowCall, WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
-		MaxDepth: budget.maxDepth, ScanBudget: budget.scanBudget, MaxCandidateBranches: basetypes.DefaultPersistedCandidateLimit,
-		Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			WorkspaceID:                filter.WorkspaceID,
+			RepoPrefix:                 filter.RepoPrefix,
+			ProjectID:                  filter.ProjectID,
+			ScopeID:                    filter.ScopeID,
+			MaxDepth:                   budget.maxDepth,
+			ScanBudget:                 budget.scanBudget,
+			MaxCandidateBranches:       basetypes.DefaultPersistedCandidateLimit,
+			Confidence:                 req.Confidence,
+			IncludePotentialCandidates: req.IncludePotentialCandidates,
+			IncludeDynamicCandidates:   req.IncludeDynamicCandidates,
+		},
 	}
 	neighborhood, err := service.QueryNeighborhood(ctx, flowquery.NeighborhoodRequest{RootIDs: []string{root.ID}, Direction: direction, Flow: flowRequest})
 	if err != nil {

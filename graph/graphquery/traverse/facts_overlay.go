@@ -35,18 +35,11 @@ const (
 	// FactOriginBase identifies facts read from the immutable persisted graph.
 	FactOriginBase = "base_facts"
 	// FactOriginEnriched identifies facts supplied for one query session.
-	FactOriginEnriched = "enriched_facts"
+	FactOriginEnriched = graphquery.FactOriginEnriched
 )
 
 // EnrichedFactSet contains bounded query-time facts without mutating a graph backend.
-type EnrichedFactSet struct {
-	Revision     string
-	CandidateKey string
-	Origin       string
-	GapCodes     []string
-	Nodes        []*basetypes.Node
-	Edges        []*basetypes.Edge
-}
+type EnrichedFactSet = graphquery.EnrichedFactSet
 
 // NewGraphViewWithFacts creates a view that merges immutable base facts with
 // query-time enriched facts. Base facts win on the same logical edge identity.
@@ -62,14 +55,15 @@ func NewGraphViewWithFacts(reader graph_store.ContextQueryReader, facts Enriched
 }
 
 type factsOverlayReader struct {
-	base     graph_store.ContextQueryReader
-	fullBase graph_store.ContextReader
-	byID     map[string]*basetypes.Node
-	out      map[string][]*basetypes.Edge
-	in       map[string][]*basetypes.Edge
-	allNodes []*basetypes.Node
-	allEdges []*basetypes.Edge
-	gapCodes []string
+	snapshotIdentity string
+	base             graph_store.ContextQueryReader
+	fullBase         graph_store.ContextReader
+	byID             map[string]*basetypes.Node
+	out              map[string][]*basetypes.Edge
+	in               map[string][]*basetypes.Edge
+	allNodes         []*basetypes.Node
+	allEdges         []*basetypes.Edge
+	gapCodes         []string
 }
 
 func newFactsOverlayReader(base graph_store.ContextQueryReader, facts EnrichedFactSet) (*factsOverlayReader, error) {
@@ -84,7 +78,17 @@ func newFactsOverlayReader(base graph_store.ContextQueryReader, facts EnrichedFa
 	}
 	fullBase, _ := base.(graph_store.ContextReader)
 	r := &factsOverlayReader{base: base, fullBase: fullBase, byID: make(map[string]*basetypes.Node), out: make(map[string][]*basetypes.Edge), in: make(map[string][]*basetypes.Edge)}
-	r.gapCodes = uniqueStrings(facts.GapCodes)
+	identity, err := graphquery.EnrichedFactIdentity(&facts)
+	if err != nil {
+		return nil, err
+	}
+	r.snapshotIdentity = identity
+	// Candidate-keyed gaps are retained by the upgrade provider with their
+	// candidate status. Publishing them as query-wide gaps would make unrelated
+	// graph queries incomplete merely because an enrichment candidate was partial.
+	if facts.CandidateKey == "" {
+		r.gapCodes = uniqueStrings(facts.GapCodes)
+	}
 	positions := make(map[string]int, len(facts.Nodes))
 	for _, node := range facts.Nodes {
 		if node == nil || node.ID == "" {
@@ -256,29 +260,7 @@ func mergeOverlayNodes(base, extra []*basetypes.Node) ([]*basetypes.Node, error)
 
 // mergeOverlayNode preserves base identity and combines only completeness evidence without mutating either input.
 func mergeOverlayNode(base, extra *basetypes.Node) (*basetypes.Node, error) {
-	if base == nil {
-		return extra, nil
-	}
-	if extra == nil {
-		return base, nil
-	}
-	diagnostics, err := basetypes.ValueFlowDiagnostics(extra)
-	if err != nil {
-		return nil, err
-	}
-	codes := basetypes.ValueFlowGapCodes(extra)
-	if len(diagnostics) == 0 && len(codes) == 0 {
-		return base, nil
-	}
-	clone := *base
-	clone.Meta = cloneMeta(base.Meta)
-	for _, diagnostic := range diagnostics {
-		if err := basetypes.AddValueFlowDiagnostic(&clone, diagnostic); err != nil {
-			return nil, err
-		}
-	}
-	clone.Meta[basetypes.MetaValueFlowGaps] = uniqueStrings(append(basetypes.ValueFlowGapCodes(&clone), codes...))
-	return &clone, nil
+	return graphquery.MergeNodeCompleteness(base, extra)
 }
 
 func mergeOverlayEdges(base, extra []*basetypes.Edge) []*basetypes.Edge {

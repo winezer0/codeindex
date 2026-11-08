@@ -622,7 +622,7 @@ func TestTaintProfileSeedsSharedSourceAPIByReturnCallSite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Paths) != 1 || len(result.Gaps) != 2 || result.Gaps[0].Code != gapCallSiteConflict || result.Gaps[0].BreakpointNodeID != "shared-transform" || result.Gaps[1].Code != basetypes.GapOpaqueValueFlow {
+	if len(result.Paths) != 1 || len(result.Gaps) != 1 || result.Gaps[0].Code != basetypes.GapOpaqueValueFlow || result.Gaps[0].BreakpointNodeID != "shared-transform" {
 		t.Fatalf("shared API result = %+v, want one callsite-bound path", result)
 	}
 	if result.Paths[0].ValueProof != basetypes.ValueProofCandidate {
@@ -771,30 +771,42 @@ func TestInternalSourceReturnIsCandidate(t *testing.T) {
 	}
 }
 
-func TestTaintProfileReportsRelevantCallSiteConflict(t *testing.T) {
-	ctx := context.Background()
-	graph := graph_memory.New()
-	for _, id := range []string{"source", "value", "shared", "result", "sink"} {
-		if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, edge := range []*basetypes.Edge{
-		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, SourceCol: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
-		{From: "value", To: "shared", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "call-a", basetypes.MetaArgIndex: 1}},
-		{From: "shared", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallSiteID: "call-b", basetypes.MetaReturnPosition: 0}},
-		{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "sink-call", basetypes.MetaArgIndex: 1}},
+func TestTaintProfileSeparatesKnownCallsitesFromRelevantConflicts(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		returnCallSite string
+		returnOccur    string
+		wantConflict   bool
+	}{
+		{name: "different call site is unrelated", returnCallSite: "call-b", returnOccur: "occurrence-b"},
+		{name: "same call site with different occurrence is a conflict", returnCallSite: "call-a", returnOccur: "occurrence-b", wantConflict: true},
 	} {
-		if err := graph.AddEdgeContext(ctx, edge); err != nil {
-			t.Fatal(err)
-		}
-	}
-	result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
-		Starts: []string{"source"}, Targets: []string{"sink"},
-		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 5}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
-	})
-	if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapCallSiteConflict) {
-		t.Fatalf("callsite conflict result=%+v error=%v", result, err)
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			graph := graph_memory.New()
+			for _, id := range []string{"source", "value", "shared", "result", "sink"} {
+				if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, edge := range []*basetypes.Edge{
+				{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, SourceCol: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+				{From: "value", To: "shared", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "call-a", basetypes.MetaOccurrenceID: "occurrence-a", basetypes.MetaArgIndex: 1}},
+				{From: "shared", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallSiteID: test.returnCallSite, basetypes.MetaOccurrenceID: test.returnOccur, basetypes.MetaReturnPosition: 0}},
+				{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallSiteID: "sink-call", basetypes.MetaArgIndex: 1}},
+			} {
+				if err := graph.AddEdgeContext(ctx, edge); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := mustEngine(t, graph).QueryContext(ctx, QueryRequest{
+				Starts: []string{"source"}, Targets: []string{"sink"},
+				Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 5}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
+			})
+			if err != nil || len(result.Paths) != 0 || hasGapCode(result.Gaps, gapCallSiteConflict) != test.wantConflict {
+				t.Fatalf("callsite conflict result=%+v error=%v", result, err)
+			}
+		})
 	}
 }
 
@@ -830,6 +842,27 @@ func TestTaintCallFrameRejectsOccurrenceAndCalleeMismatch(t *testing.T) {
 	}}
 	if frame.matchesReturn(wrongCaller, basetypes.DataflowFactFromEdge(wrongCaller)) {
 		t.Fatal("call frame accepted a different caller callable")
+	}
+}
+
+func TestTaintCallFrameDistinguishesKnownAndUnknownReturnSlots(t *testing.T) {
+	frame := taintCallFrame{Caller: "caller", Callee: "callee", ReturnSlots: []int{0}}
+	state := pathState{root: "sink", node: "callee", depth: 1, callFrames: []taintCallFrame{frame}}
+	for _, test := range []struct {
+		name    string
+		meta    map[string]any
+		wantGap bool
+	}{
+		{name: "known mismatch", meta: map[string]any{basetypes.MetaReturnPosition: 1}},
+		{name: "unknown slot", wantGap: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			edge := &basetypes.Edge{From: "value", To: "callee", Kind: basetypes.EdgeValueFlow, Meta: test.meta}
+			filtered, gaps := filterTaintBindingEdges(state, []*basetypes.Edge{edge}, true, Policy{Profile: basetypes.FlowTaint})
+			if len(filtered) != 0 || containsString(gaps, gapSlotConflict) != test.wantGap {
+				t.Fatalf("filtered=%+v gaps=%v, want slot gap=%t", filtered, gaps, test.wantGap)
+			}
+		})
 	}
 }
 
@@ -1065,7 +1098,7 @@ func TestFrameworkSourceBindingRequiresRuntimeEntryOwnership(t *testing.T) {
 	}
 }
 
-func TestTaintProfileReportsSourceAndSinkSlotConflicts(t *testing.T) {
+func TestTaintProfileExcludesKnownSourceAndSinkSlotMismatches(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "value", "sink"} {
@@ -1074,8 +1107,8 @@ func TestTaintProfileReportsSourceAndSinkSlotConflicts(t *testing.T) {
 		}
 	}
 	for _, edge := range []*basetypes.Edge{
-		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 1}},
-		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 1}},
+		{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: map[string]any{basetypes.MetaReturnPosition: 1, basetypes.MetaCallSiteID: "source-call"}},
+		{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCallSiteID: "sink-call"}},
 	} {
 		if err := graph.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -1086,15 +1119,100 @@ func TestTaintProfileReportsSourceAndSinkSlotConflicts(t *testing.T) {
 		Starts: []string{"source"}, Targets: []string{"sink"},
 		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
 	})
-	if err != nil || len(sourceConflict.Paths) != 0 || !hasGapCode(sourceConflict.Gaps, gapSlotConflict) {
-		t.Fatalf("source slot conflict result=%+v error=%v", sourceConflict, err)
+	if err != nil || len(sourceConflict.Paths) != 0 || hasGapCode(sourceConflict.Gaps, gapSlotConflict) {
+		t.Fatalf("known source slot mismatch result=%+v error=%v", sourceConflict, err)
 	}
 	sinkConflict, err := engine.QueryContext(ctx, QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"},
 		Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {1}}, TargetArgIndexes: map[string][]int{"sink": {2}}},
 	})
-	if err != nil || len(sinkConflict.Paths) != 0 || !hasGapCode(sinkConflict.Gaps, gapSlotConflict) {
-		t.Fatalf("sink slot conflict result=%+v error=%v", sinkConflict, err)
+	if err != nil || len(sinkConflict.Paths) != 0 || hasGapCode(sinkConflict.Gaps, gapSlotConflict) {
+		t.Fatalf("known sink slot mismatch result=%+v error=%v", sinkConflict, err)
+	}
+}
+
+func TestTargetArgumentAcceptsOnlyCallsiteBoundCompatibleUnresolvedTarget(t *testing.T) {
+	arity := basetypes.ExactArity(2)
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", PkgName: "database/sql", TypeName: "DB",
+		Language: basetypes.LanguageGo, ScopeID: "scope", ArgCount: &arity, IsResolved: true}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", PkgName: "database/sql", TypeName: "DB",
+		Language: basetypes.LanguageGo, ScopeID: "scope", ArgCount: &arity}.ToNodeID()
+	base := &basetypes.Edge{From: "query", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "handler.go", Line: 22, SourceCol: 18,
+		Meta: map[string]any{basetypes.MetaCalleeTarget: unresolved, basetypes.MetaCallerCallable: "handler", basetypes.MetaCallSiteID: "query-call",
+			basetypes.MetaOccurrenceID: "query-occurrence", basetypes.MetaArgIndex: 2}}
+	constraints := map[string][]int{target: {2}}
+
+	if matches, known := targetArgumentEdgeState(base, target, constraints); !matches || !known {
+		t.Fatalf("complete compatible argument = (%v, %v), want (true, true)", matches, known)
+	}
+	missingSite := *base
+	missingSite.Meta = CloneQueryMeta(base.Meta)
+	delete(missingSite.Meta, basetypes.MetaCallSiteID)
+	if matches, known := targetArgumentEdgeState(&missingSite, target, constraints); matches || known || !targetArgumentCallSiteMissing(&missingSite, target) {
+		t.Fatalf("missing callsite argument = (%v, %v), missing=%v; want an explicit callsite gap", matches, known, targetArgumentCallSiteMissing(&missingSite, target))
+	}
+
+	wrongTarget := *base
+	wrongTarget.To = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", PkgName: "example/other", TypeName: "DB",
+		Language: basetypes.LanguageGo, ScopeID: "scope", ArgCount: &arity}.ToNodeID()
+	if matches, known := targetArgumentEdgeState(&wrongTarget, target, constraints); matches || !known {
+		t.Fatalf("incompatible target argument = (%v, %v), want (false, true)", matches, known)
+	}
+
+	wrongSlot := *base
+	wrongSlot.Meta = CloneQueryMeta(base.Meta)
+	wrongSlot.Meta[basetypes.MetaArgIndex] = 1
+	if matches, known := targetArgumentEdgeState(&wrongSlot, target, constraints); matches || !known {
+		t.Fatalf("wrong argument slot = (%v, %v), want (false, true)", matches, known)
+	}
+}
+
+func TestTaintProfileReportsUnknownSourceAndSinkSlots(t *testing.T) {
+	newResult := func(t *testing.T, sourceHasSlot, sinkHasSlot bool) (QueryResult, error) {
+		t.Helper()
+		ctx := context.Background()
+		graph := graph_memory.New()
+		for _, id := range []string{"source", "value", "sink"} {
+			if err := graph.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+				return QueryResult{}, err
+			}
+		}
+		sourceMeta := map[string]any{basetypes.MetaCallSiteID: "source-call"}
+		sinkMeta := map[string]any{basetypes.MetaCallSiteID: "sink-call"}
+		if sourceHasSlot {
+			sourceMeta[basetypes.MetaReturnPosition] = 0
+		}
+		if sinkHasSlot {
+			sinkMeta[basetypes.MetaArgIndex] = 0
+		}
+		for _, edge := range []*basetypes.Edge{
+			{From: "source", To: "value", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 1, Meta: sourceMeta},
+			{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 2, Meta: sinkMeta},
+		} {
+			if err := graph.AddEdgeContext(ctx, edge); err != nil {
+				return QueryResult{}, err
+			}
+		}
+		engine := mustEngine(t, graph)
+		return engine.QueryContext(ctx, QueryRequest{
+			Starts: []string{"source"}, Targets: []string{"sink"},
+			Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 3}, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {0}}},
+		})
+	}
+	for _, test := range []struct {
+		name          string
+		sourceHasSlot bool
+		sinkHasSlot   bool
+	}{
+		{name: "source return slot missing", sinkHasSlot: true},
+		{name: "sink argument slot missing", sourceHasSlot: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := newResult(t, test.sourceHasSlot, test.sinkHasSlot)
+			if err != nil || len(result.Paths) != 0 || !hasGapCode(result.Gaps, gapSlotConflict) {
+				t.Fatalf("unknown slot result=%+v error=%v", result, err)
+			}
+		})
 	}
 }
 

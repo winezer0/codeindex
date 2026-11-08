@@ -45,8 +45,14 @@ func Read(c *gin.Context) error {
 		}
 	}
 	result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
-		SourceIDs: sourceIDs, TargetIDs: sinkIDs, Profile: basetypes.FlowData,
-		Language: "go", MaxDepth: 4, Limit: 4, ScanBudget: 200,
+		SourceIDs: sourceIDs,
+		TargetIDs: sinkIDs,
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+			Language:   "go",
+			MaxDepth:   4,
+			Limit:      4,
+			ScanBudget: 200,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

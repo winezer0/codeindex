@@ -49,17 +49,31 @@ func (s *Service) Query(ctx context.Context, req toolscontract.RouteSinkRequest)
 		}
 	}
 	if len(routeIDs) == 0 {
-		return toolscontract.RouteSinkResult{Flow: toolscontract.FlowPathResult{Profile: basetypes.FlowCall, Gaps: []toolscontract.Gap{{Code: toolscontract.GapRouteNotFound}}}}, nil
+		return toolscontract.RouteSinkResult{Flow: toolscontract.FlowPathResult{
+			FlowEvidence: toolscontract.FlowEvidence{Profile: basetypes.FlowCall,
+				Gaps: []toolscontract.Gap{{Code: toolscontract.GapRouteNotFound}},
+			},
+		}}, nil
 	}
 	flow, err := s.flow.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: routeIDs, TargetIDs: req.SinkIDs, Profile: basetypes.FlowCall,
-		WorkspaceID: req.Scope.WorkspaceID, RepoPrefix: req.Scope.RepoPrefix,
-		ProjectID: req.Scope.ProjectID, ScopeID: req.Scope.ScopeID,
-		Package: req.Scope.Package, Language: req.Scope.Language,
-		IncludePotentialCandidates: req.IncludePotentialCandidates,
-		IncludeDynamicCandidates:   req.IncludeDynamicCandidates, Confidence: req.Confidence,
-		IncludeEvidenceEdges: req.IncludeEvidenceEdges, MaxDepth: req.MaxDepth,
-		Limit: req.Limit, ScanBudget: req.ScanBudget, MaxCandidateBranches: req.MaxCandidateBranches,
+		SourceIDs: routeIDs,
+		TargetIDs: req.SinkIDs,
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			WorkspaceID:                req.Scope.WorkspaceID,
+			RepoPrefix:                 req.Scope.RepoPrefix,
+			ProjectID:                  req.Scope.ProjectID,
+			ScopeID:                    req.Scope.ScopeID,
+			Package:                    req.Scope.Package,
+			Language:                   req.Scope.Language,
+			IncludePotentialCandidates: req.IncludePotentialCandidates,
+			IncludeDynamicCandidates:   req.IncludeDynamicCandidates,
+			Confidence:                 req.Confidence,
+			IncludeEvidenceEdges:       req.IncludeEvidenceEdges,
+			MaxDepth:                   req.MaxDepth,
+			Limit:                      req.Limit,
+			ScanBudget:                 req.ScanBudget,
+			MaxCandidateBranches:       req.MaxCandidateBranches,
+		},
 	})
 	if err != nil {
 		return toolscontract.RouteSinkResult{}, err

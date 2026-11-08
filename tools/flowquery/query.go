@@ -43,7 +43,7 @@ func (s *Service) Execute(ctx context.Context, req toolscontract.FlowPathRequest
 	sources := existingIDs(req.SourceIDs, traced.Existing)
 	targets := existingIDs(req.TargetIDs, traced.Existing)
 	normalized.Paths = mergeZeroHopPaths(normalized.Paths, sources, targets, traced.Policy.Budget.MaxPaths)
-	projected, err := s.project(ctx, req, traced.Policy, traced.Revision, traced.Existing, normalized, newScopeFilter(req))
+	projected, err := s.project(ctx, projectionInput{Request: req, Policy: traced.Policy, Revision: traced.Revision, Existing: traced.Existing, Traced: normalized})
 	if err != nil {
 		return ExecutionResult{}, err
 	}
@@ -56,7 +56,10 @@ func (s *Service) Trace(ctx context.Context, req toolscontract.FlowPathRequest) 
 		return TraceResult{}, toolscontract.ErrEmptyQuery
 	}
 	if !supportedProfile(req.Profile) {
-		return TraceResult{}, fmt.Errorf("unsupported flow profile: %q", req.Profile)
+		return TraceResult{}, fmt.Errorf(toolscontract.FlowUnsupportedProfile, toolscontract.ErrInvalidFlowQuery, req.Profile)
+	}
+	if err := s.validateSnapshot(ctx, req.ExpectedSnapshotIdentity); err != nil {
+		return TraceResult{}, err
 	}
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {

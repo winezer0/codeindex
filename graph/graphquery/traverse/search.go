@@ -2,7 +2,8 @@ package traverse
 
 import (
 	"context"
-	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/winezer0/codeindex/analysiscontract"
@@ -77,16 +78,6 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	}
 	if policy.Profile == basetypes.FlowTaint {
 		result.Gaps = structuralCallThroughGaps(result.Gaps, result.Paths)
-		ids := append(append([]string(nil), request.Starts...), request.Targets...)
-		ids = append(ids, resultNodeIDs(result)...)
-		gaps, err := e.valueFlowCompletenessGaps(ctx, ids)
-		if err != nil {
-			result.Error = err
-			return result
-		}
-		for _, gap := range gaps {
-			result.Gaps = appendQueryGap(result.Gaps, gap)
-		}
 	}
 	result.Truncated = result.Truncated || work.candidateLowerBound > 0
 	if result.Truncated {
@@ -132,7 +123,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 
 // resultDepth returns the deepest materialized path in the bounded result.
 func resultDepth(result QueryResult) int {
-	depth := 0
+	depth := result.Truncation.Depth
 	for _, path := range result.Paths {
 		if len(path.Edges) > depth {
 			depth = len(path.Edges)
@@ -153,20 +144,63 @@ func derivePathState(path Path) ResolutionState {
 	}
 	return state
 }
+
+type queryGapIdentity struct {
+	diagnostic, code, from, to, breakpoint, prefix, edge string
+	scope                                                analysiscontract.GapScope
+	kind                                                 basetypes.EdgeKind
+	hasEdge                                              bool
+}
+
+type queryGapCollection struct {
+	values []QueryGap
+	seen   map[queryGapIdentity]struct{}
+}
+
+// gapIdentity retains the existing evidence identity without ambiguous prefix separators.
+func gapIdentity(gap QueryGap) queryGapIdentity {
+	var prefix strings.Builder
+	for _, id := range gap.PrefixNodeIDs {
+		prefix.WriteString(strconv.Itoa(len(id)))
+		prefix.WriteByte(':')
+		prefix.WriteString(id)
+	}
+	key := queryGapIdentity{
+		diagnostic: basetypes.ValueFlowDiagnosticIdentity(gap.Diagnostic), code: gap.Code,
+		scope: gap.Scope, from: gap.From, to: gap.To, breakpoint: gap.BreakpointNodeID,
+		prefix: prefix.String(), kind: gap.Kind, hasEdge: gap.BoundaryEdge != nil,
+	}
+	if gap.BoundaryEdge != nil {
+		key.edge = basetypes.EdgeOverlayIdentity(gap.BoundaryEdge)
+	}
+	return key
+}
+
+// add retains first-observed evidence order with one identity computation per incoming gap.
+func (gaps *queryGapCollection) add(gap QueryGap) {
+	if gaps.seen == nil {
+		gaps.seen = make(map[queryGapIdentity]struct{}, len(gaps.values))
+		for _, existing := range gaps.values {
+			gaps.seen[gapIdentity(existing)] = struct{}{}
+		}
+	}
+	key := gapIdentity(gap)
+	if _, found := gaps.seen[key]; found {
+		return
+	}
+	gaps.seen[key] = struct{}{}
+	gaps.values = append(gaps.values, gap)
+}
+
+// appendQueryGap applies the same identity to small, isolated additions.
 func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
+	key := gapIdentity(gap)
 	for _, existing := range gaps {
-		if basetypes.ValueFlowDiagnosticIdentity(existing.Diagnostic) == basetypes.ValueFlowDiagnosticIdentity(gap.Diagnostic) && existing.Code == gap.Code && existing.Scope == gap.Scope && existing.From == gap.From && existing.To == gap.To && existing.BreakpointNodeID == gap.BreakpointNodeID && slices.Equal(existing.PrefixNodeIDs, gap.PrefixNodeIDs) && existing.Kind == gap.Kind && sameGapEdge(existing.BoundaryEdge, gap.BoundaryEdge) {
+		if gapIdentity(existing) == key {
 			return gaps
 		}
 	}
 	return append(gaps, gap)
-}
-
-func sameGapEdge(a, b *basetypes.Edge) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return basetypes.EdgeOverlayIdentity(a) == basetypes.EdgeOverlayIdentity(b)
 }
 
 // QueryContext executes a directional graph query and propagates backend and

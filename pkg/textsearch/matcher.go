@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"unicode/utf8"
 )
+
+var errSourceChanged = errors.New(IssueSourceChanged)
 
 type fileResult struct {
 	index       int
@@ -97,7 +100,7 @@ func scanFiles(ctx context.Context, plan Plan, patterns []compiledPattern, files
 			for _, match := range current.matches {
 				if matchCount >= plan.Budget.MaxMatches {
 					diagnostics.Truncated = true
-					diagnostics.Reasons = append(diagnostics.Reasons, "max_matches")
+					diagnostics.Reasons = append(diagnostics.Reasons, ReasonMaxMatches)
 					stopped = true
 					cancel()
 					break
@@ -137,7 +140,7 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 	if file.digest != "" {
 		digest := sha256.Sum256(data)
 		if hex.EncodeToString(digest[:]) != file.digest {
-			return fileError(plan, file, applicable, index, fmt.Errorf("source_changed"))
+			return fileError(plan, file, applicable, index, errSourceChanged)
 		}
 	}
 	if plan.Policy.NormalizeNewlines {
@@ -156,20 +159,20 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 		result.matches, truncatedPatterns, fileTruncated = matchWholeFile(ctx, file.relative, data, applicable, plan.Budget)
 		if len(truncatedPatterns) > 0 {
 			result.diagnostics.Truncated = true
-			result.diagnostics.Reasons = append(result.diagnostics.Reasons, "max_matches_per_pattern")
-			result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: "match_limit", FilePath: file.relative, PatternIDs: truncatedPatterns, Reason: "matches exceed per-pattern limit"})
+			result.diagnostics.Reasons = append(result.diagnostics.Reasons, ReasonMaxMatchesPerPattern)
+			result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: IssueMatchLimit, FilePath: file.relative, PatternIDs: truncatedPatterns, Reason: "matches exceed per-pattern limit"})
 		}
 		if fileTruncated {
 			result.diagnostics.Truncated = true
-			result.diagnostics.Reasons = append(result.diagnostics.Reasons, "max_matches_per_file")
-			result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: "match_limit", FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "matches exceed per-file limit"})
+			result.diagnostics.Reasons = append(result.diagnostics.Reasons, ReasonMaxMatchesPerFile)
+			result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: IssueMatchLimit, FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "matches exceed per-file limit"})
 		}
 	}
 	if len(result.matches) > plan.Budget.MaxMatchesPerFile {
 		result.matches = result.matches[:plan.Budget.MaxMatchesPerFile]
 		result.diagnostics.Truncated = true
-		result.diagnostics.Reasons = append(result.diagnostics.Reasons, "max_matches_per_file")
-		result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: "match_limit", FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "matches exceed per-file limit"})
+		result.diagnostics.Reasons = append(result.diagnostics.Reasons, ReasonMaxMatchesPerFile)
+		result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: IssueMatchLimit, FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "matches exceed per-file limit"})
 	}
 	return result
 }
@@ -202,7 +205,11 @@ func fileError(plan Plan, file sourceFile, patterns []compiledPattern, index int
 	for i, pattern := range patterns {
 		ids[i] = pattern.source.ID
 	}
-	return fileResult{index: index, diagnostics: Diagnostics{FailedFiles: 1, Issues: []Issue{{Code: "read_failed", FilePath: file.relative, PatternIDs: ids, Reason: err.Error()}}}}
+	code := IssueReadFailed
+	if errors.Is(err, errSourceChanged) {
+		code = IssueSourceChanged
+	}
+	return fileResult{index: index, diagnostics: Diagnostics{FailedFiles: 1, Issues: []Issue{{Code: code, FilePath: file.relative, PatternIDs: ids, Reason: err.Error()}}}}
 }
 
 // applicablePatterns selects patterns by extension and allowed path.

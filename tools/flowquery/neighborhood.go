@@ -32,7 +32,13 @@ func (s *Service) QueryNeighborhood(ctx context.Context, req NeighborhoodRequest
 		return NeighborhoodResult{}, toolscontract.ErrEmptyQuery
 	}
 	if !supportedProfile(req.Flow.Profile) {
-		return NeighborhoodResult{}, fmt.Errorf("unsupported flow profile: %q", req.Flow.Profile)
+		return NeighborhoodResult{}, fmt.Errorf(toolscontract.FlowUnsupportedProfile, toolscontract.ErrInvalidFlowQuery, req.Flow.Profile)
+	}
+	if req.Direction != querypolicy.DirectionForward && req.Direction != querypolicy.DirectionReverse {
+		return NeighborhoodResult{}, fmt.Errorf(toolscontract.FlowUnsupportedDirection, toolscontract.ErrInvalidFlowQuery, req.Direction)
+	}
+	if err := s.validateSnapshot(ctx, req.Flow.ExpectedSnapshotIdentity); err != nil {
+		return NeighborhoodResult{}, err
 	}
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {

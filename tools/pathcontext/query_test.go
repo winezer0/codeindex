@@ -38,7 +38,9 @@ func TestQueryPrioritizesEndpointsAndReturnsWholeUntrustedCallables(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	flow := toolscontract.FlowPathResult{Paths: []toolscontract.GraphPath{{NodeIDs: []string{"source", "middle", "sink"}}}}
+	flow := toolscontract.FlowPathResult{
+		FlowEvidence: toolscontract.FlowEvidence{Paths: []toolscontract.GraphPath{{NodeIDs: []string{"source", "middle", "sink"}}}},
+	}
 	result, err := service.Query(t.Context(), toolscontract.PathContextRequest{Flow: &flow, MaxCallables: 2})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +59,9 @@ func TestQueryDropsWholeCallableWhenByteBudgetIsExceeded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flow := toolscontract.FlowPathResult{Paths: []toolscontract.GraphPath{{NodeIDs: []string{"source"}}}}
+	flow := toolscontract.FlowPathResult{
+		FlowEvidence: toolscontract.FlowEvidence{Paths: []toolscontract.GraphPath{{NodeIDs: []string{"source"}}}},
+	}
 	result, err := service.Query(t.Context(), toolscontract.PathContextRequest{Flow: &flow, MaxSourceBytes: 3})
 	if err != nil {
 		t.Fatal(err)

@@ -177,8 +177,13 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 		t.Fatalf("NewService: %v", err)
 	}
 	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
-		SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID},
-		Profile: basetypes.FlowData, MaxDepth: 4, Limit: 4, ScanBudget: 100,
+		SourceIDs: []string{source.ID},
+		TargetIDs: []string{target.ID},
+		FlowQueryOptions: contract.FlowQueryOptions{Profile: basetypes.FlowData,
+			MaxDepth:   4,
+			Limit:      4,
+			ScanBudget: 100,
+		},
 	})
 	if err != nil {
 		t.Fatalf("QueryFlowPaths: %v", err)
@@ -268,7 +273,11 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
 	paths, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
-		SourceIDs: []string{main.ID}, TargetIDs: []string{beta.ID}, Profile: basetypes.FlowCall, MaxDepth: 3,
+		SourceIDs: []string{main.ID},
+		TargetIDs: []string{beta.ID},
+		FlowQueryOptions: contract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 3,
+		},
 	})
 	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated || len(paths.Gaps) != 0 {
 		t.Fatalf("call paths=%+v err=%v, want complete bounded path without unrelated gaps", paths, err)

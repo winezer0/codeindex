@@ -2,6 +2,7 @@ package graph_store
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -9,7 +10,7 @@ import (
 // NodeQuery describes a storage-level node search. Empty filters are ignored;
 // Limit zero means no limit and Offset is clamped to zero by implementations.
 type NodeQuery struct {
-	Text         string // Case-insensitive fuzzy match against node ID.
+	Text         string // Literal case-insensitive substring against ID, name, qualified name or file path.
 	Kinds        []string
 	Languages    []string
 	Packages     []string
@@ -47,6 +48,15 @@ type EdgeQuery struct {
 // ContextEdgeQueryReader pushes persisted-edge filtering and pagination into a backend.
 type ContextEdgeQueryReader interface {
 	QueryEdgesContext(context.Context, EdgeQuery) ([]*basetypes.Edge, error)
+}
+
+const edgeQueryOrderFormat = "%s\x00%s\x00%s\x00%s\x00%020d\x00%020d\x00%s\x00%s\x00%s\x00%s"
+
+// EdgeQueryOrderKey matches SQL catalog order and distinguishes overlay binding occurrences.
+func EdgeQueryOrderKey(edge *basetypes.Edge) string {
+	key := basetypes.EdgeKeyOf(edge)
+	return fmt.Sprintf(edgeQueryOrderFormat, edge.From, edge.To, edge.Kind, edge.SourceFile,
+		edge.Line, edge.SourceCol, edge.Alias, key.ArgCount, key.RelationIdentity, basetypes.EdgeOverlayIdentity(edge))
 }
 
 // ContextStructuredQueryReader combines strict graph reads with structured query pushdown.

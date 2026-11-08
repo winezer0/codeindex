@@ -48,6 +48,37 @@ func TestGraphViewFactsOverlayDoesNotMutateBase(t *testing.T) {
 	}
 }
 
+func TestGraphViewFactsOverlayScopesGapCodesToCandidateSet(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		candidateKey string
+		wantGap      bool
+	}{
+		{name: "candidate scoped", candidateKey: "candidate-set"},
+		{name: "query scoped", wantGap: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := graph_memory.New()
+			view, err := NewGraphViewWithFacts(base, EnrichedFactSet{
+				CandidateKey: tc.candidateKey,
+				GapCodes:     []string{basetypes.GapValueDefinitionMissing},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotGap := false
+			for _, code := range view.gapCodes {
+				if code == basetypes.GapValueDefinitionMissing {
+					gotGap = true
+				}
+			}
+			if gotGap != tc.wantGap {
+				t.Fatalf("query-wide gaps = %v, want gap=%v", view.gapCodes, tc.wantGap)
+			}
+		})
+	}
+}
+
 func TestGraphViewFactsOverlayBaseWinsOnLogicalConflict(t *testing.T) {
 	ctx := context.Background()
 	base := graph_memory.New()

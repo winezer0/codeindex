@@ -8,6 +8,7 @@ import (
 type SeedQuery = graphquery.SeedQuery
 type SeedResolvePolicy = graphquery.SeedResolvePolicy
 type SeedCandidate = graphquery.SeedCandidate
+type SeedResolution = graphquery.SeedResolution
 type SeedQueryResult = graphquery.SeedQueryResult
 type QueryRequest = graphquery.QueryRequest
 type QueryResult = graphquery.QueryResult

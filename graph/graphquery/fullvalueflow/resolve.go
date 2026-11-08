@@ -34,17 +34,20 @@ type Candidate struct {
 
 // Result contains candidates and bounded-query diagnostics.
 type Result struct {
-	Candidates []Candidate
-	Truncation graphquery.Truncation
+	Candidates         []Candidate
+	MissingEndpointIDs []string
+	Truncation         graphquery.Truncation
 }
 
 type scoredCandidate struct {
-	candidate Candidate
-	endpoints map[string]struct{}
+	candidate     Candidate
+	endpoints     map[string]struct{}
+	callEndpoints map[string]struct{}
 }
 
 type candidateCollector struct {
-	reader        graph_store.ContextStructuredQueryReader
+	reader        graph_store.ContextQueryReader
+	adjacency     map[adjacencyKey][]*basetypes.Edge
 	scored        map[string]*scoredCandidate
 	scannedEdges  int
 	maxEdges      int
@@ -69,14 +72,14 @@ type candidateInput struct {
 }
 
 // Resolve selects deterministic callable candidates related to endpoints.
-func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReader, endpointIDs []string, budget querypolicy.Budget) (Result, error) {
+func Resolve(ctx context.Context, reader graph_store.ContextQueryReader, endpointIDs []string, budget querypolicy.Budget) (Result, error) {
 	if ctx == nil {
 		return Result{}, graph_store.ErrNilContext
 	}
 	if reader == nil {
 		return Result{}, graph_store.ErrContextReaderUnavailable
 	}
-	budget = normalizeBudget(budget)
+	budget = NormalizeBudget(budget)
 	seedIDs, seedsTruncated := boundedSeeds(endpointIDs, budget.MaxNodes)
 	endpoints, err := reader.GetNodesByIDsContext(ctx, seedIDs)
 	if err != nil {
@@ -86,9 +89,13 @@ func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReade
 	collector.seenNodes = map[string]bool{}
 	collector.fanout = map[string]map[string]bool{}
 	collector.maxNodes, collector.maxFanout = budget.MaxNodes, budget.MaxFanout
+	missing := make([]string, 0)
 	for _, id := range seedIDs {
 		collector.seeds[id] = true
 		collector.seenNodes[id] = true
+		if endpoints[id] == nil {
+			missing = append(missing, id)
+		}
 	}
 	for _, endpointID := range seedIDs {
 		if collector.truncated {
@@ -106,8 +113,15 @@ func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReade
 			return Result{}, err
 		}
 	}
-	if err := collector.collectDependencies(ctx, budget.MaxDepth); err != nil {
-		return Result{}, err
+	if commonCallers := collector.commonCallCandidates(seedIDs); len(commonCallers) > 0 {
+		// When the same callable directly owns every endpoint, expanding the
+		// surrounding call graph only adds unrelated upgrade work. Keep the
+		// candidate set scoped to the proven common callsite owner.
+		collector.scored = commonCallers
+	} else {
+		if err := collector.collectDependencies(ctx, budget.MaxDepth); err != nil {
+			return Result{}, err
+		}
 	}
 	if seedsTruncated {
 		collector.truncate(graphquery.TruncationMaxNodes)
@@ -116,7 +130,7 @@ func Resolve(ctx context.Context, reader graph_store.ContextStructuredQueryReade
 		return Result{}, err
 	}
 	candidatesTruncated := len(collector.scored) > budget.MaxCandidates
-	result := Result{Candidates: finalize(collector.scored, budget.MaxCandidates), Truncation: graphquery.Truncation{Truncated: collector.truncated || candidatesTruncated, ScannedEdges: collector.scannedEdges, ScannedNodes: len(collector.seenNodes), Reasons: collector.reasons}}
+	result := Result{Candidates: finalize(collector.scored, budget.MaxCandidates), MissingEndpointIDs: missing, Truncation: graphquery.Truncation{Truncated: collector.truncated || candidatesTruncated, ScannedEdges: collector.scannedEdges, ScannedNodes: len(collector.seenNodes), Reasons: collector.reasons}}
 	if candidatesTruncated {
 		result.Truncation.Reasons = append(result.Truncation.Reasons, graphquery.TruncationMaxCandidates)
 	}
@@ -147,7 +161,10 @@ func (c *candidateCollector) collectEndpoint(ctx context.Context, endpointID str
 // queryEdges requests the global edge bound plus one sentinel because queries can overlap.
 func (c *candidateCollector) queryEdges(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {
 	query.Limit = c.maxEdges + 1
-	return c.reader.QueryEdgesContext(ctx, query)
+	if reader, ok := c.reader.(graph_store.ContextEdgeQueryReader); ok {
+		return reader.QueryEdgesContext(ctx, query)
+	}
+	return c.queryAdjacentEdges(ctx, query)
 }
 
 // collectEdges consumes eligible edges while enforcing the request-wide edge budget.
@@ -216,10 +233,42 @@ func (c *candidateCollector) addEdge(ctx context.Context, input candidateInput) 
 		item.candidate.Score, item.candidate.Reason = score, input.kind
 	}
 	item.endpoints[input.endpointID] = struct{}{}
+	if input.kind == basetypes.EdgeCalls {
+		if item.callEndpoints == nil {
+			item.callEndpoints = make(map[string]struct{})
+		}
+		item.callEndpoints[input.endpointID] = struct{}{}
+	}
 	if !contains(item.candidate.Evidence, evidence) {
 		item.candidate.Evidence = append(item.candidate.Evidence, evidence)
 	}
 	return nil
+}
+
+// commonCallCandidates selects callables with direct call edges to every seed.
+// A common owner is sufficient to materialize endpoint-local value flow and
+// avoids traversing unrelated graph neighborhoods for the same request.
+func (c *candidateCollector) commonCallCandidates(endpointIDs []string) map[string]*scoredCandidate {
+	if len(endpointIDs) < 2 {
+		return nil
+	}
+	common := make(map[string]*scoredCandidate)
+	for id, item := range c.scored {
+		if len(item.callEndpoints) < len(endpointIDs) {
+			continue
+		}
+		matchesAll := true
+		for _, endpointID := range endpointIDs {
+			if _, ok := item.callEndpoints[endpointID]; !ok {
+				matchesAll = false
+				break
+			}
+		}
+		if matchesAll {
+			common[id] = item
+		}
+	}
+	return common
 }
 
 // finalize sorts candidates, marks top-score ties, and applies the output bound.
@@ -253,8 +302,8 @@ func finalize(scored map[string]*scoredCandidate, limit int) []Candidate {
 	return result
 }
 
-// normalizeBudget applies conservative production defaults.
-func normalizeBudget(budget querypolicy.Budget) querypolicy.Budget {
+// NormalizeBudget applies the canonical conservative discovery defaults.
+func NormalizeBudget(budget querypolicy.Budget) querypolicy.Budget {
 	if budget.MaxNodes <= 0 {
 		budget.MaxNodes = 256
 	}

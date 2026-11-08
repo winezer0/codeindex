@@ -9,6 +9,8 @@ github.com/emm5317/routemap v1.2.0 h1:3DrnQ2mA5cZzogcW/Z8iwn5E3i2O79ir9qyX/WX0Vu
 github.com/emm5317/routemap v1.2.0/go.mod h1:YMx1+EqSaqXLKWlQM3gL8aTZRzQZq0hY3wPDJpnl/QQ=
 github.com/fwcd/tree-sitter-kotlin v0.0.0-20260411204054-55622a49bd59 h1:Ak0dQNcXtk4vsJydXZs1NtzR8795lFIbMWDKKPgP9qU=
 github.com/fwcd/tree-sitter-kotlin v0.0.0-20260411204054-55622a49bd59/go.mod h1:VDp2dbLmXdPwjWnz7xVmjLKP6U2ZJyaQrGNxbEflMPc=
+github.com/git-pkgs/sarif v0.1.1 h1:Jc5N+6ezJqbVjGZlPX9i8ar+OUsT+LX06nsM6Xjrq1c=
+github.com/git-pkgs/sarif v0.1.1/go.mod h1:NGg7Ft2+nvR0CBo+Ya9oSX+Yh/p1d7FVyhPe2/0v9V4=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
 github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeNGIjoY=
 github.com/google/pprof v0.0.0-20250317173921-a4b03ec1a45e h1:ijClszYn+mADRFY17kjQEVQ1XRhq2/JR1M3sGqeJoxs=

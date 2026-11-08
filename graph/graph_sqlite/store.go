@@ -32,7 +32,8 @@ import (
 
 // Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
 type Store struct {
-	db *sql.DB // native sqlite database handle
+	snapshotNamespace string
+	db                *sql.DB // native sqlite database handle
 	// dbPath is the on-disk sqlite file path, used for disk-usage metric collection;
 	// the WAL prewrite-log watermark metric is exposed on the service health interface
 	// to help observe unbounded log growth filling the disk.
@@ -198,6 +199,7 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db, dbPath: path, resolutionGate: make(chan struct{}, 1)}
+	s.snapshotNamespace = graph_store.NewSnapshotNamespace()
 	var hasScopes, hasData bool
 	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM code_scopes LIMIT 1)`).Scan(&hasScopes); err != nil {
 		_ = db.Close()

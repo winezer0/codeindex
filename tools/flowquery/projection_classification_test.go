@@ -18,9 +18,10 @@ func TestClassifyFlowPathUsesCurrentPairBindings(t *testing.T) {
 	}
 	unboundPair := graphquery.Path{Nodes: []string{"source-b", "sink-b"}, Edges: []*basetypes.Edge{{From: "source-b", To: "sink-b", Kind: basetypes.EdgeArgOf}}}
 	request := toolscontract.FlowPathRequest{
-		Profile:             basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{"source-a": {0}},
-		TargetArgIndexes:    map[string][]int{"sink-a": {3}},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{"source-a": {0}},
+			TargetArgIndexes:    map[string][]int{"sink-a": {3}},
+		},
 	}
 	if got := classifyFlowPath(request, bound); got != toolscontract.FlowPathVerified {
 		t.Fatalf("bound path classification=%q", got)
@@ -31,7 +32,9 @@ func TestClassifyFlowPathUsesCurrentPairBindings(t *testing.T) {
 }
 
 func TestClassifyUnboundTaintSeparatesCandidateAndExecutionOnly(t *testing.T) {
-	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint}
+	request := toolscontract.FlowPathRequest{
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint},
+	}
 	candidate := graphquery.Path{Nodes: []string{"source", "sink"}, Edges: []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeArgOf}}}
 	execution := graphquery.Path{Nodes: []string{"source", "sink"}, Edges: []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}}}
 	if got := classifyFlowPath(request, candidate); got != toolscontract.FlowPathCandidate {
@@ -43,7 +46,12 @@ func TestClassifyUnboundTaintSeparatesCandidateAndExecutionOnly(t *testing.T) {
 }
 
 func TestClassifyCandidateScopedOverlayCannotBeVerified(t *testing.T) {
-	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{"source": {0}}, TargetArgIndexes: map[string][]int{"sink": {3}}}
+	request := toolscontract.FlowPathRequest{
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{"source": {0}},
+			TargetArgIndexes:    map[string][]int{"sink": {3}},
+		},
+	}
 	path := graphquery.Path{Nodes: []string{"source", "sink"}, Edges: []*basetypes.Edge{
 		{From: "source", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCandidate: true, basetypes.MetaArgIndex: 3, basetypes.MetaCallSiteID: "call-1"}},
 	}}
@@ -67,7 +75,11 @@ func TestClassifyRouteSourceWithRequestBinding(t *testing.T) {
 			{From: "host", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallSiteID: "exec-command"}},
 		},
 	}
-	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, TargetArgIndexes: map[string][]int{"sink": {3}}}
+	request := toolscontract.FlowPathRequest{
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			TargetArgIndexes: map[string][]int{"sink": {3}},
+		},
+	}
 	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathVerified {
 		t.Fatalf("route-bound path classification=%q", got)
 	}
@@ -94,7 +106,11 @@ func TestClassifyCallableSourceWithOwnedRequestBindingIsVerified(t *testing.T) {
 		}},
 		{From: "host", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaArgIndex: 3, basetypes.MetaCallSiteID: "exec-command"}},
 	}}
-	request := toolscontract.FlowPathRequest{Profile: basetypes.FlowTaint, TargetArgIndexes: map[string][]int{"sink": {3}}}
+	request := toolscontract.FlowPathRequest{
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			TargetArgIndexes: map[string][]int{"sink": {3}},
+		},
+	}
 	if got := classifyFlowPath(request, path); got != toolscontract.FlowPathVerified {
 		t.Fatalf("callable-owned request path classification=%q", got)
 	}

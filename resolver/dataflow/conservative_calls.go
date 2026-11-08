@@ -13,8 +13,10 @@ import (
 )
 
 type conservativeInvocation struct {
-	call               *basetypes.Edge
-	arguments, results []*basetypes.Edge
+	call                *basetypes.Edge
+	arguments, results  []*basetypes.Edge
+	callResultBindings  []*basetypes.Edge
+	allowOpaqueFallback bool
 }
 
 type conservativeCalls struct {
@@ -71,6 +73,9 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	if err != nil {
 		return err
 	}
+	if err := materializeCallResultBindings(ctx, graph, invocations); err != nil {
+		return err
+	}
 	pass := conservativeCalls{graph: graph, limits: policy.LocationLimits, used: map[string]int{}, seen: map[string]bool{}}
 	pass.receivers = indexConservativeReceivers(invocations)
 	calls := make([]externalflow.Invocation, 0, len(invocations))
@@ -103,8 +108,46 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	return nil
 }
 
+func materializeCallResultBindings(ctx context.Context, graph graph_store.ContextGraphWriter, invocations []conservativeInvocation) error {
+	for _, invocation := range invocations {
+		for _, binding := range invocation.callResultBindings {
+			if binding.ResolutionState == basetypes.ResolutionUnresolved {
+				target, err := graph_store.ReadNodeStrict(ctx, graph, binding.From)
+				if err != nil {
+					return err
+				}
+				if target == nil {
+					owner, err := graph_store.ReadNodeStrict(ctx, graph, invocation.call.From)
+					if err != nil {
+						return err
+					}
+					if owner == nil {
+						continue
+					}
+					identity := basetypes.ToNodeFromID(binding.From)
+					target = &basetypes.Node{ID: binding.From, Name: identity.Name, QualName: identity.QualName,
+						Kind: identity.NodeKind, Language: identity.Language, PkgName: identity.PkgName, TypeName: identity.TypeName,
+						ScopeID: identity.ScopeID, WorkspaceID: owner.WorkspaceID, RepoPrefix: owner.RepoPrefix,
+						ProjectID: owner.ProjectID, UnitID: owner.UnitID, ArgCount: identity.ArgCount, Meta: map[string]any{}}
+					if err := graph.AddNodeContext(ctx, target); err != nil {
+						return err
+					}
+				}
+			}
+			if err := graph.AddEdgeContext(ctx, binding); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // conservativeInvocations groups actual call-site facts without using shared callable nodes as value identities.
 func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraphWriter) ([]conservativeInvocation, error) {
+	returns, err := conservativeBindingIndex(ctx, graph, basetypes.EdgeReturnsTo)
+	if err != nil {
+		return nil, err
+	}
 	calls, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeCalls)
 	if err != nil {
 		return nil, err
@@ -115,7 +158,13 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		if err != nil {
 			return nil, err
 		}
-		if owner == nil || owner.Meta[basetypes.MetaConservativeValueFlow] != true || call.SourceCol <= 0 {
+		if owner == nil || call.SourceCol <= 0 {
+			continue
+		}
+		allowOpaqueFallback := owner.Meta[basetypes.MetaConservativeValueFlow] == true
+		callResultBindings := callResultBindingsForInvocation(call, owner, returns[conservativeKey(call)])
+		hasContentModel := externalflow.HasCallContentModel(call)
+		if !allowOpaqueFallback && !hasContentModel && len(callResultBindings) == 0 {
 			continue
 		}
 		target, err := graph_store.ReadNodeStrict(ctx, graph, call.To)
@@ -125,7 +174,8 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		if conservativeLocalBody(call, owner, target) {
 			continue
 		}
-		invocations = append(invocations, conservativeInvocation{call: call})
+		invocations = append(invocations, conservativeInvocation{call: call, callResultBindings: callResultBindings,
+			allowOpaqueFallback: allowOpaqueFallback})
 	}
 	if len(invocations) == 0 {
 		return nil, nil
@@ -134,19 +184,135 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 	if err != nil {
 		return nil, err
 	}
-	returns, err := conservativeBindingIndex(ctx, graph, basetypes.EdgeReturnsTo)
-	if err != nil {
-		return nil, err
-	}
 	for i := range invocations {
 		call := invocations[i].call
 		key := conservativeKey(call)
-		invocations[i] = conservativeInvocationFacts(call, arguments[key], returns[key])
+		facts := conservativeInvocationFacts(call, arguments[key], returns[key], invocations[i].allowOpaqueFallback)
+		facts.callResultBindings = invocations[i].callResultBindings
+		invocations[i] = facts
 	}
 	sort.Slice(invocations, func(i, j int) bool {
 		return basetypes.StableEdgeSignature(invocations[i].call) < basetypes.StableEdgeSignature(invocations[j].call)
 	})
 	return invocations, nil
+}
+
+// callResultBindingsForInvocation binds parser placeholders to resolved or exactly typed external call targets.
+func callResultBindingsForInvocation(call *basetypes.Edge, owner *basetypes.Node, returns []*basetypes.Edge) []*basetypes.Edge {
+	target, resolution, ok := callResultTarget(call, owner)
+	if !ok {
+		return nil
+	}
+	var bindings []*basetypes.Edge
+	for _, result := range returns {
+		binding, ok := resolvedCallResultBinding(call, result, target, resolution)
+		if ok {
+			bindings = append(bindings, binding)
+		}
+	}
+	sort.Slice(bindings, func(i, j int) bool {
+		return basetypes.StableEdgeSignature(bindings[i]) < basetypes.StableEdgeSignature(bindings[j])
+	})
+	return bindings
+}
+
+func callResultTarget(call *basetypes.Edge, owner *basetypes.Node) (string, basetypes.ResolutionState, bool) {
+	if call == nil || call.Kind != basetypes.EdgeCalls || call.To == "" {
+		return "", basetypes.ResolutionUnspecified, false
+	}
+	if basetypes.IsResolvedEdge(call) && !basetypes.IsUnresolvedTarget(call.To) {
+		return call.To, basetypes.ResolutionResolved, true
+	}
+	if owner == nil || owner.ScopeID == "" || !basetypes.IsUnresolvedTarget(call.To) {
+		return "", basetypes.ResolutionUnspecified, false
+	}
+	unresolved := basetypes.ToNodeFromID(call.To)
+	fact := basetypes.DataflowFactFromEdge(call)
+	importPath, _ := call.Meta[basetypes.MetaImportPath].(string)
+	if unresolved.NodeKind != basetypes.KindMethod || unresolved.SymbolName() == "" || unresolved.Language == "" || unresolved.ArgCount == nil ||
+		importPath == "" || fact.ReceiverType == "" || fact.ReceiverEvidence != basetypes.ReceiverEvidenceTyped ||
+		call.Meta[basetypes.MetaCallee] != unresolved.SymbolName() ||
+		(unresolved.PkgName != "" && unresolved.PkgName != importPath) ||
+		(unresolved.TypeName != "" && unresolved.TypeName != fact.ReceiverType) ||
+		(unresolved.ScopeID != "" && unresolved.ScopeID != owner.ScopeID) {
+		return "", basetypes.ResolutionUnspecified, false
+	}
+	canonical := unresolved
+	canonical.ID = ""
+	canonical.IsResolved = true
+	canonical.Name = unresolved.SymbolName()
+	canonical.Method = ""
+	canonical.FilePath = ""
+	canonical.StartLine = 0
+	canonical.StartCol = 0
+	canonical.PkgName = importPath
+	canonical.TypeName = fact.ReceiverType
+	canonical.ScopeID = owner.ScopeID
+	canonical.QualName = importPath + "." + fact.ReceiverType + "." + unresolved.SymbolName()
+	return canonical.ToNodeID(), basetypes.ResolutionUnresolved, true
+}
+
+// resolvedCallResultBinding converts one opaque parser placeholder into a call-result binding.
+func resolvedCallResultBinding(call, result *basetypes.Edge, target string, resolution basetypes.ResolutionState) (*basetypes.Edge, bool) {
+	if call == nil || result == nil || call.Kind != basetypes.EdgeCalls || result.Kind != basetypes.EdgeReturnsTo ||
+		result.From != call.From || target == "" || !sameCandidateCall(call, result) ||
+		result.Meta[basetypes.MetaReturnsToCall] != true {
+		return nil, false
+	}
+	fact := basetypes.DataflowFactFromEdge(result)
+	callee, _ := result.Meta[basetypes.MetaCalleeTarget].(string)
+	assumption, _ := result.Meta[basetypes.MetaValueAssumption].(string)
+	proof, _ := result.Meta[basetypes.MetaValueProof].(string)
+	candidate, _ := result.Meta[basetypes.MetaCandidate].(bool)
+	if !fact.HasReturnIndex || !candidate || proof != basetypes.ValueProofCandidate || assumption != basetypes.ValueAssumptionOpaqueCall {
+		return nil, false
+	}
+	if resolution == basetypes.ResolutionResolved {
+		if !basetypes.IsResolvedEdge(call) || basetypes.IsUnresolvedTarget(call.To) || target != call.To ||
+			!basetypes.UnresolvedCallTargetMatches(callee, call.To) {
+			return nil, false
+		}
+	} else if resolution != basetypes.ResolutionUnresolved || basetypes.IsResolvedEdge(call) ||
+		!compatibleUnresolvedCallTargets(callee, call.To) {
+		return nil, false
+	}
+	binding := graphcopy.CloneEdge(result)
+	binding.From = target
+	binding.Meta = graphcopy.CloneMeta(result.Meta)
+	if resolution == basetypes.ResolutionResolved {
+		binding.Meta[basetypes.MetaCalleeTarget] = target
+	} else {
+		binding.Meta[basetypes.MetaCalleeTarget] = callee
+	}
+	delete(binding.Meta, basetypes.MetaCandidate)
+	delete(binding.Meta, basetypes.MetaValueProof)
+	delete(binding.Meta, basetypes.MetaValueAssumption)
+	basetypes.ClearCandidateEvidence(binding)
+	binding.ResolutionState = resolution
+	return binding, true
+}
+
+func compatibleUnresolvedCallTargets(first, second string) bool {
+	if !basetypes.IsUnresolvedTarget(first) || !basetypes.IsUnresolvedTarget(second) {
+		return false
+	}
+	a, b := basetypes.ToNodeFromID(first), basetypes.ToNodeFromID(second)
+	if a.NodeKind == "" || a.NodeKind != b.NodeKind || a.SymbolName() == "" || a.SymbolName() != b.SymbolName() {
+		return false
+	}
+	for _, fields := range [][2]string{
+		{a.PkgName, b.PkgName}, {a.Language, b.Language}, {a.TypeName, b.TypeName}, {a.ScopeID, b.ScopeID},
+		{a.QualName, b.QualName}, {a.FilePath, b.FilePath},
+	} {
+		if fields[0] != "" && fields[1] != "" && fields[0] != fields[1] {
+			return false
+		}
+	}
+	if a.ArgCount != nil && b.ArgCount != nil && a.ArgCount.String() != b.ArgCount.String() {
+		return false
+	}
+	return (a.StartLine == 0 || b.StartLine == 0 || a.StartLine == b.StartLine) &&
+		(a.StartCol == 0 || b.StartCol == 0 || a.StartCol == b.StartCol)
 }
 
 // conservativeLocalBody recognizes source-backed closures even when they have no module classification.
@@ -162,8 +328,8 @@ func conservativeLocalBody(call *basetypes.Edge, owner, target *basetypes.Node) 
 }
 
 // conservativeInvocationFacts selects argument and result edges by exact owner, occurrence and source position.
-func conservativeInvocationFacts(call *basetypes.Edge, arguments, returns []*basetypes.Edge) conservativeInvocation {
-	result := conservativeInvocation{call: call}
+func conservativeInvocationFacts(call *basetypes.Edge, arguments, returns []*basetypes.Edge, allowOpaqueFallback bool) conservativeInvocation {
+	result := conservativeInvocation{call: call, allowOpaqueFallback: allowOpaqueFallback}
 	for _, argument := range arguments {
 		if conservativeArgumentTarget(call, argument) && sameCandidateCall(call, argument) {
 			result.arguments = append(result.arguments, argument)
@@ -188,6 +354,9 @@ func conservativeInvocationFacts(call *basetypes.Edge, arguments, returns []*bas
 
 // materialize retains every actual result slot as a separate candidate endpoint.
 func (pass *conservativeCalls) materialize(ctx context.Context, invocation conservativeInvocation) error {
+	if !invocation.allowOpaqueFallback {
+		return nil
+	}
 	for _, result := range invocation.results {
 		if pass.covered[basetypes.StableEdgeSignature(result)] || asyncLifecycleOwnsResult(invocation.call, result) {
 			continue

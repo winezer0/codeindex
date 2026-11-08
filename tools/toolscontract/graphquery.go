@@ -237,9 +237,14 @@ type CallQueryResult struct {
 // SourceIDs and TargetIDs are graph node IDs; symbol resolution remains a
 // separate concern so callers can reuse one resolved candidate set.
 type FlowPathRequest struct {
-	SourceIDs                  []string                `json:"source_ids"`
+	FlowQueryOptions
+	SourceIDs []string `json:"source_ids"`
+	TargetIDs []string `json:"target_ids"`
+}
+
+// FlowQueryOptions is the shared policy and endpoint-slot contract for pair and neighborhood queries.
+type FlowQueryOptions struct {
 	SourceReturnIndexes        map[string][]int        `json:"source_return_indexes,omitempty"`
-	TargetIDs                  []string                `json:"target_ids"`
 	TargetArgIndexes           map[string][]int        `json:"target_arg_indexes,omitempty"`
 	Profile                    basetypes.FlowProfile   `json:"profile"`
 	WorkspaceID                string                  `json:"workspace_id,omitempty"`
@@ -266,6 +271,7 @@ type FlowPathRequest struct {
 	MaxFanout                  int                     `json:"max_fanout,omitempty"`
 	MaxCandidateBranches       int                     `json:"max_candidate_branches,omitempty"`
 	ExpectedRevision           string                  `json:"expected_revision,omitempty"`
+	ExpectedSnapshotIdentity   string                  `json:"expected_snapshot_identity,omitempty"`
 	TraversalBoundary          TraversalBoundaryFilter `json:"traversal_boundary,omitempty"`
 }
 
@@ -323,17 +329,28 @@ type FlowQueryStats struct {
 // An empty, non-truncated result means only that no path was found within the
 // selected profile and policy; it is not proof of non-reachability.
 type FlowPathResult struct {
-	Profile          basetypes.FlowProfile     `json:"profile"`
-	Budget           FlowQueryBudget           `json:"budget"`
-	AnalysisRevision analysiscontract.Revision `json:"analysis_revision"`
-	Pairs            []FlowPairResult          `json:"pairs"`
-	Stats            FlowQueryStats            `json:"stats"`
-	Paths            []GraphPath               `json:"paths,omitempty"`
-	PotentialPaths   []PotentialPath           `json:"potential_paths,omitempty"`
-	Gaps             []Gap                     `json:"gaps,omitempty"`
-	ScannedNodes     int                       `json:"scanned_nodes"`
-	ScannedEdges     int                       `json:"scanned_edges"`
-	Truncated        bool                      `json:"truncated"`
-	LowerBound       *int                      `json:"lower_bound"`
-	TruncationReason string                    `json:"truncation_reason,omitempty"`
+	FlowEvidence
+	Pairs []FlowPairResult `json:"pairs"`
+}
+
+// FlowEvidence materializes shared flow evidence once, referenced by pair or root outcomes.
+type FlowEvidence struct {
+	Profile           basetypes.FlowProfile     `json:"profile"`
+	Budget            FlowQueryBudget           `json:"budget"`
+	AnalysisRevision  analysiscontract.Revision `json:"analysis_revision"`
+	SnapshotIdentity  string                    `json:"snapshot_identity"`
+	EffectiveOptions  FlowQueryOptions          `json:"effective_options"`
+	Nodes             []NodeInfo                `json:"nodes,omitempty"`
+	Edges             []EdgeInfo                `json:"edges,omitempty"`
+	Stats             FlowQueryStats            `json:"stats"`
+	Paths             []GraphPath               `json:"paths,omitempty"`
+	PotentialPaths    []PotentialPath           `json:"potential_paths,omitempty"`
+	Gaps              []Gap                     `json:"gaps,omitempty"`
+	ScannedNodes      int                       `json:"scanned_nodes"`
+	ScannedEdges      int                       `json:"scanned_edges"`
+	Truncated         bool                      `json:"truncated"`
+	LowerBound        *int                      `json:"lower_bound"`
+	TruncationReason  string                    `json:"truncation_reason,omitempty"`
+	TruncationReasons []string                  `json:"truncation_reasons,omitempty"`
+	TruncationDepth   int                       `json:"truncation_depth,omitempty"`
 }

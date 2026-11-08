@@ -3,7 +3,6 @@ package dataflow
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -27,35 +26,20 @@ func OutEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID
 	if reader == nil {
 		return Result{}, graph_store.ErrContextReaderUnavailable
 	}
-	fullReader, ok := reader.(graph_store.ContextReader)
-	if !ok {
-		return Result{}, graph_store.ErrContextReaderUnavailable
-	}
 	maxEdges := budget.MaxEdges
 	if maxEdges <= 0 {
 		maxEdges = defaultMaxEdges
-	}
-	contextEdges, err := ContextEdges(ctx, fullReader, nodeID, maxEdges)
-	if err != nil {
-		return Result{}, fmt.Errorf("query data-flow context: %w", err)
-	}
-	allowed := make(map[string]struct{}, len(contextEdges))
-	for _, edge := range contextEdges {
-		if edge.From == nodeID {
-			allowed[edgeKey(edge.From, edge.To, edge.Kind)] = struct{}{}
-		}
 	}
 	edges, err := graph_store.ReadOutEdgesStrict(ctx, reader, nodeID)
 	if err != nil {
 		return Result{}, err
 	}
-	filtered := make([]*basetypes.Edge, 0, len(allowed))
+	filtered := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
 		if edge == nil {
 			continue
 		}
-		_, canonical := allowed[edgeKey(edge.From, edge.To, edge.Kind)]
-		if canonical || directFlowKind(edge.Kind) {
+		if isDataflowKind(edge.Kind) || directFlowKind(edge.Kind) {
 			filtered = append(filtered, edge)
 		}
 	}
@@ -150,11 +134,6 @@ func isDataflowKind(kind basetypes.EdgeKind) bool {
 	default:
 		return false
 	}
-}
-
-// edgeKey returns a collision-safe identity for an edge triple.
-func edgeKey(from, to string, kind basetypes.EdgeKind) string {
-	return from + "\x00" + to + "\x00" + string(kind)
 }
 
 // directFlowKind reports semantic direct-flow relations exposed to consumers.

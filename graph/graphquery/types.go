@@ -33,6 +33,9 @@ type Path struct {
 
 // QueryResult contains paths and traversal diagnostics.
 type QueryResult struct {
+	// RootEdges retains accepted neighborhood adjacency even when a cycle has no leaf path.
+	// A present root with no edges was evaluated; an absent root may be unprocessed.
+	RootEdges     map[string][]*basetypes.Edge
 	Paths         []Path
 	BoundaryPaths []Path
 	Reachable     []string
@@ -155,34 +158,47 @@ type SeedQuery struct {
 	// ExactEndLine restricts a definition's end line when provided.
 	ExactEndLine int
 	// ExactSymbol restricts the resolved target symbol name or qualified name.
-	ExactSymbol string
-	FilePath    string
-	Line        int
-	Language    string
-	RepoPrefix  string
-	WorkspaceID string
-	ProjectID   string
-	ScopeID     string
-	Package     string
-	TypeName    string
-	Receiver    string
+	ExactSymbol     string
+	FilePath        string
+	Line            int
+	Language        string
+	RequireLanguage bool
+	RepoPrefix      string
+	WorkspaceID     string
+	ProjectID       string
+	ScopeID         string
+	Package         string
+	TypeName        string
+	Receiver        string
 }
 
 // SeedResolvePolicy controls fuzzy seed matching and candidate limits.
 type SeedResolvePolicy struct {
-	AllowFuzzy    bool
-	MinScore      float64
-	MaxCandidates int
-	Relations     []basetypes.EdgeKind
+	AllowFuzzy               bool
+	RequireQualifiedIdentity bool
+	AllowTextIdentityLookup  bool
+	MinScore                 float64
+	MaxCandidates            int
+	Relations                []basetypes.EdgeKind
 }
 
 // SeedCandidate is a ranked symbol candidate produced by SeedResolver.
 type SeedCandidate struct {
-	Node      *basetypes.Node
-	Score     float64
-	Reason    string
-	Ambiguous bool
-	Evidence  []string
+	Node                *basetypes.Node
+	Score               float64
+	Reason              string
+	Exact               bool
+	ExactIdentity       bool
+	IdentityConstrained bool
+	Ambiguous           bool
+	Evidence            []string
+}
+
+// SeedResolution retains bounded candidate results and whether candidates were omitted.
+type SeedResolution struct {
+	Candidates     []SeedCandidate
+	CandidateCount int
+	Truncated      bool
 }
 
 // SeedQueryResult combines resolved source/sink candidates with graph paths.

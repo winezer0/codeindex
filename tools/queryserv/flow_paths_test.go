@@ -28,7 +28,12 @@ func TestQueryFlowPathsUsesSelectedCanonicalProfile(t *testing.T) {
 	}
 
 	taint, err := service.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: []string{"source"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowTaint, MaxDepth: 4, Limit: 2,
+		SourceIDs: []string{"source"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			MaxDepth: 4,
+			Limit:    2,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +46,12 @@ func TestQueryFlowPathsUsesSelectedCanonicalProfile(t *testing.T) {
 	}
 
 	call, err := service.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: []string{"source"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, MaxDepth: 4, Limit: 2,
+		SourceIDs: []string{"source"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 4,
+			Limit:    2,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

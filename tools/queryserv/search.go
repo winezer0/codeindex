@@ -33,15 +33,15 @@ func (s *Service) decorateResolution(ctx context.Context, hits []toolscontract.S
 	if err != nil {
 		return nil, err
 	}
-	state := "fuzzy"
+	state := toolscontract.SymbolResolutionStateFuzzy
 	if exactCount == 1 {
-		state = "exact"
+		state = toolscontract.SymbolResolutionStateExact
 	} else if exactCount > 1 {
-		state = "ambiguous"
+		state = toolscontract.SymbolResolutionStateAmbiguous
 	}
 	recommended := -1
 	for index, hit := range hits {
-		if state == "exact" && (hit.Node.ID == req.Query || hit.Node.QualName == req.Query || hit.Node.Name == req.Query) {
+		if state == toolscontract.SymbolResolutionStateExact && (hit.Node.ID == req.Query || hit.Node.QualName == req.Query || hit.Node.Name == req.Query) {
 			recommended = index
 			break
 		}

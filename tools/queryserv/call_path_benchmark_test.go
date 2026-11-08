@@ -24,8 +24,13 @@ func BenchmarkFlowCallBackends(b *testing.B) {
 				b.Fatalf("NewService: %v", err)
 			}
 			req := toolscontract.FlowPathRequest{
-				SourceIDs: []string{benchmarkScopedNodeID("node-0")}, TargetIDs: []string{benchmarkScopedNodeID("node-63")}, Profile: basetypes.FlowCall,
-				MaxDepth: nodeCount - 1, Limit: 1, ScanBudget: 10000,
+				SourceIDs: []string{benchmarkScopedNodeID("node-0")},
+				TargetIDs: []string{benchmarkScopedNodeID("node-63")},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+					MaxDepth:   nodeCount - 1,
+					Limit:      1,
+					ScanBudget: 10000,
+				},
 			}
 			var result toolscontract.FlowPathResult
 			b.ReportAllocs()
@@ -53,8 +58,13 @@ func BenchmarkFlowCallBackendShapes(b *testing.B) {
 					b.Fatalf("NewService: %v", err)
 				}
 				req := toolscontract.FlowPathRequest{
-					SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[1].ID}, Profile: basetypes.FlowCall,
-					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
+					SourceIDs: []string{nodes[0].ID},
+					TargetIDs: []string{nodes[1].ID},
+					FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+						MaxDepth:   maxDepth,
+						Limit:      1,
+						ScanBudget: 10000,
+					},
 				}
 				var result toolscontract.FlowPathResult
 				b.ReportAllocs()
@@ -91,7 +101,15 @@ func TestFlowCallBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[1].ID}, Profile: basetypes.FlowCall, MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+					SourceIDs: []string{nodes[0].ID},
+					TargetIDs: []string{nodes[1].ID},
+					FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+						MaxDepth:   maxDepth,
+						Limit:      1,
+						ScanBudget: 10000,
+					},
+				})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}

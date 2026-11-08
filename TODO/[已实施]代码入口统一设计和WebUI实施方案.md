@@ -1,5 +1,7 @@
 # 代码入口统一设计和 WebUI 实施方案
 
+> 2026-11-08 查询入口更新：WebUI 已通过共享 CodeIndex Session 直接调用 `FindEntrypoints`，使用原生 finding 与 HTTP 分页展示；原 Graphprov 入口 DTO/接口、SQLite 实现与升级层转发已删除。本文识别逻辑及历史验收保留，旧文件清单仅作实施历史。迁移收口见 [Graphprov 移除方案](../../mgsast/TODO/[已实施]Graphprov移除与CodeIndex统一查询实施方案.md)。
+
 ## 1. 范围
 
 本方案只处理“代码入口”识别和 WebUI 展示，不修改代码热点的评分、排序、筛选和可达性逻辑。

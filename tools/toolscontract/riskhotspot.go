@@ -58,7 +58,7 @@ type RiskHotspot struct {
 // ScannedEdges counts both Calls edges and route Provides edges inspected while
 // deriving entrypoint reachability.
 type RiskHotspotsResult struct {
-	Hotspots           []RiskHotspot       `json:"hotspots,omitempty"`
+	Hotspots           []RiskHotspot       `json:"hotspots"`
 	Formula            string              `json:"formula"`
 	ScoreVersion       string              `json:"score_version"`
 	GeneratedAt        time.Time           `json:"generated_at"`

@@ -181,6 +181,12 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 	return model
 }
 
+// HasCallContentModel reports whether a call has an exact catalog identity and arity.
+// It allows finite model effects to run without opting the caller into opaque fallback.
+func HasCallContentModel(call *basetypes.Edge) bool {
+	return modelForCall(call) != nil
+}
+
 // supportedModel avoids discharging a partially executable model.
 func supportedModel(model *basetypes.ContentModel) bool {
 	for _, effect := range model.Effects {

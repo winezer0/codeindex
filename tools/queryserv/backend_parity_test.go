@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/codeindex/analysiscontract"
@@ -35,15 +36,35 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 			return service.FindCallers(context.Background(), toolscontract.CallQueryRequest{Symbol: parityID("std::os/exec::Command"), Depth: 2, Limit: 5, ScanBudget: 20})
 		}},
 		{name: "call path", query: func(service *Service) (any, error) {
-			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{parityID("main.go::Handle")}, TargetIDs: []string{parityID("std::os/exec::Command")}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 3, ScanBudget: 20})
+			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+				SourceIDs: []string{parityID("main.go::Handle")},
+				TargetIDs: []string{parityID("std::os/exec::Command")},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+					MaxDepth:   3,
+					Limit:      3,
+					ScanBudget: 20,
+				},
+			})
 		}},
 		{name: "call path scan truncation", query: func(service *Service) (any, error) {
-			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{parityID("main.go::Handle")}, TargetIDs: []string{parityID("std::os/exec::Command")}, Profile: basetypes.FlowCall, ScanBudget: 1})
+			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+				SourceIDs: []string{parityID("main.go::Handle")},
+				TargetIDs: []string{parityID("std::os/exec::Command")},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+					ScanBudget: 1,
+				},
+			})
 		}},
 		{name: "call path gap evidence", query: func(service *Service) (any, error) {
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
-				SourceIDs: []string{parityID("main.go::Handle")}, TargetIDs: []string{parityID("std::os/exec::Command")}, Profile: basetypes.FlowCall, IncludeEvidenceEdges: true,
-				MaxDepth: 3, Limit: 3, ScanBudget: 20,
+				SourceIDs: []string{parityID("main.go::Handle")},
+				TargetIDs: []string{parityID("std::os/exec::Command")},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+					IncludeEvidenceEdges: true,
+					MaxDepth:             3,
+					Limit:                3,
+					ScanBudget:           20,
+				},
 			})
 		}},
 		{name: "callees limit truncation", query: func(service *Service) (any, error) {
@@ -61,32 +82,56 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		{name: "dataflow paths", query: func(service *Service) (any, error) {
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 				SourceIDs: []string{parityID(testHandleParamID)},
-				TargetIDs: []string{parityID(testRunParamID)}, Profile: basetypes.FlowData, MaxDepth: 4, Limit: 4, ScanBudget: 20,
+				TargetIDs: []string{parityID(testRunParamID)},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+					MaxDepth:   4,
+					Limit:      4,
+					ScanBudget: 20,
+				},
 			})
 		}},
 		{name: "taint target argument slot", query: func(service *Service) (any, error) {
 			targetID := parityID(testRunParamID)
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
-				SourceIDs: []string{parityID(testHandleParamID)}, TargetIDs: []string{targetID},
-				TargetArgIndexes: map[string][]int{targetID: {3}}, Profile: basetypes.FlowTaint, MaxDepth: 4, Limit: 4, ScanBudget: 20,
+				SourceIDs: []string{parityID(testHandleParamID)},
+				TargetIDs: []string{targetID},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{TargetArgIndexes: map[string][]int{targetID: {3}},
+					Profile:    basetypes.FlowTaint,
+					MaxDepth:   4,
+					Limit:      4,
+					ScanBudget: 20,
+				},
 			})
 		}},
 		{name: "dataflow depth truncation", query: func(service *Service) (any, error) {
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 				SourceIDs: []string{parityID(testHandleParamID)},
-				TargetIDs: []string{parityID(testRunParamID)}, Profile: basetypes.FlowData, MaxDepth: 1, Limit: 4, ScanBudget: 20,
+				TargetIDs: []string{parityID(testRunParamID)},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+					MaxDepth:   1,
+					Limit:      4,
+					ScanBudget: 20,
+				},
 			})
 		}},
 		{name: "dataflow limit truncation", query: func(service *Service) (any, error) {
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 				SourceIDs: []string{parityID(testHandleParamID)},
-				TargetIDs: []string{parityID(testRunParamID)}, Profile: basetypes.FlowData, MaxDepth: 4, Limit: 1, ScanBudget: 20,
+				TargetIDs: []string{parityID(testRunParamID)},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+					MaxDepth:   4,
+					Limit:      1,
+					ScanBudget: 20,
+				},
 			})
 		}},
 		{name: "dataflow scan truncation", query: func(service *Service) (any, error) {
 			return service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 				SourceIDs: []string{parityID(testHandleParamID)},
-				TargetIDs: []string{parityID(testRunParamID)}, Profile: basetypes.FlowData, ScanBudget: 1,
+				TargetIDs: []string{parityID(testRunParamID)},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+					ScanBudget: 1,
+				},
 			})
 		}},
 	}
@@ -97,8 +142,8 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 			if !reflect.DeepEqual(memoryErr, sqliteErr) {
 				t.Fatalf("errors differ: memory=%v sqlite=%v", memoryErr, sqliteErr)
 			}
-			memoryResult = normalizeParityRevision(memoryResult)
-			sqliteResult = normalizeParityRevision(sqliteResult)
+			memoryResult = normalizeParityRevision(t, memoryResult)
+			sqliteResult = normalizeParityRevision(t, sqliteResult)
 			if !reflect.DeepEqual(memoryResult, sqliteResult) {
 				t.Fatalf("results differ:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 			}
@@ -139,9 +184,15 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := toolscontract.FlowPathRequest{
-		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{sourceID: {0}}, TargetArgIndexes: map[string][]int{sinkID: {3}},
-		MaxDepth: 3, Limit: 2, ScanBudget: 20,
+		SourceIDs: []string{sourceID},
+		TargetIDs: []string{sinkID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{sourceID: {0}},
+			TargetArgIndexes:    map[string][]int{sinkID: {3}},
+			MaxDepth:            3,
+			Limit:               2,
+			ScanBudget:          20,
+		},
 	}
 	memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
 	if err != nil {
@@ -151,8 +202,8 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memoryResult = normalizeParityRevision(memoryResult).(toolscontract.FlowPathResult)
-	sqliteResult = normalizeParityRevision(sqliteResult).(toolscontract.FlowPathResult)
+	memoryResult = normalizeParityRevision(t, memoryResult).(toolscontract.FlowPathResult)
+	sqliteResult = normalizeParityRevision(t, sqliteResult).(toolscontract.FlowPathResult)
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("structured taint differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
@@ -176,13 +227,13 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memoryConflict = normalizeParityRevision(memoryConflict).(toolscontract.FlowPathResult)
-	sqliteConflict = normalizeParityRevision(sqliteConflict).(toolscontract.FlowPathResult)
+	memoryConflict = normalizeParityRevision(t, memoryConflict).(toolscontract.FlowPathResult)
+	sqliteConflict = normalizeParityRevision(t, sqliteConflict).(toolscontract.FlowPathResult)
 	if !reflect.DeepEqual(memoryConflict, sqliteConflict) {
 		t.Fatalf("slot conflict differs:\nmemory=%+v\nsqlite=%+v", memoryConflict, sqliteConflict)
 	}
-	if len(memoryConflict.Paths) != 0 || !flowResultHasGap(memoryConflict, "slot_conflict") {
-		t.Fatalf("slot conflict result=%+v", memoryConflict)
+	if len(memoryConflict.Paths) != 0 || flowResultHasGap(memoryConflict, "slot_conflict") {
+		t.Fatalf("known slot mismatch should exclude the path without a gap: %+v", memoryConflict)
 	}
 }
 
@@ -221,9 +272,15 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := toolscontract.FlowPathRequest{
-		SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[3].ID}, Profile: basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[3].ID: {3}},
-		MaxDepth: 4, Limit: 4, ScanBudget: 20,
+		SourceIDs: []string{nodes[0].ID},
+		TargetIDs: []string{nodes[3].ID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}},
+			TargetArgIndexes:    map[string][]int{nodes[3].ID: {3}},
+			MaxDepth:            4,
+			Limit:               4,
+			ScanBudget:          20,
+		},
 	}
 	memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
 	if err != nil {
@@ -233,8 +290,8 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memoryResult = normalizeParityRevision(memoryResult).(toolscontract.FlowPathResult)
-	sqliteResult = normalizeParityRevision(sqliteResult).(toolscontract.FlowPathResult)
+	memoryResult = normalizeParityRevision(t, memoryResult).(toolscontract.FlowPathResult)
+	sqliteResult = normalizeParityRevision(t, sqliteResult).(toolscontract.FlowPathResult)
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("bound access differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
@@ -265,8 +322,8 @@ func TestMemorySQLiteBoundAccessEvidenceParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	memoryResult = normalizeParityRevision(memoryResult).(toolscontract.FlowPathResult)
-	sqliteResult = normalizeParityRevision(sqliteResult).(toolscontract.FlowPathResult)
+	memoryResult = normalizeParityRevision(t, memoryResult).(toolscontract.FlowPathResult)
+	sqliteResult = normalizeParityRevision(t, sqliteResult).(toolscontract.FlowPathResult)
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("unbound access differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
@@ -310,7 +367,17 @@ func TestMemorySQLiteCandidateValueFlowParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[2].ID}, Profile: basetypes.FlowTaint, SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[2].ID: {3}}, MaxDepth: 4, Limit: 4, ScanBudget: 20}
+	req := toolscontract.FlowPathRequest{
+		SourceIDs: []string{nodes[0].ID},
+		TargetIDs: []string{nodes[2].ID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}},
+			TargetArgIndexes:    map[string][]int{nodes[2].ID: {3}},
+			MaxDepth:            4,
+			Limit:               4,
+			ScanBudget:          20,
+		},
+	}
 	mr, err := memory.QueryFlowPaths(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
@@ -319,8 +386,8 @@ func TestMemorySQLiteCandidateValueFlowParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mr = normalizeParityRevision(mr).(toolscontract.FlowPathResult)
-	sr = normalizeParityRevision(sr).(toolscontract.FlowPathResult)
+	mr = normalizeParityRevision(t, mr).(toolscontract.FlowPathResult)
+	sr = normalizeParityRevision(t, sr).(toolscontract.FlowPathResult)
 	if !reflect.DeepEqual(mr, sr) || len(mr.Paths) != 1 || mr.Paths[0].Classification != toolscontract.FlowPathCandidate {
 		t.Fatalf("candidate evidence differs: memory=%+v sqlite=%+v", mr, sr)
 	}
@@ -362,7 +429,15 @@ func TestMemorySQLiteBoundReadEvidenceParity(t *testing.T) {
 		sqliteStore.AddBatchContext(context.Background(), nodes, edges)
 		memoryService, _ := NewService(memoryStore)
 		sqliteService, _ := NewService(sqliteStore)
-		request := toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[2].ID}, Profile: basetypes.FlowTaint, MaxDepth: 3, Limit: 2, ScanBudget: 20}
+		request := toolscontract.FlowPathRequest{
+			SourceIDs: []string{nodes[0].ID},
+			TargetIDs: []string{nodes[2].ID},
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+				MaxDepth:   3,
+				Limit:      2,
+				ScanBudget: 20,
+			},
+		}
 		memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
 		if err != nil {
 			t.Fatal(err)
@@ -371,8 +446,8 @@ func TestMemorySQLiteBoundReadEvidenceParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		memoryResult = normalizeParityRevision(memoryResult).(toolscontract.FlowPathResult)
-		sqliteResult = normalizeParityRevision(sqliteResult).(toolscontract.FlowPathResult)
+		memoryResult = normalizeParityRevision(t, memoryResult).(toolscontract.FlowPathResult)
+		sqliteResult = normalizeParityRevision(t, sqliteResult).(toolscontract.FlowPathResult)
 		if !reflect.DeepEqual(memoryResult, sqliteResult) {
 			t.Fatalf("read parity differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 		}
@@ -418,7 +493,15 @@ func TestMemorySQLiteBoundContainerReadEvidenceParity(t *testing.T) {
 		sqliteStore.AddBatchContext(context.Background(), nodes, edges)
 		memoryService, _ := NewService(memoryStore)
 		sqliteService, _ := NewService(sqliteStore)
-		request := toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[2].ID}, Profile: basetypes.FlowTaint, MaxDepth: 3, Limit: 2, ScanBudget: 20}
+		request := toolscontract.FlowPathRequest{
+			SourceIDs: []string{nodes[0].ID},
+			TargetIDs: []string{nodes[2].ID},
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+				MaxDepth:   3,
+				Limit:      2,
+				ScanBudget: 20,
+			},
+		}
 		memoryResult, err := memoryService.QueryFlowPaths(context.Background(), request)
 		if err != nil {
 			t.Fatal(err)
@@ -427,8 +510,8 @@ func TestMemorySQLiteBoundContainerReadEvidenceParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		memoryResult = normalizeParityRevision(memoryResult).(toolscontract.FlowPathResult)
-		sqliteResult = normalizeParityRevision(sqliteResult).(toolscontract.FlowPathResult)
+		memoryResult = normalizeParityRevision(t, memoryResult).(toolscontract.FlowPathResult)
+		sqliteResult = normalizeParityRevision(t, sqliteResult).(toolscontract.FlowPathResult)
 		if !reflect.DeepEqual(memoryResult, sqliteResult) {
 			t.Fatalf("container parity differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 		}
@@ -451,9 +534,21 @@ func flowResultHasGap(result toolscontract.FlowPathResult, code string) bool {
 	return false
 }
 
-func normalizeParityRevision(result any) any {
+// normalizeParityRevision removes only backend-local ownership and mutation counters.
+func normalizeParityRevision(t *testing.T, result any) any {
+	t.Helper()
 	if flow, ok := result.(toolscontract.FlowPathResult); ok {
+		baseIdentity := flow.AnalysisRevision.CacheKey()
+		_, suffix, namespaced := strings.Cut(flow.SnapshotIdentity, ":")
+		if !namespaced || !strings.HasPrefix(suffix, baseIdentity) {
+			t.Fatalf("snapshot identity %q is not bound to analysis revision %q", flow.SnapshotIdentity, baseIdentity)
+		}
+		overlaySuffix := strings.TrimPrefix(suffix, baseIdentity)
+		if overlaySuffix != "" && !strings.HasPrefix(overlaySuffix, ":") {
+			t.Fatalf("invalid snapshot suffix %q", overlaySuffix)
+		}
 		flow.AnalysisRevision.ProjectionRevision = 0
+		flow.SnapshotIdentity = flow.AnalysisRevision.CacheKey() + overlaySuffix
 		return flow
 	}
 	return result

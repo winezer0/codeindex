@@ -39,10 +39,13 @@ func TestQueryDiscoversRoutesWhenIDsAreOmitted(t *testing.T) {
 }
 
 func TestQueryUsesFlowCallAndExtractsHandlerBinding(t *testing.T) {
-	stub := &flowStub{result: toolscontract.FlowPathResult{Paths: []toolscontract.GraphPath{{
-		NodeIDs: []string{"route", "handler", "sink"},
-		Edges:   []toolscontract.EdgeInfo{{From: "route", To: "handler", Kind: basetypes.EdgeRouteToHandler}, {From: "handler", To: "sink", Kind: basetypes.EdgeCalls}},
-	}}}}
+	stub := &flowStub{result: toolscontract.FlowPathResult{
+		FlowEvidence: toolscontract.FlowEvidence{Paths: []toolscontract.GraphPath{{
+			NodeIDs: []string{"route", "handler", "sink"},
+			Edges:   []toolscontract.EdgeInfo{{From: "route", To: "handler", Kind: basetypes.EdgeRouteToHandler}, {From: "handler", To: "sink", Kind: basetypes.EdgeCalls}},
+		}},
+		},
+	}}
 	service, err := New(stub, nil)
 	if err != nil {
 		t.Fatal(err)

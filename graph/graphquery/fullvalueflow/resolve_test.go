@@ -56,6 +56,34 @@ func TestResolveDependencies(t *testing.T) {
 	require.Equal(t, 2, limited.Truncation.ScannedEdges)
 }
 
+// TestResolvePrefersCommonDirectCallers avoids expanding unrelated neighborhoods
+// when one callable directly owns all requested endpoints.
+func TestResolvePrefersCommonDirectCallers(t *testing.T) {
+	reader := graph_memory.New()
+	nodes := []*basetypes.Node{
+		{ID: "source", Kind: basetypes.KindFunction},
+		{ID: "sink", Kind: basetypes.KindFunction},
+		{ID: "handler", Kind: basetypes.KindFunction, FilePath: "handler.go"},
+		{ID: "source_only", Kind: basetypes.KindFunction, FilePath: "source.go"},
+		{ID: "sink_only", Kind: basetypes.KindFunction, FilePath: "sink.go"},
+		{ID: "unrelated", Kind: basetypes.KindFunction, FilePath: "unrelated.go"},
+	}
+	edges := []*basetypes.Edge{
+		{From: "handler", To: "source", Kind: basetypes.EdgeCalls},
+		{From: "handler", To: "sink", Kind: basetypes.EdgeCalls},
+		{From: "source_only", To: "source", Kind: basetypes.EdgeCalls},
+		{From: "sink_only", To: "sink", Kind: basetypes.EdgeCalls},
+		{From: "handler", To: "unrelated", Kind: basetypes.EdgeCalls},
+	}
+	require.NoError(t, reader.AddBatchContext(t.Context(), nodes, edges))
+
+	result, err := fullvalueflow.Resolve(t.Context(), reader, []string{"source", "sink"}, querypolicy.Budget{MaxDepth: 1, MaxCandidates: 8, MaxEdges: 32})
+	require.NoError(t, err)
+	require.False(t, result.Truncation.Truncated)
+	require.Len(t, result.Candidates, 1)
+	require.Equal(t, "handler", result.Candidates[0].Node.ID)
+}
+
 // TestResolveNodeAndFanoutBudgets preserves partial results with precise diagnostics.
 func TestResolveNodeAndFanoutBudgets(t *testing.T) {
 	for _, tc := range []struct {

@@ -114,8 +114,8 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
-			basetypes.MetaFactOrigin:         "enriched_facts",
-			basetypes.MetaAnalysisRevision:   "r2",
+			basetypes.MetaFactOrigin:        "enriched_facts",
+			basetypes.MetaAnalysisRevision:  "r2",
 			basetypes.MetaSemanticSource:    "java-lsp",
 			basetypes.MetaResolverReason:    "speculative_dispatch",
 			basetypes.MetaDynamicMechanism:  "reflection",
@@ -212,8 +212,9 @@ func TestCallsAndFlowCall(t *testing.T) {
 	path, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 		SourceIDs: []string{"main.go::Handle"},
 		TargetIDs: []string{"std::os/exec::Command"},
-		Profile: basetypes.FlowCall,
-		Limit:  3,
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			Limit: 3,
+		},
 	})
 	if err != nil {
 		t.Fatalf("TraceCallPath: %v", err)
@@ -491,14 +492,27 @@ func TestFlowCallExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	without, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{"root"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, MaxDepth: 3})
+	without, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
+		SourceIDs: []string{"root"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 3,
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(without.Paths) != 0 {
 		t.Fatalf("default dynamic paths = %#v, want none", without.Paths)
 	}
-	with, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{"root"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, MaxDepth: 3, IncludeDynamicCandidates: true})
+	with, err := svc.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
+		SourceIDs: []string{"root"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth:                 3,
+			IncludeDynamicCandidates: true,
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,7 +538,14 @@ func TestFlowCallIncludesDispatchByDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 2})
+	result, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
+		SourceIDs: []string{"caller"},
+		TargetIDs: []string{"impl-method"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 3,
+			Limit:    2,
+		},
+	})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 {
 		t.Fatalf("default dispatch result = %+v, err=%v", result, err)
 	}
@@ -547,7 +568,14 @@ func TestFlowCallCachesDispatchProjectionByRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	req := toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 1}
+	req := toolscontract.FlowPathRequest{
+		SourceIDs: []string{"caller"},
+		TargetIDs: []string{"impl-method"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 3,
+			Limit:    1,
+		},
+	}
 	for i := 0; i < 2; i++ {
 		if result, traceErr := svc.QueryFlowPaths(context.Background(), req); traceErr != nil || len(result.Paths) != 1 {
 			t.Fatalf("TraceCallPath(%d) = %+v, err=%v", i, result, traceErr)
@@ -597,7 +625,14 @@ func TestFlowCallRefreshesDispatchAfterImplementsMutation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	req := toolscontract.FlowPathRequest{SourceIDs: []string{"caller"}, TargetIDs: []string{"impl-method"}, Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 1}
+	req := toolscontract.FlowPathRequest{
+		SourceIDs: []string{"caller"},
+		TargetIDs: []string{"impl-method"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 3,
+			Limit:    1,
+		},
+	}
 	before, err := svc.QueryFlowPaths(ctx, req)
 	if err != nil || len(before.Paths) != 0 {
 		t.Fatalf("TraceCallPath before Implements = %+v, err=%v", before, err)
@@ -655,7 +690,9 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		testHandleParamID + "-value_flow-" + testHandleLocalID,
 	})
 	flow, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
-		SourceIDs: []string{testHandleParamID}, TargetIDs: []string{testRunParamID}, Profile: basetypes.FlowData,
+		SourceIDs:        []string{testHandleParamID},
+		TargetIDs:        []string{testRunParamID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData},
 	})
 	if err != nil {
 		t.Fatalf("QueryFlowPaths: %v", err)
@@ -669,8 +706,9 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		testRunParamID,
 	})
 	paths, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
-		SourceIDs: []string{testHandleParamID, testHandleParamID},
-		TargetIDs: []string{testRunParamID}, Profile: basetypes.FlowData,
+		SourceIDs:        []string{testHandleParamID, testHandleParamID},
+		TargetIDs:        []string{testRunParamID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData},
 	})
 	if err != nil {
 		t.Fatalf("QueryFlowPaths: %v", err)

@@ -40,6 +40,21 @@ func (r *factsOverlayReader) ProjectionRevisionContext(ctx context.Context) (uin
 	return base.ProjectionRevisionContext(ctx)
 }
 
+const overlaySnapshotSeparator = ":"
+
+// SnapshotIdentityContext keeps the base revision and overlay content in one cache identity.
+func (r *factsOverlayReader) SnapshotIdentityContext(ctx context.Context) (string, error) {
+	base, err := r.fullReader()
+	if err != nil {
+		return "", err
+	}
+	identity, err := graph_store.CurrentSnapshotIdentity(ctx, base)
+	if err != nil {
+		return "", err
+	}
+	return identity + overlaySnapshotSeparator + r.snapshotIdentity, nil
+}
+
 func (r *factsOverlayReader) GetNodeByQualNameContext(ctx context.Context, qualName string) (*basetypes.Node, error) {
 	base, err := r.fullReader()
 	if err != nil {

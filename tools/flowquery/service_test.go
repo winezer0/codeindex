@@ -27,7 +27,13 @@ func TestCanonicalQueriesOwnRevisionAndCancellationValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := toolscontract.FlowPathRequest{SourceIDs: []string{"source"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall, ExpectedRevision: "stale"}
+	request := toolscontract.FlowPathRequest{
+		SourceIDs: []string{"source"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			ExpectedRevision: "stale",
+		},
+	}
 	if _, err := service.Execute(ctx, request); !errors.Is(err, toolscontract.ErrRevisionMismatch) {
 		t.Fatalf("pair revision error = %v", err)
 	}
@@ -72,7 +78,13 @@ func TestQueryNeighborhoodSharesCanonicalPolicyAndEndpointFiltering(t *testing.T
 	}
 	result, err := service.QueryNeighborhood(ctx, NeighborhoodRequest{
 		RootIDs: []string{"source"}, Direction: querypolicy.DirectionForward,
-		Flow: toolscontract.FlowPathRequest{Profile: basetypes.FlowCall, Languages: []string{"go"}, MaxDepth: 1, Limit: 4},
+		Flow: toolscontract.FlowPathRequest{
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+				Languages: []string{"go"},
+				MaxDepth:  1,
+				Limit:     4,
+			},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -87,8 +99,10 @@ func TestQueryNeighborhoodSharesCanonicalPolicyAndEndpointFiltering(t *testing.T
 
 func TestPairResultsMarksUnfinishedPairsNotEvaluated(t *testing.T) {
 	result := toolscontract.FlowPathResult{
-		Paths:     []toolscontract.GraphPath{{NodeIDs: []string{"source-a", "sink"}}},
-		Truncated: true, TruncationReason: graphquery.TruncationPathBudget,
+		FlowEvidence: toolscontract.FlowEvidence{Paths: []toolscontract.GraphPath{{NodeIDs: []string{"source-a", "sink"}}},
+			Truncated:        true,
+			TruncationReason: graphquery.TruncationPathBudget,
+		},
 	}
 	pairs := pairResults([]string{"source-a", "source-b"}, []string{"sink"}, map[string]bool{"source-a": true, "source-b": true, "sink": true}, result)
 	if len(pairs) != 2 || pairs[0].State != toolscontract.FlowPairFound || pairs[1].State != toolscontract.FlowPairNotEvaluated {
@@ -121,8 +135,12 @@ func TestServiceQueriesSelectedProfile(t *testing.T) {
 	}
 
 	result, err := service.Query(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: []string{"source"}, TargetIDs: []string{"sink"},
-		Profile: basetypes.FlowTaint, MaxDepth: 4, Limit: 2,
+		SourceIDs: []string{"source"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			MaxDepth: 4,
+			Limit:    2,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +172,11 @@ func TestServiceReportsNotFoundWithinBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Query(ctx, toolscontract.FlowPathRequest{SourceIDs: []string{"source"}, TargetIDs: []string{"sink"}, Profile: basetypes.FlowCall})
+	result, err := service.Query(ctx, toolscontract.FlowPathRequest{
+		SourceIDs:        []string{"source"},
+		TargetIDs:        []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,8 +202,11 @@ func TestServiceReportsScopedEndpointOutsideFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := service.Query(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: []string{"source"}, TargetIDs: []string{"sink"},
-		Profile: basetypes.FlowCall, WorkspaceID: "a",
+		SourceIDs: []string{"source"},
+		TargetIDs: []string{"sink"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			WorkspaceID: "a",
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

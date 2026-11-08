@@ -23,7 +23,7 @@ func contentSources(invocation Invocation, port basetypes.ContentPort) []string 
 	var sources []string
 	for _, argument := range invocation.Arguments {
 		fact := basetypes.DataflowFactFromEdge(argument)
-		if fact.HasArgIndex && fact.ArgIndex == port.Position {
+		if fact.HasArgIndex && (port.AllArguments || fact.ArgIndex == port.Position) {
 			sources = append(sources, argument.From)
 		}
 	}

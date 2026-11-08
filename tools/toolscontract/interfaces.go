@@ -4,6 +4,7 @@ import "context"
 
 // SearchService is the application-facing search surface.
 type SearchService interface {
+	ResolveSymbolCandidates(context.Context, ResolveSymbolCandidatesRequest) (ResolveSymbolCandidatesResult, error)
 	SearchSymbols(context.Context, SearchSymbolsRequest) ([]SymbolSearchHit, error)
 	SearchCode(context.Context, SearchCodeRequest) ([]CodeSearchHit, error)
 	GrepCode(context.Context, GrepCodeRequest) (GrepCodeResult, error)
@@ -23,9 +24,11 @@ type GraphQueryService interface {
 	GetEnclosingCallable(context.Context, EnclosingCallableRequest) (EnclosingCallableResult, error)
 	GetFileSummary(context.Context, FileSummaryRequest) (FileSummaryResult, error)
 	ResolveTypeEvidence(context.Context, TypeResolutionRequest) (TypeResolutionResult, error)
+	QueryNodeTypeEvidence(context.Context, NodeTypeEvidenceRequest) (NodeTypeEvidenceResult, error)
 	FindCallers(context.Context, CallQueryRequest) (CallQueryResult, error)
 	FindCallees(context.Context, CallQueryRequest) (CallQueryResult, error)
 	QueryFlowPaths(context.Context, FlowPathRequest) (FlowPathResult, error)
+	QueryFlowNeighborhood(context.Context, FlowNeighborhoodRequest) (FlowNeighborhoodResult, error)
 	QueryRouteSinkPaths(context.Context, RouteSinkRequest) (RouteSinkResult, error)
 	QueryPathContext(context.Context, PathContextRequest) (PathContextResult, error)
 }
@@ -48,6 +51,12 @@ type AuditService interface {
 // independent of MCP so the same implementation can be called directly or
 // wrapped by an MCP/HTTP adapter.
 type QueryService interface {
+	GraphContextService
+	CatalogService
+	ProjectCatalogService
+	ImportCatalogService
+	StatisticsService
+	PreparationQueryService
 	SearchService
 	FileService
 	GraphQueryService
@@ -55,4 +64,5 @@ type QueryService interface {
 	AuditService
 	Environment(context.Context) (QueryEnvironment, error)
 	CodeindexStatus(context.Context) (StatusResult, error)
+	SnapshotIdentity(context.Context) (string, error)
 }

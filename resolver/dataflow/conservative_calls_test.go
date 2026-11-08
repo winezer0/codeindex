@@ -3,6 +3,7 @@ package dataflow
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,7 +12,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages/golang"
 	"github.com/winezer0/parser/modelutils/valueflow"
+	"github.com/winezer0/parser/pipeline"
 )
 
 // TestConservativeCalls checks exact invocation, slot, scope, feature gating and serialized diagnostics.
@@ -131,6 +134,257 @@ func TestConservativeCalls(t *testing.T) {
 			require.NoError(t, materializeConservativeCalls(t.Context(), graph, nil))
 		})
 	}
+}
+
+func TestResolvedCallResultBindsExactOpaqueParserPlaceholder(t *testing.T) {
+	tests := []struct {
+		name        string
+		callSite    string
+		caller      string
+		callee      string
+		returnIndex bool
+		callState   basetypes.ResolutionState
+		wantBinding bool
+	}{
+		{name: "exact call result", callSite: "site", caller: "owner", callee: "query", returnIndex: true, callState: basetypes.ResolutionResolved, wantBinding: true},
+		{name: "resolved external target", callSite: "site", caller: "owner", callee: "query", returnIndex: true, callState: basetypes.ResolutionExternal, wantBinding: true},
+		{name: "ambiguous call target", callSite: "site", caller: "owner", callee: "query", returnIndex: true, callState: basetypes.ResolutionAmbiguous},
+		{name: "different call site", callSite: "other", caller: "owner", callee: "query", returnIndex: true},
+		{name: "different caller", callSite: "site", caller: "other", callee: "query", returnIndex: true},
+		{name: "incompatible target", callSite: "site", caller: "owner", callee: "lookup", returnIndex: true},
+		{name: "missing return slot", callSite: "site", caller: "owner", callee: "query"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			graph := graph_memory.New()
+			scopeID, err := scope.BuildScopeID("test", "app", ".")
+			require.NoError(t, err)
+			newNode := func(name string, kind basetypes.NodeKind) *basetypes.Node {
+				node := &basetypes.Node{Name: name, Kind: kind, Language: basetypes.LanguageGo, FilePath: "flow.go",
+					ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".", UnitID: "app", Meta: map[string]any{}}
+				node.InitNodeID()
+				return node
+			}
+			owner, result := newNode("owner", basetypes.KindFunction), newNode("$call_result", basetypes.KindLocal)
+			unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID()
+			resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.ToNodeID()
+			if test.callee == "lookup" {
+				unresolved = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Lookup", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID()
+			}
+			target := &basetypes.Node{ID: resolved, Name: "Query", Kind: basetypes.KindMethod, Language: basetypes.LanguageGo,
+				PkgName: "example/gin", TypeName: "Context", ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".",
+				ModuleClass: basetypes.ModuleDependency, Meta: map[string]any{}}
+			for _, node := range []*basetypes.Node{owner, result, target} {
+				require.NoError(t, graph.AddNodeContext(t.Context(), node))
+			}
+			call := &basetypes.Edge{From: owner.ID, To: resolved, Kind: basetypes.EdgeCalls, SourceFile: "flow.go", Line: 8, SourceCol: 4,
+				ResolutionState: test.callState,
+				Meta: map[string]any{basetypes.MetaCallerCallable: owner.ID, basetypes.MetaCalleeTarget: resolved,
+					basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence"}}
+			placeholder := graph_store.CloneEdge(call)
+			placeholder.From, placeholder.To, placeholder.Kind = owner.ID, result.ID, basetypes.EdgeReturnsTo
+			placeholder.Meta[basetypes.MetaCalleeTarget] = unresolved
+			placeholder.Meta[basetypes.MetaReturnsToCall] = true
+			placeholder.Meta[basetypes.MetaValueProof] = basetypes.ValueProofCandidate
+			placeholder.Meta[basetypes.MetaValueAssumption] = basetypes.ValueAssumptionOpaqueCall
+			placeholder.Meta[basetypes.MetaCandidate] = true
+			placeholder.Origin = basetypes.OriginASTInferred
+			if test.callSite != "site" {
+				placeholder.Meta[basetypes.MetaCallSiteID] = test.callSite
+			}
+			if test.caller != "owner" {
+				placeholder.Meta[basetypes.MetaCallerCallable] = test.caller
+			}
+			if test.returnIndex {
+				placeholder.Meta[basetypes.MetaReturnPosition] = 0
+			}
+			require.NoError(t, graph.AddEdgeContext(t.Context(), call))
+			require.NoError(t, graph.AddEdgeContext(t.Context(), placeholder))
+
+			require.NoError(t, MaterializeExternalCallsWithPolicy(t.Context(), graph, MaterializationPolicy{}))
+			edges, err := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeReturnsTo)
+			require.NoError(t, err)
+			var bound *basetypes.Edge
+			for edge := range edges {
+				if edge.From == resolved && edge.To == result.ID {
+					bound = edge
+				}
+			}
+			if !test.wantBinding {
+				require.Nil(t, bound)
+				return
+			}
+			require.NotNil(t, bound)
+			require.Equal(t, resolved, bound.Meta[basetypes.MetaCalleeTarget])
+			require.Equal(t, true, bound.Meta[basetypes.MetaReturnsToCall])
+			require.Equal(t, 0, bound.Meta[basetypes.MetaReturnPosition])
+			require.Equal(t, basetypes.ResolutionResolved, bound.ResolutionState)
+			require.Equal(t, basetypes.OriginASTInferred, bound.Origin)
+			require.NotContains(t, bound.Meta, basetypes.MetaCandidate)
+			require.NotContains(t, bound.Meta, basetypes.MetaValueProof)
+			require.NotContains(t, bound.Meta, basetypes.MetaValueAssumption)
+		})
+	}
+}
+
+func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
+	source, err := os.ReadFile("../../../vulndemo/others/go-sec-code/pkg/handler/unsafe/sqli.go")
+	require.NoError(t, err)
+	options := pipeline.FullValueFlowOptions()
+	options.DisabledStages = map[pipeline.StageID]bool{pipeline.StageBaseValueFlow: true}
+	extraction, err := golang.NewGoExtractorWithOptions(options).Extract("sqli.go", source, nil)
+	require.NoError(t, err)
+	var call, placeholder *basetypes.Edge
+	querySQL := ""
+	for _, edge := range extraction.Edges {
+		if edge.Kind == basetypes.EdgeCalls && edge.Line == 20 && basetypes.ToNodeFromID(edge.To).SymbolName() == "Query" {
+			call = edge
+		}
+		if edge.Kind == basetypes.EdgeReturnsTo && edge.Line == 20 && edge.Meta[basetypes.MetaReturnsToCall] == true {
+			placeholder = edge
+		}
+	}
+	require.NotNil(t, call)
+	require.NotNil(t, placeholder)
+	for _, node := range extraction.Nodes {
+		if node.Name == "querySQL" && node.Kind == basetypes.KindLocal {
+			querySQL = node.ID
+		}
+	}
+	require.NotEmpty(t, querySQL)
+	var assignment *basetypes.Edge
+	for _, edge := range extraction.Edges {
+		if edge.Kind == basetypes.EdgeValueFlow && edge.From == placeholder.To && edge.To == querySQL {
+			assignment = edge
+			break
+		}
+	}
+	require.NotNil(t, assignment)
+	unresolved, _ := placeholder.Meta[basetypes.MetaCalleeTarget].(string)
+	require.True(t, basetypes.IsUnresolvedTarget(unresolved))
+
+	var owner *basetypes.Node
+	for _, node := range extraction.Nodes {
+		if node.ID == call.From {
+			owner = node
+			break
+		}
+	}
+	require.NotNil(t, owner)
+	originalOwnerID := owner.ID
+	owner.ScopeID, err = scope.BuildScopeID("test", "app", ".")
+	require.NoError(t, err)
+	owner.WorkspaceID = "test"
+	owner.RepoPrefix = "app"
+	owner.ProjectID = "."
+	owner.UnitID = "app"
+	owner.InitNodeID()
+	call.From = owner.ID
+	if call.Meta == nil {
+		call.Meta = map[string]any{}
+	}
+	call.Meta[basetypes.MetaCallerCallable] = owner.ID
+	placeholder.From = owner.ID
+	placeholder.Meta[basetypes.MetaCallerCallable] = owner.ID
+	arity := basetypes.ExactArity(1)
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", QualName: "github.com/gin-gonic/gin.Context.Query",
+		PkgName: "github.com/gin-gonic/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: owner.ScopeID,
+		ArgCount: &arity, IsResolved: true}.ToNodeID()
+	if call.To != resolved && !basetypes.UnresolvedCallTargetMatches(call.To, resolved) {
+		t.Fatalf("parser call target %q is incompatible with exact Gin Query endpoint %q", call.To, resolved)
+	}
+	gotTarget, targetState, ok := callResultTarget(call, owner)
+	if !ok || gotTarget != resolved || targetState != basetypes.ResolutionUnresolved {
+		t.Fatalf("typed exact call target = (%q, %q, %v), want (%q, unresolved, true)", gotTarget, targetState, ok, resolved)
+	}
+	if !sameCandidateCall(call, placeholder) {
+		t.Fatalf("parser call and return placeholder do not share the exact callsite: call=%+v placeholder=%+v", call, placeholder)
+	}
+	if _, ok := resolvedCallResultBinding(call, placeholder, gotTarget, targetState); !ok {
+		t.Fatalf("exact call result placeholder was rejected: call=%+v placeholder=%+v", call, placeholder)
+	}
+	if bindings := callResultBindingsForInvocation(call, owner, []*basetypes.Edge{placeholder}); len(bindings) != 1 {
+		t.Fatalf("typed exact call result bindings = %d, want one; call=%+v placeholder=%+v", len(bindings), call, placeholder)
+	}
+	graph := graph_memory.New()
+	for _, node := range extraction.Nodes {
+		if node.ID == originalOwnerID || (node.ID != placeholder.To && node.ID != querySQL) {
+			continue
+		}
+		copy := graph_store.CloneNode(node)
+		copy.AccessScopes = nil
+		copy.AccessScopeState = ""
+		require.NoError(t, graph.AddNodeContext(t.Context(), copy))
+	}
+	ownerCopy := graph_store.CloneNode(owner)
+	ownerCopy.AccessScopes = nil
+	ownerCopy.AccessScopeState = ""
+	require.NoError(t, graph.AddNodeContext(t.Context(), ownerCopy))
+	for _, edge := range []*basetypes.Edge{call, placeholder, assignment} {
+		copy := graph_store.CloneEdge(edge)
+		require.NoError(t, graph.AddEdgeContext(t.Context(), copy))
+	}
+	require.NoError(t, MaterializeExternalCallsWithPolicy(t.Context(), graph, MaterializationPolicy{}))
+	returns, err := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeReturnsTo)
+	require.NoError(t, err)
+	var bound *basetypes.Edge
+	for edge := range returns {
+		if edge.From == resolved && edge.To == placeholder.To && edge.SourceFile == placeholder.SourceFile && edge.Line == placeholder.Line {
+			bound = edge
+			break
+		}
+	}
+	require.NotNil(t, bound, "exact typed Gin Query call must bind the parser's nested return placeholder")
+	require.Equal(t, basetypes.ResolutionUnresolved, bound.ResolutionState, "typed identity binding must retain unresolved resolution state")
+	require.Equal(t, unresolved, bound.Meta[basetypes.MetaCalleeTarget], "binding must retain the parser's unresolved target evidence")
+}
+
+func TestExactContentModelAppliesOutsideConservativeCandidateSet(t *testing.T) {
+	graph := graph_memory.New()
+	scopeID, err := scope.BuildScopeID("test", "app", ".")
+	require.NoError(t, err)
+	newNode := func(name string, kind basetypes.NodeKind) *basetypes.Node {
+		node := &basetypes.Node{Name: name, Kind: kind, Language: basetypes.LanguageGo, FilePath: "flow.go",
+			ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".", UnitID: "app", StartLine: 1, StartCol: 1,
+			Meta: map[string]any{}}
+		node.InitNodeID()
+		return node
+	}
+	owner, input, output := newNode("owner", basetypes.KindFunction), newNode("host", basetypes.KindLocal), newNode("command", basetypes.KindLocal)
+	arity := basetypes.ExactArity(2)
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf", PkgName: "fmt",
+		Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib, ScopeID: scopeID, ArgCount: &arity, IsResolved: true}.ToNodeID()
+	targetNode := &basetypes.Node{ID: target, Name: "Sprintf", QualName: "fmt.Sprintf", Kind: basetypes.KindFunction,
+		Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, SystemLayer: basetypes.SystemLayerStdlib,
+		PkgName: "fmt", ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".", ArgCount: &arity, Meta: map[string]any{}}
+	for _, node := range []*basetypes.Node{owner, input, output, targetNode} {
+		require.NoError(t, graph.AddNodeContext(t.Context(), node))
+	}
+	call := &basetypes.Edge{From: owner.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: "flow.go", Line: 3, SourceCol: 5,
+		TargetModuleClass: basetypes.ModuleStandardLibrary, ArgCount: &arity,
+		Meta: map[string]any{basetypes.MetaCallerCallable: owner.ID, basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence"}}
+	argument := graph_store.CloneEdge(call)
+	argument.From, argument.Kind = input.ID, basetypes.EdgeArgOf
+	argument.Meta[basetypes.MetaArgIndex] = 2
+	result := graph_store.CloneEdge(call)
+	result.From, result.To, result.Kind = target, output.ID, basetypes.EdgeReturnsTo
+	result.Meta[basetypes.MetaReturnPosition] = 0
+	for _, edge := range []*basetypes.Edge{call, argument, result} {
+		require.NoError(t, graph.AddEdgeContext(t.Context(), edge))
+	}
+
+	require.NoError(t, materializeConservativeCalls(t.Context(), graph, nil))
+	edges, err := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeValueFlow)
+	require.NoError(t, err)
+	var modeled []*basetypes.Edge
+	for edge := range edges {
+		if edge.From == input.ID && edge.To == output.ID {
+			modeled = append(modeled, edge)
+		}
+	}
+	require.Len(t, modeled, 1)
+	require.Equal(t, "go.fmt.Sprintf", modeled[0].Meta[basetypes.MetaContentModel])
+	require.Equal(t, basetypes.ValueProofVerified, modeled[0].Meta[basetypes.MetaValueProof])
 }
 
 func TestAsyncLifecycleOwnsConservativeResult(t *testing.T) {

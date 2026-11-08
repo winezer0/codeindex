@@ -38,6 +38,14 @@ type ImportedFile struct {
 	Units       []ImportedUnit
 }
 
+// SortedBindings returns a detached slice in canonical source order without changing the input order.
+// Nested binding fields remain read-only; public evidence projection detaches their slices.
+func SortedBindings(bindings []graph_store.ImportBinding) []graph_store.ImportBinding {
+	result := append([]graph_store.ImportBinding{}, bindings...)
+	sortImportBindings(result)
+	return result
+}
+
 // ListForFile returns deduplicated import bindings for every scope represented by filePath.
 func ListForFile(ctx context.Context, reader interface {
 	graph_store.ContextStructuredQueryReader
@@ -216,6 +224,14 @@ func sortImportBindings(result []graph_store.ImportBinding) {
 	sort.Slice(result, func(i, j int) bool {
 		if result[i].FilePath != result[j].FilePath {
 			return result[i].FilePath < result[j].FilePath
+		}
+		for _, dimension := range [][2]string{
+			{result[i].WorkspaceID, result[j].WorkspaceID}, {result[i].RepoPrefix, result[j].RepoPrefix},
+			{result[i].ProjectID, result[j].ProjectID}, {result[i].ScopeID, result[j].ScopeID},
+		} {
+			if dimension[0] != dimension[1] {
+				return dimension[0] < dimension[1]
+			}
 		}
 		if result[i].StartLine != result[j].StartLine {
 			return result[i].StartLine < result[j].StartLine

@@ -30,8 +30,8 @@ func TestQueryNodesByText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query name-only text: %v", err)
 	}
-	if len(nodes) != 0 {
-		t.Fatalf("expected name-only text not to match, got %+v", nodes)
+	if len(nodes) != 1 || nodes[0].ID != nameOnly.ID || nodes[0].Name != nameOnly.Name {
+		t.Fatalf("expected the exact name-only match under the shared catalog contract, got %+v", nodes)
 	}
 }
 

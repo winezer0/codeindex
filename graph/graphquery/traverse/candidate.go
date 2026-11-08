@@ -109,29 +109,21 @@ func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wan
 			continue
 		}
 		candidateIDs := CandidateNodeIDsFromEdge(edge)
-		if len(candidateIDs) > limit {
-			if candidateTouchesTarget(candidateIDs, wanted) {
-				recordCandidateOverflow(ctx, len(candidateIDs))
-			}
-			continue
-		}
+		relevantIDs := make([]string, 0, len(candidateIDs))
 		for _, candidateID := range candidateIDs {
 			if _, exists := wanted[candidateID]; exists {
-				result[candidateID] = append(result[candidateID], incomingCandidateProjection{edge: edge, id: candidateID})
+				relevantIDs = append(relevantIDs, candidateID)
 			}
+		}
+		if len(relevantIDs) > limit {
+			recordCandidateOverflow(ctx, len(relevantIDs))
+			continue
+		}
+		for _, candidateID := range relevantIDs {
+			result[candidateID] = append(result[candidateID], incomingCandidateProjection{edge: edge, id: candidateID})
 		}
 	}
 	return result
-}
-
-// candidateTouchesTarget avoids attributing unrelated fallback-reader candidates to this frontier.
-func candidateTouchesTarget(ids []string, wanted map[string]struct{}) bool {
-	for _, id := range ids {
-		if _, exists := wanted[id]; exists {
-			return true
-		}
-	}
-	return false
 }
 
 type incomingCandidateProjection struct {

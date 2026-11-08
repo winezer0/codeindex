@@ -28,6 +28,7 @@ Go、Python、JavaScript、TypeScript、Kotlin 已接入统一词法绑定及持
 - **API 契约检测**：自动识别 HTTP/gRPC/GraphQL/WebSocket 等通信端点
 - **跨文件/跨仓库解析**：跨文件引用解析、多仓库符号匹配
 - **污点传播分析基础**：数据流边（EdgeArgOf/EdgeReturnsTo）参数/返回值追踪
+- **公共规则能力**：[ruleengine](ruleengine/README.md) 提供规则格式、加载校验、文本匹配、端点及原生流查询；[完整扫描引擎](ruleengine/engine/README.md) 提供调度、冻结计划、候选、增强重试、源码摘录和 SARIF。调用者提供规则库并复用公共 Session；模型复核、审计编排与最终裁决由调用者负责。MGSAST 已接入原生 Session 并移除旧 Graphprov/ScanEngine；迁移验收记录见[实现笔记](implementation-notes.md)。
 
 ### 适用场景
 

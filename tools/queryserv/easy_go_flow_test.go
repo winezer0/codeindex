@@ -130,7 +130,14 @@ func easyGoExecutionKinds(t *testing.T, store graph_store.ContextReader) []baset
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID}, Profile: basetypes.FlowCall, MaxDepth: 8, Limit: 4})
+	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
+		SourceIDs: []string{sourceID},
+		TargetIDs: []string{sinkID},
+		FlowQueryOptions: contract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth: 8,
+			Limit:    4,
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

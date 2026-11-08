@@ -12,6 +12,29 @@ import (
 	langimports "github.com/winezer0/parser/languages/langutils/imports"
 )
 
+func TestMarkExactDeclarationAliases(t *testing.T) {
+	local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Name: "result", FilePath: "main.py", Language: basetypes.LanguagePython, ScopeID: "scope", StartLine: 8, StartCol: 5}
+	variable := *local
+	variable.ID = "variable"
+	variable.Kind = basetypes.KindVariable
+	candidates := []SeedCandidate{{Node: local, Exact: true}, {Node: &variable, Exact: true}}
+	markExactDeclarationAliases(candidates)
+	require.True(t, candidates[0].IdentityConstrained)
+	require.True(t, candidates[1].IdentityConstrained)
+
+	otherLocation := *local
+	otherLocation.ID = "other-location"
+	otherLocation.StartLine++
+	separate := []SeedCandidate{{Node: local, Exact: true}, {Node: &otherLocation, Exact: true}}
+	markExactDeclarationAliases(separate)
+	require.False(t, separate[0].IdentityConstrained)
+	require.False(t, separate[1].IdentityConstrained)
+	fuzzy := []SeedCandidate{{Node: local}, {Node: &variable}}
+	markExactDeclarationAliases(fuzzy)
+	require.False(t, fuzzy[0].IdentityConstrained)
+	require.False(t, fuzzy[1].IdentityConstrained)
+}
+
 func TestSeedScopeMatchesDoesNotTreatEmptyScopeAsWildcard(t *testing.T) {
 	scoped := &basetypes.Node{
 		Language: "go", WorkspaceID: "workspace", RepoPrefix: "repo",

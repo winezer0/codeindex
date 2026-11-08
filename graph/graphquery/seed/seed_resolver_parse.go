@@ -2,6 +2,7 @@ package seed
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -9,6 +10,10 @@ import (
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
+
+const goPointerReceiverSyntax = `\.\(\*([^)]+)\)\.`
+
+var goPointerReceiverPattern = regexp.MustCompile(goPointerReceiverSyntax)
 
 type seedParts struct {
 	packagePath string
@@ -66,7 +71,7 @@ func parseSeedParts(query SeedQuery) seedParts {
 	if text == "" {
 		text = query.QualName
 	}
-	text = normalizeSeedText(text)
+	text = normalizeSeedTextForLanguage(query.Language, text)
 	if text == "" {
 		return parts
 	}
@@ -79,7 +84,11 @@ func parseSeedParts(query SeedQuery) seedParts {
 	owner := text[:last]
 	second := strings.LastIndex(owner, ".")
 	if second < 0 {
-		if parts.receiver == "" {
+		if query.Language == basetypes.LanguageGo && strings.Contains(owner, "/") {
+			if parts.packagePath == "" {
+				parts.packagePath = owner
+			}
+		} else if parts.receiver == "" {
 			parts.receiver = owner
 		}
 		return parts
@@ -112,6 +121,14 @@ func normalizeSeedText(text string) string {
 		return ""
 	}
 	return strings.ReplaceAll(text, "::", ".")
+}
+
+func normalizeSeedTextForLanguage(language, text string) string {
+	text = normalizeSeedText(text)
+	if language != basetypes.LanguageGo {
+		return text
+	}
+	return goPointerReceiverPattern.ReplaceAllString(text, ".$1.")
 }
 func isResolvedCallEvidence(edge *basetypes.Edge) bool {
 	if edge == nil {
@@ -168,7 +185,10 @@ func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basety
 	if node == nil {
 		return false
 	}
-	if query.Language != "" && node.Language != "" && query.Language != node.Language {
+	if query.RequireLanguage && (query.Language == "" || node.Language != query.Language) {
+		return false
+	}
+	if !query.RequireLanguage && query.Language != "" && node.Language != "" && query.Language != node.Language {
 		return false
 	}
 	if query.RepoPrefix != "" && query.RepoPrefix != node.RepoPrefix {
@@ -220,6 +240,11 @@ func sortSeedCandidates(candidates []SeedCandidate) {
 	})
 }
 func rankedCandidates(candidates map[string]SeedCandidate, policy SeedResolvePolicy) []SeedCandidate {
+	result, _ := rankedCandidatesDetailed(candidates, policy)
+	return result
+}
+
+func rankedCandidatesDetailed(candidates map[string]SeedCandidate, policy SeedResolvePolicy) ([]SeedCandidate, bool) {
 	result := make([]SeedCandidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		if candidate.Node == nil || candidate.Score < policy.MinScore {
@@ -228,10 +253,21 @@ func rankedCandidates(candidates map[string]SeedCandidate, policy SeedResolvePol
 		result = append(result, candidate)
 	}
 	sortSeedCandidates(result)
+	truncated := len(result) > policy.MaxCandidates
 	if len(result) > policy.MaxCandidates {
 		result = result[:policy.MaxCandidates]
 	}
-	return result
+	return result, truncated
+}
+
+func eligibleSeedCandidateCount(candidates map[string]SeedCandidate, policy SeedResolvePolicy) int {
+	count := 0
+	for _, candidate := range candidates {
+		if candidate.Node != nil && candidate.Score >= policy.MinScore {
+			count++
+		}
+	}
+	return count
 }
 func markAmbiguous(candidates []SeedCandidate) {
 	if len(candidates) < 2 {
@@ -252,6 +288,9 @@ func mergeCandidate(candidates map[string]SeedCandidate, incoming SeedCandidate)
 		return
 	}
 	if incoming.Score == existing.Score {
+		existing.Exact = existing.Exact || incoming.Exact
+		existing.ExactIdentity = existing.ExactIdentity || incoming.ExactIdentity
+		existing.IdentityConstrained = existing.IdentityConstrained || incoming.IdentityConstrained
 		existing.Evidence = appendUniqueStrings(existing.Evidence, incoming.Reason)
 		candidates[incoming.Node.ID] = existing
 	}

@@ -142,10 +142,20 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 			return toolscontract.ReachableSinksResult{}, serviceErr
 		}
 		flowRequest := toolscontract.FlowPathRequest{
-			SourceIDs: []string{root.ID}, TargetIDs: targetIDs, Profile: basetypes.FlowCall,
-			WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
-			MaxDepth: budget.maxDepth, Limit: max(1, len(targetIDs)), ScanBudget: tracker.remaining,
-			IncludePotentialCandidates: true, IncludeDynamicCandidates: true, Confidence: req.Confidence,
+			SourceIDs: []string{root.ID},
+			TargetIDs: targetIDs,
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+				WorkspaceID:                filter.WorkspaceID,
+				RepoPrefix:                 filter.RepoPrefix,
+				ProjectID:                  filter.ProjectID,
+				ScopeID:                    filter.ScopeID,
+				MaxDepth:                   budget.maxDepth,
+				Limit:                      max(1, len(targetIDs)),
+				ScanBudget:                 tracker.remaining,
+				IncludePotentialCandidates: true,
+				IncludeDynamicCandidates:   true,
+				Confidence:                 req.Confidence,
+			},
 		}
 		var queryResult graphquery.QueryResult
 		var policy querypolicy.Policy

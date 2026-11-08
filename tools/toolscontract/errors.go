@@ -26,6 +26,10 @@ var (
 	ErrInvalidHotspotSort = errors.New("invalid hotspot sort")
 	// ErrRevisionMismatch indicates that a continuation or request targets a stale analysis snapshot.
 	ErrRevisionMismatch = errors.New("revision mismatch")
+	// ErrInvalidFlowQuery indicates an unsupported flow direction, profile, or discovery budget.
+	ErrInvalidFlowQuery = errors.New("invalid flow query")
+	// ErrInvalidCatalogQuery indicates an unsupported structured graph filter.
+	ErrInvalidCatalogQuery = errors.New("invalid catalog query")
 	// ErrBackendUnavailable indicates that the graph backend cannot serve the operation.
 	ErrBackendUnavailable = graph_store.ErrBackendUnavailable
 )
@@ -72,6 +76,10 @@ func ErrorCode(err error) string {
 		return "invalid_hotspot_sort"
 	case errors.Is(err, ErrRevisionMismatch):
 		return "revision_mismatch"
+	case errors.Is(err, ErrInvalidFlowQuery):
+		return ErrorCodeInvalidFlowQuery
+	case errors.Is(err, ErrInvalidCatalogQuery):
+		return ErrorCodeInvalidCatalogQuery
 	default:
 		return "internal_error"
 	}

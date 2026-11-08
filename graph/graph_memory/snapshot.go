@@ -124,7 +124,7 @@ func (g *Graph) publishSnapshot(ctx context.Context, clone *Graph, expected *uin
 	}
 	g.copyAuxiliaryStateFrom(clone)
 	g.edgeIdentityRevisions.Store(clone.edgeIdentityRevisions.Load())
-	g.edgeMutGen.Store(clone.edgeMutGen.Load() + 1)
+	g.edgeMutGen.Store(max(g.edgeMutGen.Load(), clone.edgeMutGen.Load()) + 1)
 	g.allEdgesCache = nil
 	g.allEdgesCacheGen = 0
 	return nil

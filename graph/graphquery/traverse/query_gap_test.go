@@ -42,4 +42,7 @@ func TestQueryBetweenReportsBoundedGap(t *testing.T) {
 	if !result.Truncated || len(result.Gaps) == 0 || !result.Gaps[0].Truncated {
 		t.Fatalf("result = %+v, want a truncated gap", result)
 	}
+	if result.Truncation.Depth != 1 || len(result.Truncation.Reasons) != 1 || result.Truncation.Reasons[0] != graphquery.TruncationMaxDepth {
+		t.Fatalf("truncation = %+v, want max_depth at depth 1", result.Truncation)
+	}
 }

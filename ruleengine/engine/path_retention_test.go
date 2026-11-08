@@ -1,0 +1,241 @@
+package engine
+
+import (
+	"testing"
+
+	types "github.com/winezer0/codeindex/ruleengine/finding"
+	"github.com/winezer0/codeindex/ruleengine/rule"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestRetainPaths(t *testing.T) {
+	tests := []struct {
+		name       string
+		policy     PathRetentionPolicy
+		findings   []*types.Finding
+		wantLabels []string
+	}{
+		{
+			name:       "all retains every path",
+			policy:     PathRetentionAll,
+			findings:   equivalentPaths(),
+			wantLabels: []string{"short", "weak", "strong"},
+		},
+		{
+			name:       "best prefers confidence then tier",
+			policy:     PathRetentionBest,
+			findings:   equivalentPaths(),
+			wantLabels: []string{"strong"},
+		},
+		{
+			name:   "best prefers shorter path for equal confidence",
+			policy: PathRetentionBest,
+			findings: []*types.Finding{
+				pathFinding("heuristic", 0.9, basetypes.OriginTextMatched, 1, "a"),
+				pathFinding("ast", 0.9, basetypes.OriginASTResolved, 2, "b"),
+			},
+			wantLabels: []string{"heuristic"},
+		},
+		{
+			name:   "best uses path fingerprint as deterministic final tie break",
+			policy: PathRetentionBest,
+			findings: []*types.Finding{
+				pathFinding("z-path", 0.9, basetypes.OriginASTResolved, 1, "z"),
+				pathFinding("a-path", 0.9, basetypes.OriginASTResolved, 1, "a"),
+			},
+			wantLabels: []string{"a-path"},
+		},
+		{
+			name:   "pathless findings remain distinct",
+			policy: PathRetentionBest,
+			findings: []*types.Finding{
+				{RuleName: "regex", RuleType: rule.ModeNone, Message: "first", FilePath: "a.go", StartLine: 1},
+				{RuleName: "regex", RuleType: rule.ModeNone, Message: "second", FilePath: "a.go", StartLine: 2},
+			},
+			wantLabels: []string{"first", "second"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := retainPaths(test.findings, test.policy)
+			if len(result) != len(test.wantLabels) {
+				t.Fatalf("retainPaths() length = %d, want %d", len(result), len(test.wantLabels))
+			}
+			if test.policy == PathRetentionAll {
+				got := make(map[string]bool, len(result))
+				for _, finding := range result {
+					got[finding.Message] = true
+				}
+				for _, want := range test.wantLabels {
+					if !got[want] {
+						t.Fatalf("retainPaths() missing %q in %#v", want, got)
+					}
+				}
+				return
+			}
+			for index, want := range test.wantLabels {
+				if result[index].Message != want {
+					t.Fatalf("retainPaths()[%d].Message = %q, want %q", index, result[index].Message, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPathRetentionPolicyValidation(t *testing.T) {
+	if DefaultEngineConfig().PathRetention != PathRetentionAll {
+		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
+	}
+	config := NewEngineConfig()
+	config.PathRetention = "unknown"
+	engine := New(Resources{}, &rule.RuleSet{}, config)
+	if err := engine.ValidateModes(); err == nil {
+		t.Fatal("ValidateModes() error = nil")
+	}
+}
+
+func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testing.T) {
+	resolved := equivalentNodePathFinding("resolved", 0.9, "calls", "resolved")
+	potential := equivalentNodePathFinding("potential", 0.9, "spawns", "potential")
+	for _, findings := range [][]*types.Finding{{potential, resolved}, {resolved, potential}} {
+		result := retainPaths(findings, PathRetentionAll)
+		if len(result) != 1 {
+			t.Fatalf("retainPaths() = %d findings, want 1", len(result))
+		}
+		if result[0].Message != "resolved" {
+			t.Fatalf("representative = %q, want resolved", result[0].Message)
+		}
+	}
+}
+
+func TestRetainPathsConservativeDeduplicatesAcrossRules(t *testing.T) {
+	first := nodeSequenceFinding("rule-a", 0.8, "first", "source", "sink")
+	second := nodeSequenceFinding("rule-b", 0.9, "second", "source", "sink")
+	result := retainPaths([]*types.Finding{first, second}, PathRetentionConservative)
+	if len(result) != 1 || result[0].Message != "second" {
+		t.Fatalf("result = %#v, want only the higher-confidence finding", result)
+	}
+}
+
+func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
+	short := nodeSequenceFinding("short-rule", 0.8, "short", "source", "middle")
+	long := nodeSequenceFinding("long-rule", 0.8, "long", "source", "middle", "sink")
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	if len(result) != 1 || result[0].Message != "long" {
+		t.Fatalf("result = %#v, want only long path", result)
+	}
+}
+
+func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
+	short := nodeSequenceFinding("short-rule", 0.9, "short", "source", "middle")
+	long := nodeSequenceFinding("long-rule", 0.8, "long", "source", "middle", "sink")
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	if len(result) != 2 {
+		t.Fatalf("result length = %d, want both paths", len(result))
+	}
+}
+
+func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
+	short := nodeSequenceFinding("short-rule", 0.8, "short", "source", "sink")
+	long := nodeSequenceFinding("long-rule", 0.9, "long", "source", "middle", "other", "sink")
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	if len(result) != 2 {
+		t.Fatalf("result length = %d, want both paths", len(result))
+	}
+}
+
+func TestRetainPathsStrictDeduplicatesByNodesAndEdgeKinds(t *testing.T) {
+	weak := nodeSequenceFindingWithEdgeKind("rule-a", 0.7, "weak", "calls", "source", "sink")
+	strong := nodeSequenceFindingWithEdgeKind("rule-b", 0.9, "strong", "calls", "source", "sink")
+	differentEdge := nodeSequenceFindingWithEdgeKind("rule-c", 0.99, "different-edge", "spawns", "source", "sink")
+	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionStrict)
+	if len(result) != 2 {
+		t.Fatalf("result length = %d, want 2", len(result))
+	}
+	seen := make(map[string]bool, len(result))
+	for _, finding := range result {
+		seen[finding.Message] = true
+	}
+	if !seen["strong"] || !seen["different-edge"] || seen["weak"] {
+		t.Fatalf("result messages = %v, want strong and different-edge", seen)
+	}
+}
+
+func TestPathRetentionPolicyValidationRejectsShortest(t *testing.T) {
+	if PathRetentionPolicy("shortest").Valid() {
+		t.Fatal("shortest policy must be removed")
+	}
+	if !PathRetentionConservative.Valid() {
+		t.Fatal("conservative policy must be supported")
+	}
+	if !PathRetentionStrict.Valid() {
+		t.Fatal("strict policy must be supported")
+	}
+}
+
+func equivalentPaths() []*types.Finding {
+	return []*types.Finding{
+		pathFinding("weak", 0.7, basetypes.OriginASTResolved, 2, "w"),
+		pathFinding("strong", 0.95, basetypes.OriginTextMatched, 3, "s"),
+		pathFinding("short", 0.8, basetypes.OriginASTResolved, 1, "h"),
+	}
+}
+
+func pathFinding(label string, confidence float64, origin string, hops int, pathID string) *types.Finding {
+	path := make([]types.PathHop, hops)
+	for index := range path {
+		path[index] = types.PathHop{
+			From: &toolscontract.NodeInfo{ID: "source"},
+			Edge: &toolscontract.EdgeInfo{Kind: basetypes.EdgeKind(pathID), Origin: origin},
+			To:   &toolscontract.NodeInfo{ID: "target"},
+		}
+	}
+	return &types.Finding{
+		RuleName:   "rule",
+		RuleType:   rule.ModeCF,
+		Message:    label,
+		Confidence: confidence,
+		Subject:    &toolscontract.NodeInfo{ID: "source"},
+		Target:     &toolscontract.NodeInfo{ID: "target"},
+		Path:       path,
+	}
+}
+
+func equivalentNodePathFinding(message string, confidence float64, edgeKind string, state string) *types.Finding {
+	from := &toolscontract.NodeInfo{ID: "source", FilePath: "main.go", StartLine: 10, StartCol: 2, QualName: "main.source"}
+	to := &toolscontract.NodeInfo{ID: "sink", FilePath: "main.go", StartLine: 20, StartCol: 4, QualName: "main.sink"}
+	return &types.Finding{
+		RuleName: "rule", RuleType: rule.ModeCF, Severity: rule.SeverityHigh,
+		Message: message, Confidence: confidence, ResolutionState: basetypes.QueryResolutionState(state),
+		Subject: from, Target: to,
+		Path: []types.PathHop{{From: from, Edge: &toolscontract.EdgeInfo{From: from.ID, To: to.ID, Kind: basetypes.EdgeKind(edgeKind), ResolutionState: state}, To: to}},
+	}
+}
+
+func nodeSequenceFinding(ruleName string, confidence float64, message string, names ...string) *types.Finding {
+	return nodeSequenceFindingWithEdgeKind(ruleName, confidence, message, "calls", names...)
+}
+
+func nodeSequenceFindingWithEdgeKind(ruleName string, confidence float64, message, edgeKind string, names ...string) *types.Finding {
+	nodes := make([]*toolscontract.NodeInfo, len(names))
+	for index, name := range names {
+		line := map[string]int{"source": 1, "middle": 2, "other": 3, "sink": 4}[name]
+		if line == 0 {
+			line = len(name) + 10
+		}
+		nodes[index] = &toolscontract.NodeInfo{
+			ID: name, FilePath: "main.go", StartLine: line, StartCol: 1, QualName: "main." + name,
+		}
+	}
+	path := make([]types.PathHop, 0, len(nodes)-1)
+	for index := 0; index+1 < len(nodes); index++ {
+		path = append(path, types.PathHop{
+			From: nodes[index], Edge: &toolscontract.EdgeInfo{From: nodes[index].ID, To: nodes[index+1].ID, Kind: basetypes.EdgeKind(edgeKind)}, To: nodes[index+1],
+		})
+	}
+	return &types.Finding{
+		RuleName: ruleName, RuleType: rule.ModeCF, Severity: rule.SeverityHigh,
+		Message: message, Confidence: confidence, Subject: nodes[0], Target: nodes[len(nodes)-1], Path: path,
+	}
+}

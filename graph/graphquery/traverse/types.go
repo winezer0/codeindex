@@ -91,7 +91,9 @@ func (frame taintCallFrame) matchesArgument(edge *basetypes.Edge, fact basetypes
 	if frame.Creator.Valid() && creatorCallFrame(frame.Creator).matchesArgument(edge, fact) {
 		return true
 	}
-	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || (edge.To != frame.Callee && fact.CalleeTarget != frame.Callee) {
+	targetMatches := edge != nil && (edge.To == frame.Callee || fact.CalleeTarget == frame.Callee ||
+		basetypes.UnresolvedCallTargetMatches(edge.To, frame.Callee) || basetypes.UnresolvedCallTargetMatches(fact.CalleeTarget, frame.Callee))
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || !targetMatches {
 		return false
 	}
 	if frame.HasCaller && fact.CallerCallable != frame.Caller {
@@ -101,6 +103,12 @@ func (frame taintCallFrame) matchesArgument(edge *basetypes.Edge, fact basetypes
 		return frame.OccurrenceID != "" && frame.OccurrenceID == fact.OccurrenceID
 	}
 	return true
+}
+
+// hasKnownDifferentCallSite reports when a binding belongs to another identified invocation.
+func (frame taintCallFrame) hasKnownDifferentCallSite(fact basetypes.DataflowFact) bool {
+	actual := dataflowCallSite(fact)
+	return frame.CallSiteID != "" && actual != "" && frame.CallSiteID != actual
 }
 
 func (frame taintCallFrame) matchesCallContext(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
@@ -207,67 +215,122 @@ func dataflowCallSite(fact basetypes.DataflowFact) string {
 }
 
 func targetArgIndexMatches(path Path, target string, constraints map[string][]int) bool {
+	matches, _ := targetArgIndexState(path, target, constraints)
+	return matches
+}
+
+func targetArgIndexState(path Path, target string, constraints map[string][]int) (matches, known bool) {
 	allowed, constrained := constraints[target]
 	if !constrained || len(allowed) == 0 {
-		return true
+		return true, true
 	}
 	if len(path.Edges) == 0 {
-		return false
+		return false, true
 	}
 	last := path.Edges[len(path.Edges)-1]
-	if last == nil || last.Kind != basetypes.EdgeArgOf || last.To != target {
-		return false
+	endpointMatches, endpointKnown := targetArgumentEndpointState(last, target)
+	if !endpointMatches {
+		return false, endpointKnown
 	}
 	fact := basetypes.DataflowFactFromEdge(last)
 	if !fact.HasArgIndex {
-		return false
+		return false, false
 	}
 	for _, index := range allowed {
 		if fact.ArgIndex == index {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, true
 }
 
 func targetArgumentEdgeMatches(edge *basetypes.Edge, target string, constraints map[string][]int) bool {
+	matches, _ := targetArgumentEdgeState(edge, target, constraints)
+	return matches
+}
+
+func targetArgumentEdgeState(edge *basetypes.Edge, target string, constraints map[string][]int) (matches, known bool) {
 	allowed, constrained := constraints[target]
 	if !constrained || len(allowed) == 0 {
-		return true
+		return true, true
 	}
-	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edge.To != target {
-		return false
+	endpointMatches, endpointKnown := targetArgumentEndpointState(edge, target)
+	if !endpointMatches {
+		return false, endpointKnown
+	}
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf {
+		return false, true
 	}
 	fact := basetypes.DataflowFactFromEdge(edge)
 	if !fact.HasArgIndex {
-		return false
+		return false, false
 	}
 	for _, index := range allowed {
 		if fact.ArgIndex == index {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, true
 }
 
-func sourceReturnIndexMatches(edge *basetypes.Edge, source string, constraints map[string][]int) bool {
-	allowed, constrained := constraints[source]
-	if !constrained || len(allowed) == 0 {
-		return true
+func targetArgumentEndpointState(edge *basetypes.Edge, target string) (matches, known bool) {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf {
+		return false, true
 	}
-	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo {
+	if edge.To == target {
+		return true, true
+	}
+	fact := basetypes.DataflowFactFromEdge(edge)
+	if !unresolvedTargetArgumentIdentityMatches(edge, target, fact) {
+		return false, true
+	}
+	if !completeArgumentCallSite(fact) {
+		return false, false
+	}
+	return true, true
+}
+
+func targetArgumentCallSiteMissing(edge *basetypes.Edge, target string) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edge.To == target {
 		return false
 	}
 	fact := basetypes.DataflowFactFromEdge(edge)
+	return unresolvedTargetArgumentIdentityMatches(edge, target, fact) && !completeArgumentCallSite(fact)
+}
+
+func unresolvedTargetArgumentIdentityMatches(edge *basetypes.Edge, target string, fact basetypes.DataflowFact) bool {
+	return edge != nil && basetypes.UnresolvedCallTargetMatches(edge.To, target) &&
+		(fact.CalleeTarget == target || basetypes.UnresolvedCallTargetMatches(fact.CalleeTarget, target))
+}
+
+func completeArgumentCallSite(fact basetypes.DataflowFact) bool {
+	return fact.CallerCallable != "" && fact.CallSiteID != "" && fact.OccurrenceID != "" &&
+		fact.SourceFile != "" && fact.Line > 0 && fact.SourceCol > 0
+}
+
+func sourceReturnIndexMatches(edge *basetypes.Edge, source string, constraints map[string][]int) bool {
+	matches, _ := sourceReturnIndexState(edge, source, constraints)
+	return matches
+}
+
+func sourceReturnIndexState(edge *basetypes.Edge, source string, constraints map[string][]int) (matches, known bool) {
+	allowed, constrained := constraints[source]
+	if !constrained || len(allowed) == 0 {
+		return true, true
+	}
+	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo {
+		return false, true
+	}
+	fact := basetypes.DataflowFactFromEdge(edge)
 	if !fact.HasReturnIndex {
-		return false
+		return false, false
 	}
 	for _, index := range allowed {
 		if fact.ReturnIndex == index {
-			return true
+			return true, true
 		}
 	}
-	return false
+	return false, true
 }
 
 func isRequestBindingCategory(category string) bool {

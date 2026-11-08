@@ -88,7 +88,7 @@ func discoverFiles(ctx context.Context, plan Plan, patterns []compiledPattern) (
 		if info.Size() > plan.Budget.MaxFileBytes {
 			diagnostics.SkippedFiles++
 			if plan.Errors == ErrorPartial {
-				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: "file_too_large", FilePath: resultPath, PatternIDs: patternIDs(applicable), Reason: "file exceeds size limit"})
+				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: IssueFileTooLarge, FilePath: resultPath, PatternIDs: patternIDs(applicable), Reason: "file exceeds size limit"})
 			}
 			return nil
 		}
@@ -98,7 +98,7 @@ func discoverFiles(ctx context.Context, plan Plan, patterns []compiledPattern) (
 		}
 		if len(files) >= plan.Budget.MaxFiles {
 			diagnostics.Truncated = true
-			diagnostics.Reasons = append(diagnostics.Reasons, "max_files")
+			diagnostics.Reasons = append(diagnostics.Reasons, ReasonMaxFiles)
 			return fs.SkipAll
 		}
 		files = append(files, sourceFile{absolute: path, relative: resultPath, size: info.Size(), sizeKnown: true})
@@ -136,7 +136,7 @@ func applyDiscoveryBudgets(files []sourceFile, plan Plan, router patternRouter, 
 					return nil, diagnostics, err
 				}
 				diagnostics.FailedFiles++
-				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: "read_failed", FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: err.Error()})
+				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: IssueReadFailed, FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: err.Error()})
 				continue
 			}
 			file.size, file.sizeKnown = info.Size(), true
@@ -144,23 +144,23 @@ func applyDiscoveryBudgets(files []sourceFile, plan Plan, router patternRouter, 
 		if file.size > plan.Budget.MaxFileBytes {
 			diagnostics.SkippedFiles++
 			if plan.Errors == ErrorPartial {
-				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: "file_too_large", FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "file exceeds size limit"})
+				diagnostics.Issues = append(diagnostics.Issues, Issue{Code: IssueFileTooLarge, FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "file exceeds size limit"})
 			}
 			continue
 		}
 		if len(bounded) >= plan.Budget.MaxFiles {
 			diagnostics.Truncated = true
-			diagnostics.Reasons = append(diagnostics.Reasons, "max_files")
+			diagnostics.Reasons = append(diagnostics.Reasons, ReasonMaxFiles)
 			break
 		}
 		if checks+int64(len(applicable)) > plan.Budget.MaxPatternChecks {
 			diagnostics.Truncated = true
-			diagnostics.Reasons = append(diagnostics.Reasons, "max_pattern_checks")
+			diagnostics.Reasons = append(diagnostics.Reasons, ReasonMaxPatternChecks)
 			break
 		}
 		if plan.Budget.MaxTotalBytes > 0 && file.size > 0 && total+file.size > plan.Budget.MaxTotalBytes {
 			diagnostics.Truncated = true
-			diagnostics.Reasons = append(diagnostics.Reasons, "max_total_bytes")
+			diagnostics.Reasons = append(diagnostics.Reasons, ReasonMaxTotalBytes)
 			break
 		}
 		bounded = append(bounded, file)

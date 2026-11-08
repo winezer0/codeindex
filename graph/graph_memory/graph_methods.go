@@ -11,6 +11,7 @@ import (
 // New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
 	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding), scopes: make(map[string]scope.CodeScope), scopesByTuple: make(map[scopeTuple]string), resolutionGate: make(chan struct{}, 1)}
+	g.snapshotNamespace = graph_store.NewSnapshotNamespace()
 	g.resolutionGate <- struct{}{}
 	// Initialize all data shards
 	for i := range g.shards {

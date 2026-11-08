@@ -2,6 +2,18 @@ package toolscontract
 
 import "github.com/winezer0/parser/basetypes"
 
+type SymbolResolutionState string
+
+const (
+	SymbolResolutionStateExact                 SymbolResolutionState = "exact"
+	SymbolResolutionStateAmbiguous             SymbolResolutionState = "ambiguous"
+	SymbolResolutionStateFuzzy                 SymbolResolutionState = "fuzzy"
+	SymbolResolutionStateConstrainedCandidates SymbolResolutionState = "constrained_candidates"
+	SymbolResolutionStateNoMatch               SymbolResolutionState = "no_match"
+	SymbolResolutionStateIncomplete            SymbolResolutionState = "incomplete"
+	DefaultSymbolCandidateLimit                                      = 50
+)
+
 // SearchSymbolsRequest configures symbol search.
 type SearchSymbolsRequest struct {
 	Query       string               `json:"query"`
@@ -30,13 +42,38 @@ type SearchCodeRequest struct {
 
 // SymbolSearchHit is a ranked symbol search result.
 type SymbolSearchHit struct {
-	Node            NodeInfo   `json:"node"`
-	Score           float64    `json:"score"`
-	InEdges         []EdgeInfo `json:"in_edges,omitempty"`
-	OutEdges        []EdgeInfo `json:"out_edges,omitempty"`
-	ResolutionState string     `json:"resolution_state,omitempty"`
-	CandidateCount  int        `json:"candidate_count,omitempty"`
-	Recommended     bool       `json:"recommended,omitempty"`
+	Node            NodeInfo              `json:"node"`
+	Score           float64               `json:"score"`
+	InEdges         []EdgeInfo            `json:"in_edges,omitempty"`
+	OutEdges        []EdgeInfo            `json:"out_edges,omitempty"`
+	ResolutionState SymbolResolutionState `json:"resolution_state,omitempty"`
+	CandidateCount  int                   `json:"candidate_count,omitempty"`
+	Recommended     bool                  `json:"recommended,omitempty"`
+}
+
+// ResolveSymbolCandidatesRequest configures deterministic endpoint resolution.
+type ResolveSymbolCandidatesRequest struct {
+	Query string      `json:"query"`
+	Scope ScopeFilter `json:"scope,omitempty"`
+	Limit int         `json:"limit,omitempty"`
+}
+
+// SymbolCandidate is one exact or identity-constrained graph symbol.
+type SymbolCandidate struct {
+	Node                NodeInfo `json:"node"`
+	MatchReason         string   `json:"match_reason,omitempty"`
+	Evidence            []string `json:"evidence,omitempty"`
+	ExactMatch          bool     `json:"exact_match"`
+	QualifiedIdentity   bool     `json:"qualified_identity"`
+	IdentityConstrained bool     `json:"identity_constrained"`
+}
+
+// ResolveSymbolCandidatesResult distinguishes exact, constrained, missing, and incomplete resolution.
+type ResolveSymbolCandidatesResult struct {
+	ResolutionState SymbolResolutionState `json:"resolution_state"`
+	Candidates      []SymbolCandidate     `json:"candidates,omitempty"`
+	CandidateCount  int                   `json:"candidate_count"`
+	Truncated       bool                  `json:"truncated"`
 }
 
 // CodeSearchHit is a hybrid search result with recall provenance.

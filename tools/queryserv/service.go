@@ -10,18 +10,14 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
-	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
-	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/tools/entrypoint"
 	"github.com/winezer0/codeindex/tools/fileops"
 	"github.com/winezer0/codeindex/tools/grepcode"
+	"github.com/winezer0/codeindex/tools/queryprojection"
 	"github.com/winezer0/codeindex/tools/searchcode"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/modelutils/graphcopy"
 )
-
-var ()
 
 const (
 	defaultLimit    = 20
@@ -34,6 +30,7 @@ type Service struct {
 	syntaxRuntime      *SourceOperationRuntime
 	ownsSyntaxRuntime  bool
 	store              graph_store.ContextReader
+	persistedStore     graph_store.ContextReader
 	entrypointResolver *entrypoint.Resolver
 	codeSearcher       *searchcode.Searcher
 	grepSearcher       *grepcode.Searcher
@@ -45,13 +42,6 @@ type Service struct {
 }
 
 // NewService creates the protocol-neutral query service.
-//
-// 入参：
-//   - store：已完成索引后的图数据库或内存图产物。
-//
-// 返回值：
-//   - *Service：可用于执行查询技能的服务对象。
-//   - error：store 为空时返回错误。
 func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")
 }
@@ -94,6 +84,7 @@ func newServiceWithRuntime(store graph_store.ContextReader, root string, runtime
 		syntaxRuntime:      runtime,
 		ownsSyntaxRuntime:  owned,
 		store:              store,
+		persistedStore:     store,
 		entrypointResolver: entrypoint.NewResolver(store),
 		codeSearcher:       codeSearcher,
 		grepSearcher:       grepSearcher,
@@ -120,84 +111,15 @@ func (s *Service) graphQueryEngine(ctx context.Context) (*graphquery.QueryEngine
 	}
 	return s.queryEngine, nil
 }
+
+// nodeInfo uses the canonical public node projection for every query surface.
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
-	if n == nil {
-		return toolscontract.NodeInfo{}
-	}
-	parameterKind, _ := n.Meta[basetypes.MetaParameterKind].(string)
-	referenceMode, _ := n.Meta[basetypes.MetaReferenceMode].(string)
-	parameterSourceName, _ := n.Meta[basetypes.MetaParameterSourceName].(string)
-	variadic, _ := n.Meta[basetypes.MetaVariadic].(bool)
-	receiverBinding, _ := n.Meta[basetypes.MetaReceiverBinding].(string)
-	return toolscontract.NodeInfo{
-		ReferenceMode:       referenceMode,
-		ReceiverBinding:     receiverBinding,
-		ParameterPosition:   metadataInt(n.Meta, basetypes.MetaPosition),
-		ParameterKind:       parameterKind,
-		ParameterSourceName: parameterSourceName,
-		Variadic:            variadic,
-		ModuleClass:         n.ModuleClass,
-		ID:                  n.ID,
-		Kind:                n.Kind,
-		Name:                n.Name,
-		QualName:            n.QualName,
-		Package:             n.PkgName,
-		FilePath:            n.FilePath,
-		StartLine:           n.StartLine,
-		EndLine:             n.EndLine,
-		Language:            n.Language,
-		RepoPrefix:          n.RepoPrefix,
-		WorkspaceID:         n.WorkspaceID,
-		ProjectID:           n.ProjectID,
-		ScopeID:             n.ScopeID,
-	}
+	return queryprojection.NodeInfoFromNode(n)
 }
+
+// edgeInfo delegates every graph result to the canonical evidence projection.
 func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
-	if e == nil {
-		return toolscontract.EdgeInfo{}
-	}
-	fact := basetypes.DataflowFactFromEdge(e)
-	framework, _ := basetypes.FrameworkBindingFromMeta(e.Meta)
-	candidate, _ := e.Meta[basetypes.MetaCandidate].(bool)
-	result := toolscontract.EdgeInfo{
-		Meta:              graphcopy.CloneMeta(e.Meta),
-		Candidate:         candidate,
-		CandidateStatus:   edgeMetaString(e, basetypes.MetaCandidateStatus),
-		CallReceiverMode:  edgeMetaString(e, basetypes.MetaCallReceiverMode),
-		From:              e.From,
-		To:                e.To,
-		Kind:              e.Kind,
-		SourceFile:        e.SourceFile,
-		Line:              e.Line,
-		SourceCol:         e.SourceCol,
-		ArgIndex:          fact.ArgIndex,
-		HasArgIndex:       fact.HasArgIndex,
-		ReturnPosition:    fact.ReturnIndex,
-		HasReturnPosition: fact.HasReturnIndex,
-		CallSiteID:        fact.CallSiteID,
-		OccurrenceID:      fact.OccurrenceID,
-		CallerCallable:    fact.CallerCallable,
-		Origin:            e.Origin,
-		Vias:              append([]string(nil), e.Vias...),
-		Confidence:        flowresult.EffectiveEdgeConfidence(e),
-		ConfidenceSource:  toolscontract.ConfidenceSourceOriginPolicy,
-		SemanticSource:    edgeMetaString(e, basetypes.MetaSemanticSource),
-		ResolverReason:    edgeMetaString(e, basetypes.MetaResolverReason),
-		Speculative:       e.Origin == basetypes.OriginSpeculative,
-		ResolutionState:   string(traverse.ResolutionStateOf(e)),
-		CandidateNodeIDs:  traverse.ExplicitCandidateNodeIDsFromEdge(e),
-		CandidateEvidence: traverse.CandidateEvidenceFromEdge(e),
-		CandidateCount:    edgeMetaInt(e, basetypes.MetaCandidateCount),
-		DynamicMechanism:  edgeMetaString(e, basetypes.MetaDynamicMechanism),
-		DynamicExpression: edgeMetaString(e, basetypes.MetaDynamicExpression),
-		DynamicKey:        edgeMetaString(e, basetypes.MetaDynKey),
-		DynamicKeyKind:    edgeMetaString(e, basetypes.MetaDynamicKeyKind),
-		DynamicReceiver:   edgeMetaString(e, basetypes.MetaDynReceiver),
-		FactOrigin:        edgeMetaString(e, basetypes.MetaFactOrigin),
-		AnalysisRevision:  edgeMetaString(e, basetypes.MetaAnalysisRevision),
-	}
-	result.SetFrameworkBinding(framework)
-	return result
+	return queryprojection.EdgeInfoFromEdge(e)
 }
 func edgeMetaString(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {
@@ -283,20 +205,21 @@ func (s *Service) resolveNodeSearch(ctx context.Context, query string, filter to
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
 	}
-	hits, err := s.SearchSymbols(ctx, toolscontract.SearchSymbolsRequest{
-		Query: query, Limit: defaultLimit, WorkspaceID: filter.WorkspaceID, RepoPrefix: filter.RepoPrefix,
-		ProjectID: filter.ProjectID, ScopeID: filter.ScopeID, Package: filter.Package, Language: filter.Language,
+	resolution, err := s.ResolveSymbolCandidates(ctx, toolscontract.ResolveSymbolCandidatesRequest{
+		Query: query, Scope: filter, Limit: toolscontract.DefaultSymbolCandidateLimit,
 	})
 	if err != nil {
 		return nil, err
 	}
-	for _, hit := range hits {
-		if hit.Recommended {
-			return readNode(ctx, s.store, hit.Node.ID)
-		}
+	if resolution.Truncated || resolution.CandidateCount != 1 || len(resolution.Candidates) != 1 || !resolution.Candidates[0].ExactMatch {
+		return nil, toolscontract.ErrNodeNotFound
 	}
-	if len(hits) > 0 {
-		return readNode(ctx, s.store, hits[0].Node.ID)
+	node, err := readNode(ctx, s.store, resolution.Candidates[0].Node.ID)
+	if err != nil {
+		return nil, err
+	}
+	if node != nil {
+		return node, nil
 	}
 	return nil, toolscontract.ErrNodeNotFound
 }

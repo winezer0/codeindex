@@ -113,11 +113,20 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 			return toolscontract.GraphQueryResult{}, err
 		}
 		flow, err := s.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
-			SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID}, Profile: basetypes.FlowTaint,
-			WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID,
-			ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth,
-			Confidence: req.Confidence, SourceReturnIndexes: req.SourceReturnIndexes,
-			TargetArgIndexes: req.TargetArgIndexes,
+			SourceIDs: []string{source.ID},
+			TargetIDs: []string{target.ID},
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+				WorkspaceID:         req.WorkspaceID,
+				RepoPrefix:          req.RepoPrefix,
+				ProjectID:           req.ProjectID,
+				ScopeID:             req.ScopeID,
+				Package:             req.Package,
+				Language:            req.Language,
+				MaxDepth:            req.Depth,
+				Confidence:          req.Confidence,
+				SourceReturnIndexes: req.SourceReturnIndexes,
+				TargetArgIndexes:    req.TargetArgIndexes,
+			},
 		})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err

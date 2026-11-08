@@ -86,9 +86,18 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 				filtered = append(filtered, edge)
 				continue
 			}
-			if state.depth == 0 && !targetArgumentEdgeMatches(edge, state.root, policy.TargetArgIndexes) {
-				bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
-				continue
+			if state.depth == 0 {
+				matches, known := targetArgumentEdgeState(edge, state.root, policy.TargetArgIndexes)
+				if !matches {
+					if !known {
+						code := gapSlotConflict
+						if targetArgumentCallSiteMissing(edge, state.root) {
+							code = gapCallSiteMissing
+						}
+						bindingGaps = append(bindingGaps, bindingGap{Code: code, Edge: edge})
+					}
+					continue
+				}
 			}
 			if len(state.callFrames) > 0 {
 				frame := state.callFrames[len(state.callFrames)-1]
@@ -99,9 +108,14 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 					bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteConflict, Edge: edge})
 					continue
 				}
-				if edge.Kind == basetypes.EdgeValueFlow && edge.To == frame.Callee && fact.HasReturnIndex && !returnSlotMatches(frame.ReturnSlots, fact.ReturnIndex) {
-					bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
-					continue
+				if edge.Kind == basetypes.EdgeValueFlow && edge.To == frame.Callee && len(frame.ReturnSlots) > 0 {
+					if !fact.HasReturnIndex {
+						bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
+						continue
+					}
+					if !returnSlotMatches(frame.ReturnSlots, fact.ReturnIndex) {
+						continue
+					}
 				}
 				if edge.Kind == basetypes.EdgeArgOf && !state.callFrames[len(state.callFrames)-1].matchesArgument(edge, fact) {
 					bindingGaps = append(bindingGaps, bindingGap{Code: gapCallSiteConflict, Edge: edge})
@@ -120,12 +134,26 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			continue
 		}
 		if state.depth == 0 && edge.From == state.root {
+			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
+				matches, known := sourceReturnIndexState(edge, state.root, policy.SourceReturnIndexes)
+				if !matches {
+					if !known {
+						bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
+					}
+					continue
+				}
+			}
 			if _, ok := sourceBindingForState(state, edge, policy); ok {
 				filtered = append(filtered, edge)
 				continue
 			}
 			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) {
-				bindingGaps = append(bindingGaps, bindingGap{Code: gapSlotConflict, Edge: edge})
+				code := gapSourceBindingMissing
+				if dataflowCallSite(fact) == "" {
+					code = gapCallSiteMissing
+				}
+				bindingGaps = append(bindingGaps, bindingGap{Code: code, Edge: edge})
+				continue
 			}
 		}
 		if len(state.callFrames) > 0 {
@@ -136,7 +164,7 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			expected := state.callFrames[len(state.callFrames)-1]
 			if expected.matchesReturn(edge, fact) {
 				filtered = append(filtered, edge)
-			} else if state.source.valid() {
+			} else if state.source.valid() && (creatorBindingConflicts(expected, edge) || !expected.hasKnownDifferentCallSite(fact)) {
 				code := gapCallSiteConflict
 				if actual == "" || expected.CallSiteID == "" {
 					code = gapCallSiteMissing
@@ -164,6 +192,12 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 		}
 	}
 	return filtered, bindingGaps
+}
+
+func creatorBindingConflicts(frame taintCallFrame, edge *basetypes.Edge) bool {
+	creator := basetypes.CallableCreatorFromEdge(edge)
+	return creator.Valid() && (frame.Caller != creator.Caller || frame.Callee != creator.Callee ||
+		frame.CallSiteID != creator.CallSite || frame.OccurrenceID != creator.Occurrence)
 }
 
 // internalSourceReturn retains a possible caller when the source was created inside its callee.

@@ -16,8 +16,13 @@ func TestCallNeighborhoodAndPairPathShareCallEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	paths, err := service.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
-		SourceIDs: []string{"main.go::Handle"}, TargetIDs: []string{"std::os/exec::Command"},
-		Profile: basetypes.FlowCall, MaxDepth: 3, Limit: 10, ScanBudget: 100,
+		SourceIDs: []string{"main.go::Handle"},
+		TargetIDs: []string{"std::os/exec::Command"},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall,
+			MaxDepth:   3,
+			Limit:      10,
+			ScanBudget: 100,
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

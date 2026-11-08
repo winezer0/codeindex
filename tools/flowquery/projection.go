@@ -8,20 +8,48 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
-	"github.com/winezer0/codeindex/graph/graphquery/traverse"
+	"github.com/winezer0/codeindex/tools/queryprojection"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
-func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest, policy querypolicy.Policy, revision analysiscontract.Revision, existing map[string]bool, traced flowresult.Result, filter toolscontract.ScopeFilter) (toolscontract.FlowPathResult, error) {
+type projectionInput struct {
+	Request   toolscontract.FlowPathRequest
+	Policy    querypolicy.Policy
+	Revision  analysiscontract.Revision
+	Existing  map[string]bool
+	Traced    flowresult.Result
+	RootEdges map[string][]*basetypes.Edge
+}
+
+// project materializes one evidence set for pair and neighborhood consumers.
+func (s *Service) project(ctx context.Context, input projectionInput) (toolscontract.FlowPathResult, error) {
+	req, policy, revision, existing, traced := input.Request, input.Policy, input.Revision, input.Existing, input.Traced
+	filter := newScopeFilter(req)
+	snapshotIdentity, err := graph_store.CurrentSnapshotIdentity(ctx, s.store)
+	if err != nil {
+		return toolscontract.FlowPathResult{}, err
+	}
 	result := toolscontract.FlowPathResult{
-		Profile: req.Profile, Budget: projectBudget(policy.Budget), AnalysisRevision: revision,
-		Stats: projectStats(traced.Stats), ScannedNodes: traced.Stats.VisitedStates,
-		ScannedEdges: traced.Stats.TraversedEdges, Truncated: traced.Truncated, LowerBound: traced.LowerBound,
+		FlowEvidence: toolscontract.FlowEvidence{Profile: req.Profile,
+			Budget:            projectBudget(policy.Budget),
+			AnalysisRevision:  revision,
+			SnapshotIdentity:  snapshotIdentity,
+			Stats:             projectStats(traced.Stats),
+			ScannedNodes:      traced.Stats.VisitedStates,
+			ScannedEdges:      traced.Stats.TraversedEdges,
+			Truncated:         traced.Truncated,
+			LowerBound:        traced.LowerBound,
+			TruncationReasons: append([]string(nil), traced.Reasons...),
+			TruncationDepth:   traced.Depth,
+		},
+	}
+	if len(result.TruncationReasons) == 0 {
+		result.TruncationReasons = append([]string(nil), traced.Stats.TruncationReasons...)
 	}
 	if len(traced.Stats.TruncationReasons) > 0 {
 		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
@@ -77,8 +105,17 @@ func (s *Service) project(ctx context.Context, req toolscontract.FlowPathRequest
 		if converted.BoundaryEdge != nil {
 			boundaryIdentity = edgeInfoIdentity([]toolscontract.EdgeInfo{*converted.BoundaryEdge})
 		}
-		converted.ID = stableEvidenceID("gap", basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), boundaryIdentity)
+		converted.ID = stableEvidenceID("gap", basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), strings.Join(converted.CandidateNodeIDs, "\x00"), boundaryIdentity)
 		result.Gaps = append(result.Gaps, converted)
+	}
+	result.EffectiveOptions = effectiveOptions(req.FlowQueryOptions, policy)
+	for _, edges := range input.RootEdges {
+		for _, edge := range edges {
+			result.Edges = append(result.Edges, edgeInfo(edge))
+		}
+	}
+	if err := s.materializeEvidence(ctx, &result.FlowEvidence, existing); err != nil {
+		return toolscontract.FlowPathResult{}, err
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
 	return result, nil
@@ -276,45 +313,6 @@ func projectStats(value graphquery.QueryStats) toolscontract.FlowQueryStats {
 	return toolscontract.FlowQueryStats{VisitedStates: value.VisitedStates, TraversedEdges: value.TraversedEdges, ExpandedEdgeKinds: value.ExpandedEdgeKinds, MaxFanout: value.MaxFanout, UnresolvedEdges: value.UnresolvedEdges, ProjectionEdges: value.ProjectionEdges, ProjectionInputs: value.ProjectionInputs, CandidateBranches: value.CandidateBranches, ReadEdges: value.ReadEdges, EvaluatedEdges: value.EvaluatedEdges, MaterializedEdges: value.MaterializedEdges}
 }
 
-func pairResults(sources, targets []string, existing map[string]bool, result toolscontract.FlowPathResult) []toolscontract.FlowPairResult {
-	pairs := make([]toolscontract.FlowPairResult, 0, len(sources)*len(targets))
-	for _, source := range sources {
-		for _, target := range targets {
-			state := toolscontract.FlowPairNoPath
-			switch {
-			case !existing[source]:
-				state = toolscontract.FlowPairSourceMissing
-			case !existing[target]:
-				state = toolscontract.FlowPairTargetMissing
-			case hasConfirmedPair(result.Paths, source, target):
-				state = toolscontract.FlowPairFound
-			case result.Truncated && result.TruncationReason == graphquery.TruncationPathBudget:
-				state = toolscontract.FlowPairNotEvaluated
-			case hasIncompleteEvidence(result):
-				state = toolscontract.FlowPairIncomplete
-			}
-			pair := toolscontract.FlowPairResult{SourceID: source, TargetID: target, State: state}
-			for _, path := range result.Paths {
-				if len(path.NodeIDs) > 0 && path.NodeIDs[0] == source && path.NodeIDs[len(path.NodeIDs)-1] == target {
-					pair.PathIDs = append(pair.PathIDs, path.ID)
-				}
-			}
-			for _, gap := range result.Gaps {
-				if (gap.Truncated && gap.Code != graphquery.TruncationPathBudget) || (gap.To == target && (gap.From == "" || gap.From == source)) {
-					pair.GapIDs = append(pair.GapIDs, gap.ID)
-				}
-			}
-			for _, boundary := range result.PotentialPaths {
-				if len(boundary.PrefixNodes) == 0 || boundary.PrefixNodes[0] == source {
-					pair.BoundaryIDs = append(pair.BoundaryIDs, boundary.ID)
-				}
-			}
-			pairs = append(pairs, pair)
-		}
-	}
-	return pairs
-}
-
 func stableEvidenceID(parts ...string) string {
 	hash := sha256.New()
 	for _, part := range parts {
@@ -337,60 +335,9 @@ func edgeRefIdentity(edge toolscontract.EdgeRef) string {
 	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.FilePath + "\x00" + strconv.Itoa(edge.Line)
 }
 
-func hasIncompleteEvidence(result toolscontract.FlowPathResult) bool {
-	if result.Truncated || len(result.PotentialPaths) > 0 {
-		return true
-	}
-	for _, gap := range result.Gaps {
-		if gap.Code != graphquery.GapNoPath {
-			return true
-		}
-	}
-	return false
-}
-
-func hasConfirmedPair(paths []toolscontract.GraphPath, source, target string) bool {
-	for _, path := range paths {
-		if len(path.NodeIDs) > 0 && path.NodeIDs[0] == source && path.NodeIDs[len(path.NodeIDs)-1] == target {
-			return true
-		}
-	}
-	return false
-}
-
+// edgeInfo uses the same canonical projection as structured graph reads.
 func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
-	if edge == nil {
-		return toolscontract.EdgeInfo{}
-	}
-	fact := basetypes.DataflowFactFromEdge(edge)
-	framework, _ := basetypes.FrameworkBindingFromMeta(edge.Meta)
-	candidate, candidateStatus := edgeCandidateMetadata(edge)
-	result := toolscontract.EdgeInfo{
-		Meta: graphcopy.CloneMeta(edge.Meta),
-		From: edge.From, To: edge.To, Kind: edge.Kind, SourceFile: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol,
-		ArgIndex: fact.ArgIndex, HasArgIndex: fact.HasArgIndex, ReturnPosition: fact.ReturnIndex, HasReturnPosition: fact.HasReturnIndex,
-		CallSiteID: fact.CallSiteID, OccurrenceID: fact.OccurrenceID, CallerCallable: fact.CallerCallable,
-		Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...),
-		Confidence: flowresult.EffectiveEdgeConfidence(edge), ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
-		SemanticSource: metaString(edge, basetypes.MetaSemanticSource), ResolverReason: metaString(edge, basetypes.MetaResolverReason),
-		Speculative: edge.Origin == basetypes.OriginSpeculative, ResolutionState: string(traverse.ResolutionStateOf(edge)),
-		CandidateNodeIDs: traverse.ExplicitCandidateNodeIDsFromEdge(edge), CandidateEvidence: traverse.CandidateEvidenceFromEdge(edge),
-		CandidateCount: metaInt(edge, basetypes.MetaCandidateCount), Candidate: candidate, CandidateStatus: candidateStatus, DynamicMechanism: metaString(edge, basetypes.MetaDynamicMechanism),
-		DynamicExpression: metaString(edge, basetypes.MetaDynamicExpression), DynamicKey: metaString(edge, basetypes.MetaDynKey),
-		DynamicKeyKind: metaString(edge, basetypes.MetaDynamicKeyKind), DynamicReceiver: metaString(edge, basetypes.MetaDynReceiver),
-		FactOrigin: metaString(edge, basetypes.MetaFactOrigin), AnalysisRevision: metaString(edge, basetypes.MetaAnalysisRevision),
-	}
-	result.SetFrameworkBinding(framework)
-	return result
-}
-
-func edgeCandidateMetadata(edge *basetypes.Edge) (bool, string) {
-	if edge == nil || edge.Meta == nil {
-		return false, ""
-	}
-	candidate, _ := edge.Meta[basetypes.MetaCandidate].(bool)
-	status, _ := edge.Meta[basetypes.MetaCandidateStatus].(string)
-	return candidate, status
+	return queryprojection.EdgeInfoFromEdge(edge)
 }
 
 func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {
@@ -414,30 +361,6 @@ func gapInfo(gap flowresult.Gap) toolscontract.Gap {
 		result.BoundaryEdge = &boundary
 	}
 	return result
-}
-
-func metaString(edge *basetypes.Edge, key string) string {
-	if edge == nil || edge.Meta == nil {
-		return ""
-	}
-	value, _ := edge.Meta[key].(string)
-	return value
-}
-
-func metaInt(edge *basetypes.Edge, key string) int {
-	if edge == nil || edge.Meta == nil {
-		return 0
-	}
-	switch value := edge.Meta[key].(type) {
-	case int:
-		return value
-	case int64:
-		return int(value)
-	case float64:
-		return int(value)
-	default:
-		return 0
-	}
 }
 
 func cloneInt(value *int) *int {

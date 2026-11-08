@@ -13,6 +13,7 @@ import (
 // Internally shards data by node ID hash; write operations targeting different
 // nodes can execute concurrently, improving throughput.
 type Graph struct {
+	snapshotNamespace string
 	// Data shard array; the number of shards is controlled by numShards.
 	shards         [numShards]*shard
 	snapshotMu     sync.RWMutex

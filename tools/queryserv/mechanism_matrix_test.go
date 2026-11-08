@@ -42,7 +42,7 @@ func TestMechanismEvidenceBackendMatrix(t *testing.T) {
 				service, request := mechanismService(t, backend, test)
 				result, err := service.QueryFlowPaths(t.Context(), request)
 				require.NoError(t, err)
-				result = normalizeParityRevision(result).(toolscontract.FlowPathResult)
+				result = normalizeParityRevision(t, result).(toolscontract.FlowPathResult)
 				if backend == "memory" {
 					baseline = result
 				} else {
@@ -105,8 +105,17 @@ func mechanismService(tb testing.TB, backend string, test mechanismCase) (*Servi
 	require.NoError(tb, store.AddBatchContext(context.Background(), nodes, edges))
 	service, err := NewService(store)
 	require.NoError(tb, err)
-	return service, toolscontract.FlowPathRequest{SourceIDs: []string{nodes[0].ID}, TargetIDs: []string{nodes[3].ID}, Profile: basetypes.FlowTaint,
-		SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}}, TargetArgIndexes: map[string][]int{nodes[3].ID: {3}}, MaxDepth: 5, Limit: 4, ScanBudget: 32}
+	return service, toolscontract.FlowPathRequest{
+		SourceIDs: []string{nodes[0].ID},
+		TargetIDs: []string{nodes[3].ID},
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+			SourceReturnIndexes: map[string][]int{nodes[0].ID: {0}},
+			TargetArgIndexes:    map[string][]int{nodes[3].ID: {3}},
+			MaxDepth:            5,
+			Limit:               4,
+			ScanBudget:          32,
+		},
+	}
 }
 
 // BenchmarkMechanismQuery records warm bounded-query costs separately from index construction.
