@@ -66,11 +66,15 @@ func (e *Engine) TextSearchBudget() textsearch.Budget {
 // scanRequest configures the single native execution entrypoint for all engine APIs.
 func (e *Engine) scanRequest(rules []*rule.Rule) ruleengine.Request {
 	budget := e.config.FlowBudget
+	expansionBudget := e.config.ExpansionBudget
 	return ruleengine.Request{
 		Code:    codematch.Request{Root: e.config.SourceRoot, Rules: rules, Budget: e.TextSearchBudget()},
 		Session: e.resources.Session, Enhancement: e.resources.Enhancement, Workers: e.config.RuleWorkers,
 		Options: toolscontract.FlowQueryOptions{MaxDepth: budget.MaxDepth, MaxNodes: budget.MaxNodes, ScanBudget: budget.MaxEdges,
 			Limit: budget.MaxPaths, MaxStates: budget.MaxStates, MaxFanout: budget.MaxFanout, MaxCandidateBranches: budget.MaxCandidates},
-		Policy: &ruleengine.FlowPolicy{CallDepth: e.config.MaxCallFlowDepth, TaintDepth: e.config.MaxTaintDepth},
+		Policy: &ruleengine.FlowPolicy{
+			CallDepth: e.config.MaxCallFlowDepth, TaintDepth: e.config.MaxTaintDepth,
+			ExpansionBudget: &expansionBudget,
+		},
 	}
 }

@@ -1,3 +1,7 @@
+# 2026-11-09 Portable Rule execution diagnostics
+
+ExecutePlan separates completed queries with retained semantic gaps from execution failures. Native pair/root states and raw evidence remain unchanged in `diagnostics`, with code `rule_evidence_uncertain`. Only complete preparation, matching snapshots, nontruncated evaluated queries and complete node materialization qualify. Backend errors, endpoint loss, missing nodes, unevaluated outcomes and truncation still fail execution. Existing finding-only APIs retain their uncertainty error contract. Consumers must not interpret a completed execution receipt as proof of exhaustive paths or vulnerability correctness.
+
 ## 2026-11-09 Final migration acceptance complete
 
 The complete CodeIndex retry passed 138 packages and 9,907 test pass events in 1,504 seconds, with 16 existing skip events, using `./... -p 2 -count=1 -timeout=60m`. The earlier 30-minute package limit stopped the indexer after 1,800 seconds; that complete command remains failed. The retry kept the same source behavior, test scope and assertions, and the indexer completed in 1,441 seconds. Skip events include packages without tests, existing symlink permissions, an optional historical index comparison and the opt-in Go type-analysis integration gate.

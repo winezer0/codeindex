@@ -3,6 +3,7 @@ package engine
 import (
 	"log/slog"
 
+	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/ruleengine/extractor"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
@@ -24,7 +25,10 @@ const (
 // EngineConfig defines all immutable runtime configuration for an Engine.
 type EngineConfig struct {
 	// FlowBudget preserves explicit native traversal limits; zero fields use query defaults.
-	FlowBudget               toolscontract.FlowQueryBudget
+	FlowBudget toolscontract.FlowQueryBudget
+	// ExpansionBudget bounds the follow-up value-flow discovery used by native Rule execution.
+	// Zero fields use bounded defaults while traversal depth follows the selected Rule.
+	ExpansionBudget          enrichment.FullValueFlowBudget
 	MaxCallFlowDepth         int
 	MaxTaintDepth            int
 	ContextLines             int

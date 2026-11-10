@@ -75,6 +75,7 @@ type ScanExecutionReport struct {
 	Rules         []RuleExecution                 `json:"rules"`
 	Findings      []*types.Finding                `json:"findings"`
 	Failures      []TargetFailure                 `json:"failures"`
+	Diagnostics   []TargetFailure                 `json:"diagnostics,omitempty"`
 	TextSearch    *TextSearchExecutionDiagnostics `json:"text_search,omitempty"`
 }
 
@@ -165,6 +166,11 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 			report.Findings = append(report.Findings, item.Findings...)
 			err := nativeExecutionError(item)
 			if err == nil {
+				continue
+			}
+			// Semantic uncertainty is retained separately from execution failures.
+			if native, ok := err.(*types.RuleExecutionError); ok && native.EvidenceUncertain() {
+				report.Diagnostics = append(report.Diagnostics, TargetFailure{RuleID: selected[index].Name, Stage: FailureStageExecute, Code: types.RuleEvidenceUncertainCode, Message: types.RuleEvidenceUncertainMessage, NativeExecution: native})
 				continue
 			}
 			if selected[index].GetLocate() == rule.LocateCode {

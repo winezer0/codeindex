@@ -29,6 +29,12 @@ func (e *Engine) ValidateModes(modes ...rule.RuleMode) error {
 		budget.MaxStates < 0 || budget.MaxFanout < 0 || budget.MaxCandidates < 0 {
 		return fmt.Errorf(invalidOptionsMessage)
 	}
+	expansion := e.config.ExpansionBudget
+	if expansion.MaxCandidates < 0 || expansion.MaxTraversalDepth < 0 || expansion.MaxTraversalNodes < 0 ||
+		expansion.MaxTraversalEdges < 0 || expansion.MaxFunctionFanout < 0 || expansion.MaxValueFlowEdges < 0 ||
+		expansion.MaxFunctionComplexity < 0 || expansion.MaxLoopDepth < 0 {
+		return fmt.Errorf(invalidOptionsMessage)
+	}
 	if err := validateUniqueRuleNames(e.rules); err != nil {
 		return err
 	}
