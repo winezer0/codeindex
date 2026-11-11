@@ -20,12 +20,13 @@ func TestNodeProjectionsKeepCompactResultsAndDetachEvidence(t *testing.T) {
 	}
 	arity := basetypes.ExactArity(2)
 	node := &basetypes.Node{
+		TypeName: "Owner", ResolutionState: basetypes.ResolutionExternal,
 		ID: "node", Name: "callable", Kind: basetypes.KindFunction, FilePath: "file.go", StartLine: 2, EndLine: 4, StartCol: 3, EndCol: 8,
 		ArgCount: &arity, AccessScopeState: basetypes.AccessScopeStateComplete,
 		AccessScopes: []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeModule, Grants: []basetypes.AccessGrant{{Identity: "friend"}}}},
 		Meta:         map[string]any{basetypes.MetaPosition: int64(2), basetypes.MetaParameterKind: "parameter", basetypes.MetaReferenceMode: "reference", basetypes.MetaParameterSourceName: "input", basetypes.MetaReceiverBinding: "receiver", basetypes.MetaVariadic: true},
 	}
-	want := toolscontract.NodeInfo{ID: "node", Name: "callable", Kind: basetypes.KindFunction, FilePath: "file.go", StartLine: 2, EndLine: 4, StartCol: 3, EndCol: 8, ParameterPosition: 2, ParameterKind: "parameter", ReferenceMode: "reference", ParameterSourceName: "input", ReceiverBinding: "receiver", Variadic: true}
+	want := toolscontract.NodeInfo{ID: "node", Name: "callable", Kind: basetypes.KindFunction, FilePath: "file.go", StartLine: 2, EndLine: 4, StartCol: 3, EndCol: 8, ParameterPosition: 2, ParameterKind: "parameter", ReferenceMode: "reference", ParameterSourceName: "input", ReceiverBinding: "receiver", Variadic: true, TypeName: "Owner", ResolutionState: basetypes.ResolutionExternal}
 	if got := NodeInfoFromNode(node); !reflect.DeepEqual(got, want) {
 		t.Fatalf("compact=%+v want=%+v", got, want)
 	}

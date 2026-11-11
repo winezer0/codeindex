@@ -45,6 +45,7 @@ func NodeInfoFromNode(node *basetypes.Node) toolscontract.NodeInfo {
 	receiver, _ := node.Meta[basetypes.MetaReceiverBinding].(string)
 	return toolscontract.NodeInfo{
 		ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName,
+		TypeName: node.TypeName, ResolutionState: node.ResolutionState,
 		Package: node.PkgName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine,
 		StartCol: node.StartCol, EndCol: node.EndCol, Language: node.Language,
 		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID,

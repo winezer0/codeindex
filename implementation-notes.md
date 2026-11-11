@@ -1,3 +1,9 @@
+# 2026-11-10 Compact symbol identity projection
+
+- NodeInfoFromNode now retains TypeName and ResolutionState in compact output, matching the existing evidence projection. Consumers must not infer receiver identity from names when these facts are unavailable.
+- Query contract is codeindex-query-v43. Parser analysis revision 117 invalidates graphs built before the imported-call package guard and typed tar reader return correction; rebuild affected indexes rather than migrating persisted facts.
+- Targeted queryprojection, toolscontract, queryserv and analysiscontract tests pass: four packages, 541 passing test events, one existing opt-in skip. This is not workspace-wide acceptance.
+
 # 2026-11-09 Portable Rule execution diagnostics
 
 ExecutePlan separates completed queries with retained semantic gaps from execution failures. Native pair/root states and raw evidence remain unchanged in `diagnostics`, with code `rule_evidence_uncertain`. Only complete preparation, matching snapshots, nontruncated evaluated queries and complete node materialization qualify. Backend errors, endpoint loss, missing nodes, unevaluated outcomes and truncation still fail execution. Existing finding-only APIs retain their uncertainty error contract. Consumers must not interpret a completed execution receipt as proof of exhaustive paths or vulnerability correctness.
