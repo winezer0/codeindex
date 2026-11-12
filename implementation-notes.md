@@ -1,3 +1,10 @@
+# 2026-11-12 Unified catalog return consumption
+
+- Factory and method adapters retain complete return_types rather than a separately maintained scalar result. Factory receiver inference and query seed receiver inference share langmeta.ReturnSignature.ReceiverAt for slot selection, package identity, await and success projection. Binding facts carry their zero-based return slot so secondary or missing results cannot inherit the primary receiver identity.
+- Qualified Go pointers, Java/C# generics, JavaScript/TypeScript await carriers, and Rust Result/Future projections retain their catalog contracts. Cross-language adapter tests cover actual catalog entries and negative evidence cases. Existing scalar AST node metadata is a separate graph contract and is unchanged.
+- Parser contract revision 118, Go extractor revision 94 and resolver rule revision 117 invalidate older graph decisions; catalog revision/fingerprint changes also participate in freshness checks. No persisted-data migration or compatibility alias was introduced.
+- Targeted callresolution, calltarget, query seed and analysiscontract tests pass without short mode. No full workspace suite was run.
+
 # 2026-11-10 Compact symbol identity projection
 
 - NodeInfoFromNode now retains TypeName and ResolutionState in compact output, matching the existing evidence projection. Consumers must not infer receiver identity from names when these facts are unavailable.

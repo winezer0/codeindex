@@ -33,7 +33,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 		return resolverFactorySpec{
 			resultProjection: factoryResultProjection(factory.ContentModel),
 			language:         factory.Language, packagePath: factory.PackagePath,
-			name: factory.Name, returnType: factory.ReturnType, awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
+			name: factory.Name, returnTypes: append([]string(nil), factory.ReturnTypes...), awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
 			argCount: factory.ArgCount, moduleClass: basetypes.ModuleStandardLibrary,
 			origin: basetypes.OriginASTResolved,
 		}, true
@@ -42,7 +42,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 		return resolverFactorySpec{
 			resultProjection: factoryResultProjection(factory.ContentModel),
 			language:         factory.Language, packagePath: factory.PackagePath,
-			name: factory.Name, returnType: factory.ReturnType, awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
+			name: factory.Name, returnTypes: append([]string(nil), factory.ReturnTypes...), awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
 			argCount: factory.ArgCount, moduleClass: basetypes.ModuleDependency,
 			origin: basetypes.OriginASTInferred,
 		}, true

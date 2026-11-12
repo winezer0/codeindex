@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
@@ -302,7 +303,18 @@ func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node)
 			continue
 		}
 		if symbol, ok := stdlib.LookupFactoryReturn(callee.Language, callee.PkgName, callee.Name); ok {
-			return receiverInfo{typeName: symbol.ReturnType, pkgName: symbol.PackagePath, reason: "standard-library factory return type"}, nil
+			projection := ""
+			if symbol.ContentModel != nil {
+				projection = symbol.ContentModel.ResultProjection
+			}
+			position := basetypes.DataflowFactFromEdge(edge).ReturnIndex
+			signature := langmeta.ReturnSignature{ReturnTypes: symbol.ReturnTypes, AwaitedReturnType: symbol.AwaitedReturnType, ReturnPackage: symbol.ReturnPackage, ResultProjection: projection}
+			resultPackage, resultName := signature.ReceiverAt(symbol.Language, symbol.PackagePath, position,
+				edge.Meta[basetypes.MetaCallResultAwaited] == true, edge.Meta[basetypes.MetaCallResultSucceeded] == true)
+			if resultName == "" || resultPackage == "" {
+				continue
+			}
+			return receiverInfo{typeName: resultName, pkgName: resultPackage, reason: "standard-library factory return type"}, nil
 		}
 	}
 	return receiverInfo{}, nil

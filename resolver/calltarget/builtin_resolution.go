@@ -218,7 +218,7 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 		if node := ctx.nodeByID[binding.To]; node != nil && node.ID != "" {
 			identity = node.ID
 		}
-		fact := callresolution.FactoryBindingFact{Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
+		fact := callresolution.FactoryBindingFact{ReturnPosition: edgeReturnPosition(binding), Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
 		if callee := r.returnsToCallee(ctx, binding); callee != nil {
 			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: callee.ArgCount}
 		}
@@ -238,7 +238,7 @@ func (factoryCatalogAdapter) LookupFactory(language, packagePath, name, receiver
 	result := callresolution.FactorySpec{
 		ResultProjection: spec.resultProjection,
 		Language:         spec.language, PackagePath: spec.packagePath,
-		ReturnType: spec.returnType, AwaitedReturnType: spec.awaitedReturnType, ReturnPackage: spec.returnPackage, ArgCount: spec.argCount,
+		ReturnTypes: spec.returnTypes, AwaitedReturnType: spec.awaitedReturnType, ReturnPackage: spec.returnPackage, ArgCount: spec.argCount,
 	}
 	return result, ok
 }

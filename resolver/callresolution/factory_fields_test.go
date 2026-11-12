@@ -21,7 +21,7 @@ func (catalog fieldFactoryCatalog) LookupField(_, _, receiver, field string) (Fa
 
 // TestInferFactoryFieldReceiver requires actual await evidence and a complete exact field contract.
 func TestInferFactoryFieldReceiver(t *testing.T) {
-	base := factoryCatalog{factory: FactorySpec{Language: basetypes.LanguageCSharp, PackagePath: "System.Net.Http", ReturnType: "Task", AwaitedReturnType: "HttpResponseMessage"},
+	base := factoryCatalog{factory: FactorySpec{Language: basetypes.LanguageCSharp, PackagePath: "System.Net.Http", ReturnTypes: []string{"Task"}, AwaitedReturnType: "HttpResponseMessage"},
 		factoryOK: true, methodOK: true}
 	valid := fieldFactoryCatalog{factoryCatalog: base, field: FactoryReceiverResult{ReceiverType: "HttpContent", PackagePath: "System.Net.Http"}, found: true, expectedType: "HttpResponseMessage"}
 	for _, name := range []string{"valid", "unawaited", "unsupported catalog", "unknown field", "missing type", "missing package", "unknown contract"} {

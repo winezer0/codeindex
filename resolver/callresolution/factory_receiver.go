@@ -1,6 +1,9 @@
 package callresolution
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta"
+)
 
 // FactoryCallee describes the resolved callable that produced a receiver value.
 type FactoryCallee struct {
@@ -13,11 +16,12 @@ type FactoryCallee struct {
 
 // FactoryBindingFact describes one receiver assignment and its factory callee.
 type FactoryBindingFact struct {
-	Succeeded bool
-	Awaited   bool
-	Identity  string
-	Line      int
-	Callee    FactoryCallee
+	ReturnPosition int
+	Succeeded      bool
+	Awaited        bool
+	Identity       string
+	Line           int
+	Callee         FactoryCallee
 }
 
 // FactorySpec describes a catalog factory return contract.
@@ -27,7 +31,7 @@ type FactorySpec struct {
 	ReturnPackage     string
 	Language          string
 	PackagePath       string
-	ReturnType        string
+	ReturnTypes       []string
 	ArgCount          *basetypes.ArityRange
 }
 
@@ -73,19 +77,13 @@ func InferFactoryReceiver(request FactoryReceiverRequest) FactoryReceiverResult 
 		return FactoryReceiverResult{}
 	}
 	factory, ok := request.Catalog.LookupFactory(callee.Language, callee.PackagePath, callee.Name, callee.ReceiverType)
-	if !ok || !arityCompatible(factory.ArgCount, callee.ArgCount) || factory.Language == "" || factory.PackagePath == "" || factory.ReturnType == "" {
+	if !ok || !arityCompatible(factory.ArgCount, callee.ArgCount) || factory.Language == "" || factory.PackagePath == "" {
 		return FactoryReceiverResult{}
 	}
-	if !basetypes.ContentResultProjectionSatisfied(factory.ResultProjection, binding.Awaited, binding.Succeeded) {
+	signature := langmeta.ReturnSignature{ReturnTypes: factory.ReturnTypes, AwaitedReturnType: factory.AwaitedReturnType, ReturnPackage: factory.ReturnPackage, ResultProjection: factory.ResultProjection}
+	returnPackage, returnType := signature.ReceiverAt(factory.Language, factory.PackagePath, binding.ReturnPosition, binding.Awaited, binding.Succeeded)
+	if returnType == "" || returnPackage == "" {
 		return FactoryReceiverResult{}
-	}
-	returnType := factory.ReturnType
-	if binding.Awaited && factory.AwaitedReturnType != "" {
-		returnType = factory.AwaitedReturnType
-	}
-	returnPackage := factory.ReturnPackage
-	if returnPackage == "" {
-		returnPackage = factory.PackagePath
 	}
 	if request.FieldName != "" {
 		catalog, supportsFields := request.Catalog.(FactoryFieldCatalog)

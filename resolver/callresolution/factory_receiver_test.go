@@ -7,19 +7,45 @@ import (
 )
 
 type factoryCatalog struct {
-	factory       FactorySpec
-	method        FactoryMethodSpec
-	factoryOK     bool
-	methodOK      bool
-	methodPackage string
+	factory        FactorySpec
+	method         FactoryMethodSpec
+	factoryOK      bool
+	methodOK       bool
+	methodPackage  string
+	methodReceiver string
 }
 
 func (catalog factoryCatalog) LookupFactory(_, _, _, _ string) (FactorySpec, bool) {
 	return catalog.factory, catalog.factoryOK
 }
 
-func (catalog factoryCatalog) LookupMethod(_, packagePath, _, _ string) (FactoryMethodSpec, bool) {
-	return catalog.method, catalog.methodOK && (catalog.methodPackage == "" || catalog.methodPackage == packagePath)
+func (catalog factoryCatalog) LookupMethod(_, packagePath, receiver, _ string) (FactoryMethodSpec, bool) {
+	return catalog.method, catalog.methodOK && (catalog.methodPackage == "" || catalog.methodPackage == packagePath) && (catalog.methodReceiver == "" || catalog.methodReceiver == receiver)
+}
+
+// TestFactoryReturnSlots preserves qualified primary identities and does not reuse them for secondary bindings.
+func TestFactoryReturnSlots(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		types []string
+		slot  int
+		want  FactoryReceiverResult
+	}{
+		{"primary pointer", []string{"*example/client.Client", "error"}, 0, FactoryReceiverResult{ReceiverType: "Client", PackagePath: "example/client"}},
+		{"error slot", []string{"*example/client.Client", "error"}, 1, FactoryReceiverResult{}},
+		{"missing slot", []string{"*example/client.Client"}, 1, FactoryReceiverResult{}},
+		{"negative slot", []string{"*example/client.Client"}, -1, FactoryReceiverResult{}},
+		{"secondary pointer", []string{"int", "*example/client.Client"}, 1, FactoryReceiverResult{ReceiverType: "Client", PackagePath: "example/client"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			catalog := factoryCatalog{factory: FactorySpec{Language: basetypes.LanguageGo, PackagePath: "factory", ReturnTypes: test.types}, factoryOK: true, methodOK: true, methodPackage: "example/client", methodReceiver: "Client"}
+			binding := FactoryBindingFact{ReturnPosition: test.slot, Identity: "value", Line: 1, Callee: FactoryCallee{Language: basetypes.LanguageGo, PackagePath: "factory", Name: "New"}}
+			got := InferFactoryReceiver(FactoryReceiverRequest{Bindings: []FactoryBindingFact{binding}, MethodName: "Send", Catalog: catalog})
+			if got != test.want {
+				t.Fatalf("InferFactoryReceiver() = %+v, want %+v", got, test.want)
+			}
+		})
+	}
 }
 
 // TestInferFactoryReceiver verifies temporal selection and catalog compatibility.
@@ -28,13 +54,13 @@ func TestInferFactoryReceiver(t *testing.T) {
 	zero := basetypes.ExactArity(0)
 	one := basetypes.ExactArity(1)
 	validCatalog := factoryCatalog{
-		factory: FactorySpec{Language: basetypes.LanguageGo, PackagePath: "example/client", ReturnType: "Client", ArgCount: &zero},
+		factory: FactorySpec{Language: basetypes.LanguageGo, PackagePath: "example/client", ReturnTypes: []string{"Client"}, ArgCount: &zero},
 		method:  FactoryMethodSpec{ArgCount: &one}, factoryOK: true, methodOK: true,
 	}
 	valid := FactoryBindingFact{Identity: "receiver", Line: 8, Callee: FactoryCallee{Language: basetypes.LanguageGo, PackagePath: "example/client", Name: "New", ArgCount: &zero}}
 	other := FactoryBindingFact{Identity: "other", Line: 9}
 	asyncCatalog := validCatalog
-	asyncCatalog.factory.ReturnType = "Task"
+	asyncCatalog.factory.ReturnTypes = []string{"Task<Response>"}
 	asyncCatalog.factory.AwaitedReturnType = "Response"
 	awaited := valid
 	awaited.Awaited = true
@@ -60,7 +86,7 @@ func TestInferFactoryReceiver(t *testing.T) {
 		{name: "missing callee", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{{Identity: "receiver", Line: 8}}, MethodName: "Send", Catalog: validCatalog}},
 		{name: "missing catalog", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send"}},
 		{name: "factory miss", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send", Catalog: factoryCatalog{}}},
-		{name: "factory arity conflict", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send", Catalog: factoryCatalog{factory: FactorySpec{Language: basetypes.LanguageGo, PackagePath: "example/client", ReturnType: "Client", ArgCount: &one}, factoryOK: true, methodOK: true}}},
+		{name: "factory arity conflict", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send", Catalog: factoryCatalog{factory: FactorySpec{Language: basetypes.LanguageGo, PackagePath: "example/client", ReturnTypes: []string{"Client"}, ArgCount: &one}, factoryOK: true, methodOK: true}}},
 		{name: "method miss", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send", Catalog: factoryCatalog{factory: validCatalog.factory, factoryOK: true}}},
 		{name: "method arity conflict", request: FactoryReceiverRequest{Bindings: []FactoryBindingFact{valid}, MethodName: "Send", CallArity: &zero, Catalog: validCatalog}},
 	}

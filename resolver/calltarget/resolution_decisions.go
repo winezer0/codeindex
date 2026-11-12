@@ -310,7 +310,7 @@ type resolverFactorySpec struct {
 	language          string
 	packagePath       string
 	name              string
-	returnType        string
+	returnTypes       []string
 	argCount          *basetypes.ArityRange
 	moduleClass       basetypes.ModuleClass
 	origin            string
