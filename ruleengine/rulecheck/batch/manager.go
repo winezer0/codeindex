@@ -32,6 +32,9 @@ const (
 
 var ErrActive = errors.New("a rule batch test is already running")
 
+// ErrClosed rejects new jobs after shutdown begins.
+var ErrClosed = errors.New("rule batch manager is shutting down")
+
 // Target identifies the exact saved revision selected from the rule list.
 type Target struct {
 	ID       string `json:"id"`
@@ -83,11 +86,14 @@ type job struct {
 
 // Manager holds recent jobs and permits one resource-intensive batch at a time.
 type Manager struct {
-	mu      sync.Mutex
-	jobs    map[string]*job
-	active  string
-	runner  Runner
-	workers int
+	mu           sync.Mutex
+	jobs         map[string]*job
+	active       string
+	runner       Runner
+	workers      int
+	closed       bool
+	running      sync.WaitGroup
+	shutdownDone chan struct{}
 }
 
 // NewManager creates a batch manager with a CPU-bounded worker pool.
@@ -146,6 +152,10 @@ func (m *Manager) Start(entries []rule.CatalogEntry, targets []Target) (Run, err
 	current.run.Workers = min(m.workers, countRunnable(current.rules))
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.closed {
+		cancel()
+		return Run{}, ErrClosed
+	}
 	m.pruneLocked()
 	if m.active != "" {
 		cancel()
@@ -158,6 +168,7 @@ func (m *Manager) Start(entries []rule.CatalogEntry, targets []Target) (Run, err
 		cancel()
 	} else {
 		m.active = current.run.ID
+		m.running.Add(1)
 		go m.execute(ctx, current)
 	}
 	m.jobs[current.run.ID] = current
@@ -185,6 +196,7 @@ func countRunnable(rules []*rule.Rule) int {
 }
 
 func (m *Manager) execute(ctx context.Context, current *job) {
+	defer m.running.Done()
 	defer current.cancel()
 	work := make(chan int)
 	var workers sync.WaitGroup
