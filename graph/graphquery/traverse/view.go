@@ -2,8 +2,6 @@ package traverse
 
 import (
 	"context"
-	"sort"
-	"strconv"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
@@ -69,7 +67,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 				continue
 			}
-			if !candidateEdgeExpansionEnabled(policy, edge) {
+			if !candidateProjectionAllowed(policy, edge) {
 				continue
 			}
 			candidates := CandidateNodeIDsFromEdge(edge)
@@ -87,6 +85,9 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			}
 		}
 	}
+	if len(ids) == 0 {
+		return edgesByNode, nil
+	}
 	nodes, err := reader.GetNodesByIDsContext(ctx, ids)
 	if err != nil {
 		return nil, err
@@ -98,7 +99,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 				continue
 			}
-			if !candidateEdgeExpansionEnabled(policy, edge) {
+			if !candidateProjectionAllowed(policy, edge) {
 				continue
 			}
 			candidates := CandidateNodeIDsFromEdge(edge)
@@ -346,38 +347,4 @@ func (v *GraphView) ContextReader() graph_store.ContextQueryReader {
 }
 func filterEdges(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
 	return FilterEdges(edges, filterOptions(policy))
-}
-func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
-	seen := make(map[string]int, len(edges))
-	out := make([]*basetypes.Edge, 0, len(edges))
-	for _, edge := range edges {
-		if edge == nil || edge.From == "" || edge.To == "" {
-			continue
-		}
-		key := edgeEvidenceKey(edge)
-		if basetypes.IsProjectionEdge(edge.Kind) {
-			key = edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
-		}
-		if index, exists := seen[key]; exists {
-			if basetypes.IsProjectionEdge(edge.Kind) && projectionEvidence(edge) {
-				out[index] = edge
-			}
-			continue
-		}
-		seen[key] = len(out)
-		out = append(out, edge)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return edgeEvidenceKey(out[i]) < edgeEvidenceKey(out[j])
-	})
-	return out
-}
-func projectionEvidence(edge *basetypes.Edge) bool {
-	return edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaDerivedFrom] != nil
-}
-func edgeEvidenceKey(edge *basetypes.Edge) string {
-	if edge == nil {
-		return ""
-	}
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin
 }

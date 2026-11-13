@@ -111,6 +111,11 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				return result
 			}
 		}
+		if policy.Profile == basetypes.FlowCall {
+			for nodeID, edges := range edgesByNode {
+				edgesByNode[nodeID] = convergeCallEdges(edges, policy)
+			}
+		}
 		stop := false
 		for _, state := range current {
 			processedStates++

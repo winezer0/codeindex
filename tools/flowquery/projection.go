@@ -327,6 +327,7 @@ func edgeInfoIdentity(edges []toolscontract.EdgeInfo) string {
 	parts := make([]string, 0, len(edges))
 	for _, edge := range edges {
 		parts = append(parts, edge.From+"\x00"+edge.To+"\x00"+string(edge.Kind)+"\x00"+edge.SourceFile+"\x00"+strconv.Itoa(edge.Line)+"\x00"+strconv.Itoa(edge.SourceCol)+"\x00"+edge.CallSiteID+"\x00"+edge.OccurrenceID+"\x00"+edge.CallerCallable+"\x00"+strconv.Itoa(edge.ArgIndex)+"\x00"+strconv.FormatBool(edge.HasArgIndex)+"\x00"+strconv.Itoa(edge.ReturnPosition)+"\x00"+strconv.FormatBool(edge.HasReturnPosition)+"\x00"+string(edge.Origin))
+		parts = append(parts, edge.CoverageIdentity(), edge.ResolutionState)
 	}
 	return strings.Join(parts, "\x01")
 }

@@ -105,7 +105,7 @@ func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wan
 		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
-		if !candidateEdgeExpansionEnabled(policy, edge) {
+		if !candidateProjectionAllowed(policy, edge) {
 			continue
 		}
 		candidateIDs := CandidateNodeIDsFromEdge(edge)
@@ -143,6 +143,18 @@ func candidateEdgeExpansionEnabled(policy Policy, edge *basetypes.Edge) bool {
 		return policy.IncludeDynamicCandidates
 	}
 	return policy.IncludePotentialCandidates
+}
+
+// candidateProjectionAllowed applies selectors before candidate work consumes budgets.
+func candidateProjectionAllowed(policy Policy, edge *basetypes.Edge) bool {
+	if !candidateExpansionEnabled(policy) || !candidateEdgeExpansionEnabled(policy, edge) {
+		return false
+	}
+	opts := filterOptions(policy)
+	// Expansion always produces potential state; the expansion gate checked it.
+	// Testing the unresolved parent against potential-only filters would reject it.
+	opts.Confidence.States = nil
+	return Evaluate(edge, opts).Allowed
 }
 
 // CandidateNodeIDs returns stable candidate IDs and applies endpoint fallback.

@@ -13,7 +13,7 @@ func TestQueryContractStableValues(t *testing.T) {
 		got  string
 		want string
 	}{
-		{name: "version", got: toolscontract.QueryContractVersion, want: "codeindex-query-v43"},
+		{name: "version", got: toolscontract.QueryContractVersion, want: "codeindex-query-v44"},
 		{name: "limit", got: toolscontract.TruncationReasonLimit, want: "limit"},
 		{name: "maximum depth", got: toolscontract.TruncationReasonMaxDepth, want: "max_depth"},
 		{name: "scan budget", got: toolscontract.TruncationReasonScanBudget, want: "scan_budget"},

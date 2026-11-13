@@ -105,7 +105,7 @@ func pathKey(path Path) string {
 	for index, node := range path.Nodes {
 		key += node + "\x00"
 		if index < len(path.Edges) && path.Edges[index] != nil {
-			key += string(path.Edges[index].Kind) + "\x01"
+			key += string(path.Edges[index].Kind) + "\x01" + edgeEvidenceKey(path.Edges[index]) + "\x02"
 		}
 	}
 	return key
@@ -253,13 +253,13 @@ func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 		seen[pathKey(path)] = struct{}{}
 	}
 	for _, path := range part.Paths {
-		if len(result.Paths) >= policy.Budget.MaxPaths {
-			result.Truncated = true
-			break
-		}
 		key := pathKey(path)
 		if _, exists := seen[key]; exists {
 			continue
+		}
+		if len(result.Paths) >= policy.Budget.MaxPaths {
+			result.Truncated = true
+			break
 		}
 		seen[key] = struct{}{}
 		result.Paths = append(result.Paths, path)
