@@ -22,7 +22,7 @@ const (
 	RetentionBest RetentionPolicy = "best"
 	// RetentionConservative removes covered paths within the same semantic group.
 	RetentionConservative RetentionPolicy = "conservative"
-	// RetentionStrict deduplicates globally by nodes and ordered edge kinds.
+	// RetentionStrict deduplicates within each group by nodes and ordered edge kinds.
 	RetentionStrict RetentionPolicy = "strict"
 )
 
@@ -30,7 +30,8 @@ const (
 // node keys, not edge identifiers; callers may use graph node IDs or hydrated
 // node identities when the IDs are not content-derived.
 type Candidate struct {
-	Nodes      []string
+	Nodes []string
+	// GroupKey is the caller-owned boundary respected by every retention policy.
 	GroupKey   string
 	Confidence float64
 	State      string
@@ -39,6 +40,12 @@ type Candidate struct {
 	StableKey  string
 	Edges      []string
 	Relations  []Relation
+}
+
+// selectionIdentity keeps the ownership group separate from the selected path identity.
+type selectionIdentity struct {
+	group string
+	path  string
 }
 
 // ErrUnsupportedPolicy reports an unknown retention policy.
@@ -148,7 +155,7 @@ func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
 }
 
 func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
-	selected := make(map[string]int, len(candidates))
+	selected := make(map[selectionIdentity]int, len(candidates))
 	result := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
 		nodes := NormalizeNodes(candidate.Nodes)
@@ -156,7 +163,7 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 			result = append(result, index)
 			continue
 		}
-		key := PathID(nodes)
+		key := selectionIdentity{group: candidate.GroupKey, path: PathID(nodes)}
 		switch policy {
 		case RetentionAll:
 			if len(candidate.Relations) > 0 {
@@ -170,13 +177,12 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 					result = append(result, index)
 					continue
 				}
-				key = StrictPathID(nodes, identities)
+				key.path = StrictPathID(nodes, identities)
 			}
-			key = candidate.GroupKey + "\x00" + key
 		case RetentionBest:
-			key = bestGroup(candidate, nodes) + "\x00" + endpointKey(nodes)
+			key.group, key.path = bestGroup(candidate, nodes), endpointKey(nodes)
 		case RetentionStrict:
-			key = StrictPathID(nodes, candidate.Edges)
+			key.path = StrictPathID(nodes, candidate.Edges)
 		}
 		if existing, ok := selected[key]; !ok || preferred(candidate, candidates[existing], policy) {
 			selected[key] = index

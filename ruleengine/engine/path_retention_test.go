@@ -176,10 +176,11 @@ func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
 	}
 }
 
-func TestRetainPathsStrictDeduplicatesByNodesAndEdgeKinds(t *testing.T) {
+// TestRetainPathsStrictDeduplicatesWithinRule checks representative selection inside one rule.
+func TestRetainPathsStrictDeduplicatesWithinRule(t *testing.T) {
 	weak := nodeSequenceFindingWithEdgeKind("rule-a", 0.7, "weak", "calls", "source", "sink")
-	strong := nodeSequenceFindingWithEdgeKind("rule-b", 0.9, "strong", "calls", "source", "sink")
-	differentEdge := nodeSequenceFindingWithEdgeKind("rule-c", 0.99, "different-edge", "spawns", "source", "sink")
+	strong := nodeSequenceFindingWithEdgeKind("rule-a", 0.9, "strong", "calls", "source", "sink")
+	differentEdge := nodeSequenceFindingWithEdgeKind("rule-a", 0.99, "different-edge", "spawns", "source", "sink")
 	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionStrict)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want 2", len(result))
