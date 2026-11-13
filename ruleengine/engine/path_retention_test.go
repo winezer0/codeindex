@@ -97,7 +97,7 @@ func TestPathRetentionPolicyValidation(t *testing.T) {
 
 func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testing.T) {
 	resolved := equivalentNodePathFinding("resolved", 0.9, "calls", "resolved")
-	potential := equivalentNodePathFinding("potential", 0.9, "spawns", "potential")
+	potential := equivalentNodePathFinding("potential", 0.9, "calls", "potential")
 	for _, findings := range [][]*types.Finding{{potential, resolved}, {resolved, potential}} {
 		result := retainPaths(findings, PathRetentionAll)
 		if len(result) != 1 {
@@ -109,18 +109,18 @@ func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testi
 	}
 }
 
-func TestRetainPathsConservativeDeduplicatesAcrossRules(t *testing.T) {
+func TestRetainPathsConservativePreservesDifferentRules(t *testing.T) {
 	first := nodeSequenceFinding("rule-a", 0.8, "first", "source", "sink")
 	second := nodeSequenceFinding("rule-b", 0.9, "second", "source", "sink")
 	result := retainPaths([]*types.Finding{first, second}, PathRetentionConservative)
-	if len(result) != 1 || result[0].Message != "second" {
-		t.Fatalf("result = %#v, want only the higher-confidence finding", result)
+	if len(result) != 2 {
+		t.Fatalf("result = %#v, want both rule associations", result)
 	}
 }
 
 func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
-	short := nodeSequenceFinding("short-rule", 0.8, "short", "source", "middle")
-	long := nodeSequenceFinding("long-rule", 0.8, "long", "source", "middle", "sink")
+	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "middle")
+	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
 	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
 	if len(result) != 1 || result[0].Message != "long" {
 		t.Fatalf("result = %#v, want only long path", result)
@@ -128,8 +128,8 @@ func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
 }
 
 func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
-	short := nodeSequenceFinding("short-rule", 0.9, "short", "source", "middle")
-	long := nodeSequenceFinding("long-rule", 0.8, "long", "source", "middle", "sink")
+	short := nodeSequenceFinding("same-rule", 0.9, "short", "source", "middle")
+	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
 	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))
@@ -137,8 +137,8 @@ func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
 }
 
 func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
-	short := nodeSequenceFinding("short-rule", 0.8, "short", "source", "sink")
-	long := nodeSequenceFinding("long-rule", 0.9, "long", "source", "middle", "other", "sink")
+	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "sink")
+	long := nodeSequenceFinding("same-rule", 0.9, "long", "source", "middle", "other", "sink")
 	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))

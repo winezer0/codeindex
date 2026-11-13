@@ -49,6 +49,7 @@ func retainPaths(findings []*types.Finding, policy PathRetentionPolicy) []*types
 			Priority:   severityRank(finding),
 			PathLength: len(finding.Path),
 			StableKey:  findingStableIdentity(finding),
+			Relations:  findingCoverageRelations(finding),
 		}
 	}
 	indexes, err := pathdedup.Retain(candidates, pathdedup.RetentionPolicy(policy))
@@ -73,9 +74,9 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	writeIdentityPart(&context, string(finding.QueryShape))
 	contextKey := context.String()
 	switch policy {
-	case PathRetentionAll:
+	case PathRetentionAll, PathRetentionConservative:
 		var builder strings.Builder
-		for _, part := range []string{contextKey, finding.RuleName, string(finding.RuleType)} {
+		for _, part := range []string{contextKey, finding.RuleName, string(finding.RuleType), string(finding.Locate), string(finding.Verify)} {
 			writeIdentityPart(&builder, part)
 		}
 		return builder.String()
@@ -87,6 +88,17 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	default:
 		return contextKey
 	}
+}
+
+// findingCoverageRelations retains semantic constraints and per-edge provenance.
+func findingCoverageRelations(finding *types.Finding) []pathdedup.Relation {
+	result := make([]pathdedup.Relation, len(finding.Path))
+	for index, hop := range finding.Path {
+		if hop.Edge != nil {
+			result[index] = pathdedup.Relation{Identity: hop.Edge.CoverageIdentity(), Origin: hop.Edge.Origin, State: hop.Edge.ResolutionState}
+		}
+	}
+	return result
 }
 
 // preferredFinding selects one representative without depending on input order.

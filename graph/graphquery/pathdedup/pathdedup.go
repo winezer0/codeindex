@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // RetentionPolicy controls how semantic paths are retained.
@@ -18,7 +20,7 @@ const (
 	RetentionAll RetentionPolicy = "all"
 	// RetentionBest keeps the best path for each group and endpoint pair.
 	RetentionBest RetentionPolicy = "best"
-	// RetentionConservative deduplicates globally and removes weaker contained paths.
+	// RetentionConservative removes covered paths within the same semantic group.
 	RetentionConservative RetentionPolicy = "conservative"
 	// RetentionStrict deduplicates globally by nodes and ordered edge kinds.
 	RetentionStrict RetentionPolicy = "strict"
@@ -36,6 +38,7 @@ type Candidate struct {
 	PathLength int
 	StableKey  string
 	Edges      []string
+	Relations  []Relation
 }
 
 // ErrUnsupportedPolicy reports an unknown retention policy.
@@ -132,9 +135,11 @@ func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
 	if !policy.Valid() {
 		return nil, ErrUnsupportedPolicy
 	}
-	selected := selectExact(candidates, policy)
+	var selected []int
 	if policy == RetentionConservative {
-		selected = removeContained(candidates, selected)
+		selected = retainCoverage(candidates)
+	} else {
+		selected = selectExact(candidates, policy)
 	}
 	sort.Slice(selected, func(i, j int) bool {
 		return candidateOrder(candidates[selected[i]], selected[i], candidates[selected[j]], selected[j])
@@ -154,6 +159,13 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 		key := PathID(nodes)
 		switch policy {
 		case RetentionAll:
+			if len(candidate.Relations) > 0 {
+				identities := make([]string, len(candidate.Relations))
+				for index, relation := range candidate.Relations {
+					identities[index] = relation.Identity
+				}
+				key = StrictPathID(nodes, identities)
+			}
 			key = candidate.GroupKey + "\x00" + key
 		case RetentionBest:
 			key = bestGroup(candidate, nodes) + "\x00" + endpointKey(nodes)
@@ -166,26 +178,6 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 	}
 	for _, index := range selected {
 		result = append(result, index)
-	}
-	return result
-}
-
-func removeContained(candidates []Candidate, indexes []int) []int {
-	result := make([]int, 0, len(indexes))
-	for _, current := range indexes {
-		remove := false
-		for _, longer := range indexes {
-			if current == longer || len(NormalizeNodes(candidates[longer].Nodes)) <= len(NormalizeNodes(candidates[current].Nodes)) {
-				continue
-			}
-			if ContainsConsecutive(candidates[longer].Nodes, candidates[current].Nodes) && compareConfidence(candidates[current].Confidence, candidates[longer].Confidence) <= 0 {
-				remove = true
-				break
-			}
-		}
-		if !remove {
-			result = append(result, current)
-		}
 	}
 	return result
 }
@@ -271,11 +263,11 @@ func stableKey(candidate Candidate) string {
 
 func stateRank(state string) int {
 	switch state {
-	case "resolved":
+	case string(basetypes.QueryStateResolved):
 		return 3
-	case "potential":
+	case string(basetypes.QueryStatePotential):
 		return 2
-	case "unresolved":
+	case string(basetypes.QueryStateUnresolved):
 		return 1
 	default:
 		return 0
