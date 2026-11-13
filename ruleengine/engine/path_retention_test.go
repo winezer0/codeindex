@@ -3,6 +3,8 @@ package engine
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/tools/toolscontract"
@@ -84,7 +86,7 @@ func TestRetainPaths(t *testing.T) {
 }
 
 func TestPathRetentionPolicyValidation(t *testing.T) {
-	if DefaultEngineConfig().PathRetention != PathRetentionAll {
+	if DefaultEngineConfig().PathRetention != PathRetentionConservative {
 		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
 	}
 	config := NewEngineConfig()
@@ -92,6 +94,35 @@ func TestPathRetentionPolicyValidation(t *testing.T) {
 	engine := New(Resources{}, &rule.RuleSet{}, config)
 	if err := engine.ValidateModes(); err == nil {
 		t.Fatal("ValidateModes() error = nil")
+	}
+}
+
+// TestEngineDefaultPathCoverage verifies default convergence and explicit policy overrides.
+func TestEngineDefaultPathCoverage(t *testing.T) {
+	long := nodeSequenceFinding("rule", 0.9, "long", "a", "b", "c", "d")
+	short := nodeSequenceFinding("rule", 0.9, "contained", "b", "c")
+	branch := nodeSequenceFinding("rule", 0.9, "branch", "a", "c", "d")
+	all := NewEngineConfig()
+	all.PathRetention = PathRetentionAll
+	for _, tt := range []struct {
+		name    string
+		configs []EngineConfig
+		want    []string
+	}{
+		{"constructor default", nil, []string{"long", "branch"}},
+		{"default config", []EngineConfig{DefaultEngineConfig()}, []string{"long", "branch"}},
+		{"new config", []EngineConfig{NewEngineConfig()}, []string{"long", "branch"}},
+		{"explicit all", []EngineConfig{all}, []string{"long", "contained", "branch"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			engine := New(Resources{}, &rule.RuleSet{}, tt.configs...)
+			result := engine.selectFindings([]*types.Finding{short, branch, long})
+			var got []string
+			for _, finding := range result {
+				got = append(got, finding.Message)
+			}
+			require.ElementsMatch(t, tt.want, got)
+		})
 	}
 }
 
