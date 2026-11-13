@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/edgeidentity"
 	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/queryprojection"
@@ -29,6 +30,7 @@ type projectionInput struct {
 // project materializes one evidence set for pair and neighborhood consumers.
 func (s *Service) project(ctx context.Context, input projectionInput) (toolscontract.FlowPathResult, error) {
 	req, policy, revision, existing, traced := input.Request, input.Policy, input.Revision, input.Existing, input.Traced
+	identities := &flowIdentityCache{}
 	filter := newScopeFilter(req)
 	snapshotIdentity, err := graph_store.CurrentSnapshotIdentity(ctx, s.store)
 	if err != nil {
@@ -70,7 +72,11 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
 		}
-		converted.ID = stableEvidenceID("path", strings.Join(converted.NodeIDs, "\x00"), edgeInfoIdentity(converted.Edges))
+		identity, err := identities.sequence(converted.Edges)
+		if err != nil {
+			return toolscontract.FlowPathResult{}, err
+		}
+		converted.ID = stableEvidenceID("path", strings.Join(converted.NodeIDs, "\x00"), identity)
 		result.Paths = append(result.Paths, converted)
 	}
 	for _, path := range traced.PotentialPaths {
@@ -103,7 +109,10 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 		converted := gapInfo(gap)
 		boundaryIdentity := ""
 		if converted.BoundaryEdge != nil {
-			boundaryIdentity = edgeInfoIdentity([]toolscontract.EdgeInfo{*converted.BoundaryEdge})
+			boundaryIdentity, err = identities.sequence([]toolscontract.EdgeInfo{*converted.BoundaryEdge})
+			if err != nil {
+				return toolscontract.FlowPathResult{}, err
+			}
 		}
 		converted.ID = stableEvidenceID("gap", basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), strings.Join(converted.CandidateNodeIDs, "\x00"), boundaryIdentity)
 		result.Gaps = append(result.Gaps, converted)
@@ -114,7 +123,7 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 			result.Edges = append(result.Edges, edgeInfo(edge))
 		}
 	}
-	if err := s.materializeEvidence(ctx, &result.FlowEvidence, existing); err != nil {
+	if err := s.materializeEvidenceCached(ctx, &result.FlowEvidence, existing, identities); err != nil {
 		return toolscontract.FlowPathResult{}, err
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
@@ -323,13 +332,35 @@ func stableEvidenceID(parts ...string) string {
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
-func edgeInfoIdentity(edges []toolscontract.EdgeInfo) string {
-	parts := make([]string, 0, len(edges))
-	for _, edge := range edges {
-		parts = append(parts, edge.From+"\x00"+edge.To+"\x00"+string(edge.Kind)+"\x00"+edge.SourceFile+"\x00"+strconv.Itoa(edge.Line)+"\x00"+strconv.Itoa(edge.SourceCol)+"\x00"+edge.CallSiteID+"\x00"+edge.OccurrenceID+"\x00"+edge.CallerCallable+"\x00"+strconv.Itoa(edge.ArgIndex)+"\x00"+strconv.FormatBool(edge.HasArgIndex)+"\x00"+strconv.Itoa(edge.ReturnPosition)+"\x00"+strconv.FormatBool(edge.HasReturnPosition)+"\x00"+string(edge.Origin))
-		parts = append(parts, edge.CoverageIdentity(), edge.ResolutionState)
+// edgeInfoIdentity preserves complete projected evidence for IDs and graph materialization.
+func edgeInfoIdentity(edges []toolscontract.EdgeInfo) (string, error) {
+	return (&flowIdentityCache{}).sequence(edges)
+}
+
+type flowIdentityCache struct {
+	entries map[*toolscontract.EdgeInfo]string
+}
+
+// sequence reuses complete DTO identities within one immutable projection.
+func (c *flowIdentityCache) sequence(edges []toolscontract.EdgeInfo) (string, error) {
+	if c.entries == nil {
+		c.entries = make(map[*toolscontract.EdgeInfo]string)
 	}
-	return strings.Join(parts, "\x01")
+	parts := make([]string, 0, len(edges))
+	for index := range edges {
+		edge := &edges[index]
+		identity, ok := c.entries[edge]
+		if !ok {
+			var err error
+			identity, err = edge.EvidenceIdentity()
+			if err != nil {
+				return "", err
+			}
+			c.entries[edge] = identity
+		}
+		parts = append(parts, identity)
+	}
+	return edgeidentity.Sequence(parts...), nil
 }
 
 func edgeRefIdentity(edge toolscontract.EdgeRef) string {

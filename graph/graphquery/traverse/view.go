@@ -198,7 +198,10 @@ func (v *GraphView) contextBatch(ctx context.Context, nodeIDs []string, policy P
 		if !reverse {
 			edges = filterEdges(edges, policy)
 		}
-		result[nodeID] = uniqueEdges(edges)
+		result[nodeID], err = identityCache(ctx).retain(edges, false)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return result, nil
 }

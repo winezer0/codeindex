@@ -161,8 +161,14 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 		case RetentionAll:
 			if len(candidate.Relations) > 0 {
 				identities := make([]string, len(candidate.Relations))
+				valid := len(candidate.Relations) == len(nodes)-1
 				for index, relation := range candidate.Relations {
 					identities[index] = relation.Identity
+					valid = valid && relation.Identity != ""
+				}
+				if !valid {
+					result = append(result, index)
+					continue
 				}
 				key = StrictPathID(nodes, identities)
 			}

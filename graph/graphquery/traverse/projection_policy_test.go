@@ -1239,8 +1239,16 @@ func TestTaintReverseUsesForwardBindingSemantics(t *testing.T) {
 		t.Fatal(err)
 	}
 	reverse, err := engine.QueryContext(ctx, QueryRequest{Starts: []string{"sink"}, Targets: []string{"source"}, Direction: querypolicy.DirectionReverse, Policy: policy})
-	if err != nil || len(forward.Paths) != 1 || len(reverse.Paths) != 1 || pathKey(forward.Paths[0]) != pathKey(reverse.Paths[0]) {
+	if err != nil || len(forward.Paths) != 1 || len(reverse.Paths) != 1 {
 		t.Fatalf("forward=%+v reverse=%+v error=%v", forward, reverse, err)
+	}
+	forwardKey, err := pathKey(forward.Paths[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	reverseKey, err := pathKey(reverse.Paths[0])
+	if err != nil || forwardKey != reverseKey {
+		t.Fatalf("forward key=%q reverse key=%q error=%v", forwardKey, reverseKey, err)
 	}
 }
 

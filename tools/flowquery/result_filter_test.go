@@ -97,7 +97,11 @@ func TestPathEvidenceIdentitySeparatesQueryAlternatives(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			other := base
 			tt.edit(&other)
-			require.NotEqual(t, edgeInfoIdentity([]toolscontract.EdgeInfo{base}), edgeInfoIdentity([]toolscontract.EdgeInfo{other}))
+			first, err := edgeInfoIdentity([]toolscontract.EdgeInfo{base})
+			require.NoError(t, err)
+			second, err := edgeInfoIdentity([]toolscontract.EdgeInfo{other})
+			require.NoError(t, err)
+			require.NotEqual(t, first, second)
 		})
 	}
 }

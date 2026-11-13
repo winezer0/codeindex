@@ -70,7 +70,11 @@ func (q callbackFlowQuery) expand(ctx context.Context, ids []string, evidence ma
 	for _, edges := range callsByOwner {
 		potential = append(potential, edges...)
 	}
-	for _, call := range uniqueEdges(potential) {
+	unique, err := identityCache(ctx).retain(potential, false)
+	if err != nil {
+		return err
+	}
+	for _, call := range unique {
 		if err := q.projectCall(ctx, call, wanted, evidence); err != nil {
 			return err
 		}

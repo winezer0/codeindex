@@ -30,7 +30,11 @@ func rawPathFingerprint(hops []types.PathHop) string {
 			writeIdentityPart(&builder, "")
 		}
 		if hop.Edge != nil {
-			writeIdentityPart(&builder, hop.Edge.CoverageIdentity())
+			identity := hop.Edge.CoverageIdentity()
+			if identity == "" {
+				return ""
+			}
+			writeIdentityPart(&builder, identity)
 			writeIdentityPart(&builder, string(hop.Edge.Kind))
 			writeIdentityPart(&builder, hop.Edge.Origin)
 			writeIdentityPart(&builder, string(hop.Edge.TraversalDirection))

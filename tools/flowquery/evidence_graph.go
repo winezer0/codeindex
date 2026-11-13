@@ -5,13 +5,20 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graphquery/edgeidentity"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/queryprojection"
 	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // materializeEvidence projects referenced nodes and unique edges without a second traversal.
 func (s *Service) materializeEvidence(ctx context.Context, evidence *toolscontract.FlowEvidence, existing map[string]bool) error {
+	return s.materializeEvidenceCached(ctx, evidence, existing, &flowIdentityCache{})
+}
+
+// materializeEvidenceCached preserves full binding identities and merges only annotations.
+func (s *Service) materializeEvidenceCached(ctx context.Context, evidence *toolscontract.FlowEvidence, existing map[string]bool, identities *flowIdentityCache) error {
 	ids := make(map[string]bool)
 	for id, present := range existing {
 		if present {
@@ -21,31 +28,54 @@ func (s *Service) materializeEvidence(ctx context.Context, evidence *toolscontra
 	// Paths and boundaries already own detached DTOs. Keep references while
 	// deduplicating instead of copying the wide DTO into every map bucket.
 	edges := make(map[string]*toolscontract.EdgeInfo)
-	collect := func(nodes []string, relations []toolscontract.EdgeInfo) {
+	collect := func(nodes []string, relations []toolscontract.EdgeInfo) error {
 		for _, id := range nodes {
 			ids[id] = true
 		}
 		for index := range relations {
 			edge := &relations[index]
 			ids[edge.From], ids[edge.To] = true, true
-			edges[edgeInfoIdentity(relations[index:index+1])] = edge
+			key, err := identities.sequence(relations[index : index+1])
+			if err != nil {
+				return err
+			}
+			if previous, exists := edges[key]; exists {
+				merged := *previous
+				merged.Meta = edgeidentity.MergeAnnotations(previous.Meta, edge.Meta)
+				merged.Vias = basetypes.MergeVias(previous.Vias, edge.Vias)
+				edge = &merged
+			}
+			edges[key] = edge
 		}
+		return nil
 	}
-	collect(nil, evidence.Edges)
+	if err := collect(nil, evidence.Edges); err != nil {
+		return err
+	}
 	evidence.Edges = nil
 	for _, path := range evidence.Paths {
-		collect(path.NodeIDs, path.Edges)
+		if err := collect(path.NodeIDs, path.Edges); err != nil {
+			return err
+		}
 	}
 	for _, boundary := range evidence.PotentialPaths {
-		collect(boundary.PrefixNodes, boundary.PrefixEdges)
+		if err := collect(boundary.PrefixNodes, boundary.PrefixEdges); err != nil {
+			return err
+		}
 		if boundary.BoundaryEdge != nil {
-			collect(nil, []toolscontract.EdgeInfo{*boundary.BoundaryEdge})
+			if err := collect(nil, []toolscontract.EdgeInfo{*boundary.BoundaryEdge}); err != nil {
+				return err
+			}
 		}
 	}
 	for _, gap := range evidence.Gaps {
-		collect(gap.PrefixNodeIDs, gap.EvidenceEdges)
+		if err := collect(gap.PrefixNodeIDs, gap.EvidenceEdges); err != nil {
+			return err
+		}
 		if gap.BoundaryEdge != nil {
-			collect(nil, []toolscontract.EdgeInfo{*gap.BoundaryEdge})
+			if err := collect(nil, []toolscontract.EdgeInfo{*gap.BoundaryEdge}); err != nil {
+				return err
+			}
 		}
 	}
 	delete(ids, "")

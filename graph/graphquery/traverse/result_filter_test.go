@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery/edgeidentity"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -34,7 +35,9 @@ func TestUniqueEdgesPreservesQueryBindings(t *testing.T) {
 			tt.edit(&second)
 			first.Kind = second.Kind
 			for _, input := range [][]*basetypes.Edge{{&first, &second}, {&second, &first}} {
-				require.ElementsMatch(t, []*basetypes.Edge{&first, &second}, uniqueEdges(input))
+				got, err := uniqueEdges(input)
+				require.NoError(t, err)
+				require.ElementsMatch(t, []*basetypes.Edge{&first, &second}, got)
 			}
 		})
 	}
@@ -148,7 +151,8 @@ func TestCallConvergenceBoundaries(t *testing.T) {
 			other := base
 			tt.edit(&other)
 			input := []*basetypes.Edge{&base, &other}
-			got := convergeCallEdges(input, Policy{Profile: tt.profile})
+			got, err := convergeCallEdges(input, Policy{Profile: tt.profile})
+			require.NoError(t, err)
 			want := input
 			if tt.merge {
 				want = input[:1]
@@ -158,9 +162,13 @@ func TestCallConvergenceBoundaries(t *testing.T) {
 			require.Equal(t, 1, base.Line)
 		})
 	}
-	require.Empty(t, convergeCallEdges(nil, Policy{Profile: basetypes.FlowCall}))
+	got, err := convergeCallEdges(nil, Policy{Profile: basetypes.FlowCall})
+	require.NoError(t, err)
+	require.Empty(t, got)
 	malformed := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Meta: map[string]any{"bad": make(chan int)}}
 	other := *malformed
-	require.Len(t, uniqueEdges([]*basetypes.Edge{nil, {}, malformed, &other}), 2)
-	require.Len(t, convergeCallEdges([]*basetypes.Edge{nil, malformed, &other}, Policy{Profile: basetypes.FlowCall}), 3)
+	_, err = uniqueEdges([]*basetypes.Edge{nil, {}, malformed, &other})
+	require.ErrorIs(t, err, edgeidentity.ErrInvalidMetadata)
+	_, err = convergeCallEdges([]*basetypes.Edge{nil, malformed, &other}, Policy{Profile: basetypes.FlowCall})
+	require.ErrorIs(t, err, edgeidentity.ErrInvalidMetadata)
 }

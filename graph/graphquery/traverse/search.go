@@ -42,6 +42,7 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 		return QueryResult{}
 	}
 	ctx, work := withQueryWorkStats(ctx)
+	ctx = context.WithValue(ctx, edgeIdentityCacheKey{}, newEdgeIdentityCache())
 	policy := querypolicy.Normalize(request.Policy)
 	if policy.Profile == basetypes.FlowTaint {
 		ctx = withValueFlowGapCache(ctx, policy.Budget.MaxNodes)

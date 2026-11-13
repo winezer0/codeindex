@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graphquery/edgeidentity"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
@@ -68,16 +69,22 @@ func cancelled(ctx context.Context) bool {
 		return false
 	}
 }
-func betterPath(candidate, current Path) bool {
-	if len(candidate.Edges) != len(current.Edges) {
-		return len(candidate.Edges) < len(current.Edges)
+
+type rankedPath struct {
+	path       Path
+	key        string
+	confidence float64
+}
+
+// betterRankedPath compares precomputed identities without serializing inside sort.
+func betterRankedPath(candidate, current rankedPath, mode ReturnMode) bool {
+	if len(candidate.path.Edges) != len(current.path.Edges) {
+		return len(candidate.path.Edges) < len(current.path.Edges)
 	}
-	candidateConfidence := pathConfidence(candidate)
-	currentConfidence := pathConfidence(current)
-	if candidateConfidence != currentConfidence {
-		return candidateConfidence > currentConfidence
+	if mode != querypolicy.ReturnShortestPair && candidate.confidence != current.confidence {
+		return candidate.confidence > current.confidence
 	}
-	return pathKey(candidate) < pathKey(current)
+	return candidate.key < current.key
 }
 func pathConfidence(path Path) float64 {
 	if len(path.Edges) == 0 {
@@ -100,15 +107,37 @@ func pathConfidence(path Path) float64 {
 func PathConfidence(path Path) float64 {
 	return pathConfidence(path)
 }
-func pathKey(path Path) string {
-	key := ""
-	for index, node := range path.Nodes {
-		key += node + "\x00"
-		if index < len(path.Edges) && path.Edges[index] != nil {
-			key += string(path.Edges[index].Kind) + "\x01" + edgeEvidenceKey(path.Edges[index]) + "\x02"
+
+// pathKey validates the complete ordered evidence identity outside a query cache.
+func pathKey(path Path) (string, error) {
+	return newEdgeIdentityCache().pathKey(path)
+}
+
+// pathKey reuses edge identities when many paths share the same immutable evidence.
+func (c *edgeIdentityCache) pathKey(path Path) (string, error) {
+	parts := make([]string, 1, len(path.Edges)+1)
+	parts[0] = edgeidentity.Sequence(path.Nodes...)
+	for _, edge := range path.Edges {
+		identity, err := c.key(edge, false)
+		if err != nil {
+			return "", err
 		}
+		parts = append(parts, identity)
 	}
-	return key
+	return edgeidentity.Sequence(parts...), nil
+}
+
+// rankPaths calculates identities once before any selection or sorting.
+func (c *edgeIdentityCache) rankPaths(paths []Path) ([]rankedPath, error) {
+	result := make([]rankedPath, 0, len(paths))
+	for _, path := range paths {
+		key, err := c.pathKey(path)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, rankedPath{path: path, key: key, confidence: pathConfidence(path)})
+	}
+	return result, nil
 }
 func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	nodes := append(append([]string(nil), path.Nodes...), node)
@@ -249,25 +278,39 @@ func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 		result.Error = part.Error
 	}
 	seen := make(map[string]struct{}, len(result.Paths)+len(part.Paths))
-	for _, path := range result.Paths {
-		seen[pathKey(path)] = struct{}{}
+	cache := newEdgeIdentityCache()
+	ranked, err := cache.rankPaths(result.Paths)
+	if err != nil {
+		result.Error = err
+		return result
 	}
-	for _, path := range part.Paths {
-		key := pathKey(path)
-		if _, exists := seen[key]; exists {
+	for _, path := range ranked {
+		seen[path.key] = struct{}{}
+	}
+	additional, err := cache.rankPaths(part.Paths)
+	if err != nil {
+		result.Error = err
+		return result
+	}
+	for _, path := range additional {
+		if _, exists := seen[path.key]; exists {
 			continue
 		}
-		if len(result.Paths) >= policy.Budget.MaxPaths {
+		if len(ranked) >= policy.Budget.MaxPaths {
 			result.Truncated = true
 			break
 		}
-		seen[key] = struct{}{}
-		result.Paths = append(result.Paths, path)
-		result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
+		seen[path.key] = struct{}{}
+		ranked = append(ranked, path)
+		result.Reachable = append(result.Reachable, path.path.Nodes[len(path.path.Nodes)-1])
 	}
-	sort.SliceStable(result.Paths, func(i, j int) bool {
-		return betterPath(result.Paths[i], result.Paths[j])
+	sort.SliceStable(ranked, func(i, j int) bool {
+		return betterRankedPath(ranked[i], ranked[j], policy.ReturnMode)
 	})
+	result.Paths = make([]Path, len(ranked))
+	for index, path := range ranked {
+		result.Paths[index] = path.path
+	}
 	return result
 }
 

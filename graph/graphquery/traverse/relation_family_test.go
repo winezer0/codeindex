@@ -68,5 +68,9 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 		},
 	})
 	require.Len(t, result.Paths, 2)
-	require.NotEqual(t, pathKey(result.Paths[0]), pathKey(result.Paths[1]))
+	first, err := pathKey(result.Paths[0])
+	require.NoError(t, err)
+	second, err := pathKey(result.Paths[1])
+	require.NoError(t, err)
+	require.NotEqual(t, first, second)
 }

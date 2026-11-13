@@ -2,9 +2,9 @@ package queryserv
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/edgeidentity"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/tools/flowquery"
@@ -57,7 +57,11 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	queried := neighborhood.Query
 	traversalFilter := filter
 	traversalFilter.Package, traversalFilter.Language = "", ""
-	nodes, edges, boundaries, limited, err := s.mapCallRelations(ctx, root.ID, queryResultEdges(queried, reverse), traversalFilter, reverse, budget.limit)
+	relations, err := queryResultEdges(queried, reverse)
+	if err != nil {
+		return toolscontract.CallQueryResult{}, err
+	}
+	nodes, edges, boundaries, limited, err := s.mapCallRelations(ctx, root.ID, relations, traversalFilter, reverse, budget.limit)
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
@@ -75,10 +79,11 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}, nil
 }
 
-func queryResultEdges(result graphquery.QueryResult, reverse bool) []*basetypes.Edge {
+// queryResultEdges retains binding alternatives when adapting native paths to call relations.
+func queryResultEdges(result graphquery.QueryResult, reverse bool) ([]*basetypes.Edge, error) {
 	seen := make(map[string]struct{})
 	edges := make([]*basetypes.Edge, 0)
-	collect := func(paths []graphquery.Path) {
+	collect := func(paths []graphquery.Path) error {
 		for _, path := range paths {
 			pathEdges := path.Edges
 			if reverse {
@@ -91,7 +96,10 @@ func queryResultEdges(result graphquery.QueryResult, reverse bool) []*basetypes.
 				if edge == nil {
 					continue
 				}
-				key := edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + fmt.Sprint(edge.Line)
+				key, err := edgeidentity.Edge(edge, false)
+				if err != nil {
+					return err
+				}
 				if _, ok := seen[key]; ok {
 					continue
 				}
@@ -99,10 +107,15 @@ func queryResultEdges(result graphquery.QueryResult, reverse bool) []*basetypes.
 				edges = append(edges, edge)
 			}
 		}
+		return nil
 	}
-	collect(result.Paths)
-	collect(result.BoundaryPaths)
-	return edges
+	if err := collect(result.Paths); err != nil {
+		return nil, err
+	}
+	if err := collect(result.BoundaryPaths); err != nil {
+		return nil, err
+	}
+	return edges, nil
 }
 
 func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations []*basetypes.Edge, filter toolscontract.ScopeFilter, reverse bool, limit int) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo, []toolscontract.PotentialSinkInfo, bool, error) {

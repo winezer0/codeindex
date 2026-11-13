@@ -37,7 +37,11 @@ func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.F
 	for _, root := range req.RootIDs {
 		outcome := neighborhoodRoot(root, traced.Existing[root], result)
 		for _, edge := range traced.Query.RootEdges[root] {
-			outcome.EdgeIDs = append(outcome.EdgeIDs, stableEvidenceID(flowEdgeEvidenceKind, edgeInfoIdentity([]toolscontract.EdgeInfo{edgeInfo(edge)})))
+			identity, err := edgeInfoIdentity([]toolscontract.EdgeInfo{edgeInfo(edge)})
+			if err != nil {
+				return toolscontract.FlowNeighborhoodResult{}, err
+			}
+			outcome.EdgeIDs = append(outcome.EdgeIDs, stableEvidenceID(flowEdgeEvidenceKind, identity))
 		}
 		if outcome.State == toolscontract.FlowRootNoPath && len(outcome.EdgeIDs) > 0 {
 			outcome.State = toolscontract.FlowRootFound

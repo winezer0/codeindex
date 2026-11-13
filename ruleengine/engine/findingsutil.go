@@ -33,11 +33,16 @@ func dedupFindings(findings []*types.Finding) []*types.Finding {
 		return findings
 	}
 	seen := make(map[string]*types.Finding, len(findings))
+	var unidentified []*types.Finding
 	for _, f := range findings {
 		if f == nil {
 			continue
 		}
 		key := findingIdentity(f)
+		if key == "" {
+			unidentified = append(unidentified, f)
+			continue
+		}
 		if existing, ok := seen[key]; ok {
 			if preferredFinding(f, existing) {
 				seen[key] = f
@@ -46,7 +51,8 @@ func dedupFindings(findings []*types.Finding) []*types.Finding {
 			seen[key] = f
 		}
 	}
-	result := make([]*types.Finding, 0, len(seen))
+	result := make([]*types.Finding, len(unidentified), len(unidentified)+len(seen))
+	copy(result, unidentified)
 	for _, f := range seen {
 		result = append(result, f)
 	}
@@ -57,6 +63,10 @@ func dedupFindings(findings []*types.Finding) []*types.Finding {
 // findingIdentity returns a deterministic mode-aware identity for a finding.
 func findingIdentity(f *types.Finding) string {
 	if f == nil {
+		return ""
+	}
+	pathIdentity := rawPathFingerprint(f.Path)
+	if len(f.Path) > 0 && pathIdentity == "" {
 		return ""
 	}
 	sourceID, targetID := "", ""
@@ -71,7 +81,7 @@ func findingIdentity(f *types.Finding) string {
 		f.RuleName, string(f.RuleType), f.RootID, string(f.QueryShape), sourceID, targetID, f.FilePath,
 		fmt.Sprint(f.StartLine), fmt.Sprint(f.EndLine),
 		fmt.Sprint(f.StartColumn), fmt.Sprint(f.EndColumn),
-		f.PatternUsed, rawPathFingerprint(f.Path),
+		f.PatternUsed, pathIdentity,
 	}
 	for _, part := range parts {
 		writeIdentityPart(&builder, part)

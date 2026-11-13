@@ -265,7 +265,8 @@ func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 	}
 }
 
-func TestFindCalleesPreservesMultipleEdgesToOneNode(t *testing.T) {
+// TestFindCalleesConvergesRepeatedCallLocations verifies relation coverage rather than occurrence enumeration.
+func TestFindCalleesConvergesRepeatedCallLocations(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
 	graph.AddBatchContext(ctx, []*basetypes.Node{
@@ -283,8 +284,8 @@ func TestFindCalleesPreservesMultipleEdgesToOneNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Nodes) != 1 || len(result.Edges) != 2 {
-		t.Fatalf("result = %+v, want one node with both call edges", result)
+	if len(result.Nodes) != 1 || len(result.Edges) != 1 {
+		t.Fatalf("result = %+v, want one node and one covered call relation", result)
 	}
 }
 func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {

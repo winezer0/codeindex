@@ -11,21 +11,26 @@ import (
 )
 
 func (e *Engine) forward(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
-	return selectReturnedPaths(e.enumerateForward(ctx, starts, targets, policy), policy)
+	return selectReturnedPathsCached(e.enumerateForward(ctx, starts, targets, policy), policy, identityCache(ctx))
 }
 
 func (e *Engine) reverse(ctx context.Context, sinks, sources []string, policy Policy) QueryResult {
-	return selectReturnedPaths(e.enumerateReverse(ctx, sinks, sources, policy), policy)
+	return selectReturnedPathsCached(e.enumerateReverse(ctx, sinks, sources, policy), policy, identityCache(ctx))
 }
 
 func (e *Engine) bidirectional(ctx context.Context, starts, targets []string, policy Policy) QueryResult {
 	if len(starts) == 0 || len(targets) == 0 {
 		return QueryResult{}
 	}
-	return selectReturnedPaths(e.enumerateBetween(ctx, starts, targets, policy), policy)
+	return selectReturnedPathsCached(e.enumerateBetween(ctx, starts, targets, policy), policy, identityCache(ctx))
 }
 
 func selectReturnedPaths(result QueryResult, policy Policy) QueryResult {
+	return selectReturnedPathsCached(result, policy, newEdgeIdentityCache())
+}
+
+// selectReturnedPathsCached applies explicit pair selection using query-local identities.
+func selectReturnedPathsCached(result QueryResult, policy Policy, cache *edgeIdentityCache) QueryResult {
 	if policy.Profile == basetypes.FlowTaint {
 		for i := range result.Paths {
 			result.Paths[i].ValueProof = graphquery.ValueProofOf(result.Paths[i])
@@ -34,25 +39,32 @@ func selectReturnedPaths(result QueryResult, policy Policy) QueryResult {
 	if policy.ReturnMode == querypolicy.ReturnTopPaths || len(result.Paths) < 2 {
 		return result
 	}
-	selected := make(map[string]Path)
-	for _, path := range result.Paths {
-		key := endpointPairKey(path)
+	ranked, err := cache.rankPaths(result.Paths)
+	if err != nil {
+		result.Error = err
+		return result
+	}
+	selected := make(map[string]rankedPath)
+	for _, path := range ranked {
+		key := endpointPairKey(path.path)
 		current, exists := selected[key]
-		if !exists || betterQueryPath(path, current, policy.ReturnMode) {
+		if !exists || betterRankedPath(path, current, policy.ReturnMode) {
 			selected[key] = path
 		}
 	}
-	result.Paths = result.Paths[:0]
+	ranked = ranked[:0]
 	result.Reachable = result.Reachable[:0]
 	for _, path := range selected {
-		result.Paths = append(result.Paths, path)
+		ranked = append(ranked, path)
 	}
-	sort.SliceStable(result.Paths, func(i, j int) bool {
-		return pathKey(result.Paths[i]) < pathKey(result.Paths[j])
+	sort.SliceStable(ranked, func(i, j int) bool {
+		return ranked[i].key < ranked[j].key
 	})
-	for _, path := range result.Paths {
-		if len(path.Nodes) > 0 {
-			result.Reachable = append(result.Reachable, path.Nodes[len(path.Nodes)-1])
+	result.Paths = make([]Path, len(ranked))
+	for index, path := range ranked {
+		result.Paths[index] = path.path
+		if len(path.path.Nodes) > 0 {
+			result.Reachable = append(result.Reachable, path.path.Nodes[len(path.path.Nodes)-1])
 		}
 	}
 	return result
@@ -63,16 +75,6 @@ func endpointPairKey(path Path) string {
 		return ""
 	}
 	return path.Nodes[0] + "\x00" + path.Nodes[len(path.Nodes)-1]
-}
-
-func betterQueryPath(candidate, current Path, mode ReturnMode) bool {
-	if mode == querypolicy.ReturnShortestPair {
-		if len(candidate.Edges) != len(current.Edges) {
-			return len(candidate.Edges) < len(current.Edges)
-		}
-		return pathKey(candidate) < pathKey(current)
-	}
-	return betterPath(candidate, current)
 }
 
 func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) []pathState {

@@ -17,11 +17,11 @@ func TestObserveStatsCountsProjectionByKindOnly(t *testing.T) {
 	}
 }
 func TestUniqueEdgesDoesNotSplitEvidenceByVia(t *testing.T) {
-	edges := uniqueEdges([]*basetypes.Edge{
+	edges, err := uniqueEdges([]*basetypes.Edge{
 		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "call.go", Line: 12, Vias: []string{basetypes.ViaGRPCStub}},
 		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "call.go", Line: 12, Vias: []string{basetypes.ViaTemporalStub}},
 	})
-	if len(edges) != 1 {
+	if err != nil || len(edges) != 1 {
 		t.Fatalf("unique edges = %d, want 1 when only Via differs", len(edges))
 	}
 }
