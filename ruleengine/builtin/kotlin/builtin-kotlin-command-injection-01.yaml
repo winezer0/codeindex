@@ -1,0 +1,27 @@
+rules:
+    - id: builtin-kotlin-command-injection-01
+      name: Kotlin - Runtime.exec()
+      description: detect Kotlin Runtime.getRuntime().exec()
+      severity: high
+      category: injection.command
+      languages:
+        - kotlin
+      sinks:
+        - ^java\.lang\.Runtime\.exec$
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.kt
+              content: |-
+                class Program { fun run() { Runtime.getRuntime().exec("echo ok") } }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.kt
+              content: |-
+                class Program { fun run() {} }

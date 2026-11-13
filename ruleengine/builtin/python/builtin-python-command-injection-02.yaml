@@ -1,0 +1,30 @@
+rules:
+    - id: builtin-python-command-injection-02
+      name: Python - subprocess.call()
+      description: detect Python subprocess.call()
+      severity: high
+      category: injection.command
+      languages:
+        - python
+      sinks:
+        - call
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.py
+              content: |-
+                import subprocess
+                def run():
+                    subprocess.call(["echo", "ok"])
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.py
+              content: |-
+                def run():
+                    return 1

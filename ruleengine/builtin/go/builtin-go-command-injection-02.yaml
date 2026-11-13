@@ -1,0 +1,35 @@
+rules:
+    - id: builtin-go-command-injection-02
+      name: Go - os/exec.CommandContext
+      description: executes external command with context; unsanitized args may lead to command injection
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sinks:
+        - os/exec.CommandContext
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "context"
+                  "os/exec"
+                )
+                func run() {
+                  _ = exec.CommandContext(context.Background(), "echo", "ok")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

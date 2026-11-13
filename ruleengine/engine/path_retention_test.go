@@ -267,7 +267,7 @@ func nodeSequenceFindingWithEdgeKind(ruleName string, confidence float64, messag
 		})
 	}
 	return &types.Finding{
-		RuleName: ruleName, RuleType: rule.ModeCF, Severity: rule.SeverityHigh,
+		RuleID: ruleName, RuleName: ruleName, RuleType: rule.ModeCF, Severity: rule.SeverityHigh,
 		Message: message, Confidence: confidence, Subject: nodes[0], Target: nodes[len(nodes)-1], Path: path,
 	}
 }

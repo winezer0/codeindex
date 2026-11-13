@@ -1,0 +1,36 @@
+rules:
+  - id: builtin-go-http-timeout
+    name: Go - HTTP effective request deadline
+    description: |
+      Candidate signal only; verify resource.missing_timeout against effective controls
+      Inspect the effective Client.Timeout, request context deadline or cancellation, transport timeouts and relevant response consumption. A missing Timeout field alone is not proof.
+      Trace custom transports and blocking callbacks; verify the deadline covers their actual blocking operations. URL allowlisting and redirect rejection do not establish a time bound.
+      Require reachable attacker-influenceable stalling and material impact; retain unresolved effective client or caller deadlines as needs_review.
+    severity: medium
+    category: resource.missing_timeout
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - '^net/http\.Get$'
+      - '^net/http\.Post$'
+      - '^net/http\.Head$'
+      - '^net/http\.Client\.Do$'
+    test_cases:
+      - name: excludes header methods with a similar qualified name
+        expect: no_match
+        files:
+          - path: header.go
+            fixture: vulndemo/others/rule-audit-obligations/near_http_names.go
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

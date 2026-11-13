@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-xss-03
+      name: Go - html/template.URL
+      description: marks content as safe URL; bypasses auto-escaping and may lead to XSS
+      severity: high
+      category: web.xss
+      languages:
+        - go
+      sinks:
+        - html/template.URL
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "html/template"
+                )
+                func run() {
+                  _ = template.URL("https://example.invalid")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

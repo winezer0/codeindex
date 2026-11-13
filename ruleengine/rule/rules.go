@@ -87,7 +87,8 @@ type EdgeFilters struct {
 
 // RuleFile is the top-level root structure for a rule file.
 type RuleFile struct {
-	Rules []Rule `yaml:"rules" json:"rules"`
+	BuiltinRevision string `yaml:"builtin_revision,omitempty" json:"builtin_revision,omitempty"`
+	Rules           []Rule `yaml:"rules" json:"rules"`
 }
 
 // GetMode returns the explicitly configured matching strategy.

@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-file-read-01
+      name: Go - os.Open
+      description: opens file; path from user input may lead to arbitrary file read
+      severity: high
+      category: file.access
+      languages:
+        - go
+      sinks:
+        - os.Open
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "os"
+                )
+                func run() {
+                  _, _ = os.Open("config.ini")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

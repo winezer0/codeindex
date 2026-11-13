@@ -18,6 +18,64 @@ type Invocation struct {
 	Arguments, Results []*basetypes.Edge
 }
 
+// SameInvocation shares exact binding matching with the parent materializer.
+// Missing occurrence IDs remain compatible; evidence promotion requires them separately.
+func SameInvocation(call, edge *basetypes.Edge) bool {
+	if call == nil || edge == nil {
+		return false
+	}
+	caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	callSite, _ := call.Meta[basetypes.MetaCallSiteID].(string)
+	edgeSite, _ := edge.Meta[basetypes.MetaCallSiteID].(string)
+	return caller == call.From && callSite != "" && callSite == edgeSite &&
+		call.SourceCol > 0 && call.SourceFile == edge.SourceFile && call.Line == edge.Line && call.SourceCol == edge.SourceCol &&
+		call.Meta[basetypes.MetaOccurrenceID] == edge.Meta[basetypes.MetaOccurrenceID]
+}
+
+// bindingConflicts excludes known contradictions without treating missing identity as conflict.
+func bindingConflicts(call, edge *basetypes.Edge) bool {
+	if call == nil || edge == nil {
+		return true
+	}
+	fact, owner := basetypes.DataflowFactFromEdge(edge), basetypes.DataflowFactFromEdge(call)
+	if owner.CallerCallable != "" && owner.CallerCallable != call.From ||
+		fact.CallerCallable != "" && fact.CallerCallable != call.From ||
+		fact.CallSiteID != "" && owner.CallSiteID != "" && fact.CallSiteID != owner.CallSiteID ||
+		fact.OccurrenceID != "" && owner.OccurrenceID != "" && fact.OccurrenceID != owner.OccurrenceID ||
+		edge.SourceFile != "" && call.SourceFile != "" && edge.SourceFile != call.SourceFile ||
+		edge.Line > 0 && call.Line > 0 && edge.Line != call.Line ||
+		edge.SourceCol > 0 && call.SourceCol > 0 && edge.SourceCol != call.SourceCol {
+		return true
+	}
+	if basetypes.IsResolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != call.To {
+		return true
+	}
+	switch edge.Kind {
+	case basetypes.EdgeReturnsTo:
+		return fact.HasReturnIndex && fact.ReturnIndex < 0 || edge.From != "" && edge.From != call.To && edge.From != call.From
+	case basetypes.EdgeArgOf:
+		return basetypes.IsResolvedTarget(edge.To) && edge.To != call.To ||
+			fact.HasArgIndex && (fact.ArgIndex <= 0 || call.ArgCount != nil && call.ArgCount.IsExact() && fact.ArgIndex > call.ArgCount.Min)
+	default:
+		return false
+	}
+}
+
+// compatibleInvocation prevents contradictory bindings from producing or discharging model proof.
+func compatibleInvocation(invocation Invocation) Invocation {
+	filter := func(edges []*basetypes.Edge) []*basetypes.Edge {
+		var kept []*basetypes.Edge
+		for _, edge := range edges {
+			if !bindingConflicts(invocation.Call, edge) {
+				kept = append(kept, edge)
+			}
+		}
+		return kept
+	}
+	invocation.Arguments, invocation.Results = filter(invocation.Arguments), filter(invocation.Results)
+	return invocation
+}
+
 // Policy supplies existing caller budgets and complete-scope validation without importing the parent package.
 type Policy struct {
 	Limits           func(string) (valueflow.Limits, error)
@@ -59,6 +117,7 @@ func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, call
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		invocation = compatibleInvocation(invocation)
 		model := modelForCall(invocation.Call)
 		if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
 			continue

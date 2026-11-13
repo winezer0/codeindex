@@ -1,0 +1,27 @@
+rules:
+    - id: builtin-java-command-injection-02
+      name: Java - ProcessBuilder
+      description: detect Java ProcessBuilder usage
+      severity: high
+      category: injection.command
+      languages:
+        - java
+      sinks:
+        - ProcessBuilder
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.java
+              content: |-
+                class Program { void run() throws Exception { new ProcessBuilder("echo", "ok").start(); } }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.java
+              content: |-
+                class Program { void run() {} }

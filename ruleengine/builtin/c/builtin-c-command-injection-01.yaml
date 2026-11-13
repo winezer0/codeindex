@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-c-command-injection-01
+      name: C - system() call
+      description: detect C system() function
+      severity: high
+      category: injection.command
+      languages:
+        - c
+      sinks:
+        - system
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.c
+              content: |-
+                #include <stdlib.h>
+                int main() { system("echo ok"); return 0; }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.c
+              content: |-
+                int main() { return 0; }

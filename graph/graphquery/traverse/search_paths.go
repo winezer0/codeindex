@@ -63,6 +63,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	processedStates := 0
 	discovered := stringSet(roots)
 	var bindingGaps queryGapCollection
+	consistency := newCallConsistency(e.view, policy)
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			result.Truncated = true
@@ -130,9 +131,18 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			edges := edgesByNode[state.node]
 			if policy.Profile == basetypes.FlowTaint {
 				var gaps []bindingGap
-				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+				var err error
+				edges, gaps, err = consistency.filter(ctx, edges)
+				if err != nil {
+					result.Error = err
+					return result
+				}
 				for _, gap := range gaps {
 					bindingGaps.add(QueryGap{Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
+				}
+				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+				for _, gap := range gaps {
+						bindingGaps.add(QueryGap{Nature: consistency.accessDiagnosticNature(gap, state, reverse), Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
 				}
 				if scopeRejected[state.node] {
 					bindingGaps.add(QueryGap{Code: gapScopeConflict, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...)})
@@ -198,6 +208,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		mergedGaps.add(gap)
 	}
 	result.Gaps = mergedGaps.values
+	if policy.Profile == basetypes.FlowTaint {
+		result.Gaps = filterTargetOriginGaps(result.Gaps, result.Paths, reverse, policy.TargetOrigins)
+	}
 	return result
 }
 
@@ -367,6 +380,18 @@ func (e *Engine) traversalEdgesBatch(ctx context.Context, nodeIDs []string, reve
 	return e.view.OutgoingContextBatch(ctx, nodeIDs, policy)
 }
 func (e *Engine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool, policy Policy) bool {
+	if policy.Profile == basetypes.FlowTaint && !pathMatchesTargetOrigins(state.path, reverse, policy.TargetOrigins) {
+		if pathEndsAtUnresolved(state.path) {
+			result.BoundaryPaths = append(result.BoundaryPaths, state.path)
+		}
+		return false
+	}
+	if policy.Profile == basetypes.FlowTaint && !graphquery.HasValueFlowEvidence(state.path) {
+		if pathEndsAtUnresolved(state.path) {
+			result.BoundaryPaths = append(result.BoundaryPaths, state.path)
+		}
+		return false
+	}
 	if len(targets) > 0 {
 		if state.depth == 0 {
 			return false

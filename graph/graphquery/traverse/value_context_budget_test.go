@@ -28,5 +28,7 @@ func TestValueContextBudget(t *testing.T) {
 	require.True(t, exceedsValueContextBudget(state, edge, true, policy))
 	require.False(t, exceedsValueContextBudget(state, edge, false, policy))
 	edge.SourceCol, edge.Line = 0, 0
+	require.True(t, exceedsValueContextBudget(state, edge, true, policy))
+	delete(edge.Meta, basetypes.MetaCallerCallable)
 	require.False(t, exceedsValueContextBudget(state, edge, true, policy))
 }

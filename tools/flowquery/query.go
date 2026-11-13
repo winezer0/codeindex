@@ -42,7 +42,9 @@ func (s *Service) Execute(ctx context.Context, req toolscontract.FlowPathRequest
 	normalized := flowresult.Normalize(traced.Query, traced.Policy.IncludeEvidenceEdges)
 	sources := existingIDs(req.SourceIDs, traced.Existing)
 	targets := existingIDs(req.TargetIDs, traced.Existing)
-	normalized.Paths = mergeZeroHopPaths(normalized.Paths, sources, targets, traced.Policy.Budget.MaxPaths)
+	if req.Profile != basetypes.FlowTaint && req.Profile != basetypes.FlowData {
+		normalized.Paths = mergeZeroHopPaths(normalized.Paths, sources, targets, traced.Policy.Budget.MaxPaths)
+	}
 	projected, err := s.project(ctx, projectionInput{Request: req, Policy: traced.Policy, Revision: traced.Revision, Existing: traced.Existing, Traced: normalized})
 	if err != nil {
 		return ExecutionResult{}, err
@@ -136,12 +138,17 @@ func mergeZeroHopPaths(paths []graphquery.Path, sources, targets []string, maxPa
 // normalization. Adapters may call it to report the same effective query that
 // the executor will use.
 func CompilePolicy(req toolscontract.FlowPathRequest) querypolicy.Policy {
+	profile := req.Profile
+	// Public data-path queries use propagation semantics; raw relation reads remain native.
+	if profile == basetypes.FlowData {
+		profile = basetypes.FlowTaint
+	}
 	maxDepth := req.MaxDepth
 	if maxDepth > 64 {
 		maxDepth = 64
 	}
 	return querypolicy.Normalize(querypolicy.Policy{
-		Profile: req.Profile,
+		Profile: profile,
 		Budget: querypolicy.Budget{
 			MaxNodes: req.MaxNodes, MaxDepth: maxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget,
 			MaxStates: req.MaxStates, MaxFanout: req.MaxFanout,
@@ -150,6 +157,7 @@ func CompilePolicy(req toolscontract.FlowPathRequest) querypolicy.Policy {
 		AllowedKinds:               req.EdgeKinds,
 		SourceReturnIndexes:        req.SourceReturnIndexes,
 		TargetArgIndexes:           req.TargetArgIndexes,
+		TargetOrigins:              req.TargetOrigins,
 		RouteHandlersProjection:    projectionMode(req.RouteHandlersProjection),
 		MethodDispatchProjection:   projectionMode(req.MethodDispatchProjection),
 		IncludeDynamicCandidates:   req.IncludeDynamicCandidates,

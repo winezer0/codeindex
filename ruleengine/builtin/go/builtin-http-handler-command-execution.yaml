@@ -1,0 +1,33 @@
+rules:
+    - id: builtin-http-handler-command-execution
+      name: HTTP handler calls command execution
+      description: detects HTTP handler reaching os/exec
+      severity: high
+      category: injection.command
+      languages:
+        - go
+      sources:
+        - '*Handler*'
+      sinks:
+        - os/exec.Command
+        - os/exec.CommandContext
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects connected source and sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("context"; "os/exec")
+                func AdminHandler() { _ = exec.CommandContext(context.Background(), "echo", "ok") }
+        - name: ignores disconnected or missing sink
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func AdminHandler() {}

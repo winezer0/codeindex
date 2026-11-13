@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-sensitive-data-read-01
+      name: Go - os.Getenv
+      description: reads environment variables; may leak sensitive configuration
+      severity: medium
+      category: disclosure.information
+      languages:
+        - go
+      sinks:
+        - os.Getenv
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: call
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "os"
+                )
+                func run() {
+                  _ = os.Getenv("TOKEN")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

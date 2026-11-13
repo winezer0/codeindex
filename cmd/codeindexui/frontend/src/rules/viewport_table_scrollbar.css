@@ -1,0 +1,2 @@
+.viewport-table-scrollbar { position: fixed; bottom: 0; z-index: 20; height: 16px; overflow-x: auto; overflow-y: hidden; background: #eef2f3; box-shadow: 0 -1px 3px rgba(24,38,43,.16); }
+.viewport-table-scrollbar > div { height: 1px; }

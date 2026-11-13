@@ -17,7 +17,7 @@
 - `valueendpoint`：在当前查询快照内完成 TF 参数/返回槽位发现与端点规范化，保留 source/sink 和根节点归属；不实现第二套图遍历。
 - `evidencekind`、`severity`：中立确认契约和严重程度枚举。
 
-规则库由调用方提供；MGSAST 继续维护 `mgsast/rules/`。格式与计划的旧包已删除，调用方直接导入本模块，不需要 MGSAST。
+`builtin` 嵌入默认规则，`catalog` 将其与调用方指定的用户目录及启停策略合并，`rulehttp` 提供共享管理与规则测试接口。MGSAST 保留自己的用户规则配置和审计适配；本模块无需依赖 MGSAST。规则前端位于 `cmd/codeindexui/frontend/src/rules`，仅属于 CodeIndexUI，不提供跨应用前端包。
 
 ## 独立扫描入口
 

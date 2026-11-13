@@ -810,6 +810,41 @@ func TestTaintProfileSeparatesKnownCallsitesFromRelevantConflicts(t *testing.T) 
 	}
 }
 
+// TestReverseReturnWithoutCallsiteKeepsCallerOwnership isolates incomplete return bindings.
+func TestReverseReturnWithoutCallsiteKeepsCallerOwnership(t *testing.T) {
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeArgOf, basetypes.EdgeCalls} {
+		t.Run(string(kind), func(t *testing.T) {
+			ctx := context.Background()
+			g := graph_memory.New()
+			for _, id := range []string{"actual", "foreign", "shared", "result", "sink"} {
+				if err := g.AddNodeContext(ctx, &basetypes.Node{ID: id, Kind: basetypes.KindFunction}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			edges := []*basetypes.Edge{
+				{From: "actual", To: "shared", Kind: kind, Meta: map[string]any{basetypes.MetaCallerCallable: "actual", basetypes.MetaCallSiteID: "actual-site", basetypes.MetaArgIndex: 1}},
+				{From: "foreign", To: "shared", Kind: kind, Meta: map[string]any{basetypes.MetaCallerCallable: "foreign", basetypes.MetaCallSiteID: "foreign-site", basetypes.MetaArgIndex: 1}},
+				{From: "shared", To: "result", Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaCallerCallable: "actual", basetypes.MetaReturnPosition: 0}},
+				{From: "result", To: "sink", Kind: basetypes.EdgeArgOf, Meta: map[string]any{basetypes.MetaCallerCallable: "actual", basetypes.MetaCallSiteID: "sink-site", basetypes.MetaArgIndex: 1}},
+			}
+			for _, edge := range edges {
+				if err := g.AddEdgeContext(ctx, edge); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := mustEngine(t, g).QueryContext(ctx, QueryRequest{Starts: []string{"sink"}, Direction: querypolicy.DirectionReverse,
+				Policy: Policy{Profile: basetypes.FlowTaint, Budget: Budget{MaxDepth: 6}, ReturnMode: querypolicy.ReturnTopPaths}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"actual", "shared", "result", "sink"}
+			if len(result.Paths) != 1 || !slices.Equal(result.Paths[0].Nodes, want) {
+				t.Fatalf("paths = %+v, want caller-bound %v", result.Paths, want)
+			}
+		})
+	}
+}
+
 func TestTaintCallFrameRejectsOccurrenceAndCalleeMismatch(t *testing.T) {
 	argument := &basetypes.Edge{From: "value", To: "callee", Kind: basetypes.EdgeArgOf, Meta: map[string]any{
 		basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "call-occurrence", basetypes.MetaArgIndex: 3, basetypes.MetaCallerCallable: "caller",
@@ -1291,6 +1326,18 @@ func TestTaintReversePreservesCallSiteValueChain(t *testing.T) {
 	command := &basetypes.Node{Kind: basetypes.KindLocal, Name: "cmd", QualName: "unsafe.cmd", FilePath: "handler.go", StartLine: 18}
 	sink := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command"}
 	nodes := []*basetypes.Node{route, handler, requestAPI, host, format, command, sink}
+	format.InitNodeID()
+	// Unrelated handlers share the formatter symbol, but not its invocation.
+	for _, name := range []string{"BadTemplate1", "BadTemplate2"} {
+		sibling := &basetypes.Node{Kind: basetypes.KindFunction, Name: name, QualName: "unsafe." + name, FilePath: "ssti.go", StartLine: 16}
+		sibling.InitNodeID()
+		if err := graph.AddNodeContext(ctx, sibling); err != nil {
+			t.Fatal(err)
+		}
+		if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: sibling.ID, To: format.ID, Kind: basetypes.EdgeCalls, SourceFile: "ssti.go", Line: 17, Meta: map[string]any{basetypes.MetaCallerCallable: sibling.ID, basetypes.MetaCallSiteID: name + "-format"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, node := range nodes {
 		node.InitNodeID()
 		if err := graph.AddNodeContext(ctx, node); err != nil {

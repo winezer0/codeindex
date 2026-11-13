@@ -1,0 +1,29 @@
+rules:
+    - id: builtin-php-command-injection-03
+      name: PHP - system()
+      description: detect PHP system() call
+      severity: high
+      category: injection.command
+      languages:
+        - php
+      sinks:
+        - system
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.php
+              content: |-
+                <?php
+                function run() { system("echo ok"); }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.php
+              content: |-
+                <?php
+                function run() { return 1; }

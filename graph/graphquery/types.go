@@ -28,6 +28,7 @@ type Path struct {
 	// Confidence is the effective path confidence when seed candidates are involved.
 	Confidence float64
 	// ValueProof is independent of relation resolution and whole-query completeness.
+	// It is empty when the path contains no value propagation evidence.
 	ValueProof string
 }
 
@@ -49,10 +50,10 @@ type QueryResult struct {
 	Error error
 }
 
-// QueryGap records incomplete reachability evidence without claiming that a
-// target is unreachable. Adapters can preserve this information across
-// process or package boundaries.
+// QueryGap records normal exclusions or incomplete evidence without claiming
+// that a target is unreachable. Nature keeps their completeness effects explicit.
 type QueryGap struct {
+	Nature           analysiscontract.DiagnosticNature
 	Diagnostic       *basetypes.StageDiagnostic
 	Code             string
 	Scope            analysiscontract.GapScope
@@ -237,7 +238,7 @@ const (
 	TruncationFanoutBudget  = "fanout_budget"
 	TruncationCancelled     = "cancelled"
 	TruncationGeneric       = "truncated"
-	GapNoPath               = "no_path"
+	GapNoPath               = analysiscontract.GapNoPath
 	TruncationMaxFanout     = "max_fanout"
 	TruncationMaxPaths      = "max_paths"
 	TruncationMaxStates     = "max_states"

@@ -22,6 +22,7 @@ type PotentialPath struct {
 
 // Gap describes incomplete path evidence without claiming non-reachability.
 type Gap struct {
+	Nature            analysiscontract.DiagnosticNature
 	Diagnostic        *basetypes.StageDiagnostic
 	Code              string
 	Scope             analysiscontract.GapScope
@@ -74,7 +75,7 @@ func Normalize(input graphquery.QueryResult, includeEvidenceEdges bool) Result {
 		if scope == "" {
 			scope = analysiscontract.GapScopeForEndpoints(gap.From, gap.To)
 		}
-		output.Gaps = append(output.Gaps, Gap{Diagnostic: gap.Diagnostic, Code: gap.Code, Scope: scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), BoundaryEdge: gap.BoundaryEdge, Kind: gap.Kind, Truncated: gap.Truncated, LowerBound: optionalInt(gap.LowerBound)})
+		output.Gaps = append(output.Gaps, Gap{Nature: analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated), Diagnostic: gap.Diagnostic, Code: gap.Code, Scope: scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), BoundaryEdge: gap.BoundaryEdge, Kind: gap.Kind, Truncated: gap.Truncated, LowerBound: optionalInt(gap.LowerBound)})
 	}
 	if len(output.Paths) > 0 {
 		value := len(output.Paths[0].Edges)

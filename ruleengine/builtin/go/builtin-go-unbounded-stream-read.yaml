@@ -1,0 +1,29 @@
+rules:
+  - id: builtin-go-unbounded-stream-read
+    name: Go - stream read byte budget
+    description: |
+      Candidate signal only; verify resource.unbounded_read against effective controls
+      Identify the producer and attacker influence over response, request or decoded byte growth; inspect callers and actual reader wrappers before this operation.
+      Verify an effective byte limit before allocation, including LimitReader, MaxBytesReader or equivalent upstream bounds. A bounded reader remains a candidate but disproves this risk when the limit is effective.
+      Assess independent memory or time exhaustion even if URL containment is safe. Keep unresolved producer bounds as needs_review; the API name alone is not proof.
+    severity: medium
+    category: resource.unbounded_read
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "io.ReadAll"
+      - "io/ioutil.ReadAll"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

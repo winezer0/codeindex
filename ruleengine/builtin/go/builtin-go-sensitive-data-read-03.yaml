@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-sensitive-data-read-03
+      name: Go - ioutil.ReadFile
+      description: reads file content (deprecated wrapper); may leak sensitive data
+      severity: medium
+      category: disclosure.information
+      languages:
+        - go
+      sinks:
+        - io/ioutil.ReadFile
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: call
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "io/ioutil"
+                )
+                func run() {
+                  _, _ = ioutil.ReadFile("config.ini")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

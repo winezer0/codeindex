@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-csharp-command-injection-01
+      name: C# - Process.Start()
+      description: detect C# Process.Start() call
+      severity: high
+      category: injection.command
+      languages:
+        - csharp
+      sinks:
+        - Start
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.cs
+              content: |-
+                using System.Diagnostics;
+                class Program { static void Run() { Process.Start("cmd"); } }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.cs
+              content: |-
+                class Program { static void Run() {} }

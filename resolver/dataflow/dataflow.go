@@ -273,6 +273,7 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	oldKey := basetypes.EdgeKeyOf(e)
 	replacement := *e
 	replacement.From = resolvedCallee
+	replacement.Origin = basetypes.ReturnBindingOrigin(&replacement)
 	if err := inheritCallableCreator(ctx, g, &replacement, resolvedCallee); err != nil {
 		return err
 	}

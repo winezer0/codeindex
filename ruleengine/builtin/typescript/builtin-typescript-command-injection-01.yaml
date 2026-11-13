@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-typescript-command-injection-01
+      name: TypeScript - child_process.execSync()
+      description: detect TypeScript execSync() call
+      severity: high
+      category: injection.command
+      languages:
+        - typescript
+      sinks:
+        - execSync
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.ts
+              content: |-
+                import { execSync } from "child_process";
+                function run(): void { execSync("echo ok"); }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.ts
+              content: |-
+                function run(): number { return 1; }

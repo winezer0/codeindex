@@ -48,7 +48,10 @@ func normalizeRules(values []rule.Rule, modes []rule.RuleMode) ([]PlannedRule, e
 		if err := current.Validate(); err != nil {
 			return nil, fmt.Errorf("scan plan: rule %q: %w", current.Name, err)
 		}
-		id := strings.TrimSpace(current.Name)
+		id := strings.TrimSpace(current.ID)
+		if id == "" {
+			return nil, fmt.Errorf("scan plan: rule %q requires an ID", current.Name)
+		}
 		if _, exists := seen[id]; exists {
 			return nil, fmt.Errorf("scan plan: duplicate rule id %q", id)
 		}

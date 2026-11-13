@@ -131,6 +131,10 @@ func effectiveOptions(options toolscontract.FlowQueryOptions, policy querypolicy
 	}
 	options.SourceReturnIndexes = cloneSlotConstraints(policy.SourceReturnIndexes)
 	options.TargetArgIndexes = cloneSlotConstraints(policy.TargetArgIndexes)
+	options.TargetOrigins = make(map[string][]string, len(policy.TargetOrigins))
+	for target, origins := range policy.TargetOrigins {
+		options.TargetOrigins[target] = slices.Clone(origins)
+	}
 	options.TraversalBoundary = toolscontract.TraversalBoundaryFilter{
 		ExternalModules: string(policy.TraversalBoundary.ExternalModules), StandardLibrary: string(policy.TraversalBoundary.StandardLibrary),
 		CrossLanguage: string(policy.TraversalBoundary.CrossLanguage), SyntheticNodes: string(policy.TraversalBoundary.SyntheticNodes),

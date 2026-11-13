@@ -147,6 +147,7 @@ func derivePathState(path Path) ResolutionState {
 }
 
 type queryGapIdentity struct {
+	nature                                               analysiscontract.DiagnosticNature
 	diagnostic, code, from, to, breakpoint, prefix, edge string
 	scope                                                analysiscontract.GapScope
 	kind                                                 basetypes.EdgeKind
@@ -167,6 +168,7 @@ func gapIdentity(gap QueryGap) queryGapIdentity {
 		prefix.WriteString(id)
 	}
 	key := queryGapIdentity{
+		nature:     analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated),
 		diagnostic: basetypes.ValueFlowDiagnosticIdentity(gap.Diagnostic), code: gap.Code,
 		scope: gap.Scope, from: gap.From, to: gap.To, breakpoint: gap.BreakpointNodeID,
 		prefix: prefix.String(), kind: gap.Kind, hasEdge: gap.BoundaryEdge != nil,

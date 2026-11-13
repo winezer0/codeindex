@@ -56,6 +56,9 @@ func pairResults(sources, targets []string, existing map[string]bool, result too
 }
 
 func gapAppliesToPair(gap toolscontract.Gap, source, target string, context pairGapContext) bool {
+	if analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated) == analysiscontract.DiagnosticFiltered {
+		return false
+	}
 	if len(gap.PrefixNodeIDs) > 0 && gap.PrefixNodeIDs[0] != source {
 		return false
 	}
@@ -190,7 +193,7 @@ func pairHasIncompleteEvidence(pair toolscontract.FlowPairResult, result toolsco
 		if !containsID(pair.GapIDs, gap.ID) {
 			continue
 		}
-		if gap.Code != graphquery.GapNoPath || gap.Truncated {
+		if analysiscontract.GapAffectsCompleteness(gap.Nature, gap.Code, gap.Truncated) {
 			return true
 		}
 	}

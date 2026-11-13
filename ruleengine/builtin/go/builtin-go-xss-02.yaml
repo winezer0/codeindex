@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-xss-02
+      name: Go - html/template.JS
+      description: marks content as safe JS; bypasses auto-escaping and may lead to XSS
+      severity: high
+      category: web.xss
+      languages:
+        - go
+      sinks:
+        - html/template.JS
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "html/template"
+                )
+                func run() {
+                  _ = template.JS("alert(1)")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

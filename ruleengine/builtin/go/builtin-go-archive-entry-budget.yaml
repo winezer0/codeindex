@@ -1,0 +1,27 @@
+rules:
+  - id: builtin-go-archive-entry-budget
+    name: Go - archive entry count budget
+    description: |
+      Candidate signal only; verify resource.exhaustion against effective controls
+      Inspect the containing iteration and attacker control of archive entries. Verify entry count, nesting, metadata and total work limits before repeated processing.
+      A per-file size limit or safe output path does not establish an archive entry count limit. Require reachable resource impact and check cancellation.
+    severity: medium
+    category: resource.exhaustion
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "archive/tar.Reader.Next"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

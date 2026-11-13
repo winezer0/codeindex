@@ -52,8 +52,10 @@ func collectEdges(edges iter.Seq[*basetypes.Edge], callers, files map[string]boo
 			continue
 		}
 		caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
-		if code := scopeGap(edge, caller, callers, files); code != "" {
-			facts.GapCodes = append(facts.GapCodes, code)
+		if included, code := edgeScope(edge, caller, callers, files); !included {
+			if code != "" {
+				facts.GapCodes = append(facts.GapCodes, code)
+			}
 			continue
 		}
 		copy := graphquery.CloneEnrichedFactSet(&graphquery.EnrichedFactSet{Edges: []*basetypes.Edge{edge}}).Edges[0]
@@ -96,21 +98,19 @@ func candidateScope(candidates []enrichment.FullValueFlowCandidate) (map[string]
 	return callers, files
 }
 
-// scopeGap permits only requested owners or explicitly ambiguous facts in a requested file.
-func scopeGap(edge *basetypes.Edge, caller string, callers, files map[string]bool) string {
+// edgeScope distinguishes excluded facts from facts whose ownership cannot be established.
+func edgeScope(edge *basetypes.Edge, caller string, callers, files map[string]bool) (bool, string) {
 	if len(callers) == 0 && len(files) == 0 {
-		return ""
+		return true, ""
 	}
-	if caller == "" {
-		if !files[basetypes.NormalizePhysicalPath(edge.SourceFile)] {
-			return graphquery.GapCandidateScopeUnresolved
-		}
-		return ""
+	if caller != "" && len(callers) > 0 {
+		// A known different owner is outside the selection, not unresolved.
+		return callers[caller] || callers[callable.CallableIdentityFromID(caller)], ""
 	}
-	if callers[caller] || callers[callable.CallableIdentityFromID(caller)] {
-		return ""
+	if edge.SourceFile != "" && len(files) > 0 {
+		return files[basetypes.NormalizePhysicalPath(edge.SourceFile)], ""
 	}
-	return graphquery.GapCandidateScopeUnresolved
+	return false, graphquery.GapCandidateScopeUnresolved
 }
 
 // collectNodes retains endpoint identities and location diagnostics before closing extraction storage.

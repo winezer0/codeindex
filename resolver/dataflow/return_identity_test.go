@@ -1,13 +1,63 @@
 package dataflow
 
 import (
+	"fmt"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
+
+// TestReturnIdentitySurvivesMaterialization preserves repeated-call and return-slot facts across backends.
+func TestReturnIdentitySurvivesMaterialization(t *testing.T) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			var store graph_store.Store = graph_memory.New()
+			if backend == "sqlite" {
+				db, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "identities.sqlite"))
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, db.Close()) })
+				store = db
+			}
+			want := map[string]*basetypes.Edge{}
+			for _, item := range []struct {
+				owner, site string
+				col         int
+			}{{"first", "outer", 5}, {"first", "nested", 20}, {"second", "outer", 5}} {
+				meta := map[string]any{basetypes.MetaCallerCallable: item.owner,
+					basetypes.MetaCalleeTarget: "read", basetypes.MetaCallSiteID: item.site,
+					basetypes.MetaOccurrenceID:  item.owner + ":" + item.site,
+					basetypes.MetaReturnsToCall: true, basetypes.MetaCandidate: true}
+				call := &basetypes.Edge{From: item.owner, To: "read", Kind: basetypes.EdgeCalls,
+					SourceFile: "flow.go", Line: 7, SourceCol: item.col, Meta: graphcopy.CloneMeta(meta)}
+				require.NoError(t, store.AddEdgeContext(t.Context(), call))
+				for slot := range 2 {
+					binding := graphcopy.CloneEdge(call)
+					binding.Kind = basetypes.EdgeReturnsTo
+					binding.To = fmt.Sprintf("%s:%s:%d", item.owner, item.site, slot)
+					binding.Meta[basetypes.MetaReturnPosition] = slot
+					require.NoError(t, store.AddEdgeContext(t.Context(), binding))
+					expected := graphcopy.CloneEdge(binding)
+					expected.From = "read"
+					want[binding.To] = expected
+				}
+			}
+			for range 2 {
+				require.NoError(t, MaterializeParams(t.Context(), store))
+			}
+			for id, expected := range want {
+				rows := graph_testutil.InEdges(t, t.Context(), store, id)
+				require.Equal(t, []*basetypes.Edge{expected}, rows)
+			}
+		})
+	}
+}
 
 // TestReturnIdentityUsesOriginalCaller repairs a previously resolved wrong overload and remains idempotent.
 func TestReturnIdentityUsesOriginalCaller(t *testing.T) {

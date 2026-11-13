@@ -1,0 +1,26 @@
+rules:
+    - id: user-ui-test-2
+      created_at: "2026-11-17T10:18:24Z"
+      updated_at: "2026-11-17T10:18:24Z"
+      name: UI test rule 2 (medium)
+      description: User rule for testing filtering, editing, enabling and deletion. Matches only the dedicated test marker.
+      severity: medium
+      category: disclosure.secret
+      suffixes:
+        - .conf
+      test_cases:
+        - name: matches dedicated test marker
+          expect: match
+          files:
+            - path: sample.conf
+              content: value=CODEINDEX_UI_TEST_MARKER_2
+        - name: ignores normal configuration
+          expect: no_match
+          files:
+            - path: sample.conf
+              content: value=normal
+      sinks:
+        - CODEINDEX_UI_TEST_MARKER_2
+      match: direct
+      verify: secret
+      locate: CODE

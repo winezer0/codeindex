@@ -1,0 +1,35 @@
+rules:
+    - id: builtin-go-deserialization-01
+      name: Go - encoding/gob.NewDecoder
+      description: GOB deserialization; untrusted data may lead to deserialization vulnerability
+      severity: high
+      category: deserialization.unsafe
+      languages:
+        - go
+      sinks:
+        - encoding/gob.NewDecoder
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "encoding/gob"
+                  "strings"
+                )
+                func run() {
+                  _ = gob.NewDecoder(strings.NewReader("data"))
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

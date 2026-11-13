@@ -148,15 +148,15 @@ func main() { dispatch(reflect.ValueOf(Runner{})) }
 	if err != nil {
 		t.Fatalf("FindCallees default: %v", err)
 	}
-	if len(without.Nodes) != 0 || !hasDynamicBoundary(without.Boundaries) {
-		t.Fatalf("default dynamic result = %+v, want a dynamic boundary and no candidate node", without)
+	if len(without.Nodes) != 1 || without.Nodes[0].Name != "MethodByName" || !hasDynamicBoundary(without.Boundaries) {
+		t.Fatalf("default dynamic result = %+v, want the actual receiver factory and a dynamic boundary", without)
 	}
 	with, err := service.FindCallees(t.Context(), contract.CallQueryRequest{Symbol: "dispatch", Depth: 1, Limit: 10, IncludeDynamicCandidates: true})
 	if err != nil {
 		t.Fatalf("FindCallees explicit: %v", err)
 	}
-	if len(with.Nodes) != 1 || with.Nodes[0].Name != "Run" || len(with.Edges) != 1 {
-		t.Fatalf("explicit dynamic result = %+v, want one projected candidate", with)
+	if len(with.Nodes) != 2 || len(with.Edges) != 2 || !slices.ContainsFunc(with.Nodes, func(node contract.NodeInfo) bool { return node.Name == "Run" }) || !slices.ContainsFunc(with.Nodes, func(node contract.NodeInfo) bool { return node.Name == "MethodByName" }) {
+		t.Fatalf("explicit dynamic result = %+v, want the actual factory and one projected candidate", with)
 	}
 }
 func hasDynamicBoundary(boundaries []contract.PotentialSinkInfo) bool {

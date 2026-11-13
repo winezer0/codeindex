@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/flowresult"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // QueryFlowNeighborhood exposes root-scoped outcomes over one canonical traversal.
@@ -43,7 +44,7 @@ func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.F
 			}
 			outcome.EdgeIDs = append(outcome.EdgeIDs, stableEvidenceID(flowEdgeEvidenceKind, identity))
 		}
-		if outcome.State == toolscontract.FlowRootNoPath && len(outcome.EdgeIDs) > 0 {
+		if req.Profile != basetypes.FlowTaint && req.Profile != basetypes.FlowData && outcome.State == toolscontract.FlowRootNoPath && len(outcome.EdgeIDs) > 0 {
 			outcome.State = toolscontract.FlowRootFound
 		}
 		if _, evaluated := traced.Query.RootEdges[root]; evaluated && outcome.State == toolscontract.FlowRootNotEvaluated {
@@ -72,7 +73,7 @@ func neighborhoodRoot(root string, exists bool, result toolscontract.FlowNeighbo
 		}
 	}
 	for _, gap := range result.Gaps {
-		if neighborhoodGapRoot(gap) == root {
+		if analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated) != analysiscontract.DiagnosticFiltered && neighborhoodGapRoot(gap) == root {
 			out.GapIDs = append(out.GapIDs, gap.ID)
 		}
 	}
@@ -114,7 +115,7 @@ func neighborhoodGapRoot(gap toolscontract.Gap) string {
 // neighborhoodHasGlobalGap keeps query-wide uncertainty without attaching it to an arbitrary root.
 func neighborhoodHasGlobalGap(gaps []toolscontract.Gap) bool {
 	for _, gap := range gaps {
-		if gap.Scope == analysiscontract.GapScopeQuery && gap.Code != graphquery.GapNoPath {
+		if gap.Scope == analysiscontract.GapScopeQuery && analysiscontract.GapAffectsCompleteness(gap.Nature, gap.Code, gap.Truncated) {
 			return true
 		}
 	}

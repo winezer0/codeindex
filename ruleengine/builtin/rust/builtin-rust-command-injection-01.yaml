@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-rust-command-injection-01
+      name: Rust - std::process::Command
+      description: detect Rust Command::new() call
+      severity: high
+      category: injection.command
+      languages:
+        - rust
+      sinks:
+        - (?:^|\.)spawn$
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.rs
+              content: |-
+                use std::process::Command;
+                fn main() { let _ = Command::new("echo").spawn(); }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.rs
+              content: |-
+                fn main() {}

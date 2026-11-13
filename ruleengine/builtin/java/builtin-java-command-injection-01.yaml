@@ -1,0 +1,27 @@
+rules:
+    - id: builtin-java-command-injection-01
+      name: Java - Runtime.exec()
+      description: detect Java Runtime.getRuntime().exec()
+      severity: high
+      category: injection.command
+      languages:
+        - java
+      sinks:
+        - ^java\.lang\.Runtime\.exec$
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.java
+              content: |-
+                class Program { void run() throws Exception { Runtime.getRuntime().exec("echo ok"); } }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.java
+              content: |-
+                class Program { void run() {} }

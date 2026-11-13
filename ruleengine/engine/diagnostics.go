@@ -15,7 +15,7 @@ const (
 	engineRequiredMessage      = "scanengine: engine is required"
 	invalidOptionsMessage      = "scanengine: engine options are invalid"
 	invalidRetentionMessage    = "scanengine: unsupported path retention policy %q"
-	duplicateRuleMessage       = "scanengine: duplicate rule name %q"
+	duplicateRuleMessage       = "scanengine: duplicate rule ID %q"
 	unsupportedModeMessage     = "scanengine: unsupported rule mode %q"
 	sessionRequiredMessage     = "scanengine: shared query session is required for %s mode"
 	invalidRuleMessage         = "rule %q: %w"

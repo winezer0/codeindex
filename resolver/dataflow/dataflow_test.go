@@ -13,6 +13,38 @@ import (
 
 var testParamID = basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "x", FilePath: "callee.go", StartLine: 1, IsResolved: true}.ToNodeID()
 
+// TestResolvedReturnBindingOrigin refines exact return assignments without promoting candidates.
+func TestResolvedReturnBindingOrigin(t *testing.T) {
+	for _, candidate := range []bool{false, true} {
+		t.Run(map[bool]string{false: "exact", true: "candidate"}[candidate], func(t *testing.T) {
+			graph := graph_memory.New()
+			callee := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "read", IsResolved: true}.ToNodeID()
+			value := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value", IsResolved: true}.ToNodeID()
+			returned := &basetypes.Edge{From: "owner", To: value, Kind: basetypes.EdgeReturnsTo,
+				SourceFile: "flow.go", Line: 4, SourceCol: 8, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaReturnsToCall: true,
+					basetypes.MetaReturnPosition: 0, basetypes.MetaCandidate: candidate}}
+			err := graph.AddBatchContext(t.Context(), []*basetypes.Node{
+				{ID: "owner", Kind: basetypes.KindFunction}, {ID: callee, Kind: basetypes.KindFunction}, {ID: value, Kind: basetypes.KindLocal},
+			}, []*basetypes.Edge{returned, {From: "owner", To: callee, Kind: basetypes.EdgeCalls, SourceFile: "flow.go", Line: 4, SourceCol: 8}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := rewriteReturnsTo(t.Context(), graph, returned); err != nil {
+				t.Fatal(err)
+			}
+			want := basetypes.OriginASTResolved
+			if candidate {
+				want = basetypes.OriginASTInferred
+			}
+			edges := graph_testutil.InEdges(t, t.Context(), graph, value)
+			if len(edges) != 1 || edges[0].Origin != want || edges[0].From != callee || edges[0].To != value || edges[0].Meta[basetypes.MetaReturnPosition] != 0 {
+				t.Fatalf("resolved binding = %+v, want %s with exact endpoints and slot 0", edges, want)
+			}
+		})
+	}
+}
+
 func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	tests := []struct {
 		name      string

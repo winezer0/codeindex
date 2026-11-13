@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-javascript-command-injection-01
+      name: JavaScript - child_process.execSync()
+      description: detect JavaScript execSync() call
+      severity: high
+      category: injection.command
+      languages:
+        - javascript
+      sinks:
+        - execSync
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.js
+              content: |-
+                const { execSync } = require("child_process");
+                function run() { execSync("echo ok"); }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.js
+              content: |-
+                function run() { return 1; }

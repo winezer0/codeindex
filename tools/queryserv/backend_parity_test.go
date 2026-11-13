@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -207,8 +208,12 @@ func TestMemorySQLiteStructuredTaintEvidenceParity(t *testing.T) {
 	if !reflect.DeepEqual(memoryResult, sqliteResult) {
 		t.Fatalf("structured taint differs:\nmemory=%+v\nsqlite=%+v", memoryResult, sqliteResult)
 	}
-	if len(memoryResult.Paths) != 1 || memoryResult.Paths[0].Classification != toolscontract.FlowPathVerified {
+	if len(memoryResult.Paths) != 1 || memoryResult.Paths[0].Classification != toolscontract.FlowPathCandidate {
 		t.Fatalf("structured taint result=%+v", memoryResult)
+	}
+	// Slots alone cannot replace the deliberately absent actual Calls evidence.
+	if len(memoryResult.Gaps) != 2 || memoryResult.Gaps[0].Code != graphquery.GapCallSiteMissing || memoryResult.Gaps[1].Code != graphquery.GapCallSiteMissing {
+		t.Fatalf("missing-call diagnostics = %+v", memoryResult.Gaps)
 	}
 	for _, edge := range memoryResult.Paths[0].Edges {
 		if edge.CallSiteID == "" || edge.OccurrenceID == "" {

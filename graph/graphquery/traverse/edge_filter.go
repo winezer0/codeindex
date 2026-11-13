@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
@@ -101,6 +102,10 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			}
 			if len(state.callFrames) > 0 {
 				frame := state.callFrames[len(state.callFrames)-1]
+				// A return binding constrains execution context even before a source is found.
+				if edge.Kind == basetypes.EdgeCalls && !frame.matchesCallContext(edge, fact) {
+					continue
+				}
 				if edge.Kind == basetypes.EdgeArgOf && frame.IndependentReturn {
 					continue
 				}
@@ -367,21 +372,11 @@ func returnedValueIntoSiblingCall(state pathState, edge *basetypes.Edge) bool {
 	return (kind == basetypes.KindLocal || kind == basetypes.KindParam) && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(previous.To).NodeKind)
 }
 
-func taintCarrierEdge(kind basetypes.EdgeKind) bool {
-	switch kind {
-	case basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
-		basetypes.EdgeCaptures, basetypes.EdgeSends, basetypes.EdgeRecvs:
-		return true
-	default:
-		return false
-	}
-}
-
 func taintCarrierEdgeForEdge(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
 	}
-	return taintCarrierEdge(edge.Kind)
+	return graphquery.IsValueFlowEdge(edge.Kind)
 }
 func policyDiagnostics(policy Policy) []QueryDiagnostic {
 	diagnostics := ValidateOptions(filterOptions(policy))

@@ -1,0 +1,5 @@
+// Public API surface composed from capability-specific clients.
+export { type ProjectScopeFilter, APIRequestError, describeAPIError, setProjectScope, request } from './api/client'
+export { type ProjectAction, getStatus, type RecentProjectStatus, getRecentProjectStatuses, closeProject, startProjectTask, getProjectTask, cancelProjectTask, getCodeIndexProjects, type ServerPathBrowseKind, type ServerPathEntry, type ServerPathListing, type ServerPathLocation, browseServerPath } from './features/workspace/api'
+export { type FileQueryOptions, type GraphFilterOptions, loadGraph, loadSourceSinkGraph, loadGraphFilterCatalog, type SymbolQueryOptions, type PackageOptions, loadPackageOptions, loadSymbol, searchNodes, loadFiles, type GraphInfoQueryOptions, loadNodes, type EntrypointQueryOptions, loadEntrypoints, loadEdges, loadUNRS, loadContractRelations, loadSource, loadImportBindings, type ImportBindingQueryOptions, loadProjectImportBindings, loadStats, type HotspotQueryOptions, loadHotspots } from './features/graph/api'
+export { resolveFlowAnchors, type FlowPathSort, type FlowPathRetention, loadCallTree, searchFlow } from './features/flow/api'

@@ -20,7 +20,8 @@ func TestSelectFindingsCoverageBoundaries(t *testing.T) {
 		{"argument slot", func(f *types.Finding) { f.Path[0].Edge.ArgIndex = 2; f.Path[0].Edge.HasArgIndex = true }, []string{"first", "second"}},
 		{"return slot", func(f *types.Finding) { f.Path[0].Edge.ReturnPosition = 1; f.Path[0].Edge.HasReturnPosition = true }, []string{"first", "second"}},
 		{"root", func(f *types.Finding) { f.RootID = "other" }, []string{"first", "second"}},
-		{"rule", func(f *types.Finding) { f.RuleName = "other" }, []string{"first", "second"}},
+		{"rule ID", func(f *types.Finding) { f.RuleID = "other" }, []string{"first", "second"}},
+		{"display name", func(f *types.Finding) { f.RuleName = "other" }, []string{"first"}},
 		{"query shape", func(f *types.Finding) { f.QueryShape = types.QueryShapeSinkOnly }, []string{"first", "second"}},
 		{"edge kind", func(f *types.Finding) { f.Path[0].Edge.Kind = "spawns" }, []string{"first", "second"}},
 	}

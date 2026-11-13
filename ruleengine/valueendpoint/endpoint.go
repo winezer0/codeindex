@@ -2,8 +2,37 @@
 package valueendpoint
 
 import (
+	"slices"
+
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
+
+// TargetOrigins preserves original query roots only for targets that actually shifted.
+// A directly selected shared sink remains a valid alternative to a discovered root.
+func TargetOrigins(endpoints []Endpoint) map[string][]string {
+	var result map[string][]string
+	for _, endpoint := range endpoints {
+		if endpoint.ID != "" && endpoint.RootID != "" && endpoint.ID != endpoint.RootID {
+			if result == nil {
+				result = make(map[string][]string)
+			}
+			result[endpoint.ID] = nil
+		}
+	}
+	for _, endpoint := range endpoints {
+		if _, shifted := result[endpoint.ID]; !shifted {
+			continue
+		}
+		root := endpoint.RootID
+		if root == "" {
+			root = endpoint.ID
+		}
+		if !slices.Contains(result[endpoint.ID], root) {
+			result[endpoint.ID] = append(result[endpoint.ID], root)
+		}
+	}
+	return result
+}
 
 // Endpoint is a graph endpoint with optional value-flow slot evidence.
 type Endpoint struct {

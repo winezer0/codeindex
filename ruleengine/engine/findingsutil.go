@@ -23,6 +23,9 @@ func sortFindings(findings []*types.Finding) {
 		if oi != oj {
 			return oi < oj
 		}
+		if findings[i].RuleName != findings[j].RuleName {
+			return findings[i].RuleName < findings[j].RuleName
+		}
 		return findingStableIdentity(findings[i]) < findingStableIdentity(findings[j])
 	})
 }
@@ -78,7 +81,7 @@ func findingIdentity(f *types.Finding) string {
 	}
 	var builder strings.Builder
 	parts := []string{
-		f.RuleName, string(f.RuleType), f.RootID, string(f.QueryShape), sourceID, targetID, f.FilePath,
+		f.RuleID, string(f.RuleType), f.RootID, string(f.QueryShape), sourceID, targetID, f.FilePath,
 		fmt.Sprint(f.StartLine), fmt.Sprint(f.EndLine),
 		fmt.Sprint(f.StartColumn), fmt.Sprint(f.EndColumn),
 		f.PatternUsed, pathIdentity,

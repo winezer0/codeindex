@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/dataflow/externalflow"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -126,12 +127,7 @@ func (r *candidateCallReader) GetOutEdgesContext(ctx context.Context, id string)
 
 // sameCandidateCall requires the exact source occurrence and explicit caller identity.
 func sameCandidateCall(call, edge *basetypes.Edge) bool {
-	caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
-	callSite, _ := call.Meta[basetypes.MetaCallSiteID].(string)
-	edgeSite, _ := edge.Meta[basetypes.MetaCallSiteID].(string)
-	return caller == call.From && callSite != "" && callSite == edgeSite &&
-		call.SourceCol > 0 && call.SourceFile == edge.SourceFile && call.Line == edge.Line && call.SourceCol == edge.SourceCol &&
-		call.Meta[basetypes.MetaOccurrenceID] == edge.Meta[basetypes.MetaOccurrenceID]
+	return externalflow.SameInvocation(call, edge)
 }
 
 // candidateFlowEdge detaches evidence and marks the temporary context as a potential alternative.

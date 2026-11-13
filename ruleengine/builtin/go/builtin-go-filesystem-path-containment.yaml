@@ -1,0 +1,37 @@
+rules:
+  - id: builtin-go-filesystem-path-containment
+    name: Go - filesystem path containment
+    description: |
+      Candidate signal only; verify file.path_traversal at the effective filesystem operation.
+      Inspect the path argument, its origin and the caller path, including request values,
+      archive entry metadata, concatenation, formatted paths and path-builder results.
+      Prove attacker control of path components, missing or ineffective containment and
+      an unauthorized read or write effect before confirming. A direct operation match is not proof.
+      Do not require filepath.Join or a configured source selector: discover relevant origins
+      from source and CodeIndex. A filename check does not necessarily constrain archive entry names.
+      Constant paths, trusted constrained values, effective local-path checks or root confinement
+      can disprove the risk. Cleaning or joining alone does not establish confinement.
+      For OpenFile inspect effective flags and access impact; do not assume that every open writes.
+    category: file.path_traversal
+    severity: high
+    languages: [go]
+    match: call
+    verify: data
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - os.Create
+      - os.OpenFile
+      - os.WriteFile
+      - ioutil.WriteFile
+    test_cases:
+      - name: detects aliased writes and archive-derived paths
+        expect: match
+        files:
+          - path: filesystem_paths.go
+            fixture: vulndemo/others/rule-audit-obligations/filesystem_paths.go
+      - name: ignores unrelated functions
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

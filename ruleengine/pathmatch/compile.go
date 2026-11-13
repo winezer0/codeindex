@@ -7,6 +7,7 @@ import (
 
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/ruleengine/rule"
+	"github.com/winezer0/codeindex/ruleengine/valueendpoint"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -22,6 +23,7 @@ func CompilePair(request PairRequest) (toolscontract.FlowPathRequest, error) {
 	}
 	options.SourceReturnIndexes = endpointIndexes(request.Sources, options.SourceReturnIndexes, true)
 	options.TargetArgIndexes = endpointIndexes(request.Sinks, options.TargetArgIndexes, false)
+	options.TargetOrigins = endpointTargetOrigins(request.Sinks, options.TargetOrigins)
 	return toolscontract.FlowPathRequest{FlowQueryOptions: options, SourceIDs: endpointIDs(request.Sources), TargetIDs: endpointIDs(request.Sinks)}, nil
 }
 
@@ -37,8 +39,31 @@ func CompileNeighborhood(request NeighborhoodRequest) (toolscontract.FlowNeighbo
 		options.SourceReturnIndexes = endpointIndexes(request.Endpoints, options.SourceReturnIndexes, true)
 	} else {
 		options.TargetArgIndexes = endpointIndexes(request.Endpoints, options.TargetArgIndexes, false)
+		options.TargetOrigins = endpointTargetOrigins(request.Endpoints, options.TargetOrigins)
 	}
 	return toolscontract.FlowNeighborhoodRequest{FlowQueryOptions: options, RootIDs: endpointIDs(request.Endpoints), Direction: direction}, nil
+}
+
+// endpointTargetOrigins shares shifted-target policy with the workbench endpoint adapter.
+func endpointTargetOrigins(endpoints []Endpoint, configured map[string][]string) map[string][]string {
+	values := make([]valueendpoint.Endpoint, 0, len(endpoints))
+	for _, endpoint := range endpoints {
+		values = append(values, endpoint.Endpoint)
+	}
+	derived := valueendpoint.TargetOrigins(values)
+	result := make(map[string][]string, len(configured)+len(derived))
+	for target, origins := range configured {
+		result[target] = append([]string(nil), origins...)
+	}
+	for target, origins := range derived {
+		if _, explicit := result[target]; !explicit {
+			result[target] = origins
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
 }
 
 // compileOptions owns Rule-specific profile, depth and confidence policy without traversing graphs.

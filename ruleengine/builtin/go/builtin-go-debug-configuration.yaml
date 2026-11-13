@@ -1,0 +1,28 @@
+rules:
+  - id: builtin-go-debug-configuration
+    name: Go - debug configuration signal
+    description: |
+      Candidate signal only; verify config.security against effective controls
+      Identify the configuration API or field semantics and the effective value after overrides; a matching identifier may be unrelated.
+      Trace reachable diagnostic output, endpoints or sensitive information exposure. Debug mode does not by itself prove a remote debug interface or confidential data disclosure.
+      Retain unknown runtime exposure as needs_review; assess configuration origin without inventing an HTTP parameter source.
+    severity: medium
+    category: config.security
+    languages: [go]
+    match: direct
+    verify: config
+    locate: CODE
+    sinks:
+      - "(?im)\\b[A-Za-z_][A-Za-z0-9_.]*\\.SetMode[\\t ]*\\([\\t ]*(?:[A-Za-z_][A-Za-z0-9_]*\\.)?DebugMode[\\t ]*\\)"
+      - "(?im)\\b(?:debug|debugmode|debug_mode|enabledebug)[\\t ]*(?::=|=|:)[\\t ]*true\\b"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

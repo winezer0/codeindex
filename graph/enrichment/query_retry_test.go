@@ -14,6 +14,52 @@ type retryTestProvider struct {
 	discoveryError, upgradeError error
 	discoveries, upgrades        int
 	budget                       FullValueFlowBudget
+	statuses                     []FullValueFlowUpgradeStatus
+	statusCandidates             []FullValueFlowCandidate
+}
+
+// FullValueFlowUpgradeStatus models revision-aware candidate selection without global snapshots.
+func (p *retryTestProvider) FullValueFlowUpgradeStatus(candidates []FullValueFlowCandidate) []FullValueFlowUpgradeStatus {
+	p.statusCandidates = candidates
+	var selected []FullValueFlowUpgradeStatus
+	for _, status := range p.statuses {
+		for _, candidate := range candidates {
+			if status.CandidateKey == CandidateIdentity(candidate) && status.Revision == candidate.Revision {
+				selected = append(selected, status)
+				break
+			}
+		}
+	}
+	return selected
+}
+
+// TestRetryStatusesAreRequestScoped rejects other candidates, revisions and budgets.
+func TestRetryStatusesAreRequestScoped(t *testing.T) {
+	candidate := FullValueFlowCandidate{FilePath: "a.go", FunctionID: "handler", Revision: "current"}
+	budget := DefaultFullValueFlowBudget()
+	want := FullValueFlowUpgradeStatus{CandidateKey: CandidateIdentity(candidate), Revision: candidate.Revision, Budget: budget, State: FullValueFlowUpgradeStateUpgraded}
+	otherCandidate, otherRevision, otherBudget := want, want, want
+	otherCandidate.CandidateKey = CandidateIdentity(FullValueFlowCandidate{FilePath: "other.go", FunctionID: "other"})
+	otherRevision.Revision = "old"
+	otherBudget.Budget.MaxCandidates++
+	for _, eligible := range []bool{true, false} {
+		t.Run(map[bool]string{true: "attempted", false: "not_attempted"}[eligible], func(t *testing.T) {
+			provider := &retryTestProvider{candidates: []FullValueFlowCandidate{candidate}, statuses: []FullValueFlowUpgradeStatus{otherCandidate, otherRevision, otherBudget, want}}
+			var got []FullValueFlowUpgradeStatus
+			err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider, CandidateResolver: provider, UpgradeStatus: provider}, FullValueFlowRetry{
+				Query:             func(context.Context) (bool, error) { return eligible, nil },
+				OnUpgradeStatuses: func(statuses []FullValueFlowUpgradeStatus) { got = statuses },
+			})
+			require.NoError(t, err)
+			if eligible {
+				require.Equal(t, NormalizeFullValueFlowCandidates([]FullValueFlowCandidate{candidate}), provider.statusCandidates)
+				require.Equal(t, []FullValueFlowUpgradeStatus{want}, got)
+			} else {
+				require.Nil(t, provider.statusCandidates)
+				require.Nil(t, got)
+			}
+		})
+	}
 }
 
 // ResolveFullValueFlowCandidates records bounded discovery without a graph dependency.

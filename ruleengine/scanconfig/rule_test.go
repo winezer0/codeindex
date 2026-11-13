@@ -24,3 +24,22 @@ func TestRuleConfigYAML(t *testing.T) {
 	require.Equal(t, config, reopened)
 	require.Error(t, yaml.Unmarshal([]byte("timeout: invalid\n"), &reopened))
 }
+
+// TestBuiltinDefaults verifies omitted and explicit startup switches after YAML decoding.
+func TestBuiltinDefaults(t *testing.T) {
+	for _, scenario := range []struct {
+		name string
+		yaml string
+		want bool
+	}{
+		{name: "omitted", yaml: "{}", want: true},
+		{name: "enabled", yaml: "builtin_enabled: true", want: true},
+		{name: "disabled", yaml: "builtin_enabled: false", want: false},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			var config RuleConfig
+			require.NoError(t, yaml.Unmarshal([]byte(scenario.yaml), &config))
+			require.Equal(t, scenario.want, config.BuiltinsEnabled())
+		})
+	}
+}

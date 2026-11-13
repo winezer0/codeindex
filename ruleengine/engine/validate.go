@@ -35,7 +35,7 @@ func (e *Engine) ValidateModes(modes ...rule.RuleMode) error {
 		expansion.MaxFunctionComplexity < 0 || expansion.MaxLoopDepth < 0 {
 		return fmt.Errorf(invalidOptionsMessage)
 	}
-	if err := validateUniqueRuleNames(e.rules); err != nil {
+	if err := validateUniqueRuleIDs(e.rules); err != nil {
 		return err
 	}
 	if len(modes) == 0 {
@@ -49,11 +49,11 @@ func (e *Engine) ValidateModes(modes ...rule.RuleMode) error {
 	return nil
 }
 
-// validateUniqueRuleNames rejects ambiguous rule identities.
-func validateUniqueRuleNames(rules *rule.RuleSet) error {
+// validateUniqueRuleIDs rejects ambiguous rule identities.
+func validateUniqueRuleIDs(rules *rule.RuleSet) error {
 	seen := make(map[string]struct{}, len(rules.Rules))
 	for index := range rules.Rules {
-		name := strings.TrimSpace(rules.Rules[index].Name)
+		name := strings.TrimSpace(rules.Rules[index].ID)
 		if name == "" {
 			continue
 		}

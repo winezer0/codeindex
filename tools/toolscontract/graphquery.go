@@ -244,6 +244,8 @@ type FlowPathRequest struct {
 
 // FlowQueryOptions is the shared policy and endpoint-slot contract for pair and neighborhood queries.
 type FlowQueryOptions struct {
+	// TargetOrigins binds each discovered sink to alternative original query roots.
+	TargetOrigins              map[string][]string     `json:"target_origins,omitempty"`
 	SourceReturnIndexes        map[string][]int        `json:"source_return_indexes,omitempty"`
 	TargetArgIndexes           map[string][]int        `json:"target_arg_indexes,omitempty"`
 	Profile                    basetypes.FlowProfile   `json:"profile"`

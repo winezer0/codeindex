@@ -1,0 +1,40 @@
+rules:
+    - id: builtin-configuration-token
+      name: Hardcoded configuration token
+      description: Potential configuration token exposure; inspect placeholders, actual usage and security impact during verification
+      severity: high
+      category: disclosure.secret
+      suffixes:
+        - .env
+        - .env.local
+        - .env.development
+        - .env.production
+        - .env.test
+        - .yaml
+        - .yml
+        - .json
+        - .ini
+        - .properties
+        - .toml
+        - .conf
+      test_cases:
+        - name: detects a configured API token
+          expect: match
+          files:
+            - path: service.ini
+              content: api_token=Q8v4Tz2pL9m6
+        - name: retains an environment reference for semantic verification
+          expect: match
+          files:
+            - path: service.ini
+              content: api_token=${API_TOKEN}
+        - name: ignores unrelated configuration
+          expect: no_match
+          files:
+            - path: service.ini
+              content: service_name=public_api
+      sinks:
+        - (?im)^\s*\{?\s*["']?(?:api_key|apikey|api_token|access_token|secret_key|auth_token)["']?\s*[:=]\s*[^\r\n]+
+      match: direct
+      verify: secret
+      locate: CODE

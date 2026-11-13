@@ -1,0 +1,30 @@
+rules:
+  - id: builtin-go-file-release
+    name: Go - file resource release
+    description: |
+      Candidate signal only; verify resource.exhaustion against effective controls
+      Track ownership of each successfully acquired file through normal, error and loop exits; verify Close, deferred Close or an explicit ownership transfer to a closing caller.
+      Do not require HTTP-controlled path bytes: repeated reachable acquisition can exhaust descriptors even when path containment is correct.
+      A missing local Close is not enough if a caller or returned owner releases the handle. Query the owner and retain needs_review when lifecycle facts are missing.
+    severity: medium
+    category: resource.exhaustion
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "os.Open"
+      - "os.OpenFile"
+      - "os.Create"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

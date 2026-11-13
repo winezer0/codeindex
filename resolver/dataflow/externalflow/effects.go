@@ -62,11 +62,60 @@ func (pass *materializer) bindResultSources(ctx context.Context, invocation Invo
 		edge := graphcopy.CloneEdge(result)
 		edge.Kind, edge.From, edge.Origin = basetypes.EdgeValueFlow, source, basetypes.OriginASTInferred
 		edge.Meta = modelMetadata(edge.Meta, model)
+		edge.Origin = modelResultOrigin(invocation, edge, model)
 		if err := pass.graph.AddEdgeContext(ctx, edge); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// modelResultOrigin grades only direct argument-to-return proof from a matched finite model.
+// Successful model metadata alone cannot supply missing actual invocation or slot identity.
+func modelResultOrigin(invocation Invocation, edge *basetypes.Edge, model *basetypes.ContentModel) string {
+	call := invocation.Call
+	if call == nil || model == nil || edge == nil || edge.Meta[basetypes.MetaValueProof] != basetypes.ValueProofVerified ||
+		basetypes.IsCandidateValueEdge(edge) || edge.Meta[basetypes.MetaValueAssumption] != nil ||
+		basetypes.IsCandidateValueEdge(call) || call.Meta[basetypes.MetaValueAssumption] != nil ||
+		!basetypes.IsResolvedTarget(call.From) || !basetypes.IsResolvedTarget(call.To) ||
+		call.SourceFile == "" || call.Line <= 0 || call.SourceCol <= 0 ||
+		!basetypes.IsResolvedEdge(call) ||
+		!basetypes.IsResolvedTarget(edge.From) || !basetypes.IsResolvedTarget(edge.To) ||
+		!SameInvocation(call, edge) || bindingConflicts(call, edge) {
+		return basetypes.OriginASTInferred
+	}
+	fact := basetypes.DataflowFactFromEdge(edge)
+	if fact.OccurrenceID == "" || !fact.HasReturnIndex || fact.ReturnIndex < 0 ||
+		edge.Meta[basetypes.MetaContentModel] != model.ID || edge.Meta[basetypes.MetaContentModelVersion] != model.Version {
+		return basetypes.OriginASTInferred
+	}
+	for _, argument := range invocation.Arguments {
+		if argument.From != edge.From {
+			continue
+		}
+		input := basetypes.DataflowFactFromEdge(argument)
+		if argument.Kind != basetypes.EdgeArgOf || argument.To != call.To || !input.HasArgIndex || input.ArgIndex <= 0 ||
+			input.OccurrenceID == "" || !SameInvocation(call, argument) || bindingConflicts(call, argument) ||
+			basetypes.IsCandidateValueEdge(argument) || argument.Meta[basetypes.MetaValueAssumption] != nil {
+			continue
+		}
+		if declaresArgumentReturn(model, input.ArgIndex, fact.ReturnIndex) {
+			return basetypes.OriginASTResolved
+		}
+	}
+	return basetypes.OriginASTInferred
+}
+
+// declaresArgumentReturn excludes receiver, field, callback and asynchronous effects from scalar grading.
+func declaresArgumentReturn(model *basetypes.ContentModel, argument, result int) bool {
+	for _, effect := range model.Effects {
+		if effect.From.Kind == basetypes.ContentPortArgument && effect.From.Field == "" &&
+			(effect.From.AllArguments || effect.From.Position == argument) &&
+			effect.To.Kind == basetypes.ContentPortReturn && effect.To.Field == "" && effect.To.Position == result {
+			return true
+		}
+	}
+	return false
 }
 
 // validValues delegates the authoritative scope boundary supplied by the caller.

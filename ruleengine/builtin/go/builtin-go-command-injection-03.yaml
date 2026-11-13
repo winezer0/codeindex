@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-go-command-injection-03
+      name: Go - os.StartProcess
+      description: starts a new process; unsanitized args may lead to command injection
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sinks:
+        - os.StartProcess
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "os"
+                )
+                func run() {
+                  _ , _ = os.StartProcess("/bin/echo", []string{"echo"}, &os.ProcAttr{})
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

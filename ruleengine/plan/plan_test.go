@@ -150,7 +150,7 @@ func regexRule(name string, mode rule.RuleMode, languages, sinks []string) rule.
 	if mode == rule.ModeNone {
 		locate = rule.LocateCode
 	}
-	return rule.Rule{Locate: locate, Verify: "data", Name: name, Description: "test", Severity: rule.SeverityHigh,
+	return rule.Rule{Locate: locate, Verify: "data", ID: name, Name: name, Description: "test", Severity: rule.SeverityHigh,
 		Category: rule.CategoryCommandInjection, Mode: mode, Languages: languages, Sinks: sinks}
 }
 

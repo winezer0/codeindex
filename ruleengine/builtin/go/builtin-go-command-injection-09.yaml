@@ -1,0 +1,30 @@
+rules:
+    - id: builtin-go-command-injection-09
+      name: Go - command execution syntax
+      description: matches Go command execution call syntax in source files
+      match: direct
+      verify: data
+      severity: high
+      category: injection.command
+      languages:
+        - go
+      sinks:
+        - (?:exec\.Command|exec\.CommandContext|os\.StartProcess|syscall\.Exec)\s*\(
+      locate: CODE
+      test_cases:
+        - name: detects exec Command syntax
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "os/exec"
+                func run() { _ = exec.Command("echo", "ok") }
+        - name: ignores unrelated output
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "fmt"
+                func run() { fmt.Println("ok") }

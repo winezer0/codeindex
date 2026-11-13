@@ -32,29 +32,30 @@ type PotentialPath struct {
 	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
 }
 
-// Gap explains incomplete call-path evidence. It must not be interpreted as
-// proof that a target is unreachable or that a finding is safe.
+// Gap describes a normal exclusion or an evidence limitation. Its nature must not
+// be interpreted as proof that a target is unreachable or that a finding is safe.
 type Gap struct {
-	Diagnostic        *basetypes.StageDiagnostic    `json:"diagnostic,omitempty"`
-	ID                string                        `json:"id,omitempty"`
-	Scope             analysiscontract.GapScope     `json:"scope,omitempty"`
-	Code              string                        `json:"code"`
-	From              string                        `json:"from,omitempty"`
-	To                string                        `json:"to,omitempty"`
-	BreakpointNodeID  string                        `json:"breakpoint_node_id,omitempty"`
-	PrefixNodeIDs     []string                      `json:"prefix_node_ids,omitempty"`
-	TargetNodeID      string                        `json:"target_node_id,omitempty"`
-	Kind              basetypes.EdgeKind            `json:"kind,omitempty"`
-	Origin            string                        `json:"origin,omitempty"`
-	Vias              []string                      `json:"vias,omitempty"`
-	DispatchReason    string                        `json:"dispatch_reason,omitempty"`
-	EvidenceEdges     []EdgeInfo                    `json:"evidence_edges,omitempty"`
-	CandidateNodeIDs  []string                      `json:"candidate_node_ids,omitempty"`
-	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
-	BoundaryEdge      *EdgeInfo                     `json:"boundary_edge,omitempty"`
-	Confidence        float64                       `json:"confidence,omitempty"`
-	Truncated         bool                          `json:"truncated,omitempty"`
-	LowerBound        *int                          `json:"lower_bound"`
+	Nature            analysiscontract.DiagnosticNature `json:"nature,omitempty"`
+	Diagnostic        *basetypes.StageDiagnostic        `json:"diagnostic,omitempty"`
+	ID                string                            `json:"id,omitempty"`
+	Scope             analysiscontract.GapScope         `json:"scope,omitempty"`
+	Code              string                            `json:"code"`
+	From              string                            `json:"from,omitempty"`
+	To                string                            `json:"to,omitempty"`
+	BreakpointNodeID  string                            `json:"breakpoint_node_id,omitempty"`
+	PrefixNodeIDs     []string                          `json:"prefix_node_ids,omitempty"`
+	TargetNodeID      string                            `json:"target_node_id,omitempty"`
+	Kind              basetypes.EdgeKind                `json:"kind,omitempty"`
+	Origin            string                            `json:"origin,omitempty"`
+	Vias              []string                          `json:"vias,omitempty"`
+	DispatchReason    string                            `json:"dispatch_reason,omitempty"`
+	EvidenceEdges     []EdgeInfo                        `json:"evidence_edges,omitempty"`
+	CandidateNodeIDs  []string                          `json:"candidate_node_ids,omitempty"`
+	CandidateEvidence []basetypes.CandidateEvidence     `json:"candidate_evidence,omitempty"`
+	BoundaryEdge      *EdgeInfo                         `json:"boundary_edge,omitempty"`
+	Confidence        float64                           `json:"confidence,omitempty"`
+	Truncated         bool                              `json:"truncated,omitempty"`
+	LowerBound        *int                              `json:"lower_bound"`
 }
 
 // GraphPath is an ordered graph traversal path.

@@ -21,6 +21,23 @@ type querySource struct {
 	failure       error
 }
 
+// TestShiftedSinkOriginsReachBothQueries shares endpoint policy with the workbench.
+func TestShiftedSinkOriginsReachBothQueries(t *testing.T) {
+	endpoints := []Endpoint{{Endpoint: valueendpoint.Endpoint{ID: "Write", RootID: "Output"}}}
+	pair, err := CompilePair(PairRequest{Rule: &rule.Rule{Mode: rule.ModeTF}, Sinks: endpoints})
+	if err != nil {
+		t.Fatal(err)
+	}
+	neighborhood, err := CompileNeighborhood(NeighborhoodRequest{Rule: &rule.Rule{Mode: rule.ModeTF}, Endpoints: endpoints})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{"Write": {"Output"}}
+	if !reflect.DeepEqual(pair.TargetOrigins, want) || !reflect.DeepEqual(neighborhood.TargetOrigins, want) {
+		t.Fatalf("lost original sink: pair=%v neighborhood=%v", pair.TargetOrigins, neighborhood.TargetOrigins)
+	}
+}
+
 // QueryFlowPaths records the exact compiled public request and returns partial native evidence.
 func (source *querySource) QueryFlowPaths(_ context.Context, request toolscontract.FlowPathRequest) (toolscontract.FlowPathResult, error) {
 	source.pairs = append(source.pairs, request)

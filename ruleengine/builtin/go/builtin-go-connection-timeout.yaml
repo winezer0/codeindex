@@ -1,0 +1,30 @@
+rules:
+  - id: builtin-go-connection-timeout
+    name: Go - connection effective deadline
+    description: |
+      Candidate signal only; verify resource.missing_timeout against effective controls
+      Inspect the effective dialer Timeout or Deadline and the context actually passed to the connection operation.
+      Check whether a custom callback ignores its context or invokes a non-context-aware dialer. A caller deadline only controls operations that observe it.
+      Require reachable material blocking risk; a missing explicit duration alone is not proof when an effective inherited bound exists.
+    severity: medium
+    category: resource.missing_timeout
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "net.Dial"
+      - "net.Dialer.Dial"
+      - "net.Dialer.DialContext"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

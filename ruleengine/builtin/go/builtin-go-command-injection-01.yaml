@@ -1,0 +1,31 @@
+rules:
+    - id: builtin-go-command-injection-01
+      name: Go - os/exec.Command
+      description: executes external command; unsanitized args may lead to command injection
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sinks:
+        - os/exec.Command
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects exec Command call
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "os/exec"
+                func run() { _ = exec.Command("echo", "ok") }
+        - name: ignores unrelated output
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "fmt"
+                func run() { fmt.Println("ok") }

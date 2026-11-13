@@ -1,13 +1,16 @@
 package rule
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Clone detaches all mutable definitions while preserving nil rule-set semantics.
 func (input *RuleSet) Clone() *RuleSet {
 	if input == nil {
 		return nil
 	}
-	output := &RuleSet{Rules: slices.Clone(input.Rules)}
+	output := &RuleSet{Rules: slices.Clone(input.Rules), Sources: maps.Clone(input.Sources)}
 	for index := range output.Rules {
 		current := &output.Rules[index]
 		current.Languages = slices.Clone(current.Languages)

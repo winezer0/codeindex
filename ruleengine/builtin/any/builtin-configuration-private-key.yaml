@@ -1,0 +1,43 @@
+rules:
+    - id: builtin-configuration-private-key
+      name: Configuration private key
+      description: Finds PEM private key blocks in configuration files
+      severity: critical
+      category: disclosure.secret
+      suffixes:
+        - .env
+        - .env.local
+        - .env.development
+        - .env.production
+        - .env.test
+        - .yaml
+        - .yml
+        - .json
+        - .ini
+        - .properties
+        - .toml
+        - .conf
+        - .pem
+        - .key
+      test_cases:
+        - name: detects a PEM private key block
+          expect: match
+          files:
+            - path: service.key
+              content: |-
+                -----BEGIN PRIVATE KEY-----
+                dGVzdC1wcml2YXRlLWtleQ==
+                -----END PRIVATE KEY-----
+        - name: ignores a PEM public key block
+          expect: no_match
+          files:
+            - path: service.key
+              content: |-
+                -----BEGIN PUBLIC KEY-----
+                dGVzdC1wdWJsaWMta2V5
+                -----END PUBLIC KEY-----
+      sinks:
+        - (?s)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----
+      match: direct
+      verify: secret
+      locate: CODE

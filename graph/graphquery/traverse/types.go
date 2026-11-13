@@ -93,7 +93,14 @@ func (frame taintCallFrame) matchesArgument(edge *basetypes.Edge, fact basetypes
 	}
 	targetMatches := edge != nil && (edge.To == frame.Callee || fact.CalleeTarget == frame.Callee ||
 		basetypes.UnresolvedCallTargetMatches(edge.To, frame.Callee) || basetypes.UnresolvedCallTargetMatches(fact.CalleeTarget, frame.Callee))
-	if edge == nil || edge.Kind != basetypes.EdgeArgOf || frame.CallSiteID == "" || dataflowCallSite(fact) != frame.CallSiteID || !targetMatches {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf || !targetMatches {
+		return false
+	}
+	// An incomplete return can still constrain its known caller without inventing a call site.
+	if frame.CallSiteID == "" && !frame.HasCaller {
+		return false
+	}
+	if frame.CallSiteID != "" && dataflowCallSite(fact) != frame.CallSiteID {
 		return false
 	}
 	if frame.HasCaller && fact.CallerCallable != frame.Caller {
@@ -127,7 +134,7 @@ func (frame taintCallFrame) matchesCallContext(edge *basetypes.Edge, fact basety
 
 func reverseCallFrameFromReturn(edge *basetypes.Edge, fact basetypes.DataflowFact) (taintCallFrame, bool) {
 	callSite := dataflowCallSite(fact)
-	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || callSite == "" {
+	if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || (callSite == "" && fact.CallerCallable == "") {
 		return taintCallFrame{}, false
 	}
 	frame := taintCallFrame{
@@ -151,7 +158,7 @@ func sourceBindingFromEdge(edge *basetypes.Edge, expectedCaller string) (taintSo
 		return taintSourceBinding{}, false
 	}
 	fact := basetypes.DataflowFactFromEdge(edge)
-	if !isRequestBindingCategory(fact.SemanticCategory) {
+	if !graphquery.IsRequestBindingCategory(fact.SemanticCategory) {
 		return taintSourceBinding{}, false
 	}
 	if expectedCaller != "" && fact.CallerCallable != expectedCaller {
@@ -331,15 +338,6 @@ func sourceReturnIndexState(edge *basetypes.Edge, source string, constraints map
 		}
 	}
 	return false, true
-}
-
-func isRequestBindingCategory(category string) bool {
-	switch category {
-	case "query_get", "form_value", "path_value", "header_value", "body_value", "cookie_value", "request_binding":
-		return true
-	default:
-		return false
-	}
 }
 
 const (

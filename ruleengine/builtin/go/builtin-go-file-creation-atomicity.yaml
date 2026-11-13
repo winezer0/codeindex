@@ -1,0 +1,29 @@
+rules:
+  - id: builtin-go-file-creation-atomicity
+    name: Go - file creation atomicity
+    description: |
+      Candidate signal only; verify concurrency.toctou against effective controls
+      Inspect path predictability, directory ownership, symlink following, permissions and atomic exclusive creation flags at the file boundary.
+      An in-process mutex does not prevent another process from replacing a shared-directory entry. An attacker-writable directory must be evidenced or retained as a precondition or gap.
+      Keep file creation atomicity independent from path traversal and byte growth. Atomic unique creation or effective protected directory ownership can disprove this risk.
+    severity: medium
+    category: concurrency.toctou
+    languages: [go]
+    match: call
+    verify: state
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "os.OpenFile"
+      - "os.Create"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

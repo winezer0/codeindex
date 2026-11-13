@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-weak-hash-algorithm
+      name: Use of weak hash algorithm
+      description: detects use of MD5/SHA1 and other insecure hashes
+      severity: medium
+      category: crypto.weak_algorithm
+      languages:
+        - go
+      sinks:
+        - md5\.(Sum|New)|sha1\.(New|Sum)
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: config
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "crypto/md5"
+                )
+                func run() {
+                  _ = md5.New()
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

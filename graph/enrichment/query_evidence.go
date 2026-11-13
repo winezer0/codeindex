@@ -25,9 +25,7 @@ func PairFlowRetryEligible(profile basetypes.FlowProfile, result toolscontract.F
 }
 
 func flowRetryEligible(profile basetypes.FlowProfile, evidence toolscontract.FlowEvidence, unrelated func(toolscontract.Gap) bool) bool {
-	if profile == basetypes.FlowCall {
-		return len(evidence.Paths) == 0
-	}
+	// Value-flow overlays cannot add missing Calls edges or external function bodies.
 	if profile != basetypes.FlowTaint && profile != basetypes.FlowData {
 		return false
 	}

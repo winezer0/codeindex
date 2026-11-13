@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-cpp-command-injection-02
+      name: C++ - popen() call
+      description: detect C++ popen() function
+      severity: high
+      category: injection.command
+      languages:
+        - cpp
+      sinks:
+        - popen
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.cpp
+              content: |-
+                #include <stdio.h>
+                int main() { popen("echo ok", "r"); return 0; }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.cpp
+              content: |-
+                int main() { return 0; }

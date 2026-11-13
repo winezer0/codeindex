@@ -1,0 +1,29 @@
+rules:
+  - id: builtin-go-unbounded-stream-copy
+    name: Go - stream copy byte budget
+    description: |
+      Candidate signal only; verify resource.unbounded_read against effective controls
+      Trace producer, destination and effective copied byte budget; distinguish disk, memory and response consumption.
+      Verify upstream reader limits, declared-size validation and aggregate quotas. Buffer size is not a total-byte limit.
+      Do not replace an independent transfer budget risk with nearby path traversal or SSRF. Require reachable attacker-influenceable growth and material impact.
+    severity: medium
+    category: resource.unbounded_read
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "io.Copy"
+      - "io.CopyBuffer"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

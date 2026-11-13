@@ -12,7 +12,15 @@ import (
 
 // RuleSet is a unified rule set storing all loaded rules.
 type RuleSet struct {
-	Rules []Rule
+	Rules   []Rule
+	Sources map[string]RuleSource `json:"sources,omitempty"`
+}
+
+// RuleSource records immutable source revisions alongside an execution snapshot.
+type RuleSource struct {
+	Origin          string `json:"origin"`
+	Revision        string `json:"revision"`
+	BuiltinRevision string `json:"builtin_revision,omitempty"`
 }
 
 // Loader is a rule loader that loads YAML rule files from the filesystem.

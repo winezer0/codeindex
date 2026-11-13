@@ -1,0 +1,35 @@
+rules:
+  - id: builtin-go-response-release
+    name: Go - HTTP response resource release
+    description: |
+      Candidate signal only; verify resource.exhaustion against effective controls
+      Inspect successful response ownership and Body.Close on every relevant path, including errors, redirects and loops; distinguish connection reuse from handle release.
+      URL allowlisting does not release response resources. Verify repeated reachability and material resource impact; explicit ownership transfer may discharge the obligation.
+    severity: medium
+    category: resource.exhaustion
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - '^net/http\.Get$'
+      - '^net/http\.Post$'
+      - '^net/http\.Head$'
+      - '^net/http\.Client\.Do$'
+    test_cases:
+      - name: excludes header methods with a similar qualified name
+        expect: no_match
+        files:
+          - path: header.go
+            fixture: vulndemo/others/rule-audit-obligations/near_http_names.go
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

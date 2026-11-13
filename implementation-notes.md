@@ -1,3 +1,102 @@
+## 2026-11-17 Shared rule engine and workbench
+
+- Directory follow-up: CodeIndexUI has no YAML configuration support. Remove the automatic config.yaml loader and -config; expose --rules-dir. Remove --builtin-rules following the updated requirement: builtins start enabled and users disable them through the Web rule-management page, with process-local changes resetting on restart. The existing catalog package owns ResolveUserDirectory and the absolute path/source result: explicit override, existing executable/rules, existing startup-working-directory/rules, then executable/rules as a future save destination. Select one directory, including empty directories; never merge or fall back after invalid/unreadable candidates. Resolve without creating directories; user saves retain the existing lazy filesystem behavior. Rules live directly under language buckets, without a default user layer. Embedded rules, ID replacement and process-local policy are unchanged.
+- Directory ownership: keep discovery in the existing filesystem-backed catalog package rather than adding a generic path utility or a second config loader. Both application composition roots call it; the scan engine receives frozen rules and never reads application YAML. Explicit MGSAST config paths are anchored by its config facade before selection. Skill discovery remains independent. No real application config or existing user rule file is rewritten or moved.
+- Directory validation: normal-mode catalog, scanconfig, rulehttp and CodeIndexUI package tests pass, as do catalog race, portable-dependency and targeted vet checks. Coverage is 90.4%, 100%, 90.3% and 80.8% respectively. The real indexed rule HTTP regression takes 0.38 seconds and retains its existing short-mode skip; process-local policy/config preservation takes 0.01 seconds and remains a deterministic boundary test. No workspace-wide tests or frontend changes belong to this follow-up.
+- Frontend ownership follow-up: relocate the complete rule UI into `cmd/codeindexui/frontend/src/rules` with relative imports. Remove the shared npm package, file dependencies and external-source Vite settings. Move rule editor, management, serialization and scan tests alongside this feature. MGSAST removes rule management and editing pages and keeps app-owned utilities; only backend Go rule capabilities remain shared. This supersedes the earlier two-host frontend composition below.
+- Follow-up requirement: rule enablement is process-local. Initialize each Catalog from RuleConfig, retain optimistic revisions under a mutex, detach slices and remove configuration read/write metadata and storage. UI changes affect subsequent scans without creating or rewriting config.yaml or its lock; a new application restores startup defaults. User YAML authoring remains persistent. MGSAST management, identity and execution share one Catalog instance.
+- Runtime-policy validation: targeted normal-mode catalog, scanconfig, shared HTTP and CodeIndexUI regressions pass; catalog race, portable dependency and targeted vet checks pass. Statement coverage is 91.4%, 100% and 90.3% for catalog, scanconfig and rulehttp. The real HTTP configuration-preservation/restart regression takes 0.01 seconds and stays in short mode as a deterministic boundary contract; no project indexing or external process is required by that test.
+- Review follow-up: the directory-existence requirement concerns the configured user-rule storage directory, not a new filesystem detection rule. Keep the existing missing-directory-as-empty and invalid-directory error contracts.
+- Extract the existing Session OS-lock mechanism into `pkg/filelock` (`Acquire`, idempotent `Close`, `ErrBusy`). User rule files and MGSAST Session locking share this implementation. Keep stable lock files to avoid unlink/reopen races; the kernel releases ownership on process termination. Propagate cleanup errors and keep optimistic revision checks.
+- Preserve native root-only NODE candidates as one-node graph evidence with no edges, distinct semantic path IDs and their original evidence status. The shared results table also retains candidates without path evidence; absence of a path no longer hides a finding or enables an empty expansion.
+- Follow-up validation: forced process termination recovery, abandoned catalog/configuration locks, stale revisions, complete Session regressions, real indexed source-only/sink-only HTTP results, 44 frontend tests, both shared hosts' builds/lint, targeted race/vet and Linux/macOS lock-package compilation pass. Windows lock statement coverage is 100%; Session coverage is 80.4%. The native HTTP regression takes 0.38 seconds versus 0.30 seconds before adding both zero-hop cases; forced process termination takes 0.06 seconds. No workspace-wide or browser visual acceptance is claimed.
+- Move the original 84 MGSAST default YAML definitions into `ruleengine/builtin` with unchanged IDs and contents. The bundle is embedded, validated, immutable and identified by deterministic revisions. `ruleengine/catalog` composes it with the existing `rule.FileCatalog`; the engine depends only on a frozen RuleSet and borrowed query resources.
+- Rule identity is the ID throughout selection, plans, findings and ownership. Same-name IDs remain independent. A user ID replaces the entire built-in definition; invalid overrides and duplicate source IDs fail explicitly. Source policy defaults to enabled and applies disabled IDs after merging.
+- FileCatalog coordinates writers with an exclusive directory lock and optimistic revisions. User replacements record their reviewed built-in revision; upgrades require review without rewriting user definitions. Policy updates use only instance-local memory, with no configuration file dependency.
+- Extract the actual MGSAST rule UI and public rule HTTP boundary into CodeIndex. MGSAST retains independent authoring, taxonomy validation and audit adaptation. Repository plan discovery uses native textsearch; CodeIndexUI borrows its current PreparedIndex without creating another graph session.
+- Validation: catalog, bundle, source policy and HTTP coverage exceed 80%; deterministic engine, application, UI and embedded-host regressions pass. The existing root-package `TestScanNativePublication` fails identically on the untouched `7e073c49` worktree: it expects call-flow queries to trigger value-flow publication, which the current retry policy explicitly forbids. Keep its assertions unchanged and record it separately from the migration gates.
+
+## 2026-11-16 Source-first diagnostic evidence
+
+- Reuse the existing bounded source endpoint and line renderer in diagnostic evidence. Move `SourceContext` and `SourceLines` out of the graph inspector into one shared UI module, keeping dependencies directed from the inspector and flow results toward source presentation rather than importing the inspector back through the flow barrel.
+- Source context and diagnostic JSON are sibling, independently collapsible sections, initially closed, without an outer original-evidence layer. Expanding source loads six surrounding lines and highlights the target line using the neutral theme. Prefer a valid boundary-edge location and fall back to a located diagnostic. Missing positions do not trigger guessed file reads; source errors leave JSON accessible.
+- Source loading is lazy in the diagnostic dialog, cancellation prevents retired requests from replacing the current excerpt, and empty excerpts are reported as unavailable. Diagnostic classification, path selection, HTTP contracts and index contents are unchanged.
+- Targeted validation includes diagnostic source loading, location fallback, missing and unreadable source, stale replies and cancellation, plus existing flow, graph/file inspection tests, frontend build and lint.
+
+## 2026-11-16 Query-owned search limits and coverage diagnostics
+
+- Replace the CodeIndexUI search response's merged `data_incomplete`, gaps, evidence and upgrade statuses with `diagnostics` grouped by the existing `call` / `taint` profiles. Each group retains native truncation reasons and independently calculates `coverage_limited` using the existing diagnostic-nature contract. Budget truncation does not imply missing evidence; missing evidence does not imply unfinished traversal. Both flags can coexist. Normal exclusions, complete no-path results and candidate paths alone imply neither limitation.
+- Attribute response path budgets to the affected profile. Caller/callee results reuse the same backend classification. Preserve the actual nested `truncation` wire shape in frontend types rather than the former flattened fields. The native graph/rule/MGSAST query contracts and path selection are unchanged; no index rebuild is required.
+- Reuse one neutral dialog and one evidence renderer with labeled call/data sections. Keep all limitation descriptions inside the dialog, preserve normal-filter disclosures and evidence contexts, and distinguish empty results caused by truncation from limited analysis coverage. Remove the replaced merged fields, completeness helper, accumulator gap storage and obsolete translations.
+- Targeted validation covers independent query ownership, simultaneous limitations, normal filters, budgets, unchanged candidates, combined/data-only HTTP parity, actual Command/Output fixtures, frontend components/pages, build and lint. No full-workspace or paid-model tests are included.
+
+## 2026-11-16 Neutral diagnostic theme and actionable access wording
+
+- Use the existing white/blue-gray surface, border and text palette for diagnostic panels and their entry button, retaining disclosure indentation. Remove the yellow palette and obsolete filtered-only color branches.
+- Missing access propagation evidence now explains that an access has not been bound to the value read/written, so that relation cannot establish a propagation path. Normal-filter records have a separate neutral title instead of repeating the missing-evidence label. Diagnostic classification and path proof remain backend-owned.
+- Reuse the existing components and translations. Validation scope is targeted component/page tests, frontend build and ESLint.
+
+## 2026-11-16 Diagnostics dialog hierarchy
+
+- Reuse the existing native details/summary disclosure tree. Give top-level groups, individual access records and original evidence distinct borders, indentation and backgrounds; filtered records use a neutral palette even alongside warnings. Expanded bodies have a left guide and original JSON stays one level deeper. Keyboard focus remains visible.
+- This is presentation-only: no changes to diagnostic classification, counts, grouping or query results. Targeted component/page tests, frontend build and lint are the validation scope.
+
+## 2026-11-16 Request-source boundary access diagnostics
+
+- Reverse traversal already stops value tracing at a bound request-source return and only reconstructs the entry context afterward. Access diagnostics ran before that boundary check and incorrectly reported incidental caller reads as missing propagation. Extend the existing access classifier using the current path state, without changing admitted edges or path proof.
+- Normal filtering requires the exact noncandidate resolved request-source return and matching resolved Calls occurrence in this prefix, caller/file/position agreement, known return slot and no remaining return frame. Ordinary reads, writes, missing/ambiguous bindings, callbacks, asynchronous calls and budget diagnostics remain conservative. This is source-boundary exclusion, not proof that a field value propagated.
+- Query contract is v53; the analysis/index contract is unchanged and no index rebuild is needed. Reuse the source-binding and call-frame predicates; no additional graph reads, model-specific field names, public DTOs or frontend filtering were added.
+- Real easy/go semantic SQLite HTTP regression: Command keeps 2 call paths and 2 data paths; Request.URL accesses remain available as normal-filter evidence and no longer trigger data_incomplete. Repeated queries and combined/data-only propagation results match. The semantic provider may retain either repeated URL access at main.go:13/14; this change does not alter index occurrence handling. Go-sec-code Command/Output/Write regressions, targeted traversal/tool/contract race tests, MGSAST evidence consumers and go vet passed; full workspace and paid AI tests were not run.
+
+## 2026-11-16 Diagnostic display deduplication
+
+- Keep warning reasons in the existing dialog instead of repeating them in the result row. A category with detailed evidence no longer gets a second generic gap heading. Incomplete responses without reasons still expose a warning dialog.
+- Group by reason, source location and accessed edge identity. Display the shared relation and scopes once; preserve every distinct prefix/target context in one folded original-evidence payload. Reuse edgeEndpointLabel rather than another node-ID parser. Different fields at one location remain separate.
+- Explain unproven accesses as an evidence limitation, not a source-code error or invalidation of verified paths. Backend nature/completeness rules are unchanged. The live combined Command query reproduces two distinct prefixes for the same LSP-resolved Request.URL read at main.go:13; its metadata records location/type but lacks read-value binding. Retain missing evidence instead of inferring normal filtering from successful paths. Fresh fixture indexing does not publish the same access diagnostic.
+- Validation: 69 targeted component/page tests passed, frontend production build and ESLint passed. The easy/go HTTP regression passed and the running service's combined Command response was inspected. No workspace-wide or paid AI tests were run.
+
+## 2026-11-16 Diagnostic nature and query completeness
+
+- Reuse the existing gap contract with `normal_filter`, `evidence_missing`, and `budget_truncated` nature. Unknown nature remains missing; truncation overrides filtering. HTTP, tool projections, pair/neighborhood completeness and MGSAST share the analysiscontract policy. Query contract is v52; no index rebuild is required.
+- Receiver-selection filtering is limited to reverse traversal with an independently bound argument and matching resolved invocation, owner, occurrence, file and receiver span. It reuses the query-local call cache. Missing identity, candidates, callbacks, writes, other field reads and exhausted budgets remain gaps. No path scores, extra graph reads or data-to-call fallback were introduced.
+- Remove the UI heuristic that treated access gaps as harmless merely because another path existed. Backend nature controls the existing diagnostics dialog; incomplete queries display concrete reasons and locations. Mixed normal-filter and missing evidence remain incomplete.
+- Targeted Go tests with race detection passed for policy, traversal, flow results, tool projections, contracts and rule path matching. HTTP short tests and actual Go/C++ integration passed; Cmd.Output retains 2 call paths and 2 data paths without receiver-selection incompleteness. Frontend 72 targeted tests, build and lint passed. Targeted Go vet passed. No workspace-wide or paid AI tests were run; browser visual acceptance remains manual.
+
+## 2026-11-16 Shifted endpoints and synchronous call consistency
+
+- Value endpoints may shift for usability. TargetOrigins retains the original-root alternatives for each actual sink; native taint traversal checks path nodes and owned model binding evidence before spending a result slot. Directly selected shared sinks remain valid alternatives. Unresolved boundaries and query truncation remain incomplete evidence.
+- The valueendpoint package owns origin projection, reused by WebUI and pathmatch. No application-side whitelist, duplicate traversal, proof category or persistent cache is added. Query contract v49 invalidates older results; Go extractor revision 96 invalidates graphs without actual base receiver identities.
+- Native synchronous bindings are checked independently against Calls through GraphView using existing permissive call-frame matching. Known same-occurrence target or position conflicts are excluded. Missing calls, candidate calls and exhausted validation budgets keep candidate proof and located diagnostics. Missing IDs are not made mandatory for ordinary call queries.
+- Evidence is cached per caller only inside one traversal snapshot. Validation has its own bounded allowance from the existing edge/state budgets; it does not recursively search each path. Truncated evidence cannot establish a conflict or non-reachability. Callback, async and shared-state relations continue using their existing models.
+- Targeted query, resolver, endpoint and rule packages pass, and native traversal race coverage is above 80%. Real Go SQLite/HTTP regression retains Command's two call/three data paths and Output's two call/two data paths, excludes SSTI and unrelated Write upstreams, and checks both receiver identities. No new command-input-to-stdout proof is assumed.
+- MGSAST tools and graphruntime tests, graphindex adapter short tests, and selected real SQLite verifier argument-slot positive/negative cases pass. Heavy adapter suites encountered a shared-fixture WAL lock and timeouts; these are not reported as complete integration acceptance. Workspace-wide and paid AI testing remain unrun at the user's request.
+
+# 2026-11-16 Return binding origin refinement
+
+- Return-source materialization reuses parser basetypes.ReturnBindingOrigin after resolving the exact call target. Fully identified assignments may advance from ast_inferred to ast_resolved; candidate/opaque propagation and incomplete identities retain their original grades. Ordinary call matching and ValueProof classification are unchanged. Go/Java extractor and resolver revisions invalidate earlier origins; affected indexes require rebuilds.
+- Targeted parser, resolver, contract and query tests plus vet pass. The real SQLite-to-HTTP go-sec-code regression confirms the safe GetQuery return binding is ast_resolved and retains two call paths and three data paths without SSTI cross-caller paths. A path can still score 0.7 when another edge (for example an AST-only call in the semantic-disabled fixture) remains inferred; assignment refinement does not override the weakest-edge policy.
+
+# 2026-11-16 Data propagation results and proof ownership
+
+- ValueProofOf owns value-carrier detection and propagation grading. Public flow projection consumes that proof and applies endpoint bindings; removed its duplicate value-candidate classifier. Request-source categories and value-carrier kinds are shared with traversal rather than copied. Owned request returns retain their source-origin meaning; an opaque Calls-to-ReturnsTo bridge cannot independently prove propagation.
+- Taint paths without value carriers are rejected before result collection, so they do not consume path limits. Unresolved execution-only branches retain diagnostic evidence, but no data potential path. Data zero-hop queries return no propagation; call/graph identity queries and native raw FlowData access-relation traversal retain their prior behavior. Ordinary call identity matching is unchanged.
+- Removed execution_context_paths from WebUI DTOs, scope filtering, merge/retention/limits, frontend types, translations and rendering. Call-flow execution_only remains part of its existing contract. The Rule TF materialization guard remains defensive against independently supplied execution-only input rather than implementing a second data classifier.
+- Query contract v48 invalidates stale classifications without changing parser/index facts or requiring index rebuilds. Memory/SQLite tests cover pair and forward/reverse neighborhoods, pure calls, zero-hop, result limits and path references. Independent call-flow consistency validation remains planned.
+- Public FlowData path requests compile to the same propagation policy as FlowTaint, preventing raw access/execution branches from consuming propagation limits. Native raw FlowData relation traversal remains separate. Root outcomes require a propagation path rather than merely adjacent edges; missing/unresolved evidence remains incomplete. Targeted graph/query, Rule and MGSAST evidence consumers pass, together with the 54 frontend tests, build, lint, race and vet checks. The real go-sec-code query retains two call paths and three propagation candidates without either SSTI caller.
+
+# 2026-11-16 Reverse value-flow invocation isolation
+
+- Follow-up: a return without a call site now retains its explicit caller as a partial context. Reverse argument and execution branches cannot cross to another caller; same-caller arguments remain eligible without inventing a call-site identity. Partial contexts consume the existing depth budget. Ordinary Calls matching and value-proof classification are unchanged, as requested. Query contract v47 invalidates earlier results; persisted indexing facts are unchanged.
+- Reverse traversal now checks ordinary Calls against the active return invocation before a request source is found. Matching Calls consume that frame consistently; known unrelated callers are excluded without generating a warning for each sibling invocation. Existing argument, return and source discovery mechanisms remain authoritative.
+- Extended the shared-formatter regression to reproduce both unrelated template callers before the fix. A real go-sec-code SQLite-to-HTTP query preserves safe/unsafe DigHost data paths and rejects both BadTemplate handlers: two call paths and three data paths remain. No parser facts or index schema changed; query contract v46 invalidates prior query results without requiring index rebuilds.
+- This implements the invocation-isolation fix only. Independent call-flow consistency validation remains planned.
+
+# 2026-11-13 Bounded staged value-flow discovery
+
+- Keep discovery and optional value-flow expansion in the existing enrichment capability. Start node, edge, candidate and fanout discovery at conservative defaults capped by the caller's explicit limits; increase only exhausted dimensions, with at most four read passes and one final expansion/query retry. Rule depth, extraction complexity and parser limits remain unchanged.
+- A complete superseding discovery can clear earlier discovery truncation. Exhaustion at the configured hard limit retains the final native loss; mixed backend failures, cancellation and unsupported semantic mechanisms are never converted into success or unrestricted retry. The final discovery snapshot and truncation continue through the existing discovered-upgrade path.
+- Targeted enrichment and Rule Engine packages pass, including race checks and vet. Tests cover bounded growth, hard-limit loss, backend failure, cancellation and the four-pass cap. No new public protocol, package or graph traversal implementation was added.
+
 # 2026-11-13 Rule-owned path retention (implemented)
 
 - Fixed the ownership boundary rather than introducing shared audit tasks or token pooling. Every retention policy now respects `Candidate.GroupKey`; strict had ignored it. Exact selection uses a composite group/path key so caller context is never folded into path topology or lost through separator ambiguity. No package, public field or query entrypoint was added.
@@ -4893,6 +4992,69 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - Regression tests retain distinct call occurrences, candidate annotations, complete page ordering, offsets/limits, text/project filtering, cancellation and storage errors. A reader-count test with 100 unrelated overlay owners requires one relevant adjacency batch and one node batch. Existing multilingual parser/indexer, adapter and HTTP matrix assertions are retained.
 - The same Rust HTTP matrix measured 75.807 seconds before and 9.505 seconds after this increment (local runs, including profiling). This is limited local evidence, not a whole-project throughput guarantee. The earlier 16-copy resource baseline failed under the full workspace load but passed in isolation with unchanged limits; its threshold was not relaxed.
 - Targeted acceptance passed: Rust parser/lexical packages (451 passing test events); CodeIndex language baseline, Go conditional references and captured timing on Memory/SQLite (2,607); analysis contract, traversal, full value flow, enrichment, query service and Rule packages (1,709); MGSAST adapter and native HTTP matrices for all 11 existing languages (399). These counts include parent/subtest events. `go vet` passed for the modified parser and CodeIndex packages, and both repositories passed `git diff --check`. The complete workspace suite was not rerun for this increment. Logs are under root `gobuild/{rust-assignment-final,valueflow-joint-after,codeindex-flow-final,mgsast-flow-joint-after}.json`.
+
+## 2026-11-16 Flow query diagnostics
+
+- Call summaries now distinguish explicit native `unresolved` from missing or unrecognized path states (`unknown`). Unknown counts are displayed only when nonzero. Wording describes resolved targets or contained candidate/unresolved calls; it does not claim runtime certainty or assume the unresolved call is the final hop in both traversal directions. This reuses the existing counter, DTO and diagnostics component without adding files or classification logic to the parser.
+
+- Flow result presentation now separates native call-target resolution counts from data-propagation classifications. The existing path state remains authoritative; no new parser classification, confidence threshold or traversal is introduced. `call_path_counts` describes displayed calls, while `path_counts` contains only verified/candidate propagation counts after scope, retention and limit filtering.
+- Execution-only paths already excluded by the HTTP data filter are retained as bounded `execution_context_paths` for a collapsed context section. They do not count as data propagation. Query-mode flags describe the completed request, so subsequent checkbox edits do not reinterpret an existing result. `data_incomplete` retains data-query losses independently of call-query truncation.
+- The implementation reuses existing classification/scope/retention/limit functions, native resolution badges, and flow list/diagnostics components. Repeated summary refresh branches were consolidated in the existing HTTP package; no production package or source file was added. Regression checks cover candidate/unknown calls, mixed counts, recomputation, missing binding and data budgets, collapsed context, and complete/incomplete empty results.
+
+- Calls-only queries do not request full value-flow extraction: the producer publishes value and binding facts, not missing Calls edges or external source bodies. Taint/data queries retain their bounded retry and discovery-loss evidence.
+- The existing enrichment retry boundary now reports only statuses selected for its attempted candidates, revisions and normalized budget. CodeIndexUI no longer attaches the project coordinator's historical status snapshot to every response. Queries without an upgrade attempt return no upgrade statuses.
+- Explicitly different owners and files are excluded from extraction without manufacturing scope gaps. Unknown ownership remains conservative, including caller-missing evidence for admitted same-file facts and scope-unresolved evidence when location cannot establish relevance.
+- The existing flow diagnostics component translates candidate-discovery loss, suppresses duplicate code-only evidence, and groups equal upgrade outcomes with counts and expandable candidate/error details. Published facts are labelled as publication, not proof of a path.
+- Validation: the three affected Go packages passed in short mode, including production index/HTTP lifecycle tests. Additional scope and native-loss regressions passed after the final changes. The targeted frontend suite passed 32 tests; frontend build/lint and affected Go package vet checks passed. No paid AI calls or workspace-wide suite were run.
+
+## 2026-11-16 模型值传播可信度
+
+- 复用 externalflow 的模型物化、既有调用身份匹配及 basetypes.IsResolvedEdge；不新增评分体系或生产包，普通调用查询的宽松匹配保持不变。
+- 直接参数到返回槽的模型传播，只有实际调用、参数和结果身份完整一致、作用域验证通过、传播证明已验证且无候选或剩余假设时，才使用 ast_resolved（90%）。身份缺失保留 ast_inferred（70%），明确冲突的绑定不能生成传播或解除返回覆盖缺口。
+- 接收者、字段、回调和异步效果不纳入本次标量传播提权；模型覆盖普通 opaque 假设后仍须检查实际调用证据，不能凭模型标签单独提权。
+- ResolverRuleRevision 升至 119，已有索引需重建。Memory/SQLite 回归覆盖完整、缺失、候选与冲突证据，真实 Go 项目 HTTP 回归校验两条 unsafe/dig 路径和 SSTI 串线排除；仅运行受影响包测试，不运行全量或付费 AI 审计。
+
+## 2026-11-16 调用上下文阶段一验收补充
+
+- 复用现有 resolver 与 overlay 测试包，不增加生产接口、遍历或证明分类。新增 Memory/SQLite 返回绑定物化测试，精确比较完整边，覆盖同一调用者多调用点、不同调用者、零号及一号返回槽和候选保留，并验证重复物化不改变身份。
+- 新增 Memory/SQLite 上的 overlay 组合测试，检查调用者、目标、调用点、出现身份、返回槽、位置和候选证明均被保留；缺失调用身份不被补造，overlay 不写入底层图。
+- 现有嵌套调用帧、同一行不同列、身份缺失、跨调用者隔离及模型返回槽测试随相关包整体回归。Go 解析器和共享 endpoints 包完整通过；Go/Rust/Java/TypeScript/C#/C++ 所选实际索引用例及 Go 安全项目 HTTP 串线回归通过。
+- 遍历、数据流 resolver 及 flowquery 的非 short 针对性包测试通过 race，相关包 vet 通过。仅验收上述场景；不声明所有语言、所有元数据组合或 MGSAST 重集成已完成，不运行 workspace 全量测试。
+
+## 2026-11-16 调用一致性验收收尾
+
+- 正反向 neighborhood 补测原始目标约束，与双端查询一致：合法偏移路径保留，不相关原始目标不返回数据路径。Memory/SQLite、data/taint profile 均复用同一服务入口。
+- 修复候选 Calls 被用于反证另一目标的问题：候选关系不能证明同次调用存在确定冲突。Memory/SQLite/overlay 均覆盖候选目标、缺少调用点／调用者／位置、异步、回调、事件和共享状态边界；不收紧普通调用查询。
+- 完整读取到空的 Calls 集合后立即记录缓存已读取状态，避免最后一个调用者预算刚好用完时把“证据缺失”误报成“预算耗尽”。真实截断仍保留预算缺口且不能否定路径；候选克隆复用 graphcopy.CloneEdge，移除重复的 Meta 深拷贝。
+- 查询契约提升至 v50 以失效旧查询结果；本轮不修改索引契约，不额外要求重建当前有效索引。
+- 受影响 graphquery、enrichment、flowquery、queryserv、toolscontract 及规则路径包测试通过；遍历／flowquery race、相关 vet 通过，遍历包覆盖率 83.9%。真实 Go SQLite/HTTP 和消费者一致性回归通过，未执行工作区全量或付费模型测试。
+
+## 2026-11-16 查询展示与性能验收
+
+- 复用真实 go-sec-code SQLite/HTTP 回归，在同一查询所有者上重复请求 Command、Output 和直接 Write，完整比较响应证据。分别保持 2/3、2/2、10/11 条调用/数据路径，Write 保留独立文件读取来源，Output 仍排除这些不相关来源。未增加查询接口、DTO、持久缓存或递归可达性引擎。
+- 修复 FlowDiagnostics 把完整 no_path 结果作为黄色警告的问题：空结果仍由既有结果区呈现，no_path 不计入警告类别；真实截断及证据缺失继续显示原诊断。补测高可信度不升级候选传播证明，以及调用证据缺失和上下文预算耗尽的独立标签。
+- 真实 HTTP 请求不计索引时间，JSON 时序采样 Command 约 52–54 ms、Output 约 76–80 ms、Write 约 103–126 ms；遍历节点/边分别为 15/16、39/49、55/67，均无截断。这是本机采样，不是历史版本性能回归证明。128 次绑定校验仅读取一次实际 Calls，查询内复用 127 次；缓存校验微基准约 2.74 µs/op，不跨查询复用证据。
+- 前端相关 60 项测试、生产构建、修改文件 ESLint、Go 定向 HTTP 回归、遍历 race 和相关 vet 通过。真实集成 JSON 时长约 5.34 秒，保留原有 short 模式跳过。未执行工作区全量测试或付费模型测试。
+- Computer Use 已按技能初始化，但 sky.list_apps 返回 native pipe unavailable；没有浏览器视觉验收证据。前端渲染、弹窗交互和构建通过不能替代该项；本轮没有据此声称实际页面视觉验收完成。
+
+## 2026-11-16 偏移目标诊断范围与弹窗生命周期
+
+- 在现有 traverse/endpoint_origins 中复用原始目标关联判断，限制偏移 sink 反向遍历的分支诊断。原生遍历前缀、被拒边及已保留路径的调用模型证据共同确定归属；共享 Write 起点不能单独证明其他调用者的诊断相关。无法定位的诊断和预算耗尽继续保留，不以截断结果证明无缺口。正向尚未到达目标的前缀保持保守，不做推测排除。
+- 新搜索开始时清空旧响应，卸载旧诊断弹窗；新结果的弹窗默认关闭。复用现有结果生命周期，不增加弹窗状态同步接口或另一套遍历。
+- 查询契约升级到 v51，使消费者缓存失效；未修改持久化索引契约，无需重建索引。补充诊断范围、连续搜索弹窗和真实 Output/Write 查询回归；不执行工作区全量或付费模型测试。
+- 验证通过：前端相关 56 项测试及生产构建，traverse/toolscontract race、相关 vet、真实 SQLite/HTTP Command/Output/Write 回归。Output 保持 2 条调用及 2 条数据路径，边诊断与结构化操作诊断均不含无关文件；直接 Write 保持 10/11 条调用/数据路径。JSON 测试耗时约 8.94 秒，既有集成测试 short 跳过策略不变。
+
+## 2026-11-16 访问关系过滤详情展示
+
+- 复用现有警告与诊断弹窗，不增加菜单、独立窗口或后端诊断分类。已有展示数据路径时，带 reads/writes 边的 access_value_flow_unproven 分支记录进入默认折叠的“已排除的访问关系”，不计入警告类别；只有这些记录时使用中性入口和配色。空数据结果、无定位记录、持久化操作诊断和截断证据保持警告，预算及其他缺口照常显示；不改变后端完整性状态或证明等级。
+- 按原因与文件行列位置合并摘要，保留不同 scope、边、原始前缀和完整诊断对象的展开详情；重复 ID 只展示一次。没有源码位置的记录保留独立身份，避免错误合并未知位置。前端补齐既有 HTTP 字段类型，无查询/索引契约修改，无需重建索引。
+- 验证通过：相关组件、调用流页面和双语资源共 68 项测试、TypeScript/Vite 生产构建、修改文件 ESLint 与 diff 检查；本次仅前端展示变更，未运行 Go 或工作区全量测试，未进行浏览器视觉验收。
+
+## 2026-11-16 撤回非空数据流的笼统完整性提示
+
+- 按用户反馈撤回 a96a20f 新增的非空数据路径完整性横幅及双语文案；后端诊断尚未准确分类前，不把 data_incomplete 直接转成非空结果的泛化警告。已有路径恢复原展示，空结果继续使用原有完整性说明。
+- 保留诊断按钮、过滤记录折叠与聚合、原始证据、偏移目标诊断范围和搜索弹窗生命周期修复。后端完整性字段、路径及可信度不变，诊断分类及完整性语义统一仍待实施。
+- 验证通过：相关组件、页面和双语资源 67 项测试、生产构建、修改文件 ESLint、diff 检查；已确认移除文案没有残留引用。未执行 Go 或工作区全量测试。
 
 ## 2026-11-13 Saved-rule batch lifecycle
 

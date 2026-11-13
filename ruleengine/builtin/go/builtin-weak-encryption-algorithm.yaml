@@ -1,0 +1,34 @@
+rules:
+    - id: builtin-weak-encryption-algorithm
+      name: Use of weak encryption algorithm
+      description: detects use of DES and other insecure encryption
+      severity: medium
+      category: crypto.weak_algorithm
+      languages:
+        - go
+      sinks:
+        - des\.NewCipher
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: config
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "crypto/des"
+                )
+                func run() {
+                  _, _ = des.NewCipher([]byte("12345678"))
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

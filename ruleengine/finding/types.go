@@ -23,6 +23,7 @@ const (
 
 // Finding represents a complete audit finding.
 type Finding struct {
+	RuleID          string                         `json:"rule_id"`
 	RuleName        string                         `json:"rule_name"`
 	RuleType        rule.RuleMode                  `json:"rule_type"`
 	Locate          rule.LocateKind                `json:"locate,omitempty"`
@@ -98,6 +99,7 @@ type SourceSnippet struct {
 
 // BindRule preserves the complete rule contract on every scanner result.
 func (finding *Finding) BindRule(current *rule.Rule) {
+	finding.RuleID = current.ID
 	finding.RuleName = current.Name
 	finding.RuleType = current.GetMode()
 	finding.Locate = current.GetLocate()

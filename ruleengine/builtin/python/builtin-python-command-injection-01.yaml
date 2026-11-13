@@ -1,0 +1,30 @@
+rules:
+    - id: builtin-python-command-injection-01
+      name: Python - os.system()
+      description: detect Python os.system() call
+      severity: high
+      category: injection.command
+      languages:
+        - python
+      sinks:
+        - system
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.py
+              content: |-
+                import os
+                def run():
+                    os.system("echo ok")
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.py
+              content: |-
+                def run():
+                    return 1

@@ -1,0 +1,43 @@
+rules:
+    - id: builtin-user-input-sql-injection
+      name: User input leads to SQL injection
+      description: external input directly concatenated into SQL query
+      severity: critical
+      category: injection.sql
+      languages:
+        - go
+      sources:
+        - net/http.(*Request).FormValue
+        - net/url.Values.Get
+        - github.com/gin-gonic/gin.(*Context).Query
+        - github.com/gin-gonic/gin.(*Context).GetQuery
+      sinks:
+        - database/sql.(*DB).Query
+        - database/sql.(*DB).QueryContext
+        - database/sql.(*DB).QueryRow
+        - database/sql.(*DB).QueryRowContext
+        - database/sql.(*DB).Exec
+        - database/sql.(*DB).ExecContext
+      max_depth: 24
+      match: taint
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects connected source and sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("database/sql"; "net/http")
+                var db *sql.DB
+                func Handler(r *http.Request) { input := r.FormValue("id"); _, _ = db.Query(input) }
+        - name: ignores disconnected or missing sink
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("database/sql"; "net/http")
+                var db *sql.DB
+                func Handler(r *http.Request) { _ = r.FormValue("id"); _, _ = db.Query("select 1") }

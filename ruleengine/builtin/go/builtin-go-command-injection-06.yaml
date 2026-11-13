@@ -1,0 +1,35 @@
+rules:
+    - id: builtin-go-command-injection-06
+      name: Go - os/exec.Cmd.Run
+      description: runs a process; unsanitized args may lead to process injection
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sinks:
+        - os/exec.Cmd.Run
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "os/exec"
+                )
+                func run() {
+                  cmd := exec.Command("echo", "ok")
+                  _ = cmd.Run()
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

@@ -97,6 +97,7 @@ type TraversalBoundary struct {
 
 // Policy controls filtering, projections, seed matching, and work budgets.
 type Policy struct {
+	TargetOrigins              map[string][]string
 	Budget                     Budget
 	Profile                    basetypes.FlowProfile
 	Projection                 ProjectionMode

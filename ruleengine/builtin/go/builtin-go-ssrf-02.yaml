@@ -1,0 +1,35 @@
+rules:
+    - id: builtin-go-ssrf-02
+      name: Go - net/http.Post
+      description: HTTP POST request; URL from user input may lead to SSRF
+      severity: high
+      category: network.ssrf
+      languages:
+        - go
+      sinks:
+        - net/http.Post
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "net/http"
+                  "strings"
+                )
+                func run() {
+                  _, _ = http.Post("https://example.invalid", "text/plain", strings.NewReader("x"))
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

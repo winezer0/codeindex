@@ -1,0 +1,35 @@
+rules:
+    - id: builtin-go-sql-injection-01
+      name: Go - database/sql.DB.Exec
+      description: executes SQL statement; string concatenation with user input may lead to SQL injection
+      severity: critical
+      category: injection.sql
+      languages:
+        - go
+      sinks:
+        - database/sql.(*DB).Exec
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import (
+                  "database/sql"
+                )
+                func run() {
+                  var db *sql.DB
+                  _, _ = db.Exec("select 1")
+                }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

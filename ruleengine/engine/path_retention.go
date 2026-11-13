@@ -76,7 +76,7 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	switch policy {
 	case PathRetentionAll, PathRetentionConservative, PathRetentionStrict:
 		var builder strings.Builder
-		for _, part := range []string{contextKey, finding.RuleName, string(finding.RuleType), string(finding.Locate), string(finding.Verify)} {
+		for _, part := range []string{contextKey, finding.RuleID, string(finding.RuleType), string(finding.Locate), string(finding.Verify)} {
 			writeIdentityPart(&builder, part)
 		}
 		return builder.String()
@@ -163,7 +163,7 @@ func pathRetentionIdentity(finding *types.Finding) (string, bool) {
 	}
 	var builder strings.Builder
 	for _, part := range []string{
-		finding.RuleName,
+		finding.RuleID,
 		string(finding.RuleType),
 		finding.Subject.ID,
 		finding.Target.ID,

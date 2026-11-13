@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-cpp-command-injection-01
+      name: C++ - system() call
+      description: detect C++ system() function
+      severity: high
+      category: injection.command
+      languages:
+        - cpp
+      sinks:
+        - system
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.cpp
+              content: |-
+                #include <cstdlib>
+                int main() { system("echo ok"); return 0; }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.cpp
+              content: |-
+                int main() { return 0; }

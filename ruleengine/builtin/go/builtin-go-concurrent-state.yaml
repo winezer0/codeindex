@@ -1,0 +1,27 @@
+rules:
+  - id: builtin-go-concurrent-state
+    name: Go - concurrent state audit
+    description: |
+      Candidate signal only; verify concurrency.race against effective controls
+      Locate shared mutable state accessed by the launched task and another execution, and identify concrete readers and writers through indexed calls or inspected source.
+      Verify locks, atomics, channel ownership or happens-before ordering. Goroutine creation and concurrent local variables alone are not vulnerabilities.
+      Establish a security-sensitive state transition or material integrity/availability impact. A scheduling difference or response message alone does not establish authorization bypass.
+    severity: medium
+    category: concurrency.race
+    languages: [go]
+    match: direct
+    verify: state
+    locate: CODE
+    sinks:
+      - "(?m)^[\\t ]*go[\\t ]+(?:func\\b|[A-Za-z_][A-Za-z0-9_.]*[\\t ]*\\()"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go

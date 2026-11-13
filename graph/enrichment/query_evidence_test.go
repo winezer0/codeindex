@@ -28,7 +28,7 @@ func TestNativeFlowRetryEvidencePolicy(t *testing.T) {
 			t.Fatalf("execution-only %s result should permit expansion", profile)
 		}
 	}
-	if !FlowRetryEligible(basetypes.FlowCall, toolscontract.FlowEvidence{}) || FlowRetryEligible(basetypes.FlowGraph, toolscontract.FlowEvidence{}) {
+	if FlowRetryEligible(basetypes.FlowCall, toolscontract.FlowEvidence{}) || FlowRetryEligible(basetypes.FlowGraph, toolscontract.FlowEvidence{}) {
 		t.Fatal("call/graph retry policy changed")
 	}
 }

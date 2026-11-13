@@ -1,0 +1,30 @@
+rules:
+    - id: builtin-go-open-redirect-01
+      name: Go - net/http.Redirect
+      description: HTTP redirect; URL from user input may lead to open redirect
+      severity: medium
+      category: web.open_redirect
+      languages:
+        - go
+      sinks:
+        - net/http.Redirect
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "net/http"
+                func handler(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", 302) }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func run() {}

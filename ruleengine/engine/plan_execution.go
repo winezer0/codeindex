@@ -122,7 +122,7 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 		return nil, fmt.Errorf(rulesRequiredMessage)
 	}
 	report := &ScanExecutionReport{SchemaVersion: plan.SchemaVersion, PlanDigest: value.Digest}
-	byID := engineRulesByName(e.rules.Rules)
+	byID := engineRulesByID(e.rules.Rules)
 	var selected []*rule.Rule
 	var positions []int
 	for _, planned := range value.Rules {
@@ -170,16 +170,16 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 			}
 			// Semantic uncertainty is retained separately from execution failures.
 			if native, ok := err.(*types.RuleExecutionError); ok && native.EvidenceUncertain() {
-				report.Diagnostics = append(report.Diagnostics, TargetFailure{RuleID: selected[index].Name, Stage: FailureStageExecute, Code: types.RuleEvidenceUncertainCode, Message: types.RuleEvidenceUncertainMessage, NativeExecution: native})
+				report.Diagnostics = append(report.Diagnostics, TargetFailure{RuleID: selected[index].ID, Stage: FailureStageExecute, Code: types.RuleEvidenceUncertainCode, Message: types.RuleEvidenceUncertainMessage, NativeExecution: native})
 				continue
 			}
 			if selected[index].GetLocate() == rule.LocateCode {
-				failures, _, status := regexFailures(selected[index].Name, plan.EligibleFiles(value.Files, selected[index]), err)
+				failures, _, status := regexFailures(selected[index].ID, plan.EligibleFiles(value.Files, selected[index]), err)
 				report.Failures = append(report.Failures, failures...)
 				execution.Status = status
 				continue
 			}
-			failures, status := graphFailures(selected[index].Name, err)
+			failures, status := graphFailures(selected[index].ID, err)
 			report.Failures = append(report.Failures, failures...)
 			execution.Status = status
 		}
@@ -194,11 +194,11 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 	return report, errors.Join(executionReportError(*report), ctx.Err())
 }
 
-// engineRulesByName resolves only the caller's frozen rule identities.
-func engineRulesByName(values []rule.Rule) map[string]*rule.Rule {
+// engineRulesByID resolves only the caller's frozen rule identities.
+func engineRulesByID(values []rule.Rule) map[string]*rule.Rule {
 	result := make(map[string]*rule.Rule, len(values))
 	for index := range values {
-		result[values[index].Name] = &values[index]
+		result[values[index].ID] = &values[index]
 	}
 	return result
 }

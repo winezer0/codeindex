@@ -1,0 +1,33 @@
+rules:
+    - id: builtin-go-command-injection-08
+      name: Go - query input to os/exec.Command taint flow
+      description: tracks query input flowing into external command execution
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sources:
+        - net/url.Values.Get
+      sinks:
+        - os/exec.Command
+      max_depth: 24
+      match: taint
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects connected source and sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("net/http"; "os/exec")
+                func run(r *http.Request) { input := r.URL.Query().Get("cmd"); _ = exec.Command(input) }
+        - name: ignores disconnected or missing sink
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("net/http"; "os/exec")
+                func run(r *http.Request) { _ = r.URL.Query().Get("cmd"); _ = exec.Command("printf", "ok") }

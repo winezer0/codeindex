@@ -1,0 +1,38 @@
+rules:
+    - id: builtin-sql-injection-call-surface
+      name: SQL injection call surface
+      description: lists all paths calling database query functions
+      severity: medium
+      category: injection.sql
+      languages:
+        - go
+      sources:
+        - '*Handler*'
+      sinks:
+        - database/sql.(*DB).Query
+        - database/sql.(*DB).QueryContext
+        - database/sql.(*DB).QueryRow
+        - database/sql.(*DB).QueryRowContext
+        - database/sql.(*DB).Exec
+        - database/sql.(*DB).ExecContext
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects connected source and sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import "database/sql"
+                var db *sql.DB
+                func QueryHandler() { _, _ = db.Query("select 1") }
+        - name: ignores disconnected or missing sink
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                func QueryHandler() {}

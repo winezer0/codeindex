@@ -49,6 +49,7 @@ func TestNativeScanPreservesSharedPathRules(t *testing.T) {
 	owner, _ := executionEngine(t)
 	first := owner.rules.Rules[0]
 	second := first
+	second.ID = "call-second"
 	second.Name, second.Description = "call-second", "independent check on the shared path"
 	for _, policy := range []PathRetentionPolicy{PathRetentionAll, PathRetentionBest, PathRetentionConservative, PathRetentionStrict} {
 		t.Run(string(policy), func(t *testing.T) {

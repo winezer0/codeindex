@@ -8,4 +8,4 @@
 
 `match` 为 `direct / call / taint`，`locate` 为 `NODE / CODE`；`verify` 引用相邻 `evidencekind` 的中立确认契约。规则匹配只生成候选，最终判断由调用方完成。未知及废弃字段报错；规则说明不能作为源码事实。
 
-现有 MGSAST YAML 继续位于 `mgsast/rules/`，对应真实规则库验收留在 MGSAST。通用格式及加载单元测试随实现维护在本包。
+默认 YAML 已迁至相邻 `builtin` 并嵌入发布，应用通过 `catalog` 合并用户文件与启停策略。`FileCatalog` 只负责用户规则文件：ID 唯一、同名可共存、严格 YAML、乐观修订与跨进程写入协调。真实规则库的审计验证留在 MGSAST。

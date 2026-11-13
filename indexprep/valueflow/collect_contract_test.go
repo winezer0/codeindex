@@ -64,7 +64,10 @@ func TestNativeValueFlowCandidateScope(t *testing.T) {
 		marked             bool
 	}{
 		{name: "exact_owner", caller: "handler", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler"}, edges: 1},
-		{name: "different_owner", caller: "other", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler"}, gap: graphquery.GapCandidateScopeUnresolved},
+		{name: "different_owner", caller: "other", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler"}},
+		{name: "unbound_other_file", file: "other.go", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler", FilePath: "main.go"}},
+		{name: "selected_file_owner", file: "main.go", caller: "handler", candidate: enrichment.FullValueFlowCandidate{FilePath: "main.go"}, edges: 1},
+		{name: "other_file_owner", file: "other.go", caller: "handler", candidate: enrichment.FullValueFlowCandidate{FilePath: "main.go"}},
 		{name: "unbound_outside_scope", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler"}, gap: graphquery.GapCandidateScopeUnresolved},
 		{name: "same_file_unbound", file: "main.go", candidate: enrichment.FullValueFlowCandidate{FunctionID: "handler", FilePath: "main.go"}, edges: 1, gap: graphquery.GapCallerMissing, marked: true},
 	} {

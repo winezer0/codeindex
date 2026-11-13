@@ -1,0 +1,28 @@
+rules:
+    - id: builtin-c-command-injection-03
+      name: C - execve() call
+      description: detect C execve() function
+      severity: high
+      category: injection.command
+      languages:
+        - c
+      sinks:
+        - execve
+      max_depth: 24
+      match: call
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects configured sink
+          expect: match
+          files:
+            - path: main.c
+              content: |-
+                #include <unistd.h>
+                int main() { char *args[] = {"echo", 0}; execve("/bin/echo", args, 0); return 0; }
+        - name: ignores unrelated function
+          expect: no_match
+          files:
+            - path: main.c
+              content: |-
+                int main() { return 0; }

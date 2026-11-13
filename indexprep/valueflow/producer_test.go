@@ -58,7 +58,7 @@ func TestNativeValueFlowCollect(t *testing.T) {
 	if len(facts.Edges) != 2 || len(facts.Nodes) != 2 || facts.CandidateKey != enrichment.CandidateSetIdentity(candidates) {
 		t.Fatalf("facts=%+v", facts)
 	}
-	if !reflect.DeepEqual(facts.GapCodes, []string{graphquery.GapCallerMissing, graphquery.GapCandidateScopeUnresolved}) {
+	if !reflect.DeepEqual(facts.GapCodes, []string{graphquery.GapCallerMissing}) {
 		t.Fatalf("gaps=%v", facts.GapCodes)
 	}
 	var candidateEdge *basetypes.Edge

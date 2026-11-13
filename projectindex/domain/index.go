@@ -1,0 +1,32 @@
+// Package domain defines graph-index lifecycle values.
+package domain
+
+// Action describes how an index became available.
+type Action string
+
+const (
+	// ActionGenerated means a new index was created.
+	ActionGenerated Action = "generated"
+	// ActionReused means an existing index was reused.
+	ActionReused Action = "reused"
+)
+
+// PreparationError retains a native indexer's file-specific diagnostic at the application boundary.
+type PreparationError struct {
+	FilePath string `json:"file_path"`
+	Error    string `json:"error"`
+}
+
+// PreparationDiagnostics describes an observed build; absence means no build was observed.
+// It does not claim that a reused index or every query has complete source coverage.
+type PreparationDiagnostics struct {
+	FailedFiles      []string           `json:"failed_files,omitempty"`
+	QuarantinedFiles int                `json:"quarantined_files,omitempty"`
+	SkippedFiles     int                `json:"skipped_files,omitempty"`
+	Errors           []PreparationError `json:"errors,omitempty"`
+}
+
+// Incomplete reports recorded extraction loss without changing candidate-review acceptance.
+func (d PreparationDiagnostics) Incomplete() bool {
+	return len(d.FailedFiles) != 0 || d.QuarantinedFiles != 0 || d.SkippedFiles != 0 || len(d.Errors) != 0
+}

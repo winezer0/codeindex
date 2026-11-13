@@ -114,7 +114,7 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 					callFrames = callFrames[:len(callFrames)-1]
 				}
 			case basetypes.EdgeCalls:
-				if source.valid() && len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesCallContext(edge, fact) {
+				if len(callFrames) > 0 && callFrames[len(callFrames)-1].matchesCallContext(edge, fact) {
 					callFrames = callFrames[:len(callFrames)-1]
 				}
 			}

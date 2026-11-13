@@ -1,0 +1,40 @@
+rules:
+    - id: builtin-user-input-command-injection
+      name: User input leads to command injection
+      description: external input unsanitized before command execution
+      severity: critical
+      category: injection.command
+      languages:
+        - go
+      sources:
+        - net/http.(*Request).FormValue
+        - net/url.Values.Get
+        - github.com/gin-gonic/gin.(*Context).Query
+        - github.com/gin-gonic/gin.(*Context).GetQuery
+        - os.Args
+      sinks:
+        - os/exec.Command
+        - os/exec.CommandContext
+      sanitizers:
+        - regexp.MustCompile
+      max_depth: 24
+      match: taint
+      locate: NODE
+      verify: data
+      test_cases:
+        - name: detects connected source and sink
+          expect: match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("net/http"; "os/exec")
+                func Handler(r *http.Request) { input := r.FormValue("cmd"); _ = exec.Command(input) }
+        - name: ignores disconnected or missing sink
+          expect: no_match
+          files:
+            - path: main.go
+              content: |-
+                package main
+                import ("net/http"; "os/exec")
+                func Handler(r *http.Request) { _ = r.FormValue("cmd"); _ = exec.Command("echo") }

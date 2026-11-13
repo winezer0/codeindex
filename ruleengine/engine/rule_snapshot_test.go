@@ -39,6 +39,6 @@ func TestNativeEngineRejectsDuplicateNames(t *testing.T) {
 	scanner, _ := executionEngine(t)
 	scanner.rules.Rules = append(scanner.rules.Rules, scanner.rules.Rules[0])
 	findings, err := scanner.RunWithContext(t.Context())
-	require.EqualError(t, err, `scanengine: duplicate rule name "call"`)
+	require.EqualError(t, err, `scanengine: duplicate rule ID "call"`)
 	require.Nil(t, findings)
 }

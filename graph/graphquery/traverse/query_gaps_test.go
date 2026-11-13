@@ -22,6 +22,8 @@ func TestQueryGapCollectionIdentity(t *testing.T) {
 		same   bool
 	}{
 		{name: "identical", same: true, change: func(*QueryGap) {}},
+		{name: "filtered nature", change: func(g *QueryGap) { g.Nature = analysiscontract.DiagnosticFiltered }},
+		{name: "budget nature", change: func(g *QueryGap) { g.Truncated = true }},
 		{name: "code", change: func(g *QueryGap) { g.Code = basetypes.GapValueDefinitionMissing }},
 		{name: "scope", change: func(g *QueryGap) { g.Scope = analysiscontract.GapScopeQuery }},
 		{name: "source", change: func(g *QueryGap) { g.From = "other" }},
@@ -39,7 +41,6 @@ func TestQueryGapCollectionIdentity(t *testing.T) {
 		{name: "diagnostic line", change: func(g *QueryGap) { d := *g.Diagnostic; d.Line++; g.Diagnostic = &d }},
 		{name: "diagnostic column", change: func(g *QueryGap) { d := *g.Diagnostic; d.Column++; g.Diagnostic = &d }},
 		{name: "first observation retained", same: true, change: func(g *QueryGap) {
-			g.Truncated = true
 			g.LowerBound = 2
 			d := *g.Diagnostic
 			d.Message = "later detail"

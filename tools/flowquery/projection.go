@@ -60,6 +60,10 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 		}
 	}
 	for _, path := range traced.Paths {
+		classification := classifyFlowPath(req, path)
+		if classification == "" {
+			continue
+		}
 		matched, err := s.pathMatchesScope(ctx, path.Nodes, filter)
 		if err != nil {
 			return toolscontract.FlowPathResult{}, err
@@ -67,7 +71,7 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 		if !matched {
 			continue
 		}
-		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), Classification: classifyFlowPath(req, path), LowerBound: traced.LowerBound}
+		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), Classification: classification, LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
@@ -80,6 +84,12 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 		result.Paths = append(result.Paths, converted)
 	}
 	for _, path := range traced.PotentialPaths {
+		if req.Profile == basetypes.FlowTaint || req.Profile == basetypes.FlowData {
+			edges := append(append([]*basetypes.Edge(nil), path.PrefixEdges...), path.BoundaryEdge)
+			if !graphquery.HasValueFlowEvidence(graphquery.Path{Edges: edges}) {
+				continue
+			}
+		}
 		matched, err := s.pathMatchesScope(ctx, scopeRelevantIDs(path.PrefixNodes, path.BoundaryEdge), filter)
 		if err != nil {
 			return toolscontract.FlowPathResult{}, err
@@ -114,7 +124,7 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 				return toolscontract.FlowPathResult{}, err
 			}
 		}
-		converted.ID = stableEvidenceID("gap", basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), strings.Join(converted.CandidateNodeIDs, "\x00"), boundaryIdentity)
+		converted.ID = stableEvidenceID("gap", string(converted.Nature), basetypes.ValueFlowDiagnosticIdentity(converted.Diagnostic), converted.Code, string(converted.Scope), converted.From, converted.To, converted.BreakpointNodeID, strings.Join(converted.PrefixNodeIDs, "\x00"), converted.TargetNodeID, string(converted.Kind), strings.Join(converted.CandidateNodeIDs, "\x00"), boundaryIdentity)
 		result.Gaps = append(result.Gaps, converted)
 	}
 	result.EffectiveOptions = effectiveOptions(req.FlowQueryOptions, policy)
@@ -134,54 +144,20 @@ func classifyFlowPath(req toolscontract.FlowPathRequest, path graphquery.Path) s
 	switch req.Profile {
 	case basetypes.FlowCall:
 		return toolscontract.FlowPathExecutionOnly
-	case basetypes.FlowTaint:
-		if pathHasCandidateDataflowEdge(path) {
-			if !pathHasTaintCarrier(path) {
-				return toolscontract.FlowPathExecutionOnly
-			}
-			return toolscontract.FlowPathCandidate
+	case basetypes.FlowTaint, basetypes.FlowData:
+		if !graphquery.HasValueFlowEvidence(path) {
+			return ""
 		}
-		if pathHasBoundSource(req, path) && pathHasBoundTarget(req, path) {
+		proof := path.ValueProof
+		if proof == "" {
+			proof = graphquery.ValueProofOf(path)
+		}
+		if proof == basetypes.ValueProofVerified && pathHasBoundSource(req, path) && pathHasBoundTarget(req, path) {
 			return toolscontract.FlowPathVerified
 		}
-		if !pathHasTaintCarrier(path) {
-			return toolscontract.FlowPathExecutionOnly
-		}
 		return toolscontract.FlowPathCandidate
 	default:
 		return toolscontract.FlowPathCandidate
-	}
-}
-
-func pathHasCandidateDataflowEdge(path graphquery.Path) bool {
-	for _, edge := range path.Edges {
-		if edge == nil || !taintEvidenceEdge(edge.Kind) || edge.Meta == nil {
-			continue
-		}
-		if basetypes.IsCandidateValueEdge(edge) {
-			return true
-		}
-	}
-	return false
-}
-
-func pathHasTaintCarrier(path graphquery.Path) bool {
-	for _, edge := range path.Edges {
-		if edge != nil && taintEvidenceEdge(edge.Kind) {
-			return true
-		}
-	}
-	return false
-}
-
-func taintEvidenceEdge(kind basetypes.EdgeKind) bool {
-	switch kind {
-	case basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
-		basetypes.EdgeCaptures, basetypes.EdgeSends, basetypes.EdgeRecvs,
-		basetypes.EdgeReads, basetypes.EdgeWrites:
-		return true
-	default:
-		return false
 	}
 }
 
@@ -212,7 +188,7 @@ func callablePathHasRequestSource(callableID string, path graphquery.Path) bool 
 			continue
 		}
 		fact := basetypes.DataflowFactFromEdge(edge)
-		if fact.CallerCallable == callableID && requestBindingCategory(fact.SemanticCategory) && fact.HasReturnIndex && dataflowEdgeHasCallSite(fact) {
+		if fact.CallerCallable == callableID && graphquery.IsRequestBindingCategory(fact.SemanticCategory) && fact.HasReturnIndex && dataflowEdgeHasCallSite(fact) {
 			return true
 		}
 	}
@@ -238,7 +214,7 @@ func routePathHasRequestSource(routeID string, path graphquery.Path) bool {
 			continue
 		}
 		fact := basetypes.DataflowFactFromEdge(edge)
-		if !requestBindingCategory(fact.SemanticCategory) || !fact.HasReturnIndex || !dataflowEdgeHasCallSite(fact) {
+		if !graphquery.IsRequestBindingCategory(fact.SemanticCategory) || !fact.HasReturnIndex || !dataflowEdgeHasCallSite(fact) {
 			continue
 		}
 		if routeBound && runtimeEntry != "" && fact.CallerCallable == runtimeEntry {
@@ -246,15 +222,6 @@ func routePathHasRequestSource(routeID string, path graphquery.Path) bool {
 		}
 	}
 	return false
-}
-
-func requestBindingCategory(category string) bool {
-	switch category {
-	case "query_get", "form_value", "path_value", "header_value", "body_value", "cookie_value", "request_binding":
-		return true
-	default:
-		return false
-	}
 }
 
 func pathHasBoundTarget(req toolscontract.FlowPathRequest, path graphquery.Path) bool {
@@ -385,6 +352,7 @@ func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {
 
 func gapInfo(gap flowresult.Gap) toolscontract.Gap {
 	result := toolscontract.Gap{Diagnostic: gap.Diagnostic, Code: gap.Code, Scope: gap.Scope, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID, PrefixNodeIDs: append([]string(nil), gap.PrefixNodeIDs...), TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Vias: append([]string(nil), gap.Vias...), CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...), Confidence: gap.Confidence, Truncated: gap.Truncated, LowerBound: cloneInt(gap.LowerBound)}
+	result.Nature = analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated)
 	for _, edge := range gap.EvidenceEdges {
 		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))
 	}

@@ -1,0 +1,33 @@
+rules:
+  - id: builtin-go-archive-expansion-budget
+    name: Go - archive expansion budget
+    description: |
+      Candidate signal only; verify resource.decompression against effective controls
+      Trace untrusted compressed or archive input to the operations that actually consume decoded output. Reader construction alone is not resource exhaustion.
+      Verify decoded-byte and aggregate expansion budgets, entry size, nesting and cancellation before material consumption. A compressed input length limit alone does not bound decoded bytes.
+      Treat per-entry byte limits and whole-archive quotas separately; retain missing decoder or consumer facts as needs_review.
+    severity: medium
+    category: resource.decompression
+    languages: [go]
+    match: call
+    verify: resource
+    locate: NODE
+    max_depth: 24
+    sinks:
+      - "compress/gzip.NewReader"
+      - "compress/zlib.NewReader"
+      - "compress/flate.NewReader"
+      - "compress/bzip2.NewReader"
+      - "archive/zip.NewReader"
+      - "archive/tar.NewReader"
+    test_cases:
+      - name: detects aliased library operations
+        expect: match
+        files:
+          - path: operations.go
+            fixture: vulndemo/others/rule-audit-obligations/operations.go
+      - name: ignores unrelated code and environment references
+        expect: no_match
+        files:
+          - path: unrelated.go
+            fixture: vulndemo/others/rule-audit-obligations/unrelated.go
