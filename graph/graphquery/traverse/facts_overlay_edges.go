@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"slices"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -77,13 +78,17 @@ func removedBeforeWindow(base []*basetypes.Edge, removed map[string]string) int 
 // catalogEdgeDelta reads only adjacency touched by overlay facts, never the whole persisted graph.
 // The catalog window is bounded; the strict endpoint-adjacency reads retain their native cost contract.
 func (r *factsOverlayReader) catalogEdgeDelta(ctx context.Context, query graph_store.EdgeQuery) (edgeCatalogDelta, error) {
-	base, err := r.catalogIncidentEdges(ctx)
+	base, err := r.catalogIncidentEdges(ctx, query)
 	if err != nil {
 		return edgeCatalogDelta{}, err
 	}
+	base = catalogRelationEdges(base, query)
+	extra := catalogRelationEdges(r.allEdges, query)
 	ids := make(map[string]bool)
-	for _, edge := range append(append([]*basetypes.Edge(nil), base...), r.allEdges...) {
-		ids[edge.From], ids[edge.To] = true, true
+	for _, edges := range [][]*basetypes.Edge{base, extra} {
+		for _, edge := range edges {
+			ids[edge.From], ids[edge.To] = true, true
+		}
 	}
 	nodeIDs := make([]string, 0, len(ids))
 	for id := range ids {
@@ -94,9 +99,13 @@ func (r *factsOverlayReader) catalogEdgeDelta(ctx context.Context, query graph_s
 	if err != nil {
 		return edgeCatalogDelta{}, err
 	}
-	nodes, err := r.GetNodesByIDsContext(ctx, nodeIDs)
-	if err != nil {
-		return edgeCatalogDelta{}, err
+	nodes := make(map[string]*basetypes.Node, len(nodeIDs))
+	for _, id := range nodeIDs {
+		node, err := mergeOverlayNode(baseNodes[id], r.byID[id])
+		if err != nil {
+			return edgeCatalogDelta{}, err
+		}
+		nodes[id] = node
 	}
 	delta := edgeCatalogDelta{removed: make(map[string]string), updates: make(map[string][]*basetypes.Edge)}
 	byStructure := make(map[string][]*basetypes.Edge)
@@ -107,7 +116,7 @@ func (r *factsOverlayReader) catalogEdgeDelta(ctx context.Context, query graph_s
 			delta.removed[basetypes.EdgeOverlayIdentity(edge)] = graph_store.EdgeQueryOrderKey(edge)
 		}
 	}
-	for _, edge := range r.allEdges {
+	for _, edge := range extra {
 		if err := ctx.Err(); err != nil {
 			return edgeCatalogDelta{}, err
 		}
@@ -120,6 +129,21 @@ func (r *factsOverlayReader) catalogEdgeDelta(ctx context.Context, query graph_s
 	}
 	delta.extra = mergeOverlayEdges(nil, delta.extra)
 	return delta, nil
+}
+
+// catalogRelationEdges narrows exact identities before endpoint metadata is hydrated.
+// Text and scope filters still run against the merged nodes in catalogEdgeDelta.
+func catalogRelationEdges(edges []*basetypes.Edge, query graph_store.EdgeQuery) []*basetypes.Edge {
+	selected := make([]*basetypes.Edge, 0)
+	for _, edge := range edges {
+		if edge == nil || len(query.FromIDs) > 0 && !slices.Contains(query.FromIDs, edge.From) ||
+			len(query.ToIDs) > 0 && !slices.Contains(query.ToIDs, edge.To) ||
+			len(query.Kinds) > 0 && !slices.Contains(query.Kinds, edge.Kind) {
+			continue
+		}
+		selected = append(selected, edge)
+	}
+	return selected
 }
 
 // recordCatalogConflicts reuses native overlay merging for candidate annotations on existing facts.
@@ -136,8 +160,16 @@ func recordCatalogConflicts(edge *basetypes.Edge, base []*basetypes.Edge, update
 	return found
 }
 
-// catalogIncidentEdges obtains only outgoing overlay owners and incoming materialized-node relations.
-func (r *factsOverlayReader) catalogIncidentEdges(ctx context.Context) ([]*basetypes.Edge, error) {
+// catalogIncidentEdges uses exact query endpoints before considering the whole overlay boundary.
+func (r *factsOverlayReader) catalogIncidentEdges(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {
+	if len(query.FromIDs) > 0 {
+		batch, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, r.base, query.FromIDs)
+		return catalogBatchEdges(batch), err
+	}
+	if len(query.ToIDs) > 0 {
+		batch, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, r.base, query.ToIDs)
+		return catalogBatchEdges(batch), err
+	}
 	outIDs, inIDs := make([]string, 0, len(r.out)), make([]string, 0, len(r.byID))
 	for id := range r.out {
 		outIDs = append(outIDs, id)
@@ -162,6 +194,16 @@ func (r *factsOverlayReader) catalogIncidentEdges(ctx context.Context) ([]*baset
 		}
 	}
 	return result, nil
+}
+
+// catalogBatchEdges preserves distinct stored occurrences across requested endpoints.
+func catalogBatchEdges(batch map[string][]*basetypes.Edge) []*basetypes.Edge {
+	seen := make(map[string]bool)
+	var result []*basetypes.Edge
+	for _, edges := range batch {
+		result = appendCatalogIncidentEdges(result, edges, seen)
+	}
+	return result
 }
 
 // appendCatalogIncidentEdges keeps each stored occurrence once across incoming and outgoing reads.

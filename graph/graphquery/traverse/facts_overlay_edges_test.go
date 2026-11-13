@@ -3,6 +3,7 @@ package traverse
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"testing"
@@ -14,8 +15,9 @@ import (
 
 type edgeCatalogReader struct {
 	*graph_memory.Graph
-	queries                           []graph_store.EdgeQuery
-	queryErr, batchErr, outErr, inErr error
+	queries                               []graph_store.EdgeQuery
+	queryErr, batchErr, outErr, inErr     error
+	nodeRequests, outRequests, inRequests [][]string
 }
 
 // AllEdgesContext rejects a whole-graph read by the catalog merge.
@@ -34,6 +36,7 @@ func (r *edgeCatalogReader) QueryEdgesContext(ctx context.Context, query graph_s
 
 // GetNodesByIDsContext injects a strict endpoint lookup failure.
 func (r *edgeCatalogReader) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	r.nodeRequests = append(r.nodeRequests, append([]string(nil), ids...))
 	if r.batchErr != nil {
 		return nil, r.batchErr
 	}
@@ -42,6 +45,7 @@ func (r *edgeCatalogReader) GetNodesByIDsContext(ctx context.Context, ids []stri
 
 // GetOutEdgesByNodeIDsContext injects a strict owner-adjacency failure.
 func (r *edgeCatalogReader) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	r.outRequests = append(r.outRequests, append([]string(nil), ids...))
 	if r.outErr != nil {
 		return nil, r.outErr
 	}
@@ -50,10 +54,60 @@ func (r *edgeCatalogReader) GetOutEdgesByNodeIDsContext(ctx context.Context, ids
 
 // GetInEdgesByNodeIDsContext injects a strict materialized-target adjacency failure.
 func (r *edgeCatalogReader) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	r.inRequests = append(r.inRequests, append([]string(nil), ids...))
 	if r.inErr != nil {
 		return nil, r.inErr
 	}
 	return r.Graph.GetInEdgesByNodeIDsContext(ctx, ids)
+}
+
+// TestOverlayEdgeCatalogEndpointReads excludes unrelated overlay owners from scoped storage reads.
+func TestOverlayEdgeCatalogEndpointReads(t *testing.T) {
+	for _, query := range []graph_store.EdgeQuery{
+		{FromIDs: []string{"owner"}},
+		{ToIDs: []string{"target"}},
+		{FromIDs: []string{"owner"}, ToIDs: []string{"target"}, Kinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+	} {
+		t.Run(fmt.Sprint(query), func(t *testing.T) {
+			base := graph_memory.New()
+			nodes := []*basetypes.Node{{ID: "owner", Kind: basetypes.KindFunction}, {ID: "target", Kind: basetypes.KindFunction}}
+			stored := []*basetypes.Edge{{From: "owner", To: "target", Kind: basetypes.EdgeCalls, Line: 1}}
+			extra := []*basetypes.Edge{{From: "owner", To: "target", Kind: basetypes.EdgeCalls, Line: 2}}
+			for i := 0; i < 100; i++ {
+				from, to := fmt.Sprint("foreign-owner-", i), fmt.Sprint("foreign-target-", i)
+				nodes = append(nodes, &basetypes.Node{ID: from, Kind: basetypes.KindFunction}, &basetypes.Node{ID: to, Kind: basetypes.KindFunction})
+				stored = append(stored, &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Line: 1})
+				extra = append(extra, &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Line: 2})
+			}
+			if err := base.AddBatchContext(t.Context(), nodes, stored); err != nil {
+				t.Fatal(err)
+			}
+			reader := &edgeCatalogReader{Graph: base}
+			overlay, err := newFactsOverlayReader(reader, EnrichedFactSet{Nodes: nodes, Edges: extra})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := overlay.QueryEdgesContext(t.Context(), query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(edgeCatalogSnapshot(got), edgeCatalogSnapshot([]*basetypes.Edge{stored[0], extra[0]})) {
+				t.Fatalf("unexpected endpoint results: %v", edgeCatalogSnapshot(got))
+			}
+			if len(reader.outRequests)+len(reader.inRequests) != 1 || len(reader.nodeRequests) != 1 {
+				t.Fatalf("redundant storage reads: out=%v in=%v nodes=%v", reader.outRequests, reader.inRequests, reader.nodeRequests)
+			}
+			for _, requests := range [][][]string{reader.outRequests, reader.inRequests, reader.nodeRequests} {
+				for _, ids := range requests {
+					for _, id := range ids {
+						if id != "owner" && id != "target" {
+							t.Fatalf("unrelated identity hydrated: %q", id)
+						}
+					}
+				}
+			}
+		})
+	}
 }
 
 // TestOverlayEdgeCatalogPages match complete native merging at every offset without whole-graph reads.
@@ -87,6 +141,9 @@ func TestOverlayEdgeCatalogPages(t *testing.T) {
 	for _, query := range []graph_store.EdgeQuery{
 		{}, {ProjectIDs: []string{"project"}}, {Text: " B "}, {Kinds: []basetypes.EdgeKind{basetypes.EdgeReads}},
 		{FromIDs: []string{"missing"}}, {ToIDs: []string{"b"}},
+		{FromIDs: []string{"a"}}, {ToIDs: []string{"0"}, ProjectIDs: []string{"project"}},
+		{FromIDs: []string{"a"}, ToIDs: []string{"b"}, Text: " B ", Kinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+		{FromIDs: []string{"missing", "a", "a"}, ToIDs: []string{"0", "b"}, ProjectIDs: []string{"project"}},
 	} {
 		var full []*basetypes.Edge
 		for _, edge := range merged {

@@ -42,7 +42,7 @@ var extractorRevisions = map[string]int{
 	"php":        69,
 	"python":     71,
 	"ruby":       1,
-	"rust":       68,
+	"rust":       69,
 	"typescript": 126,
 }
 
