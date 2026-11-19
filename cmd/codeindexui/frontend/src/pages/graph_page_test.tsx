@@ -136,7 +136,7 @@ describe('GraphPage edge details', () => {
     expect(screen.getByText('70%')).toBeTruthy()
     expect(screen.getByText('ast_inferred')).toBeTruthy()
     expect(screen.getByText('origin_policy')).toBeTruthy()
-    expect(screen.getByText('main.go:12')).toBeTruthy()
+    expect(screen.getByText('main.go:12', { selector: 'dd' })).toBeTruthy()
     expect(screen.getByText('binding → catalog')).toBeTruthy()
     expect(screen.getAllByText('module-a')).toHaveLength(2)
     expect(screen.getByText('ambiguous_candidates')).toBeTruthy()

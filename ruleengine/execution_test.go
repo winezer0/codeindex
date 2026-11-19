@@ -100,17 +100,19 @@ func TestScanNativePublication(t *testing.T) {
 	coordinator, err := enrichment.NewCoordinator(store, scanProducer(func(_ context.Context, request enrichment.BuildRequest) (*graphquery.EnrichedFactSet, error) {
 		productions++
 		require.NotEmpty(t, request.Candidates)
-		return &graphquery.EnrichedFactSet{Edges: []*basetypes.Edge{{From: "source", To: sinkID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved}}}, nil
+		return &graphquery.EnrichedFactSet{Edges: []*basetypes.Edge{{From: "source", To: sinkID, Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginASTResolved}}}, nil
 	}))
 	require.NoError(t, err)
-	current := validRule(rule.LocateNode, rule.ModeCF)
+	// Native value-flow publication applies to taint queries, never missing call edges.
+	current := validRule(rule.LocateNode, rule.ModeTF)
 	current.Sources = []string{"Source"}
 	request := Request{Session: owner, Enhancement: coordinator, Workers: 2, Policy: &FlowPolicy{CallDepth: 8}, Code: codematch.Request{Root: root, Rules: []*rule.Rule{current}}}
 	result := Scan(t.Context(), request)
 	require.NoError(t, result.Rules[0].Error)
 	require.False(t, result.Rules[0].Incomplete)
 	require.Len(t, result.Rules[0].Findings, 1, "productions=%d owners=%v status=%+v", productions, executionOwners(result.Rules[0]), coordinator.FullValueFlowUpgradeStatusSnapshot())
-	require.Equal(t, "Source -> Sink (1 hops)", result.Rules[0].Findings[0].Message)
+	require.Equal(t, "taint: Source -> Sink (1 hops)", result.Rules[0].Findings[0].Message)
+	require.Equal(t, basetypes.EdgeValueFlow, result.Rules[0].Node.Pair.Paths[0].Edges[0].Kind)
 	require.Equal(t, 1, productions)
 	require.NotEmpty(t, coordinator.FullValueFlowUpgradeStatusSnapshot())
 }

@@ -33,21 +33,25 @@ func Read(c *gin.Context) error {
 		t.Fatal(err)
 	}
 	var sourceIDs, sinkIDs []string
+	sourceReturns, sinkArguments := map[string][]int{}, map[string][]int{}
 	for _, edge := range graphtestutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil {
 			continue
 		}
 		if basetypes.ToNodeFromID(edge.From).SymbolName() == "Query" {
 			sourceIDs = append(sourceIDs, edge.From)
+			sourceReturns[edge.From] = []int{0}
 		}
 		if basetypes.ToNodeFromID(edge.To).SymbolName() == "Open" {
 			sinkIDs = append(sinkIDs, edge.To)
+			sinkArguments[edge.To] = []int{1}
 		}
 	}
 	result, err := service.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 		SourceIDs: sourceIDs,
 		TargetIDs: sinkIDs,
-		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData,
+		// Public propagation queries bind the selected API result and argument slots explicitly.
+		FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowData, SourceReturnIndexes: sourceReturns, TargetArgIndexes: sinkArguments,
 			Language:   "go",
 			MaxDepth:   4,
 			Limit:      4,
@@ -58,7 +62,7 @@ func Read(c *gin.Context) error {
 		t.Fatal(err)
 	}
 	if len(result.Paths) != 1 {
-		t.Fatalf("paths = %+v dataflow = %v", result.Paths, dataflowSummary(t, graph))
+		t.Fatalf("paths=%+v gaps=%+v dataflow=%v", result.Paths, result.Gaps, dataflowSummary(t, graph))
 	}
 	wantLengths := map[string]int{"Query": 3}
 	for _, path := range result.Paths {
