@@ -3,15 +3,15 @@ module github.com/winezer0/codeindex
 go 1.26.4
 
 require (
-	github.com/git-pkgs/sarif v0.1.1
 	github.com/emm5317/routemap v1.2.0
+	github.com/git-pkgs/sarif v0.1.1
 	github.com/jessevdk/go-flags v1.6.1
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/stretchr/testify v1.11.1
 	github.com/winezer0/goignore v0.0.2
 	github.com/winezer0/parser v0.1.1
 	github.com/winezer0/semantic v0.0.3
-	github.com/winezer0/slogs v0.1.2
+	github.com/winezer0/slogs v0.1.4
 	golang.org/x/mod v0.38.0
 	golang.org/x/sync v0.22.0
 	golang.org/x/sys v0.47.0
