@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/winezer0/codeindex/pkg/pathkey"
 )
 
 // TestPolicyMatch verifies all policy exclusion sources through one entry point.
@@ -65,6 +67,21 @@ func TestPolicyMatchOutsideRoot(t *testing.T) {
 	outside := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-outside", "file.go")
 	if _, err := policy.Match(outside, false); err == nil {
 		t.Fatal("Match() error = nil, want outside-root error")
+	}
+}
+
+func TestPolicyPatternsDeduplicateKeepingLastRule(t *testing.T) {
+	got := policyPatterns(PolicyOptions{Patterns: []string{"custom/", "other/", "custom/"}})
+	count := 0
+	last := -1
+	for index, pattern := range got {
+		if pathkey.Normalize(pattern) == "custom/" {
+			count++
+			last = index
+		}
+	}
+	if count != 1 || last != len(got)-1 {
+		t.Fatalf("custom rule occurrences/order = %d at %d in %v", count, last, got)
 	}
 }
 

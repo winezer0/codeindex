@@ -29,6 +29,18 @@ type Preparer interface {
 	Prepare(context.Context, string, bool) (*PreparedIndex, error)
 }
 
+// PrepareOptions contains request-scoped source-selection settings for index creation.
+type PrepareOptions struct {
+	IncludeTestFiles          bool
+	ExcludePatterns           []string
+	OverrideBuiltinExclusions bool
+}
+
+// PolicyPreparer prepares indexes using the complete source-selection policy.
+type PolicyPreparer interface {
+	PrepareWithOptions(context.Context, string, PrepareOptions) (*PreparedIndex, error)
+}
+
 // Loader opens published facts without generating or repairing persisted indexes.
 type Loader interface {
 	Load(context.Context, string, bool) (*PreparedIndex, error)
@@ -70,21 +82,31 @@ func NewService(dependencies Dependencies, projects *ProjectService) (*Service, 
 
 // Prepare creates or reuses an index and returns its validated provider.
 func (service *Service) Prepare(ctx context.Context, codeRoot string, includeTestFiles bool) (*PreparedIndex, error) {
-	return service.prepare(ctx, codeRoot, includeTestFiles, ProjectModeEnsure)
+	return service.PrepareWithOptions(ctx, codeRoot, PrepareOptions{IncludeTestFiles: includeTestFiles})
+}
+
+// PrepareWithOptions creates or reuses an index for the supplied source-selection policy.
+func (service *Service) PrepareWithOptions(ctx context.Context, codeRoot string, options PrepareOptions) (*PreparedIndex, error) {
+	return service.prepare(ctx, codeRoot, options, ProjectModeEnsure)
 }
 
 // Load opens a validated existing index without generating or updating persisted facts.
 func (service *Service) Load(ctx context.Context, codeRoot string, includeTestFiles bool) (*PreparedIndex, error) {
-	return service.prepare(ctx, codeRoot, includeTestFiles, ProjectModeLoad)
+	return service.prepare(ctx, codeRoot, PrepareOptions{IncludeTestFiles: includeTestFiles}, ProjectModeLoad)
 }
 
 // CreateMissing creates an absent index and otherwise loads existing facts without repair or updates.
 func (service *Service) CreateMissing(ctx context.Context, codeRoot string, includeTestFiles bool) (*PreparedIndex, error) {
-	return service.prepare(ctx, codeRoot, includeTestFiles, ProjectModeCreateMissing)
+	return service.prepare(ctx, codeRoot, PrepareOptions{IncludeTestFiles: includeTestFiles}, ProjectModeCreateMissing)
+}
+
+// CreateMissingWithOptions creates only the policy-specific missing index.
+func (service *Service) CreateMissingWithOptions(ctx context.Context, codeRoot string, options PrepareOptions) (*PreparedIndex, error) {
+	return service.prepare(ctx, codeRoot, options, ProjectModeCreateMissing)
 }
 
 // prepare selects the lifecycle mode before acquiring one native query owner.
-func (service *Service) prepare(ctx context.Context, codeRoot string, includeTestFiles bool, mode ProjectMode) (*PreparedIndex, error) {
+func (service *Service) prepare(ctx context.Context, codeRoot string, options PrepareOptions, mode ProjectMode) (*PreparedIndex, error) {
 	if service == nil {
 		return nil, fmt.Errorf("graphindex: service is required")
 	}
@@ -92,7 +114,8 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, includeTes
 		return nil, fmt.Errorf("graphindex: code root is required")
 	}
 	project, err := service.projects.PrepareProject(ctx, ProjectRequest{
-		InputPath: codeRoot, Mode: mode, IncludeTestFiles: includeTestFiles,
+		InputPath: codeRoot, Mode: mode, IncludeTestFiles: options.IncludeTestFiles,
+		ExcludePatterns: append([]string(nil), options.ExcludePatterns...), OverrideBuiltinExclusions: options.OverrideBuiltinExclusions,
 		// Go value-flow edges are produced by the analyzer/fallback providers.
 		// Keep them enabled for the production graph; an empty config would
 		// otherwise overwrite codeindex's defaults and silently disable them.
@@ -127,7 +150,7 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, includeTes
 	}
 	var coordinator *enrichment.Coordinator
 	if service.dependencies.Producer != nil {
-		coordinator, err = enrichment.NewCoordinator(store, service.dependencies.Producer(codeRoot, includeTestFiles))
+		coordinator, err = enrichment.NewCoordinator(store, service.dependencies.Producer(codeRoot, options.IncludeTestFiles))
 		if err != nil {
 			return nil, errors.Join(err, queries.Close())
 		}
@@ -155,4 +178,5 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, includeTes
 }
 
 var _ Preparer = (*Service)(nil)
+var _ PolicyPreparer = (*Service)(nil)
 var _ Loader = (*Service)(nil)

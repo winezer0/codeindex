@@ -5,7 +5,25 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	graphapp "github.com/winezer0/codeindex/projectindex"
 )
+
+func TestGeneratorRequestPassesExclusionPatterns(t *testing.T) {
+	patterns := []string{"node_modules/", "**/generated/**"}
+	request := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), ExcludePatterns: patterns, OverrideBuiltinExclusions: true})
+	if len(request.IndexConfig.ExcludePatterns) != len(patterns) {
+		t.Fatalf("index exclusion patterns = %v", request.IndexConfig.ExcludePatterns)
+	}
+	for index, pattern := range patterns {
+		if request.IndexConfig.ExcludePatterns[index] != pattern {
+			t.Fatalf("index exclusion patterns = %v", request.IndexConfig.ExcludePatterns)
+		}
+	}
+	if !request.IndexConfig.OverrideBuiltinExclusions {
+		t.Fatal("generator request dropped OverrideBuiltinExclusions")
+	}
+}
 
 // TestReplaceAtomically verifies publication removes stale sidecars and backup files.
 func TestReplaceAtomically(t *testing.T) {

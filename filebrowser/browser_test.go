@@ -79,6 +79,67 @@ func TestBrowseReturnsLocationsForEmptyPath(t *testing.T) {
 	}
 }
 
+func TestBrowseRestrictsNavigationToConfiguredRoots(t *testing.T) {
+	root := t.TempDir()
+	child := filepath.Join(root, "project")
+	if err := os.Mkdir(child, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	options := Options{IncludeDirectories: true, Roots: []string{root, root}}
+
+	initial, err := Browse("", options)
+	if err != nil || len(initial.Locations) != 1 || initial.Locations[0].Path != root {
+		t.Fatalf("initial listing = %#v, %v", initial, err)
+	}
+	listing, err := Browse(root, options)
+	if err != nil || listing.Path != root || listing.Parent != "" || len(listing.Entries) != 1 {
+		t.Fatalf("root listing = %#v, %v", listing, err)
+	}
+	if listing.Entries[0].Path != child {
+		t.Fatalf("entry path = %q, want %q", listing.Entries[0].Path, child)
+	}
+	if _, err = Browse(outside, options); !errors.Is(err, ErrOutsideRoots) {
+		t.Fatalf("outside browse error = %v", err)
+	}
+	if _, err = ResolvePath(outside, options.Roots); !errors.Is(err, ErrOutsideRoots) {
+		t.Fatalf("outside path error = %v", err)
+	}
+}
+
+func TestValidateRootsRejectsRelativeAndNonDirectoryPaths(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "source.go")
+	if err := os.WriteFile(file, []byte("package main"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{"relative", file} {
+		t.Run(root, func(t *testing.T) {
+			if _, err := CanonicalRoots([]string{root}); err == nil {
+				t.Fatalf("CanonicalRoots(%q) error = nil", root)
+			}
+		})
+	}
+}
+
+func TestBrowseFiltersSymlinksOutsideConfiguredRoots(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	link := filepath.Join(root, "external")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("directory symlinks are unavailable: %v", err)
+	}
+	listing, err := Browse(root, Options{IncludeDirectories: true, Roots: []string{root}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listing.Entries) != 0 {
+		t.Fatalf("outside symlink was listed: %#v", listing.Entries)
+	}
+	if _, err = Browse(link, Options{IncludeDirectories: true, Roots: []string{root}}); !errors.Is(err, ErrOutsideRoots) {
+		t.Fatalf("symlink browse error = %v", err)
+	}
+}
+
 func TestBrowseRejectsNonDirectoryAndInvalidOptions(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file.txt")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {

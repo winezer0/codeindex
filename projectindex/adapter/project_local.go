@@ -55,6 +55,8 @@ func generatorRequest(build graphapp.ProjectBuild) indexprep.Request {
 	request := indexprep.DefaultRequest(build.Root)
 	request.OutputPath = build.OutputPath
 	request.IndexConfig.ExcludeTests = !build.IncludeTestFiles
+	request.IndexConfig.ExcludePatterns = append([]string(nil), build.ExcludePatterns...)
+	request.IndexConfig.OverrideBuiltinExclusions = build.OverrideBuiltinExclusions
 	request.IndexConfig.EnableLSP = build.SemanticConfig.EnableLSP
 	request.IndexConfig.EnableSCIP = build.SemanticConfig.EnableSCIP
 	request.IndexConfig.EnableTSTypes = build.SemanticConfig.EnableTSTypes

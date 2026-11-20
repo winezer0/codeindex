@@ -5061,3 +5061,8 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - Add `batch.Manager.Shutdown(context.Context)` in the existing rule-check batch capability. It closes admission under the worker-registration lock, cancels all job contexts, and waits for actual worker completion. `ErrClosed` distinguishes shutdown from an active-batch conflict.
 - Repeated calls share one completion signal; a caller timeout does not reopen admission or release running workers' dependencies. The caller can retry waiting, and no second executor or batch state store is introduced.
 - Targeted package tests pass with the race detector: cancellation, idle shutdown, admission rejection and timeout/retry are covered. Batch package statement coverage is 90.9%; the new Shutdown function is 100%. `go vet` passes. The workspace-wide suite was not run.
+
+
+## 2026-11-19 Index exclusion policy handoff
+- CodeIndex already exposes IndexConfig.ExcludePatterns and its shared .gitignore-style exclusion policy. The project-index adapter forwards request patterns and OverrideBuiltinExclusions into index generation and update.
+- Exclusions are deduplicated by normalized pattern while keeping the last occurrence to preserve ordered negation semantics. No policy-specific index filename is used; each MGSAST task owns an isolated source snapshot.

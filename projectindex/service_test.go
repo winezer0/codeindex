@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
+	"github.com/winezer0/codeindex/projectindex/indexpath"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -163,6 +164,41 @@ func TestServicePreparePropagatesTestFilePolicy(t *testing.T) {
 	want := SemanticConfig{EnableGoAnalysis: true, EnableStdlibCallableFallback: true}
 	if semantic != want {
 		t.Fatalf("Prepare() semantic config = %+v, want %+v", semantic, want)
+	}
+}
+
+func TestServicePrepareWithOptionsPropagatesExclusions(t *testing.T) {
+	root := t.TempDir()
+	provider := &testProvider{stats: &toolscontract.GraphStats{TotalNodes: 1}}
+	var received []string
+	var override bool
+	projects := testProjectService(t, os.Stat, func(_ context.Context, build ProjectBuild) error {
+		received = append([]string(nil), build.ExcludePatterns...)
+		override = build.OverrideBuiltinExclusions
+		return nil
+	})
+	service, err := NewService(Dependencies{
+		Open: func(context.Context, string) (codequery.PublicationBackend, error) { return provider, nil },
+	}, projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patterns := []string{"vendor/", "**/generated/**"}
+	prepared, err := service.PrepareWithOptions(t.Context(), root, PrepareOptions{ExcludePatterns: patterns, OverrideBuiltinExclusions: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prepared.Close(nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(received) != len(patterns) || received[0] != patterns[0] || received[1] != patterns[1] {
+		t.Fatalf("index exclusions = %v", received)
+	}
+	if !override {
+		t.Fatal("index preparation dropped OverrideBuiltinExclusions")
+	}
+	if prepared.Path != indexpath.Path(root, false) {
+		t.Fatalf("prepared path = %q", prepared.Path)
 	}
 }
 

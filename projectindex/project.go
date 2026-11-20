@@ -51,12 +51,15 @@ type ProjectRequest struct {
 	InputPath        string
 	Mode             ProjectMode
 	IncludeTestFiles bool
-	SemanticConfig   SemanticConfig
-	Progress         func(string)
-	IndexProgress    func(IndexProgress)
-	BeforeMutation   func(string) error
-	BeforePublish    func()
-	Publish          func(context.Context, func() error) error
+	// ExcludePatterns uses CodeIndex .gitignore-style patterns relative to InputPath.
+	ExcludePatterns           []string
+	OverrideBuiltinExclusions bool
+	SemanticConfig            SemanticConfig
+	Progress                  func(string)
+	IndexProgress             func(IndexProgress)
+	BeforeMutation            func(string) error
+	BeforePublish             func()
+	Publish                   func(context.Context, func() error) error
 }
 
 // ProjectResult identifies the prepared project index.
@@ -74,8 +77,11 @@ type ProjectBuild struct {
 	SourcePath       string
 	OutputPath       string
 	IncludeTestFiles bool
-	SemanticConfig   SemanticConfig
-	Progress         func(IndexProgress)
+	// ExcludePatterns is applied while indexing the staged project database.
+	ExcludePatterns           []string
+	OverrideBuiltinExclusions bool
+	SemanticConfig            SemanticConfig
+	Progress                  func(IndexProgress)
 }
 
 // ProjectDependencies isolate generation and filesystem publication.
@@ -190,7 +196,7 @@ func (service *ProjectService) generateAndPublish(ctx context.Context, request P
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Generate(ctx, build)
 	if err != nil {
 		return diagnostics, fmt.Errorf("graphindex: generate project: %w", err)
@@ -206,7 +212,7 @@ func (service *ProjectService) updateAndPublish(ctx context.Context, request Pro
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Update(ctx, build)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

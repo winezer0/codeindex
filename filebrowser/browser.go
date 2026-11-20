@@ -35,11 +35,21 @@ var (
 	ErrInvalidOptions = errors.New("file browser options have no selectable entries")
 )
 
+const (
+	invalidRootMessage  = "file browser root must be an absolute directory"
+	outsideRootsMessage = "file browser path is outside configured roots"
+)
+
+// ErrOutsideRoots reports a path outside the configured navigation roots.
+var ErrOutsideRoots = errors.New(outsideRootsMessage)
+
 // Options controls which entries appear in a directory listing.
 type Options struct {
 	IncludeDirectories bool
 	IncludeFiles       bool
 	AllowedFileNames   []string
+	// Roots limits navigation and selectable paths; empty allows all filesystem roots.
+	Roots []string
 }
 
 // Entry describes one selectable filesystem entry without exposing its contents.
@@ -68,11 +78,72 @@ func Browse(path string, options Options) (Listing, error) {
 	if !options.IncludeDirectories && !options.IncludeFiles && len(options.AllowedFileNames) == 0 {
 		return Listing{}, ErrInvalidOptions
 	}
+	roots, err := CanonicalRoots(options.Roots)
+	if err != nil {
+		return Listing{}, err
+	}
 	if path == "" {
+		if len(roots) > 0 {
+			locations := make([]Location, 0, len(roots))
+			for _, root := range roots {
+				locations = append(locations, Location{Kind: LocationVolume, Path: root})
+			}
+			return Listing{Locations: locations, Entries: []Entry{}}, nil
+		}
 		locations, err := InitialLocations()
 		return Listing{Locations: locations, Entries: []Entry{}}, err
 	}
-	return browseDirectory(path, options)
+	resolved, err := resolvePath(path, roots)
+	if err != nil {
+		return Listing{}, err
+	}
+	return browseDirectory(resolved, options, roots)
+}
+
+// CanonicalRoots resolves and de-duplicates configured filesystem roots.
+func CanonicalRoots(roots []string) ([]string, error) {
+	canonical := make([]string, 0, len(roots))
+	seen := make(map[string]struct{}, len(roots))
+	for _, root := range roots {
+		resolved, err := canonicalDirectory(root)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", invalidRootMessage, err)
+		}
+		key := resolved
+		if filepath.Separator == '\\' {
+			key = strings.ToLower(key)
+		}
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		canonical = append(canonical, resolved)
+	}
+	return canonical, nil
+}
+
+// ResolvePath returns a canonical path only when it is beneath one of the configured roots.
+func ResolvePath(path string, roots []string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", os.ErrInvalid
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Clean(path))
+	if err != nil {
+		return "", err
+	}
+	canonicalRoots, err := CanonicalRoots(roots)
+	if err != nil {
+		return "", err
+	}
+	if len(canonicalRoots) == 0 {
+		return resolved, nil
+	}
+	for _, root := range canonicalRoots {
+		if pathWithin(root, resolved) {
+			return resolved, nil
+		}
+	}
+	return "", ErrOutsideRoots
 }
 
 // InitialLocations returns the home directory and mounted filesystem roots.
@@ -89,7 +160,7 @@ func InitialLocations() ([]Location, error) {
 	return uniqueLocations(locations), nil
 }
 
-func browseDirectory(path string, options Options) (Listing, error) {
+func browseDirectory(path string, options Options, roots []string) (Listing, error) {
 	absPath, err := filepath.Abs(filepath.Clean(path))
 	if err != nil {
 		return Listing{}, fmt.Errorf("resolve browser path: %w", err)
@@ -110,6 +181,13 @@ func browseDirectory(path string, options Options) (Listing, error) {
 	for _, item := range items {
 		entry, include := makeEntry(absPath, item, options.IncludeDirectories, options.IncludeFiles, allowed)
 		if include {
+			if len(roots) > 0 {
+				resolved, err := resolvePath(entry.Path, roots)
+				if err != nil {
+					continue
+				}
+				entry.Path = resolved
+			}
 			entries = append(entries, entry)
 		}
 	}
@@ -118,7 +196,60 @@ func browseDirectory(path string, options Options) (Listing, error) {
 	if parent == absPath {
 		parent = ""
 	}
+	if parent != "" && len(roots) > 0 {
+		resolved, err := resolvePath(parent, roots)
+		if err != nil {
+			parent = ""
+		} else {
+			parent = resolved
+		}
+	}
 	return Listing{Path: absPath, Parent: parent, Entries: entries}, nil
+}
+
+func canonicalDirectory(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", os.ErrInvalid
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Clean(path))
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", os.ErrInvalid
+	}
+	return resolved, nil
+}
+
+func resolvePath(path string, roots []string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", os.ErrInvalid
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Clean(path))
+	if err != nil {
+		return "", err
+	}
+	for _, root := range roots {
+		if pathWithin(root, resolved) {
+			return resolved, nil
+		}
+	}
+	if len(roots) > 0 {
+		return "", ErrOutsideRoots
+	}
+	return resolved, nil
+}
+
+func pathWithin(root, path string) bool {
+	relative, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	return relative == "." || relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 func allowedNames(values []string) map[string]struct{} {

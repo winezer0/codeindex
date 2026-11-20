@@ -22,6 +22,8 @@ type IndexConfig struct {
 	MaxExtractMillis int64
 	// ExcludePatterns is a list of glob patterns to exclude from indexing (relative to repository root).
 	ExcludePatterns []string
+	// OverrideBuiltinExclusions disables CodeIndex's built-in directory and file rules.
+	OverrideBuiltinExclusions bool
 	// ExcludeTests controls whether conventional test source files are excluded from indexing.
 	ExcludeTests bool
 	// RepoPrefix is the canonical name-and-workspace-relative-realpath identity within WorkspaceID.
@@ -77,6 +79,10 @@ func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
 	spec := excludes.DefaultPolicySpec()
 	spec.Patterns = append([]string(nil), cfg.ExcludePatterns...)
 	spec.ExcludeTests = cfg.ExcludeTests
+	if cfg.OverrideBuiltinExclusions {
+		spec.UseBuiltinDirs = false
+		spec.UseBuiltinFiles = false
+	}
 	return spec
 }
 

@@ -212,7 +212,25 @@ func policyPatterns(options PolicyOptions) []string {
 	if options.ExcludeTests {
 		combined = append(combined, TestPatterns...)
 	}
-	return combined
+	return deduplicatePatterns(combined)
+}
+
+// deduplicatePatterns keeps the last occurrence so rule precedence remains stable.
+func deduplicatePatterns(patterns []string) []string {
+	seen := make(map[string]struct{}, len(patterns))
+	result := make([]string, 0, len(patterns))
+	for index := len(patterns) - 1; index >= 0; index-- {
+		pattern := pathkey.Normalize(patterns[index])
+		if _, exists := seen[pattern]; exists {
+			continue
+		}
+		seen[pattern] = struct{}{}
+		result = append(result, patterns[index])
+	}
+	for left, right := 0, len(result)-1; left < right; left, right = left+1, right-1 {
+		result[left], result[right] = result[right], result[left]
+	}
+	return result
 }
 
 // relativePath resolves a path relative to the policy root and rejects outside paths.
