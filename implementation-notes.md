@@ -5066,3 +5066,7 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 ## 2026-11-19 Index exclusion policy handoff
 - CodeIndex already exposes IndexConfig.ExcludePatterns and its shared .gitignore-style exclusion policy. The project-index adapter forwards request patterns and OverrideBuiltinExclusions into index generation and update.
 - Exclusions are deduplicated by normalized pattern while keeping the last occurrence to preserve ordered negation semantics. No policy-specific index filename is used; each MGSAST task owns an isolated source snapshot.
+
+## 2026-11-23 Audit index preparation progress
+- PrepareOptions now forwards existing lifecycle and IndexProgress callbacks through project preparation; no new traversal or query owner is introduced. Publishing has an explicit lifecycle milestone. Hosts remain responsible for persistence, throttling and presentation.
+- Targeted projectindex tests pass with 90.6% statement coverage; tests check callback propagation and failure/publication phase order.

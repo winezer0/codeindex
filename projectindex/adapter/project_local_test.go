@@ -2,12 +2,29 @@ package adapter
 
 import (
 	"errors"
+	"github.com/winezer0/codeindex/indexer"
 	"os"
 	"path/filepath"
 	"testing"
 
 	graphapp "github.com/winezer0/codeindex/projectindex"
 )
+
+// TestProjectPreparationStatistics detaches observed producer statistics and error paths.
+func TestProjectPreparationStatistics(t *testing.T) {
+	if got := projectPreparationDiagnostics(nil); got.Files != 0 || got.Languages != nil {
+		t.Fatalf("nil result: %+v", got)
+	}
+	result := &indexer.IndexResult{FileCount: 7, NodeCount: 40, EdgeCount: 50, FailedFiles: []string{"broken.go"}, SkippedFiles: 2, QuarantinedFiles: 1}
+	got := projectPreparationDiagnostics(result)
+	if got.Files != 7 || got.Nodes != 40 || got.Edges != 50 || got.FailedFiles[0] != "broken.go" || got.SkippedFiles != 2 || got.QuarantinedFiles != 1 {
+		t.Fatalf("observations: %+v", got)
+	}
+	result.FailedFiles[0] = "changed"
+	if got.FailedFiles[0] != "broken.go" {
+		t.Fatal("aliased mutable producer diagnostics")
+	}
+}
 
 func TestGeneratorRequestPassesExclusionPatterns(t *testing.T) {
 	patterns := []string{"node_modules/", "**/generated/**"}

@@ -43,9 +43,16 @@ func projectPreparationDiagnostics(result *indexer.IndexResult) graphdomain.Prep
 		return graphdomain.PreparationDiagnostics{}
 	}
 	diagnostics := graphdomain.PreparationDiagnostics{FailedFiles: append([]string(nil), result.FailedFiles...),
+		Files: result.FileCount, Nodes: result.NodeCount, Edges: result.EdgeCount,
 		QuarantinedFiles: result.QuarantinedFiles, SkippedFiles: result.SkippedFiles}
 	for _, detail := range result.Errors {
 		diagnostics.Errors = append(diagnostics.Errors, graphdomain.PreparationError{FilePath: detail.FilePath, Error: detail.Error})
+	}
+	diagnostics.Languages = make(map[string]int, len(result.Quality.LanguageStatuses))
+	for language, statuses := range result.Quality.LanguageStatuses {
+		for _, count := range statuses {
+			diagnostics.Languages[language] += count
+		}
 	}
 	return diagnostics
 }

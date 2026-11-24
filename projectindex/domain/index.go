@@ -20,6 +20,10 @@ type PreparationError struct {
 // PreparationDiagnostics describes an observed build; absence means no build was observed.
 // It does not claim that a reused index or every query has complete source coverage.
 type PreparationDiagnostics struct {
+	Files            int                `json:"files"`
+	Nodes            int                `json:"nodes"`
+	Edges            int                `json:"edges"`
+	Languages        map[string]int     `json:"languages,omitempty"`
 	FailedFiles      []string           `json:"failed_files,omitempty"`
 	QuarantinedFiles int                `json:"quarantined_files,omitempty"`
 	SkippedFiles     int                `json:"skipped_files,omitempty"`

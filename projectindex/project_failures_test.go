@@ -85,6 +85,9 @@ func TestProjectBuildFailureDiagnostics(t *testing.T) {
 			if test.mode == ProjectModeRebuild {
 				wantStages = []string{"resolving", "removing", "indexing"}
 			}
+			if test.stageError == nil && test.buildError == nil {
+				wantStages = append(wantStages, ProgressPublishing)
+			}
 			if !reflect.DeepEqual(stages, wantStages) || (test.cancel && publishCalls != 0) {
 				t.Fatalf("stages=%v publication calls=%d", stages, publishCalls)
 			}

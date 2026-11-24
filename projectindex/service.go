@@ -29,11 +29,13 @@ type Preparer interface {
 	Prepare(context.Context, string, bool) (*PreparedIndex, error)
 }
 
-// PrepareOptions contains request-scoped source-selection settings for index creation.
+// PrepareOptions contains source-selection settings and request-scoped progress observers.
 type PrepareOptions struct {
 	IncludeTestFiles          bool
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
+	Progress                  func(string)
+	IndexProgress             func(IndexProgress)
 }
 
 // PolicyPreparer prepares indexes using the complete source-selection policy.
@@ -115,6 +117,7 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 	}
 	project, err := service.projects.PrepareProject(ctx, ProjectRequest{
 		InputPath: codeRoot, Mode: mode, IncludeTestFiles: options.IncludeTestFiles,
+		Progress: options.Progress, IndexProgress: options.IndexProgress,
 		ExcludePatterns: append([]string(nil), options.ExcludePatterns...), OverrideBuiltinExclusions: options.OverrideBuiltinExclusions,
 		// Go value-flow edges are produced by the analyzer/fallback providers.
 		// Keep them enabled for the production graph; an empty config would

@@ -28,6 +28,14 @@ const (
 
 const inspectCreationRootError = "graphindex: inspect creation root: %w"
 
+// Preparation phases identify lifecycle observations without filesystem locations.
+const (
+	ProgressResolving  = "resolving"
+	ProgressIndexing   = "indexing"
+	ProgressRemoving   = "removing"
+	ProgressPublishing = "publishing"
+)
+
 // SemanticConfig selects the optional semantic providers used while indexing.
 type SemanticConfig struct {
 	EnableLSP                    bool `json:"enable_lsp"`
@@ -115,7 +123,7 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	if request.Mode != ProjectModeLoad && request.Mode != ProjectModeAuto && request.Mode != ProjectModeRebuild && request.Mode != ProjectModeEnsure && request.Mode != ProjectModeCreateMissing {
 		return ProjectResult{}, fmt.Errorf("graphindex: unsupported project mode %q", request.Mode)
 	}
-	service.progress(request, "resolving")
+	service.progress(request, ProgressResolving)
 	root, path, err := service.resolve(request)
 	if err != nil {
 		return ProjectResult{}, err
@@ -156,7 +164,7 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	}
 	if rebuild {
 		result.Action = graphdomain.ActionGenerated
-		service.progress(request, "removing")
+		service.progress(request, ProgressRemoving)
 		diagnostics, buildErr := service.generateAndPublish(ctx, request, result)
 		result.Preparation, err = &diagnostics, buildErr
 	} else {
@@ -190,7 +198,7 @@ func (service *ProjectService) resolve(request ProjectRequest) (string, string, 
 
 // generateAndPublish retains partial-build diagnostics independently of publication success.
 func (service *ProjectService) generateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult) (graphdomain.PreparationDiagnostics, error) {
-	service.progress(request, "indexing")
+	service.progress(request, ProgressIndexing)
 	staged, cleanup, err := service.dependencies.StagedPath(result.Path)
 	if err != nil {
 		return graphdomain.PreparationDiagnostics{}, err
@@ -206,7 +214,7 @@ func (service *ProjectService) generateAndPublish(ctx context.Context, request P
 
 // updateAndPublish returns the successful attempt's diagnostics when an update requires rebuilding.
 func (service *ProjectService) updateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult) (graphdomain.PreparationDiagnostics, error) {
-	service.progress(request, "indexing")
+	service.progress(request, ProgressIndexing)
 	staged, cleanup, err := service.dependencies.StagedPath(result.Path)
 	if err != nil {
 		return graphdomain.PreparationDiagnostics{}, err
@@ -218,13 +226,14 @@ func (service *ProjectService) updateAndPublish(ctx context.Context, request Pro
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return diagnostics, err
 		}
-		service.progress(request, "removing")
+		service.progress(request, ProgressRemoving)
 		return service.generateAndPublish(ctx, request, result)
 	}
 	return diagnostics, service.publish(ctx, request, staged, result.Path)
 }
 
 func (service *ProjectService) publish(ctx context.Context, request ProjectRequest, staged, path string) error {
+	service.progress(request, ProgressPublishing)
 	if request.BeforePublish != nil {
 		request.BeforePublish()
 	}

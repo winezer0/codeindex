@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -172,9 +173,12 @@ func TestServicePrepareWithOptionsPropagatesExclusions(t *testing.T) {
 	provider := &testProvider{stats: &toolscontract.GraphStats{TotalNodes: 1}}
 	var received []string
 	var override bool
+	var observed []string
+	var progress []IndexProgress
 	projects := testProjectService(t, os.Stat, func(_ context.Context, build ProjectBuild) error {
 		received = append([]string(nil), build.ExcludePatterns...)
 		override = build.OverrideBuiltinExclusions
+		build.Progress(IndexProgress{Phase: "phase1_parse", Completed: 2, Total: 3, Workers: 4})
 		return nil
 	})
 	service, err := NewService(Dependencies{
@@ -184,7 +188,8 @@ func TestServicePrepareWithOptionsPropagatesExclusions(t *testing.T) {
 		t.Fatal(err)
 	}
 	patterns := []string{"vendor/", "**/generated/**"}
-	prepared, err := service.PrepareWithOptions(t.Context(), root, PrepareOptions{ExcludePatterns: patterns, OverrideBuiltinExclusions: true})
+	prepared, err := service.PrepareWithOptions(t.Context(), root, PrepareOptions{ExcludePatterns: patterns, OverrideBuiltinExclusions: true,
+		Progress: func(phase string) { observed = append(observed, phase) }, IndexProgress: func(value IndexProgress) { progress = append(progress, value) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +201,9 @@ func TestServicePrepareWithOptionsPropagatesExclusions(t *testing.T) {
 	}
 	if !override {
 		t.Fatal("index preparation dropped OverrideBuiltinExclusions")
+	}
+	if strings.Join(observed, ",") != "resolving,removing,indexing,publishing" || len(progress) != 1 || progress[0] != (IndexProgress{Phase: "phase1_parse", Completed: 2, Total: 3, Workers: 4}) {
+		t.Fatal(observed, progress)
 	}
 	if prepared.Path != indexpath.Path(root, false) {
 		t.Fatalf("prepared path = %q", prepared.Path)
