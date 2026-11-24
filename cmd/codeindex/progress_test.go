@@ -44,9 +44,9 @@ func TestNewProgressLoggerModes(t *testing.T) {
 	assert.Equal(t, progressTime, newProgressLogger(progressAuto).mode)
 	assert.Equal(t, progressOff, newProgressLogger(progressOff).mode)
 }
-func TestProgressLoggerTimeModeSkipsInitialEmptyEvent(t *testing.T) {
+func TestProgressLoggerTimeModeLogsStartAndCompletion(t *testing.T) {
 	logger := newProgressLogger(progressTime)
-	assert.False(t, logger.shouldLog(indexer.IndexProgress{Total: 0}))
+	assert.True(t, logger.shouldLog(indexer.IndexProgress{Total: 0}))
 	assert.True(t, logger.shouldLog(indexer.IndexProgress{Total: 0, Elapsed: time.Nanosecond}))
 	assert.True(t, logger.shouldLog(indexer.IndexProgress{Completed: 1, Total: 1}))
 }

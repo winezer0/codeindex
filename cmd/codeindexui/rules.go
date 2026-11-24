@@ -89,7 +89,7 @@ func registerRuleScan(mux *http.ServeMux, state *workspace.State, catalog *catal
 				defer cancel()
 			}
 			scanner := engine.New(engine.Resources{Session: index.Queries, Enhancement: index.Enhancement}, rules, config)
-			frozen, err := scanner.BuildRepositoryPlan(ctx)
+			frozen, err := scanner.BuildRepositoryPlan(ctx, input.RuleIDs...)
 			if err != nil {
 				return err
 			}

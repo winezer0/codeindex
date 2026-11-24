@@ -74,7 +74,7 @@ func TestNativeEngineExecutionAPIs(t *testing.T) {
 
 // TestNativeEngineFrozenPlan retains rule identity, source accounting and source-change failures.
 func TestNativeEngineFrozenPlan(t *testing.T) {
-	for _, scenario := range []string{"complete", "changed", "canceled", "missing_rule", "not_applicable", "missing_session"} {
+	for _, scenario := range []string{"complete", "changed", "canceled", "missing_rule", "missing_session"} {
 		t.Run(scenario, func(t *testing.T) {
 			e, _ := executionEngine(t)
 			frozen, err := e.BuildPlan(t.Context(), PlanInput{Modes: []rule.RuleMode{rule.ModeCF, rule.ModeNone}, Targets: []plan.Target{{Path: "main.go", Language: basetypes.LanguageGo}}})
@@ -89,8 +89,6 @@ func TestNativeEngineFrozenPlan(t *testing.T) {
 				cancel()
 			case "missing_rule":
 				e.rules.Rules = nil
-			case "not_applicable":
-				frozen.Files = nil
 			case "missing_session":
 				e.resources.Session = nil
 			}
@@ -106,11 +104,6 @@ func TestNativeEngineFrozenPlan(t *testing.T) {
 				for _, item := range report.Rules {
 					require.Equal(t, ExecutionCompleted, item.Status)
 				}
-			case "not_applicable":
-				require.NoError(t, err)
-				for _, item := range report.Rules {
-					require.Equal(t, ExecutionNotApplicable, item.Status)
-				}
 			case "canceled":
 				require.Error(t, err)
 				require.ErrorIs(t, err, context.Canceled)
@@ -119,9 +112,9 @@ func TestNativeEngineFrozenPlan(t *testing.T) {
 				}
 			case "missing_rule":
 				require.Error(t, err)
-				for _, item := range report.Failures {
-					require.Equal(t, ruleMissingCode, item.Code)
-				}
+				require.Len(t, report.Failures, 1)
+				require.Equal(t, rulePlanChangedCode, report.Failures[0].Code)
+				require.Nil(t, report.TextSearch)
 			default:
 				require.Error(t, err)
 				require.NotEmpty(t, report.Failures)

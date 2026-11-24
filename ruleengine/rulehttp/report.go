@@ -5,9 +5,12 @@ import (
 
 	"github.com/winezer0/codeindex/ruleengine/engine"
 	"github.com/winezer0/codeindex/ruleengine/finding"
+	"github.com/winezer0/codeindex/ruleengine/plan"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
+
+const noApplicableRulesSummary = "Rule scan: no_applicable_rules (no rules matched the selected files)"
 
 // ScanResponse preserves generic deterministic evidence for the shared rule pages.
 // Application-specific classification and verification remain the host's responsibility.
@@ -22,6 +25,10 @@ func ScanResponse(rules *rule.RuleSet, result *engine.ScanExecutionReport, runEr
 	}
 	report := map[string]any{"summary": fmt.Sprintf("Rule scan: %d candidates", len(candidates)), "rules": rules.Rules,
 		"candidates": map[string]any{"candidates": candidates}, "incomplete_analyses": incomplete, "rule_scan_executions": []*engine.ScanExecutionReport{result}}
+	if runErr == nil && result.Selection.CandidateCount > 0 && result.Selection.SelectedCount == 0 {
+		report["summary"] = noApplicableRulesSummary
+		report["rule_selection_outcome"] = plan.NoApplicableRules
+	}
 	response := map[string]any{"report": report}
 	report["rule_sources"] = rules.Sources
 	if runErr != nil {

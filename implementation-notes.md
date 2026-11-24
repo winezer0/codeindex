@@ -5070,3 +5070,10 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 ## 2026-11-23 Audit index preparation progress
 - PrepareOptions now forwards existing lifecycle and IndexProgress callbacks through project preparation; no new traversal or query owner is introduced. Publishing has an explicit lifecycle milestone. Hosts remain responsible for persistence, throttling and presentation.
 - Targeted projectindex tests pass with 90.6% statement coverage; tests check callback propagation and failure/publication phase order.
+
+## 2026-11-24 Rule applicability selection
+
+- The existing ruleengine/plan package owns suffix applicability. Scan-plan/v3 freezes all source targets but keeps only applicable rules, with shared file-index sets for identical suffix unions. Dotted suffix indexing supports compound extensions and avoids repeated rule-by-file scans during execution and receipt projection.
+- SelectionSummary binds complete candidate definition digests, caller mode/ID selectors, frozen files, selected work and suffix-selection/v1. Both engine execution and audit receipts validate the frozen contract. Definition validation still precedes filtering; selection with no applicable rules is a valid empty plan, while no candidate rules remains an admission error.
+- Repository discovery coalesces equivalent suffix patterns. The repository API accepts optional caller rule IDs for provenance; the CodeIndex UI passes its existing selector. Native results retain selection and expected work; HTTP summaries explicitly identify no_applicable_rules.
+- A selection-only benchmark with 2,000 rules, 1,000 files and 1% applicability measured approximately 30.2 ms / 98 MB per operation for repeated filtering versus 0.63 ms / 0.59 MB with indexing. Representative serialized plan volume was 362,127 versus 57,422 bytes. These measurements exclude catalog loading, source freezing and content scanning.

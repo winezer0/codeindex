@@ -119,6 +119,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	src, err := os.ReadFile(fullPath)
 	timing.read = time.Since(readStarted)
 	if err != nil {
+		if idx.logger != nil {
+			idx.logger.Error("source file read failed", "file", relPath, "error", err)
+		}
 		quality := failedFileQuality(relPath, "", basetypes.FileQualitySummary{}, basetypes.DiagnosticReadFailed, err)
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)
@@ -165,6 +168,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	} else if cr, pooled := idx.submitToParsePool(relPath, lang, src, pc); pooled {
 		timing.poolWait = cr.PoolWait
 		if cr.Crashed {
+			if idx.logger != nil {
+				idx.logger.Error("source file parser crashed", "file", relPath, "language", lang, "error", cr.Err)
+			}
 			if idx.parseQuar != nil {
 				idx.parsePoolMu.RLock()
 				idx.parseQuar.Add(relPath, cr.Err, 0)
@@ -178,6 +184,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 			return
 		}
 		if cr.Panicked || cr.Err != "" {
+			if idx.logger != nil {
+				idx.logger.Error("source file parsing failed", "file", relPath, "language", lang, "error", cr.Err)
+			}
 			code := basetypes.DiagnosticExtractionFailed
 			if cr.Panicked {
 				code = basetypes.DiagnosticParserPanicked

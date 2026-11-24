@@ -51,6 +51,10 @@ func (l *progressLogger) Report(progress indexer.IndexProgress) {
 	}
 	l.lastLog[progress.Phase] = time.Now()
 	if l.mode == progressTime {
+		if progress.Completed == 0 && (progress.Total > 0 || progress.Elapsed == 0) {
+			l.logger.Info("index phase started", slog.String("phase", progress.Phase), slog.Int("total", progress.Total), slog.Int("workers", progress.Workers))
+			return
+		}
 		if progress.Completed != progress.Total {
 			return
 		}
@@ -58,7 +62,7 @@ func (l *progressLogger) Report(progress indexer.IndexProgress) {
 		return
 	}
 	eta, etaKnown := estimateETA(progress)
-	l.logger.Info("index progress",
+	l.logger.Debug("index progress",
 		slog.String("phase", progress.Phase),
 		slog.Int("completed", progress.Completed),
 		slog.Int("total", progress.Total),
@@ -72,7 +76,9 @@ func (l *progressLogger) Report(progress indexer.IndexProgress) {
 // shouldLog keeps start, completion, and periodic updates visible.
 func (l *progressLogger) shouldLog(progress indexer.IndexProgress) bool {
 	if l.mode == progressTime {
-		return progress.Completed == progress.Total && (progress.Total > 0 || progress.Elapsed > 0)
+		started := progress.Completed == 0 && (progress.Total > 0 || progress.Elapsed == 0)
+		completed := progress.Completed == progress.Total && (progress.Total > 0 || progress.Elapsed > 0)
+		return started || completed
 	}
 	if progress.Completed == 0 || progress.Completed == progress.Total {
 		return true

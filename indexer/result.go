@@ -5,6 +5,7 @@
 package indexer
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/winezer0/codeindex/resolver"
@@ -21,6 +22,9 @@ func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language strin
 		quality = result.Quality
 	}
 	quality = failedFileQuality(relPath, language, quality, identityFailureDiagnostic(err), err)
+	if idx.logger != nil {
+		idx.logger.Error("source file parsing failed", slog.String("file", relPath), slog.String("language", language), slog.Any("error", err))
+	}
 	idx.updateIndexResult(func() {
 		res.FailedFiles = append(res.FailedFiles, relPath)
 		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})

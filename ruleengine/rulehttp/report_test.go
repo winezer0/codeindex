@@ -9,10 +9,22 @@ import (
 	"github.com/winezer0/codeindex/ruleengine/engine"
 	"github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/pathmatch"
+	"github.com/winezer0/codeindex/ruleengine/plan"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestScanResponseEmptySelection distinguishes successful selection from zero findings after scanning.
+func TestScanResponseEmptySelection(t *testing.T) {
+	result := &engine.ScanExecutionReport{Selection: plan.SelectionSummary{CandidateCount: 10, ExcludedCount: 10}}
+	report := ScanResponse(&rule.RuleSet{}, result, nil)["report"].(map[string]any)
+	require.Equal(t, noApplicableRulesSummary, report["summary"])
+	require.Equal(t, plan.NoApplicableRules, report["rule_selection_outcome"])
+	failed := ScanResponse(&rule.RuleSet{}, result, errors.New("selection failed"))
+	require.Equal(t, "selection failed", failed["partial_error"])
+	require.NotContains(t, failed["report"], "rule_selection_outcome")
+}
 
 // TestScanLocationWalksUpstream preserves exact source and finds the nearest local ancestor.
 func TestScanLocationWalksUpstream(t *testing.T) {

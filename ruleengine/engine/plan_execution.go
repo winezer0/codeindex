@@ -21,6 +21,7 @@ import (
 type PlanInput struct {
 	Modes   []rule.RuleMode
 	Targets []plan.Target
+	RuleIDs []string
 }
 
 // ExecutionStatus describes the completeness of one planned rule execution.
@@ -45,6 +46,7 @@ const (
 )
 
 const snippetExtractionFailed = "snippet_extraction_failed"
+const rulePlanChangedCode = "rule_plan_candidates_changed"
 
 // RuleExecution records rule-level evidence for one planned execution.
 type RuleExecution struct {
@@ -70,6 +72,8 @@ type TargetFailure struct {
 
 // ScanExecutionReport records all findings and execution completeness for a ScanPlan.
 type ScanExecutionReport struct {
+	Selection     plan.SelectionSummary           `json:"selection"`
+	ExpectedRules []plan.RuleIdentity             `json:"expected_rules"`
 	SchemaVersion string                          `json:"schema_version"`
 	PlanDigest    string                          `json:"plan_digest"`
 	Rules         []RuleExecution                 `json:"rules"`
@@ -98,7 +102,7 @@ func (e *Engine) BuildPlan(ctx context.Context, input PlanInput) (*plan.ScanPlan
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := e.ValidateModes(input.Modes...); err != nil {
+	if err := e.ValidateModes(); err != nil {
 		return nil, err
 	}
 	if e == nil || e.rules == nil {
@@ -106,7 +110,7 @@ func (e *Engine) BuildPlan(ctx context.Context, input PlanInput) (*plan.ScanPlan
 	}
 	return plan.Build(plan.Input{
 		SourceRoot: e.config.SourceRoot, Modes: input.Modes,
-		Rules: append([]rule.Rule{}, e.rules.Rules...), Targets: input.Targets,
+		Rules: append([]rule.Rule{}, e.rules.Rules...), Targets: input.Targets, RuleIDs: input.RuleIDs,
 	})
 }
 
@@ -122,11 +126,26 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 		return nil, fmt.Errorf(rulesRequiredMessage)
 	}
 	report := &ScanExecutionReport{SchemaVersion: plan.SchemaVersion, PlanDigest: value.Digest}
+	if err := value.Validate(); err != nil {
+		return report, err
+	}
+	report.Selection, report.ExpectedRules = value.Selection, value.ExpectedRules()
+	if err := ctx.Err(); err != nil && len(value.Rules) == 0 {
+		report.Failures = append(report.Failures, TargetFailure{Stage: FailureStageExecute, Code: contextCancelledCode, Message: err.Error()})
+		return report, err
+	}
+	var candidateErr error
+	if ctx.Err() == nil {
+		candidateErr = value.ValidateCandidates(e.rules.Rules)
+		if candidateErr != nil {
+			report.Failures = append(report.Failures, TargetFailure{Stage: FailureStageRule, Code: rulePlanChangedCode, Message: candidateErr.Error()})
+		}
+	}
 	byID := engineRulesByID(e.rules.Rules)
 	var selected []*rule.Rule
 	var positions []int
 	for _, planned := range value.Rules {
-		execution := RuleExecution{RuleID: planned.ID, Mode: planned.Mode}
+		execution := RuleExecution{RuleID: planned.ID, Mode: planned.Mode, EligibleFiles: len(value.FileSets[planned.FileSet])}
 		index := len(report.Rules)
 		report.Rules = append(report.Rules, execution)
 		if err := ctx.Err(); err != nil {
@@ -134,16 +153,14 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 			report.Failures = append(report.Failures, TargetFailure{RuleID: planned.ID, Stage: FailureStageExecute, Code: contextCancelledCode, Message: err.Error()})
 			continue
 		}
+		if candidateErr != nil {
+			report.Rules[index].Status = ExecutionFailed
+			continue
+		}
 		current, exists := byID[planned.ID]
 		if !exists {
 			report.Rules[index].Status = ExecutionFailed
 			report.Failures = append(report.Failures, TargetFailure{RuleID: planned.ID, Stage: FailureStageRule, Code: ruleMissingCode, Message: ruleMissingMessage})
-			continue
-		}
-		eligible := plan.EligibleFiles(value.Files, current)
-		report.Rules[index].EligibleFiles = len(eligible)
-		if len(eligible) == 0 {
-			report.Rules[index].Status = ExecutionNotApplicable
 			continue
 		}
 		selected = append(selected, current)
@@ -174,7 +191,7 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 				continue
 			}
 			if selected[index].GetLocate() == rule.LocateCode {
-				failures, _, status := regexFailures(selected[index].ID, plan.EligibleFiles(value.Files, selected[index]), err)
+				failures, _, status := regexFailures(selected[index].ID, value.FilesForRule(value.Rules[positions[index]]), err)
 				report.Failures = append(report.Failures, failures...)
 				execution.Status = status
 				continue

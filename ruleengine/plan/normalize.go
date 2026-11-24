@@ -61,10 +61,15 @@ func normalizeRules(values []rule.Rule, modes []rule.RuleMode) ([]PlannedRule, e
 			return nil, fmt.Errorf("scan plan: digest rule %q: %w", id, err)
 		}
 		mode := current.GetMode()
+		suffixes, err := current.TextSuffixes()
+		if err != nil {
+			return nil, err
+		}
 		matched[mode] = true
 		result = append(result, PlannedRule{
 			ID: id, Mode: mode, Verify: current.Verify, Category: strings.TrimSpace(string(current.Category)),
 			Languages: normalizedStrings(current.Languages), Suffixes: normalizedSuffixes(current.Suffixes), DefinitionDigest: definitionDigest,
+			TextSuffixes: suffixes, RequiresFileReads: current.GetLocate() == rule.LocateCode,
 		})
 	}
 	for _, mode := range modes {
