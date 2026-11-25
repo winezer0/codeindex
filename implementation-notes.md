@@ -5092,3 +5092,9 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - EvidencePathID reuses pathdedup.StrictPathID with canonical edge EvidenceIdentity values, retaining occurrence coordinates, binding slots and origins. ContainsEvidencePath requires a continuous sequence of identical evidence edges; shortcut paths are not treated as exact fragments.
 - pathmatch.AcceptSupplemental reapplies rule flow profile, depth, edge kinds/origins, resolution states and sanitizer policy to detached discoveries. Endpoint binding remains the caller adapter responsibility; the helper performs no traversal and assigns no vulnerability verdict.
 - Rule.Clone owns detached copying of mutable definitions, filters and embedded test files. RuleSet.Clone delegates to this implementation, allowing report snapshots and supplemental mapping to reuse the same definition without hand-maintained field conversion.
+
+### 2026-11-25 Supplemental runtime policy acceptance
+
+- AcceptSupplemental receives the caller's FlowQueryOptions and uses the same compileOptions/EffectiveDepth policy as native queries. An explicit rule depth overrides the runtime default; the portable maximum still applies. No detached discovery can silently use a hardcoded 500-hop default.
+- Existing entrydedup.Retain remains the sole event/contract equivalence policy. The mgsast adapter binds its registration key to the strict execution suffix before calling it, preserving different invocations, slots and branches.
+- Complete-mode targeted tests passed: pathmatch coverage 98.9%, entrydedup coverage 93.5%. The workspace-wide suite was not run.

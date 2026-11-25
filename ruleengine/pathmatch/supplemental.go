@@ -10,8 +10,8 @@ import (
 
 // AcceptSupplemental checks detached query paths against the original rule traversal policy.
 // Endpoint identities and slots must already be bound by the caller's original match.
-func AcceptSupplemental(current *rule.Rule, path toolscontract.GraphPath, nodes map[string]*toolscontract.NodeInfo) bool {
-	options, err := compileOptions(current, toolscontract.FlowQueryOptions{MaxDepth: MaxFlowDepth})
+func AcceptSupplemental(current *rule.Rule, path toolscontract.GraphPath, nodes map[string]*toolscontract.NodeInfo, input toolscontract.FlowQueryOptions) bool {
+	options, err := compileOptions(current, input)
 	if err != nil || path.Truncated || len(path.Edges) == 0 || len(path.Edges) > options.MaxDepth {
 		return false
 	}
