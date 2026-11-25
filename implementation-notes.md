@@ -5085,3 +5085,10 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - Context extraction returns `SourceExcerpt` with the actual inclusive 1-based range after context expansion, EOF clipping and MaxLines clipping. Unknown or reversed requested coordinates are rejected before expansion.
 - Text-match source quotations retain complete matched-line context; display-only summaries keep their existing truncation limits. Extraction deduplication also checks the resulting range.
 - CRLF is normalized to LF for extracted display text; a file-ending newline does not create a fictitious source line. Finding anchors remain independent of excerpt ranges.
+
+
+### 2026-11-25 Strict evidence paths and reusable rule cloning
+
+- EvidencePathID reuses pathdedup.StrictPathID with canonical edge EvidenceIdentity values, retaining occurrence coordinates, binding slots and origins. ContainsEvidencePath requires a continuous sequence of identical evidence edges; shortcut paths are not treated as exact fragments.
+- pathmatch.AcceptSupplemental reapplies rule flow profile, depth, edge kinds/origins, resolution states and sanitizer policy to detached discoveries. Endpoint binding remains the caller adapter responsibility; the helper performs no traversal and assigns no vulnerability verdict.
+- Rule.Clone owns detached copying of mutable definitions, filters and embedded test files. RuleSet.Clone delegates to this implementation, allowing report snapshots and supplemental mapping to reuse the same definition without hand-maintained field conversion.
