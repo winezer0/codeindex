@@ -1,25 +1,25 @@
 # CodeIndex 图谱工作台
 
-独立的本地代码图谱及规则工作台，默认监听 `127.0.0.1:8081`。图谱页面与规则管理、规则审计页面来自原 mgsast-web，规则页面及依赖维护在本应用的 `frontend/src/rules` 中，使用本地导入，不作为共享前端包。AI 验证与审计任务继续由 MGSAST 提供。
+独立的本地代码图谱及规则工作台，默认监听 `127.0.0.1:28080`。图谱页面与规则管理、规则审计页面来自原 mgsast-web，规则页面及依赖维护在本应用的 `frontend/src/rules` 中，使用本地导入，不作为共享前端包。AI 验证与审计任务继续由 MGSAST 提供。
 
 从 codeindex 目录构建并启动：
 
-可直接执行 `start-codeindexui-build.bat 8081`，它会检查前端依赖、构建页面并启动服务。
+可直接执行 `start-codeindexui-build.bat 28080`，它会检查前端依赖、构建页面并启动服务。
 
 与 mgsast 对应的启动脚本位于 codeindex 根目录：
 
-- `start-codeindexui-build.bat [HTTP端口]`：检查依赖，执行前端 lint、测试和构建，再编译并启动内嵌页面的程序；默认端口 8081。
-- `start-codeindexui-dev.bat [前端端口] [API端口]`：独立检查依赖、准备 Go 内嵌编译所需的前端资源、编译开发 API，再分别启动 API 和支持热更新的 Vite；不调用构建启动脚本，也不执行 lint 或测试。默认端口分别为 5174、8081。Vite 通过 `CODEINDEXUI_API_PORT` 代理 API，端口占用时直接报错。
+- `start-codeindexui-build.bat [HTTP端口]`：检查依赖，执行前端 lint、测试和构建，再编译并启动内嵌页面的程序；默认端口 28080。
+- `start-codeindexui-dev.bat [前端端口] [API端口]`：独立检查依赖、准备 Go 内嵌编译所需的前端资源、编译开发 API，再分别启动 API 和支持热更新的 Vite；不调用构建启动脚本，也不执行 lint 或测试。默认端口分别为 28081、28080。Vite 通过 `CODEINDEXUI_API_PORT` 代理 API，端口占用时直接报错。
 
-两个脚本均可从其他工作目录调用，不需要 `config.yaml`。例如 `start-codeindexui-dev.bat 5174 8082`；开发模式关闭两个服务窗口即可停止。
+两个脚本均可从其他工作目录调用，不需要 `config.yaml`。例如 `start-codeindexui-dev.bat 28081 8082`；开发模式关闭两个服务窗口即可停止。
 
 ```powershell
 npm.cmd --prefix cmd/codeindexui/frontend ci
 npm.cmd --prefix cmd/codeindexui/frontend run build
-go run ./cmd/codeindexui -port 8081
+go run ./cmd/codeindexui -port 28080
 ```
 
-前端构建必须在 Go 编译前执行，生产资源通过 go:embed 嵌入程序。开发时在另一个终端运行 `npm.cmd --prefix cmd/codeindexui/frontend run dev`；Vite 默认将 `/api` 代理到 8081，可通过 `CODEINDEXUI_API_PORT` 修改。
+前端构建必须在 Go 编译前执行，生产资源通过 go:embed 嵌入程序。开发时在另一个终端运行 `npm.cmd --prefix cmd/codeindexui/frontend run dev`；Vite 默认将 `/api` 代理到 28080，可通过 `CODEINDEXUI_API_PORT` 修改。
 
 项目页支持打开现有索引、增量索引、重建、取消任务及语义提供者选项。调用流直接复用 CodeIndex 原生查询与 enrichment，通过节点和源码定位端点；规则 source/sink 发现与规则配置不属于图谱工作台。
 
@@ -31,7 +31,7 @@ npm.cmd --prefix cmd/codeindexui/frontend test
 npm.cmd --prefix cmd/codeindexui/frontend run lint
 ```
 
-两个应用独立启动：CodeIndexUI 默认 8081，mgsast-web 默认 8080。mgsast 只加载这里生成的索引，缺失时会提示先生成。CodeIndexUI 不提供“代码审计”跳转入口；使用审计功能时请单独打开 mgsast-web。两边项目目录须指向同一台机器上的相同目录。
+两个应用独立启动：CodeIndexUI 默认 28080，mgsast-web 默认 8080。mgsast 只加载这里生成的索引，缺失时会提示先生成。CodeIndexUI 不提供“代码审计”跳转入口；使用审计功能时请单独打开 mgsast-web。两边项目目录须指向同一台机器上的相同目录。
 
 自定义跳转地址需在前端构建前设置环境变量：CodeIndexUI 使用 `VITE_MGSAST_URL`，mgsast 使用 `VITE_CODEINDEXUI_URL`。它们是构建期配置，改端口后需要重建前端。scope/package 用于图谱显示上下文，审计扫描范围由审计页自身配置决定。
 
@@ -42,7 +42,7 @@ npm.cmd --prefix cmd/codeindexui/frontend run lint
 CodeIndexUI 暂不支持配置文件，不读取 `config.yaml`，也不接受 `-config`。可通过启动参数指定用户规则目录：
 
 ```powershell
-codeindexui.exe --port 8081 --rules-dir C:/shared/rules
+codeindexui.exe --port 28080 --rules-dir C:/shared/rules
 ```
 
 不指定 `--rules-dir` 时，先选择可执行文件旁已存在的 `rules`，再选择启动工作目录下已存在的 `rules`。只使用一个目录，不合并；空目录同样优先。两个目录都不存在时，以可执行文件旁的 `rules` 作为首次保存位置。显式相对路径按启动工作目录解析，显式缺失目录作为空目录，首次保存才创建。普通文件、权限或读取错误直接报错，不悄悄切换目录。启动日志包含选中的绝对路径和来源。

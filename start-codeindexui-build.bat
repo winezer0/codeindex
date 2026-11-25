@@ -11,7 +11,7 @@ set "GOWORK=off"
 set "CGO_ENABLED=1"
 set "PATH=C:\mingw64\bin;%PATH%"
 set "PORT=%~1"
-if not defined PORT set "PORT=8081"
+if not defined PORT set "PORT=28080"
 set "FRONTEND=%CD%\cmd\codeindexui\frontend"
 set "BINARY=%CD%\bin\codeindexui.exe"
 

@@ -5077,3 +5077,11 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - SelectionSummary binds complete candidate definition digests, caller mode/ID selectors, frozen files, selected work and suffix-selection/v1. Both engine execution and audit receipts validate the frozen contract. Definition validation still precedes filtering; selection with no applicable rules is a valid empty plan, while no candidate rules remains an admission error.
 - Repository discovery coalesces equivalent suffix patterns. The repository API accepts optional caller rule IDs for provenance; the CodeIndex UI passes its existing selector. Native results retain selection and expected work; HTTP summaries explicitly identify no_applicable_rules.
 - A selection-only benchmark with 2,000 rules, 1,000 files and 1% applicability measured approximately 30.2 ms / 98 MB per operation for repeated filtering versus 0.63 ms / 0.59 MB with indexing. Representative serialized plan volume was 362,127 versus 57,422 bytes. These measurements exclude catalog loading, source freezing and content scanning.
+
+- Source anchor resolution preserves an unknown start line as code-only and never queries line one on its behalf. AST query capture positions reuse named protocol conversions.
+
+### Source excerpt range correction
+
+- Context extraction returns `SourceExcerpt` with the actual inclusive 1-based range after context expansion, EOF clipping and MaxLines clipping. Unknown or reversed requested coordinates are rejected before expansion.
+- Text-match source quotations retain complete matched-line context; display-only summaries keep their existing truncation limits. Extraction deduplication also checks the resulting range.
+- CRLF is normalized to LF for extracted display text; a file-ending newline does not create a fictitious source line. Finding anchors remain independent of excerpt ranges.

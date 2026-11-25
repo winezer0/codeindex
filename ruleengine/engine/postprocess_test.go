@@ -2,7 +2,11 @@ package engine
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/winezer0/codeindex/ruleengine/extractor"
 
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/tools/toolscontract"
@@ -12,14 +16,44 @@ type snippetExtractor struct {
 	calls []string
 }
 
+// TestExtractFindingSnippetsActualRange covers the production filesystem extraction boundary.
+func TestExtractFindingSnippetsActualRange(t *testing.T) {
+	root := t.TempDir()
+	const source = "first\n\nthird\nfourth\nfifth\nsixth\n"
+	if err := os.WriteFile(filepath.Join(root, "source.go"), []byte(source), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config := NewEngineConfig()
+	config.ContextLines = 2
+	config.Extractor = extractor.NewFileExtractor(root, extractor.ExtractOptions{MaxLines: 4})
+	engine := &Engine{config: config}
+	f := &types.Finding{Subject: &toolscontract.NodeInfo{FilePath: "source.go", StartLine: 3, EndLine: 3}}
+	if errs := engine.extractFindingSnippets(f); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	want := types.SourceSnippet{FilePath: "source.go", StartLine: 1, EndLine: 4, Content: "first\n\nthird\nfourth"}
+	if len(f.SourceSnippets) != 1 || f.SourceSnippets[0] != want {
+		t.Fatalf("snippets = %+v, want %+v", f.SourceSnippets, want)
+	}
+	if f.Subject.StartLine != 3 || f.Subject.EndLine != 3 {
+		t.Fatal("source quotation changed the finding anchor")
+	}
+	if errs := engine.extractFindingSnippets(f); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if len(f.SourceSnippets) != 1 {
+		t.Fatalf("repeated extraction duplicated the quotation: %+v", f.SourceSnippets)
+	}
+}
+
 func (e *snippetExtractor) ExtractFunction(string, int, int) (string, error) {
 	return "", nil
 }
 
-func (e *snippetExtractor) ExtractContext(filePath string, startLine, endLine, _ int) (string, error) {
+func (e *snippetExtractor) ExtractContext(filePath string, startLine, endLine, _ int) (extractor.SourceExcerpt, error) {
 	key := fmt.Sprintf("%s:%d:%d", filePath, startLine, endLine)
 	e.calls = append(e.calls, key)
-	return key, nil
+	return extractor.SourceExcerpt{StartLine: startLine, EndLine: endLine, Content: key}, nil
 }
 
 // TestExtractFindingSnippets verifies exact-range deduplication within one finding.

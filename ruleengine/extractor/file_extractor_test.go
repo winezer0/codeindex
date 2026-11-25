@@ -68,6 +68,34 @@ func TestNewFileExtractor(t *testing.T) {
 	}
 }
 
+// TestContextRangeBounds checks limits, physical EOF and unknown public coordinates.
+func TestContextRangeBounds(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "source.go"), []byte("one\r\n\r\nthree\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ext := NewFileExtractor(root, ExtractOptions{ContextLines: 2, MaxLines: 10})
+	for _, tt := range []struct {
+		name       string
+		start, end int
+		want       SourceExcerpt
+		invalid    bool
+	}{
+		{"EOF", 3, 3, SourceExcerpt{1, 3, "one\n\nthree"}, false},
+		{"unknown", 0, 0, SourceExcerpt{}, true},
+		{"negative", -1, 1, SourceExcerpt{}, true},
+		{"reversed", 3, 2, SourceExcerpt{}, true},
+		{"past EOF", 10, 10, SourceExcerpt{}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ext.ExtractContext("source.go", tt.start, tt.end, 2)
+			if (err != nil) != tt.invalid || got != tt.want {
+				t.Fatalf("got %+v, %v; want %+v, invalid=%v", got, err, tt.want, tt.invalid)
+			}
+		})
+	}
+}
+
 func TestFileExtractor_ExtractFunction(t *testing.T) {
 	dir := t.TempDir()
 	filePath := writeTestFile(t, dir)
@@ -110,9 +138,12 @@ func TestFileExtractor_ExtractContext(t *testing.T) {
 		t.Fatalf("ExtractContext failed: %v", err)
 	}
 
+	if result.StartLine != 6 || result.EndLine != 12 {
+		t.Fatalf("unexpected range: %+v", result)
+	}
 	expected := ")\n\nfunc main() {\n\t// Read parameters from environment variables\n\tname := os.Getenv(\"NAME\")\n\tif name == \"\" {\n\t\tname = \"World\""
-	if result != expected {
-		t.Errorf("ExtractContext result mismatch\nexpected:\n%q\n\ngot:\n%q", expected, result)
+	if result.Content != expected {
+		t.Errorf("ExtractContext result mismatch\nexpected:\n%q\n\ngot:\n%q", expected, result.Content)
 	}
 }
 
@@ -127,9 +158,12 @@ func TestFileExtractor_ExtractContext_DefaultContextLines(t *testing.T) {
 		t.Fatalf("ExtractContext failed: %v", err)
 	}
 
+	if result.StartLine != 3 || result.EndLine != 13 {
+		t.Fatalf("unexpected range: %+v", result)
+	}
 	expected := "import (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\t// Read parameters from environment variables\n\tname := os.Getenv(\"NAME\")\n\tif name == \"\" {\n\t\tname = \"World\"\n\t}"
-	if result != expected {
-		t.Errorf("ExtractContext result mismatch\nexpected:\n%q\n\ngot:\n%q", expected, result)
+	if result.Content != expected {
+		t.Errorf("ExtractContext result mismatch\nexpected:\n%q\n\ngot:\n%q", expected, result.Content)
 	}
 }
 

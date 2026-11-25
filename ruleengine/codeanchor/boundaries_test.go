@@ -128,7 +128,7 @@ func TestRankingGeometry(t *testing.T) {
 			}
 		})
 	}
-	if got := normalizeRange(SourceRange{FilePath: "main.go", StartLine: -1, EndLine: -1, StartCol: -1, EndCol: -1}); got != (SourceRange{FilePath: "main.go", StartLine: 1, EndLine: 1}) {
+	if got := normalizeRange(SourceRange{FilePath: "main.go", StartLine: -1, EndLine: -1, StartCol: -1, EndCol: -1}); got != (SourceRange{FilePath: "main.go"}) {
 		t.Fatalf("range=%#v", got)
 	}
 	root := t.TempDir()

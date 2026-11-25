@@ -16,7 +16,7 @@ mgsast 审计连接读取临时私有 SQLite 快照，并在整个审计共享�
 
 两个 Web 应用以 URL 传递 project、scope、package、include_test_files，地址分别由 VITE_MGSAST_URL/VITE_CODEINDEXUI_URL 在构建时指定。审计保留上下文供返回图谱使用，不把图谱显示过滤器隐式应用到审计扫描。mgsast 保留审计结果所需 symbol/source 证据端点，但不再公开图谱查询或索引任务 API，旧路径返回 404。
 
-失败或取消的索引任务在脱离原连接后尝试恢复查询所有者，恢复失败合并到原错误。关闭顺序为 HTTP 等待在途请求，然后 workspace 取消任务并释放 Session。默认仅监听 localhost:8081。
+失败或取消的索引任务在脱离原连接后尝试恢复查询所有者，恢复失败合并到原错误。关闭顺序为 HTTP 等待在途请求，然后 workspace 取消任务并释放 Session。默认仅监听 localhost:28080。
 
 定向测试涵盖原生索引到 HTTP 图查询、多语言调用流、取消/发布/失败恢复、跨应用索引发布与真实规则扫描，以及前端导航/深链接。架构测试阻止 CodeIndex（包括测试代码）导入 mgsast。未执行整个 workspace 全量测试；各包覆盖率及最终验证结果见根 TODO 进度。
 

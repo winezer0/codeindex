@@ -9,6 +9,8 @@ import (
 	"github.com/winezer0/codeindex/pkg/pathsecurity"
 )
 
+const invalidLineRange = "extractor: invalid line range %d-%d"
+
 // FileExtractor is a filesystem-based source code extractor.
 // It reads file paths and line numbers independently of graph query tools.
 type FileExtractor struct {
@@ -39,11 +41,15 @@ func NewFileExtractor(root string, opts ExtractOptions) *FileExtractor {
 
 // ExtractFunction extracts the complete source of a function.
 func (f *FileExtractor) ExtractFunction(filePath string, startLine, endLine int) (string, error) {
-	return f.readLines(filePath, startLine, endLine)
+	excerpt, err := f.readLines(filePath, startLine, endLine)
+	return excerpt.Content, err
 }
 
 // ExtractContext extracts source code for a line range with surrounding context.
-func (f *FileExtractor) ExtractContext(filePath string, startLine, endLine int, contextLines int) (string, error) {
+func (f *FileExtractor) ExtractContext(filePath string, startLine, endLine int, contextLines int) (SourceExcerpt, error) {
+	if startLine < 1 || endLine < startLine {
+		return SourceExcerpt{}, fmt.Errorf(invalidLineRange, startLine, endLine)
+	}
 	if contextLines <= 0 {
 		contextLines = f.opts.ContextLines
 	}
@@ -56,22 +62,22 @@ func (f *FileExtractor) ExtractContext(filePath string, startLine, endLine int, 
 }
 
 // readLines reads a specified line range from a file.
-func (f *FileExtractor) readLines(filePath string, fromLine, toLine int) (string, error) {
-	if toLine < fromLine {
-		return "", fmt.Errorf("extractor: invalid line range %d-%d", fromLine, toLine)
+func (f *FileExtractor) readLines(filePath string, fromLine, toLine int) (SourceExcerpt, error) {
+	if fromLine < 1 || toLine < fromLine {
+		return SourceExcerpt{}, fmt.Errorf(invalidLineRange, fromLine, toLine)
 	}
 	if toLine-fromLine+1 > f.opts.MaxLines {
 		toLine = fromLine + f.opts.MaxLines - 1
 	}
 	fullPath, err := f.resolvePath(filePath)
 	if err != nil {
-		return "", err
+		return SourceExcerpt{}, err
 	}
 	data, err := os.ReadFile(fullPath)
 	if err != nil {
-		return "", fmt.Errorf("extractor: read %s: %w", fullPath, err)
+		return SourceExcerpt{}, fmt.Errorf("extractor: read %s: %w", fullPath, err)
 	}
-	lines := strings.Split(string(data), "\n")
+	lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n"), "\n")
 	// lines are 0-indexed, fromLine/toLine are 1-indexed
 	startIdx := fromLine - 1
 	if startIdx < 0 {
@@ -82,14 +88,14 @@ func (f *FileExtractor) readLines(filePath string, fromLine, toLine int) (string
 		endIdx = len(lines)
 	}
 	if startIdx >= len(lines) {
-		return "", fmt.Errorf("extractor: start line %d exceeds file length %d", fromLine, len(lines))
+		return SourceExcerpt{}, fmt.Errorf("extractor: start line %d exceeds file length %d", fromLine, len(lines))
 	}
 	selected := lines[startIdx:endIdx]
 	result := strings.Join(selected, "\n")
 	if f.opts.TrimIndent {
 		result = trimIndent(result)
 	}
-	return result, nil
+	return SourceExcerpt{StartLine: fromLine, EndLine: endIdx, Content: result}, nil
 }
 
 // resolvePath resolves a file path, prepending root if the path is relative.

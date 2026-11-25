@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	defaultPort           = 8081
+	defaultPort           = 28080
 	shutdownTimeout       = 30 * time.Second
 	frontendPath          = "frontend/dist"
 	ruleDirectorySelected = "rule directory selected"

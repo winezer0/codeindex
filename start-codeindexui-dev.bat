@@ -13,9 +13,9 @@ set "PATH=C:\mingw64\bin;%PATH%"
 set "FRONTEND=%CD%\cmd\codeindexui\frontend"
 set "BINARY=%CD%\bin\codeindexui-dev.exe"
 set "FRONTEND_PORT=%~1"
-if not defined FRONTEND_PORT set "FRONTEND_PORT=5174"
+if not defined FRONTEND_PORT set "FRONTEND_PORT=28081"
 set "API_PORT=%~2"
-if not defined API_PORT set "API_PORT=8081"
+if not defined API_PORT set "API_PORT=28080"
 where go >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Go was not found in PATH.

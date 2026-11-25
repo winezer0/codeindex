@@ -105,17 +105,24 @@ func (e *Engine) extractFindingSnippets(f *types.Finding) []error {
 			return
 		}
 		seen[key] = struct{}{}
-		content, err := e.config.Extractor.ExtractContext(filePath, startLine, endLine, e.config.ContextLines)
+		excerpt, err := e.config.Extractor.ExtractContext(filePath, startLine, endLine, e.config.ContextLines)
 		if err != nil {
 			delete(seen, key)
 			errs = append(errs, fmt.Errorf(snippetExtractionMessage, filePath, startLine, endLine, err))
 			return
 		}
+		actualKey := sourceSnippetKey(filePath, excerpt.StartLine, excerpt.EndLine)
+		if actualKey != key {
+			if _, exists := seen[actualKey]; exists {
+				return
+			}
+			seen[actualKey] = struct{}{}
+		}
 		f.SourceSnippets = append(f.SourceSnippets, types.SourceSnippet{
 			FilePath:  filePath,
-			StartLine: startLine,
-			EndLine:   endLine,
-			Content:   content,
+			StartLine: excerpt.StartLine,
+			EndLine:   excerpt.EndLine,
+			Content:   excerpt.Content,
 			Language:  language,
 		})
 	}

@@ -30,7 +30,7 @@ func FromText(current *rule.Rule, match codematch.Match) *Finding {
 		FilePath: path, StartLine: text.StartLine, EndLine: text.EndLine,
 		StartColumn: text.StartColumn, EndColumn: text.EndColumn, PatternUsed: match.Pattern,
 		LocationSource: textLocation, AnchorRole: string(match.Role), EvidenceStatus: toolscontract.FlowPathCandidate,
-		SourceSnippets: []SourceSnippet{{FilePath: path, StartLine: text.StartLine, EndLine: text.EndLine, Content: truncate(text.ContextText, maxContextRunes)}},
+		SourceSnippets: []SourceSnippet{{FilePath: path, StartLine: text.StartLine, EndLine: text.EndLine, Content: text.ContextText}},
 	}
 	result.BindRule(current)
 	return result

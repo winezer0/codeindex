@@ -43,6 +43,9 @@ func resolve(ctx context.Context, source Source, request ResolveRequest) (Resolu
 		return Resolution{}, err
 	}
 	target := normalizeRange(request.Range)
+	if target.StartLine == 0 {
+		return Resolution{Status: StatusCodeOnly, GapCodes: []string{StatusCodeOnly}}, nil
+	}
 	nodes, catalog, catalogErr := queryFileNodes(ctx, source, request)
 	result := Resolution{Catalog: catalog}
 	nodes = filterScope(nodes, request)

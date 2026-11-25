@@ -11,7 +11,7 @@ type Extractor interface {
 	ExtractFunction(filePath string, startLine, endLine int) (string, error)
 
 	// ExtractContext extracts source code for a line range with surrounding context.
-	ExtractContext(filePath string, startLine, endLine int, contextLines int) (string, error)
+	ExtractContext(filePath string, startLine, endLine int, contextLines int) (SourceExcerpt, error)
 }
 
 // ExtractOptions holds source extraction configuration.
@@ -28,4 +28,11 @@ func DefaultOptions() ExtractOptions {
 		MaxLines:     200,
 		TrimIndent:   false,
 	}
+}
+
+// SourceExcerpt carries the actual inclusive source range after context expansion and limits.
+type SourceExcerpt struct {
+	StartLine int
+	EndLine   int
+	Content   string
 }

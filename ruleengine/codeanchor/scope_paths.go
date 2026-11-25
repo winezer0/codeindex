@@ -76,7 +76,7 @@ func ambiguousScope(nodes []*toolscontract.NodeInfo, request ResolveRequest) boo
 func normalizeRange(input SourceRange) SourceRange {
 	input.FilePath = basetypes.NormalizePhysicalPath(input.FilePath)
 	if input.StartLine < 1 {
-		input.StartLine = 1
+		input.StartLine = 0
 	}
 	if input.EndLine < input.StartLine {
 		input.EndLine = input.StartLine

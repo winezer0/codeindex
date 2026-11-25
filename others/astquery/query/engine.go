@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/winezer0/parser/basetypes"
 	"os"
 	"runtime"
 	"sort"
@@ -328,8 +329,8 @@ func (p *plan) runBytes(_ context.Context, t Target, opts Options, src []byte) (
 		}
 		m := Match{
 			File:     t.GraphPath,
-			Line:     anchor.StartLine + 1,
-			EndLine:  anchor.EndLine + 1,
+			Line:     basetypes.SourceLineFromZeroBased(anchor.StartLine),
+			EndLine:  basetypes.SourceLineFromZeroBased(anchor.EndLine),
 			Column:   anchor.StartCol,
 			EndCol:   anchor.EndCol,
 			Language: t.Language,

@@ -166,6 +166,7 @@ func TestFindingBoundaries(t *testing.T) {
 	text := FromText(current, codematch.Match{Text: textsearch.Match{MatchedText: strings.Repeat("界", 101), ContextText: strings.Repeat("界", 201)}})
 	require.Equal(t, strings.Repeat("界", 100)+"...", text.MatchedText)
 	require.Equal(t, strings.Repeat("界", 200)+"...", text.ContextText)
+	require.Equal(t, strings.Repeat("界", 201), text.SourceSnippets[0].Content)
 	require.Nil(t, Clone(nil))
 	require.True(t, SameTextOccurrence(nil, nil))
 	require.False(t, SameTextOccurrence(text, nil))
