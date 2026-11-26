@@ -8,11 +8,8 @@ import (
 
 // RenderSource renders source with optional original-file line numbers.
 func RenderSource(content string, startLine int, includeLineNumbers bool) string {
-	if !includeLineNumbers {
+	if !includeLineNumbers || startLine <= 0 {
 		return content
-	}
-	if startLine <= 0 {
-		startLine = 1
 	}
 	lines := strings.Split(content, "\n")
 	width := len(strconv.Itoa(startLine + len(lines) - 1))

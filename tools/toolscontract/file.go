@@ -11,7 +11,7 @@ type ReadFileRequest struct {
 	AllowedPaths []string `json:"allowed_paths,omitempty"`
 	// IncludeLineNumbers requests AI-facing source presentation with original line numbers.
 	// Nil preserves the raw source representation for internal callers.
-	IncludeLineNumbers *bool `json:"include_line_numbers,omitempty"`
+	IncludeLineNumbers *bool `json:"line_numbers,omitempty"`
 }
 
 // ReadFileResult contains source text and its bounded line range.
