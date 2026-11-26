@@ -2,7 +2,6 @@
 package analysiscontract
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"reflect"
@@ -165,8 +164,7 @@ func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) boo
 // CacheKey returns one stable identity for all cache inputs.
 func (r Revision) CacheKey() string {
 	data, _ := json.Marshal(r)
-	digest := contenthash.Sum256(data)
-	return hex.EncodeToString(digest[:])
+	return contenthash.FullHex(data)
 }
 
 // Equal reports whether two revisions represent the same graph interpretation.

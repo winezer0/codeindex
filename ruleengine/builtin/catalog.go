@@ -79,8 +79,7 @@ func List() ([]rule.CatalogEntry, error) {
 		if len(document.Rules) != 1 {
 			return fmt.Errorf(invalidBundle, path)
 		}
-		sum := contenthash.Sum256(data)
-		entries = append(entries, rule.CatalogEntry{Rule: document.Rules[0], Origin: rule.OriginBuiltin, Revision: hex.EncodeToString(sum[:])})
+		entries = append(entries, rule.CatalogEntry{Rule: document.Rules[0], Origin: rule.OriginBuiltin, Revision: contenthash.FullHex(data)})
 		return nil
 	})
 	if err != nil {

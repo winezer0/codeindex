@@ -3,7 +3,6 @@ package callfilter
 import (
 	"bytes"
 	"embed"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"strings"
@@ -30,8 +29,7 @@ func EmbeddedFingerprint() string {
 			embeddedFingerprint.value = "unavailable"
 			return
 		}
-		digest := contenthash.Sum256(data)
-		embeddedFingerprint.value = hex.EncodeToString(digest[:])
+		embeddedFingerprint.value = contenthash.FullHex(data)
 	})
 	return embeddedFingerprint.value
 }

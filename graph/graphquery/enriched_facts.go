@@ -1,7 +1,6 @@
 package graphquery
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"slices"
 
@@ -31,8 +30,7 @@ func EnrichedFactIdentity(facts *EnrichedFactSet) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	digest := contenthash.Sum256(payload)
-	return hex.EncodeToString(digest[:]), nil
+	return contenthash.FullHex(payload), nil
 }
 
 // CloneEnrichedFactSet detaches all mutable graph evidence before publication or borrowing.

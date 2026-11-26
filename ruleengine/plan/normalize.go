@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -215,8 +214,7 @@ func normalizedSuffixes(values []string) []string {
 }
 
 func digestBytes(value []byte) string {
-	digest := contenthash.Sum256(value)
-	return hex.EncodeToString(digest[:])
+	return contenthash.FullHex(value)
 }
 
 func modeRank(value rule.RuleMode) int {

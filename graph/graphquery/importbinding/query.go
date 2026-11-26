@@ -3,7 +3,6 @@ package importbinding
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -194,8 +193,7 @@ func importedUnitIdentity(binding graph_store.ImportBinding) (string, []string) 
 
 // stableIdentity returns an opaque JSON-safe identity for one canonical grouping key.
 func stableIdentity(value string) string {
-	digest := contenthash.Sum256([]byte(value))
-	return hex.EncodeToString(digest[:])
+	return contenthash.FullHex([]byte(value))
 }
 
 func sortedUniqueStrings(values []string) []string {

@@ -3,7 +3,6 @@ package textsearch
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -139,8 +138,8 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 		return fileResult{index: index, diagnostics: Diagnostics{SkippedFiles: 1}}
 	}
 	if file.digest != "" {
-		digest := contenthash.Sum256(data)
-		if hex.EncodeToString(digest[:]) != file.digest {
+		digest := contenthash.FullHex(data)
+		if digest != file.digest {
 			return fileError(plan, file, applicable, index, errSourceChanged)
 		}
 	}

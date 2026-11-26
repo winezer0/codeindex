@@ -457,6 +457,5 @@ func digest(data []byte) string {
 	if len(data) == 0 {
 		return ""
 	}
-	sum := contenthash.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return contenthash.FullHex(data)
 }
