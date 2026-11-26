@@ -2,7 +2,6 @@
 package pathdedup
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -10,6 +9,8 @@ import (
 	"sort"
 
 	"github.com/winezer0/parser/basetypes"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 // RetentionPolicy controls how semantic paths are retained.
@@ -73,7 +74,7 @@ func PathID(nodes []string) string {
 	if len(normalized) == 0 {
 		return ""
 	}
-	digest := sha256.New()
+	digest := contenthash.New()
 	for _, node := range normalized {
 		fmt.Fprintf(digest, "%d:%s", len(node), node)
 	}
@@ -86,7 +87,7 @@ func StrictPathID(nodes, edges []string) string {
 	if len(nodes) == 0 {
 		return ""
 	}
-	digest := sha256.New()
+	digest := contenthash.New()
 	writeSequence(digest, "nodes", nodes)
 	writeSequence(digest, "edges", edges)
 	encoded := hex.EncodeToString(digest.Sum(nil))

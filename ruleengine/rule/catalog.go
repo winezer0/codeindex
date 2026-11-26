@@ -3,7 +3,6 @@ package rule
 import (
 	"bytes"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -20,6 +19,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/winezer0/codeindex/pkg/filelock"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 var catalogIDPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$`)
@@ -456,6 +457,6 @@ func digest(data []byte) string {
 	if len(data) == 0 {
 		return ""
 	}
-	sum := sha256.Sum256(data)
+	sum := contenthash.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }

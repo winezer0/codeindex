@@ -2,7 +2,6 @@
 package builtin
 
 import (
-	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"fmt"
@@ -11,6 +10,8 @@ import (
 
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"gopkg.in/yaml.v3"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 //go:embed */*.yaml
@@ -50,7 +51,7 @@ func Digest() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	hash := sha256.New()
+	hash := contenthash.New()
 	for _, entry := range entries {
 		hash.Write([]byte(entry.Rule.ID + "\x00" + entry.Revision + "\n"))
 	}
@@ -78,7 +79,7 @@ func List() ([]rule.CatalogEntry, error) {
 		if len(document.Rules) != 1 {
 			return fmt.Errorf(invalidBundle, path)
 		}
-		sum := sha256.Sum256(data)
+		sum := contenthash.Sum256(data)
 		entries = append(entries, rule.CatalogEntry{Rule: document.Rules[0], Origin: rule.OriginBuiltin, Revision: hex.EncodeToString(sum[:])})
 		return nil
 	})

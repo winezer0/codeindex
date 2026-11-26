@@ -3,7 +3,6 @@ package textsearch
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 var errSourceChanged = errors.New(IssueSourceChanged)
@@ -138,7 +139,7 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 		return fileResult{index: index, diagnostics: Diagnostics{SkippedFiles: 1}}
 	}
 	if file.digest != "" {
-		digest := sha256.Sum256(data)
+		digest := contenthash.Sum256(data)
 		if hex.EncodeToString(digest[:]) != file.digest {
 			return fileError(plan, file, applicable, index, errSourceChanged)
 		}

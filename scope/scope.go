@@ -2,7 +2,6 @@
 package scope
 
 import (
-	"crypto/sha256"
 	"encoding/base32"
 	"errors"
 	"fmt"
@@ -14,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 const (
@@ -301,7 +302,7 @@ func digestBase32(parts ...any) string {
 		s.WriteString(fmt.Sprintf("%d:", len(value)))
 		s.WriteString(value)
 	}
-	sum := sha256.Sum256([]byte(s.String()))
+	sum := contenthash.Sum256([]byte(s.String()))
 	length, _ := parts[len(parts)-1].(int)
 	return base32.NewEncoding(base32Encoding).WithPadding(base32.NoPadding).EncodeToString(sum[:])[:length]
 }

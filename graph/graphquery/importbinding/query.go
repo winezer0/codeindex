@@ -3,7 +3,6 @@ package importbinding
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/batchquery"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 // ImportedUnit groups one file's bindings by resolved or hinted code-unit identity.
@@ -193,7 +194,7 @@ func importedUnitIdentity(binding graph_store.ImportBinding) (string, []string) 
 
 // stableIdentity returns an opaque JSON-safe identity for one canonical grouping key.
 func stableIdentity(value string) string {
-	digest := sha256.Sum256([]byte(value))
+	digest := contenthash.Sum256([]byte(value))
 	return hex.EncodeToString(digest[:])
 }
 

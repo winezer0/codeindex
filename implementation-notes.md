@@ -5103,3 +5103,12 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 
 - The live facts overlay exposed graph traversal but dropped file-subgraph and scoped-import capabilities. Consequently get_file_summary failed on enriched live snapshots while a plain persisted reader could succeed. The overlay now gathers file nodes and their incoming/outgoing edges from the same read lease, deduplicates adjacent edges, and delegates authoritative scoped imports to that lease. Missing capability and cancellation remain explicit errors; no second index or storage fallback is opened.
 - Regression tests cover overlay nodes and incoming edges, unchanged base storage, cancellation, missing imports, and public merged-snapshot file summaries on memory and SQLite backends. Targeted complete-mode tests in traverse and queryserv pass. Real easy/go scans through all three MGSAST engines recorded zero CodeIndex query failures; this is not a workspace-wide test claim.
+
+
+## Shared SHA-256 calculation and explicit display length (2026-11-26)
+
+- parser/contenthash is the single public SHA-256 calculation entry for parser, codeindex and mgsast. It depends only on the standard library; no reverse module dependency or additional module is introduced.
+- Sum256 and New retain full binary and streaming contracts. Hex and ID return lowercase strings and accept one optional hexadecimal character count, defaulting to 64. Explicit lengths must be 1 through 64, including odd lengths. Invalid lengths return ErrInvalidLength and an empty result.
+- ID preserves the caller prefix verbatim; length excludes the prefix and separators. Existing integrity digests, cache identities and path serialization remain unchanged. Truncation is opt-in and is not used as a substitute for model reference persistence.
+- Production callers no longer calculate SHA-256 directly outside the shared implementation. Standard-library calls in tests remain independent reference implementations. semantic has no production SHA-256 caller to migrate.
+- The previous mgsast/internal/contenthash implementation is removed. The model reference transport and its outstanding acceptance remain a separate work item.

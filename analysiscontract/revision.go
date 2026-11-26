@@ -2,7 +2,6 @@
 package analysiscontract
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -14,6 +13,8 @@ import (
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/langmeta/thirdparty"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 const (
@@ -164,7 +165,7 @@ func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) boo
 // CacheKey returns one stable identity for all cache inputs.
 func (r Revision) CacheKey() string {
 	data, _ := json.Marshal(r)
-	digest := sha256.Sum256(data)
+	digest := contenthash.Sum256(data)
 	return hex.EncodeToString(digest[:])
 }
 

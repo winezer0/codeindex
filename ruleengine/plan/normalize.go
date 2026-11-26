@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/ruleengine/rule"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 func normalizeModes(values []rule.RuleMode) ([]rule.RuleMode, error) {
@@ -214,7 +215,7 @@ func normalizedSuffixes(values []string) []string {
 }
 
 func digestBytes(value []byte) string {
-	digest := sha256.Sum256(value)
+	digest := contenthash.Sum256(value)
 	return hex.EncodeToString(digest[:])
 }
 

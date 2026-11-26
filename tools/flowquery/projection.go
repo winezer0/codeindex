@@ -2,7 +2,6 @@ package flowquery
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
 	"strings"
@@ -16,6 +15,8 @@ import (
 	"github.com/winezer0/codeindex/tools/queryprojection"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 type projectionInput struct {
@@ -290,7 +291,7 @@ func projectStats(value graphquery.QueryStats) toolscontract.FlowQueryStats {
 }
 
 func stableEvidenceID(parts ...string) string {
-	hash := sha256.New()
+	hash := contenthash.New()
 	for _, part := range parts {
 		_, _ = hash.Write([]byte(strconv.Itoa(len(part))))
 		_, _ = hash.Write([]byte{':'})

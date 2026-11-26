@@ -2,7 +2,6 @@ package callfilter
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"embed"
 	"encoding/hex"
 	"fmt"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 //go:embed rules/*.yaml
@@ -29,7 +30,7 @@ func EmbeddedFingerprint() string {
 			embeddedFingerprint.value = "unavailable"
 			return
 		}
-		digest := sha256.Sum256(data)
+		digest := contenthash.Sum256(data)
 		embeddedFingerprint.value = hex.EncodeToString(digest[:])
 	})
 	return embeddedFingerprint.value

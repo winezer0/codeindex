@@ -1,13 +1,14 @@
 package graphquery
 
 import (
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"slices"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
+
+	"github.com/winezer0/parser/contenthash"
 )
 
 // FactOriginEnriched identifies query-only facts, distinct from persisted index facts.
@@ -30,7 +31,7 @@ func EnrichedFactIdentity(facts *EnrichedFactSet) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	digest := sha256.Sum256(payload)
+	digest := contenthash.Sum256(payload)
 	return hex.EncodeToString(digest[:]), nil
 }
 
