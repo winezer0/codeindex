@@ -43,6 +43,7 @@ func (s *handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/codegraph/unrs", s.unrsInfo)
 	mux.HandleFunc("GET /api/codegraph/search", s.search)
 	mux.HandleFunc("GET /api/codegraph/symbol/{id}", s.symbolByID)
+	mux.HandleFunc("GET /api/codegraph/call-targets", s.callTargets)
 	mux.HandleFunc("GET /api/codegraph/graph/all", s.allGraph)
 	mux.HandleFunc("GET /api/codegraph/graph/options", s.graphOptions)
 	mux.HandleFunc("GET /api/codegraph/files", s.files)

@@ -2,6 +2,7 @@ package flowhttp
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -267,6 +268,25 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertEasyGoHTTPChain(t, result.Nodes, result.Edges)
+	assertEasyGoPromotedMethodLocation(t, result.Nodes, result.Edges)
+	lookup := httpfixture.Serve(testHandlerWithRoot(t, provider, root), http.MethodGet,
+		"/api/codegraph/call-targets?file=cmd_exec%2Finterface_impl.go&line=10", "")
+	require.Equal(t, http.StatusOK, lookup.Code, lookup.Body.String())
+	var targetResult struct {
+		State   string `json:"state"`
+		Targets []struct {
+			Definition struct {
+				File string `json:"file"`
+				Line int    `json:"line"`
+			} `json:"definition"`
+		} `json:"targets"`
+	}
+	require.NoError(t, json.Unmarshal(lookup.Body.Bytes(), &targetResult))
+	require.Equal(t, "unique", targetResult.State)
+	require.Len(t, targetResult.Targets, 1)
+	require.Equal(t, "common/vuln_parent.go", targetResult.Targets[0].Definition.File)
+	require.Equal(t, 9, targetResult.Targets[0].Definition.Line)
+
 	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{
 		"to_ids":["`+easyGoHTTPCommandID+`"],
 		"depth":24,
@@ -298,6 +318,25 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertEasyGoCallEntryDedup(t, callResult)
+}
+
+// assertEasyGoPromotedMethodLocation checks source navigation across embedded types.
+func assertEasyGoPromotedMethodLocation(t *testing.T, nodes []*graphview.Node, edges []*graphview.Relation) {
+	t.Helper()
+	byID := make(map[string]*graphview.Node, len(nodes))
+	for _, node := range nodes {
+		byID[node.ID] = node
+	}
+	var targets []string
+	for _, edge := range edges {
+		if edge.Kind != string(basetypes.EdgeCalls) || filepath.ToSlash(edge.FilePath) != "cmd_exec/interface_impl.go" || edge.Line != 10 {
+			continue
+		}
+		target := byID[edge.To]
+		require.NotNil(t, target)
+		targets = append(targets, fmt.Sprintf("%s:%d", filepath.ToSlash(target.FilePath), target.StartLine))
+	}
+	require.Equal(t, []string{"common/vuln_parent.go:9"}, targets)
 }
 
 func assertEasyGoCallEntryDedup(t *testing.T, result SearchResponse) {
