@@ -5098,3 +5098,8 @@ The remaining Graphprov lifecycle is being migrated without moving its wide quer
 - AcceptSupplemental receives the caller's FlowQueryOptions and uses the same compileOptions/EffectiveDepth policy as native queries. An explicit rule depth overrides the runtime default; the portable maximum still applies. No detached discovery can silently use a hardcoded 500-hop default.
 - Existing entrydedup.Retain remains the sole event/contract equivalence policy. The mgsast adapter binds its registration key to the strict execution suffix before calling it, preserving different invocations, slots and branches.
 - Complete-mode targeted tests passed: pathmatch coverage 98.9%, entrydedup coverage 93.5%. The workspace-wide suite was not run.
+
+### 2026-11-26 Enriched snapshot query capabilities
+
+- The live facts overlay exposed graph traversal but dropped file-subgraph and scoped-import capabilities. Consequently get_file_summary failed on enriched live snapshots while a plain persisted reader could succeed. The overlay now gathers file nodes and their incoming/outgoing edges from the same read lease, deduplicates adjacent edges, and delegates authoritative scoped imports to that lease. Missing capability and cancellation remain explicit errors; no second index or storage fallback is opened.
+- Regression tests cover overlay nodes and incoming edges, unchanged base storage, cancellation, missing imports, and public merged-snapshot file summaries on memory and SQLite backends. Targeted complete-mode tests in traverse and queryserv pass. Real easy/go scans through all three MGSAST engines recorded zero CodeIndex query failures; this is not a workspace-wide test claim.

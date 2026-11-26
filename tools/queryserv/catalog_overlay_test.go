@@ -63,6 +63,18 @@ func TestCatalogOverlayBackendParity(t *testing.T) {
 					t.Error(err)
 				}
 			})
+			summary, err := service.GetFileSummary(t.Context(), toolscontract.FileSummaryRequest{FilePath: "flow.go"})
+			if err != nil || len(summary.Symbols) != len(nodes) {
+				t.Fatalf("enriched file summary=%+v error=%v", summary, err)
+			}
+			var symbolNames []string
+			for _, symbol := range summary.Symbols {
+				symbolNames = append(symbolNames, symbol.Name)
+			}
+			sort.Strings(symbolNames)
+			if !reflect.DeepEqual(symbolNames, []string{"alpha", "beta", "charlie", "delta", "echo", "foxtrot"}) {
+				t.Fatalf("enriched file symbols=%v", symbolNames)
+			}
 			sort.Slice(nodes, func(i, j int) bool { return graph_store.NodeQueryLess(nodes[i], nodes[j]) })
 			ids := make([]string, 0, len(nodes))
 			for _, node := range nodes {
