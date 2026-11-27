@@ -7,51 +7,71 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
-	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
 	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
 )
+
+// RunIndexWorkerMode dispatches the private indexing worker before the host parses its CLI flags.
+func RunIndexWorkerMode(arguments []string, stdin io.Reader, stdout io.Writer) (bool, error) {
+	return indexprep.RunWorkerMode(arguments, stdin, stdout)
+}
 
 // NewLocalProjectService creates the production project-index lifecycle service.
 func NewLocalProjectService() (*graphapp.ProjectService, error) {
 	return graphapp.NewProjectService(graphapp.ProjectDependencies{
 		Stat: os.Stat, Validate: indexprep.ValidateAnalysisContract, StagedPath: stagedPath,
 		Generate: generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
+		MaxConcurrentIndexJobs: 1,
 	})
 }
 
 // generateProject preserves native extraction diagnostics for the application owner.
 func generateProject(ctx context.Context, build graphapp.ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
-	result, err := indexprep.Generate(ctx, generatorRequest(build))
-	return projectPreparationDiagnostics(result.Index), err
+	options, err := indexprep.WorkerOptionsFromEnvironment()
+	if err != nil {
+		return graphdomain.PreparationDiagnostics{}, err
+	}
+	result, err := indexprep.GenerateWithWorker(ctx, generatorRequestForContext(ctx, build), options)
+	return projectPreparationDiagnostics(result), err
 }
 
 // updateProject preserves partial extraction independently of the update's fatal error.
 func updateProject(ctx context.Context, build graphapp.ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
-	if err := copyIndex(ctx, build.SourcePath, build.OutputPath); err != nil {
+	options, err := indexprep.WorkerOptionsFromEnvironment()
+	if err != nil {
 		return graphdomain.PreparationDiagnostics{}, err
 	}
-	result, err := indexprep.Update(ctx, generatorRequest(build))
-	return projectPreparationDiagnostics(result.Index), err
+	result, err := indexprep.UpdateWithWorker(ctx, generatorRequestForContext(ctx, build), build.SourcePath, options)
+	return projectPreparationDiagnostics(result), err
 }
 
 // projectPreparationDiagnostics detaches native error details without exposing indexer DTOs to business code.
-func projectPreparationDiagnostics(result *indexer.IndexResult) graphdomain.PreparationDiagnostics {
-	if result == nil {
-		return graphdomain.PreparationDiagnostics{}
+func projectPreparationDiagnostics(result indexprep.Result) graphdomain.PreparationDiagnostics {
+	diagnostics := graphdomain.PreparationDiagnostics{}
+	if result.Worker != nil {
+		diagnostics.Worker = &graphdomain.PreparationWorkerUsage{Isolated: result.Worker.Isolated,
+			CPUPercent: result.Worker.CPUPercent, MemoryCommitLimitBytes: result.Worker.MemoryCommitLimitBytes,
+			PeakJobCommitBytes: result.Worker.PeakJobCommitBytes}
 	}
-	diagnostics := graphdomain.PreparationDiagnostics{FailedFiles: append([]string(nil), result.FailedFiles...),
-		Files: result.FileCount, Nodes: result.NodeCount, Edges: result.EdgeCount,
-		QuarantinedFiles: result.QuarantinedFiles, SkippedFiles: result.SkippedFiles}
-	for _, detail := range result.Errors {
+	if result.Index == nil {
+		return diagnostics
+	}
+	native := result.Index
+	diagnostics.FailedFiles = append([]string(nil), native.FailedFiles...)
+	diagnostics.Files, diagnostics.Nodes, diagnostics.Edges = native.FileCount, native.NodeCount, native.EdgeCount
+	diagnostics.QuarantinedFiles, diagnostics.SkippedFiles = native.QuarantinedFiles, native.SkippedFiles
+	for _, detail := range native.Errors {
 		diagnostics.Errors = append(diagnostics.Errors, graphdomain.PreparationError{FilePath: detail.FilePath, Error: detail.Error})
 	}
-	diagnostics.Languages = make(map[string]int, len(result.Quality.LanguageStatuses))
-	for language, statuses := range result.Quality.LanguageStatuses {
-		for _, count := range statuses {
-			diagnostics.Languages[language] += count
+	if len(native.Quality.LanguageStatuses) > 0 {
+		diagnostics.Languages = make(map[string]int, len(native.Quality.LanguageStatuses))
+		for language, statuses := range native.Quality.LanguageStatuses {
+			for _, count := range statuses {
+				diagnostics.Languages[language] += count
+			}
 		}
 	}
 	return diagnostics
@@ -69,13 +89,16 @@ func generatorRequest(build graphapp.ProjectBuild) indexprep.Request {
 	request.IndexConfig.EnableTSTypes = build.SemanticConfig.EnableTSTypes
 	request.IndexConfig.EnableGoAnalysis = build.SemanticConfig.EnableGoAnalysis
 	request.IndexConfig.EnableStdlibCallableFallback = build.SemanticConfig.EnableStdlibCallableFallback
-	if build.Progress != nil {
-		request.IndexConfig.Progress = func(progress indexer.IndexProgress) {
-			build.Progress(graphapp.IndexProgress{
-				Phase: progress.Phase, Completed: progress.Completed, Total: progress.Total,
-				Workers: progress.Workers, Elapsed: progress.Elapsed,
-			})
-		}
+	request.IndexConfig.ProgressPublisher = build.ProgressPublisher
+	return request
+}
+
+// generatorRequestForContext leaves one deadline owner when the caller already has
+// a deadline no later than the native preparation budget.
+func generatorRequestForContext(ctx context.Context, build graphapp.ProjectBuild) indexprep.Request {
+	request := generatorRequest(build)
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= request.Timeout {
+		request.Timeout = 0
 	}
 	return request
 }
@@ -102,43 +125,7 @@ func stagedPath(indexPath string) (string, func(), error) {
 }
 
 func copyIndex(ctx context.Context, sourcePath, destinationPath string) error {
-	source, err := os.Open(sourcePath)
-	if err != nil {
-		return err
-	}
-	defer source.Close()
-	info, err := source.Stat()
-	if err != nil {
-		return err
-	}
-	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode().Perm())
-	if err != nil {
-		return err
-	}
-	defer destination.Close()
-	buffer := make([]byte, 128*1024)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		count, readErr := source.Read(buffer)
-		if count > 0 {
-			written, writeErr := destination.Write(buffer[:count])
-			if writeErr != nil {
-				return writeErr
-			}
-			if written != count {
-				return io.ErrShortWrite
-			}
-		}
-		if errors.Is(readErr, io.EOF) {
-			break
-		}
-		if readErr != nil {
-			return readErr
-		}
-	}
-	return destination.Sync()
+	return indexprep.CopyExistingIndex(ctx, sourcePath, destinationPath)
 }
 
 func replaceAtomically(staged, target string) error {

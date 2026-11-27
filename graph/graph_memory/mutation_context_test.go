@@ -3,6 +3,7 @@ package graph_memory
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -63,6 +64,63 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	err := g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeMethodDispatchTo})
 	if !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestScopedEdgeEndpointValidationPreservesCandidateDiagnostics(t *testing.T) {
+	ctx := context.Background()
+	graph := New()
+	label := "endpoint-validation"
+	scopeID := registerMemoryTestScope(t, graph, label)
+	makeNode := func(name string, line int) *basetypes.Node {
+		return canonicalMemoryTestNode(stampMemoryTestNode(&basetypes.Node{
+			Kind: basetypes.KindFunction, Name: name, FilePath: "main.go",
+			StartLine: line, ScopeID: scopeID,
+		}, label))
+	}
+	caller := makeNode("Caller", 1)
+	candidate := makeNode("Missing", 5)
+	if err := graph.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.AddNodeContext(ctx, candidate); err != nil {
+		t.Fatal(err)
+	}
+
+	missingTarget := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Missing", FilePath: "main.go",
+		StartLine: 99, ScopeID: scopeID, IsResolved: true,
+	}.ToNodeID()
+	err := graph.AddEdgeContext(ctx, &basetypes.Edge{
+		From: caller.ID, To: missingTarget, Kind: basetypes.EdgeCalls,
+	})
+	if !errors.Is(err, graph_store.ErrPersistedEdgeEndpoint) {
+		t.Fatalf("error = %v, want missing endpoint error", err)
+	}
+	if !strings.Contains(err.Error(), candidate.ID) {
+		t.Fatalf("missing endpoint diagnostics = %v, want candidate %q", err, candidate.ID)
+	}
+}
+
+func TestScopedAddBatchAcceptsSameBatchEndpoints(t *testing.T) {
+	ctx := context.Background()
+	graph := New()
+	label := "same-batch-endpoints"
+	scopeID := registerMemoryTestScope(t, graph, label)
+	makeNode := func(name string, line int) *basetypes.Node {
+		return canonicalMemoryTestNode(stampMemoryTestNode(&basetypes.Node{
+			Kind: basetypes.KindFunction, Name: name, FilePath: "main.go",
+			StartLine: line, ScopeID: scopeID,
+		}, label))
+	}
+	caller, callee := makeNode("Caller", 1), makeNode("Callee", 5)
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, callee}, []*basetypes.Edge{{
+		From: caller.ID, To: callee.ID, Kind: basetypes.EdgeCalls,
+	}}); err != nil {
+		t.Fatalf("same-batch scoped edge: %v", err)
+	}
+	if got := graph_testutil.EdgeCount(t, ctx, graph); got != 1 {
+		t.Fatalf("edge count = %d, want 1", got)
 	}
 }
 

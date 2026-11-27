@@ -49,6 +49,7 @@ type Store struct {
 	shadowInsertEdge *sql.Stmt
 	shadowScoped     bool
 	shadowUnscoped   bool
+	shadowEndpoints  shadowEndpointCache
 	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
 	projectionRev    atomic.Uint64
 	scopedMode       atomic.Bool
@@ -103,29 +104,46 @@ func (s *Store) BackendName() string { return "sqlite" }
 // Passing ":memory:" opens an in-process temporary in-memory DB, suitable for unit tests
 // that do not need on-disk persistence.
 func Open(path string) (*Store, error) {
-	return open(path, false, false)
+	return open(path, false, false, OpenOptions{})
+}
+
+// OpenOptions controls the read pool and per-connection page cache. Values of
+// zero preserve the general-purpose defaults used by Open.
+type OpenOptions struct {
+	MaxOpenConnections int
+	PageCacheBytes     int64
+}
+
+// OpenWithOptions opens a writable store with an explicit database resource budget.
+func OpenWithOptions(path string, options OpenOptions) (*Store, error) {
+	return open(path, false, false, options)
 }
 
 // OpenValidated opens a writable store and verifies persisted scope identities
 // and JSON-derived candidate indexes. It is not a semantic audit of every node
 // and edge. Normal opens rely on the schema and transactional write contract.
 func OpenValidated(path string) (*Store, error) {
-	return open(path, false, true)
+	return open(path, false, true, OpenOptions{})
 }
 
 // OpenReadOnly opens an existing current-contract codeindex database without
 // applying schema writes or creating a second database/sql connection in the caller. The read-only
 // SQLite URI observes committed WAL frames without permitting database writes.
 func OpenReadOnly(path string) (*Store, error) {
-	return open(path, true, false)
+	return open(path, true, false, OpenOptions{})
 }
 
 // OpenReadOnlyValidated opens a read-only store and verifies persisted scope
 // identities and JSON-derived candidate indexes before returning it.
 func OpenReadOnlyValidated(path string) (*Store, error) {
-	return open(path, true, true)
+	return open(path, true, true, OpenOptions{})
 }
-func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
+func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*Store, error) {
+	maxOpenConnections, pageCacheBytes := normalizeOpenOptions(options)
+	pageCacheKiB := pageCacheBytes / 1024
+	if pageCacheKiB < 1 {
+		pageCacheKiB = 1
+	}
 	// Pragmas: WAL + synchronous=NORMAL is the standard write-heavy
 	// embedded tradeoff. cache_size(-32768) gives each pooled connection a
 	// 32 MiB page cache; temp_store(MEMORY) keeps GROUP BY / ORDER BY scratch
@@ -140,9 +158,9 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 	// it), which is how a 535 MB DB ends up with an 11 GB -wal. This bounds
 	// the file even between the explicit TRUNCATE checkpoints runCheckpointLoop
 	// issues, and even if that loop is not running.
-	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)"
+	dsn := fmt.Sprintf("%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)", path, pageCacheKiB)
 	if readOnly {
-		dsn = "file:" + path + "?mode=ro&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)"
+		dsn = fmt.Sprintf("file:%s?mode=ro&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)", path, pageCacheKiB)
 	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -164,7 +182,7 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 		// pool single-connection so concurrent readers see the same graph.
 		db.SetMaxOpenConns(1)
 	} else {
-		db.SetMaxOpenConns(runtime.NumCPU())
+		db.SetMaxOpenConns(maxOpenConnections)
 	}
 	freshDatabase := false
 	if !readOnly {
@@ -243,6 +261,24 @@ func open(path string, readOnly, validateIntegrity bool) (*Store, error) {
 		go s.runCheckpointLoop(walCheckpointInterval)
 	}
 	return s, nil
+}
+
+func normalizeOpenOptions(options OpenOptions) (int, int64) {
+	maxOpenConnections := options.MaxOpenConnections
+	if maxOpenConnections <= 0 {
+		maxOpenConnections = runtime.NumCPU()
+	}
+	if maxOpenConnections > runtime.NumCPU() {
+		maxOpenConnections = runtime.NumCPU()
+	}
+	if maxOpenConnections < 1 {
+		maxOpenConnections = 1
+	}
+	pageCacheBytes := options.PageCacheBytes
+	if pageCacheBytes <= 0 {
+		pageCacheBytes = 32 << 20
+	}
+	return maxOpenConnections, pageCacheBytes
 }
 
 // without triggering checkpoints so often that performance suffers; the DSN journal_size_limit

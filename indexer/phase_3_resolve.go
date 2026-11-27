@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
 	"github.com/winezer0/codeindex/indexer/internal/importgraph"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
@@ -71,6 +72,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		LocationLimits: func(_ string) (valueflow.Limits, error) {
 			return valueflow.NormalizeLimits(idx.config.ParserOptions.ValueFlowLimits)
 		},
+		Progress: idx.progress,
 	})
 	if err != nil {
 		return Phase3Report{}, err
@@ -85,27 +87,38 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	demand := resolutionmetrics.SummarizeUnresolvedDiagnostics(preSemanticEdges)
 	idx.logger.InfoContext(ctx, "semantic demand classified", slog.Int("unresolved", demand.Total), slog.Int("provider_edges", demand.NeedsProvider), slog.Int("provider_files", len(demand.ProviderFiles)), slog.Any("reasons", demand.ByReason))
+	semanticOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationSemantic, indexprogress.UnitOperations, 1, 0)
 	semanticChanged, err := idx.runSemanticEnrichment(ctx, repo)
 	if err != nil {
+		semanticOperation.Finish(err, 0)
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
 	}
+	semanticOperation.Finish(nil, 1)
 	if semanticChanged && idx.resolver != nil {
 		started := time.Now()
+		resolveOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationPostSemanticResolve, indexprogress.UnitFacts, 0, 0)
 		result, resolveErr := idx.resolver.ResolveAllResult(ctx)
 		if resolveErr != nil {
+			resolveOperation.Finish(resolveErr, result.Resolved)
 			return Phase3Report{}, fmt.Errorf("resolve post-go-analysis graph: %w", resolveErr)
 		}
+		resolveOperation.Finish(nil, result.Resolved)
 		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "resolve_post_go_analysis_graph"), slog.Int64("elapsed_ms", time.Since(started).Milliseconds()), slog.Int("resolved", result.Resolved))
 	}
 	// Semantic providers can add canonical call edges after the resolver
 	// pipeline. Re-run provenance alignment so same-callsite argument edges use
 	// the provider's canonical external target as well.
 	if idx.resolver != nil {
-		if _, err := idx.resolver.NormalizeExternalCallProvenance(ctx); err != nil {
+		normalizeOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationNormalizePostSemantic, indexprogress.UnitFacts, 0, 0)
+		if resolved, err := idx.resolver.NormalizeExternalCallProvenance(ctx); err != nil {
+			normalizeOperation.Finish(err, resolved)
 			return Phase3Report{}, fmt.Errorf("normalize post-semantic call provenance: %w", err)
+		} else {
+			normalizeOperation.Finish(nil, resolved)
 		}
 	}
 	contractsStarted := time.Now()
+	contractOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationContracts, indexprogress.UnitFacts, 0, 0)
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Context:    ctx,
 		Graph:      graph,
@@ -113,16 +126,24 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		RootPath:   repo.RootPath,
 	})
 	if err != nil {
+		contractOperation.Finish(err, 0)
 		return Phase3Report{}, err
 	}
+	contractOperation.Finish(nil, len(contractResult.Matched))
 	idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "resolve_contracts"), slog.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
+	finalizeOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationFinalizeFlow, indexprogress.UnitFacts, 0, 0)
 	unresolvedFacts, unresolvedEvidence, err := idx.finalizePendingDataflow(ctx)
 	if err != nil {
+		finalizeOperation.Finish(err, 0)
 		return Phase3Report{}, fmt.Errorf("finalize pending dataflow: %w", err)
 	}
+	finalizeOperation.Finish(nil, unresolvedFacts)
+	auditOperation := idx.progress.Start(indexprogress.PhaseAudit, indexprogress.OperationAuditGraph, indexprogress.UnitOperations, 1, 0)
 	if err := graph_store.AuditGraphContext(ctx, graph); err != nil {
+		auditOperation.Finish(err, 0)
 		return Phase3Report{}, err
 	}
+	auditOperation.Finish(nil, 1)
 	return Phase3Report{
 		ResolverPassCount:          len(res.Passes),
 		ResolverRun:                res.Resolution,

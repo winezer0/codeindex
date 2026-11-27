@@ -12,7 +12,7 @@ import (
 
 // TestPhase3ResolveGraph_BasicResolution verifies unresolved candidate preservation.
 func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	// Manually add UNRS edge and target node
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "a.go"})
@@ -31,7 +31,7 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 
 // TestPhase3ResolveGraph_InferImplements verifies interface inference.
 func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	// Create interface and implementation nodes
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Writer",
@@ -55,7 +55,7 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 
 // TestPhase3ResolveGraph_EmptyGraph verifies empty graph does not panic.
 func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	require.NotPanics(t, func() {
 		idx.Phase3ResolveGraph(context.Background())
@@ -64,7 +64,7 @@ func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 
 // TestPhase3ResolveGraph_SpeculativeDispatch verifies speculative dispatch edge creation.
 func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	// Add a call edge marked with dyn_shape
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main"})
@@ -81,7 +81,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 
 // TestPhase3ResolveGraph_GuardRollback verifies cross-package guard rollback.
 func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	// Add an unreachable weak-confidence edge
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "a", FilePath: "pkg1/a.go", PkgName: "pkg1"})

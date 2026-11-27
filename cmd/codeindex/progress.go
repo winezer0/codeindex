@@ -1,15 +1,14 @@
 package main
 
 import (
+	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/internal/logging"
 )
-
-const progressLogInterval = 2 * time.Second
 
 type progressMode string
 
@@ -21,10 +20,8 @@ const (
 )
 
 type progressLogger struct {
-	mu      sync.Mutex
-	lastLog map[string]time.Time
-	mode    progressMode
-	logger  *slog.Logger
+	mode   progressMode
+	logger *slog.Logger
 }
 
 // newProgressLogger creates a rate-limited CLI progress reporter.
@@ -36,7 +33,7 @@ func newProgressLogger(mode progressMode, loggers ...*slog.Logger) *progressLogg
 	if len(loggers) > 0 {
 		logger = loggers[0]
 	}
-	return &progressLogger{lastLog: make(map[string]time.Time), mode: mode, logger: logging.Normalize(logger)}
+	return &progressLogger{mode: mode, logger: logging.Normalize(logger)}
 }
 
 // Report writes phase progress without producing one line per indexed file.
@@ -44,51 +41,50 @@ func (l *progressLogger) Report(progress indexer.IndexProgress) {
 	if l.mode == progressOff {
 		return
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	if !l.shouldLog(progress) {
 		return
 	}
-	l.lastLog[progress.Phase] = time.Now()
-	if l.mode == progressTime {
-		if progress.Completed == 0 && (progress.Total > 0 || progress.Elapsed == 0) {
-			l.logger.Info("index phase started", slog.String("phase", progress.Phase), slog.Int("total", progress.Total), slog.Int("workers", progress.Workers))
-			return
-		}
-		if progress.Completed != progress.Total {
-			return
-		}
-		l.logger.Info("index phase complete", slog.String("phase", progress.Phase), slog.Int64("elapsed_ms", progress.Elapsed.Milliseconds()))
+	if l.mode == progressTime && progress.State == indexprogress.StateRunning {
 		return
 	}
-	eta, etaKnown := estimateETA(progress)
-	l.logger.Debug("index progress",
-		slog.String("phase", progress.Phase),
-		slog.Int("completed", progress.Completed),
-		slog.Int("total", progress.Total),
-		slog.Int("workers", progress.Workers),
+	level := slog.LevelInfo
+	message := "index operation progress"
+	if progress.State == indexprogress.StateFailed {
+		level, message = slog.LevelError, "index operation failed"
+	} else if progress.State == indexprogress.StateCancelled {
+		level, message = slog.LevelWarn, "index operation cancelled"
+	} else if progress.State == indexprogress.StateStarted {
+		message = "index operation started"
+	} else if progress.State == indexprogress.StateCompleted {
+		message = "index operation completed"
+	}
+	if l.mode == progressDetail {
+		level = slog.LevelDebug
+	}
+	attrs := []slog.Attr{
+		slog.String("phase", progress.Phase), slog.String("operation", progress.Operation),
+		slog.Int("execution", progress.Execution), slog.String("state", string(progress.State)),
+		slog.Int("completed", progress.Completed), slog.Int("total", progress.Total),
+		slog.String("unit", progress.Unit), slog.Int("workers", progress.Workers),
 		slog.Int64("elapsed_ms", progress.Elapsed.Milliseconds()),
-		slog.Int64("eta_ms", eta.Milliseconds()),
-		slog.Bool("eta_known", etaKnown),
-	)
+	}
+	if l.mode == progressDetail {
+		eta, etaKnown := estimateETA(progress)
+		attrs = append(attrs, slog.Int64("eta_ms", eta.Milliseconds()), slog.Bool("eta_known", etaKnown))
+	}
+	l.logger.LogAttrs(context.Background(), level, message, attrs...)
 }
 
 // shouldLog keeps start, completion, and periodic updates visible.
 func (l *progressLogger) shouldLog(progress indexer.IndexProgress) bool {
-	if l.mode == progressTime {
-		started := progress.Completed == 0 && (progress.Total > 0 || progress.Elapsed == 0)
-		completed := progress.Completed == progress.Total && (progress.Total > 0 || progress.Elapsed > 0)
-		return started || completed
-	}
-	if progress.Completed == 0 || progress.Completed == progress.Total {
-		return true
-	}
-	return time.Since(l.lastLog[progress.Phase]) >= progressLogInterval
+	return progress.State == indexprogress.StateStarted || progress.State == indexprogress.StateRunning ||
+		progress.State == indexprogress.StateCompleted || progress.State == indexprogress.StateFailed ||
+		progress.State == indexprogress.StateCancelled
 }
 
 // estimateETA estimates the remaining duration from the current phase rate.
 func estimateETA(progress indexer.IndexProgress) (time.Duration, bool) {
-	if progress.Completed <= 0 || progress.Total <= progress.Completed || progress.Elapsed <= 0 {
+	if progress.State != indexprogress.StateRunning || progress.Completed <= 0 || progress.Total <= progress.Completed || progress.Elapsed <= 0 {
 		return 0, false
 	}
 	remaining := progress.Total - progress.Completed

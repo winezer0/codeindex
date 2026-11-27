@@ -202,7 +202,13 @@ func TestServicePrepareWithOptionsPropagatesExclusions(t *testing.T) {
 	if !override {
 		t.Fatal("index preparation dropped OverrideBuiltinExclusions")
 	}
-	if strings.Join(observed, ",") != "resolving,removing,indexing,publishing" || len(progress) != 1 || progress[0] != (IndexProgress{Phase: "phase1_parse", Completed: 2, Total: 3, Workers: 4}) {
+	legacyProgress := 0
+	for _, event := range progress {
+		if event.Phase == "phase1_parse" && event.Operation == "" && event.Completed == 2 && event.Total == 3 && event.Workers == 4 {
+			legacyProgress++
+		}
+	}
+	if strings.Join(observed, ",") != "resolving,removing,indexing,publishing" || legacyProgress != 1 || len(progress) < 4 {
 		t.Fatal(observed, progress)
 	}
 	if prepared.Path != indexpath.Path(root, false) {

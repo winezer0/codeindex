@@ -46,17 +46,33 @@ describe('ProjectPage indexing actions', () => {
     render(<ProjectPage root="C:/repo" projects={[]} status={{ ready: false }} task={{
       id: 'task-1', state: 'running', stage: 'indexing', root: 'C:/repo', action: 'rebuild', include_test_files: false, semantic_config: defaultSemanticConfig,
       started_at: new Date(Date.now() - 60000).toISOString(), progress: {
-        phase: 'phase1_parse', completed: 25, total: 100, unit: 'files', percent: 42, elapsed_ms: 60000, eta_ms: 45000,
+        phase: 'phase1_parse', operation: 'parse_source_files', execution: 1, state: 'running', completed: 25, total: 100, unit: 'files', percent: 25, elapsed_ms: 60000, operation_elapsed_ms: 10000, eta_ms: 45000,
       },
     }} error="" busy={false} includeTestFiles={false} semanticConfig={defaultSemanticConfig}
       onRootChange={() => undefined} onIncludeTestFilesChange={() => undefined} onSemanticConfigChange={() => undefined} onLoad={() => undefined}
       onSelect={() => undefined} onRefresh={vi.fn()} onClose={() => undefined} onRemove={() => undefined} onCancel={() => undefined} />)
 
     expect(screen.getByText('Parsing code')).toBeTruthy()
-    expect(screen.getByText('Processed 25 / 100 files')).toBeTruthy()
-    expect(screen.getByText('42%')).toBeTruthy()
+    expect(screen.getByText('Current operation 25 / 100 files')).toBeTruthy()
+    expect(screen.getAllByText(/Parsing source files/).length).toBeGreaterThan(0)
+    expect(screen.getByText('25%')).toBeTruthy()
     expect(screen.getByText(/Estimated 45s remaining/)).toBeTruthy()
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42')
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('25')
+  })
+
+  it('does not invent a percentage when an operation has no known total', () => {
+    render(<ProjectPage root="C:/repo" projects={[]} status={{ ready: false }} task={{
+      id: 'task-2', state: 'running', stage: 'indexing', root: 'C:/repo', action: 'auto', include_test_files: false, semantic_config: defaultSemanticConfig,
+      started_at: new Date(Date.now() - 60000).toISOString(), progress: {
+        phase: 'phase3_resolver', operation: 'resolve_cross_repo', execution: 2, state: 'running', completed: 4, total: 0, unit: 'facts', elapsed_ms: 60000, operation_elapsed_ms: 60000,
+      },
+    }} error="" busy={false} includeTestFiles={false} semanticConfig={defaultSemanticConfig}
+      onRootChange={() => undefined} onIncludeTestFilesChange={() => undefined} onSemanticConfigChange={() => undefined} onLoad={() => undefined}
+      onSelect={() => undefined} onRefresh={vi.fn()} onClose={() => undefined} onRemove={() => undefined} onCancel={() => undefined} />)
+
+    expect(screen.getByText('Current operation 4 facts; total unknown')).toBeTruthy()
+    expect(screen.getByText(/Resolving cross-repository relationships \(run 2\) - running/)).toBeTruthy()
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBeNull()
   })
 
   it('shows cancellation confirmation, hides stale ETA, and blocks new actions', () => {

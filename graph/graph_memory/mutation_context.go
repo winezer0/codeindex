@@ -2,6 +2,7 @@ package graph_memory
 
 import (
 	"context"
+	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -68,18 +69,53 @@ func (g *Graph) validateEdgeEndpoints(batchNodes []*basetypes.Node, edges []*bas
 		return nil
 	}
 scoped:
-	nodes := make(map[string]*basetypes.Node)
-	for _, node := range g.allNodes() {
-		if node != nil {
-			nodes[node.ID] = node
-		}
-	}
+	nodes := make(map[string]*basetypes.Node, len(batchNodes)+len(edges)*2)
 	for _, node := range batchNodes {
-		if node != nil {
+		if node != nil && node.ID != "" {
 			nodes[node.ID] = node
 		}
 	}
-	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+	ids := make([]string, 0, len(edges)*2)
+	seen := make(map[string]struct{}, len(edges)*2)
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		for _, id := range []string{edge.From, edge.To} {
+			if id == "" || basetypes.IsCanonicalUnresolvedTarget(id) {
+				continue
+			}
+			if _, exists := seen[id]; exists {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	for id, node := range g.getNodesByIDs(ids) {
+		nodes[id] = node
+	}
+	if err := graph_store.ValidateScopedEdgeEndpoints(nodes, edges); err != nil {
+		if !errors.Is(err, graph_store.ErrPersistedEdgeEndpoint) {
+			return err
+		}
+		// The full graph is needed only to retain candidate suggestions for an
+		// invalid resolved endpoint. The valid write path must not rebuild it.
+		allNodes := g.allNodes()
+		nodes = make(map[string]*basetypes.Node, len(allNodes)+len(batchNodes))
+		for _, node := range allNodes {
+			if node != nil {
+				nodes[node.ID] = node
+			}
+		}
+		for _, node := range batchNodes {
+			if node != nil && node.ID != "" {
+				nodes[node.ID] = node
+			}
+		}
+		return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+	}
+	return nil
 }
 func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {

@@ -17,13 +17,21 @@ import (
 
 func newTestIndexer(t *testing.T) *Indexer {
 	t.Helper()
+	idx := newGraphTestIndexer(t)
+	require.NoError(t, idx.registry.RegisterAll())
+	return idx
+}
+
+// newGraphTestIndexer creates an isolated indexer for tests that supply graph facts directly.
+func newGraphTestIndexer(t *testing.T) *Indexer {
+	t.Helper()
 	cfg := DefaultConfig()
 	cfg.EnableSemanticPhase = false
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
-	reg.RegisterAll()
 	idx, err := New(g, reg, cfg, nil)
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, idx.Close()) })
 	return idx
 }
 

@@ -20,14 +20,23 @@ type PreparationError struct {
 // PreparationDiagnostics describes an observed build; absence means no build was observed.
 // It does not claim that a reused index or every query has complete source coverage.
 type PreparationDiagnostics struct {
-	Files            int                `json:"files"`
-	Nodes            int                `json:"nodes"`
-	Edges            int                `json:"edges"`
-	Languages        map[string]int     `json:"languages,omitempty"`
-	FailedFiles      []string           `json:"failed_files,omitempty"`
-	QuarantinedFiles int                `json:"quarantined_files,omitempty"`
-	SkippedFiles     int                `json:"skipped_files,omitempty"`
-	Errors           []PreparationError `json:"errors,omitempty"`
+	Files            int                     `json:"files"`
+	Nodes            int                     `json:"nodes"`
+	Edges            int                     `json:"edges"`
+	Languages        map[string]int          `json:"languages,omitempty"`
+	FailedFiles      []string                `json:"failed_files,omitempty"`
+	QuarantinedFiles int                     `json:"quarantined_files,omitempty"`
+	SkippedFiles     int                     `json:"skipped_files,omitempty"`
+	Errors           []PreparationError      `json:"errors,omitempty"`
+	Worker           *PreparationWorkerUsage `json:"worker,omitempty"`
+}
+
+// PreparationWorkerUsage distinguishes job-wide committed-memory limits from Go heap and working set.
+type PreparationWorkerUsage struct {
+	Isolated               bool   `json:"isolated"`
+	CPUPercent             uint32 `json:"cpu_percent,omitempty"`
+	MemoryCommitLimitBytes uint64 `json:"memory_commit_limit_bytes,omitempty"`
+	PeakJobCommitBytes     uint64 `json:"peak_job_commit_bytes,omitempty"`
 }
 
 // Incomplete reports recorded extraction loss without changing candidate-review acceptance.

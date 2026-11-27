@@ -39,12 +39,15 @@ export type ProjectTask = {
 
 export type ProjectTaskProgress = {
   phase?: string
+  operation?: string
+  execution?: number
+  state?: 'started' | 'running' | 'completed' | 'failed' | 'cancelled'
   completed: number
   total: number
-  unit?: 'files' | 'steps'
+  unit?: string
   percent?: number
   elapsed_ms: number
-  phase_elapsed_ms?: number
+  operation_elapsed_ms?: number
   eta_ms?: number
   eta_confidence?: 'low' | 'medium' | 'high'
   workers?: number

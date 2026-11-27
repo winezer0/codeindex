@@ -4,6 +4,7 @@ import (
 	"runtime"
 
 	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
@@ -71,7 +72,8 @@ type IndexConfig struct {
 	// BuildIdentityProvider resolves explicit assembly and compilation-module identities.
 	BuildIdentityProvider buildidentity.Provider
 	// Progress receives non-blocking indexing progress events when configured.
-	Progress func(IndexProgress)
+	Progress          func(IndexProgress)
+	ProgressPublisher *indexprogress.Publisher
 }
 
 // ExclusionSpec converts the legacy indexer exclusion fields into one policy specification.

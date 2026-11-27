@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/winezer0/codeindex/indexprogress"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
 	"github.com/winezer0/codeindex/projectindex/indexpath"
 )
@@ -27,6 +27,7 @@ const (
 )
 
 const inspectCreationRootError = "graphindex: inspect creation root: %w"
+const defaultMaxConcurrentIndexJobs = 1
 
 // Preparation phases identify lifecycle observations without filesystem locations.
 const (
@@ -45,14 +46,8 @@ type SemanticConfig struct {
 	EnableStdlibCallableFallback bool `json:"enable_stdlib_callable_fallback"`
 }
 
-// IndexProgress describes one indexing phase without exposing an indexer implementation.
-type IndexProgress struct {
-	Phase     string
-	Completed int
-	Total     int
-	Workers   int
-	Elapsed   time.Duration
-}
+// IndexProgress aliases the shared progress contract without exposing indexer internals.
+type IndexProgress = indexprogress.Event
 
 // ProjectRequest contains one project preparation request.
 type ProjectRequest struct {
@@ -89,7 +84,9 @@ type ProjectBuild struct {
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
 	SemanticConfig            SemanticConfig
-	Progress                  func(IndexProgress)
+	ProgressPublisher         *indexprogress.Publisher
+	// Progress remains available to custom legacy generators; native indexing uses ProgressPublisher.
+	Progress func(IndexProgress)
 }
 
 // ProjectDependencies isolate generation and filesystem publication.
@@ -101,10 +98,15 @@ type ProjectDependencies struct {
 	Update         func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
 	Publish        func(string, string) error
 	PublishMissing func(string, string) error
+	// MaxConcurrentIndexJobs bounds simultaneous generation and publication within this service instance.
+	MaxConcurrentIndexJobs int
 }
 
 // ProjectService owns load, rebuild, update, and publication decisions.
-type ProjectService struct{ dependencies ProjectDependencies }
+type ProjectService struct {
+	dependencies ProjectDependencies
+	indexSlots   chan struct{}
+}
 
 // NewProjectService creates a project-index lifecycle service.
 func NewProjectService(dependencies ProjectDependencies) (*ProjectService, error) {
@@ -112,7 +114,11 @@ func NewProjectService(dependencies ProjectDependencies) (*ProjectService, error
 		dependencies.Generate == nil || dependencies.Update == nil || dependencies.Publish == nil {
 		return nil, fmt.Errorf("graphindex: complete project dependencies are required")
 	}
-	return &ProjectService{dependencies: dependencies}, nil
+	limit := dependencies.MaxConcurrentIndexJobs
+	if limit <= 0 {
+		limit = defaultMaxConcurrentIndexJobs
+	}
+	return &ProjectService{dependencies: dependencies, indexSlots: make(chan struct{}, limit)}, nil
 }
 
 // PrepareProject makes one project index ready for opening.
@@ -124,7 +130,10 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 		return ProjectResult{}, fmt.Errorf("graphindex: unsupported project mode %q", request.Mode)
 	}
 	service.progress(request, ProgressResolving)
+	publisher := indexprogress.NewPublisher(request.IndexProgress)
+	resolveOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationResolveIndexPath, indexprogress.UnitOperations, 1, 0)
 	root, path, err := service.resolve(request)
+	resolveOperation.Finish(err, boolToCount(err == nil))
 	if err != nil {
 		return ProjectResult{}, err
 	}
@@ -137,6 +146,14 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 			return ProjectResult{}, errors.New(invalidCreationRoot)
 		}
 	}
+	var releaseIndexSlot func()
+	if request.Mode != ProjectModeLoad {
+		releaseIndexSlot, err = service.acquireIndexSlot(ctx, publisher)
+		if err != nil {
+			return ProjectResult{}, err
+		}
+		defer releaseIndexSlot()
+	}
 	result := ProjectResult{Root: root, Path: path, Mode: request.Mode, Action: graphdomain.ActionReused}
 	_, statErr := service.dependencies.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) && request.Mode == ProjectModeLoad {
@@ -148,10 +165,15 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	rebuild := request.Mode == ProjectModeRebuild || errors.Is(statErr, os.ErrNotExist)
 	update := false
 	if (request.Mode == ProjectModeAuto || request.Mode == ProjectModeEnsure) && statErr == nil {
+		validateOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationValidateIndex, indexprogress.UnitOperations, 1, 0)
 		if validateErr := service.dependencies.Validate(ctx, path); validateErr != nil {
+			validateOperation.Finish(validateErr, 0)
 			rebuild = true
 		} else if request.Mode == ProjectModeAuto {
+			validateOperation.Finish(nil, 1)
 			update = true
+		} else {
+			validateOperation.Finish(nil, 1)
 		}
 	}
 	if !rebuild && !update {
@@ -165,13 +187,26 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	if rebuild {
 		result.Action = graphdomain.ActionGenerated
 		service.progress(request, ProgressRemoving)
-		diagnostics, buildErr := service.generateAndPublish(ctx, request, result)
+		diagnostics, buildErr := service.generateAndPublish(ctx, request, result, publisher)
 		result.Preparation, err = &diagnostics, buildErr
 	} else {
-		diagnostics, buildErr := service.updateAndPublish(ctx, request, result)
+		diagnostics, buildErr := service.updateAndPublish(ctx, request, result, publisher)
 		result.Preparation, err = &diagnostics, buildErr
 	}
 	return result, err
+}
+
+// acquireIndexSlot waits for the service-wide index allowance without creating staged output.
+func (service *ProjectService) acquireIndexSlot(ctx context.Context, publisher *indexprogress.Publisher) (func(), error) {
+	operation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationAcquireIndexSlot, indexprogress.UnitOperations, 1, 0)
+	select {
+	case service.indexSlots <- struct{}{}:
+		operation.Finish(nil, 1)
+		return func() { <-service.indexSlots }, nil
+	case <-ctx.Done():
+		operation.Finish(ctx.Err(), 0)
+		return nil, ctx.Err()
+	}
 }
 
 func (service *ProjectService) resolve(request ProjectRequest) (string, string, error) {
@@ -197,43 +232,52 @@ func (service *ProjectService) resolve(request ProjectRequest) (string, string, 
 }
 
 // generateAndPublish retains partial-build diagnostics independently of publication success.
-func (service *ProjectService) generateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult) (graphdomain.PreparationDiagnostics, error) {
+func (service *ProjectService) generateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult, publisher *indexprogress.Publisher) (graphdomain.PreparationDiagnostics, error) {
 	service.progress(request, ProgressIndexing)
+	indexOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationProjectIndex, indexprogress.UnitOperations, 1, 0)
 	staged, cleanup, err := service.dependencies.StagedPath(result.Path)
 	if err != nil {
+		indexOperation.Finish(err, 0)
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Generate(ctx, build)
 	if err != nil {
+		indexOperation.Finish(err, 0)
 		return diagnostics, fmt.Errorf("graphindex: generate project: %w", err)
 	}
-	return diagnostics, service.publish(ctx, request, staged, result.Path)
+	indexOperation.Finish(nil, 1)
+	return diagnostics, service.publish(ctx, request, staged, result.Path, publisher)
 }
 
 // updateAndPublish returns the successful attempt's diagnostics when an update requires rebuilding.
-func (service *ProjectService) updateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult) (graphdomain.PreparationDiagnostics, error) {
+func (service *ProjectService) updateAndPublish(ctx context.Context, request ProjectRequest, result ProjectResult, publisher *indexprogress.Publisher) (graphdomain.PreparationDiagnostics, error) {
 	service.progress(request, ProgressIndexing)
+	indexOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationProjectIndex, indexprogress.UnitOperations, 1, 0)
 	staged, cleanup, err := service.dependencies.StagedPath(result.Path)
 	if err != nil {
+		indexOperation.Finish(err, 0)
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Update(ctx, build)
 	if err != nil {
+		indexOperation.Finish(err, 0)
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return diagnostics, err
 		}
 		service.progress(request, ProgressRemoving)
-		return service.generateAndPublish(ctx, request, result)
+		return service.generateAndPublish(ctx, request, result, publisher)
 	}
-	return diagnostics, service.publish(ctx, request, staged, result.Path)
+	indexOperation.Finish(nil, 1)
+	return diagnostics, service.publish(ctx, request, staged, result.Path, publisher)
 }
 
-func (service *ProjectService) publish(ctx context.Context, request ProjectRequest, staged, path string) error {
+func (service *ProjectService) publish(ctx context.Context, request ProjectRequest, staged, path string, publisher *indexprogress.Publisher) error {
 	service.progress(request, ProgressPublishing)
+	publishOperation := publisher.Start(indexprogress.PhasePublish, indexprogress.OperationPublishIndex, indexprogress.UnitOperations, 1, 0)
 	if request.BeforePublish != nil {
 		request.BeforePublish()
 	}
@@ -250,9 +294,20 @@ func (service *ProjectService) publish(ctx context.Context, request ProjectReque
 		return service.dependencies.Publish(staged, path)
 	}
 	if request.Publish != nil {
-		return request.Publish(ctx, publish)
+		err := request.Publish(ctx, publish)
+		publishOperation.Finish(err, boolToCount(err == nil))
+		return err
 	}
-	return publish()
+	err := publish()
+	publishOperation.Finish(err, boolToCount(err == nil))
+	return err
+}
+
+func boolToCount(ok bool) int {
+	if ok {
+		return 1
+	}
+	return 0
 }
 
 func (service *ProjectService) progress(request ProjectRequest, stage string) {

@@ -35,8 +35,37 @@ function taskPhaseKey(phase?: string): MessageKey | undefined {
   return ({
     phase0_pre_scan: 'indexPhasePreScan', phase0_prepare: 'indexPhasePrepare', phase1_walk: 'indexPhaseWalk',
     phase1_parse: 'indexPhaseParse', phase2_enrich: 'indexPhaseEnrich', phase3_resolver: 'indexPhaseResolver',
-    drain_shadow: 'indexPhaseDrain', opening: 'indexPhaseOpening',
+    drain_shadow: 'indexPhaseDrain', opening: 'indexPhaseOpening', preparation: 'indexPhasePreScan',
+    publishing: 'indexPhasePublish', checking: 'indexPhaseCheck',
   }[phase || ''] || undefined) as MessageKey | undefined
+}
+
+const indexOperationKeys: Record<string, MessageKey> = {
+  resolve_index_path: 'indexOperationResolvePath', acquire_index_slot: 'indexOperationAcquireSlot',
+  index_worker_process: 'indexOperationWorkerProcess', scan_repository_layout: 'indexOperationRepositoryLayout',
+  build_resolution_report: 'indexOperationResolutionReport', validate_existing_index: 'indexOperationValidateIndex',
+  open_index_store: 'indexOperationOpenStore', prepare_project_index: 'indexOperationProjectIndex',
+  publish_index_file: 'indexOperationPublishIndex', prepare_index_context: 'indexOperationPrepareContext',
+  walk_source_files: 'indexOperationWalkFiles', register_graph_scopes: 'indexOperationRegisterScopes',
+  parse_source_files: 'indexOperationParseFiles', prepare_existing_dataflow: 'indexOperationPrepareDataflow',
+  enrich_routes: 'indexOperationEnrichRoutes', enrich_graph: 'indexOperationEnrichGraph',
+  resolve_unresolved: 'indexOperationResolveUnresolved', materialize_params: 'indexOperationMaterializeParams',
+  infer_implements: 'indexOperationInferImplementations', bind_bare_names: 'indexOperationBindBareNames',
+  rebind_receivers: 'indexOperationRebindReceivers', synthesize_external_calls: 'indexOperationSynthesizeCalls',
+  resolve_post_external_calls: 'indexOperationResolvePostExternal', rebind_receiver_calls: 'indexOperationRebindCalls',
+  normalize_external_call_provenance: 'indexOperationNormalizeProvenance', resolve_post_rebind: 'indexOperationResolvePostRebind',
+  resolve_language_builtins: 'indexOperationResolveBuiltins', resolve_cross_repo: 'indexOperationResolveCrossRepo',
+  resolve_dynamic_dispatch: 'indexOperationResolveDynamicDispatch', guard_cross_package_calls: 'indexOperationGuardCrossPackage',
+  materialize_final_params: 'indexOperationFinalizeParams', resolve_pending_dataflow: 'indexOperationResolveDataflow',
+  resolver_pipeline: 'indexOperationResolverPipeline', resolve_post_semantic_enrichment: 'indexOperationPostSemanticResolve',
+  normalize_post_semantic_provenance: 'indexOperationNormalizeSemantic', semantic_enrichment: 'indexOperationSemantic',
+  resolve_contracts: 'indexOperationContracts', finalize_pending_dataflow: 'indexOperationFinalizeDataflow',
+  audit_graph_integrity: 'indexOperationAuditGraph', publish_graph_snapshot: 'indexOperationPublishGraph',
+  persist_index_metadata: 'indexOperationPersistMetadata', checkpoint_index_store: 'indexOperationCheckpoint',
+}
+
+function operationText(operation?: string): string {
+  return (operation || '').replaceAll('_', ' ')
 }
 
 type Props = {
@@ -89,13 +118,20 @@ export function ProjectPage(props: Props) {
     : visibleTask?.state === 'cancelled'
       ? t('taskCancelledDetail', { value: formatDuration(visibleTask.cancel_elapsed_ms ?? elapsedMs) })
       : taskProgress && taskProgress.total > 0
-    ? taskProgress.unit === 'files'
-      ? t('taskProgressFiles', { completed: taskProgress.completed, total: taskProgress.total })
-      : t('taskProgressSteps', { completed: taskProgress.completed, total: taskProgress.total })
+    ? t('taskProgressUnits', { completed: taskProgress.completed, total: taskProgress.total, unit: taskProgress.unit || '' })
+    : taskProgress && taskProgress.completed > 0
+      ? t('taskProgressUnknownTotal', { completed: taskProgress.completed, unit: taskProgress.unit || '' })
     : t('taskProgressUnavailable')
-  const phaseElapsedMs = taskProgress?.phase_elapsed_ms || elapsedMs
-  const speed = taskProgress?.unit === 'files' && phaseElapsedMs > 0
-    ? (taskProgress.completed / (phaseElapsedMs / 1000)).toFixed(1)
+  const operationStateLabel = taskProgress?.state ? t(({
+    started: 'taskProgressStateStarted', running: 'taskProgressStateRunning', completed: 'taskProgressStateCompleted',
+    failed: 'taskProgressStateFailed', cancelled: 'taskProgressStateCancelled',
+  } as const)[taskProgress.state]) : ''
+  const operationDetail = taskProgress?.operation
+    ? t('taskProgressOperation', { operation: indexOperationKeys[taskProgress.operation] ? t(indexOperationKeys[taskProgress.operation]) : operationText(taskProgress.operation), execution: taskProgress.execution || 1, state: operationStateLabel })
+    : ''
+  const operationElapsedMs = taskProgress?.operation_elapsed_ms ?? elapsedMs
+  const speed = taskProgress?.unit === 'files' && operationElapsedMs > 0
+    ? (taskProgress.completed / (operationElapsedMs / 1000)).toFixed(1)
     : ''
 
   return <section className="page project-page">
@@ -162,6 +198,7 @@ export function ProjectPage(props: Props) {
       <div className="task-progress">
         <div className="task-progress-label"><span>{progressSummary}</span><strong>{progressPercent !== undefined ? `${progressPercent}%` : '—'}</strong></div>
         <div className={`task-progress-bar ${progressPercent === undefined ? 'indeterminate' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} aria-label={progressSummary}><span style={{ width: `${progressPercent ?? 100}%` }} /></div>
+        {operationDetail && <p className="task-progress-meta">{operationDetail} · {formatDuration(operationElapsedMs)}</p>}
         {speed && <p className="task-progress-meta">{t('taskProgressSpeed', { value: speed })}</p>}
       </div>
     </div>}

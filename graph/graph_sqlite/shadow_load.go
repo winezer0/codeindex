@@ -44,6 +44,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 	s.shadowErr = nil
 	s.shadowScoped = false
 	s.shadowUnscoped = false
+	s.shadowEndpoints.reset()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		err = backendErr("shadow_begin", err)
@@ -71,6 +72,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository sc
 	s.shadowErr = nil
 	s.shadowScoped = false
 	s.shadowUnscoped = false
+	s.shadowEndpoints.reset()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		err = backendErr("shadow_repo_begin", err)
@@ -140,7 +142,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 			return err
 		}
 		shadowCtx := context.WithValue(ctx, readTxContextKey{}, s.shadowTx)
-		if err := s.validateEdgeEndpointsForModeContext(shadowCtx, nodes, edges); err != nil {
+		if err := s.validateShadowEdgeEndpointsContext(shadowCtx, nodes, edges); err != nil {
 			s.shadowErr = err
 			return err
 		}
@@ -169,6 +171,17 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 			err = backendErr("shadow_add_edge", err)
 			s.shadowErr = err
 			return err
+		}
+	}
+	// The shadow transaction is serialized by writeMu and remains the same
+	// SQLite snapshot across batches. Cache only IDs from a successfully staged
+	// batch; later edge batches can then validate references without repeatedly
+	// seeking the same node rows in SQLite.
+	if effectiveScoped {
+		for _, node := range nodes {
+			if node != nil && node.ID != "" {
+				s.shadowEndpoints.add(node.ID)
+			}
 		}
 	}
 	return nil
@@ -331,6 +344,7 @@ func (s *Store) resetShadowState() {
 	s.shadowErr = nil
 	s.shadowScoped = false
 	s.shadowUnscoped = false
+	s.shadowEndpoints.reset()
 }
 
 // FinishShadowLoad commits all shadow batches as one SQLite transaction.

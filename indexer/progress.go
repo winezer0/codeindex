@@ -1,19 +1,13 @@
 package indexer
 
-import "time"
+import "github.com/winezer0/codeindex/indexprogress"
 
-// IndexProgress describes the current state of one indexing phase.
-type IndexProgress struct {
-	Phase     string
-	Completed int
-	Total     int
-	Workers   int
-	Elapsed   time.Duration
-}
+// IndexProgress aliases the shared CodeIndex progress contract.
+type IndexProgress = indexprogress.Event
 
-// reportProgress sends an indexing progress event to an optional caller callback.
-func (idx *Indexer) reportProgress(progress IndexProgress) {
-	if idx.config.Progress != nil {
-		idx.config.Progress(progress)
+func progressPublisher(config IndexConfig) *indexprogress.Publisher {
+	if config.ProgressPublisher != nil {
+		return config.ProgressPublisher
 	}
+	return indexprogress.NewPublisher(config.Progress)
 }

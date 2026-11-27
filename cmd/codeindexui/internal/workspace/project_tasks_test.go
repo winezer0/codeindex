@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprep"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest"
@@ -94,19 +96,65 @@ func TestProjectTaskSnapshotIncludesLifecycle(t *testing.T) {
 
 func TestProjectTaskProgressCalculatesPercentAndEta(t *testing.T) {
 	task := &projectTask{status: ProjectTaskStatus{ID: "task", State: "running", StartedAt: time.Now().Add(-10 * time.Second)}}
-	task.setIndexProgress(indexer.IndexProgress{Phase: "phase1_parse", Completed: 50, Total: 100, Workers: 4})
+	task.setIndexProgress(indexer.IndexProgress{Phase: "phase1_parse", Operation: "parse_source_files", Execution: 2,
+		State: indexprogress.StateRunning, Completed: 50, Total: 100, Unit: "files", Workers: 4, Elapsed: 10 * time.Second})
 	progress := task.Snapshot().Progress
-	if progress == nil || progress.Phase != "phase1_parse" || progress.Unit != "files" {
+	if progress == nil || progress.Phase != "phase1_parse" || progress.Operation != "parse_source_files" || progress.Execution != 2 || progress.State != "running" || progress.Unit != "files" {
 		t.Fatalf("task progress = %+v", progress)
 	}
-	if progress.Percent == nil || *progress.Percent < 30 || *progress.Percent > 45 {
-		t.Fatalf("task progress percent = %v, want a weighted parse estimate", progress.Percent)
+	if progress.Percent == nil || *progress.Percent != 50 {
+		t.Fatalf("task progress percent = %v, want operation-local 50%%", progress.Percent)
 	}
 	if progress.ETAMs == nil || *progress.ETAMs <= 0 {
 		t.Fatalf("task progress ETA = %v, want a positive estimate", progress.ETAMs)
 	}
 	if progress.ETAConfidence != "medium" {
 		t.Fatalf("task progress confidence = %q, want medium", progress.ETAConfidence)
+	}
+}
+
+func TestProjectTaskSnapshotAdvancesElapsedDuringSilentOperation(t *testing.T) {
+	started := time.Now().Add(-3 * time.Second)
+	task := &projectTask{status: ProjectTaskStatus{
+		ID: "task", State: "running", StartedAt: started,
+		Progress: &taskProgress{Phase: "phase3_resolver", Operation: "resolve_cross_repo", Execution: 1,
+			State: "started", OperationStartedAt: started, Total: 0},
+	}}
+	status := task.Snapshot()
+	if status.Progress == nil || status.Progress.ElapsedMs < 2500 || status.Progress.OperationElapsedMs < 2500 {
+		t.Fatalf("silent operation elapsed times did not advance: %+v", status.Progress)
+	}
+	if status.Progress.Percent != nil || status.Progress.Total != 0 {
+		t.Fatalf("unknown operation total was presented as a percentage: %+v", status.Progress)
+	}
+}
+
+func TestProjectTaskKeepsFinalOperationCancellationEvent(t *testing.T) {
+	task := &projectTask{status: ProjectTaskStatus{ID: "task", State: "cancelling", StartedAt: time.Now().Add(-time.Second)}}
+	task.setIndexProgress(indexer.IndexProgress{Phase: "phase3_resolver", Operation: "resolve_cross_repo", Execution: 1,
+		State: indexprogress.StateCancelled, Unit: "facts", Elapsed: time.Second})
+	progress := task.Snapshot().Progress
+	if progress == nil || progress.State != string(indexprogress.StateCancelled) || progress.Operation != "resolve_cross_repo" {
+		t.Fatalf("terminal operation cancellation event was dropped: %+v", progress)
+	}
+}
+
+func TestProjectTaskFailureDistinguishesTimeoutSource(t *testing.T) {
+	for _, test := range []struct {
+		name, state, message string
+		err                  error
+	}{
+		{"cancelled", "cancelled", "project task cancelled", context.Canceled},
+		{"index budget", "failed", "index preparation exceeded its own time budget", errors.Join(indexprep.ErrIndexTimeout, context.DeadlineExceeded)},
+		{"outer deadline", "failed", "enclosing project task deadline exceeded", context.DeadlineExceeded},
+		{"execution failure", "failed", "graph write failed", errors.New("graph write failed")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state, message := projectTaskFailure(test.err)
+			if state != test.state || message != test.message {
+				t.Fatalf("projectTaskFailure()=(%q,%q), want (%q,%q)", state, message, test.state, test.message)
+			}
+		})
 	}
 }
 

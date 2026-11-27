@@ -16,6 +16,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/internal/preparse"
 	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
 	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
@@ -40,6 +41,7 @@ type Indexer struct {
 	registry              *tsmgr.Registry
 	resolver              *resolver.Resolver
 	config                IndexConfig
+	progress              *indexprogress.Publisher
 	transforms            *preparse.Pipeline
 	repoPrefix            string
 	workspaceID           string
@@ -109,6 +111,7 @@ func New(
 		graph:                 g,
 		registry:              reg,
 		config:                cfg,
+		progress:              progressPublisher(cfg),
 		repoPrefix:            cfg.RepoPrefix,
 		workspaceID:           cfg.WorkspaceID,
 		logger:                logger,
@@ -157,7 +160,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	phaseStart := time.Now()
+	preScan := idx.progress.Start(indexprogress.PhaseDiscovery, indexprogress.OperationScanRepositoryLayout, indexprogress.UnitOperations, 1, 0)
 	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRoot,
@@ -165,7 +168,13 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 		WorkspaceID: idx.workspaceID,
 		Exclusions:  &exclusionSpec,
 	})
-	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
+	var preScanErr error
+	if len(layout.Errors) > 0 {
+		preScanErr = errors.Join(layout.Errors...)
+	} else if len(layout.Repos) == 0 {
+		preScanErr = errors.New("scan precontext: no repositories discovered")
+	}
+	preScan.Finish(preScanErr, 1)
 	for _, err := range layout.Errors {
 		idx.logger.WarnContext(ctx, "precontext scan failed", slog.Any("error", err))
 	}
@@ -256,31 +265,35 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
 	idx.workspaceID = pc.Repo.WorkspaceID
+	contextOperation := idx.progress.Start(indexprogress.PhaseContext, indexprogress.OperationPrepareContext, indexprogress.UnitOperations, 1, 0)
 	contextRebuilt, err := idx.prepareContextContract(ctx)
 	if err != nil {
+		contextOperation.Finish(err, 0)
 		return nil, err
 	}
 	importNames, err := importconfig.Load(absRoot)
 	if err != nil {
+		contextOperation.Finish(err, 0)
 		return nil, fmt.Errorf("load .codeindex.imports.yaml: %w", err)
 	}
 	idx.importNames = importNames
+	contextOperation.Finish(nil, 1)
 	res := &IndexResult{RepoPrefix: idx.repoPrefix, ContextContractRebuilt: contextRebuilt}
 	idx.logPhase("index.phase0_prepare", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "phase0_prepare", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	phaseStart = time.Now()
-	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Total: 1})
+	walkOperation := idx.progress.Start(indexprogress.PhaseWalk, indexprogress.OperationWalkFiles, indexprogress.UnitFiles, 0, 0)
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
 	wr, err := sourcewalk.Walk(ctx, sourcewalk.Options{
 		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
 		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
 	})
 	if err != nil {
+		walkOperation.Finish(err, 0)
 		return nil, err
 	}
 	files := wr.Files
+	walkOperation.Finish(nil, len(files))
 	idx.logPhase("index.phase1_walk", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	swapRes, err := idx.maybeShadowSwap(ctx, len(files))
 	if err != nil {
 		return nil, err
@@ -297,9 +310,12 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 			}
 		}
 	}
+	scopeOperation := idx.progress.Start(indexprogress.PhaseContext, indexprogress.OperationRegisterScopes, indexprogress.UnitOperations, 1, 0)
 	if err := graphboundary.RegisterScopes(ctx, idx.graph, idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepoPrefix, projectIDs); err != nil {
+		scopeOperation.Finish(err, 0)
 		return nil, err
 	}
+	scopeOperation.Finish(nil, 1)
 	relPaths := make([]string, 0, len(files))
 	for _, wf := range files {
 		rel := wf.Path
@@ -311,15 +327,19 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	phaseStart = time.Now()
 	idx.parseFileBatch(ctx, absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
+	detachOperation := idx.progress.Start(indexprogress.PhaseEnrich, indexprogress.OperationDetachDataflow, indexprogress.UnitOperations, 1, 0)
 	if err := dataflow.DetachPreexistingDataflowEdges(ctx, idx.graph, idx.pendingDataflowStore, func(fact *basetypes.DataflowFact) {
 		dataflow.RescopePendingFact(fact, dataflow.ScopeOptions{
 			ProjectIDForFile:  idx.projectIDForRelPath,
 			ScopeIDForProject: idx.scopeIDForProject,
 		})
 	}); err != nil {
+		detachOperation.Finish(err, 0)
 		return nil, fmt.Errorf("prepare preexisting dataflow: %w", err)
 	}
+	detachOperation.Finish(nil, 1)
 	phaseStart = time.Now()
+	routeOperation := idx.progress.Start(indexprogress.PhaseEnrich, indexprogress.OperationEnrichRoutes, indexprogress.UnitOperations, 1, 0)
 	if err := routeengine.Enrich(ctx, routeengine.Options{
 		Graph: idx.graph, ModuleIndex: idx.prectx.ModuleIndex, RepositoryRoot: absRoot,
 		RelativePaths: relPaths, RepoPrefix: idx.prectx.Repo.RepoPrefix,
@@ -327,25 +347,30 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		ProjectIDForRelPath: idx.projectIDForRelPathLanguage, ScopeIDForProject: idx.scopeIDForProject,
 		Logger: idx.logger,
 	}); err != nil {
+		routeOperation.Finish(err, 0)
 		return nil, fmt.Errorf("routemap enrichment: %w", err)
 	}
+	routeOperation.Finish(nil, 1)
 	idx.logPhase("index.phase1_route_map", phaseStart)
 	if resolve {
 		phaseStart = time.Now()
 		// Phase 2: enrich — deterministic import/module/alias graph enhancement
-		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
+		enrichOperation := idx.progress.Start(indexprogress.PhaseEnrich, indexprogress.OperationEnrichGraph, indexprogress.UnitOperations, 1, 0)
 		if err := idx.Phase2EnrichGraph(ctx); err != nil {
+			enrichOperation.Finish(err, 0)
 			return nil, fmt.Errorf("phase2 enrich: %w", err)
 		}
+		enrichOperation.Finish(nil, 1)
 		idx.logPhase("index.phase2_enrich", phaseStart)
-		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 		phaseStart = time.Now()
 		// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
-		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
+		resolveOperation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationResolverPipeline, indexprogress.UnitOperations, 1, 0)
 		phase3Report, err := idx.Phase3ResolveGraphReport(ctx)
 		if err != nil {
+			resolveOperation.Finish(err, 0)
 			return nil, fmt.Errorf("phase3 resolve: %w", err)
 		}
+		resolveOperation.Finish(nil, 1)
 		res.ResolverPassCount = phase3Report.ResolverPassCount
 		res.ResolverRun = phase3Report.ResolverRun
 		res.ResolverPipelineDuration = phase3Report.ResolverPipelineDuration
@@ -354,28 +379,37 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		res.UnresolvedDataflowFacts = phase3Report.UnresolvedDataflowFacts
 		res.UnresolvedDataflowEvidence = phase3Report.UnresolvedDataflowEvidence
 		idx.logPhase("index.phase3_resolver", phaseStart)
-		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	}
 	phaseStart = time.Now()
-	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
+	publishOperation := idx.progress.Start(indexprogress.PhasePublish, indexprogress.OperationPublishGraph, indexprogress.UnitOperations, 1, 0)
 	if err := idx.drainShadow(ctx, &swapRes, files); err != nil {
+		publishOperation.Finish(err, 0)
 		return nil, fmt.Errorf("drain shadow: %w", err)
 	}
+	publishOperation.Finish(nil, 1)
+	auditOperation := idx.progress.Start(indexprogress.PhaseAudit, indexprogress.OperationAuditGraph, indexprogress.UnitOperations, 1, 0)
 	if err := graph_store.AuditGraphContext(ctx, idx.graph); err != nil {
+		auditOperation.Finish(err, 0)
 		return nil, fmt.Errorf("final graph audit: %w", err)
 	}
+	auditOperation.Finish(nil, 1)
 	idx.logPhase("index.drain_shadow", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
+	resolutionReportOperation := idx.progress.Start(indexprogress.PhaseAudit, indexprogress.OperationBuildResolutionReport, indexprogress.UnitOperations, 1, 0)
 	res.Resolution, err = resolver.BuildResolutionReport(ctx, idx.graph)
 	if err != nil {
+		resolutionReportOperation.Finish(err, 0)
 		return nil, fmt.Errorf("build resolution report: %w", err)
 	}
+	resolutionReportOperation.Finish(nil, 1)
 	res.DurationMs = time.Since(start).Milliseconds()
 	if !swapRes.metadataCommitted {
+		metadataOperation := idx.progress.Start(indexprogress.PhasePublish, indexprogress.OperationPersistMetadata, indexprogress.UnitOperations, 1, 0)
 		if err := idx.persistIndexMetadata(ctx, files); err != nil {
+			metadataOperation.Finish(err, 0)
 			return nil, err
 		}
+		metadataOperation.Finish(nil, 1)
 	}
 	return res, nil
 }

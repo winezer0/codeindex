@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprogress"
 
 	graphapp "github.com/winezer0/codeindex/projectindex"
 )
@@ -43,33 +44,20 @@ type ProjectTaskStatus struct {
 }
 
 type taskProgress struct {
-	Phase          string `json:"phase,omitempty"`
-	Completed      int    `json:"completed"`
-	Total          int    `json:"total"`
-	Unit           string `json:"unit,omitempty"`
-	Percent        *int   `json:"percent,omitempty"`
-	ElapsedMs      int64  `json:"elapsed_ms"`
-	PhaseElapsedMs int64  `json:"phase_elapsed_ms,omitempty"`
-	ETAMs          *int64 `json:"eta_ms,omitempty"`
-	ETAConfidence  string `json:"eta_confidence,omitempty"`
-	Workers        int    `json:"workers,omitempty"`
-}
-
-type taskPhaseWeight struct {
-	base   int
-	weight int
-}
-
-const indexedProgressLimit = 95
-
-var taskPhaseWeights = map[string]taskPhaseWeight{
-	"phase0_pre_scan": {base: 0, weight: 3},
-	"phase0_prepare":  {base: 3, weight: 2},
-	"phase1_walk":     {base: 5, weight: 5},
-	"phase1_parse":    {base: 10, weight: 60},
-	"phase2_enrich":   {base: 70, weight: 10},
-	"phase3_resolver": {base: 80, weight: 12},
-	"drain_shadow":    {base: 92, weight: 8},
+	Phase              string    `json:"phase,omitempty"`
+	Operation          string    `json:"operation,omitempty"`
+	Execution          int       `json:"execution,omitempty"`
+	State              string    `json:"state,omitempty"`
+	Completed          int       `json:"completed"`
+	Total              int       `json:"total"`
+	Unit               string    `json:"unit,omitempty"`
+	Percent            *int      `json:"percent,omitempty"`
+	ElapsedMs          int64     `json:"elapsed_ms"`
+	OperationElapsedMs int64     `json:"operation_elapsed_ms"`
+	OperationStartedAt time.Time `json:"-"`
+	ETAMs              *int64    `json:"eta_ms,omitempty"`
+	ETAConfidence      string    `json:"eta_confidence,omitempty"`
+	Workers            int       `json:"workers,omitempty"`
 }
 
 type projectTask struct {
@@ -195,13 +183,22 @@ func (t *projectTask) logCancellation(message string, status ProjectTaskStatus) 
 func (t *projectTask) Snapshot() ProjectTaskStatus {
 	t.mu.Lock()
 	status := t.status
+	now := time.Now().UTC()
 	if status.CancelRequestedAt != nil {
-		end := time.Now().UTC()
+		end := now
 		if status.FinishedAt != nil {
 			end = *status.FinishedAt
 		}
 		status.CancelElapsedMs = end.Sub(*status.CancelRequestedAt).Milliseconds()
 		status.CancelSlow = status.State == "cancelling" && end.Sub(*status.CancelRequestedAt) >= cancelSlowAfter
+	}
+	if status.FinishedAt == nil && status.Progress != nil && (status.Progress.State == string(indexprogress.StateStarted) || status.Progress.State == string(indexprogress.StateRunning)) {
+		progress := *status.Progress
+		progress.ElapsedMs = now.Sub(status.StartedAt).Milliseconds()
+		if !progress.OperationStartedAt.IsZero() {
+			progress.OperationElapsedMs = now.Sub(progress.OperationStartedAt).Milliseconds()
+		}
+		status.Progress = &progress
 	}
 	t.mu.Unlock()
 	if t.publicError != nil {
@@ -225,11 +222,7 @@ func (t *projectTask) setStage(stage string) {
 	t.status.LastProgressAt = &now
 	t.status.LastProgressPhase = stage
 	if stage == "opening" || stage == "ready" {
-		percent := 98
-		if stage == "ready" {
-			percent = 100
-		}
-		t.status.Progress = &taskProgress{Phase: stage, Percent: &percent, ElapsedMs: time.Since(t.status.StartedAt).Milliseconds()}
+		t.status.Progress = &taskProgress{Phase: stage, ElapsedMs: time.Since(t.status.StartedAt).Milliseconds()}
 	}
 	id := t.status.ID
 	t.mu.Unlock()
@@ -238,71 +231,85 @@ func (t *projectTask) setStage(stage string) {
 	}
 }
 
-// setIndexProgress records an indexer event and derives a weighted overall estimate.
+// setIndexProgress records the current operation without combining unrelated phase counts.
 func (t *projectTask) setIndexProgress(progress indexer.IndexProgress) {
 	t.mu.Lock()
-	if t.status.State == "cancelling" || t.status.State == "cancelled" || t.status.State == "succeeded" || t.status.State == "failed" {
+	terminalEvent := progress.State == indexprogress.StateCompleted || progress.State == indexprogress.StateFailed || progress.State == indexprogress.StateCancelled
+	if t.status.State == "cancelled" || t.status.State == "succeeded" || t.status.State == "failed" || (t.status.State == "cancelling" && !terminalEvent) {
 		t.mu.Unlock()
 		return
 	}
-	previousPhase := ""
+	previousOperation := ""
+	previousExecution := 0
+	operationStartedAt := time.Time{}
 	if t.status.Progress != nil {
-		previousPhase = t.status.Progress.Phase
+		previousOperation = t.status.Progress.Operation
+		previousExecution = t.status.Progress.Execution
+		operationStartedAt = t.status.Progress.OperationStartedAt
+	}
+	now := time.Now().UTC()
+	if progress.State == indexprogress.StateStarted || previousOperation != progress.Operation || previousExecution != progress.Execution || operationStartedAt.IsZero() {
+		operationStartedAt = now.Add(-progress.Elapsed)
 	}
 	if t.status.State == "queued" {
 		t.status.State = "running"
 	}
 	t.status.Stage = taskStageForPhase(progress.Phase)
-	now := time.Now().UTC()
 	t.status.LastProgressAt = &now
 	t.status.LastProgressPhase = progress.Phase
-	percent := taskProgressPercent(progress)
 	elapsed := time.Since(t.status.StartedAt)
 	var etaMs *int64
 	confidence := "low"
-	if percent != nil && *percent > 0 && elapsed >= time.Second {
-		eta := elapsed.Milliseconds() * int64(100-*percent) / int64(*percent)
+	percent := taskProgressPercent(progress)
+	if progress.State == indexprogress.StateRunning && progress.Completed > 0 && progress.Total > progress.Completed && progress.Elapsed > 0 {
+		eta := progress.Elapsed.Milliseconds() * int64(progress.Total-progress.Completed) / int64(progress.Completed)
 		etaMs = &eta
 		if progress.Total > 0 && progress.Completed*2 >= progress.Total {
 			confidence = "medium"
 		}
 	}
-	unit := "steps"
-	if progress.Phase == "phase1_parse" {
-		unit = "files"
-	}
 	t.status.Progress = &taskProgress{
-		Phase: progress.Phase, Completed: progress.Completed, Total: progress.Total,
-		Unit: unit, Percent: percent, ElapsedMs: elapsed.Milliseconds(), PhaseElapsedMs: progress.Elapsed.Milliseconds(), ETAMs: etaMs,
-		ETAConfidence: confidence, Workers: progress.Workers,
+		Phase: progress.Phase, Operation: progress.Operation, Execution: progress.Execution, State: string(progress.State),
+		Completed: progress.Completed, Total: progress.Total, Unit: progress.Unit, Percent: percent,
+		ElapsedMs: elapsed.Milliseconds(), OperationElapsedMs: progress.Elapsed.Milliseconds(), ETAMs: etaMs,
+		OperationStartedAt: operationStartedAt, ETAConfidence: confidence, Workers: progress.Workers,
 	}
 	id := t.status.ID
 	t.mu.Unlock()
-	if previousPhase != progress.Phase && t.logger != nil {
-		t.logger.Info("project task index phase changed", "task_id", id, "phase", progress.Phase, "completed", progress.Completed, "total", progress.Total, "workers", progress.Workers)
+	if previousOperation != progress.Operation && t.logger != nil {
+		t.logger.Info("project task index operation changed", "task_id", id, "phase", progress.Phase, "operation", progress.Operation, "execution", progress.Execution, "completed", progress.Completed, "total", progress.Total, "unit", progress.Unit, "workers", progress.Workers)
 	}
 }
 
 func taskStageForPhase(phase string) string {
-	if phase == "phase0_pre_scan" || phase == "phase0_prepare" {
+	if phase == indexprogress.PhaseDiscovery || phase == indexprogress.PhaseContext || phase == indexprogress.PhasePreparation {
 		return "resolving"
+	}
+	if phase == indexprogress.PhasePublish {
+		return "indexing"
 	}
 	return "indexing"
 }
 
 func taskProgressPercent(progress indexer.IndexProgress) *int {
-	weight, ok := taskPhaseWeights[progress.Phase]
-	if !ok {
+	if progress.Total <= 0 {
 		return nil
 	}
-	fraction := 0
-	if progress.Total > 0 {
-		fraction = progress.Completed * weight.weight / progress.Total
-		if fraction > weight.weight {
-			fraction = weight.weight
-		}
+	if progress.State == indexprogress.StateStarted {
+		zero := 0
+		return &zero
 	}
-	value := (weight.base + fraction) * indexedProgressLimit / 100
+	if progress.State == indexprogress.StateCompleted {
+		full := 100
+		return &full
+	}
+	if progress.State != indexprogress.StateRunning {
+		return nil
+	}
+	value := progress.Completed * 100 / progress.Total
+	if value > 99 {
+		value = 99
+	}
 	return &value
 }
 

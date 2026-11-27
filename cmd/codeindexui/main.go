@@ -38,6 +38,13 @@ var frontend embed.FS
 
 // main runs the graph workbench and reports startup failures.
 func main() {
+	if handled, err := adapter.RunIndexWorkerMode(os.Args[1:], os.Stdin, os.Stdout); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return

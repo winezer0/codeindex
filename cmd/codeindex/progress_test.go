@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprogress"
 )
 
 func TestEstimateETA(t *testing.T) {
@@ -17,17 +18,17 @@ func TestEstimateETA(t *testing.T) {
 	}{
 		{
 			name:      "zero completed is unknown",
-			progress:  indexer.IndexProgress{Completed: 0, Total: 10, Elapsed: time.Second},
+			progress:  indexer.IndexProgress{State: indexprogress.StateRunning, Completed: 0, Total: 10, Elapsed: time.Second},
 			wantKnown: false,
 		},
 		{
 			name:      "completed phase is unknown",
-			progress:  indexer.IndexProgress{Completed: 10, Total: 10, Elapsed: time.Second},
+			progress:  indexer.IndexProgress{State: indexprogress.StateCompleted, Completed: 10, Total: 10, Elapsed: time.Second},
 			wantKnown: false,
 		},
 		{
 			name:      "remaining duration uses current rate",
-			progress:  indexer.IndexProgress{Completed: 2, Total: 10, Elapsed: 4 * time.Second},
+			progress:  indexer.IndexProgress{State: indexprogress.StateRunning, Completed: 2, Total: 10, Elapsed: 4 * time.Second},
 			want:      16 * time.Second,
 			wantKnown: true,
 		},
@@ -46,7 +47,7 @@ func TestNewProgressLoggerModes(t *testing.T) {
 }
 func TestProgressLoggerTimeModeLogsStartAndCompletion(t *testing.T) {
 	logger := newProgressLogger(progressTime)
-	assert.True(t, logger.shouldLog(indexer.IndexProgress{Total: 0}))
-	assert.True(t, logger.shouldLog(indexer.IndexProgress{Total: 0, Elapsed: time.Nanosecond}))
-	assert.True(t, logger.shouldLog(indexer.IndexProgress{Completed: 1, Total: 1}))
+	assert.True(t, logger.shouldLog(indexer.IndexProgress{State: indexprogress.StateStarted}))
+	assert.True(t, logger.shouldLog(indexer.IndexProgress{State: indexprogress.StateRunning}))
+	assert.True(t, logger.shouldLog(indexer.IndexProgress{State: indexprogress.StateCompleted}))
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/winezer0/codeindex/indexprep"
 	graphapp "github.com/winezer0/codeindex/projectindex"
 )
 
@@ -66,17 +67,25 @@ func (s *State) runProjectTask(ctx context.Context, task *projectTask) {
 	}
 	err := s.OpenProject(ctx, OpenOptions{Root: status.Root, Action: status.Action, IncludeTestFiles: status.IncludeTestFiles, SemanticConfig: status.SemanticConfig, Progress: task.setIndexProgress, task: task}, task.setStage)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
-			task.finish("cancelled", "project task cancelled")
-		} else if errors.Is(err, context.DeadlineExceeded) {
-			task.finish("failed", "project task timed out")
-		} else {
-			task.finish("failed", err.Error())
-		}
+		state, message := projectTaskFailure(err)
+		task.finish(state, message)
 	} else {
 		task.finish("succeeded", "")
 	}
 	s.releaseProjectTask(task)
+}
+
+func projectTaskFailure(err error) (state, message string) {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "cancelled", "project task cancelled"
+	case errors.Is(err, indexprep.ErrIndexTimeout):
+		return "failed", "index preparation exceeded its own time budget"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "failed", "enclosing project task deadline exceeded"
+	default:
+		return "failed", err.Error()
+	}
 }
 
 func (s *State) releaseProjectTask(task *projectTask) {

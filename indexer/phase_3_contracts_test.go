@@ -13,7 +13,7 @@ import (
 )
 
 func TestResolveContracts_BasicMatching(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::GET::/api/users", contractmodel.RoleProvider, "provider1", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/api/users", contractmodel.RoleConsumer, "consumer1", "cli.go")
@@ -28,14 +28,14 @@ func TestResolveContracts_BasicMatching(t *testing.T) {
 	assert.True(t, found, "should create consumer contract to provider contract match edge")
 }
 func TestResolveContracts_NoContractFacts(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	require.NotPanics(t, func() {
 		resolveTestContracts(idx)
 	})
 }
 func TestResolveContracts_OrphanBinding(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::POST::/api/users", contractmodel.RoleProvider, "srv", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::POST::/api/users", contractmodel.RoleConsumer, "", "cli.go")
@@ -45,7 +45,7 @@ func TestResolveContracts_OrphanBinding(t *testing.T) {
 	})
 }
 func TestResolveContracts_SelfPairing(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::GET::/self", contractmodel.RoleProvider, "same", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/self", contractmodel.RoleConsumer, "same", "cli.go")
@@ -57,7 +57,7 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 	}
 }
 func TestResolveContracts_WrapperInlining(t *testing.T) {
-	idx := newTestIndexer(t)
+	idx := newGraphTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", contractmodel.RoleConsumer, "wrapper", "cli.go")
 	require.NotPanics(t, func() {

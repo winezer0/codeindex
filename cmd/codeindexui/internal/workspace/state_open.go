@@ -116,13 +116,5 @@ func projectMode(action IndexAction) (graphapp.ProjectMode, error) {
 }
 
 func projectProgress(progress func(indexer.IndexProgress)) func(graphapp.IndexProgress) {
-	if progress == nil {
-		return nil
-	}
-	return func(value graphapp.IndexProgress) {
-		progress(indexer.IndexProgress{
-			Phase: value.Phase, Completed: value.Completed, Total: value.Total,
-			Workers: value.Workers, Elapsed: value.Elapsed,
-		})
-	}
+	return progress
 }

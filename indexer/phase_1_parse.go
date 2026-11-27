@@ -16,6 +16,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/internal/identity"
 	"github.com/winezer0/codeindex/indexer/internal/importgraph"
 	"github.com/winezer0/codeindex/indexer/internal/preparse"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -34,29 +35,22 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 	if workers > len(relPaths) {
 		workers = len(relPaths)
 	}
-	started := time.Now()
-	idx.reportProgress(IndexProgress{Phase: "phase1_parse", Total: len(relPaths), Workers: workers})
 	var completed atomic.Int64
+	progress := idx.progress.Start(indexprogress.PhaseParse, indexprogress.OperationParseFiles, indexprogress.UnitFiles, len(relPaths), workers)
+	defer func() { progress.Finish(ctx.Err(), int(completed.Load())) }()
 	parseFile := func(relPath string) {
 		idx.parseSingleFile(ctx, absRoot, relPath, res)
-		idx.reportProgress(IndexProgress{
-			Phase:     "phase1_parse",
-			Completed: int(completed.Add(1)),
-			Total:     len(relPaths),
-			Workers:   workers,
-			Elapsed:   time.Since(started),
-		})
+		progress.Progress(int(completed.Add(1)))
 	}
 	if workers <= 1 {
 		for _, relPath := range relPaths {
+			if ctx.Err() != nil {
+				break
+			}
 			parseFile(relPath)
 		}
 		if len(relPaths) == 0 {
-			idx.reportProgress(IndexProgress{
-				Phase:   "phase1_parse",
-				Total:   0,
-				Elapsed: time.Since(started),
-			})
+			progress.Finish(nil, 0)
 		}
 		idx.phase1Stats.log(idx.logger)
 		return
@@ -92,14 +86,6 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 	}
 	close(jobs)
 	wg.Wait()
-	if len(relPaths) == 0 {
-		idx.reportProgress(IndexProgress{
-			Phase:   "phase1_parse",
-			Total:   0,
-			Workers: workers,
-			Elapsed: time.Since(started),
-		})
-	}
 	idx.phase1Stats.log(idx.logger)
 }
 

@@ -1,26 +1,34 @@
 package adapter
 
 import (
+	"context"
 	"errors"
-	"github.com/winezer0/codeindex/indexer"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprep"
 	graphapp "github.com/winezer0/codeindex/projectindex"
 )
 
 // TestProjectPreparationStatistics detaches observed producer statistics and error paths.
 func TestProjectPreparationStatistics(t *testing.T) {
-	if got := projectPreparationDiagnostics(nil); got.Files != 0 || got.Languages != nil {
+	if got := projectPreparationDiagnostics(indexprep.Result{}); got.Files != 0 || got.Languages != nil {
 		t.Fatalf("nil result: %+v", got)
 	}
-	result := &indexer.IndexResult{FileCount: 7, NodeCount: 40, EdgeCount: 50, FailedFiles: []string{"broken.go"}, SkippedFiles: 2, QuarantinedFiles: 1}
+	native := &indexer.IndexResult{FileCount: 7, NodeCount: 40, EdgeCount: 50, FailedFiles: []string{"broken.go"}, SkippedFiles: 2, QuarantinedFiles: 1}
+	result := indexprep.Result{Index: native, Worker: &indexprep.WorkerResourceUsage{Isolated: true, CPUPercent: 50,
+		MemoryCommitLimitBytes: 8 << 30, PeakJobCommitBytes: 4 << 30}}
 	got := projectPreparationDiagnostics(result)
 	if got.Files != 7 || got.Nodes != 40 || got.Edges != 50 || got.FailedFiles[0] != "broken.go" || got.SkippedFiles != 2 || got.QuarantinedFiles != 1 {
 		t.Fatalf("observations: %+v", got)
 	}
-	result.FailedFiles[0] = "changed"
+	if got.Worker == nil || !got.Worker.Isolated || got.Worker.CPUPercent != 50 || got.Worker.MemoryCommitLimitBytes != 8<<30 || got.Worker.PeakJobCommitBytes != 4<<30 {
+		t.Fatalf("worker resource usage: %+v", got.Worker)
+	}
+	native.FailedFiles[0] = "changed"
 	if got.FailedFiles[0] != "broken.go" {
 		t.Fatal("aliased mutable producer diagnostics")
 	}
@@ -39,6 +47,26 @@ func TestGeneratorRequestPassesExclusionPatterns(t *testing.T) {
 	}
 	if !request.IndexConfig.OverrideBuiltinExclusions {
 		t.Fatal("generator request dropped OverrideBuiltinExclusions")
+	}
+}
+
+func TestGeneratorRequestUsesTheEarlierTimeoutOwner(t *testing.T) {
+	build := graphapp.ProjectBuild{Root: t.TempDir()}
+	base := generatorRequestForContext(context.Background(), build)
+	if base.Timeout != indexprep.DefaultTimeout {
+		t.Fatalf("request without parent deadline uses timeout %s, want %s", base.Timeout, indexprep.DefaultTimeout)
+	}
+
+	short, cancelShort := context.WithTimeout(context.Background(), time.Minute)
+	defer cancelShort()
+	if got := generatorRequestForContext(short, build).Timeout; got != 0 {
+		t.Fatalf("shorter parent deadline kept nested timeout %s", got)
+	}
+
+	long, cancelLong := context.WithTimeout(context.Background(), indexprep.DefaultTimeout+time.Minute)
+	defer cancelLong()
+	if got := generatorRequestForContext(long, build).Timeout; got != indexprep.DefaultTimeout {
+		t.Fatalf("longer parent deadline replaced native timeout with %s", got)
 	}
 }
 

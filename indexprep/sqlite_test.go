@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -24,8 +25,30 @@ func TestDefaultRequest(t *testing.T) {
 	}
 	// Runtime providers hold clocks and caches; compare their type above and configuration below.
 	got.IndexConfig.BuildIdentityProvider, want.BuildIdentityProvider = nil, nil
-	if got.Root != "source" || got.OutputPath != "" || got.Timeout != DefaultTimeout || !reflect.DeepEqual(got.IndexConfig, want) {
+	if got.Root != "source" || got.OutputPath != "" || got.Timeout != DefaultTimeout ||
+		got.MaxSQLiteConnections != DefaultWorkerCount || got.SQLitePageCacheBytes != DefaultSQLitePageCacheBytes ||
+		!reflect.DeepEqual(got.IndexConfig, want) {
 		t.Fatalf("defaults=%+v", got)
+	}
+}
+
+func TestPreparationTimeoutOwnership(t *testing.T) {
+	root := t.TempDir()
+	request := DefaultRequest(root)
+	request.OutputPath = filepath.Join(root, "internal-timeout.sqlite")
+	request.Timeout = time.Nanosecond
+	_, err := Generate(t.Context(), request)
+	if !errors.Is(err, ErrIndexTimeout) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("internal timeout error = %v, want ErrIndexTimeout and DeadlineExceeded", err)
+	}
+	// Generate writes to caller-owned output; production callers must pass a staging path and clean it on error.
+
+	expired, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	request.Timeout = time.Hour
+	_, err = Generate(expired, request)
+	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrIndexTimeout) {
+		t.Fatalf("caller timeout error = %v, want caller DeadlineExceeded only", err)
 	}
 }
 

@@ -27,13 +27,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"time"
 
 	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/pipeline"
@@ -71,6 +71,7 @@ type cliArgs struct {
 	logLevel                      string
 	logFormat                     string
 	progress                      progressMode
+	progressPublisher             *indexprogress.Publisher
 }
 type cliOptions struct {
 	RepoPath                      string `short:"r" long:"repo" required:"true" description:"Repository root path"`
@@ -144,8 +145,9 @@ func runIndex(ctx context.Context, args cliArgs) (runErr error) {
 	defer func() { runErr = errors.Join(runErr, managedLogger.Close()) }()
 	logger := managedLogger.Slog()
 	progressReport := newProgressLogger(args.progress, logger).Report
-	phaseStarted := time.Now()
+	args.progressPublisher = indexprogress.NewPublisher(progressReport)
 	cfg := buildConfig(args, &precontext.Context{}, logger)
+	preScan := args.progressPublisher.Start(indexprogress.PhaseDiscovery, indexprogress.OperationScanRepositoryLayout, indexprogress.UnitOperations, 1, 0)
 	exclusions := cfg.ExclusionSpec()
 	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRepo,
@@ -153,7 +155,13 @@ func runIndex(ctx context.Context, args cliArgs) (runErr error) {
 		WorkspaceID: args.workspace,
 		Exclusions:  &exclusions,
 	})
-	progressReport(indexer.IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStarted)})
+	var scanErr error
+	if len(layout.Errors) > 0 {
+		scanErr = errors.Join(layout.Errors...)
+	} else if len(layout.Repos) == 0 {
+		scanErr = errors.New("scan precontext: no repositories discovered")
+	}
+	preScan.Finish(scanErr, 1)
 	if len(layout.Repos) == 0 {
 		if len(layout.Errors) > 0 {
 			return fmt.Errorf("scan precontext: %w", layout.Errors[0])
@@ -332,7 +340,11 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Log
 	cfg.DisableValueFlow = args.disableValueFlow
 	cfg.ExcludeTests = !args.includeTestFiles
 	cfg.ParserOptions = parserExtractOptions(args)
-	cfg.Progress = newProgressLogger(args.progress, loggers...).Report
+	if args.progressPublisher != nil {
+		cfg.ProgressPublisher = args.progressPublisher
+	} else {
+		cfg.Progress = newProgressLogger(args.progress, loggers...).Report
+	}
 	return cfg
 }
 func parserExtractOptions(args cliArgs) pipeline.ExtractOptions {
