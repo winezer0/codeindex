@@ -14,6 +14,8 @@ import (
 	"github.com/winezer0/codeindex/indexprogress"
 )
 
+const diagnosticHeapProcess = "diagnostic"
+
 type eventRecord struct {
 	Phase     string
 	Operation string
@@ -28,6 +30,8 @@ type eventRecord struct {
 }
 
 type resultSummary struct {
+	Worker          *indexprep.WorkerResourceUsage
+	HeapProcess     string
 	ElapsedMS       int64
 	Error           string
 	IndexTimeout    bool
@@ -44,17 +48,30 @@ type resultSummary struct {
 }
 
 func main() {
+	if handled, err := indexprep.RunWorkerMode(os.Args[1:], os.Stdin, os.Stdout); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) != 7 {
 		panic("usage: indexdiagnostic root output cpu-profile heap-profile event-log summary-json")
 	}
 	root, output := os.Args[1], os.Args[2]
 	cpuPath, heapPath, eventPath, summaryPath := os.Args[3], os.Args[4], os.Args[5], os.Args[6]
+	options, err := indexprep.WorkerOptionsFromEnvironment()
+	if err != nil {
+		panic(err)
+	}
 	cpuFile, err := os.Create(cpuPath)
 	if err != nil {
 		panic(err)
 	}
-	if err := pprof.StartCPUProfile(cpuFile); err != nil {
-		panic(err)
+	if !options.Enabled {
+		if err := pprof.StartCPUProfile(cpuFile); err != nil {
+			panic(err)
+		}
 	}
 	eventFile, err := os.Create(eventPath)
 	if err != nil {
@@ -72,7 +89,6 @@ func main() {
 		if encodeErr := encoder.Encode(record); encodeErr != nil {
 			fmt.Fprintln(os.Stderr, "event log:", encodeErr)
 		}
-		_ = eventFile.Sync()
 		fmt.Fprintf(os.Stderr, "EVENT %s#%d %s %d/%d %s elapsed=%s\n",
 			event.Operation, event.Execution, event.State, event.Completed, event.Total,
 			event.Unit, event.Elapsed.Round(time.Second))
@@ -80,15 +96,19 @@ func main() {
 	request := indexprep.DefaultRequest(root)
 	request.OutputPath = output
 	request.IndexConfig.ProgressPublisher = publisher
-	result, indexErr := indexprep.Generate(context.Background(), request)
+	result, indexErr := indexprep.GenerateWithWorker(context.Background(), request, options)
 	elapsed := time.Since(start)
-	pprof.StopCPUProfile()
+	if !options.Enabled {
+		pprof.StopCPUProfile()
+	}
 	_ = cpuFile.Close()
 	_ = eventFile.Close()
 	runtime.GC()
 	mem := runtime.MemStats{}
 	runtime.ReadMemStats(&mem)
 	summary := resultSummary{
+		Worker:         result.Worker,
+		HeapProcess:    diagnosticHeapProcess,
 		ElapsedMS:      elapsed.Milliseconds(),
 		IndexTimeout:   errors.Is(indexErr, indexprep.ErrIndexTimeout),
 		HeapAllocBytes: mem.HeapAlloc, HeapSysBytes: mem.HeapSys, TotalAllocBytes: mem.TotalAlloc,
