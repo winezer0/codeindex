@@ -17,8 +17,10 @@
 package graph_sqlite
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -150,7 +152,11 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		s.shadowErr = err
 		return err
 	}
-	for _, node := range nodes {
+	// Ordered primary-key inserts reduce page churn for large WITHOUT ROWID
+	// node payloads. Preserve duplicate-ID replacement order and caller ownership.
+	orderedNodes := slices.Clone(nodes)
+	slices.SortStableFunc(orderedNodes, compareShadowNodeIDs)
+	for _, node := range orderedNodes {
 		if node == nil || node.ID == "" {
 			continue
 		}
@@ -185,6 +191,20 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		}
 	}
 	return nil
+}
+
+// compareShadowNodeIDs orders nodes by SQLite's binary primary key ordering.
+func compareShadowNodeIDs(left, right *basetypes.Node) int {
+	if left == nil {
+		if right == nil {
+			return 0
+		}
+		return -1
+	}
+	if right == nil {
+		return 1
+	}
+	return cmp.Compare(left.ID, right.ID)
 }
 
 // batchHasUnscopedNodes reports whether a node batch contains an unscoped persistent node.
