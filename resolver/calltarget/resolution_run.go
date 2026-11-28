@@ -58,6 +58,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		edges = activeEdges
 		ctx.edges = edges
+		// Dedup removes only Calls, so the return-binding buckets retain every original entry.
 		ctx.callsBySite = buildCallsiteIndex(edges)
 	}
 	count := 0
@@ -425,6 +426,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		typeParents:          make(map[string]map[string]struct{}),
 		scopedTypeParents:    make(map[string]map[string]struct{}),
 		methodSetParents:     make(map[string][]methodSetRelation),
+		returnsToByFile:      make(map[string][]*basetypes.Edge),
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
 		referencesByObject:   make(map[string][]*basetypes.Node),
@@ -444,6 +446,10 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		}
 		ctx.outEdgesByNode[edge.From] = append(ctx.outEdgesByNode[edge.From], edge)
 		ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
+		if edge.Kind == basetypes.EdgeReturnsTo {
+			// Kind and raw file identity stay stable in this context; endpoints use the current pointers.
+			ctx.returnsToByFile[edge.SourceFile] = append(ctx.returnsToByFile[edge.SourceFile], edge)
+		}
 	}
 	nodes, err := graph_store.ReadAllNodesStrict(runCtx, g)
 	if err != nil {

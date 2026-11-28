@@ -289,6 +289,7 @@ type ResolverContext struct {
 	scopedTypeParents    map[string]map[string]struct{}
 	methodSetParents     map[string][]methodSetRelation
 	callsBySite          map[callsiteKey][]*basetypes.Edge
+	returnsToByFile      map[string][]*basetypes.Edge
 	outEdgesByNode       map[string][]*basetypes.Edge
 	inEdgesByNode        map[string][]*basetypes.Edge
 	referencesByObject   map[string][]*basetypes.Node

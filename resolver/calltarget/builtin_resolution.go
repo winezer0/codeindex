@@ -175,13 +175,14 @@ func (r *Resolver) factoryReceiverRequest(ctx *ResolverContext, call *basetypes.
 	if caller == nil {
 		return callresolution.FactoryReceiverRequest{}
 	}
+	receiver := edgeReceiverName(call)
 	bindings := make(map[*basetypes.Edge]struct{})
 	for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
 		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
 		local := ctx.nodeByID[ownerEdge.From]
-		if !receiverLocalInCall(local, call) || !receiverNameMatches(local, edgeReceiverName(call)) {
+		if !receiverLocalInCall(local, call) || !receiverNameMatches(local, receiver) {
 			continue
 		}
 		for _, binding := range ctx.inEdgesByNode[local.ID] {
@@ -192,8 +193,12 @@ func (r *Resolver) factoryReceiverRequest(ctx *ResolverContext, call *basetypes.
 		}
 	}
 	if len(bindings) == 0 {
-		for _, binding := range ctx.edges {
-			if !isFactoryBindingForReceiver(ctx, binding, call, edgeReceiverName(call)) {
+		candidates := ctx.edges
+		if ctx.returnsToByFile != nil {
+			candidates = ctx.returnsToByFile[call.SourceFile]
+		}
+		for _, binding := range candidates {
+			if !isFactoryBindingForReceiver(ctx, binding, call, receiver) {
 				continue
 			}
 			bindings[binding] = struct{}{}
