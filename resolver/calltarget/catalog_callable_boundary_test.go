@@ -36,12 +36,14 @@ func TestCatalogCallableBoundaries(t *testing.T) {
 			arity := basetypes.ExactArity(tc.arity)
 			target := basetypes.ToNode{NodeKind: tc.kind, Name: tc.symbol, TypeName: tc.receiver, Language: basetypes.LanguageGo, ArgCount: &arity}
 			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport}
+			originalTarget := edge.To
 			resolver := New(store)
 			resolver.SetStdlibCallableFallbackEnabled(false)
 			got, err := resolver.resolveCatalogImportedCallable(ctx, edge, target, importedSymbol{importPath: tc.pkg, name: tc.symbol, moduleClass: basetypes.ModuleStandardLibrary})
 			require.NoError(t, err)
 			require.Equal(t, tc.want, got)
 			if !tc.want {
+				require.Equal(t, originalTarget, edge.To)
 				return
 			}
 			resolved := basetypes.ToNodeFromID(edge.To)
