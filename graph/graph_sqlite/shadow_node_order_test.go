@@ -2,12 +2,49 @@ package graph_sqlite
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestShadowEdgeOrderPreservesMerge verifies full facts, stable duplicates and input ownership.
+func TestShadowEdgeOrderPreservesMerge(t *testing.T) {
+	var facts [][]*basetypes.Edge
+	for _, shadow := range []bool{false, true} {
+		s, err := Open(":memory:")
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, s.Close()) })
+		nodes := []*basetypes.Node{{ID: "a", Kind: basetypes.KindFunction}, {ID: "b", Kind: basetypes.KindFunction}, {ID: "c", Kind: basetypes.KindFunction}}
+		if shadow {
+			require.NoError(t, s.BeginShadowLoadContext(t.Context()))
+		}
+		for batch := range 2 {
+			edges := []*basetypes.Edge{
+				{From: "c", To: "b", Kind: basetypes.EdgeCalls, Line: 1, Vias: []string{basetypes.ViaContracts}, Meta: map[string]any{"detail": fmt.Sprint(batch)}},
+				nil, {From: "a", To: "b", Kind: basetypes.EdgeCalls, Line: 2},
+				{From: "c", To: "b", Kind: basetypes.EdgeCalls, Line: 1, Vias: []string{basetypes.ViaFrameworkEntry}, Meta: map[string]any{"detail": fmt.Sprint(batch)}},
+			}
+			before := slices.Clone(edges)
+			if shadow {
+				require.NoError(t, s.AddShadowBatchContext(t.Context(), nodes, edges))
+			} else {
+				require.NoError(t, s.AddBatchContext(t.Context(), nodes, edges))
+			}
+			require.True(t, slices.Equal(before, edges), "caller edge slice was reordered")
+		}
+		if shadow {
+			require.NoError(t, s.FinishShadowLoadContext(t.Context()))
+		}
+		edges, err := graph_store.ReadAllEdgesStrict(t.Context(), s)
+		require.NoError(t, err)
+		facts = append(facts, edges)
+	}
+	require.ElementsMatch(t, facts[0], facts[1])
+}
 
 // TestShadowNodeOrderPreservesReplacement checks physical order and caller ownership.
 func TestShadowNodeOrderPreservesReplacement(t *testing.T) {

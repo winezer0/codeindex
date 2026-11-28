@@ -3,7 +3,6 @@ package calltarget
 
 import (
 	"path"
-	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -48,9 +47,7 @@ func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Nod
 			out = append(out, nodes...)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return resolverNodeKey(out[i]) < resolverNodeKey(out[j])
-	})
+	sortResolverNodes(out)
 	return out
 }
 func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {

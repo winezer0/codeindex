@@ -169,7 +169,11 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 	if scopedBatch {
 		s.shadowScoped = true
 	}
-	for _, edge := range edges {
+	// Group endpoint keys to reduce random B-tree page access. Stable endpoint
+	// ties preserve duplicate merge order, and cloning retains caller ownership.
+	orderedEdges := slices.Clone(edges)
+	slices.SortStableFunc(orderedEdges, compareShadowEdgeEndpoints)
+	for _, edge := range orderedEdges {
 		if edge == nil {
 			continue
 		}
@@ -191,6 +195,23 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		}
 	}
 	return nil
+}
+
+// compareShadowEdgeEndpoints groups the leading columns of the unique edge index.
+func compareShadowEdgeEndpoints(left, right *basetypes.Edge) int {
+	if left == nil {
+		if right == nil {
+			return 0
+		}
+		return -1
+	}
+	if right == nil {
+		return 1
+	}
+	if order := cmp.Compare(left.From, right.From); order != 0 {
+		return order
+	}
+	return cmp.Compare(left.To, right.To)
 }
 
 // compareShadowNodeIDs orders nodes by SQLite's binary primary key ordering.

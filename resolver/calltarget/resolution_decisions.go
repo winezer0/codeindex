@@ -43,22 +43,25 @@ func sortResolverContext(ctx *ResolverContext) {
 		return
 	}
 	for name := range ctx.nodesByName {
-		sort.SliceStable(ctx.nodesByName[name], func(i, j int) bool {
-			return resolverNodeKey(ctx.nodesByName[name][i]) < resolverNodeKey(ctx.nodesByName[name][j])
-		})
+		sortResolverNodes(ctx.nodesByName[name])
 	}
 	for dir := range ctx.dirIndex {
-		sort.SliceStable(ctx.dirIndex[dir], func(i, j int) bool {
-			return resolverNodeKey(ctx.dirIndex[dir][i]) < resolverNodeKey(ctx.dirIndex[dir][j])
-		})
+		sortResolverNodes(ctx.dirIndex[dir])
 	}
 	for repo := range ctx.depModuleIndex {
+		if len(ctx.depModuleIndex[repo]) < 2 {
+			continue
+		}
+		keys := make(map[*basetypes.Node]string, len(ctx.depModuleIndex[repo]))
+		for _, entry := range ctx.depModuleIndex[repo] {
+			keys[entry.node] = resolverNodeKey(entry.node)
+		}
 		sort.SliceStable(ctx.depModuleIndex[repo], func(i, j int) bool {
 			left, right := ctx.depModuleIndex[repo][i], ctx.depModuleIndex[repo][j]
 			if left.modulePath != right.modulePath {
 				return left.modulePath < right.modulePath
 			}
-			return resolverNodeKey(left.node) < resolverNodeKey(right.node)
+			return keys[left.node] < keys[right.node]
 		})
 	}
 	for site := range ctx.callsBySite {
