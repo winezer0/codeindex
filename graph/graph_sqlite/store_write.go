@@ -28,14 +28,15 @@ import (
 
 // Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
 
-// columns, and executes INSERT OR REPLACE. Must hold the write lock.
-func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
+// insertNodeLocked encodes a node and upserts its scoped diagnostic reference.
+// The caller must hold the write lock and keep the writer's transaction open.
+func (s *Store) insertNodeLocked(ctx context.Context, writer *nodeWriteStatements, n *basetypes.Node) error {
 	basetypes.NormalizeNodeLocation(n)
 	if err := graph_store.NormalizePersistedAccessScopes(n); err != nil {
 		return err
 	}
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
-	metaBlob, err := encodeMeta(blobMeta)
+	metaBlob, diagnosticDigest, err := writer.encodeMeta(ctx, n.ScopeID, n.ID, blobMeta)
 	if err != nil {
 		return err
 	}
@@ -47,14 +48,35 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	if err != nil {
 		return err
 	}
-	_, err = stmt.ExecContext(ctx,
+	_, err = writer.node.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
 		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.CallBoundaryKind,
 		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
-		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState),
+		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState), diagnosticDigest,
 	)
 	return err
+}
+
+// insertNodesLocked shares bounded diagnostic bindings within one transaction batch.
+func (s *Store) insertNodesLocked(ctx context.Context, tx *sql.Tx, stmt *sql.Stmt, nodes []*basetypes.Node) (err error) {
+	if len(nodes) == 0 {
+		return nil
+	}
+	writer, err := prepareNodeWriteStatements(ctx, tx, stmt)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, writer.Close()) }()
+	for _, node := range nodes {
+		if node == nil || node.ID == "" {
+			continue
+		}
+		if err := s.insertNodeLocked(ctx, writer, node); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
@@ -172,13 +194,8 @@ func (s *Store) addBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	defer func() { _ = insertNode.Close() }()
 	insertEdge := tx.Stmt(s.stmtInsertEdge)
 	defer func() { _ = insertEdge.Close() }()
-	for _, n := range nodes {
-		if n == nil || n.ID == "" {
-			continue
-		}
-		if err := s.insertNodeLocked(ctx, insertNode, n); err != nil {
-			return err
-		}
+	if err := s.insertNodesLocked(ctx, tx, insertNode, nodes); err != nil {
+		return err
 	}
 	for _, e := range edges {
 		if e == nil {

@@ -6,9 +6,11 @@ package graph_sqlite
 //
 // Schema choices
 //
-//   - nodes.id is the primary key; INSERT OR REPLACE on the id column
+//   - nodes.id is the primary key; an explicit UPSERT on the id column
 //     gives idempotent re-adds with last-write-wins on every other
 //     column, matching the in-memory store's behaviour.
+//     Updates retain the row while diagnostic references are replaced, so
+//     garbage collection never removes a payload before its new reference exists.
 //
 //   - edges has a synthetic INTEGER PRIMARY KEY plus a UNIQUE
 //     constraint over (from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) -- the
@@ -23,6 +25,8 @@ package graph_sqlite
 //     so the in-memory map is unchanged. A NULL column means "not set".
 //     The current schema is authoritative; databases with another contract
 //     version are rejected and must be rebuilt.
+//     Repeated value-flow diagnostic values are stored once per scope and
+//     content digest; each node retains its complete ordered value by reference.
 //
 //   - Secondary indexes mirror the in-memory store's hot lookup paths:
 //     nodes_by_name      -- exact name lookup
@@ -44,6 +48,13 @@ CREATE TABLE IF NOT EXISTS codeindex_meta (
     schema_version       INTEGER NOT NULL,
     identity_version     INTEGER NOT NULL,
     search_index_version INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS node_diagnostic_sets (
+    scope_id      TEXT NOT NULL,
+    digest        BLOB NOT NULL,
+    payload       BLOB NOT NULL,
+    PRIMARY KEY (scope_id, digest)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS nodes (
@@ -76,7 +87,9 @@ CREATE TABLE IF NOT EXISTS nodes (
     doc           TEXT,
     meta          BLOB,
     access_scopes_json BLOB,
-    access_scope_state TEXT NOT NULL DEFAULT 'unknown'
+    access_scope_state TEXT NOT NULL DEFAULT 'unknown',
+    diagnostic_digest BLOB,
+    FOREIGN KEY (scope_id, diagnostic_digest) REFERENCES node_diagnostic_sets(scope_id, digest)
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
@@ -85,6 +98,22 @@ CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
 CREATE INDEX IF NOT EXISTS nodes_by_unit_name ON nodes(scope_id, project_id, language, unit_id, name) WHERE unit_id <> '';
 CREATE INDEX IF NOT EXISTS nodes_by_scope_unit ON nodes(scope_id, project_id, unit_id) WHERE unit_id <> '';
 CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS nodes_by_diagnostic_set ON nodes(scope_id, diagnostic_digest) WHERE diagnostic_digest IS NOT NULL;
+
+CREATE TRIGGER IF NOT EXISTS node_diagnostics_after_delete
+AFTER DELETE ON nodes WHEN OLD.diagnostic_digest IS NOT NULL BEGIN
+    DELETE FROM node_diagnostic_sets
+    WHERE scope_id=OLD.scope_id AND digest=OLD.diagnostic_digest
+      AND NOT EXISTS (SELECT 1 FROM nodes WHERE scope_id=OLD.scope_id AND diagnostic_digest=OLD.diagnostic_digest);
+END;
+CREATE TRIGGER IF NOT EXISTS node_diagnostics_after_update
+AFTER UPDATE OF scope_id, diagnostic_digest ON nodes
+WHEN OLD.diagnostic_digest IS NOT NULL
+ AND (OLD.scope_id IS NOT NEW.scope_id OR OLD.diagnostic_digest IS NOT NEW.diagnostic_digest) BEGIN
+    DELETE FROM node_diagnostic_sets
+    WHERE scope_id=OLD.scope_id AND digest=OLD.diagnostic_digest
+      AND NOT EXISTS (SELECT 1 FROM nodes WHERE scope_id=OLD.scope_id AND diagnostic_digest=OLD.diagnostic_digest);
+END;
 
 CREATE TABLE IF NOT EXISTS code_scopes (
     scope_id         TEXT PRIMARY KEY,

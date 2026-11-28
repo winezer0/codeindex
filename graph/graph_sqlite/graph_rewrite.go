@@ -51,10 +51,8 @@ func (s *Store) ApplyGraphRewriteContext(ctx context.Context, rewrite graph_stor
 	defer tx.Rollback()
 	stmt := tx.Stmt(s.stmtInsertNode)
 	defer stmt.Close()
-	for _, node := range rewrite.Nodes {
-		if err := s.insertNodeLocked(ctx, stmt, node); err != nil {
-			return err
-		}
+	if err := s.insertNodesLocked(ctx, tx, stmt, rewrite.Nodes); err != nil {
+		return err
 	}
 	if _, err := s.applyEdgeMutationTx(ctx, tx, prepared); err != nil {
 		return err

@@ -2,10 +2,12 @@ package graph_sqlite
 
 import "strings"
 
-// lookupNodeCols is the canonical node column list (and scan order) for
-// every node-shaped SELECT in the package. It must stay in sync with
-// scanNode. The promoted columns (signature/visibility/doc) precede meta.
-const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, call_boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, arg_count, signature, visibility, doc, meta, access_scopes_json, access_scope_state`
+// storedNodeCols defines the physical node write order, including its diagnostic reference.
+const storedNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, call_boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, arg_count, signature, visibility, doc, meta, access_scopes_json, access_scope_state, diagnostic_digest`
+
+// lookupNodeCols adds the scoped payload to the physical columns in scanNode order.
+// The correlated lookup stays in the same statement/read snapshot and avoids N+1 reads.
+const lookupNodeCols = storedNodeCols + `, (SELECT payload FROM node_diagnostic_sets WHERE scope_id=nodes.scope_id AND digest=nodes.diagnostic_digest)`
 const lookupEdgeCols = `from_id, to_id, kind, target_module_class, resolution_state, target_relation, resolution_evidence, call_boundary_kind, file_path, line, source_col, origin, cross_repo, vias, alias, arg_count, meta`
 
 // dedupeNonEmpty drops empties and duplicates, preserving first-seen order.

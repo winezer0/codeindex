@@ -19,6 +19,7 @@ package graph_sqlite
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
@@ -42,8 +43,7 @@ func (s *Store) prepare() error {
 		*out = st
 	}
 	const nodeCols = lookupNodeCols
-	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	prep(&s.stmtInsertNode, nodeUpsertSQL())
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -119,6 +119,16 @@ func (s *Store) prepare() error {
 	return err
 }
 
+// nodeUpsertSQL replaces every mutable column without deleting the existing row.
+func nodeUpsertSQL() string {
+	columns := strings.Split(storedNodeCols, ", ")
+	updates := make([]string, 0, len(columns)-1)
+	for _, column := range columns[1:] {
+		updates = append(updates, column+"=excluded."+column)
+	}
+	return `INSERT INTO nodes (` + storedNodeCols + `) VALUES (` + inPlaceholders(len(columns)) + `) ON CONFLICT(id) DO UPDATE SET ` + strings.Join(updates, ", ")
+}
+
 // encodeMeta / decodeMeta live in meta_json.go (JSON codec + the
 // metaWire typed DTO).
 // -- row scanners ---------------------------------------------------------
@@ -128,12 +138,13 @@ func scanNode(scanner interface {
 	Scan(...any) error
 }) (*basetypes.Node, error) {
 	var (
-		n             basetypes.Node
-		metaBlob      []byte
-		sig, vis, doc sql.NullString
-		argCount      sql.NullString
-		boundaryBlob  []byte
-		boundaryState sql.NullString
+		n                                   basetypes.Node
+		metaBlob                            []byte
+		sig, vis, doc                       sql.NullString
+		argCount                            sql.NullString
+		boundaryBlob                        []byte
+		boundaryState                       sql.NullString
+		diagnosticDigest, diagnosticPayload []byte
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
@@ -141,6 +152,7 @@ func scanNode(scanner interface {
 		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.CallBoundaryKind,
 		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
+		&diagnosticDigest, &diagnosticPayload,
 	)
 	if err != nil {
 		return nil, err
@@ -158,6 +170,10 @@ func scanNode(scanner interface {
 			return nil, derr
 		}
 		n.Meta = m
+	}
+	n.Meta, err = restoreNodeDiagnosticMeta(n.Meta, diagnosticDigest, diagnosticPayload)
+	if err != nil {
+		return nil, err
 	}
 	if len(boundaryBlob) > 0 {
 		boundaries, derr := decodeAccessScopes(boundaryBlob)

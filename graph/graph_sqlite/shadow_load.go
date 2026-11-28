@@ -156,15 +156,10 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 	// node payloads. Preserve duplicate-ID replacement order and caller ownership.
 	orderedNodes := slices.Clone(nodes)
 	slices.SortStableFunc(orderedNodes, compareShadowNodeIDs)
-	for _, node := range orderedNodes {
-		if node == nil || node.ID == "" {
-			continue
-		}
-		if err := s.insertNodeLocked(ctx, insertNode, node); err != nil {
-			err = backendErr("shadow_add_node", err)
-			s.shadowErr = err
-			return err
-		}
+	if err := s.insertNodesLocked(ctx, s.shadowTx, insertNode, orderedNodes); err != nil {
+		err = backendErr("shadow_add_node", err)
+		s.shadowErr = err
+		return err
 	}
 	if scopedBatch {
 		s.shadowScoped = true

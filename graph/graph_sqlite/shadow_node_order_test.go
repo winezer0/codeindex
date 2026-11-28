@@ -46,13 +46,17 @@ func TestShadowEdgeOrderPreservesMerge(t *testing.T) {
 	require.ElementsMatch(t, facts[0], facts[1])
 }
 
-// TestShadowNodeOrderPreservesReplacement checks physical order and caller ownership.
+// TestShadowNodeOrderPreservesReplacement checks write order and caller ownership.
 func TestShadowNodeOrderPreservesReplacement(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	// Replacements use UPDATE so diagnostic-set cleanup stays atomic with the new reference.
+	// Observe both write events to retain the original replacement-order assertion.
 	_, err = s.db.Exec(`CREATE TABLE insert_order (name TEXT);
 		CREATE TRIGGER record_insert AFTER INSERT ON nodes BEGIN
+		INSERT INTO insert_order VALUES (new.name); END;
+		CREATE TRIGGER record_update AFTER UPDATE ON nodes BEGIN
 		INSERT INTO insert_order VALUES (new.name); END;`)
 	require.NoError(t, err)
 	bFirst := &basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "b-first"}

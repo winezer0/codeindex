@@ -62,7 +62,7 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 	insertNode := tx.Stmt(s.stmtInsertNode)
 	defer insertNode.Close()
 	if errors.Is(err, sql.ErrNoRows) {
-		if err := s.insertNodeLocked(ctx, insertNode, node); err != nil {
+		if err := s.insertNodesLocked(ctx, tx, insertNode, []*basetypes.Node{node}); err != nil {
 			edge.To = oldTo
 			return false, err
 		}
