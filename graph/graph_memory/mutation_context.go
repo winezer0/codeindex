@@ -82,13 +82,16 @@ scoped:
 			continue
 		}
 		for _, id := range []string{edge.From, edge.To} {
-			if id == "" || basetypes.IsCanonicalUnresolvedTarget(id) {
+			if id == "" {
 				continue
 			}
 			if _, exists := seen[id]; exists {
 				continue
 			}
 			seen[id] = struct{}{}
+			if basetypes.IsCanonicalUnresolvedTarget(id) {
+				continue
+			}
 			ids = append(ids, id)
 		}
 	}

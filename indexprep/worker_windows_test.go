@@ -97,6 +97,7 @@ func TestWorkerProcessCancellationKillsChildProcesses(t *testing.T) {
 	}
 }
 
+// TestWorkerProcessHelper runs isolated descendants used by worker resource tests.
 func TestWorkerProcessHelper(t *testing.T) {
 	switch os.Getenv(workerHelperModeEnv) {
 	case "parent":
@@ -112,7 +113,13 @@ func TestWorkerProcessHelper(t *testing.T) {
 		if err := command.Start(); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(os.Getenv(workerHelperPIDEnv), []byte(strconv.Itoa(command.Process.Pid)), 0o600); err != nil {
+		pidFile := os.Getenv(workerHelperPIDEnv)
+		stagedPIDFile := pidFile + ".tmp"
+		if err := os.WriteFile(stagedPIDFile, []byte(strconv.Itoa(command.Process.Pid)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// Publish the PID only after its complete contents are available to the parent.
+		if err := os.Rename(stagedPIDFile, pidFile); err != nil {
 			t.Fatal(err)
 		}
 		_, _ = io.Copy(io.Discard, os.Stdin)

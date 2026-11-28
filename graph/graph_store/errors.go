@@ -215,10 +215,59 @@ func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
 	return nil
 }
 
+type endpointClass uint8
+
+const (
+	endpointInvalid endpointClass = iota
+	endpointResolved
+	endpointUnresolved
+)
+
+// endpointClasses belongs to one validation call and retains no graph state.
+type endpointClasses map[string]endpointClass
+
+// classify decodes each full identity at most once within this validation call.
+func (classes endpointClasses) classify(id string) endpointClass {
+	if class, exists := classes[id]; exists {
+		return class
+	}
+	target := basetypes.ToNodeFromID(id)
+	class := endpointInvalid
+	if target.ID != "" {
+		class = endpointUnresolved
+		if target.IsResolved {
+			class = endpointResolved
+		}
+	}
+	classes[id] = class
+	return class
+}
+
+// validateScopedPersistedEdges reuses classifications for the following existence pass.
+// The standalone validator keeps its direct path to avoid cache cost for unique IDs.
+func validateScopedPersistedEdges(edges []*basetypes.Edge, classes endpointClasses) error {
+	if err := ValidatePersistedEdges(edges); err != nil {
+		return err
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if edge.From == "" || classes.classify(edge.From) != endpointResolved {
+			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
+		}
+		if edge.To == "" || classes.classify(edge.To) == endpointInvalid {
+			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
+		}
+	}
+	return nil
+}
+
 // ValidateScopedEdgeEndpoints verifies that every canonical endpoint in a
 // scoped edge set has a corresponding persisted or same-batch node.
 func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
-	if err := ValidateScopedPersistedEdges(edges); err != nil {
+	classes := make(endpointClasses)
+	if err := validateScopedPersistedEdges(edges, classes); err != nil {
 		return err
 	}
 	for _, edge := range edges {
@@ -228,7 +277,7 @@ func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*base
 		if nodes[edge.From] == nil {
 			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if basetypes.IsResolvedTarget(edge.To) && nodes[edge.To] == nil {
+		if classes[edge.To] == endpointResolved && nodes[edge.To] == nil {
 			parsed := basetypes.ToNodeFromID(edge.To)
 			candidates := make([]string, 0, 2)
 			for id, node := range nodes {
