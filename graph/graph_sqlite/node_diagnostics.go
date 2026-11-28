@@ -103,6 +103,11 @@ func (w *nodeWriteStatements) Close() error {
 
 // restoreNodeDiagnosticMeta verifies and independently decodes a referenced value.
 func restoreNodeDiagnosticMeta(meta map[string]any, digest, payload []byte) (map[string]any, error) {
+	return restoreNodeDiagnosticMetaWithCache(meta, digest, payload, "", nil)
+}
+
+// restoreNodeDiagnosticMetaWithCache verifies every row before reusing a private JSON template.
+func restoreNodeDiagnosticMetaWithCache(meta map[string]any, digest, payload []byte, scopeID string, cache *nodeDiagnosticReadCache) (map[string]any, error) {
 	if digest == nil {
 		if len(payload) != 0 {
 			return nil, errors.New(nodeDiagnosticMissingHash)
@@ -122,7 +127,7 @@ func restoreNodeDiagnosticMeta(meta map[string]any, digest, payload []byte) (map
 	if !bytes.Equal(sum[:], digest) {
 		return nil, errors.New(nodeDiagnosticHashMismatch)
 	}
-	value, err := decodeNodeDiagnosticPayload(payload)
+	value, err := cache.decode(nodeDiagnosticIdentity{scopeID: scopeID, digest: sum}, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +137,42 @@ func restoreNodeDiagnosticMeta(meta map[string]any, digest, payload []byte) (map
 	}
 	restored[basetypes.MetaValueFlowDiagnostics] = normalizeMetaValue(basetypes.MetaValueFlowDiagnostics, value)
 	return restored, nil
+}
+
+const (
+	nodeDiagnosticReadEntries = 256
+	nodeDiagnosticReadBytes   = 4 << 20
+)
+
+// nodeDiagnosticReadCache belongs to one audit node stream. Its raw JSON values
+// are never returned to callbacks: normalization allocates each node's mutable
+// maps and slices independently. The byte budget counts input payloads, not Go
+// heap usage. Once either bound is reached, uncached payloads decode normally.
+type nodeDiagnosticReadCache struct {
+	values       map[nodeDiagnosticIdentity]any
+	payloadBytes int
+}
+
+// decode reuses successful JSON decodes after the caller has verified the row's hash.
+func (c *nodeDiagnosticReadCache) decode(identity nodeDiagnosticIdentity, payload []byte) (any, error) {
+	if c == nil {
+		return decodeNodeDiagnosticPayload(payload)
+	}
+	if value, ok := c.values[identity]; ok {
+		return value, nil
+	}
+	value, err := decodeNodeDiagnosticPayload(payload)
+	if err != nil {
+		return nil, err
+	}
+	if len(c.values) < nodeDiagnosticReadEntries && len(payload) <= nodeDiagnosticReadBytes-c.payloadBytes {
+		if c.values == nil {
+			c.values = make(map[nodeDiagnosticIdentity]any)
+		}
+		c.values[identity] = value
+		c.payloadBytes += len(payload)
+	}
+	return value, nil
 }
 
 // decodeNodeDiagnosticPayload retains Extra numeric fidelity and rejects trailing input.

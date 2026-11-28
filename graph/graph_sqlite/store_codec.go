@@ -137,6 +137,13 @@ func nodeUpsertSQL() string {
 func scanNode(scanner interface {
 	Scan(...any) error
 }) (*basetypes.Node, error) {
+	return scanNodeWithDiagnosticCache(scanner, nil)
+}
+
+// scanNodeWithDiagnosticCache preserves full row decoding with stream-local diagnostic reuse.
+func scanNodeWithDiagnosticCache(scanner interface {
+	Scan(...any) error
+}, cache *nodeDiagnosticReadCache) (*basetypes.Node, error) {
 	var (
 		n                                   basetypes.Node
 		metaBlob                            []byte
@@ -171,7 +178,7 @@ func scanNode(scanner interface {
 		}
 		n.Meta = m
 	}
-	n.Meta, err = restoreNodeDiagnosticMeta(n.Meta, diagnosticDigest, diagnosticPayload)
+	n.Meta, err = restoreNodeDiagnosticMetaWithCache(n.Meta, diagnosticDigest, diagnosticPayload, n.ScopeID, cache)
 	if err != nil {
 		return nil, err
 	}

@@ -25,7 +25,10 @@ func (r *readSessionReader) StreamAuditSnapshotContext(ctx context.Context, node
 	if node == nil || edge == nil {
 		return graph_store.ErrContextReaderUnavailable
 	}
-	if err := streamAuditRows(ctx, r.tx, `SELECT `+lookupNodeCols+` FROM nodes`, func(rows *sql.Rows) (*basetypes.Node, error) { return scanNode(rows) }, node); err != nil {
+	var diagnostics nodeDiagnosticReadCache
+	if err := streamAuditRows(ctx, r.tx, `SELECT `+lookupNodeCols+` FROM nodes`, func(rows *sql.Rows) (*basetypes.Node, error) {
+		return scanNodeWithDiagnosticCache(rows, &diagnostics)
+	}, node); err != nil {
 		return err
 	}
 	return streamAuditRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, func(rows *sql.Rows) (*basetypes.Edge, error) { return scanEdge(rows) }, edge)
