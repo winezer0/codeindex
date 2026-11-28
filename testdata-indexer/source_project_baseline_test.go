@@ -111,7 +111,7 @@ func TestIndexer_RemainingRealProjectTruth(t *testing.T) {
 	} {
 		t.Run(spec.language, func(t *testing.T) {
 			truths := loadSourceProjectTruth(t, spec.language+"_truth.json", spec.commit, "")
-			report := runSourceBaseline(t, otherFixturePath("lexical-real-projects", spec.directory), truths, spec.extractor, spec.includeTests)
+			report := runSourceBaseline(t, isolatedRealProject(t, spec.directory), truths, spec.extractor, spec.includeTests)
 			encoded, err := json.Marshal(report)
 			require.NoError(t, err)
 			t.Logf("SOURCE_BASELINE_REPORT language=%s report=%s", spec.language, encoded)

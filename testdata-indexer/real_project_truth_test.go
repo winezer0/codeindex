@@ -45,7 +45,7 @@ func TestIndexer_JavaRealProjectTruth(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping pinned real-project indexing and truth evaluation in short mode")
 	}
-	root := otherFixturePath("lexical-real-projects", "commons-cli")
+	root := isolatedRealProject(t, "commons-cli")
 	truths := loadJavaProjectTruth(t)
 	rawCalls := rawSourceProjectCalls(t, root, truths, java.NewJavaExtractor())
 	cfg := newTestdataIndexerConfig()

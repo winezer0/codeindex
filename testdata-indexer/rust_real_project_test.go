@@ -17,7 +17,7 @@ func TestIndexer_RustRealProjectTruth(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping pinned real-project indexing and truth evaluation in short mode")
 	}
-	root := otherFixturePath("lexical-real-projects", "anyhow")
+	root := isolatedRealProject(t, "anyhow")
 	truths := loadSourceProjectTruth(t, "rust_truth.json", "48be1caa24fa65467aaa8071eb698542e4fa1d43", "")
 	require.Len(t, truths, 34)
 	rawCalls := rawSourceProjectCalls(t, root, truths, rust.NewRustExtractor())

@@ -37,7 +37,7 @@ func TestRealProjectRandomReview(t *testing.T) {
 			continue
 		}
 		t.Run(spec.language, func(t *testing.T) {
-			root := otherFixturePath("lexical-real-projects", spec.directory)
+			root := isolatedRealProject(t, spec.directory)
 			var reviewedPositions []string
 			for _, row := range manifest.Reviews {
 				var language, file string

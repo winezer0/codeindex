@@ -53,7 +53,7 @@ func TestRealProjectLifecycle(t *testing.T) {
 
 // runRealProjectLifecycle reuses the source truth evaluator and existing resolver lifecycle APIs.
 func runRealProjectLifecycle(t *testing.T, spec realProjectCase) {
-	root, err := filepath.Abs(otherFixturePath("lexical-real-projects", spec.directory))
+	root, err := filepath.Abs(isolatedRealProject(t, spec.directory))
 	require.NoError(t, err)
 	truths := loadSourceProjectTruth(t, spec.language+"_truth.json", spec.commit, spec.prefix)
 	var baseline string

@@ -17,7 +17,7 @@ func TestIndexer_CSharpRealProjectTruth(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping pinned real-project indexing and truth evaluation in short mode")
 	}
-	root := otherFixturePath("lexical-real-projects", "dapper", "Dapper")
+	root := isolatedRealProject(t, "dapper", "Dapper")
 	truths := loadSourceProjectTruth(t, "csharp_truth.json", "bd4f75b512de3e00f2c2631d5309961a1ecfea23", "")
 	require.Len(t, truths, 35)
 	rawCalls := rawSourceProjectCalls(t, root, truths, csharp.NewCSharpExtractor())

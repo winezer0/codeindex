@@ -1,11 +1,24 @@
 package testdata_indexer_test
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 )
 
 const vulnDemoRoot = `..\..\vulndemo`
+
+// isolatedRealProject copies a complete upstream checkout before any provider can write build artifacts.
+func isolatedRealProject(t *testing.T, names ...string) string {
+	t.Helper()
+	parts := strings.Split(filepath.ToSlash(filepath.Join(names...)), "/")
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(otherFixturePath("lexical-real-projects", parts[0]))); err != nil {
+		t.Fatalf("copy real project fixture: %v", err)
+	}
+	return filepath.Join(root, filepath.Join(parts[1:]...))
+}
 
 func easyFixturePath(names ...string) string {
 	parts := append([]string{vulnDemoRoot, "easy"}, names...)
