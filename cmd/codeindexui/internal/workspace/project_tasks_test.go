@@ -404,7 +404,7 @@ func TestResetDatabaseRemovesStaleIndexBeforeRebuild(t *testing.T) {
 	if info, err := os.Stat(dbPath); err != nil || info.Size() <= int64(len("stale")) {
 		t.Fatalf("rebuilt database info = %+v, error = %v", info, err)
 	}
-	if got := strings.Join(stages, ","); got != "resolving,removing,indexing,opening,ready" {
+	if got := strings.Join(stages, ","); got != "resolving,removing,indexing,publishing,opening,ready" {
 		t.Fatalf("rebuild stages = %q", got)
 	}
 }
