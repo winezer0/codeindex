@@ -402,7 +402,7 @@ func e2eGoSecCodeRoot(t *testing.T) string {
 	for current := filepath.Dir(file); ; current = filepath.Dir(current) {
 		candidate := filepath.Join(current, "vulndemo", "others", "go-sec-code")
 		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return candidate
+			return prepareE2eGoFixture(t, candidate)
 		}
 		parent := filepath.Dir(current)
 		if parent == current {
