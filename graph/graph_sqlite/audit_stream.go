@@ -1,0 +1,54 @@
+package graph_sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// StreamAuditSnapshotContext streams complete rows within one existing SQLite read-session lifetime.
+func (s *Store) StreamAuditSnapshotContext(ctx context.Context, node func(*basetypes.Node) error, edge func(*basetypes.Edge) error) error {
+	return s.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
+		return reader.(*readSessionReader).StreamAuditSnapshotContext(ctx, node, edge)
+	})
+}
+
+// StreamAuditSnapshotContext reuses the bound transaction without opening a nested read session.
+func (r *readSessionReader) StreamAuditSnapshotContext(ctx context.Context, node func(*basetypes.Node) error, edge func(*basetypes.Edge) error) error {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return err
+	}
+	if node == nil || edge == nil {
+		return graph_store.ErrContextReaderUnavailable
+	}
+	if err := streamAuditRows(ctx, r.tx, `SELECT `+lookupNodeCols+` FROM nodes`, func(rows *sql.Rows) (*basetypes.Node, error) { return scanNode(rows) }, node); err != nil {
+		return err
+	}
+	return streamAuditRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, func(rows *sql.Rows) (*basetypes.Edge, error) { return scanEdge(rows) }, edge)
+}
+
+// streamAuditRows decodes one complete row at a time and preserves scan, callback and close failures.
+func streamAuditRows[T any](ctx context.Context, queryer readQueryer, query string, scan func(*sql.Rows) (*T, error), visit func(*T) error) (err error) {
+	rows, err := queryer.QueryContext(ctx, query)
+	if err != nil {
+		return backendErr("audit_stream_query", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		row, err := scan(rows)
+		if err != nil {
+			return backendErr("audit_stream_scan", err)
+		}
+		if err := visit(row); err != nil {
+			return err
+		}
+	}
+	return backendErr("audit_stream_rows", rows.Err())
+}
+
+var _ graph_store.ContextAuditSnapshotStreamer = (*Store)(nil)
+var _ graph_store.ContextAuditSnapshotStreamer = (*readSessionReader)(nil)

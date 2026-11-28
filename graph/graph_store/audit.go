@@ -17,6 +17,9 @@ func AuditGraphContext(ctx context.Context, reader ContextGraphReader) error {
 	if reader == nil {
 		return ErrContextReaderUnavailable
 	}
+	if streaming, ok := reader.(ContextAuditSnapshotStreamer); ok {
+		return auditStreamContext(ctx, streaming)
+	}
 	nodes, err := ReadAllNodesStrict(ctx, reader)
 	if err != nil {
 		return fmt.Errorf("graph audit nodes: %w", err)

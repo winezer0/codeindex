@@ -1,0 +1,87 @@
+package graph_sqlite
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type materializedAuditReader struct{ graph_store.ContextGraphReader }
+
+// TestStreamingAuditMatchesMaterialized validates complete rows and rejects persisted corruption.
+func TestStreamingAuditMatchesMaterialized(t *testing.T) {
+	for _, mutation := range []string{"", "UPDATE nodes SET name='corrupt'", "UPDATE edges SET from_id='missing'", "UPDATE edges SET to_id='missing'", "UPDATE edges SET meta='[]'"} {
+		t.Run(mutation, func(t *testing.T) {
+			store, err := Open(":memory:")
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, store.Close()) })
+			scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
+			require.NoError(t, err)
+			node := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageGo, FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"})
+			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{node}, []*basetypes.Edge{{From: node.ID, To: node.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2, SourceCol: 1}}))
+			if mutation != "" {
+				_, err = store.db.Exec(mutation)
+				require.NoError(t, err)
+			}
+			before := graph_store.AuditGraphContext(t.Context(), materializedAuditReader{store})
+			after := graph_store.AuditGraphContext(t.Context(), store)
+			if mutation == "" {
+				require.NoError(t, before)
+				require.NoError(t, after)
+			} else {
+				require.Error(t, before)
+				require.Error(t, after)
+			}
+			for _, category := range []error{graph_store.ErrPersistedNodeFields, graph_store.ErrPersistedEdgeEndpoint, graph_store.ErrBackendUnavailable} {
+				require.Equal(t, errors.Is(before, category), errors.Is(after, category))
+			}
+		})
+	}
+}
+
+// TestStreamingAuditCancellationAndCallbackErrors verifies cancellation and callback failures escape the read session.
+func TestStreamingAuditCancellationAndCallbackErrors(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, graph_store.AuditGraphContext(ctx, store), context.Canceled)
+	require.ErrorIs(t, graph_store.AuditGraphContext(nil, store), graph_store.ErrNilContext)
+	require.ErrorIs(t, store.StreamAuditSnapshotContext(t.Context(), nil, nil), graph_store.ErrContextReaderUnavailable)
+	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "a", Kind: basetypes.KindFunction}))
+	want := errors.New("callback failed")
+	err = store.StreamAuditSnapshotContext(t.Context(), func(*basetypes.Node) error { return want }, func(*basetypes.Edge) error { return nil })
+	require.ErrorIs(t, err, want)
+	require.NoError(t, store.WithContextReadSession(t.Context(), func(reader graph_store.ContextReader) error {
+		return reader.(graph_store.ContextAuditSnapshotStreamer).StreamAuditSnapshotContext(t.Context(), func(*basetypes.Node) error { return nil }, func(*basetypes.Edge) error { return nil })
+	}))
+}
+
+// TestStreamingAuditPinsReadSnapshot excludes concurrent writes and rejects expired read-session reuse.
+func TestStreamingAuditPinsReadSnapshot(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "audit.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddNodeContext(t.Context(), &basetypes.Node{ID: "original", Kind: basetypes.KindFunction}))
+	var seen []string
+	var retained graph_store.ContextAuditSnapshotStreamer
+	require.NoError(t, store.WithContextReadSession(t.Context(), func(reader graph_store.ContextReader) error {
+		retained = reader.(graph_store.ContextAuditSnapshotStreamer)
+		return retained.StreamAuditSnapshotContext(t.Context(), func(node *basetypes.Node) error {
+			seen = append(seen, node.ID)
+			return store.AddNodeContext(t.Context(), &basetypes.Node{ID: "later", Kind: basetypes.KindFunction})
+		}, func(*basetypes.Edge) error { return nil })
+	}))
+	require.Equal(t, []string{"original"}, seen)
+	count, err := store.NodeCountContext(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 2, count)
+	require.ErrorIs(t, retained.StreamAuditSnapshotContext(t.Context(), func(*basetypes.Node) error { return nil }, func(*basetypes.Edge) error { return nil }), graph_store.ErrContextReadSessionClosed)
+}
