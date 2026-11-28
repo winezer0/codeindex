@@ -3,7 +3,6 @@ package calltarget
 
 import (
 	"context"
-	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -126,9 +125,7 @@ func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*base
 	if err != nil {
 		return nil, err
 	}
-	sort.SliceStable(edges, func(i, j int) bool {
-		return resolverEdgeKey(edges[i]) < resolverEdgeKey(edges[j])
-	})
+	sortResolverEdges(edges)
 	return edges, nil
 }
 

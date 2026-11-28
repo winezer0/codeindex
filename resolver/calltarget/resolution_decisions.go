@@ -62,9 +62,7 @@ func sortResolverContext(ctx *ResolverContext) {
 		})
 	}
 	for site := range ctx.callsBySite {
-		sort.SliceStable(ctx.callsBySite[site], func(i, j int) bool {
-			return resolverEdgeKey(ctx.callsBySite[site][i]) < resolverEdgeKey(ctx.callsBySite[site][j])
-		})
+		sortResolverEdges(ctx.callsBySite[site])
 	}
 }
 
