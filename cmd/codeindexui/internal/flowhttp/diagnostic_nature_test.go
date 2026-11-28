@@ -32,6 +32,8 @@ func TestDiagnosticNatureCompleteness(t *testing.T) {
 	}{
 		{"normal", []flowEvidenceGap{filtered}, false, []string{}, false},
 		{"unknown", []flowEvidenceGap{{Code: filtered.Code}}, false, []string{filtered.Code}, true},
+		{"missing definition", []flowEvidenceGap{{Code: basetypes.GapValueDefinitionMissing, Nature: analysiscontract.DiagnosticMissing}}, false, []string{basetypes.GapValueDefinitionMissing}, true},
+		{"opaque call", []flowEvidenceGap{{Code: basetypes.GapOpaqueValueFlow, Nature: analysiscontract.DiagnosticMissing}}, false, []string{basetypes.GapOpaqueValueFlow}, true},
 		{"mixed", []flowEvidenceGap{filtered, {Code: basetypes.GapValueDefinitionMissing}}, false, []string{basetypes.GapValueDefinitionMissing}, true},
 		{"same code mixed", []flowEvidenceGap{filtered, {Code: filtered.Code}}, false, []string{filtered.Code}, true},
 		{"budget", []flowEvidenceGap{{Code: basetypes.GapValueContextBudget, Nature: analysiscontract.DiagnosticFiltered}}, false, []string{basetypes.GapValueContextBudget}, true},

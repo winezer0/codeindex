@@ -38,6 +38,11 @@ func TestHTTPGoSecCodeE2E(t *testing.T) {
 	}
 	projectRoot := e2eGoSecCodeRoot(t)
 	state := newTestWorkspaceState(t)
+	t.Cleanup(func() {
+		if err := state.CloseProject(); err != nil {
+			t.Error(err)
+		}
+	})
 	app := &Server{state: state}
 	mux := http.NewServeMux()
 	app.registerRoutes(mux)
