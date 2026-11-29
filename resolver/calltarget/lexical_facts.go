@@ -74,6 +74,8 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 	if caller == nil {
 		return unknown
 	}
+	// The target stays unchanged throughout this read-only lookup.
+	target := basetypes.ToNodeFromID(call.To)
 	index := ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(call.SourceFile)}]
 	if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
 		name = local
@@ -83,19 +85,19 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 	}
 	at := basetypes.LexicalPosition{Line: call.Line, Column: call.SourceCol}
 	result := index.Lookup(name, at)
-	if edgeLanguage(call) == basetypes.LanguageCSharp {
+	if target.Language == basetypes.LanguageCSharp {
 		if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
 			result = index.Lookup(local, at)
 		}
 	}
-	if edgeLanguage(call) == basetypes.LanguageRust || edgeLanguage(call) == basetypes.LanguagePHP || edgeLanguage(call) == basetypes.LanguageC || edgeLanguage(call) == basetypes.LanguageCpp {
+	if target.Language == basetypes.LanguageRust || target.Language == basetypes.LanguagePHP || target.Language == basetypes.LanguageC || target.Language == basetypes.LanguageCpp {
 		if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
 			name = local
 		}
 		namespace, _ := call.Meta[basetypes.MetaLexicalNamespace].(string)
 		result = index.LookupNamespace(name, namespace, at)
 	}
-	if edgeLanguage(call) == basetypes.LanguageJava {
+	if target.Language == basetypes.LanguageJava {
 		namespace := basetypes.LexicalNamespaceMethod
 		if selected, ok := call.Meta[basetypes.MetaLexicalNamespace].(string); ok && selected != "" {
 			namespace = selected
@@ -103,13 +105,13 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 				name = local
 			}
 		}
-		if basetypes.ToNodeFromID(call.To).NodeKind == basetypes.KindType {
+		if target.NodeKind == basetypes.KindType {
 			namespace = basetypes.LexicalNamespaceType
 		}
 		result = index.LookupNamespace(name, namespace, at)
 	}
-	pkg := ctx.lexical.packages[lexicalPackageIdentity(caller.ScopeID, call.SourceFile, caller.PkgName, edgeLanguage(call))]
-	return pkg.Lookup(name, edgeLanguage(call), result)
+	pkg := ctx.lexical.packages[lexicalPackageIdentity(caller.ScopeID, call.SourceFile, caller.PkgName, target.Language)]
+	return pkg.Lookup(name, target.Language, result)
 }
 
 // refreshLexicalDecision clears derived blockers after authoritative facts change.
