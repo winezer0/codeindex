@@ -19,7 +19,9 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -50,10 +52,13 @@ type Store struct {
 	shadowScoped     bool
 	shadowUnscoped   bool
 	shadowEndpoints  shadowEndpointCache
-	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
-	projectionRev    atomic.Uint64
-	scopedMode       atomic.Bool
-	unscopedMode     atomic.Bool
+	// Private staging qualification is lifetime-local; deferred indexes are transaction-local.
+	privateNewStaging         bool
+	shadowEdgeIndexesDeferred bool
+	edgeIdentityRevs          atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
+	projectionRev             atomic.Uint64
+	scopedMode                atomic.Bool
+	unscopedMode              atomic.Bool
 	// WAL prewrite-log background loop lifecycle control.
 	// In WAL mode COMMIT only appends to the -wal file; page migration into the main DB and -wal
 	// file reuse require a checkpoint. SQLite's default passive auto-checkpoint only reuses the
@@ -117,6 +122,43 @@ type OpenOptions struct {
 // OpenWithOptions opens a writable store with an explicit database resource budget.
 func OpenWithOptions(path string, options OpenOptions) (*Store, error) {
 	return open(path, false, false, options)
+}
+
+// OpenNewPrivateWithOptions exclusively creates an unpublished staging file.
+// The caller owns the private path and publication; existing paths are rejected.
+func OpenNewPrivateWithOptions(path string, options OpenOptions) (store *Store, err error) {
+	if strings.TrimSpace(path) == "" || path == ":memory:" || strings.HasPrefix(path, "file:") || strings.Contains(path, "?") {
+		return nil, errors.New(privateStagingPathError)
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf(privateStagingCreateError, err)
+	}
+	// Only the newly reserved base file belongs to this constructor. Never
+	// remove a sidecar which existed before the private SQLite open.
+	defer func() {
+		if err != nil {
+			if cleanupErr := os.Remove(path); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
+				err = errors.Join(err, fmt.Errorf(privateStagingCleanupError, cleanupErr))
+			}
+		}
+	}()
+	if err := file.Close(); err != nil {
+		return nil, fmt.Errorf(privateStagingCloseError, err)
+	}
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		if _, statErr := os.Lstat(path + suffix); statErr == nil {
+			return nil, fmt.Errorf(privateStagingSidecarError, path+suffix)
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return nil, fmt.Errorf(privateStagingInspectError, statErr)
+		}
+	}
+	store, err = OpenWithOptions(path, options)
+	if err != nil {
+		return nil, err
+	}
+	store.privateNewStaging = true
+	return store, nil
 }
 
 // OpenValidated opens a writable store and verifies persisted scope identities
@@ -326,9 +368,11 @@ func (s *Store) stopCheckpointLoop() {
 }
 
 // Close shuts down all prepared statements and the underlying sql.DB handle.
-// It stops the WAL background loop first, then runs one final truncating checkpoint so the
+// New private loads abort unfinished shadow work before the WAL loop is stopped.
+// It then runs one final truncating checkpoint so the
 // graceful shutdown reclaims WAL disk space and leaves no inflated log file behind.
 func (s *Store) Close() error {
+	abortErr := s.abortPrivateShadowForClose()
 	s.stopCheckpointLoop()
 	if s.checkpointDone != nil { // on-disk store: drain the WAL one last time
 		_ = s.CheckpointWAL()
@@ -350,7 +394,11 @@ func (s *Store) Close() error {
 			_ = st.Close()
 		}
 	}
-	return s.db.Close()
+	closeErr := s.db.Close()
+	if abortErr != nil {
+		return errors.Join(abortErr, closeErr)
+	}
+	return closeErr
 }
 
 // prepare precompiles all node, edge, stats, and delete SQL prepared statements

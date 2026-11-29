@@ -79,6 +79,7 @@ type workerRequest struct {
 	Action                string          `json:"action"`
 	Root                  string          `json:"root"`
 	OutputPath            string          `json:"output_path"`
+	PrivateStaging        bool            `json:"private_staging,omitempty"`
 	SourcePath            string          `json:"source_path,omitempty"`
 	TimeoutNanoseconds    int64           `json:"timeout_nanoseconds"`
 	MaxSQLiteConnections  int             `json:"max_sqlite_connections"`
@@ -224,6 +225,9 @@ func GenerateWithWorker(ctx context.Context, request Request, options WorkerOpti
 
 // UpdateWithWorker copies and updates an index in the isolated process when enabled.
 func UpdateWithWorker(ctx context.Context, request Request, sourcePath string, options WorkerOptions) (Result, error) {
+	if request.PrivateStaging {
+		return Result{}, errors.New(privateStagingUpdateError)
+	}
 	var err error
 	options, err = normalizeWorkerOptions(options)
 	if err != nil {
@@ -498,12 +502,16 @@ func encodeWorkerRequest(request Request, action, sourcePath string) (workerRequ
 		return workerRequest{}, fmt.Errorf(workerConfigEncode, err)
 	}
 	return workerRequest{Action: action, Root: request.Root, OutputPath: request.OutputPath, SourcePath: sourcePath,
+		PrivateStaging:     request.PrivateStaging,
 		TimeoutNanoseconds: int64(request.Timeout), MaxSQLiteConnections: request.MaxSQLiteConnections,
 		SQLitePageCacheBytes: request.SQLitePageCacheBytes, IndexConfig: encodedConfig,
 		ManifestBuildIdentity: manifestProvider}, nil
 }
 
 func decodeWorkerRequest(input workerRequest) (Request, error) {
+	if input.Action == workerUpdate && input.PrivateStaging {
+		return Request{}, errors.New(privateStagingUpdateError)
+	}
 	var wireConfig workerIndexConfig
 	if err := json.Unmarshal(input.IndexConfig, &wireConfig); err != nil {
 		return Request{}, fmt.Errorf(workerConfigDecode, err)
@@ -513,6 +521,7 @@ func decodeWorkerRequest(input workerRequest) (Request, error) {
 		config.BuildIdentityProvider = buildidentity.NewManifestProvider()
 	}
 	return Request{Root: input.Root, OutputPath: input.OutputPath, Timeout: time.Duration(input.TimeoutNanoseconds),
+		PrivateStaging:       input.PrivateStaging,
 		MaxSQLiteConnections: input.MaxSQLiteConnections, SQLitePageCacheBytes: input.SQLitePageCacheBytes, IndexConfig: config}, nil
 }
 

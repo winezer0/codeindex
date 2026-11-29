@@ -34,12 +34,13 @@ import (
 const lookupChunkSize = 5000
 
 // BeginShadowLoadContext starts one full-database shadow transaction.
-func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
+func (s *Store) BeginShadowLoadContext(ctx context.Context) (err error) {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	defer s.rollbackPrivateShadowBegin(&err)
 	if s.shadowTx != nil {
 		return nil
 	}
@@ -54,6 +55,10 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 		return err
 	}
 	s.shadowTx = tx
+	if err := s.preparePrivateShadowIndexesContext(ctx); err != nil {
+		s.shadowErr = err
+		return err
+	}
 	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
 	return nil
@@ -62,12 +67,13 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 // BeginShadowLoadForRepo starts an atomic repository replacement. Existing
 // generated rows remain visible to readers until FinishShadowLoad commits;
 // AbortShadowLoad restores them unchanged.
-func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository scope.RepositoryScope) error {
+func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository scope.RepositoryScope) (err error) {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	defer s.rollbackPrivateShadowBegin(&err)
 	if s.shadowTx != nil {
 		return nil
 	}
@@ -85,6 +91,10 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository sc
 	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
 	if err := scope.ValidateRepositoryScope(repository); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if err := s.preparePrivateShadowIndexesContext(ctx); err != nil {
 		s.shadowErr = err
 		return err
 	}
@@ -381,6 +391,7 @@ func (s *Store) resetShadowState() {
 	s.shadowScoped = false
 	s.shadowUnscoped = false
 	s.shadowEndpoints.reset()
+	s.shadowEdgeIndexesDeferred = false
 }
 
 // FinishShadowLoad commits all shadow batches as one SQLite transaction.
@@ -395,6 +406,9 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 		s.resetShadowState()
 		return err
 	}
+	if s.shadowErr == nil {
+		s.shadowErr = s.restorePrivateShadowIndexesContext(ctx)
+	}
 	if s.shadowErr != nil {
 		err := s.shadowErr
 		_ = s.shadowTx.Rollback()
@@ -403,6 +417,7 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 	}
 	err := s.shadowTx.Commit()
 	if err == nil {
+		s.privateNewStaging = false
 		if s.shadowScoped {
 			s.scopedMode.Store(true)
 		} else if s.shadowUnscoped {

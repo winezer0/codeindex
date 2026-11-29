@@ -1,5 +1,15 @@
 package graph_sqlite
 
+// secondaryEdgeIndexesSQL is shared by ordinary schema creation and private shadow completion.
+const secondaryEdgeIndexesSQL = `CREATE INDEX IF NOT EXISTS edges_by_from ON edges(from_id, kind);
+CREATE INDEX IF NOT EXISTS edges_by_to   ON edges(to_id, kind);
+-- edges_by_kind backs EdgesByKind / EdgesByKinds (resolver whole-graph
+-- passes probe single persisted kinds like provides on every file save);
+-- without it those are full edges-table scans — edges_by_from/to lead
+-- with an id column and the partial edges_external index only covers
+-- its own predicate.
+CREATE INDEX IF NOT EXISTS edges_by_kind ON edges(kind);`
+
 // schemaSQL is the canonical DDL applied on Open. Statements are
 // idempotent (IF NOT EXISTS) so they run cleanly against a fresh DB
 // and against an existing one.
@@ -163,14 +173,7 @@ CREATE TABLE IF NOT EXISTS edges (
     UNIQUE(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity)
 );
 
-CREATE INDEX IF NOT EXISTS edges_by_from ON edges(from_id, kind);
-CREATE INDEX IF NOT EXISTS edges_by_to   ON edges(to_id, kind);
--- edges_by_kind backs EdgesByKind / EdgesByKinds (resolver whole-graph
--- passes probe single persisted kinds like provides on every file save);
--- without it those are full edges-table scans — edges_by_from/to lead
--- with an id column and the partial edges_external index only covers
--- its own predicate.
-CREATE INDEX IF NOT EXISTS edges_by_kind ON edges(kind);
+` + secondaryEdgeIndexesSQL + `
 
 CREATE TABLE IF NOT EXISTS edge_candidate_targets (
     edge_id           INTEGER NOT NULL,

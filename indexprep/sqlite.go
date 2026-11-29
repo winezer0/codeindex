@@ -40,6 +40,7 @@ const (
 	buildError                        = "indexprep: index source: %w"
 	updateError                       = "indexprep: refresh source: %w"
 	checkpointError                   = "indexprep: checkpoint sqlite store: %w"
+	privateStagingUpdateError         = "indexprep: private staging is only supported for new full indexes"
 )
 
 // ErrIndexTimeout identifies the preparation-owned deadline, distinct from a caller deadline.
@@ -52,6 +53,9 @@ type Request struct {
 	OutputPath  string
 	IndexConfig indexer.IndexConfig
 	Timeout     time.Duration
+	// PrivateStaging requires a new unpublished output file owned by the caller.
+	// It allows transactional edge-index deferral during a full shadow transfer.
+	PrivateStaging bool
 	// MaxSQLiteConnections caps the indexer's read pool. Zero follows MaxWorkers.
 	MaxSQLiteConnections int
 	// SQLitePageCacheBytes is a per-connection SQLite page-cache soft budget.
@@ -92,6 +96,9 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
+	}
+	if update && request.PrivateStaging {
+		return Result{}, errors.New(privateStagingUpdateError)
 	}
 	if request.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -138,7 +145,11 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 	if pageCacheBytes <= 0 {
 		pageCacheBytes = DefaultSQLitePageCacheBytes
 	}
-	store, err := graph_sqlite.OpenWithOptions(path, graph_sqlite.OpenOptions{
+	openStore := graph_sqlite.OpenWithOptions
+	if request.PrivateStaging {
+		openStore = graph_sqlite.OpenNewPrivateWithOptions
+	}
+	store, err := openStore(path, graph_sqlite.OpenOptions{
 		MaxOpenConnections: maxConnections,
 		PageCacheBytes:     pageCacheBytes,
 	})

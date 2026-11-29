@@ -95,6 +95,7 @@ func main() {
 	})
 	request := indexprep.DefaultRequest(root)
 	request.OutputPath = output
+	request.PrivateStaging = true
 	request.IndexConfig.ProgressPublisher = publisher
 	result, indexErr := indexprep.GenerateWithWorker(context.Background(), request, options)
 	elapsed := time.Since(start)

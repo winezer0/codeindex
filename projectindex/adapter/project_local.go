@@ -34,7 +34,9 @@ func generateProject(ctx context.Context, build graphapp.ProjectBuild) (graphdom
 	if err != nil {
 		return graphdomain.PreparationDiagnostics{}, err
 	}
-	result, err := indexprep.GenerateWithWorker(ctx, generatorRequestForContext(ctx, build), options)
+	request := generatorRequestForContext(ctx, build)
+	request.PrivateStaging = true
+	result, err := indexprep.GenerateWithWorker(ctx, request, options)
 	return projectPreparationDiagnostics(result), err
 }
 
