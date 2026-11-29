@@ -69,12 +69,6 @@ func (g *Graph) validateEdgeEndpoints(batchNodes []*basetypes.Node, edges []*bas
 		return nil
 	}
 scoped:
-	nodes := make(map[string]*basetypes.Node, len(batchNodes)+len(edges)*2)
-	for _, node := range batchNodes {
-		if node != nil && node.ID != "" {
-			nodes[node.ID] = node
-		}
-	}
 	ids := make([]string, 0, len(edges)*2)
 	seen := make(map[string]struct{}, len(edges)*2)
 	for _, edge := range edges {
@@ -95,7 +89,15 @@ scoped:
 			ids = append(ids, id)
 		}
 	}
-	for id, node := range g.getNodesByIDs(ids) {
+	existingNodes := g.getNodesByIDs(ids)
+	// Size the node table from actual lookup hits rather than repeated edge endpoints.
+	nodes := make(map[string]*basetypes.Node, len(batchNodes)+len(existingNodes))
+	for _, node := range batchNodes {
+		if node != nil && node.ID != "" {
+			nodes[node.ID] = node
+		}
+	}
+	for id, node := range existingNodes {
 		nodes[id] = node
 	}
 	if err := graph_store.ValidateScopedEdgeEndpoints(nodes, edges); err != nil {

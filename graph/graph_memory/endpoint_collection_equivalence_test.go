@@ -4,13 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
+	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// frozenMemoryEdgeEndpoints preserves endpoint collection before classification reuse.
+// frozenMemoryEdgeEndpoints preserves H19's original endpoint collection and capacity.
 func frozenMemoryEdgeEndpoints(g *Graph, batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if !g.scopedMode() {
 		for _, node := range batchNodes {
@@ -34,13 +38,16 @@ scoped:
 			continue
 		}
 		for _, id := range []string{edge.From, edge.To} {
-			if id == "" || basetypes.IsCanonicalUnresolvedTarget(id) {
+			if id == "" {
 				continue
 			}
 			if _, exists := seen[id]; exists {
 				continue
 			}
 			seen[id] = struct{}{}
+			if basetypes.IsCanonicalUnresolvedTarget(id) {
+				continue
+			}
 			ids = append(ids, id)
 		}
 	}
@@ -170,4 +177,181 @@ func TestMemoryEndpointCollectionCallIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMemoryEndpointCollectionParity(t, graph, nil, edges)
+}
+
+// TestMemoryEndpointCapacityPrecedence keeps duplicate-batch and fallback precedence.
+func TestMemoryEndpointCapacityPrecedence(t *testing.T) {
+	const label = "endpoint-capacity-precedence"
+	graph := New()
+	scopeID := registerMemoryTestScope(t, graph, label)
+	makeNode := func(name string, line int) *basetypes.Node {
+		return canonicalMemoryTestNode(stampMemoryTestNode(&basetypes.Node{
+			Kind: basetypes.KindFunction, Name: name, FilePath: "main.go",
+			StartLine: line, ScopeID: scopeID,
+		}, label))
+	}
+	caller, candidate := makeNode("Caller", 1), makeNode("Candidate", 2)
+	require.NoError(t, graph.AddBatchContext(t.Context(), []*basetypes.Node{caller, candidate}, nil))
+	changed := *candidate
+	changed.Name = "Different"
+	missing := makeNode("Candidate", 99)
+	edge := &basetypes.Edge{From: caller.ID, To: missing.ID, Kind: basetypes.EdgeCalls}
+	for _, test := range []struct {
+		name       string
+		batch      []*basetypes.Node
+		candidates string
+	}{
+		{name: "existing candidate", candidates: "candidates=[" + candidate.ID + "]"},
+		{name: "batch replaces existing", batch: []*basetypes.Node{&changed}, candidates: "candidates=[]"},
+		{name: "duplicate last removes candidate", batch: []*basetypes.Node{candidate, nil, &changed}, candidates: "candidates=[]"},
+		{name: "duplicate last restores candidate", batch: []*basetypes.Node{&changed, {ID: ""}, candidate}, candidates: "candidates=[" + candidate.ID + "]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			assertMemoryEndpointCollectionParity(t, graph, test.batch, []*basetypes.Edge{edge})
+			err := graph.validateEdgeEndpoints(test.batch, []*basetypes.Edge{edge})
+			require.ErrorIs(t, err, graph_store.ErrPersistedEdgeEndpoint)
+			require.Contains(t, err.Error(), test.candidates)
+			// Successful lookup still accepts a colliding incoming pointer without replacing storage.
+			resolved := &basetypes.Edge{From: caller.ID, To: candidate.ID, Kind: basetypes.EdgeCalls}
+			assertMemoryEndpointCollectionParity(t, graph, test.batch, []*basetypes.Edge{resolved})
+			require.NoError(t, graph.validateEdgeEndpoints(test.batch, []*basetypes.Edge{resolved}))
+			stored, err := graph.GetNodeContext(t.Context(), candidate.ID)
+			require.NoError(t, err)
+			require.Same(t, candidate, stored)
+			require.Equal(t, "Candidate", stored.Name)
+			require.Equal(t, "Different", changed.Name)
+		})
+	}
+}
+
+// memoryEndpointCapacityFixture retains unique edge identities despite few endpoint hits.
+func memoryEndpointCapacityFixture(tb testing.TB, mode string, edgeCount int) (*Graph, []*basetypes.Node, []*basetypes.Edge) {
+	tb.Helper()
+	label := "endpoint-capacity-" + mode
+	repository := memoryTestRepositoryScope(label)
+	scopeID, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepoPrefix, ".")
+	require.NoError(tb, err)
+	graph := New()
+	nodes := make([]*basetypes.Node, 32)
+	for i := range nodes {
+		nodes[i] = canonicalMemoryTestNode(stampMemoryTestNode(&basetypes.Node{
+			Kind: basetypes.KindFunction, Name: fmt.Sprintf("Function%d", i),
+			FilePath: "main.go", StartLine: i + 1, ScopeID: scopeID,
+		}, label))
+	}
+	var batch []*basetypes.Node
+	if mode == "clone-batch" {
+		batch = nodes
+	} else {
+		require.NoError(tb, graph.AddBatchContext(tb.Context(), nodes, nil))
+	}
+	edges := make([]*basetypes.Edge, edgeCount)
+	for i := range edges {
+		from, to := nodes[0].ID, nodes[1].ID
+		if mode == "clone-batch" {
+			from, to = nodes[i%len(nodes)].ID, nodes[(i+1)%len(nodes)].ID
+		}
+		if mode == "unique-unresolved" {
+			to = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: fmt.Sprintf("External%d", i), ScopeID: scopeID}.ToNodeID()
+		}
+		edges[i] = &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls,
+			SourceFile: "main.go", Line: i + 1, Origin: basetypes.OriginTextMatched}
+	}
+	return graph, batch, edges
+}
+
+// TestMemoryEndpointCapacityDifferential compares dense/repeated and sparse/unresolved writes.
+func TestMemoryEndpointCapacityDifferential(t *testing.T) {
+	for _, mode := range []string{"repeated-resolved", "unique-unresolved", "clone-batch"} {
+		t.Run(mode, func(t *testing.T) {
+			graph, batch, edges := memoryEndpointCapacityFixture(t, mode, 2048)
+			assertMemoryEndpointCollectionParity(t, graph, batch, edges)
+			require.NoError(t, graph.validateEdgeEndpoints(batch, edges))
+			random := rand.New(rand.NewPCG(23, 47))
+			for range 32 {
+				mixed := append([]*basetypes.Edge(nil), edges...)
+				random.Shuffle(len(mixed), func(i, j int) { mixed[i], mixed[j] = mixed[j], mixed[i] })
+				mixed[random.IntN(len(mixed))] = nil
+				assertMemoryEndpointCollectionParity(t, graph, batch, mixed)
+				bad := *edges[random.IntN(len(edges))]
+				if random.IntN(2) == 0 {
+					bad.To = "UNRS::malformed"
+				} else {
+					bad.From = "NODE::malformed"
+				}
+				mixed[random.IntN(len(mixed))] = &bad
+				assertMemoryEndpointCollectionParity(t, graph, batch, mixed)
+			}
+		})
+	}
+}
+
+// TestMemoryEndpointCapacityCloneIsolation covers the full clone consumer of batch validation.
+func TestMemoryEndpointCapacityCloneIsolation(t *testing.T) {
+	graph, nodes, edges := memoryEndpointCapacityFixture(t, "clone-batch", 1024)
+	nodes[0].Meta = map[string]any{"nested": map[string]any{"values": []any{"before"}}}
+	edges[0].Meta = map[string]any{"nested": []any{map[string]any{"value": "before"}}}
+	require.NoError(t, graph.AddBatchContext(t.Context(), nodes, edges))
+	require.Len(t, graph.allEdges(), len(edges))
+	clone, err := graph.CloneContext(t.Context())
+	require.NoError(t, err)
+	require.Len(t, clone.allNodes(), len(nodes))
+	require.Len(t, clone.allEdges(), len(edges))
+	for _, node := range nodes {
+		got, err := clone.GetNodeContext(t.Context(), node.ID)
+		require.NoError(t, err)
+		require.Equal(t, node, got)
+		require.NotSame(t, node, got)
+	}
+	for _, node := range nodes {
+		wantOut, err := graph.GetOutEdgesContext(t.Context(), node.ID)
+		require.NoError(t, err)
+		gotOut, err := clone.GetOutEdgesContext(t.Context(), node.ID)
+		require.NoError(t, err)
+		require.ElementsMatch(t, wantOut, gotOut)
+		wantIn, err := graph.GetInEdgesContext(t.Context(), node.ID)
+		require.NoError(t, err)
+		gotIn, err := clone.GetInEdgesContext(t.Context(), node.ID)
+		require.NoError(t, err)
+		require.ElementsMatch(t, wantIn, gotIn)
+		for _, edge := range gotOut {
+			for _, original := range wantOut {
+				require.NotSame(t, original, edge)
+			}
+		}
+	}
+	clonedNode, err := clone.GetNodeContext(t.Context(), nodes[0].ID)
+	require.NoError(t, err)
+	clonedNode.Meta["nested"].(map[string]any)["values"].([]any)[0] = "changed"
+	require.Equal(t, "before", nodes[0].Meta["nested"].(map[string]any)["values"].([]any)[0])
+	clonedEdges, err := clone.GetOutEdgesContext(t.Context(), edges[0].From)
+	require.NoError(t, err)
+	for _, edge := range clonedEdges {
+		if edge.Line == edges[0].Line {
+			edge.Meta["nested"].([]any)[0].(map[string]any)["value"] = "changed"
+		}
+	}
+	require.Equal(t, "before", edges[0].Meta["nested"].([]any)[0].(map[string]any)["value"])
+}
+
+// BenchmarkMemoryEndpointCapacity compares complete validation with the frozen H19 path.
+func BenchmarkMemoryEndpointCapacity(b *testing.B) {
+	for _, mode := range []string{"repeated-resolved", "unique-unresolved", "clone-batch"} {
+		graph, batch, edges := memoryEndpointCapacityFixture(b, mode, 2048)
+		for _, check := range []struct {
+			name string
+			run  func() error
+		}{
+			{name: "old", run: func() error { return frozenMemoryEdgeEndpoints(graph, batch, edges) }},
+			{name: "actual-nodes", run: func() error { return graph.validateEdgeEndpoints(batch, edges) }},
+		} {
+			b.Run(strings.Join([]string{mode, check.name}, "/"), func(b *testing.B) {
+				b.ReportAllocs()
+				b.ResetTimer()
+				for range b.N {
+					require.NoError(b, check.run())
+				}
+			})
+		}
+	}
 }
