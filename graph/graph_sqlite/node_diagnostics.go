@@ -16,6 +16,7 @@ import (
 const (
 	insertNodeDiagnosticSetSQL = `INSERT INTO node_diagnostic_sets(scope_id, digest, payload) VALUES (?, ?, ?) ON CONFLICT(scope_id, digest) DO NOTHING`
 	nodeDiagnosticSeenLimit    = 1024
+	nodeDiagnosticBufferLimit  = 1 << 20
 	nodeDiagnosticMissingHash  = "sqlite node diagnostics: payload has no digest"
 	nodeDiagnosticMissingData  = "sqlite node diagnostics: referenced payload is missing"
 	nodeDiagnosticHashSize     = "sqlite node diagnostics: invalid digest size"
@@ -33,10 +34,12 @@ type nodeDiagnosticIdentity struct {
 
 // nodeWriteStatements owns diagnostic inserts while borrowing the node insert.
 type nodeWriteStatements struct {
-	node        *sql.Stmt
-	diagnostics *sql.Stmt
-	seen        map[nodeDiagnosticIdentity]struct{}
-	lastNodeID  string
+	node           *sql.Stmt
+	diagnostics    *sql.Stmt
+	seen           map[nodeDiagnosticIdentity]struct{}
+	lastNodeID     string
+	payloadBuffer  bytes.Buffer
+	payloadEncoder *json.Encoder
 }
 
 // prepareNodeWriteStatements prepares diagnostic inserts in the node transaction.
@@ -68,7 +71,8 @@ func (w *nodeWriteStatements) encodeMeta(ctx context.Context, scopeID, nodeID st
 		blob, err = encodeMeta(meta)
 		return blob, nil, err
 	}
-	payload, err := json.Marshal(value)
+	defer w.releaseDiagnosticPayload()
+	payload, err := w.marshalDiagnosticPayload(value)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -94,6 +98,29 @@ func (w *nodeWriteStatements) encodeMeta(ctx context.Context, scopeID, nodeID st
 		w.seen[identity] = struct{}{}
 	}
 	return blob, sum[:], nil
+}
+
+// marshalDiagnosticPayload borrows one buffer until encodeMeta returns.
+// Encoder uses Marshal's default encoding and appends exactly one newline.
+func (w *nodeWriteStatements) marshalDiagnosticPayload(value any) ([]byte, error) {
+	w.payloadBuffer.Reset()
+	if w.payloadEncoder == nil {
+		w.payloadEncoder = json.NewEncoder(&w.payloadBuffer)
+	}
+	if err := w.payloadEncoder.Encode(value); err != nil {
+		return nil, err
+	}
+	payload := w.payloadBuffer.Bytes()
+	return payload[:len(payload)-1], nil
+}
+
+// releaseDiagnosticPayload bounds scratch retention without caching encoded values.
+func (w *nodeWriteStatements) releaseDiagnosticPayload() {
+	if w.payloadBuffer.Cap() > nodeDiagnosticBufferLimit {
+		w.payloadBuffer = bytes.Buffer{}
+		return
+	}
+	w.payloadBuffer.Reset()
 }
 
 // Close releases only the owned diagnostic statement, leaving the node statement open.
