@@ -300,6 +300,11 @@ func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWrit
 	if ctx == nil || ctx.context == nil || graph == nil || node == nil {
 		return graph_store.ErrNilContext
 	}
+	previous := ctx.nodeByID[node.ID]
+	if node.Kind == basetypes.KindFile || previous != nil && previous.Kind == basetypes.KindFile {
+		// A borrowed file may already have changed units, even if the following backend operation fails.
+		ctx.filesByUnit = nil
+	}
 	existing, err := graph_store.ReadNodeStrict(ctx.context, graph, node.ID)
 	if err != nil {
 		return err
@@ -314,6 +319,9 @@ func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWrit
 			return err
 		}
 		existing = node
+	}
+	if existing.Kind == basetypes.KindFile {
+		ctx.filesByUnit = nil
 	}
 	ctx.nodeByID[existing.ID] = existing
 	return nil

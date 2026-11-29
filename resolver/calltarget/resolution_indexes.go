@@ -390,11 +390,29 @@ func bindingProvidesTargetFile(ctx *ResolverContext, binding graph_store.ImportB
 	return ctx != nil && owner != nil && len(ctx.reExportBindingsForFile(owner.ID)) > 0
 }
 
+// fileOwnerForUnit returns a file only when one node identity owns the exact unit.
 func (ctx *ResolverContext) fileOwnerForUnit(unitID string) *basetypes.Node {
 	if ctx == nil || unitID == "" {
 		return nil
 	}
 	var owner *basetypes.Node
+	if ctx.filesByUnit != nil {
+		for _, hint := range ctx.filesByUnit[unitID] {
+			if hint == nil {
+				continue
+			}
+			// The snapshot can contain repeated IDs; the current object remains authoritative.
+			node := ctx.nodeByID[hint.ID]
+			if node == nil || node.Kind != basetypes.KindFile || node.UnitID != unitID {
+				continue
+			}
+			if owner != nil && owner.ID != node.ID {
+				return nil
+			}
+			owner = node
+		}
+		return owner
+	}
 	for _, node := range ctx.nodeByID {
 		if node == nil || node.Kind != basetypes.KindFile || node.UnitID != unitID {
 			continue
