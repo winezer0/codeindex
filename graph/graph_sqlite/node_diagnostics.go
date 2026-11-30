@@ -3,7 +3,6 @@ package graph_sqlite
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,6 +10,7 @@ import (
 	"io"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/contenthash"
 )
 
 const (
@@ -29,7 +29,7 @@ const (
 // nodeDiagnosticIdentity keeps transaction-local payload reuse isolated by scope.
 type nodeDiagnosticIdentity struct {
 	scopeID string
-	digest  [sha256.Size]byte
+	digest  [contenthash.Size]byte
 }
 
 // nodeWriteStatements owns diagnostic inserts while borrowing the node insert.
@@ -86,7 +86,7 @@ func (w *nodeWriteStatements) encodeMeta(ctx context.Context, scopeID, nodeID st
 	if err != nil {
 		return nil, nil, err
 	}
-	sum := sha256.Sum256(payload)
+	sum := contenthash.Sum256(payload)
 	identity := nodeDiagnosticIdentity{scopeID: scopeID, digest: sum}
 	if _, present := w.seen[identity]; present {
 		return blob, sum[:], nil
@@ -141,7 +141,7 @@ func restoreNodeDiagnosticMetaWithCache(meta map[string]any, digest, payload []b
 		}
 		return meta, nil
 	}
-	if len(digest) != sha256.Size {
+	if len(digest) != contenthash.Size {
 		return nil, errors.New(nodeDiagnosticHashSize)
 	}
 	if len(payload) == 0 {
@@ -150,7 +150,7 @@ func restoreNodeDiagnosticMetaWithCache(meta map[string]any, digest, payload []b
 	if _, present := meta[basetypes.MetaValueFlowDiagnostics]; present {
 		return nil, errors.New(nodeDiagnosticDuplicate)
 	}
-	sum := sha256.Sum256(payload)
+	sum := contenthash.Sum256(payload)
 	if !bytes.Equal(sum[:], digest) {
 		return nil, errors.New(nodeDiagnosticHashMismatch)
 	}
