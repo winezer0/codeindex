@@ -19,7 +19,7 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity
 	// semantics change.
-	ParserContractRevision = 121
+	ParserContractRevision = 122
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 11
 	// ResolverRuleRevision changes when resolver candidate decisions change.
@@ -35,7 +35,7 @@ var extractorRevisions = map[string]int{
 	"cpp":        53,
 	"csharp":     64,
 	"elixir":     1,
-	"go":         99,
+	"go":         100,
 	"java":       61,
 	"javascript": 44,
 	"kotlin":     41,
