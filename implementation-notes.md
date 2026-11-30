@@ -1,4 +1,4 @@
-﻿## 2026-11-17 Shared rule engine and workbench
+## 2026-11-17 Shared rule engine and workbench
 
 - Directory follow-up: CodeIndexUI has no YAML configuration support. Remove the automatic config.yaml loader and -config; expose --rules-dir. Remove --builtin-rules following the updated requirement: builtins start enabled and users disable them through the Web rule-management page, with process-local changes resetting on restart. The existing catalog package owns ResolveUserDirectory and the absolute path/source result: explicit override, existing executable/rules, existing startup-working-directory/rules, then executable/rules as a future save destination. Select one directory, including empty directories; never merge or fall back after invalid/unreadable candidates. Resolve without creating directories; user saves retain the existing lazy filesystem behavior. Rules live directly under language buckets, without a default user layer. Embedded rules, ID replacement and process-local policy are unchanged.
 - Directory ownership: keep discovery in the existing filesystem-backed catalog package rather than adding a generic path utility or a second config loader. Both application composition roots call it; the scan engine receives frozen rules and never reads application YAML. Explicit MGSAST config paths are anchored by its config facade before selection. Skill discovery remains independent. No real application config or existing user rule file is rewritten or moved.
@@ -5601,3 +5601,33 @@ Complete persisted facts match O5 again (34,733 nodes, 164,145 edges), with unch
 - Targeted indexprep tests pass at >=80% complete-package coverage. Applicable race tests include real dispatch and descendant cancellation; CPU/memory hard-cap measurements run without race instrumentation to preserve their measurement contract.
 
 - Final indexprep complete-package coverage is 80.3%; JSON timing records show no new individual lifecycle test above 10 seconds. The final read-only service/fixture process snapshot is empty after excluding the query process.
+
+
+## 2026-11-30 processkit v0.2.0 API consolidation
+
+- Invocation owns Limits and HideWindow. Run, Start and StartStdio retain distinct execution contracts and share one internal lifecycle implementation. Removed the parallel startup entry points and their redundant options type; no compatibility shims remain.
+- This supersedes the v0.1.10 positional-layout compatibility decision. Keyed Invocation literals are required when migrating positional literals; Runner and AsyncRunner method sets remain unchanged. Resource enforcement, fail-closed Windows Job creation, bounded cleanup and platform guarantees are unchanged.
+- Parser, Semantic, CodeIndex and MGSAST require v0.2.0 with the existing adjacent-source replacements. API growth rules are recorded in the workspace AGENTS.common.md.
+- Verification: go test ./indexprep -count=1 -cover -timeout=180s PASS (80.5%); targeted managed-worker dispatch, boundary and descendant cancellation race tests PASS; go vet ./indexprep PASS.
+
+## 2026-11-30 processkit dependency verification
+
+- Select v0.2.1 while retaining the repository-convention adjacent-source replacement. The replacement includes the unpublished Darwin lifecycle repair; a subsequent release version is intentionally undecided. No new public API or compatibility adapter was added.
+- Targeted go test ./indexprep -race -count=1 -timeout=180s and matching explicit-package go vet PASS. No full module/workspace tests were run. Fixed workspace GOCACHE/GOMODCACHE remain in use.
+
+## 2026-11-30 published processkit v0.2.2 migration
+
+- Select v0.2.2, published by the user, retaining the established adjacent-source replacement. The downloaded tag resolves to afd24f9cde7765a91c2994701bf5bd0a35ab4ed0 and includes the accepted Darwin group-exit repair; all local processrunner production Go sources match the released sources. No API adapter or parallel startup entry point was added.
+- GOWORK=off go test -mod=readonly -race -count=1 -timeout=240s ./indexprep and matching explicit-package go vet PASS. Semantic real-language tests require installed servers and did not use unavailable-server skips. Fixed workspace Go caches were reused. No full module/workspace tests were run.
+
+## 2026-11-30 SQLite closure continuation after published processkit dependency
+
+- Removing the local processkit replace exposed missing v0.2.2 checksums in CodeIndex. Download the already selected module and add only its module/go.mod checksums. Preserve existing go.mod changes and all unrelated work; no branch switch or business logic change.
+- Initialize the shared Go environment, then retain GOWORK=off. Incremental/Shadow/import targeted indexer tests pass in full mode (25.054s); indexprep/indexer/diagnostic vet passes. No workspace-wide suite or new coverage measurement.
+- One normal current-workspace run accepts stable build/source inputs:172.921s,279.593750 sampled CPU seconds,Job peak2716475392B,591982592B database. Current facts:34737 nodes,164142 edges,2130 imports,1082 binding candidates,3630 edge candidates,196 constants,146 diagnostic payload sets. Quality remains139partial/one truncation/2516missing definitions. Final audit and supplemental read-only checks pass; route-function reference is reads/ast_resolved, controller-service relation is calls/ast_resolved.
+- Historical TEMP raw data and frozen files were removed. Re-freeze the available363file/16244017B original and record per-file hashes; matching size/count does not establish historical byte identity. Current Go catalog/dependency inputs and graph totals differ from recorded O30. No old-binary rerun, full-graph equality claim, shrink speedup claim or causal regression claim. The original pre-shrink large-workspace comparison remains missing and requires explicit acceptance-scope decision before marking the plan implemented.
+- Supplemental FTS LEFT JOIN caused an expensive virtual-table scan; stop only the verified owned read-only process and replace the check with bidirectional EXCEPT. It runs after measurement and changes no product query. Evidence TEMP/sqlite-final-e7e73dd77101; permanent conclusions in TODO/[已实施]SQLite存储缩减方案.md section23.
+
+### SQLite limited-scope closure approved
+
+The user explicitly accepted functional/current-run closure while retaining unproven historical performance benefits. Update the plan acceptance scope and mark its filename implemented; historical performance and percentile regression checks remain unverified, not passed. Preserve quality gaps and actual test-version boundaries. Documentation only; no new code, tests or measurement in this closure step.

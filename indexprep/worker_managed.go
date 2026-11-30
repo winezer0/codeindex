@@ -30,11 +30,11 @@ func startWorkerProcess(executable string, arguments []string, options WorkerOpt
 	if runtime.GOOS != "windows" && (options.CPUPercent > 0 || options.MemoryCommitLimitBytes > 0) {
 		return nil, ErrHardResourceLimitsUnsupported
 	}
-	process, streams, err := processrunner.StartStdioWithOptions(context.Background(), processrunner.Invocation{
+	process, streams, err := processrunner.StartStdio(context.Background(), processrunner.Invocation{
 		Binary: executable, Args: arguments, Stderr: os.Stderr,
-	}, processrunner.StartOptions{HideWindow: true, Limits: processrunner.ResourceLimits{
-		CPUPercent: options.CPUPercent, MemoryCommitBytes: options.MemoryCommitLimitBytes,
-	}})
+		HideWindow: true, Limits: processrunner.ResourceLimits{
+			CPUPercent: options.CPUPercent, MemoryCommitBytes: options.MemoryCommitLimitBytes,
+		}})
 	if err != nil {
 		return nil, err
 	}

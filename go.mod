@@ -10,7 +10,7 @@ require (
 	github.com/stretchr/testify v1.11.1
 	github.com/winezer0/goignore v0.0.2
 	github.com/winezer0/parser v0.1.1
-	github.com/winezer0/processkit v0.1.10
+	github.com/winezer0/processkit v0.2.2
 	github.com/winezer0/semantic v0.0.3
 	github.com/winezer0/slogs v0.1.5
 	golang.org/x/mod v0.38.0
@@ -33,7 +33,6 @@ require (
 	github.com/fwcd/tree-sitter-kotlin v0.0.0-20260411204054-55622a49bd59 // indirect
 	github.com/gortexhq/tree-sitter-dart v0.1.0 // indirect
 	github.com/gortexhq/tree-sitter-swift v0.1.1-0.20260424235305-8dde3a3327dd // indirect
-	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mattn/go-pointer v0.0.1 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
@@ -62,5 +61,3 @@ require (
 replace github.com/winezer0/parser => ../parser
 
 replace github.com/winezer0/semantic => ../semantic
-
-replace github.com/winezer0/processkit => ../../processkit

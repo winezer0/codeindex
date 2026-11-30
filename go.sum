@@ -1,4 +1,3 @@
-github.com/creack/pty v1.1.9/go.mod h1:oKZEueFk5CKHvIhNR5MUki03XCEU+Q6VDXinZuGJ33E=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1VwoXQT9A3Wy9MM3WgvqSxFWenqJduM=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dlclark/regexp2 v1.11.0 h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=
@@ -85,6 +84,8 @@ github.com/tree-sitter/tree-sitter-typescript v0.23.2 h1:/Odvphn18PniVixb9e97X0D
 github.com/tree-sitter/tree-sitter-typescript v0.23.2/go.mod h1:zjzMXT/Ulffel2xfOcAkQQkiAkmgnbtPGlFQw/5X4xA=
 github.com/winezer0/goignore v0.0.2 h1:dPXvQv59H6lIMebmyKoJwY0eFMbwRNE13ozMYeynGso=
 github.com/winezer0/goignore v0.0.2/go.mod h1:AJlkITdkJ7wo1WnXVkvMXltgN4/4r+7uFxNlWiF3b50=
+github.com/winezer0/processkit v0.2.2 h1:BW0bPyvKGbrSDmZ36ATwKQC3V+fqJUt3Tp6ANCTXpsk=
+github.com/winezer0/processkit v0.2.2/go.mod h1:LsgfqM2VizSS71gydqk+IgDaqBOCkPoGG3b0uKQ2ioQ=
 github.com/winezer0/slogs v0.1.5 h1:c74nq3/L0GXaTGbN111Bc9jV2gMcwaKPbDRidcDQQ3U=
 github.com/winezer0/slogs v0.1.5/go.mod h1:d0zxOVPSnC8CUI9imzOVsJ5ki8Yf50vz4mqdJUvqtpQ=
 golang.org/x/mod v0.38.0 h1:MECBjubtXD7yj4HrhIUcywNaGeNVUdfVnxmPajOk4yk=
