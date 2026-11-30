@@ -8,11 +8,13 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"syscall"
 
 	"github.com/winezer0/processkit/processrunner"
 )
 
 const statusCommitmentLimit = uint32(0xC000012D)
+const windowsCommitmentLimit = syscall.Errno(1455)
 
 const (
 	workerAccountingFailureMessage = "worker resource accounting failed"
@@ -36,9 +38,17 @@ func startWorkerProcess(executable string, arguments []string, options WorkerOpt
 			CPUPercent: options.CPUPercent, MemoryCommitBytes: options.MemoryCommitLimitBytes,
 		}})
 	if err != nil {
-		return nil, err
+		return nil, classifyWorkerStartError(err, options)
 	}
 	return &workerHandle{process: process, stdin: streams.Stdin, stdout: streams.Stdout}, nil
+}
+
+// classifyWorkerStartError retains native startup evidence when a commit budget prevents creation.
+func classifyWorkerStartError(err error, options WorkerOptions) error {
+	if runtime.GOOS == "windows" && options.MemoryCommitLimitBytes > 0 && errors.Is(err, windowsCommitmentLimit) {
+		return errors.Join(ErrWorkerResourceLimit, err)
+	}
+	return err
 }
 
 // wait shares final exit and cleanup results with every caller.

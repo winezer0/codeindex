@@ -3,6 +3,8 @@
 package indexprep
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -191,4 +193,31 @@ func measureWorkerCPU(t *testing.T, options WorkerOptions) time.Duration {
 		t.Fatal(err)
 	}
 	return usage.UserTime + usage.SystemTime
+}
+
+// TestWorkerStartupResourceClassification distinguishes commit failures from other startup errors.
+func TestWorkerStartupResourceClassification(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		err     error
+		options WorkerOptions
+		limited bool
+	}{
+		{"commit limit", windows.ERROR_COMMITMENT_LIMIT, WorkerOptions{MemoryCommitLimitBytes: 16 << 20}, true},
+		{"wrapped commit limit", fmt.Errorf("start: %w", windows.ERROR_COMMITMENT_LIMIT), WorkerOptions{MemoryCommitLimitBytes: 16 << 20}, true},
+		{"no memory limit", windows.ERROR_COMMITMENT_LIMIT, WorkerOptions{}, false},
+		{"CPU limit only", windows.ERROR_COMMITMENT_LIMIT, WorkerOptions{CPUPercent: 25}, false},
+		{"access denied", windows.ERROR_ACCESS_DENIED, WorkerOptions{MemoryCommitLimitBytes: 16 << 20}, false},
+		{"message only", errors.New(windows.ERROR_COMMITMENT_LIMIT.Error()), WorkerOptions{MemoryCommitLimitBytes: 16 << 20}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := classifyWorkerStartError(test.err, test.options)
+			if errors.Is(got, ErrWorkerResourceLimit) != test.limited {
+				t.Fatalf("resource classification = %v, want limited=%t", got, test.limited)
+			}
+			if !errors.Is(got, test.err) {
+				t.Fatalf("native startup error lost: %v", got)
+			}
+		})
+	}
 }
