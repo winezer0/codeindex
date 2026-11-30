@@ -30,7 +30,7 @@ func TestRuleWorkbenchUsesCurrentIndex(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(source, "main.go"), []byte("package main\nvar password = \"secret\"\nfunc isolatedSink() {}\n"), 0600))
 	enabled := false
 	settings := scanconfig.RuleConfig{BuiltinEnabled: &enabled, UserDir: filepath.Join(root, "rules")}
-	current := rule.Rule{ID: "custom-secret", Name: "same name", Description: "find secrets", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, Verify: "secret", Locate: rule.LocateCode, Languages: []string{"go"}, Sinks: []string{"secret"}}
+	current := rule.Rule{ID: "custom-secret", Name: "same name", Description: "find secrets", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, ConfirmationKind: "secret", Locate: rule.LocateCode, Languages: []string{"go"}, Sinks: []string{"secret"}}
 	_, err := catalog.New(settings).Save(current, "")
 	require.NoError(t, err)
 	handler, state, err := newWorkbench(nil, settings)
@@ -94,7 +94,7 @@ func TestRuleWorkbenchUsesCurrentIndex(t *testing.T) {
 	for _, shape := range []string{"source_only", "sink_only"} {
 		t.Run(shape, func(t *testing.T) {
 			graphRule := rule.Rule{ID: "root-" + shape, Name: "isolated endpoint", Description: "find isolated function",
-				Severity: rule.SeverityInfo, Category: "custom", Mode: rule.ModeCF, Verify: "data", Locate: rule.LocateNode, Languages: []string{"go"}}
+				Severity: rule.SeverityInfo, Category: "custom", Mode: rule.ModeCF, ConfirmationKind: "data", Locate: rule.LocateNode, Languages: []string{"go"}}
 			if shape == "source_only" {
 				graphRule.Sources = []string{"isolatedSink"}
 			} else {

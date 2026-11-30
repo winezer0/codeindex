@@ -9,7 +9,7 @@ import (
 )
 
 func TestRuleValidateTestCases(t *testing.T) {
-	base := Rule{Verify: "data",
+	base := Rule{ConfirmationKind: "data",
 		Name: "embedded-test", Description: "test",
 		Severity: SeverityHigh, Category: CategoryCommandInjection,
 		Mode: ModeCF, Locate: LocateNode, Languages: []string{"go"}, Sinks: []string{"sink"},
@@ -38,7 +38,7 @@ func TestRuleValidateTestCases(t *testing.T) {
 }
 
 func TestRuleTestCasesRoundTripYAMLAndJSON(t *testing.T) {
-	document := RuleFile{Rules: []Rule{{Verify: "data",
+	document := RuleFile{Rules: []Rule{{ConfirmationKind: "data",
 		Name: "embedded-test", Description: "test", Severity: SeverityHigh, Category: CategoryCommandInjection,
 		Mode: ModeCF, Locate: LocateNode, Languages: []string{"go"}, Sinks: []string{"sink"},
 		TestCases: []RuleTestCase{{Name: "match", Expect: TestExpectMatch, Files: []RuleTestFile{{Path: "main.go", Content: "package main\n"}}}},

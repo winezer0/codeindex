@@ -58,6 +58,8 @@ func TestSharedManagementHTTP(t *testing.T) {
 	response := request(http.MethodGet, "/api/security/rules", nil, http.StatusOK)
 	require.Contains(t, response.Body.String(), `"origin":"builtin"`)
 	require.Contains(t, response.Body.String(), `"builtin_enabled":true`)
+	require.Contains(t, response.Body.String(), `"confirmation_kind":`)
+	require.NotContains(t, response.Body.String(), `"verify":`)
 	current.Rule.Description = "replacement"
 	request(http.MethodPut, "/api/security/rules/"+current.Rule.ID, saveRuleRequest{Rule: current.Rule, Revision: current.Revision}, http.StatusOK)
 	entries, err := source.List()
@@ -82,4 +84,20 @@ func TestSharedManagementHTTP(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "custom-id", loaded.Rules[0].ID)
 	require.Len(t, loaded.Rules, 1)
+}
+
+// TestRuleHTTPLegacyConfirmation rejects old requests before persisting a definition.
+func TestRuleHTTPLegacyConfirmation(t *testing.T) {
+	source := catalog.New(scanconfig.RuleConfig{UserDir: t.TempDir()})
+	mux := http.NewServeMux()
+	owner := Register(mux, source, testTransport())
+	defer owner.Shutdown(t.Context())
+	for _, fields := range []string{`"verify":"data"`, `"verify":null`, `"confirmation_kind":"state","verify":"data"`} {
+		t.Run(fields, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/security/rules", strings.NewReader(`{"rule":{`+fields+`}}`)))
+			require.Equal(t, http.StatusBadRequest, response.Code)
+			require.JSONEq(t, `{"error":"rule: field verify has been removed; use confirmation_kind instead"}`, response.Body.String())
+		})
+	}
 }

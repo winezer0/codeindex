@@ -15,7 +15,7 @@ func TestLoaderReadsGroupedRuleFilters(t *testing.T) {
       severity: high
       category: command_injection
       match: call
-      verify: data
+      confirmation_kind: data
       sources: ["app.Input"]
       sinks: ["os/exec.Command"]
       source_filters:
@@ -69,7 +69,7 @@ func TestLoaderReadsGroupedRuleFilters(t *testing.T) {
 
 func TestRuleValidateRejectsEmptyGroupedFilterValues(t *testing.T) {
 	base := func() Rule {
-		return Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "filters", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: []string{"source"}, Sinks: []string{"sink"}}
+		return Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "filters", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: []string{"source"}, Sinks: []string{"sink"}}
 	}
 	tests := []struct {
 		name   string

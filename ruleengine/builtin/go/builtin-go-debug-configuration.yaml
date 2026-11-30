@@ -10,7 +10,7 @@ rules:
     category: config.security
     languages: [go]
     match: direct
-    verify: config
+    confirmation_kind: config
     locate: CODE
     sinks:
       - "(?im)\\b[A-Za-z_][A-Za-z0-9_.]*\\.SetMode[\\t ]*\\([\\t ]*(?:[A-Za-z_][A-Za-z0-9_]*\\.)?DebugMode[\\t ]*\\)"

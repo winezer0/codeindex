@@ -60,7 +60,7 @@ func TestManagementRequestBoundaries(t *testing.T) {
 	source := rule.NewFileCatalog(t.TempDir())
 	owner := Register(mux, source, testTransport())
 	defer owner.Shutdown(context.Background())
-	current := rule.Rule{ID: "one", Name: "One", Description: "Secret marker", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, Verify: "secret", Locate: rule.LocateCode, Sinks: []string{"secret"}, TestCases: []rule.RuleTestCase{{Name: "match", Expect: "match", Files: []rule.RuleTestFile{{Path: "sample.txt", Content: "secret"}}}}}
+	current := rule.Rule{ID: "one", Name: "One", Description: "Secret marker", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, ConfirmationKind: "secret", Locate: rule.LocateCode, Sinks: []string{"secret"}, TestCases: []rule.RuleTestCase{{Name: "match", Expect: "match", Files: []rule.RuleTestFile{{Path: "sample.txt", Content: "secret"}}}}}
 	entry, err := source.Save(current, "")
 	require.NoError(t, err)
 	request := func(method, path, body string, want int) *httptest.ResponseRecorder {

@@ -20,7 +20,7 @@ rules:
       max_depth: 24
       match: taint
       locate: NODE
-      verify: data
+      confirmation_kind: data
       test_cases:
         - name: detects connected source and sink
           expect: match

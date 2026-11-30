@@ -3,7 +3,7 @@ rules:
       name: Go - command execution syntax
       description: matches Go command execution call syntax in source files
       match: direct
-      verify: data
+      confirmation_kind: data
       severity: high
       category: injection.command
       languages:

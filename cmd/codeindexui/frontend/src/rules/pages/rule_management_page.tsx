@@ -324,7 +324,7 @@ function RuleDetail({ rule, locale }: { rule?: SecurityRule; locale: string }) {
     [t('ruleCategory'), rule.category],
     [t('severity'), rule.severity],
     [t('ruleMode'), rule.match],
-    [t('ruleVerify'), rule.verify],
+    [t('ruleConfirmationKind'), rule.confirmation_kind],
     [t('ruleLocate'), rule.locate],
     [t('languages'), rule.languages?.join(', ')],
     [t('suffixes'), rule.suffixes?.join(' | ')],

@@ -17,7 +17,7 @@ func TestValidateLanguages(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			err := (&Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+			err := (&Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 				Name: "language-validation", Severity: SeverityHigh, Category: CategorySensitiveDataLeak, Mode: ModeNone,
 				Languages: test.languages, Sinks: []string{"password"},
 			}).Validate()
@@ -30,7 +30,7 @@ func TestValidateLanguages(t *testing.T) {
 
 // TestValidateCodeValidRegex tests that valid code patterns pass validation.
 func TestValidateCodeValidRegex(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:     "reg-valid",
 		Severity: SeverityHigh,
 		Category: CategorySensitiveDataLeak,
@@ -44,7 +44,7 @@ func TestValidateCodeValidRegex(t *testing.T) {
 
 // TestValidateCodeInvalidRegex tests that an invalid code pattern returns an error.
 func TestValidateCodeInvalidRegex(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:  "reg-invalid",
 		Mode:  ModeNone,
 		Sinks: []string{"[invalid"},
@@ -56,7 +56,7 @@ func TestValidateCodeInvalidRegex(t *testing.T) {
 
 // TestValidateCodeMultiplePatterns tests that multiple code patterns pass validation.
 func TestValidateCodeMultiplePatterns(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:     "pii-valid",
 		Severity: SeverityHigh,
 		Category: CategorySensitiveDataLeak,
@@ -70,7 +70,7 @@ func TestValidateCodeMultiplePatterns(t *testing.T) {
 
 // TestValidateCodePatternWithSourceMetadata tests that code patterns validate with source metadata.
 func TestValidateCodePatternWithSourceMetadata(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:     "comp-valid",
 		Severity: SeverityHigh,
 		Category: CategorySensitiveDataLeak,
@@ -85,7 +85,7 @@ func TestValidateCodePatternWithSourceMetadata(t *testing.T) {
 
 // TestValidateCodeInvalidPatterns tests that invalid code patterns return an error.
 func TestValidateCodeInvalidPatterns(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:    "comp-invalid",
 		Mode:    ModeNone,
 		Sources: []string{"main"},

@@ -22,5 +22,5 @@ rules:
       sinks:
         - CODEINDEX_UI_TEST_MARKER_2
       match: direct
-      verify: secret
+      confirmation_kind: secret
       locate: CODE

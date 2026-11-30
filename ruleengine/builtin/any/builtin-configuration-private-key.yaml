@@ -39,5 +39,5 @@ rules:
       sinks:
         - (?s)-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----
       match: direct
-      verify: secret
+      confirmation_kind: secret
       locate: CODE

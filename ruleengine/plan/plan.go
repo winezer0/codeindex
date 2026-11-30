@@ -11,7 +11,7 @@ import (
 )
 
 // SchemaVersion identifies the serialized scan plan schema.
-const SchemaVersion = "scan-plan/v3"
+const SchemaVersion = "scan-plan/v4"
 
 // ExecutionStatus is the shared contract for executing one frozen rule task.
 type ExecutionStatus string
@@ -57,7 +57,7 @@ type ScanPlan struct {
 type PlannedRule struct {
 	ID                string            `json:"id"`
 	Mode              rule.RuleMode     `json:"match"`
-	Verify            evidencekind.Kind `json:"verify"`
+	ConfirmationKind  evidencekind.Kind `json:"confirmation_kind"`
 	Category          string            `json:"category"`
 	Languages         []string          `json:"languages,omitempty"`
 	Suffixes          []string          `json:"suffixes,omitempty"`

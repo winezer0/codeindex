@@ -110,7 +110,7 @@ describe('SecurityPage', () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [] })
     const structuredReport: AuditReport = {
       summary: 'Structured path',
-      rules: [{ id: 'id-command-exec', name: 'command-exec', description: 'Command execution rule', severity: 'critical', category: 'command', match: 'call', verify: 'data', sinks: ['os/exec.Command'], edge_filters: { kinds: ['calls'] } }],
+      rules: [{ id: 'id-command-exec', name: 'command-exec', description: 'Command execution rule', severity: 'critical', category: 'command', match: 'call', confirmation_kind: 'data', sinks: ['os/exec.Command'], edge_filters: { kinds: ['calls'] } }],
       candidates: { candidates: [{
         ...report.candidates!.candidates![0],
         evidence: [{
@@ -224,7 +224,7 @@ describe('SecurityPage', () => {
   })
 
   it('scans only the selected rules', async () => {
-    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE' }] })
+    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE' }] })
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
     await waitFor(() => expect(screen.getByText(/Rule filter \(0\)/)).toBeTruthy())
@@ -236,7 +236,7 @@ describe('SecurityPage', () => {
   })
 
   it('preserves an explicit empty selection instead of running every rule', async () => {
-    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'one', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE' }] })
+    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'one', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE' }] })
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true }} onReport={vi.fn()} />)
     await screen.findByText(/Rule filter \(0\)/)
@@ -249,7 +249,7 @@ describe('SecurityPage', () => {
   })
 
   it('preselects a rule sent from rule management without starting a scan', async () => {
-    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'target', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE' }] })
+    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'target', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE' }] })
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true } as Status} initialRuleID="target" onReport={vi.fn()} />)
     await waitFor(() => expect(screen.getByText(/Rule filter \(1\)/)).toBeTruthy())
@@ -259,7 +259,7 @@ describe('SecurityPage', () => {
   })
 
   it('keeps the requested rule until a project becomes ready', async () => {
-    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'target', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE' }] })
+    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [{ id: 'target', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE' }] })
     const view = render(<SecurityPage status={{ ready: false } as Status} initialRuleID="target" onReport={vi.fn()} />)
     expect(loadSecurityRules).not.toHaveBeenCalled()
     view.rerender(<SecurityPage status={{ ready: true } as Status} initialRuleID="target" onReport={vi.fn()} />)
@@ -295,9 +295,9 @@ describe('SecurityPage', () => {
 
   it('filters rule options by mode, locate and language', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-      { id: 'id-command-go', name: 'command-go', description: 'Go command rule', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE', languages: ['Go'] },
-      { id: 'id-command-java', name: 'command-java', description: 'Java command rule', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'NODE', languages: ['Java'] },
-      { id: 'id-data-go', name: 'data-go', description: 'Go data rule', severity: 'medium', category: 'data', match: 'taint', verify: 'data', locate: 'CODE', languages: ['Go'] },
+      { id: 'id-command-go', name: 'command-go', description: 'Go command rule', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE', languages: ['Go'] },
+      { id: 'id-command-java', name: 'command-java', description: 'Java command rule', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'NODE', languages: ['Java'] },
+      { id: 'id-data-go', name: 'data-go', description: 'Go data rule', severity: 'medium', category: 'data', match: 'taint', confirmation_kind: 'data', locate: 'CODE', languages: ['Go'] },
     ] })
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
     await waitFor(() => expect(screen.getByText(/Rule filter \(0\)/)).toBeTruthy())
@@ -332,8 +332,8 @@ describe('SecurityPage', () => {
 
   it('adds rules from severity shortcuts without clearing existing selections', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-      { id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE' },
-      { id: 'id-weak-hash', name: 'weak-hash', description: 'Weak hash', severity: 'low', category: 'crypto', match: 'direct', verify: 'data', locate: 'CODE' },
+      { id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE' },
+      { id: 'id-weak-hash', name: 'weak-hash', description: 'Weak hash', severity: 'low', category: 'crypto', match: 'direct', confirmation_kind: 'data', locate: 'CODE' },
     ] })
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
@@ -347,8 +347,8 @@ describe('SecurityPage', () => {
 
   it('filters rules by mode and toggles a rule by clicking its name', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-      { id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', verify: 'data', locate: 'CODE', sources: ['pkg.InitRouter'], sinks: ['exec\\.Command'], edge_filters: { kinds: ['calls'] }, max_depth: 8 },
-      { id: 'id-weak-hash', name: 'weak-hash', description: 'Weak hash', severity: 'low', category: 'crypto', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['md5'] },
+      { id: 'id-command-injection', name: 'command-injection', description: 'Command execution', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', locate: 'CODE', sources: ['pkg.InitRouter'], sinks: ['exec\\.Command'], edge_filters: { kinds: ['calls'] }, max_depth: 8 },
+      { id: 'id-weak-hash', name: 'weak-hash', description: 'Weak hash', severity: 'low', category: 'crypto', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['md5'] },
     ] })
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)

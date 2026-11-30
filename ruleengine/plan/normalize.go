@@ -67,7 +67,7 @@ func normalizeRules(values []rule.Rule, modes []rule.RuleMode) ([]PlannedRule, e
 		}
 		matched[mode] = true
 		result = append(result, PlannedRule{
-			ID: id, Mode: mode, Verify: current.Verify, Category: strings.TrimSpace(string(current.Category)),
+			ID: id, Mode: mode, ConfirmationKind: current.ConfirmationKind, Category: strings.TrimSpace(string(current.Category)),
 			Languages: normalizedStrings(current.Languages), Suffixes: normalizedSuffixes(current.Suffixes), DefinitionDigest: definitionDigest,
 			TextSuffixes: suffixes, RequiresFileReads: current.GetLocate() == rule.LocateCode,
 		})

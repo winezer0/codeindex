@@ -11,16 +11,16 @@ beforeEach(() => {
   localStorage.setItem('mgsast.locale', 'en-US')
   sessionStorage.removeItem('mgsast.rules.batch-test-id')
   vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-    { id: 'base', name: 'Cloud Key', description: 'Detects keys', severity: 'high', category: 'sensitive_data_leak', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['key'], origin: 'user', revision: 'r0', created_at: '2026-09-23T08:00:00Z', updated_at: '2026-09-24T08:00:00Z' },
-    { id: 'custom', name: 'Command Test', description: 'Commands', severity: 'high', category: 'command_injection', match: 'call', verify: 'data', locate: 'NODE', sinks: ['exec'], origin: 'user', revision: 'r1', test_cases: [{ name: 'detect', expect: 'match', files: [{ path: 'main.go', content: 'exec()' }] }] },
+    { id: 'base', name: 'Cloud Key', description: 'Detects keys', severity: 'high', category: 'sensitive_data_leak', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['key'], origin: 'user', revision: 'r0', created_at: '2026-09-23T08:00:00Z', updated_at: '2026-09-24T08:00:00Z' },
+    { id: 'custom', name: 'Command Test', description: 'Commands', severity: 'high', category: 'command_injection', match: 'call', confirmation_kind: 'data', locate: 'NODE', sinks: ['exec'], origin: 'user', revision: 'r1', test_cases: [{ name: 'detect', expect: 'match', files: [{ path: 'main.go', content: 'exec()' }] }] },
   ], severities: ['critical', 'high', 'medium', 'low', 'info'] })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('RuleManagementPage', () => {
   it('batch tests every filtered rule across pages and shows progress and cancellation', async () => {
-    const matching = Array.from({ length: 26 }, (_, index) => ({ id: `batch-${index}`, name: `Batch rule ${index}`, revision: `rev-${index}`, description: '', severity: 'high', category: 'test', match: 'direct', verify: 'data', test_cases: [{ name: 'sample', expect: 'match' as const, files: [{ path: 'sample.ini', content: 'key' }] }] }))
-    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [...matching, { id: 'excluded', name: 'Different rule', revision: 'other', description: '', severity: 'high', category: 'test', match: 'direct', verify: 'data' }] })
+    const matching = Array.from({ length: 26 }, (_, index) => ({ id: `batch-${index}`, name: `Batch rule ${index}`, revision: `rev-${index}`, description: '', severity: 'high', category: 'test', match: 'direct', confirmation_kind: 'data', test_cases: [{ name: 'sample', expect: 'match' as const, files: [{ path: 'sample.ini', content: 'key' }] }] }))
+    vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [...matching, { id: 'excluded', name: 'Different rule', revision: 'other', description: '', severity: 'high', category: 'test', match: 'direct', confirmation_kind: 'data' }] })
     const running: RuleBatchRun = { id: 'run-1', state: 'running', started_at: '2026-09-24T08:00:00Z', workers: 4, elapsed_ms: 10_000, estimated_total_ms: 100_000, counts: { total: 26, completed: 1, passed: 1, failed: 0, error: 0, skipped: 0, canceled: 0 }, results: matching.map((rule, index) => ({ id: rule.id, name: rule.name, revision: rule.revision, status: index === 0 ? 'passed' : 'pending', ...(index === 0 ? { report: { rule_name: rule.name, passed: true, duration_ms: 1_000, cases: [{ name: 'sample', expect: 'match', matched: true, passed: true, finding_count: 1 }] } } : {}) })) }
     vi.mocked(startRuleBatchTests).mockResolvedValue(running)
     vi.mocked(getRuleBatchTests).mockResolvedValue(running)
@@ -59,12 +59,12 @@ describe('RuleManagementPage', () => {
 
   it('shows all-rule severity totals even when the table is filtered', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-      { id: 'critical', name: 'Critical rule', description: '', severity: 'critical', category: 'test', match: 'direct', verify: 'data' },
-      { id: 'high', name: 'High rule', description: '', severity: 'HIGH', category: 'test', match: 'direct', verify: 'data' },
-      { id: 'medium', name: 'Medium rule', description: '', severity: 'medium', category: 'test', match: 'direct', verify: 'data' },
-      { id: 'low', name: 'Low rule', description: '', severity: 'low', category: 'test', match: 'direct', verify: 'data' },
-      { id: 'info', name: 'Info rule', description: '', severity: 'info', category: 'test', match: 'direct', verify: 'data' },
-      { id: 'unknown', name: 'Unknown rule', description: '', severity: 'legacy', category: 'test', match: 'direct', verify: 'data' },
+      { id: 'critical', name: 'Critical rule', description: '', severity: 'critical', category: 'test', match: 'direct', confirmation_kind: 'data' },
+      { id: 'high', name: 'High rule', description: '', severity: 'HIGH', category: 'test', match: 'direct', confirmation_kind: 'data' },
+      { id: 'medium', name: 'Medium rule', description: '', severity: 'medium', category: 'test', match: 'direct', confirmation_kind: 'data' },
+      { id: 'low', name: 'Low rule', description: '', severity: 'low', category: 'test', match: 'direct', confirmation_kind: 'data' },
+      { id: 'info', name: 'Info rule', description: '', severity: 'info', category: 'test', match: 'direct', confirmation_kind: 'data' },
+      { id: 'unknown', name: 'Unknown rule', description: '', severity: 'legacy', category: 'test', match: 'direct', confirmation_kind: 'data' },
     ], severities: ['critical', 'high', 'medium', 'low', 'info'] })
     render(<RuleManagementPage onRun={vi.fn()} />)
     const metricValue = (label: string) => Array.from(document.querySelectorAll('.rule-management-metrics .metric')).find((metric) => metric.querySelector('.metric-label')?.textContent === label)?.querySelector('strong')?.textContent
@@ -98,9 +98,9 @@ describe('RuleManagementPage', () => {
 
   it('combines checkbox filters across groups and keeps candidate counts global', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [
-      { id: 'a', name: 'Go CF', description: '', severity: 'high', category: 'command', match: 'call', verify: 'data', languages: ['go'], test_cases: [{ name: 'case', expect: 'match', files: [] }] },
-      { id: 'b', name: 'Python CF', description: '', severity: 'medium', category: 'command', match: 'call', verify: 'data', languages: ['python'] },
-      { id: 'c', name: 'Go NONE', description: '', severity: 'high', category: 'crypto', match: 'direct', verify: 'data', languages: ['go'] },
+      { id: 'a', name: 'Go CF', description: '', severity: 'high', category: 'command', match: 'call', confirmation_kind: 'data', languages: ['go'], test_cases: [{ name: 'case', expect: 'match', files: [] }] },
+      { id: 'b', name: 'Python CF', description: '', severity: 'medium', category: 'command', match: 'call', confirmation_kind: 'data', languages: ['python'] },
+      { id: 'c', name: 'Go NONE', description: '', severity: 'high', category: 'crypto', match: 'direct', confirmation_kind: 'data', languages: ['go'] },
     ], severities: ['critical', 'high', 'medium', 'low', 'info'] })
     render(<RuleManagementPage onRun={vi.fn()} />)
     await waitFor(() => expect(screen.getByText('Go CF')).toBeTruthy())
@@ -167,7 +167,7 @@ describe('RuleManagementPage', () => {
   it('paginates 25 rules and sorts both visible data columns', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: Array.from({ length: 73 }, (_, index) => ({
       id: `rule-${index}`, name: `Rule ${String(index).padStart(2, '0')}`, description: `Description ${String(index).padStart(2, '0')}`,
-      severity: 'high', category: 'test', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['secret'],
+      severity: 'high', category: 'test', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['secret'],
       updated_at: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
     })), severities: ['critical', 'high', 'medium', 'low', 'info'] })
     render(<RuleManagementPage onRun={vi.fn()} />)
@@ -202,7 +202,7 @@ describe('RuleManagementPage', () => {
   it('creates a rule in a dialog and returns to the table after save', async () => {
     vi.mocked(loadSecurityRules).mockResolvedValue({ rules: [], severities: ['critical', 'high', 'medium', 'low', 'info'] })
     vi.mocked(testSecurityRuleCases).mockResolvedValue({ rule_name: 'New secret', passed: true, duration_ms: 700, cases: [{ name: 'case-1', expect: 'match', matched: true, passed: true, finding_count: 1 }] })
-    vi.mocked(saveSecurityRule).mockResolvedValue({ entry: { rule: { id: 'new-id', name: 'New secret', description: 'Detects secret', severity: 'high', category: 'custom', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['secret'], test_cases: [], created_at: '2026-09-24T08:00:00Z', updated_at: '2026-09-24T08:00:00Z' }, origin: 'user', revision: 'rev' } })
+    vi.mocked(saveSecurityRule).mockResolvedValue({ entry: { rule: { id: 'new-id', name: 'New secret', description: 'Detects secret', severity: 'high', category: 'custom', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['secret'], test_cases: [], created_at: '2026-09-24T08:00:00Z', updated_at: '2026-09-24T08:00:00Z' }, origin: 'user', revision: 'rev' } })
     render(<RuleManagementPage onRun={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'New Rule' }))
     expect(screen.getByRole('dialog')).toBeTruthy()

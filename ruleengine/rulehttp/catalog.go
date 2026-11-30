@@ -32,34 +32,34 @@ func (s *handler) builtinRule(w http.ResponseWriter, r *http.Request) {
 }
 
 type securityRule struct {
-	BaseRevision    string                `json:"builtin_base_revision,omitempty"`
-	BuiltinChanged  bool                  `json:"builtin_changed,omitempty"`
-	BuiltinRevision string                `json:"builtin_revision,omitempty"`
-	Overridden      bool                  `json:"overridden,omitempty"`
-	Disabled        bool                  `json:"disabled,omitempty"`
-	ID              string                `json:"id,omitempty"`
-	CreatedAt       string                `json:"created_at,omitempty"`
-	UpdatedAt       string                `json:"updated_at,omitempty"`
-	Name            string                `json:"name"`
-	Description     string                `json:"description"`
-	Severity        string                `json:"severity"`
-	Category        string                `json:"category"`
-	Mode            string                `json:"match"`
-	Verify          string                `json:"verify"`
-	Locate          string                `json:"locate,omitempty"`
-	Languages       []string              `json:"languages,omitempty"`
-	Suffixes        []string              `json:"suffixes,omitempty"`
-	Sources         []string              `json:"sources,omitempty"`
-	Sinks           []string              `json:"sinks,omitempty"`
-	SourceFilters   *rule.EndpointFilters `json:"source_filters,omitempty"`
-	SinkFilters     *rule.EndpointFilters `json:"sink_filters,omitempty"`
-	Sanitizers      []string              `json:"sanitizers,omitempty"`
-	Gadgets         []string              `json:"gadgets,omitempty"`
-	MaxDepth        int                   `json:"max_depth"`
-	EdgeFilters     *rule.EdgeFilters     `json:"edge_filters,omitempty"`
-	TestCases       []rule.RuleTestCase   `json:"test_cases,omitempty"`
-	Origin          string                `json:"origin,omitempty"`
-	Revision        string                `json:"revision,omitempty"`
+	BaseRevision     string                `json:"builtin_base_revision,omitempty"`
+	BuiltinChanged   bool                  `json:"builtin_changed,omitempty"`
+	BuiltinRevision  string                `json:"builtin_revision,omitempty"`
+	Overridden       bool                  `json:"overridden,omitempty"`
+	Disabled         bool                  `json:"disabled,omitempty"`
+	ID               string                `json:"id,omitempty"`
+	CreatedAt        string                `json:"created_at,omitempty"`
+	UpdatedAt        string                `json:"updated_at,omitempty"`
+	Name             string                `json:"name"`
+	Description      string                `json:"description"`
+	Severity         string                `json:"severity"`
+	Category         string                `json:"category"`
+	Mode             string                `json:"match"`
+	ConfirmationKind string                `json:"confirmation_kind"`
+	Locate           string                `json:"locate,omitempty"`
+	Languages        []string              `json:"languages,omitempty"`
+	Suffixes         []string              `json:"suffixes,omitempty"`
+	Sources          []string              `json:"sources,omitempty"`
+	Sinks            []string              `json:"sinks,omitempty"`
+	SourceFilters    *rule.EndpointFilters `json:"source_filters,omitempty"`
+	SinkFilters      *rule.EndpointFilters `json:"sink_filters,omitempty"`
+	Sanitizers       []string              `json:"sanitizers,omitempty"`
+	Gadgets          []string              `json:"gadgets,omitempty"`
+	MaxDepth         int                   `json:"max_depth"`
+	EdgeFilters      *rule.EdgeFilters     `json:"edge_filters,omitempty"`
+	TestCases        []rule.RuleTestCase   `json:"test_cases,omitempty"`
+	Origin           string                `json:"origin,omitempty"`
+	Revision         string                `json:"revision,omitempty"`
 }
 
 // rules returns managed definitions and editor contracts.
@@ -98,7 +98,7 @@ func (s *handler) rules(w http.ResponseWriter, _ *http.Request) {
 			Overridden:      entry.Overridden, Disabled: entry.Disabled,
 			ID: current.ID, CreatedAt: current.CreatedAt, UpdatedAt: current.UpdatedAt, Origin: entry.Origin, Revision: entry.Revision, TestCases: append([]rule.RuleTestCase(nil), current.TestCases...),
 			Name: current.Name, Description: current.Description, Severity: string(current.Severity),
-			Category: string(current.Category), Mode: string(current.GetMode()), Verify: string(current.Verify), Locate: string(current.GetLocate()), Languages: append([]string(nil), current.Languages...), Suffixes: append([]string(nil), current.Suffixes...),
+			Category: string(current.Category), Mode: string(current.GetMode()), ConfirmationKind: string(current.ConfirmationKind), Locate: string(current.GetLocate()), Languages: append([]string(nil), current.Languages...), Suffixes: append([]string(nil), current.Suffixes...),
 			Sources: append([]string(nil), current.Sources...), Sinks: append([]string(nil), current.Sinks...),
 			SourceFilters: cloneEndpointFilters(current.SourceFilters), SinkFilters: cloneEndpointFilters(current.SinkFilters), Sanitizers: append([]string(nil), current.Sanitizers...),
 			Gadgets: append([]string(nil), current.Gadgets...), MaxDepth: current.MaxDepth,

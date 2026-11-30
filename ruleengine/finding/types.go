@@ -34,8 +34,8 @@ type Finding struct {
 	ResolutionState basetypes.QueryResolutionState `json:"resolution_state,omitempty"`
 
 	// Description carries rule guidance, never established source facts.
-	Description string            `json:"description,omitempty"`
-	Verify      evidencekind.Kind `json:"verify"`
+	Description      string            `json:"description,omitempty"`
+	ConfirmationKind evidencekind.Kind `json:"confirmation_kind"`
 
 	// Involved function nodes
 	Subject *toolscontract.NodeInfo `json:"subject,omitempty"`
@@ -106,5 +106,5 @@ func (finding *Finding) BindRule(current *rule.Rule) {
 	finding.Severity = current.Severity
 	finding.Category = current.Category
 	finding.Description = current.Description
-	finding.Verify = current.Verify
+	finding.ConfirmationKind = current.ConfirmationKind
 }

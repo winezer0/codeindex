@@ -20,14 +20,14 @@ func TestRunRuleModes(t *testing.T) {
 		t.Fatalf("write source: %v", err)
 	}
 	rules := &rule.RuleSet{Rules: []rule.Rule{
-		{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+		{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 			Name:     "invalid",
 			Severity: rule.SeverityHigh,
 			Category: rule.CategorySensitiveDataLeak,
 			Mode:     rule.ModeNone,
 			Sinks:    []string{"["},
 		},
-		{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+		{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 			Name:     "password",
 			Severity: rule.SeverityHigh,
 			Category: rule.CategorySensitiveDataLeak,
@@ -54,7 +54,7 @@ func TestRunRuleModes(t *testing.T) {
 func TestRunRuleModesFailFast(t *testing.T) {
 	config := NewEngineConfig()
 	config.SourceRoot = t.TempDir()
-	scanner := New(Resources{}, &rule.RuleSet{Rules: []rule.Rule{{Description: "Fixture audit guidance", Locate: "CODE", Verify: "data",
+	scanner := New(Resources{}, &rule.RuleSet{Rules: []rule.Rule{{Description: "Fixture audit guidance", Locate: "CODE", ConfirmationKind: "data",
 		Name:     "invalid",
 		Severity: rule.SeverityHigh,
 		Category: rule.CategorySensitiveDataLeak,

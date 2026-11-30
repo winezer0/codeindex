@@ -67,7 +67,7 @@ func TestNativeSQLiteUpgradeRetries(t *testing.T) {
 	producer := &observedProducer{t: t, root: root, driver: driver.ID}
 	coordinator, err := enrichment.NewCoordinator(store, producer)
 	require.NoError(t, err)
-	current := rule.Rule{Name: "source-to-sink", Description: "Native upgrade regression", Verify: evidencekind.Data,
+	current := rule.Rule{Name: "source-to-sink", Description: "Native upgrade regression", ConfirmationKind: evidencekind.Data,
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Locate: rule.LocateNode, Mode: rule.ModeTF,
 		Sources: []string{"Source"}, Sinks: []string{"Sink"}}
 	config := engine.NewEngineConfig()

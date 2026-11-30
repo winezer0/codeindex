@@ -7,9 +7,9 @@ export function EmptyState({ title, detail }: { title: string; detail?: string }
   return <div className="empty-state"><strong>{title}</strong>{detail && <span>{detail}</span>}</div>
 }
 
-export function RuleSelect({ value, onChange, children, ariaLabel, className = '' }: { value: string | undefined; onChange: (value: string) => void; children: ReactNode; ariaLabel?: string; className?: string }) {
+export function RuleSelect({ value, onChange, children, ariaLabel, ariaDescribedBy, required, className = '' }: { value: string | undefined; onChange: (value: string) => void; children: ReactNode; ariaLabel?: string; ariaDescribedBy?: string; required?: boolean; className?: string }) {
   return <span className={`security-rule-native-select${className ? ` ${className}` : ''}`}>
-    <select aria-label={ariaLabel} value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
+    <select aria-label={ariaLabel} aria-describedby={ariaDescribedBy} required={required} value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
     <ChevronDown size={16} aria-hidden="true" />
   </span>
 }

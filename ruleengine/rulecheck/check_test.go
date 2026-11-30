@@ -10,7 +10,7 @@ import (
 )
 
 func TestValidateSampleMatchesParsedNodeRule(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "go-command-injection", Description: "test node matching",
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection,
 		Mode: rule.ModeTF, Locate: rule.LocateNode, Languages: []string{"go"},
@@ -42,7 +42,7 @@ func main() {
 }
 
 func TestValidateSampleReportsSyntaxErrors(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "go-command-injection", Description: "test node matching",
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection,
 		Mode: rule.ModeTF, Locate: rule.LocateNode, Languages: []string{"go"},
@@ -58,7 +58,7 @@ func TestValidateSampleReportsSyntaxErrors(t *testing.T) {
 }
 
 func TestValidateSampleMatchesCodeRule(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "config-secret", Description: "test text matching",
 		Severity: rule.SeverityHigh, Category: rule.CategorySensitiveDataLeak,
 		Mode: rule.ModeNone, Locate: rule.LocateCode, Suffixes: []string{".env"},
@@ -75,7 +75,7 @@ func TestValidateSampleMatchesCodeRule(t *testing.T) {
 
 // TestValidateSampleCodeSuffixUnion verifies the production file-selection contract.
 func TestValidateSampleCodeSuffixUnion(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "config-secret", Description: "test text matching",
 		Severity: rule.SeverityHigh, Category: rule.CategorySensitiveDataLeak,
 		Mode: rule.ModeNone, Locate: rule.LocateCode,
@@ -90,7 +90,7 @@ func TestValidateSampleCodeSuffixUnion(t *testing.T) {
 }
 
 func TestValidateSampleIndexesMultipleGoFilesWithoutGoMod(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "go-command-injection", Description: "test cross-file node matching",
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection,
 		Mode: rule.ModeTF, Locate: rule.LocateNode, Languages: []string{"go"},
@@ -116,7 +116,7 @@ func runCommand(value string) {}
 }
 
 func TestValidateSampleTreatsPatternsAsAlternativesWithinRole(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "config-secret", Description: "test alternatives",
 		Severity: rule.SeverityHigh, Category: rule.CategorySensitiveDataLeak,
 		Mode: rule.ModeNone, Locate: rule.LocateCode, Suffixes: []string{".env"},

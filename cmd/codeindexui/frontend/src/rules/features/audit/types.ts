@@ -125,7 +125,7 @@ export type SecurityRule = {
   severity: string
   category: string
   match: string
-  verify: string
+  confirmation_kind: string
   locate?: 'NODE' | 'CODE' | string
   languages?: string[]
   suffixes?: string[]

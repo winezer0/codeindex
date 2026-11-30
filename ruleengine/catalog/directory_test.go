@@ -99,7 +99,7 @@ func TestResolveUserDirectoryEnvironment(t *testing.T) {
 	require.NoDirExists(t, selected.Path)
 	disabled := false
 	catalog := New(scanconfig.RuleConfig{UserDir: selected.Path, BuiltinEnabled: &disabled})
-	current := rule.Rule{ID: "custom-rule", Name: "Custom", Description: "Test saving a definition", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, Verify: "secret", Locate: rule.LocateCode, Sinks: []string{"secret"}}
+	current := rule.Rule{ID: "custom-rule", Name: "Custom", Description: "Test saving a definition", Severity: rule.SeverityHigh, Category: "custom", Mode: rule.ModeNone, ConfirmationKind: "secret", Locate: rule.LocateCode, Sinks: []string{"secret"}}
 	saved, err := catalog.Save(current, "")
 	require.NoError(t, err)
 	require.Equal(t, current.ID, saved.Rule.ID)

@@ -21,7 +21,7 @@ import (
 // projectionRule supplies a complete rule contract for detached evidence projection.
 func projectionRule() *rule.Rule {
 	return &rule.Rule{Name: "portable", Description: "guidance", Locate: rule.LocateNode, Mode: rule.ModeTF,
-		Verify: "data", Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Sources: []string{"source"}, Sinks: []string{"sink"}}
+		ConfirmationKind: "data", Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Sources: []string{"source"}, Sinks: []string{"sink"}}
 }
 
 // projectionCandidate keeps native edge metadata, gaps and endpoint roles observable.

@@ -1,12 +1,44 @@
 package plan
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/winezer0/codeindex/ruleengine/rule"
 )
+
+// TestPlanConfirmationContractIdentity binds explicit confirmation requirements to frozen work.
+func TestPlanConfirmationContractIdentity(t *testing.T) {
+	root := t.TempDir()
+	writeTarget(t, root, "settings.txt", "marker")
+	current := regexRule("sample", rule.ModeNone, nil, []string{"marker"})
+	input := Input{SourceRoot: root, Modes: []rule.RuleMode{rule.ModeNone}, Rules: []rule.Rule{current}, Targets: []Target{{Path: "settings.txt"}}}
+	first, err := Build(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Rules[0].ConfirmationKind = "secret"
+	second, err := Build(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.SchemaVersion != "scan-plan/v4" || first.Digest == second.Digest || first.Rules[0].DefinitionDigest == second.Rules[0].DefinitionDigest {
+		t.Fatalf("confirmation contract did not invalidate plan identity: %#v, %#v", first, second)
+	}
+	encoded, err := json.Marshal(second.Rules[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if string(fields["confirmation_kind"]) != `"secret"` || fields["verify"] != nil {
+		t.Fatalf("unexpected planned contract: %s", encoded)
+	}
+}
 
 func TestBuild(t *testing.T) {
 	root := t.TempDir()
@@ -100,7 +132,7 @@ func TestEligibleFiles(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := EligibleFiles(files, &rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Languages: test.languages})
+			got := EligibleFiles(files, &rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Languages: test.languages})
 			if len(got) != len(test.want) {
 				t.Fatalf("EligibleFiles() = %#v, want %v", got, test.want)
 			}
@@ -150,7 +182,7 @@ func regexRule(name string, mode rule.RuleMode, languages, sinks []string) rule.
 	if mode == rule.ModeNone {
 		locate = rule.LocateCode
 	}
-	return rule.Rule{Locate: locate, Verify: "data", ID: name, Name: name, Description: "test", Severity: rule.SeverityHigh,
+	return rule.Rule{Locate: locate, ConfirmationKind: "data", ID: name, Name: name, Description: "test", Severity: rule.SeverityHigh,
 		Category: rule.CategoryCommandInjection, Mode: mode, Languages: languages, Sinks: sinks}
 }
 

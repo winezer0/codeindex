@@ -47,7 +47,7 @@ func TestNativeSinkSelection(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, owner.Close()) })
 			current := rule.Rule{Name: "sink selection", Description: "native sink enumeration", Locate: rule.LocateNode, Mode: rule.ModeCF,
-				Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Verify: evidencekind.Data,
+				Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, ConfirmationKind: evidencekind.Data,
 				Languages: []string{basetypes.LanguageJava}, Sinks: []string{scenario.selector}, SinkFilters: scenario.filters}
 			config := NewEngineConfig()
 			config.SourceRoot = root

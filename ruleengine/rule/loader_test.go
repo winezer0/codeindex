@@ -8,7 +8,7 @@ import (
 )
 
 func TestRule_GetMode_SinkOnlyCF(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call",
 		Name:     "test-single",
 		Sources:  nil,
 		Sinks:    []string{"crypto/md5.*"},
@@ -20,7 +20,7 @@ func TestRule_GetMode_SinkOnlyCF(t *testing.T) {
 }
 
 func TestRule_GetMode_CallFlow(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call",
 		Name:     "test-callflow",
 		Sources:  []string{"net/http.*HandleFunc"},
 		Sinks:    []string{"os/exec.Command"},
@@ -32,7 +32,7 @@ func TestRule_GetMode_CallFlow(t *testing.T) {
 }
 
 func TestRule_GetMode_Taint(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data",
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data",
 		Name:     "test-taint",
 		Mode:     ModeTF,
 		Sources:  []string{"http.Request.FormValue"},
@@ -49,7 +49,7 @@ func TestRule_GetMode_Invalid(t *testing.T) {
 		name string
 		rule *Rule
 	}{
-		{"空源汇", &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "empty", Sources: nil, Sinks: nil}},
+		{"空源汇", &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "empty", Sources: nil, Sinks: nil}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -62,44 +62,44 @@ func TestRule_GetMode_Invalid(t *testing.T) {
 
 func TestRule_Validate_SinkOnlyCF(t *testing.T) {
 	// valid sink-only match
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "valid", Severity: SeverityHigh, Category: CategoryCryptoMisuse, Sources: nil, Sinks: []string{"crypto/md5.*"}, MaxDepth: 0}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "valid", Severity: SeverityHigh, Category: CategoryCryptoMisuse, Sources: nil, Sinks: []string{"crypto/md5.*"}, MaxDepth: 0}
 	if err := r.Validate(); err != nil {
 		t.Errorf("合法规则不应返回错误: %v", err)
 	}
 }
 
 func TestRule_Validate_CallFlow(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "cf-valid", Severity: SeverityHigh, Category: CategoryCommandInjection, Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 10}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "cf-valid", Severity: SeverityHigh, Category: CategoryCommandInjection, Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 10}
 	if err := r.Validate(); err != nil {
 		t.Errorf("合法调用流规则不应返回错误: %v", err)
 	}
-	r2 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "cf-empty-src", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: nil, Sinks: []string{"b"}, MaxDepth: 10}
+	r2 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "cf-empty-src", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: nil, Sinks: []string{"b"}, MaxDepth: 10}
 	if err := r2.Validate(); err != nil {
 		t.Errorf("CF sink-only rule should validate: %v", err)
 	}
-	r3 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "cf-empty-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: []string{"a"}, MaxDepth: 10}
+	r3 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "cf-empty-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: []string{"a"}, MaxDepth: 10}
 	if err := r3.Validate(); err != nil {
 		t.Errorf("CF source-only rule should validate: %v", err)
 	}
 }
 
 func TestRule_Validate_Taint(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "taint-valid", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 12}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "taint-valid", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 12}
 	if err := r.Validate(); err != nil {
 		t.Errorf("合法污点规则不应返回错误: %v", err)
 	}
-	r2 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "taint-source", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, MaxDepth: 12}
+	r2 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "taint-source", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, MaxDepth: 12}
 	if err := r2.Validate(); err != nil {
 		t.Errorf("TF source-only rule should validate: %v", err)
 	}
-	r3 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "taint-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sinks: []string{"b"}, MaxDepth: 12}
+	r3 := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "taint-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sinks: []string{"b"}, MaxDepth: 12}
 	if err := r3.Validate(); err != nil {
 		t.Errorf("TF sink-only rule should validate: %v", err)
 	}
 }
 
 func TestRuleValidateTaintUsesExistingEndpoints(t *testing.T) {
-	r := &Rule{Locate: "NODE", Verify: "data",
+	r := &Rule{Locate: "NODE", ConfirmationKind: "data",
 		Name: "taint-slot", Description: "test", Severity: SeverityHigh, Category: CategoryCommandInjection,
 		Mode: ModeTF, Sources: []string{"Source"}, Sinks: []string{"os/exec.Command"},
 	}
@@ -109,7 +109,7 @@ func TestRuleValidateTaintUsesExistingEndpoints(t *testing.T) {
 }
 
 func TestRule_Validate_Unknown(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "unknown", Sources: nil, Sinks: nil}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "unknown", Sources: nil, Sinks: nil}
 	if err := r.Validate(); err == nil {
 		t.Error("unknown mode should error")
 	}
@@ -136,7 +136,7 @@ func TestLoader_LoadTolerant_SkipsInvalidRule(t *testing.T) {
 	data := `rules:
     - name: valid-sink-reverse
       match: call
-      verify: data
+      confirmation_kind: data
       severity: high
       category: command_injection
       sources: []
@@ -145,7 +145,7 @@ func TestLoader_LoadTolerant_SkipsInvalidRule(t *testing.T) {
       locate: NODE
     - name: invalid-empty-sink-cf
       match: call
-      verify: data
+      confirmation_kind: data
       severity: high
       category: command_injection
       sources: []
@@ -185,8 +185,8 @@ func TestLoaderLoadTolerantDirectory(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		filepath.Join(root, "ignored.txt"):  "not YAML",
-		filepath.Join(root, "invalid.yaml"): "rules:\n    - name: invalid\n      match: direct\n      verify: data\n      locate: CODE\n      severity: high\n      category: sensitive_data_leak\n      description: Fixture audit guidance\n",
-		filepath.Join(nested, "valid.yml"):  "rules:\n    - name: valid\n      match: direct\n      verify: data\n      locate: CODE\n      severity: high\n      category: sensitive_data_leak\n      sinks: ['secret']\n      description: Fixture audit guidance\n",
+		filepath.Join(root, "invalid.yaml"): "rules:\n    - name: invalid\n      match: direct\n      confirmation_kind: data\n      locate: CODE\n      severity: high\n      category: sensitive_data_leak\n      description: Fixture audit guidance\n",
+		filepath.Join(nested, "valid.yml"):  "rules:\n    - name: valid\n      match: direct\n      confirmation_kind: data\n      locate: CODE\n      severity: high\n      category: sensitive_data_leak\n      sinks: ['secret']\n      description: Fixture audit guidance\n",
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
@@ -203,9 +203,9 @@ func TestRuleSet_Count(t *testing.T) {
 	if rs.Count() != 0 {
 		t.Errorf("empty rule set Count should be 0, got %d", rs.Count())
 	}
-	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "r1"})
-	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "r2"})
-	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "r3"})
+	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "r1"})
+	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "r2"})
+	rs.Rules = append(rs.Rules, Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "r3"})
 	if rs.Count() != 3 {
 		t.Errorf("期望 Count=3，得到 %d", rs.Count())
 	}
@@ -213,9 +213,9 @@ func TestRuleSet_Count(t *testing.T) {
 
 func TestRule_MixedRules(t *testing.T) {
 	rules := []Rule{
-		{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "单点匹配", Sources: nil, Sinks: []string{"md5.*"}, MaxDepth: 0},
-		{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "调用流", Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 10},
-		{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "污点", Mode: ModeTF, Sources: []string{"c"}, Sinks: []string{"d"}, MaxDepth: 12},
+		{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "单点匹配", Sources: nil, Sinks: []string{"md5.*"}, MaxDepth: 0},
+		{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "调用流", Sources: []string{"a"}, Sinks: []string{"b"}, MaxDepth: 10},
+		{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "污点", Mode: ModeTF, Sources: []string{"c"}, Sinks: []string{"d"}, MaxDepth: 12},
 	}
 	expected := []RuleMode{ModeCF, ModeCF, ModeTF}
 	for i, r := range rules {
@@ -266,7 +266,7 @@ func TestRule_Validate_RemovesLongModeAliases(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: c.name, Mode: c.mode, Sources: []string{"a"}, Sinks: []string{"b"}}
+			r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: c.name, Mode: c.mode, Sources: []string{"a"}, Sinks: []string{"b"}}
 			if err := r.Validate(); err == nil {
 				t.Fatalf("expected removed mode alias %q to be invalid", c.mode)
 			}
@@ -290,28 +290,28 @@ func TestCategories(t *testing.T) {
 }
 
 func TestRule_GetMode_SinkOnlyCFExactConditions(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "exact-single", Sources: nil, Sinks: []string{"a"}, MaxDepth: 0}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "exact-single", Sources: nil, Sinks: []string{"a"}, MaxDepth: 0}
 	if mode := r.GetMode(); mode != ModeCF {
 		t.Errorf("期望 ModeCF，得到 %s", mode)
 	}
 }
 
 func TestRule_Validate_SinkOnlyCFWithEmptySinks(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", Name: "empty-sinks", Sources: nil, Sinks: nil, MaxDepth: 0}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", Name: "empty-sinks", Sources: nil, Sinks: nil, MaxDepth: 0}
 	if err := r.Validate(); err == nil {
 		t.Error("point mode with empty sinks should error")
 	}
 }
 
 func TestRule_Validate_CallFlowWithEmptySources(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "cf-empty-src", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: nil, Sinks: []string{"b"}, MaxDepth: 10}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "cf-empty-src", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeCF, Sources: nil, Sinks: []string{"b"}, MaxDepth: 10}
 	if err := r.Validate(); err != nil {
 		t.Errorf("CF sink-only rule should validate: %v", err)
 	}
 }
 
 func TestRule_Validate_TaintWithEmptySinks(t *testing.T) {
-	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Name: "taint-empty-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, Sinks: nil, MaxDepth: 12}
+	r := &Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Name: "taint-empty-sink", Severity: SeverityHigh, Category: CategoryCommandInjection, Mode: ModeTF, Sources: []string{"a"}, Sinks: nil, MaxDepth: 12}
 	if err := r.Validate(); err != nil {
 		t.Errorf("TF source-only rule should validate: %v", err)
 	}

@@ -10,7 +10,7 @@ rules:
     category: concurrency.toctou
     languages: [go]
     match: call
-    verify: state
+    confirmation_kind: state
     locate: NODE
     max_depth: 24
     sinks:

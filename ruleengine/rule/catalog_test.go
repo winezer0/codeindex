@@ -13,7 +13,7 @@ import (
 )
 
 func catalogTestRule(id, name string) Rule {
-	return Rule{Verify: "data", ID: id, Name: name, Description: "example", Severity: SeverityHigh, Category: "test", Mode: ModeNone, Locate: LocateCode, Sinks: []string{"secret"}}
+	return Rule{ConfirmationKind: "data", ID: id, Name: name, Description: "example", Severity: SeverityHigh, Category: "test", Mode: ModeNone, Locate: LocateCode, Sinks: []string{"secret"}}
 }
 
 func TestFileCatalogStoresAndUpdatesUserRule(t *testing.T) {
@@ -157,7 +157,7 @@ func TestFileCatalogSkipsInvalidRuleFilesAndWarns(t *testing.T) {
 	}
 
 	invalid := catalogTestRule("invalid", "invalid")
-	invalid.Verify = ""
+	invalid.ConfirmationKind = ""
 	writeCatalogTestRule(t, filepath.Join(root, "unrelated", "invalid.yaml"), invalid)
 
 	var logs bytes.Buffer
@@ -278,7 +278,7 @@ func TestFileCatalogUsesFileTimeForLegacyRule(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte("rules:\n  - id: legacy\n    name: legacy\n    description: legacy\n    severity: high\n    category: test\n    match: direct\n    verify: data\n    locate: CODE\n    sinks: [secret]\n")
+	data := []byte("rules:\n  - id: legacy\n    name: legacy\n    description: legacy\n    severity: high\n    category: test\n    match: direct\n    confirmation_kind: data\n    locate: CODE\n    sinks: [secret]\n")
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}

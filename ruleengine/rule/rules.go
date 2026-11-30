@@ -9,12 +9,12 @@ import (
 )
 
 const (
-	invalidRuleVerify       = "rule %q: unsupported verify kind %q"
-	invalidRuleMatch        = "rule %q: unsupported match strategy %q"
-	ruleDescriptionRequired = "rule %q: description must not be empty"
-	ruleGraphFiltersMatch   = "rule %q: source_filters, sink_filters, and edge_filters require match call or taint"
-	ruleSuffixMatch         = "rule %q: suffixes requires match direct and locate CODE"
-	ruleDirectLocate        = "rule %q: match direct requires locate CODE"
+	invalidRuleConfirmationKind = "rule %q: unsupported confirmation_kind %q"
+	invalidRuleMatch            = "rule %q: unsupported match strategy %q"
+	ruleDescriptionRequired     = "rule %q: description must not be empty"
+	ruleGraphFiltersMatch       = "rule %q: source_filters, sink_filters, and edge_filters require match call or taint"
+	ruleSuffixMatch             = "rule %q: suffixes requires match direct and locate CODE"
+	ruleDirectLocate            = "rule %q: match direct requires locate CODE"
 )
 
 // Rule is a unified single rule structure covering all scanning capabilities.
@@ -67,8 +67,8 @@ type Rule struct {
 	// Mode selects direct, call or taint matching independently of confirmation.
 	// Endpoint presence selects forward, backward, or paired traversal.
 	Mode RuleMode `yaml:"match" json:"match"`
-	// Verify explicitly selects the confirmation contract independently of matching.
-	Verify evidencekind.Kind `yaml:"verify" json:"verify"`
+	// ConfirmationKind explicitly selects the confirmation contract independently of matching.
+	ConfirmationKind evidencekind.Kind `yaml:"confirmation_kind" json:"confirmation_kind"`
 	// Locate explicitly selects graph-node or source-code matching.
 	Locate LocateKind `yaml:"locate" json:"locate"`
 }
@@ -111,8 +111,8 @@ func (r *Rule) Validate() error {
 	if strings.TrimSpace(string(r.Category)) == "" {
 		return fmt.Errorf("rule %q: category must not be empty", r.Name)
 	}
-	if !evidencekind.Valid(r.Verify) {
-		return fmt.Errorf(invalidRuleVerify, r.Name, r.Verify)
+	if !evidencekind.Valid(r.ConfirmationKind) {
+		return fmt.Errorf(invalidRuleConfirmationKind, r.Name, r.ConfirmationKind)
 	}
 	if r.Mode != ModeNone && r.Mode != ModeCF && r.Mode != ModeTF {
 		return fmt.Errorf(invalidRuleMatch, r.Name, r.Mode)

@@ -42,7 +42,7 @@ func TestExplicitVerificationKind(t *testing.T) {
 	for _, kind := range []string{"data", "call", "state", "resource", "config", "secret", "", "boundary", "state_flow"} {
 		t.Run(kind, func(t *testing.T) {
 			current := Rule{Name: "audit", Description: "audit", Category: CategoryFileOperation, Severity: SeverityMedium, Mode: ModeNone, Locate: LocateCode, Sinks: []string{"signal"}}
-			current.Verify = evidencekind.Kind(kind)
+			current.ConfirmationKind = evidencekind.Kind(kind)
 			err := current.Validate()
 			valid := kind != "" && kind != "boundary" && kind != "state_flow"
 			if (err == nil) != valid {

@@ -10,7 +10,7 @@ vi.mock('../rules/api', () => ({ loadSecurityRules: vi.fn(), saveSecurityRule: v
 vi.mock('../rules/features/audit/api', () => ({ loadBuiltinRule: vi.fn(), saveRulePolicy: vi.fn() }))
 
 const policy = { builtin_enabled: true, disabled_ids: [], revision: 'config-revision' }
-const builtin: SecurityRule = { id: 'one', name: 'Same name', description: 'Original', severity: 'high', category: 'custom', match: 'direct', verify: 'secret', locate: 'CODE', sinks: ['secret'], origin: 'builtin', revision: 'original' }
+const builtin: SecurityRule = { id: 'one', name: 'Same name', description: 'Original', severity: 'high', category: 'custom', match: 'direct', confirmation_kind: 'secret', locate: 'CODE', sinks: ['secret'], origin: 'builtin', revision: 'original' }
 
 beforeEach(() => {
   localStorage.setItem('mgsast.locale', 'en-US')

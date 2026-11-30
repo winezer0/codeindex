@@ -169,7 +169,7 @@ func TestBatchIndexesIndependentMemoryGraphs(t *testing.T) {
 	entries := make([]rule.CatalogEntry, 0, 2)
 	targets := make([]Target, 0, 2)
 	for _, id := range []string{"first", "second"} {
-		current := rule.Rule{Verify: "data",
+		current := rule.Rule{ConfirmationKind: "data",
 			ID: id, Name: id, Description: "call path fixture", Severity: rule.SeverityHigh,
 			Category: rule.CategoryCommandInjection, Mode: rule.ModeCF, Locate: rule.LocateNode,
 			Languages: []string{"go"}, Sources: []string{"source"}, Sinks: []string{"sink"},
@@ -189,7 +189,7 @@ func TestBatchIndexesIndependentMemoryGraphs(t *testing.T) {
 }
 
 func batchEntry(id, revision string, hasCase bool) rule.CatalogEntry {
-	current := rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call", ID: id, Name: id}
+	current := rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call", ID: id, Name: id}
 	if hasCase {
 		current.TestCases = []rule.RuleTestCase{{Name: "sample"}}
 	}

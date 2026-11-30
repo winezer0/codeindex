@@ -59,7 +59,7 @@ func TestNativeEngineFlowBehavior(t *testing.T) {
 			for _, scenario := range []string{"paired", "source only", "sink only", "partial source", "missing sources", "missing sink", "disconnected", "multiple sources", "sanitized", "different sanitizer", "language match", "language mismatch", "gadget", "unmatched gadget"} {
 				t.Run(scenario, func(t *testing.T) {
 					current := rule.Rule{Name: "flow", Description: "native behavioral regression", Mode: mode, Locate: rule.LocateNode,
-						Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Verify: evidencekind.Data,
+						Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, ConfirmationKind: evidencekind.Data,
 						Sources: []string{"Source"}, Sinks: []string{"Sink"}}
 					want := []string{"Source->Bridge->Sink"}
 					connected := true

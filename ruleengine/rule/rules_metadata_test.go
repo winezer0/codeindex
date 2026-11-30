@@ -16,7 +16,7 @@ func TestLoader_LoadRuleMetadata(t *testing.T) {
       severity: high
       category: sensitive_data_leak
       match: direct
-      verify: secret
+      confirmation_kind: secret
       sinks: ["password"]
       description: Fixture audit guidance
 `
@@ -31,7 +31,7 @@ func TestLoader_LoadRuleMetadata(t *testing.T) {
 		t.Fatalf("Count() = %d", rules.Count())
 	}
 	got := rules.Rules[0]
-	if got.Verify != "secret" || got.GetMode() != ModeNone {
+	if got.ConfirmationKind != "secret" || got.GetMode() != ModeNone {
 		t.Fatalf("metadata = %#v", got)
 	}
 }

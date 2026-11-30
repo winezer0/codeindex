@@ -22,7 +22,7 @@ func TestConfigSuffixScanSafety(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	current := &rule.Rule{Description: "Fixture audit guidance", Verify: "data", Name: "config", Mode: rule.ModeNone, Locate: rule.LocateCode,
+	current := &rule.Rule{Description: "Fixture audit guidance", ConfirmationKind: "data", Name: "config", Mode: rule.ModeNone, Locate: rule.LocateCode,
 		Suffixes: []string{".env"}, Sinks: []string{"PASSWORD="}}
 	full := Execute(context.Background(), Request{Root: root, Rules: []*rule.Rule{current}})
 	if full.Errors[0] != nil || len(full.Matches[0]) != 2 || full.ScannedFiles[0] != 2 {
@@ -48,7 +48,7 @@ func TestTextSuffixUnion(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	current := &rule.Rule{Description: "Fixture audit guidance", Verify: "data", Name: "union", Mode: rule.ModeNone, Locate: rule.LocateCode,
+	current := &rule.Rule{Description: "Fixture audit guidance", ConfirmationKind: "data", Name: "union", Mode: rule.ModeNone, Locate: rule.LocateCode,
 		Languages: []string{"go"}, Suffixes: []string{".ENV", ".env"}, Sinks: []string{"match"}}
 	result := Execute(context.Background(), Request{Root: root, Rules: []*rule.Rule{current}})
 	if result.Errors[0] != nil || len(result.Matches[0]) != 2 || result.ScannedFiles[0] != 2 {

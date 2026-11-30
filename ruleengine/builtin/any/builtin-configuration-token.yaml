@@ -36,5 +36,5 @@ rules:
       sinks:
         - (?im)^\s*\{?\s*["']?(?:api_key|apikey|api_token|access_token|secret_key|auth_token)["']?\s*[:=]\s*[^\r\n]+
       match: direct
-      verify: secret
+      confirmation_kind: secret
       locate: CODE

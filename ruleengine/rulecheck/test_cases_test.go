@@ -11,7 +11,7 @@ import (
 
 // TestValidateTestCasesBoundaries preserves explicit failures for invalid or missing fixtures.
 func TestValidateTestCasesBoundaries(t *testing.T) {
-	valid := rule.Rule{Verify: "data", Name: "boundary", Description: "test", Severity: rule.SeverityMedium,
+	valid := rule.Rule{ConfirmationKind: "data", Name: "boundary", Description: "test", Severity: rule.SeverityMedium,
 		Category: rule.CategoryFileOperation, Mode: rule.ModeNone, Locate: rule.LocateCode, Sinks: []string{"signal"}}
 	for _, test := range []struct {
 		name    string
@@ -21,7 +21,7 @@ func TestValidateTestCasesBoundaries(t *testing.T) {
 	}{
 		{"nil context", nil, &valid, "context is required"},
 		{"nil rule", context.Background(), nil, "rule is required"},
-		{"invalid rule", context.Background(), &rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", Verify: "data", Mode: "call"}, "name must not be empty"},
+		{"invalid rule", context.Background(), &rule.Rule{Description: "Fixture audit guidance", Locate: "NODE", ConfirmationKind: "data", Mode: "call"}, "name must not be empty"},
 		{"missing cases", context.Background(), &valid, "no test cases"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestValidateTestCasesBoundaries(t *testing.T) {
 }
 
 func TestValidateTestCasesRunsPositiveAndNegativeCodeFixtures(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "config-secret", Description: "test embedded fixtures",
 		Severity: rule.SeverityHigh, Category: rule.CategorySensitiveDataLeak,
 		Mode: rule.ModeNone, Locate: rule.LocateCode, Suffixes: []string{".env"},
@@ -71,7 +71,7 @@ func TestValidateTestCasesRunsPositiveAndNegativeCodeFixtures(t *testing.T) {
 }
 
 func TestValidateTestCasesRequiresActualCallPath(t *testing.T) {
-	current := &rule.Rule{Verify: "data",
+	current := &rule.Rule{ConfirmationKind: "data",
 		Name: "go-call-path", Description: "test embedded call path",
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection,
 		Mode: rule.ModeCF, Locate: rule.LocateNode, Languages: []string{"go"},

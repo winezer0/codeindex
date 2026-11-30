@@ -9,7 +9,7 @@ afterEach(cleanup)
 
 const validRule: SecurityRule = {
   name: 'Cloud key', description: 'Detect cloud keys', severity: 'high', category: 'sensitive_data_leak',
-  match: 'direct', verify: 'data', locate: 'CODE', languages: [], suffixes: [], sources: [], sinks: ['access_key'], max_depth: 8,
+  match: 'direct', confirmation_kind: 'data', locate: 'CODE', languages: [], suffixes: [], sources: [], sinks: ['access_key'], max_depth: 8,
 }
 
 function renderEditor(rule: SecurityRule, onSave = vi.fn(), categoryContracts: Record<string, string[]> = {}) {
@@ -17,17 +17,35 @@ function renderEditor(rule: SecurityRule, onSave = vi.fn(), categoryContracts: R
 }
 
 describe('SecurityRuleEditor sections', () => {
-  it.each(['resource', 'state'] as const)('preserves allowed %s selection for the same category', (verify) => {
+  it.each(['', 'auto', 'invalid'])('rejects an unsupported confirmation kind %s without defaulting', (confirmation_kind) => {
     const onSave = vi.fn()
-    const rule = { ...validRule, category: 'resource.lifecycle', verify }
+    renderEditor({ ...validRule, confirmation_kind }, onSave)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Confirmation kind' }))
+  })
+
+  it('describes the required confirmation contract and saves only the new field', () => {
+    const onSave = vi.fn()
+    renderEditor(validRule, onSave)
+    const control = screen.getByRole('combobox', { name: 'Confirmation kind' })
+    expect(control).toHaveProperty('required', true)
+    expect(document.getElementById(control.getAttribute('aria-describedby')!)?.textContent).toBe('Required. Select the evidence contract for confirmation, independently of the match strategy.')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ confirmation_kind: 'data' }))
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('verify')
+  })
+  it.each(['resource', 'state'] as const)('preserves allowed %s selection for the same category', (confirmation_kind) => {
+    const onSave = vi.fn()
+    const rule = { ...validRule, category: 'resource.lifecycle', confirmation_kind }
     renderEditor(rule, onSave, { 'resource.lifecycle': ['resource', 'state'] })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ category: 'resource.lifecycle', verify }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ category: 'resource.lifecycle', confirmation_kind }))
   })
 
   it('blocks a verification kind outside the category allowlist', () => {
     const onSave = vi.fn()
-    renderEditor({ ...validRule, category: 'resource.lifecycle', verify: 'data' }, onSave, { 'resource.lifecycle': ['resource', 'state'] })
+    renderEditor({ ...validRule, category: 'resource.lifecycle', confirmation_kind: 'data' }, onSave, { 'resource.lifecycle': ['resource', 'state'] })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSave).not.toHaveBeenCalled()
   })
@@ -35,7 +53,7 @@ describe('SecurityRuleEditor sections', () => {
   it('exposes separate match and verification choices without tag controls', () => {
     renderEditor(validRule)
     expect(Array.from((screen.getByRole('combobox', { name: /Match strategy/ }) as HTMLSelectElement).options).map((option) => option.value)).toEqual(['direct', 'call', 'taint'])
-    expect(Array.from((screen.getByRole('combobox', { name: /Verification kind/ }) as HTMLSelectElement).options).map((option) => option.value)).toEqual(['data', 'call', 'state', 'resource', 'config', 'secret'])
+    expect(Array.from((screen.getByRole('combobox', { name: /Confirmation kind/ }) as HTMLSelectElement).options).map((option) => option.value)).toEqual(['data', 'call', 'state', 'resource', 'config', 'secret'])
     fireEvent.click(screen.getByRole('button', { name: 'Advanced configuration' }))
     expect(screen.queryByLabelText(/Tags/)).toBeNull()
   })

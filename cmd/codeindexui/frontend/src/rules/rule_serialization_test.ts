@@ -4,22 +4,24 @@ import { serializeRuleFile, toYaml } from './rule_serialization'
 
 describe('rule serialization', () => {
   it('retains shared fixture references when exporting rules', () => {
-    const current = { name: 'audit', description: 'audit', severity: 'medium', category: 'resource.exhaustion', match: 'call', verify: 'data', test_cases: [{ name: 'shared', expect: 'match' as const, files: [{ path: 'operations.go', content: '', fixture: 'vulndemo/others/rule-audit-obligations/operations.go' }] }] }
+    const current = { name: 'audit', description: 'audit', severity: 'medium', category: 'resource.exhaustion', match: 'call', confirmation_kind: 'data', test_cases: [{ name: 'shared', expect: 'match' as const, files: [{ path: 'operations.go', content: '', fixture: 'vulndemo/others/rule-audit-obligations/operations.go' }] }] }
     expect(JSON.parse(serializeRuleFile(current, 'json')).rules[0].test_cases[0].files[0].fixture).toBe(current.test_cases[0].files[0].fixture)
     expect(serializeRuleFile(current, 'yaml')).toContain('fixture: vulndemo/others/rule-audit-obligations/operations.go')
   })
   it('preserves description and explicit verification in exports', () => {
-    const current = { name: 'release', description: 'Inspect release ownership', severity: 'medium', category: 'resource.exhaustion', match: 'call', verify: 'resource' }
+    const current = { name: 'release', description: 'Inspect release ownership', severity: 'medium', category: 'resource.exhaustion', match: 'call', confirmation_kind: 'resource' }
     expect(JSON.parse(serializeRuleFile(current, 'json')).rules[0]).toEqual(current)
-    expect(serializeRuleFile(current, 'yaml')).toContain('verify: resource')
+    expect(serializeRuleFile(current, 'yaml')).toContain('confirmation_kind: resource')
+    expect(serializeRuleFile(current, 'yaml')).not.toContain('verify:')
+    expect(JSON.parse(serializeRuleFile(current, 'json')).rules[0]).not.toHaveProperty('verify')
   })
   it('renders a scanner-compatible YAML rule document', () => {
-    expect(toYaml({ rules: [{ name: 'custom-command', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['exec\\.Command'] }] })).toBe([
+    expect(toYaml({ rules: [{ name: 'custom-command', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['exec\\.Command'] }] })).toBe([
       'rules:',
       '  -',
       '    name: custom-command',
       '    match: direct',
-      '    verify: data',
+      '    confirmation_kind: data',
       '    locate: CODE',
       '    sinks:',
       '      - exec\\.Command',
@@ -27,17 +29,17 @@ describe('rule serialization', () => {
   })
 
   it('renders suffixes as a YAML sequence', () => {
-    expect(toYaml({ rules: [{ match: 'direct', verify: 'data', locate: 'CODE', suffixes: ['.env', '.yaml'] }] })).toContain('suffixes:\n      - .env\n      - .yaml')
+    expect(toYaml({ rules: [{ match: 'direct', confirmation_kind: 'data', locate: 'CODE', suffixes: ['.env', '.yaml'] }] })).toContain('suffixes:\n      - .env\n      - .yaml')
   })
   it('exports suffixes in YAML and JSON rule files', () => {
-    const current = { name: 'config', description: 'test', severity: 'high', category: 'sensitive_data_leak', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['password'], suffixes: ['.env'] }
+    const current = { name: 'config', description: 'test', severity: 'high', category: 'sensitive_data_leak', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['password'], suffixes: ['.env'] }
     expect(serializeRuleFile(current, 'yaml')).toContain('suffixes:\n      - .env')
     expect(JSON.parse(serializeRuleFile(current, 'json')).rules[0].suffixes).toEqual(['.env'])
   })
 
   it('serializes grouped source, sink and edge filters in YAML and JSON', () => {
     const current = {
-      name: 'filtered-flow', description: 'test', severity: 'high', category: 'command_injection', match: 'call', verify: 'data', locate: 'NODE',
+      name: 'filtered-flow', description: 'test', severity: 'high', category: 'command_injection', match: 'call', confirmation_kind: 'data', locate: 'NODE',
       sources: ['app.Input'], sinks: ['os/exec.Command'],
       source_filters: { kinds: ['function'], packages: ['app/input'] },
       sink_filters: { kinds: ['function', 'method'], packages: ['os/exec'] },
@@ -55,7 +57,7 @@ describe('rule serialization', () => {
 
   it('exports embedded multi-file rule test cases', () => {
     const current = {
-      name: 'flow', description: 'test', severity: 'high', category: 'command_injection', match: 'call', verify: 'data', locate: 'NODE',
+      name: 'flow', description: 'test', severity: 'high', category: 'command_injection', match: 'call', confirmation_kind: 'data', locate: 'NODE',
       sources: ['source'], sinks: ['sink'], languages: ['go'],
       test_cases: [{ name: 'connected', expect: 'match' as const, files: [{ path: 'source.go', content: 'package main\nfunc source(){ sink() }' }, { path: 'sink.go', content: 'package main\nfunc sink() {}' }] }],
     }
@@ -66,7 +68,7 @@ describe('rule serialization', () => {
   })
 
   it('exports stable ID without rule management metadata', () => {
-    const rule = { id: 'stable-id', name: 'sample', description: 'sample', severity: 'high', category: 'test', match: 'direct', verify: 'data', locate: 'CODE', sinks: ['secret'], origin: 'user' as const, overridden: true, revision: 'hash' }
+    const rule = { id: 'stable-id', name: 'sample', description: 'sample', severity: 'high', category: 'test', match: 'direct', confirmation_kind: 'data', locate: 'CODE', sinks: ['secret'], origin: 'user' as const, overridden: true, revision: 'hash' }
     const exported = JSON.parse(serializeRuleFile(rule, 'json')).rules[0]
     expect(exported.id).toBe('stable-id')
     expect(exported.origin).toBeUndefined()

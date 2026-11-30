@@ -10,7 +10,7 @@ rules:
     category: resource.missing_timeout
     languages: [go]
     match: call
-    verify: resource
+    confirmation_kind: resource
     locate: NODE
     max_depth: 24
     sinks:

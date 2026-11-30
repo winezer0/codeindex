@@ -10,7 +10,7 @@ rules:
     category: concurrency.race
     languages: [go]
     match: direct
-    verify: state
+    confirmation_kind: state
     locate: CODE
     sinks:
       - "(?m)^[\\t ]*go[\\t ]+(?:func\\b|[A-Za-z_][A-Za-z0-9_.]*[\\t ]*\\()"

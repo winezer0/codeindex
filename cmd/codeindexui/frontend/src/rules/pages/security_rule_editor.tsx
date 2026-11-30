@@ -5,7 +5,7 @@ import { RuleSelect } from '../components'
 import { useI18n } from '../i18n'
 import { MultiSelectCandidateOption, useCandidatePopoverDismissal } from '../multi_select_candidate_popover'
 import { downloadRuleFile } from '../rule_serialization'
-import { RULE_MATCHES, RULE_VERIFICATIONS } from '../rule_contract'
+import { RULE_MATCHES, RULE_CONFIRMATION_KINDS } from '../rule_contract'
 import type { SecurityRule } from '../features/audit/types'
 import { RuleTestCasesEditor } from './security_rule_test_cases'
 
@@ -20,13 +20,14 @@ type RuleValidation = { message: string; section: 'basic' | 'test'; field: strin
 // createSecurityRuleDraft initializes a project-independent rule.
 export function createSecurityRuleDraft(): SecurityRule {
   return {
-  name: '', description: '', severity: 'high', category: '', match: 'direct', verify: 'secret', locate: 'CODE',
+  name: '', description: '', severity: 'high', category: '', match: 'direct', confirmation_kind: 'secret', locate: 'CODE',
   languages: [], suffixes: [], sources: [], sinks: [], sanitizers: [], gadgets: [], test_cases: [], max_depth: 8,
   }
 }
 
 export function SecurityRuleEditor({ categoryContracts = {}, busy, scanError, testResult, edgeKindOptions, languageOptions, severityOptions, rule, onChange, onClose, onScan, onSave, title, showTitle = true, allowIDEdit = false, saveLabel }: { categoryContracts?: Record<string, string[]>; busy: boolean; scanError?: string; testResult?: ReactNode; edgeKindOptions: string[]; languageOptions: string[]; severityOptions: string[]; rule: SecurityRule; onChange: (rule: SecurityRule) => void; onClose: () => void; onScan: (rule: SecurityRule) => void; onSave: (rule: SecurityRule) => void; title: string; showTitle?: boolean; allowIDEdit?: boolean; saveLabel?: string }) {
   const { t } = useI18n()
+  const confirmationKindHintID = useId()
   const formRef = useRef<HTMLFormElement>(null)
   const [format, setFormat] = useState<Format>('yaml')
   const [openSections, setOpenSections] = useState({ basic: true, advanced: false, test: false })
@@ -52,7 +53,7 @@ export function SecurityRuleEditor({ categoryContracts = {}, busy, scanError, te
     if (basic) return basic
     const expected = categoryContracts[rule.category]
     if (Object.keys(categoryContracts).length > 0 && !expected) return { message: t('ruleCategoryUnknown'), section: 'basic' as const, field: 'category' }
-    if (expected && !expected.includes(rule.verify)) return { message: t('ruleVerifyMismatch', { kind: expected.join(', ') }), section: 'basic' as const, field: 'verify' }
+    if (expected && !expected.includes(rule.confirmation_kind)) return { message: t('ruleConfirmationKindMismatch', { kind: expected.join(', ') }), section: 'basic' as const, field: 'confirmation_kind' }
     return null
   }, [rule, categoryContracts, t])
   const error = validation?.message || ''
@@ -86,7 +87,7 @@ export function SecurityRuleEditor({ categoryContracts = {}, busy, scanError, te
         <Field label={t('severity')} required><RuleSelect value={rule.severity} onChange={(value) => setValue('severity', value)}>{severityOptions.map((value) => <option key={value}>{value}</option>)}</RuleSelect></Field>
         <CategoryField options={Object.keys(categoryContracts)} label={t('ruleCategory')} value={rule.category} onChange={(value) => setValue('category', value)} />
         <Field label={t('ruleMode')} fieldName="match" required><RuleSelect value={rule.match} onChange={(match) => onChange({ ...rule, match, locate: match === 'direct' ? 'CODE' : rule.locate })}>{RULE_MATCHES.map((value) => <option key={value}>{value}</option>)}</RuleSelect></Field>
-        <Field label={t('ruleVerify')} fieldName="verify" required><RuleSelect value={rule.verify} onChange={(value) => setValue('verify', value)}>{RULE_VERIFICATIONS.map((value) => <option key={value}>{value}</option>)}</RuleSelect></Field>
+        <Field label={t('ruleConfirmationKind')} fieldName="confirmation_kind" required><RuleSelect ariaLabel={t('ruleConfirmationKind')} ariaDescribedBy={confirmationKindHintID} required value={rule.confirmation_kind} onChange={(value) => setValue('confirmation_kind', value)}>{RULE_CONFIRMATION_KINDS.map((value) => <option key={value}>{value}</option>)}</RuleSelect><small id={confirmationKindHintID}>{t('ruleConfirmationKindHelp')}</small></Field>
         <Field label={t('ruleLocate')} fieldName="locate" required><RuleSelect value={rule.locate} onChange={(value) => setValue('locate', value)}><option>CODE</option><option disabled={rule.match === 'direct'}>NODE</option></RuleSelect></Field>
       </div>
       <Field label={t('description')} fieldName="description" required><textarea rows={2} value={rule.description} onChange={(event) => setValue('description', event.target.value)} /></Field>
@@ -190,7 +191,7 @@ function SearchMultiSelect({ label, hint, options, selected, onChange, onClear, 
 
 function validateRule(rule: SecurityRule, required: string, nodeModeRequired: string, suffixModeRequired: string, invalidSuffix: string): RuleValidation | null {
   if (!RULE_MATCHES.some((value) => value === rule.match)) return { message: required, section: 'basic', field: 'match' }
-  if (!RULE_VERIFICATIONS.some((value) => value === rule.verify)) return { message: required, section: 'basic', field: 'verify' }
+  if (!RULE_CONFIRMATION_KINDS.some((value) => value === rule.confirmation_kind)) return { message: required, section: 'basic', field: 'confirmation_kind' }
   if (!rule.name.trim()) return { message: required, section: 'basic', field: 'name' }
   if (!rule.description.trim()) return { message: required, section: 'basic', field: 'description' }
   if (!rule.category.trim()) return { message: required, section: 'basic', field: 'category' }

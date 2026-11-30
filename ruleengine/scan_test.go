@@ -18,7 +18,7 @@ import (
 
 // validRule builds the same validated contract expected from caller-owned YAML corpora.
 func validRule(locate rule.LocateKind, mode rule.RuleMode) *rule.Rule {
-	return &rule.Rule{Name: "test", Description: "portable scanning test", Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Verify: evidencekind.Call, Locate: locate, Mode: mode, Sinks: []string{"Sink"}}
+	return &rule.Rule{Name: "test", Description: "portable scanning test", Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, ConfirmationKind: evidencekind.Call, Locate: locate, Mode: mode, Sinks: []string{"Sink"}}
 }
 
 // scanSession supplies a real native graph, query owner and isolated text source.

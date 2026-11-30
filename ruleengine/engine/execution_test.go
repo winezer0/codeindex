@@ -31,8 +31,8 @@ func executionEngine(t *testing.T) (*Engine, *rule.RuleSet) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, owner.Close()) })
 	rules := &rule.RuleSet{Rules: []rule.Rule{
-		{ID: "call", Name: "call", Description: "call evidence", Locate: rule.LocateNode, Mode: rule.ModeCF, Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Verify: evidencekind.Call, Sources: []string{"Source"}, Sinks: []string{"Sink"}},
-		{ID: "text", Name: "text", Description: "text evidence", Locate: rule.LocateCode, Mode: rule.ModeNone, Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Verify: evidencekind.Call, Sinks: []string{"Sink"}},
+		{ID: "call", Name: "call", Description: "call evidence", Locate: rule.LocateNode, Mode: rule.ModeCF, Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, ConfirmationKind: evidencekind.Call, Sources: []string{"Source"}, Sinks: []string{"Sink"}},
+		{ID: "text", Name: "text", Description: "text evidence", Locate: rule.LocateCode, Mode: rule.ModeNone, Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, ConfirmationKind: evidencekind.Call, Sinks: []string{"Sink"}},
 	}}
 	config := NewEngineConfig()
 	config.SourceRoot = root

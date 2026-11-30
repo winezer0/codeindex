@@ -10,7 +10,7 @@ rules:
     category: resource.decompression
     languages: [go]
     match: call
-    verify: resource
+    confirmation_kind: resource
     locate: NODE
     max_depth: 24
     sinks:
