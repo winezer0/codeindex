@@ -86,7 +86,7 @@ func TestDefinitionRequiresExplicitMetadata(t *testing.T) {
 	}
 }
 
-// TestConfirmationKindRejectsLegacyField checks presence rather than legacy values.
+// TestConfirmationKindRejectsLegacyField uses standard unknown-field errors for obsolete input.
 func TestConfirmationKindRejectsLegacyField(t *testing.T) {
 	for _, test := range []struct {
 		name, yaml, json string
@@ -108,8 +108,16 @@ func TestConfirmationKindRejectsLegacyField(t *testing.T) {
 					} else {
 						err = json.Unmarshal([]byte(test.json), &current)
 					}
-					if err == nil || err.Error() != ruleDefinitionLegacyConfirmation {
-						t.Fatalf("error = %v, want %q", err, ruleDefinitionLegacyConfirmation)
+					wantError := `json: unknown field "verify"`
+					if format == "yaml" {
+						line := 1
+						if test.name == "both" {
+							line = 2
+						}
+						wantError = "yaml: unmarshal errors:\n  line " + strconv.Itoa(line) + ": field verify not found in type rule.definition"
+					}
+					if err == nil || err.Error() != wantError {
+						t.Fatalf("error = %v, want %q", err, wantError)
 					}
 					if current.Name != "unchanged" {
 						t.Fatal("invalid definition changed receiver")

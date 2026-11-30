@@ -5664,7 +5664,7 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 
 - Renamed the portable Rule, PlannedRule, Finding and rule-management HTTP field from verify to confirmation_kind; all 84 embedded rule assets and consumers use the new spelling.
 - ConfirmationKind remains an explicit, required evidencekind.Kind. Missing, empty, unknown and auto values fail validation. Matching, task verification switches and verifier engine routing retain their existing behavior.
-- Rule.UnmarshalYAML and Rule.UnmarshalJSON reject the presence of the obsolete field, including null, empty, merged YAML and simultaneous new/old fields, with an actionable migration error. Invalid input cannot mutate the target Rule.
+- Rule.UnmarshalYAML and Rule.UnmarshalJSON use their standard strict decoders to reject unknown fields, including verify. No obsolete-field detection or migration-specific error is retained. Invalid input cannot mutate the target Rule.
 - Scan plan schema is scan-plan/v4. Canonical rule JSON and embedded YAML bytes change definition, plan and bundle digests through the existing identity mechanisms; no parallel cache identity or compatibility model was added.
 - The shared React rule editor owns the new API field, required selector, accessible help text, category checks and YAML/JSON exports. Audit-only frontend DTOs and clients use the same field.
 - Targeted ruleengine, CodeIndex UI backend and valueflow tests pass. The rule, plan, finding and rulehttp packages measure 83.6%, 88.6%, 96.6% and 90.4% statement coverage. Two packages with test-data-only Go changes measure below 80%: ruleengine (78.8%) and cmd/codeindexui (78.7%); no threshold was lowered.

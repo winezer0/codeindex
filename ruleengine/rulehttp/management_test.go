@@ -97,7 +97,7 @@ func TestRuleHTTPLegacyConfirmation(t *testing.T) {
 			response := httptest.NewRecorder()
 			mux.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/security/rules", strings.NewReader(`{"rule":{`+fields+`}}`)))
 			require.Equal(t, http.StatusBadRequest, response.Code)
-			require.JSONEq(t, `{"error":"rule: field verify has been removed; use confirmation_kind instead"}`, response.Body.String())
+			require.JSONEq(t, `{"error":"json: unknown field \"verify\""}`, response.Body.String())
 		})
 	}
 }
