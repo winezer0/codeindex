@@ -11,7 +11,7 @@ func (g *Graph) WithContextReadSession(ctx context.Context, fn func(graph_store.
 	if fn == nil {
 		return graph_store.ErrContextReaderUnavailable
 	}
-	snapshot, err := g.CloneContext(ctx)
+	snapshot, err := g.cloneIndexedReadSnapshot(ctx)
 	if err != nil {
 		return err
 	}

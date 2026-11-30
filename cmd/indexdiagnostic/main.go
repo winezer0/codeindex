@@ -48,7 +48,7 @@ type resultSummary struct {
 }
 
 func main() {
-	if handled, err := runDiagnosticWorker(os.Args[1:], os.Stdin, os.Stdout); handled {
+	if handled, err := runProfiledDiagnosticWorker(os.Args[1:], os.Stdin, os.Stdout); handled {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
