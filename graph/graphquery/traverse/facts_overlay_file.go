@@ -20,11 +20,11 @@ func (r *factsOverlayReader) GetFileSubGraphContext(ctx context.Context, path st
 			ids = append(ids, node.ID)
 		}
 	}
-	outgoing, err := r.GetOutEdgesByNodeIDsContext(ctx, ids)
+	outgoing, err := graph_store.ReadOutEdgesByNodeIDsStrict(ctx, r, ids)
 	if err != nil {
 		return nil, nil, err
 	}
-	incoming, err := r.GetInEdgesByNodeIDsContext(ctx, ids)
+	incoming, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, r, ids)
 	if err != nil {
 		return nil, nil, err
 	}

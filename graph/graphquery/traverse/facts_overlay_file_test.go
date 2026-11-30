@@ -23,7 +23,7 @@ func TestOverlayFileSubGraph(t *testing.T) {
 	}
 	reader, err := newFactsOverlayReader(base, EnrichedFactSet{
 		Nodes: []*basetypes.Node{{ID: "overlay", FilePath: "file.go"}},
-		Edges: []*basetypes.Edge{{From: "outside", To: "overlay", Kind: basetypes.EdgeValueFlow}},
+		Edges: []*basetypes.Edge{{From: "outside", To: "overlay", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginASTResolved}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,5 +57,14 @@ func TestOverlayFileSubGraph(t *testing.T) {
 	}
 	if _, err := reader.ListImportBindingsInScopeContext(canceled, scope.CodeScope{}, "file.go"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("import cancellation: %v", err)
+	}
+	invalid, err := newFactsOverlayReader(base, EnrichedFactSet{
+		Edges: []*basetypes.Edge{{From: "outside", To: "base", Kind: basetypes.EdgeValueFlow}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := invalid.GetFileSubGraphContext(ctx, "file.go"); !errors.Is(err, graph_store.ErrEdgeOriginMissing) {
+		t.Fatalf("missing edge provenance: %v", err)
 	}
 }

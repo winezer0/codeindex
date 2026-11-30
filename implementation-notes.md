@@ -5655,3 +5655,8 @@ Complete persisted facts match O5 again (34,733 nodes, 164,145 edges), with unch
 ### SQLite limited-scope closure approved
 
 The user explicitly accepted functional/current-run closure while retaining unproven historical performance benefits. Update the plan acceptance scope and mark its filename implemented; historical performance and percentile regression checks remain unverified, not passed. Preserve quality gaps and actual test-version boundaries. Documentation only; no new code, tests or measurement in this closure step.
+## 2026-11-30 Full-test architecture and freshness repairs
+
+- Route factsOverlayReader.GetFileSubGraphContext adjacency reads through the existing graph_store strict readers. This restores the architecture boundary and rejects edges missing Origin. Correct the existing overlay fixture's provenance and add explicit missing-Origin rejection; do not weaken the static checker or provenance validator.
+- Graph edge read static check and traverse package tests pass. Analysiscontract tests and targeted vet pass. Rust extractor revision advances from 69 to 70 for the catalog receiver repair documented in Parser implementation-notes.md.
+- Parser and Semantic full-test failures are addressed independently in their module notes. The previously stopped workspace run is not reported as passing, and these repairs do not rerun the workspace suite.
