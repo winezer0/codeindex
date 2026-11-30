@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -26,36 +25,6 @@ const (
 )
 
 var workerCPUChecksum uint64
-
-func TestConfigureWorkerJobAppliesCommitAndCPULimits(t *testing.T) {
-	job, err := windows.CreateJobObject(nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer windows.CloseHandle(job)
-	options := WorkerOptions{Enabled: true, CPUPercent: 25, MemoryCommitLimitBytes: 3 << 30}
-	if err := configureWorkerJob(job, options); err != nil {
-		t.Fatal(err)
-	}
-	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
-	if err := windows.QueryInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)), nil); err != nil {
-		t.Fatal(err)
-	}
-	wantFlags := uint32(windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | windows.JOB_OBJECT_LIMIT_JOB_MEMORY)
-	if limits.BasicLimitInformation.LimitFlags&wantFlags != wantFlags || uint64(limits.JobMemoryLimit) != options.MemoryCommitLimitBytes {
-		t.Fatalf("job commit limits flags=%#x limit=%d", limits.BasicLimitInformation.LimitFlags, limits.JobMemoryLimit)
-	}
-	var cpu jobCPURateControl
-	if err := windows.QueryInformationJobObject(job, jobObjectCPURateControlInformation,
-		uintptr(unsafe.Pointer(&cpu)), uint32(unsafe.Sizeof(cpu)), nil); err != nil {
-		t.Fatal(err)
-	}
-	wantCPUFlags := uint32(jobCPURateControlEnable | jobCPURateControlHardCap)
-	if cpu.ControlFlags != wantCPUFlags || cpu.CPURate != 2500 {
-		t.Fatalf("job CPU cap = %+v, want flags %#x rate 2500", cpu, wantCPUFlags)
-	}
-}
 
 func TestWorkerProcessCancellationKillsChildProcesses(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "worker-child.pid")
@@ -180,7 +149,7 @@ func TestWorkerJobEnforcesCommittedMemoryLimit(t *testing.T) {
 		t.Fatal("worker completed despite touching 256 MiB under a 64 MiB Job Object commit limit")
 	}
 	if !handle.hitMemoryLimit(options) {
-		t.Fatalf("worker was terminated without memory-limit classification: exit=%v peak_job_commit=%d", handle.command.ProcessState, handle.peakCommitBytes())
+		t.Fatalf("worker was terminated without memory-limit classification: exit=%v peak_job_commit=%d", handle.process.Snapshot().ExitCode, handle.peakCommitBytes())
 	}
 }
 
@@ -217,9 +186,9 @@ func measureWorkerCPU(t *testing.T, options WorkerOptions) time.Duration {
 	if err := handle.wait(); err != nil {
 		t.Fatalf("CPU worker failed: %v", err)
 	}
-	state := handle.command.ProcessState
-	if state == nil {
-		t.Fatal("CPU worker exited without process state")
+	usage, err := handle.process.ResourceUsage()
+	if err != nil {
+		t.Fatal(err)
 	}
-	return state.UserTime() + state.SystemTime()
+	return usage.UserTime + usage.SystemTime
 }

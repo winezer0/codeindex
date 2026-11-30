@@ -388,7 +388,10 @@ func runWorker(ctx context.Context, request Request, options WorkerOptions, acti
 	if err != nil {
 		return Result{}, fmt.Errorf(workerStart, err)
 	}
-	defer handle.close()
+	defer func() {
+		handle.close()
+		err = errors.Join(err, handle.cleanupError())
+	}()
 	publisher := request.IndexConfig.ProgressPublisher
 	if publisher == nil {
 		publisher = indexprogress.NewPublisher(request.IndexConfig.Progress)

@@ -10,6 +10,7 @@ require (
 	github.com/stretchr/testify v1.11.1
 	github.com/winezer0/goignore v0.0.2
 	github.com/winezer0/parser v0.1.1
+	github.com/winezer0/processkit v0.1.10
 	github.com/winezer0/semantic v0.0.3
 	github.com/winezer0/slogs v0.1.5
 	golang.org/x/mod v0.38.0
@@ -61,3 +62,5 @@ require (
 replace github.com/winezer0/parser => ../parser
 
 replace github.com/winezer0/semantic => ../semantic
+
+replace github.com/winezer0/processkit => ../../processkit

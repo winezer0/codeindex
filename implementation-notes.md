@@ -5590,3 +5590,14 @@ Complete persisted facts match O5 again (34,733 nodes, 164,145 edges), with unch
 - Runner harness covers eight cases: normal clears observers, profile sets both, same-count source modification, added source, changed build input, failed build, existing output and output under input. Verify the specific error for each rejected case, all changed environment variables and working-directory restoration. Acceptance markers remain pending until all checks pass; failures record rejected instead of leaving a successful summary as acceptance. Git filename quoting disabled for the build manifest.
 - Read snapshot regressions exercise concurrent atomic batches, an open lease during writes and ReplaceFromContext, preserved snapshot identity, nested metadata/candidate isolation and independent writable indexes. All checks use local hardcoded isolated unit data; no new shared fixture, cache, public API or production subsystem.
 - Full-mode targeted tests pass: memory,diagnostic,SQLite,contracts,pipeline,calltarget,dataflow/externalflow,indexprep,parser/contenthash. Applicable memory/diagnostic/SQLite/contracts/pipeline race and targeted vet pass; runner harness passes. No workspace-wide suite or additional project benchmark requested or run. P0/P1 changes and H31 implementation are committed locally; unrelated MGSAST work is excluded.
+
+## 2026-11-30 managed isolated index workers
+
+- Replaced worker_windows.go and worker_unix.go with worker_managed.go. processkit owns creation, interactive stdio, waits and tree cleanup. Windows CPU hard caps, job commit limits, peak accounting and memory-limit classification are retained.
+- Windows resource policies are configured before execution through processkit creation-time Job assignment. The old Start-then-AssignProcessToJobObject race is removed.
+- Native policy-query assertions moved into processkit; CodeIndex retains actual CPU/memory enforcement and descendant-cancellation tests. No policy enforcement test was removed.
+- Added actual RunWorkerMode subprocess dispatch to package TestMain. Real GenerateWithWorker, UpdateWithWorker, cancellation, native fallback, protocol/configuration failure and copy-boundary tests cover the host adapter.
+- runWorker joins cleanup errors even when the primary return is cancellation, malformed output or a worker error. Existing unsupported-platform errors are preserved.
+- Targeted indexprep tests pass at >=80% complete-package coverage. Applicable race tests include real dispatch and descendant cancellation; CPU/memory hard-cap measurements run without race instrumentation to preserve their measurement contract.
+
+- Final indexprep complete-package coverage is 80.3%; JSON timing records show no new individual lifecycle test above 10 seconds. The final read-only service/fixture process snapshot is empty after excluding the query process.
