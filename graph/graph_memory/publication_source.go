@@ -58,17 +58,7 @@ func snapshotShardEdges(source *shard, yield func(*basetypes.Edge) bool) bool {
 
 // SnapshotImportBindings returns detached bindings without releasing their source storage.
 func (g *Graph) SnapshotImportBindings() []graph_store.ImportBinding {
-	g.snapshotMu.RLock()
-	defer g.snapshotMu.RUnlock()
-	g.importBindingsMu.RLock()
-	defer g.importBindingsMu.RUnlock()
-	var result []graph_store.ImportBinding
-	for _, rows := range g.importBindings {
-		for _, row := range rows {
-			row.CandidateUnitIDs = slices.Clone(row.CandidateUnitIDs)
-			result = append(result, row)
-		}
-	}
+	result := g.snapshotImportBindingRows()
 	slices.SortFunc(result, func(a, b graph_store.ImportBinding) int {
 		for _, pair := range [][2]string{{a.WorkspaceID, b.WorkspaceID}, {a.RepoPrefix, b.RepoPrefix}, {a.ScopeID, b.ScopeID}, {a.FilePath, b.FilePath}} {
 			if comparison := strings.Compare(pair[0], pair[1]); comparison != 0 {
@@ -83,6 +73,22 @@ func (g *Graph) SnapshotImportBindings() []graph_store.ImportBinding {
 		}
 		return 0
 	})
+	return result
+}
+
+// snapshotImportBindingRows releases source locks before detached rows are sorted.
+func (g *Graph) snapshotImportBindingRows() []graph_store.ImportBinding {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
+	g.importBindingsMu.RLock()
+	defer g.importBindingsMu.RUnlock()
+	var result []graph_store.ImportBinding
+	for _, rows := range g.importBindings {
+		for _, row := range rows {
+			row.CandidateUnitIDs = slices.Clone(row.CandidateUnitIDs)
+			result = append(result, row)
+		}
+	}
 	return result
 }
 

@@ -211,7 +211,8 @@ func TestPublicationFailurePreservesSourceAndAllowsRetry(t *testing.T) {
 
 // TestPublicationRejectsMissingCapabilities verifies rejection before source consumption.
 func TestPublicationRejectsMissingCapabilities(t *testing.T) {
-	require.EqualError(t, requireAtomicPublication(graph_memory.New()), atomicPublicationUnavailable)
+	_, err := publicationBackend(graph_memory.New())
+	require.EqualError(t, err, atomicPublicationUnavailable)
 }
 
 // TestPublishMemoryGraph keeps the direct atomic memory publication path covered.
@@ -233,8 +234,8 @@ func TestShadowLifecycleGuards(t *testing.T) {
 	result, err := manager.Swap(ctx, 1)
 	require.NoError(t, err)
 	require.False(t, result.Active)
-	require.Same(t, memory, manager.Restore(result))
-	require.NoError(t, manager.Drain(ctx, &result))
+	require.Same(t, memory, manager.Graph)
+	require.NoError(t, manager.Drain(ctx, &result, nil))
 	manager.ContextContractRebuild = true
 	_, err = manager.Swap(ctx, 1)
 	require.Error(t, err)
@@ -253,7 +254,7 @@ func TestShadowLifecycleGuards(t *testing.T) {
 	result, err = manager.Swap(ctx, 1)
 	require.NoError(t, err)
 	require.True(t, result.Active)
-	require.Same(t, disk, manager.Restore(result))
+	require.Same(t, disk, result.Disk)
 	bare := struct {
 		graph_store.ContextGraphWriter
 		graph_store.ShadowLoadCapable
@@ -261,5 +262,5 @@ func TestShadowLifecycleGuards(t *testing.T) {
 	manager.Graph = bare
 	_, err = manager.Swap(ctx, 1)
 	require.EqualError(t, err, atomicPublicationUnavailable)
-	require.EqualError(t, manager.Drain(ctx, &SwapResult{Active: true, Disk: bare}), atomicPublicationUnavailable)
+	require.EqualError(t, manager.Drain(ctx, &SwapResult{Active: true, Disk: bare}, nil), atomicPublicationUnavailable)
 }

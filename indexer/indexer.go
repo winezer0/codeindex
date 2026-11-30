@@ -403,7 +403,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	}
 	resolutionReportOperation.Finish(nil, 1)
 	res.DurationMs = time.Since(start).Milliseconds()
-	if !swapRes.metadataCommitted {
+	if !swapRes.MetadataCommitted {
 		metadataOperation := idx.progress.Start(indexprogress.PhasePublish, indexprogress.OperationPersistMetadata, indexprogress.UnitOperations, 1, 0)
 		if err := idx.persistIndexMetadata(ctx, files); err != nil {
 			metadataOperation.Finish(err, 0)
