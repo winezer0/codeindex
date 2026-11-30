@@ -90,6 +90,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		return err
 	}
 	res.metadataCommitted = internalResult.MetadataCommitted
+	res.sidecars = internalResult.Sidecars
 	idx.graph = res.disk
 	if idx.resolver != nil {
 		idx.resolver.SetGraph(res.disk)

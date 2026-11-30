@@ -411,6 +411,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		}
 		metadataOperation.Finish(nil, 1)
 	}
+	idx.indexCount.Add(1)
 	return res, nil
 }
 

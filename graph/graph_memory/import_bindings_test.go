@@ -219,7 +219,7 @@ func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 		t.Fatalf("repo-b binding found=%v err=%v", found, err)
 	}
 }
-func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
+func TestSnapshotImportBindingsIsDeterministicAndRetainsStorage(t *testing.T) {
 	g := New()
 	codeScope := testImportScope("repo", "project")
 	rows := []graph_store.ImportBinding{
@@ -232,7 +232,7 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := g.DrainImportBindings()
+	got := g.SnapshotImportBindings()
 	for i := range rows {
 		rows[i].WorkspaceID = codeScope.WorkspaceID
 		rows[i].CandidateUnitIDs = graph_store.NormalizeImportCandidates(rows[i].CandidateUnitIDs)
@@ -248,8 +248,8 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(remaining) != 0 {
-		t.Fatalf("remaining bindings = %+v, want empty", remaining)
+	if !reflect.DeepEqual(remaining, []graph_store.ImportBinding{rows[1]}) {
+		t.Fatalf("remaining bindings = %+v, want %+v", remaining, rows[1])
 	}
 }
 func testImportScope(repoPrefix, projectID string) scope.CodeScope {

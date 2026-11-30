@@ -1,7 +1,6 @@
 package graph_memory
 
 import (
-	"iter"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -19,47 +18,6 @@ import (
 // The in-memory side matches the original local scan-and-filter logic; the on-disk backend can
 // push the filtering down into the storage layer, avoiding loading massive amounts of node data
 // and returning only the final matching results.
-// DrainNodes iterates and yields all nodes, releasing the graph's internal node storage
-// shard by shard. After iteration the graph's node count is zero; designed exclusively
-// for one-shot persistence scenarios.
-// Contrast with AllNodes: the latter holds the full large graph in memory for its entire
-// lifetime, whereas this method releases memory for each shard as soon as it is processed.
-// For large projects this allows gradual memory reclamation, avoiding prolonged GB-level
-// heap occupancy and reducing GC pressure.
-//
-// Constraint: the graph structure remains valid during execution; only the node map is
-// cleared — edges and other indexes are unaffected. Can be called in any order relative
-// to DrainEdges; both methods are destructive and idempotent (repeated calls yield no data).
-func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
-	return func(yield func(*basetypes.Node) bool) {
-		g.snapshotMu.Lock()
-		defer g.snapshotMu.Unlock()
-		for _, s := range g.shards {
-			s.mu.Lock()
-			nodes := s.nodes
-			// Replace with an empty map so the shard's read methods
-			// keep working (return zero) instead of nil-panicking.
-			s.nodes = map[string]*basetypes.Node{}
-			s.byFile = map[string][]*basetypes.Node{}
-			s.byName = map[string][]*basetypes.Node{}
-			s.byQual = map[string]*basetypes.Node{}
-			s.byRepo = map[string][]*basetypes.Node{}
-			s.byFileIdx = map[string]map[string]int{}
-			s.byNameIdx = map[string]map[string]int{}
-			s.byRepoIdx = map[string]map[string]int{}
-			s.mu.Unlock()
-			for _, n := range nodes {
-				if !yield(n) {
-					return
-				}
-			}
-			// nodes goes out of scope here — the shard's old map plus
-			// every *Node it referenced is now GC-eligible (assuming
-			// the caller has dropped any remaining reference).
-		}
-	}
-}
-
 // GetNodesByIDs batch-queries nodes by their qualified names; the batch version of
 // GetNodeByQualName. Only returns qualified names for which a node was found; missing
 // keys in the result indicate nodes that were not found.

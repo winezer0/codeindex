@@ -29,41 +29,6 @@ func (g *Graph) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	}
 }
 
-// DrainEdges iterates and yields all edges, releasing the graph's internal edge storage
-// shard by shard. Semantics match DrainNodes; intended for persistence handoff only,
-// not for general queries.
-func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
-	// Invalidate the AllEdges cache so any subsequent caller doesn't
-	// see drained-shard zombies. The cache holds direct *Edge slice
-	// references that DrainEdges is about to start freeing.
-	g.allEdgesCacheMu.Lock()
-	g.allEdgesCache = nil
-	g.allEdgesCacheGen = 0
-	g.allEdgesCacheMu.Unlock()
-	return func(yield func(*basetypes.Edge) bool) {
-		g.snapshotMu.Lock()
-		defer g.snapshotMu.Unlock()
-		for _, s := range g.shards {
-			s.mu.Lock()
-			outEdges := s.outEdges
-			s.outEdges = map[string][]*basetypes.Edge{}
-			s.inEdges = map[string][]*basetypes.Edge{}
-			s.outEdgeIdx = map[string]map[basetypes.EdgeHash]int{}
-			s.inEdgeIdx = map[string]map[basetypes.EdgeHash]int{}
-			s.outEdgeKeys = map[string][]basetypes.EdgeHash{}
-			s.inEdgeKeys = map[string][]basetypes.EdgeHash{}
-			s.mu.Unlock()
-			for _, edges := range outEdges {
-				for _, e := range edges {
-					if !yield(e) {
-						return
-					}
-				}
-			}
-		}
-	}
-}
-
 // GetOutEdges returns the out-edges of a node.
 func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
 	g.snapshotMu.RLock()

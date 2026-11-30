@@ -2,6 +2,7 @@ package shadow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync/atomic"
@@ -51,31 +52,16 @@ func (m *Manager) PublishGraph(ctx context.Context, stage *graph_memory.Graph, f
 	if err != nil {
 		return fmt.Errorf("filter repository sidecars: %w", err)
 	}
-	loader, ok := m.Graph.(graph_store.ShadowLoadCapable)
-	if !ok {
-		return fmt.Errorf("backend does not support atomic snapshot publication")
+	if err := requireAtomicPublication(m.Graph); err != nil {
+		return err
 	}
-	scopedLoader, ok := m.Graph.(graph_store.ScopedShadowLoadCapable)
-	if !ok {
-		return fmt.Errorf("backend does not support scoped atomic snapshot publication")
-	}
-	if _, ok := m.Graph.(graph_store.ShadowBatchWriter); !ok {
-		return fmt.Errorf("backend does not support rollbackable snapshot batches")
-	}
-	if _, ok := m.Graph.(graph_store.ScopedShadowBatchWriter); !ok {
-		return fmt.Errorf("backend does not support atomic import-binding publication")
-	}
-	if _, ok := m.Graph.(graph_store.ScopedShadowSidecarWriter); !ok {
-		return fmt.Errorf("backend does not support atomic sidecar publication")
-	}
+	loader := m.Graph.(graph_store.ShadowLoadCapable)
+	scopedLoader := m.Graph.(graph_store.ScopedShadowLoadCapable)
 	projection, err := RepositoryProjection(ctx, stage, m.WorkspaceID, m.RepoPrefix)
 	if err != nil {
 		return fmt.Errorf("build repository projection: %w", err)
 	}
-	metadataWriter, ok := m.Graph.(graph_store.ScopedShadowMetadataWriter)
-	if !ok {
-		return fmt.Errorf("backend does not support atomic freshness publication")
-	}
+	metadataWriter := m.Graph.(graph_store.ScopedShadowMetadataWriter)
 	result := SwapResult{Active: true, Shadow: projection, Disk: m.Graph, ShadowLoader: loader, ScopedLoader: scopedLoader, MetadataWriter: metadataWriter, Sidecars: &filtered}
 	return m.Drain(ctx, &result, files)
 }
@@ -97,7 +83,7 @@ func (m *Manager) Swap(ctx context.Context, fileCount int) (SwapResult, error) {
 		m.Logger = logging.Nop()
 	}
 	loader, loaderOK := m.Graph.(graph_store.ShadowLoadCapable)
-	scopedLoader, scopedOK := m.Graph.(graph_store.ScopedShadowLoadCapable)
+	scopedLoader, _ := m.Graph.(graph_store.ScopedShadowLoadCapable)
 	metadataWriter, _ := m.Graph.(graph_store.ScopedShadowMetadataWriter)
 	firstIndex := m.IndexCount == nil || m.IndexCount.Load() == 0
 	belowMax := fileCount <= MaxFileCount()
@@ -120,18 +106,8 @@ func (m *Manager) Swap(ctx context.Context, fileCount int) (SwapResult, error) {
 		}
 		return SwapResult{}, nil
 	}
-	if m.ContextContractRebuild && metadataWriter == nil {
-		return SwapResult{}, fmt.Errorf("indexer: stale context contract requires atomic shadow metadata support")
-	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(ctx, m.Graph)
-	if err != nil {
-		return SwapResult{}, fmt.Errorf("read graph node count: %w", err)
-	}
-	if nodeCount > 0 && !scopedOK {
-		return SwapResult{}, fmt.Errorf("indexer: existing repository requires scoped shadow loading")
-	}
-	if m.IndexCount != nil {
-		m.IndexCount.Add(1)
+	if err := requireAtomicPublication(m.Graph); err != nil {
+		return SwapResult{}, err
 	}
 	return SwapResult{
 		Active: true, Shadow: graph_memory.New(), Disk: m.Graph,
@@ -139,8 +115,7 @@ func (m *Manager) Swap(ctx context.Context, fileCount int) (SwapResult, error) {
 	}, nil
 }
 
-// restoreShadow restores idx.graph to the original disk store on error, without performing BulkLoad.
-// The disk store remains empty (clean state) rather than containing partial data.
+// Restore returns the original disk store without modifying its published snapshot.
 func (m *Manager) Restore(res SwapResult) graph_store.ContextGraphWriter {
 	if !res.Active {
 		return m.Graph
@@ -148,17 +123,19 @@ func (m *Manager) Restore(res SwapResult) graph_store.ContextGraphWriter {
 	return res.Disk
 }
 
-// drainShadow writes the in-memory shadow graph to the disk store via BulkLoad.
-// Extracts nodes and edges from the shadow graph in batches (100k per batch) to avoid peak memory spikes.
-// On success, restores idx.graph to the disk store and cleans up bulkVectorSink.
-// If BulkLoad fails, returns an error; the caller should treat this as the IndexCtx return error.
-func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[]sourcewalk.WalkedFile) error {
+// Drain publishes bounded detached batches and retains the source until commit succeeds.
+func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[]sourcewalk.WalkedFile) (err error) {
 	if m.Logger == nil {
 		m.Logger = logging.Nop()
 	}
 	if !res.Active {
 		return nil
 	}
+	if err := requireAtomicPublication(res.Disk); err != nil {
+		return err
+	}
+	res.ScopedLoader = res.Disk.(graph_store.ScopedShadowLoadCapable)
+	res.MetadataWriter = res.Disk.(graph_store.ScopedShadowMetadataWriter)
 	repoPrefix := m.RepoPrefix
 	repository := scope.RepositoryScope{WorkspaceID: m.WorkspaceID, RepoPrefix: repoPrefix}
 	chunkSize := DrainBatch()
@@ -192,31 +169,23 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 			return fmt.Errorf("indexer: build shadow metadata: %w", err)
 		}
 	}
-	if res.ScopedLoader != nil {
-		if err := res.ScopedLoader.BeginShadowLoadForRepoContext(ctx, repository); err != nil {
-			return fmt.Errorf("indexer: begin scoped shadow load: %w", err)
-		}
-	} else {
-		if err := res.ShadowLoader.BeginShadowLoadContext(ctx); err != nil {
-			return fmt.Errorf("indexer: begin shadow load: %w", err)
-		}
+	if err := res.ScopedLoader.BeginShadowLoadForRepoContext(ctx, repository); err != nil {
+		return fmt.Errorf("indexer: begin scoped shadow load: %w", err)
 	}
-	batchWriter, batched := res.Disk.(graph_store.ShadowBatchWriter)
+	batchWriter := res.Disk.(graph_store.ShadowBatchWriter)
 	committed := false
-	if batched {
-		defer func() {
-			if !committed {
-				_ = batchWriter.AbortShadowLoadContext(context.WithoutCancel(ctx))
-			}
-		}()
-	}
+	defer func() {
+		if !committed {
+			err = errors.Join(err, batchWriter.AbortShadowLoadContext(context.WithoutCancel(ctx)))
+		}
+	}()
 	// Batch-migrate nodes
 	nodeBuf := make([]*basetypes.Node, 0, chunkSize)
 	nodeIDMap := make(map[string]string)
 	nodeBatches := 0
 	nodeRows := 0
 	nodeWriteDuration := time.Duration(0)
-	for n := range res.Shadow.DrainNodes() {
+	for n := range res.Shadow.SnapshotNodes() {
 		oldID := ""
 		if n != nil {
 			oldID = n.ID
@@ -230,7 +199,7 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 		nodeBuf = append(nodeBuf, n)
 		if len(nodeBuf) >= chunkSize {
 			started := time.Now()
-			if err := FlushBatch(ctx, res.Disk, batchWriter, nodeBuf, nil); err != nil {
+			if err := batchWriter.AddShadowBatchContext(ctx, nodeBuf, nil); err != nil {
 				return fmt.Errorf("indexer: drain nodes: %w", err)
 			}
 			nodeWriteDuration += time.Since(started)
@@ -241,7 +210,7 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 	}
 	if len(nodeBuf) > 0 {
 		started := time.Now()
-		if err := FlushBatch(ctx, res.Disk, batchWriter, nodeBuf, nil); err != nil {
+		if err := batchWriter.AddShadowBatchContext(ctx, nodeBuf, nil); err != nil {
 			return fmt.Errorf("indexer: drain nodes (final): %w", err)
 		}
 		nodeWriteDuration += time.Since(started)
@@ -253,7 +222,7 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 	edgeBatches := 0
 	edgeRows := 0
 	edgeWriteDuration := time.Duration(0)
-	for e := range res.Shadow.DrainEdges() {
+	for e := range res.Shadow.SnapshotEdges() {
 		if e != nil {
 			if id, ok := nodeIDMap[e.From]; ok {
 				e.From = id
@@ -269,7 +238,7 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 		edgeBuf = append(edgeBuf, e)
 		if len(edgeBuf) >= chunkSize {
 			started := time.Now()
-			if err := FlushBatch(ctx, res.Disk, batchWriter, nil, edgeBuf); err != nil {
+			if err := batchWriter.AddShadowBatchContext(ctx, nil, edgeBuf); err != nil {
 				return fmt.Errorf("indexer: drain edges: %w", err)
 			}
 			edgeWriteDuration += time.Since(started)
@@ -280,7 +249,7 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 	}
 	if len(edgeBuf) > 0 {
 		started := time.Now()
-		if err := FlushBatch(ctx, res.Disk, batchWriter, nil, edgeBuf); err != nil {
+		if err := batchWriter.AddShadowBatchContext(ctx, nil, edgeBuf); err != nil {
 			return fmt.Errorf("indexer: drain edges (final): %w", err)
 		}
 		edgeWriteDuration += time.Since(started)
@@ -288,9 +257,9 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 		edgeRows += len(edgeBuf)
 	}
 	bindingStarted := time.Now()
-	bindings := res.Shadow.DrainImportBindings()
-	scopedWriter, scopedBindings := res.Disk.(graph_store.ScopedShadowBatchWriter)
-	if res.ScopedLoader != nil && scopedBindings && len(bindings) > 0 {
+	bindings := res.Shadow.SnapshotImportBindings()
+	scopedWriter := res.Disk.(graph_store.ScopedShadowBatchWriter)
+	if len(bindings) > 0 {
 		if err := scopedWriter.AddShadowImportBindingsContext(ctx, bindings); err != nil {
 			return fmt.Errorf("indexer: stage shadow import bindings: %w", err)
 		}
@@ -301,14 +270,9 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 			return fmt.Errorf("indexer: stage shadow metadata: %w", err)
 		}
 	}
-	if sidecars != nil {
-		writer, ok := res.Disk.(graph_store.ScopedShadowSidecarWriter)
-		if !ok {
-			return fmt.Errorf("indexer: disk store does not support atomic sidecar publication")
-		}
-		if err := writer.AddShadowSidecarsContext(ctx, *sidecars); err != nil {
-			return fmt.Errorf("indexer: stage shadow sidecars: %w", err)
-		}
+	writer := res.Disk.(graph_store.ScopedShadowSidecarWriter)
+	if err := writer.AddShadowSidecarsContext(ctx, *sidecars); err != nil {
+		return fmt.Errorf("indexer: stage shadow sidecars: %w", err)
 	}
 	commitStarted := time.Now()
 	if ferr := res.ShadowLoader.FinishShadowLoadContext(ctx); ferr != nil {
@@ -319,15 +283,8 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 	if res.MetadataWriter != nil && len(metadataFiles) > 0 {
 		res.MetadataCommitted = true
 	}
-	if len(bindings) > 0 && !(res.ScopedLoader != nil && scopedBindings) {
-		writer, ok := res.Disk.(graph_store.ScopedImportBindingWriter)
-		if !ok {
-			return fmt.Errorf("indexer: drain import bindings: disk store does not support import bindings")
-		}
-		if err := writer.UpsertImportBindingsInScopeContext(ctx, bindings); err != nil {
-			return fmt.Errorf("indexer: drain import bindings: %w", err)
-		}
-	}
+	res.Shadow.ReleaseSnapshot()
+	res.Sidecars = nil
 	m.Logger.InfoContext(ctx, "indexer: drain complete",
 		slog.String("repo", repoPrefix),
 		slog.Int("node_batches", nodeBatches),
@@ -340,5 +297,20 @@ func (m *Manager) Drain(ctx context.Context, res *SwapResult, metadataFiles ...[
 		slog.Int("import_bindings", len(bindings)),
 		slog.Int64("import_bindings_ms", bindingDuration.Milliseconds()),
 	)
+	return nil
+}
+
+const atomicPublicationUnavailable = "indexer: backend requires scoped rollbackable batches, bindings, sidecars and metadata"
+
+// requireAtomicPublication rejects incomplete backends before publication starts.
+func requireAtomicPublication(store graph_store.ContextGraphWriter) error {
+	_, loader := store.(graph_store.ScopedShadowLoadCapable)
+	_, batch := store.(graph_store.ShadowBatchWriter)
+	_, bindings := store.(graph_store.ScopedShadowBatchWriter)
+	_, sidecars := store.(graph_store.ScopedShadowSidecarWriter)
+	_, metadata := store.(graph_store.ScopedShadowMetadataWriter)
+	if !loader || !batch || !bindings || !sidecars || !metadata {
+		return fmt.Errorf(atomicPublicationUnavailable)
+	}
 	return nil
 }

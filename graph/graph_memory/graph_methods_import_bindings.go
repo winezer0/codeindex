@@ -58,47 +58,6 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	return ctx.Err()
 }
 
-// DrainImportBindings returns all import bindings and releases their in-memory storage.
-func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
-	g.snapshotMu.RLock()
-	defer g.snapshotMu.RUnlock()
-	g.importBindingsMu.Lock()
-	defer g.importBindingsMu.Unlock()
-	bindings := make([]graph_store.ImportBinding, 0)
-	for _, rows := range g.importBindings {
-		bindings = append(bindings, rows...)
-	}
-	g.importBindings = make(map[string][]graph_store.ImportBinding)
-	sort.Slice(bindings, func(i, j int) bool {
-		left, right := bindings[i], bindings[j]
-		if left.RepoPrefix != right.RepoPrefix {
-			return left.RepoPrefix < right.RepoPrefix
-		}
-		if left.FilePath != right.FilePath {
-			return left.FilePath < right.FilePath
-		}
-		if left.ProjectID != right.ProjectID {
-			return left.ProjectID < right.ProjectID
-		}
-		if left.StartLine != right.StartLine {
-			return left.StartLine < right.StartLine
-		}
-		if left.StartCol != right.StartCol {
-			return left.StartCol < right.StartCol
-		}
-		if left.BindingOrdinal != right.BindingOrdinal {
-			return left.BindingOrdinal < right.BindingOrdinal
-		}
-		if left.LocalName != right.LocalName {
-			return left.LocalName < right.LocalName
-		}
-		if left.ImportPath != right.ImportPath {
-			return left.ImportPath < right.ImportPath
-		}
-		return left.ImportedName < right.ImportedName
-	})
-	return bindings
-}
 func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
 	g.snapshotMu.RLock()
 	defer g.snapshotMu.RUnlock()

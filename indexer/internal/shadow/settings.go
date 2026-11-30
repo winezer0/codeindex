@@ -1,12 +1,8 @@
 package shadow
 
 import (
-	"context"
 	"os"
 	"strconv"
-
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 )
 
 const (
@@ -31,15 +27,4 @@ func DrainBatch() int {
 		return defaultDrainBatch
 	}
 	return value
-}
-
-// FlushBatch writes a bounded shadow batch using backend transaction support when available.
-func FlushBatch(ctx context.Context, graph graph_store.MutationWriter, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if writer != nil {
-		return writer.AddShadowBatchContext(ctx, nodes, edges)
-	}
-	return graph.AddBatchContext(ctx, nodes, edges)
 }
