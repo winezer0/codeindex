@@ -7,6 +7,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$savedLimits = @{}
+foreach ($name in @('CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES')) {
+    $savedLimits[$name] = [Environment]::GetEnvironmentVariable($name)
+}
+try {
 $env:CODEINDEX_INDEX_WORKER_PROCESS = '1'
 $env:CODEINDEX_INDEX_HARD_CPU_PERCENT = '75'
 $env:CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES = '12884901888'
@@ -30,7 +35,7 @@ foreach ($trial in $Trials) {
     $started = [DateTime]::UtcNow
     $lastReport = $started
     while (-not $process.HasExited) {
-        $workers = @(Get-CimInstance Win32_Process -Filter "Name = '$processName'")
+        $workers = @(Get-CimInstance Win32_Process -Filter "Name = '$processName'" | Where-Object { $_.ExecutablePath -eq $executable })
         $workingSet = 0L
         $privateBytes = 0L
         foreach ($worker in $workers) {
@@ -74,7 +79,7 @@ foreach ($trial in $Trials) {
         SampledReadTransferBytes = ($samples | Measure-Object ReadBytes -Sum).Sum
         SampledWriteTransferBytes = ($samples | Measure-Object WriteBytes -Sum).Sum
         SamplingIntervalSeconds = 2
-        SamplingScope = 'same-executable processes; short-lived descendants may be missed'
+        SamplingScope = 'exact executable path; short-lived descendants may be missed'
         IOScope = 'process transfer counters include cached IO; disk rate covers the system'
     }
     $resources | ConvertTo-Json | Set-Content -LiteralPath "$trialPath\resources.json" -Encoding UTF8
@@ -82,4 +87,7 @@ foreach ($trial in $Trials) {
     $summary = Get-Content -Raw -LiteralPath "$trialPath\summary.json" | ConvertFrom-Json
     if ($summary.Error) { throw "Trial $trial failed: $($summary.Error)" }
     Write-Output "$trial completed $($summary.ElapsedMS)ms peak_commit=$($summary.Worker.peak_job_commit_bytes)"
+}
+} finally {
+    foreach ($name in $savedLimits.Keys) { [Environment]::SetEnvironmentVariable($name, $savedLimits[$name]) }
 }

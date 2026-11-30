@@ -1,0 +1,50 @@
+# 外部索引性能基准
+
+默认目标为 GitHub 上 `enola-labs/enola` 的固定提交 `3095dbdfefbf61c5a91e33d865c6ecbf237f60ba`。完整源码、构建产物和数据库均存放在仓库外的用户 LocalAppData；首次获取后复用缓存，不把目标项目加入 CodeIndex 或 Vulndemo。
+
+## 当前版本测量
+
+在 workspace 根目录执行：
+
+```powershell
+powershell -NoProfile -File .\codeindex\cmd\indexdiagnostic\run-enola-baseline.ps1
+```
+
+`-CacheRoot` 和 `-OutputRoot` 可指定仓库外目录；输出目录必须不存在。缓存使用 `enola-<commit>-lf`，关闭 Git 换行转换，拒绝脏文件、被忽略的额外文件和非 LF 文本。缓存命中时不访问网络；首次 clone 或未持有固定提交时需访问 GitHub。失败保留 `baseline.json` 和已生成的运行证据，不重置本地修改或覆盖旧样本。
+
+## 两版 CodeIndex 对比
+
+`-BaselineModuleRoot` 接收独立、洁净的 CodeIndex `92cb7846981c4ec1652cb302ce7d940ed65bd667` 工作树。其相邻 `parser`、`semantic` 目录须指向与当前工作区相同的依赖，或显式准备同一份依赖快照。Windows 可在外部构建目录建立目录 junction；创建时不得覆盖已有目录。主工作区无需切换分支。
+
+旧提交的依赖锁定早于当前 Parser 的 processkit 依赖。需在外部目录复制其 `go.mod`、`go.sum`，分别命名为 `baseline.mod`、`baseline.sum`，加载根目录 `script/go-workspace-environment.ps1` 并初始化 Go 环境后，在旧 CodeIndex 目录设置 `GOWORK=off`，执行 `go mod tidy "-modfile=<绝对路径>/baseline.mod"`。检查差异并保存依赖身份；`-BaselineModFile` 将该独立锁文件交给只读构建，不修改旧提交。不同依赖组合只能解释为已记录组合下的 CodeIndex 对比。
+
+```powershell
+powershell -NoProfile -File .\codeindex\cmd\indexdiagnostic\run-enola-baseline.ps1 `
+  -BaselineModuleRoot '<外部目录>\codeindex' `
+  -BaselineModFile '<外部目录>\baseline.mod'
+```
+
+依次运行 B1、O1；两个版本共享同一源码路径、默认索引请求、75% CPU 配额、12 GiB Job 提交内存上限以及固定 Go 缓存。每个样本单独构建，拥有独立数据库。构建不计入索引计时；运行前后检查构建输入与源码字节。`-Profile` 只用于单版本诊断，不能混入正常对比。
+
+每次正常测量先各运行一个样本；仅当波动、异常或验收需要时补充样本。不清空系统文件缓存，采样 CPU 会遗漏短命进程，采样工作集也不是 Job 提交内存。不同阶段可嵌套，阶段耗时不能相加。报告须说明样本数、运行顺序和缓存条件，不由单样本推断统计显著收益。
+
+若首轮语义增强包含首次依赖获取或缓存热身，应保留原样本并补测。可以复用 `run.ps1 -Root <同一源码> -ModuleRoot <旧版CodeIndex> -BuildModFile <同一modfile> -OutputRoot <新目录> -Trial B2`，独立记录补测的源码、构建与资源证据，再用 `compare.py` 比较 B2/O1。不得将首轮和补测无条件合并为同一缓存条件的中位数。
+
+## 证据与结果核对
+
+- `baseline.json`：上游 commit/tree、精确字节清单哈希、文件规模、各样本终态。
+- `B1/`、`O1/`：`environment.json`、`build-manifest.json`、`source-manifest.json`、`acceptance.json`、二进制，以及 `results/<trial>/` 下的摘要、事件、资源采样和 SQLite 数据库。
+- `comparison.json`：两版均成功后由 Python 标准库脚本 `compare.py` 生成。比较完整节点、边、导入、常量、候选和诊断表，保留数组顺序，只规范 JSON 对象键序并重映射 SQLite 自增边 ID。另检查 SQLite 完整性、外键及图端点。
+
+比较器也核对文件索引记录。发现无效 UTF-8 的 SQLite TEXT 时保留其原始字节和类型，并单独报告列及数量，不使用替换字符掩盖差异。只读验证使用 64 MiB 页面缓存及最多 2 GiB 内存映射；这些设置仅用于计时结束后的 Python 验证，不改变索引测量的 SQLite 配置。
+
+可以单独重做只读验证：
+
+```powershell
+python .\codeindex\cmd\indexdiagnostic\compare.py `
+  '<输出>\B1\results\B1\codeindex.sqlite' `
+  '<输出>\O1\results\O1\codeindex.sqlite' `
+  --output '<输出>\comparison.json'
+```
+
+事实不一致会在比较文件中列明；比较脚本仅在完整性校验失败时非零退出，不能把“运行被接受”解释成“所有事实相等”。质量指标仍须结合摘要中的失败文件、partial、诊断、截断和具体关系复核。旧 inott-epg-go 记录仅作为不同输入下的历史参考。
