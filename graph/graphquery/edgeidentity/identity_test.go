@@ -138,3 +138,60 @@ func TestTypedMetadataNormalization(t *testing.T) {
 	_, err := Metadata(deep, false)
 	require.NoError(t, err)
 }
+
+// TestCallSourceSpanIdentity distinguishes exact evidence while retaining Calls coverage.
+func TestCallSourceSpanIdentity(t *testing.T) {
+	span := func(end uint32) map[string]any {
+		return map[string]any{"Type": "call_expression", "StartByte": uint32(10), "EndByte": end,
+			"StartLine": 2, "StartCol": 3, "EndLine": 2, "EndCol": int(end) - 7}
+	}
+	first := &basetypes.Edge{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "file.go", Line: 2, SourceCol: 3,
+		Meta: map[string]any{basetypes.MetaCallSourceSpan: span(20), basetypes.MetaCallSiteID: "unchanged"}}
+	second := *first
+	second.Meta = map[string]any{basetypes.MetaCallSourceSpan: span(30), basetypes.MetaCallSiteID: "unchanged"}
+	fullFirst, err := Edge(first, false)
+	require.NoError(t, err)
+	fullSecond, err := Edge(&second, false)
+	require.NoError(t, err)
+	require.NotEqual(t, fullFirst, fullSecond)
+	coverageFirst, err := Edge(first, true)
+	require.NoError(t, err)
+	coverageSecond, err := Edge(&second, true)
+	require.NoError(t, err)
+	require.Equal(t, coverageFirst, coverageSecond, "exact invocation spans must not split Calls coverage")
+	wire, err := json.Marshal(first)
+	require.NoError(t, err)
+	var restored basetypes.Edge
+	require.NoError(t, json.Unmarshal(wire, &restored))
+	for _, coverage := range []bool{false, true} {
+		before, identityErr := Edge(first, coverage)
+		require.NoError(t, identityErr)
+		after, identityErr := Edge(&restored, coverage)
+		require.NoError(t, identityErr)
+		require.Equal(t, before, after)
+	}
+	first.Kind, second.Kind = basetypes.EdgeArgOf, basetypes.EdgeArgOf
+	coverageFirst, err = Edge(first, true)
+	require.NoError(t, err)
+	coverageSecond, err = Edge(&second, true)
+	require.NoError(t, err)
+	require.NotEqual(t, coverageFirst, coverageSecond)
+}
+
+// TestCallSourceSpanCoverageRetainsMalformedData does not erase unsupported semantic fields.
+func TestCallSourceSpanCoverageRetainsMalformedData(t *testing.T) {
+	for _, value := range []any{
+		"unresolved",
+		map[string]any{"Type": "call_expression", "EndByte": 10},
+		map[string]any{"Type": "call_expression", "StartByte": 0, "EndByte": 4, "StartLine": 1, "StartCol": 1, "EndLine": 1, "EndCol": 5, "Owner": "semantic"},
+		basetypes.SyntaxFact{Type: "call_expression", Text: "run()", StartByte: 0, EndByte: 5, StartLine: 1, StartCol: 1, EndLine: 1, EndCol: 6},
+	} {
+		meta := map[string]any{basetypes.MetaCallSourceSpan: value}
+		full, err := Metadata(meta, false)
+		require.NoError(t, err)
+		coverage, err := Metadata(meta, true)
+		require.NoError(t, err)
+		require.NotEmpty(t, coverage)
+		require.Equal(t, full, coverage)
+	}
+}
