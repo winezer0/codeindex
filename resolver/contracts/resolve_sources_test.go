@@ -20,11 +20,12 @@ func TestInlineWrappersUsesCallerSource(t *testing.T) {
 			registry := contractmodel.NewRegistry()
 			registry.Add(contractmodel.Contract{ID: "wrapper", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 				SymbolID: callee.ID, Meta: map[string]any{basetypes.MetaPath: "/{path}"}})
-			err := inlineWrappers(context.Background(), store, registry, Options{ReadSourceForNode: func(node *basetypes.Node) ([]byte, bool) {
+			inputs, err := readWrapperGraphInputs(context.Background(), store)
+			require.NoError(t, err)
+			inlineWrappers(registry, inputs, Options{ReadSourceForNode: func(node *basetypes.Node) ([]byte, bool) {
 				require.Equal(t, caller.ID, node.ID)
 				return []byte(`fetch('/users/42')`), readable
 			}})
-			require.NoError(t, err)
 			contracts := registry.ByFile(caller.FilePath)
 			if !readable {
 				require.Empty(t, contracts)
