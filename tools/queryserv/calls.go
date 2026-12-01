@@ -27,7 +27,10 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	budget := normalizeBudget(req.Limit, req.Depth, req.ScanBudget)
+	limit := boundedLimit(req.Limit, req.Budget.MaxPaths)
+	depth := boundedDepth(req.Depth, req.Budget.MaxDepth)
+	scanBudget := boundedLimit(req.ScanBudget, req.Budget.MaxEdges)
+	budget := normalizeBudget(limit, depth, scanBudget)
 	service, err := s.flowQueryService()
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
@@ -44,7 +47,11 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 			ScopeID:                    filter.ScopeID,
 			MaxDepth:                   budget.maxDepth,
 			ScanBudget:                 budget.scanBudget,
-			MaxCandidateBranches:       basetypes.DefaultPersistedCandidateLimit,
+			Limit:                      req.Budget.MaxPaths,
+			MaxNodes:                   req.Budget.MaxNodes,
+			MaxStates:                  req.Budget.MaxStates,
+			MaxFanout:                  req.Budget.MaxFanout,
+			MaxCandidateBranches:       positiveOrDefault(req.Budget.MaxCandidates, basetypes.DefaultPersistedCandidateLimit),
 			Confidence:                 req.Confidence,
 			IncludePotentialCandidates: req.IncludePotentialCandidates,
 			IncludeDynamicCandidates:   req.IncludeDynamicCandidates,
@@ -77,6 +84,14 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 		Boundaries: boundaries, ScannedNodes: 1 + len(nodes), ScannedEdges: queried.Truncation.ScannedEdges,
 		Truncated: queried.Truncation.Truncated || limited, TruncationReason: reason,
 	}, nil
+}
+
+// boundedLimit applies the smaller positive request and system-policy limit.
+func boundedLimit(requested, maximum int) int {
+	if maximum <= 0 || (requested > 0 && requested <= maximum) {
+		return requested
+	}
+	return maximum
 }
 
 // queryResultEdges retains binding alternatives when adapting native paths to call relations.

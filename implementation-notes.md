@@ -5695,3 +5695,9 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - A 16 MiB worker Job Object budget can reject process creation with Windows ERROR_COMMITMENT_LIMIT before a process Handle exists. Classify this native startup error as ErrWorkerResourceLimit only when a memory budget is configured, retaining the original error through errors.Join. Do not invent peak-memory measurements or match error text; CPU-only, unrestricted and unrelated startup failures retain their original classification.
 - The full run exposed both the stale type assertion and the startup classification failure. Retrying the worker case alone reproduced the failure; no test expectation or budget was weakened. The separate diagnostic-shell exit -1 did not reproduce in either subsequent contract run.
 - Targeted full-mode regression passes: go test ./indexprep ./projectindex/adapter ./resolver/calltarget -cover -count=1 -timeout=10m (981 tests; 80.5%, 83.8%, 82.3% coverage respectively). Matching vet passes. go test -race ./indexprep ./projectindex/adapter -count=1 -timeout=10m passes (99 tests). The original full CodeIndex run passed all other packages; it was not rerun after these focused fixes.
+
+## 2026-12-01 graph query budget propagation
+
+- Add an explicit `FlowQueryBudget` to `GraphQueryRequest` and `CallQueryRequest`. Caller/callee queries apply node, edge, path, state, fanout and candidate ceilings through the existing canonical flow-query policy; request depth and result limits remain bounded by their effective limits.
+- `GraphQuery` applies the same explicit budget to taint-path requests. The query service continues to report stable truncation reasons and does not create a second traversal path.
+- Targeted call-query truncation and GraphQuery budget tests pass. No full CodeIndex suite was run.
