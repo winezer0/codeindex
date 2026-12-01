@@ -176,6 +176,10 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 	}
 	// Group endpoint keys to reduce random B-tree page access. Stable endpoint
 	// ties preserve duplicate merge order, and cloning retains caller ownership.
+	if err := s.prepareShadowEdgeMembership(ctx, len(edges)); err != nil {
+		s.shadowErr = err
+		return err
+	}
 	orderedEdges := slices.Clone(edges)
 	slices.SortStableFunc(orderedEdges, compareShadowEdgeEndpoints)
 	for _, edge := range orderedEdges {
@@ -392,6 +396,7 @@ func (s *Store) resetShadowState() {
 	s.shadowUnscoped = false
 	s.shadowEndpoints.reset()
 	s.shadowEdgeIndexesDeferred = false
+	s.shadowEdges = shadowEdgeMembership{}
 }
 
 // FinishShadowLoad commits all shadow batches as one SQLite transaction.

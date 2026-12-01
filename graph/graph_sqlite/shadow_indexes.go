@@ -37,10 +37,20 @@ func (s *Store) preparePrivateShadowIndexesContext(ctx context.Context) error {
 		s.privateNewStaging = false
 		return nil
 	}
+	var schemaVersion int
+	if err := s.shadowTx.QueryRowContext(ctx, privateSchemaVersionSQL).Scan(&schemaVersion); err != nil {
+		return err
+	}
 	if _, err := s.shadowTx.ExecContext(ctx, secondaryEdgeIndexesDropSQL); err != nil {
 		return backendErr(shadowIndexDropOperation, err)
 	}
 	s.shadowEdgeIndexesDeferred = true
+	if schemaVersion == s.privateSchemaVersion {
+		if err := s.shadowTx.QueryRowContext(ctx, privateSchemaVersionSQL).Scan(&s.shadowEdges.schemaVersion); err != nil {
+			return err
+		}
+		s.shadowEdges.qualified = true
+	}
 	return nil
 }
 

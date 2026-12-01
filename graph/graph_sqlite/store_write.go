@@ -120,13 +120,24 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	var storedVias string
 	var storedMeta []byte
 	key := basetypes.EdgeKeyOf(e)
-	err := queryer.QueryRowContext(ctx,
-		`SELECT vias, meta FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity,
-	).Scan(&storedVias, &storedMeta)
-	if errors.Is(err, sql.ErrNoRows) {
-		err = nil
-	} else if err != nil {
+	var err error
+	var hash uint64
+	membership := false
+	if tx, ok := queryer.(*sql.Tx); ok && tx == s.shadowTx && len(s.shadowEdges.bits) != 0 {
+		membership = true
+		hash = s.shadowEdges.hash(key)
+	}
+	if !membership || s.shadowEdges.maybe(hash) {
+		err = queryer.QueryRowContext(ctx,
+			`SELECT vias, meta FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`,
+			e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity,
+		).Scan(&storedVias, &storedMeta)
+		if errors.Is(err, sql.ErrNoRows) {
+			err = nil
+		} else if err != nil {
+			return err
+		}
+	} else if err = contextErr(ctx); err != nil {
 		return err
 	}
 	if storedVias != "" {
@@ -162,6 +173,10 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	).Scan(&storedVias)
 	if err == nil {
 		e.Vias, err = decodeVias(storedVias)
+	}
+	if err == nil && membership {
+		storedKey := basetypes.EdgeKey{From: e.From, To: e.To, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line, SourceCol: e.SourceCol, ArgCount: key.ArgCount, Alias: e.Alias, RelationIdentity: key.RelationIdentity}
+		s.shadowEdges.add(s.shadowEdges.hash(storedKey))
 	}
 	return err
 }

@@ -53,6 +53,8 @@ type Store struct {
 	shadowUnscoped   bool
 	shadowEndpoints  shadowEndpointCache
 	// Private staging qualification is lifetime-local; deferred indexes are transaction-local.
+	privateSchemaVersion      int
+	shadowEdges               shadowEdgeMembership
 	privateNewStaging         bool
 	shadowEdgeIndexesDeferred bool
 	edgeIdentityRevs          atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
@@ -155,6 +157,10 @@ func OpenNewPrivateWithOptions(path string, options OpenOptions) (store *Store, 
 	}
 	store, err = OpenWithOptions(path, options)
 	if err != nil {
+		return nil, err
+	}
+	if err = store.db.QueryRow(privateSchemaVersionSQL).Scan(&store.privateSchemaVersion); err != nil {
+		err = errors.Join(err, store.Close())
 		return nil, err
 	}
 	store.privateNewStaging = true

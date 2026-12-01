@@ -48,3 +48,15 @@ python .\codeindex\cmd\indexdiagnostic\compare.py `
 ```
 
 事实不一致会在比较文件中列明；比较脚本仅在完整性校验失败时非零退出，不能把“运行被接受”解释成“所有事实相等”。质量指标仍须结合摘要中的失败文件、partial、诊断、截断和具体关系复核。旧 inott-epg-go 记录仅作为不同输入下的历史参考。
+
+### 真实图发布回放诊断
+
+可对仓库外已完成的当前契约数据库执行只读回放；这是带计时/剖析的后端诊断，不是正常完整索引基准。先按项目规范初始化Go工作区环境，再在根目录执行：
+
+```powershell
+$env:CODEINDEX_PUBLICATION_REPLAY_DB = '<外部已完成目录>/codeindex.sqlite'
+$env:CODEINDEX_PUBLICATION_REPLAY_PROFILE = '<外部目录>/replay-cpu.pprof'
+go test ./codeindex/graph/graph_sqlite -run '^TestPublicationReplayDiagnostic$' -v -count=1 -timeout=15m
+```
+
+源数据库以只读快照加载，目标在测试临时目录；profile文件必须不存在。没有指定源数据库时该手动诊断跳过。阶段包含节点、新边、重复边、索引恢复及finish/commit；不包含源加载、最终Close和Indexer外层规范化。Finish会再次检查索引恢复。使用`go tool pprof -list=insertEdgeLocked <profile>`查看规范化、查找、元数据及SQL调用的累计CPU时间；`replay_phase`标签可区分候选回放阶段。CPU时间不等同于墙钟，剖析样本不得混入正常性能对比。
