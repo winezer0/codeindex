@@ -154,6 +154,9 @@ func Edge(edge *basetypes.Edge, coverage bool) (string, error) {
 // invocationPosition identifies parser-owned invocation occurrence fields.
 func invocationPosition(key string, value any) bool {
 	switch key {
+	case basetypes.MetaCallSourceSpan:
+		_, ok := basetypes.CallSourceSpanFromMeta(map[string]any{basetypes.MetaCallSourceSpan: value})
+		return ok
 	case basetypes.MetaCallSiteID, basetypes.MetaOccurrenceID:
 		_, ok := value.(string)
 		return ok
