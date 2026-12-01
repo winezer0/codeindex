@@ -28,6 +28,8 @@ powershell -NoProfile -File .\codeindex\cmd\indexdiagnostic\run-enola-baseline.p
 
 每次正常测量先各运行一个样本；仅当波动、异常或验收需要时补充样本。不清空系统文件缓存，采样 CPU 会遗漏短命进程，采样工作集也不是 Job 提交内存。不同阶段可嵌套，阶段耗时不能相加。报告须说明样本数、运行顺序和缓存条件，不由单样本推断统计显著收益。
 
+`measure.ps1` 支持复用已固定 SHA256 的二进制补测，调用方须另行验证相同源码与构建身份。脚本将可执行文件路径解析为 Windows 绝对路径后进行完整路径匹配，支持正斜杠、相对路径和空格；不会采集其他目录的同名进程。`resources.json` 的 `SampledProcessCount=0` 表示没有匹配到进程，空 CPU 和零采样内存属于缺失数据，不能视为实际用量；worker 摘要中的 Job 峰值是独立指标。路径匹配、进程隔离及失败后的环境恢复可用 `measure_test.ps1` 定向验证。
+
 若首轮语义增强包含首次依赖获取或缓存热身，应保留原样本并补测。可以复用 `run.ps1 -Root <同一源码> -ModuleRoot <旧版CodeIndex> -BuildModFile <同一modfile> -OutputRoot <新目录> -Trial B2`，独立记录补测的源码、构建与资源证据，再用 `compare.py` 比较 B2/O1。不得将首轮和补测无条件合并为同一缓存条件的中位数。
 
 ## 证据与结果核对

@@ -7,6 +7,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Normalize separators and relative paths before matching Windows process paths.
+$Baseline = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $Baseline).ProviderPath)
+$Candidate = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $Candidate).ProviderPath)
 $savedLimits = @{}
 foreach ($name in @('CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES')) {
     $savedLimits[$name] = [Environment]::GetEnvironmentVariable($name)
@@ -73,6 +76,7 @@ foreach ($trial in $Trials) {
         Executable = $executable
         ExecutableSHA256 = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
         ExitCode = $process.ExitCode
+        SampledProcessCount = $observed.Count
         PeakSampledWorkingSetBytes = $peakWorkingSet
         PeakSampledPrivateBytes = $peakPrivateBytes
         SampledCPUSeconds = ($samples | Measure-Object CPU -Sum).Sum
