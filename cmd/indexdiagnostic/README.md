@@ -79,7 +79,7 @@ go test ./codeindex/graph/graph_sqlite -run '^TestPublicationReplayDiagnostic$' 
 
 ### 固定 Phase 2 图的阶段重放
 
-`indexer/TestStageReplayDiagnostic` 在外部源码上只执行一次解析和 Phase 2，保留原生元数据类型及 pending dataflow，再为各轮创建独立图和待处理存储。当前实现按完整事实哈希排序 pending 输入，重复输出及最终完整索引事实都必须一致。它直接调用生产的只读会话、Phase3ResolveGraphReport 和完整 shadow Drain；发布的准备克隆、SQLite 打开、最终审计和 Close 均不计入发布阶段计时。
+`indexer/TestStageReplayDiagnostic` 在外部源码上只执行一次解析和 Phase 2，保留原生元数据类型及 pending dataflow，再为各轮创建独立图和待处理存储。保留 pending 存储原始顺序，顺序参与输入指纹；不能按哈希排序，因为同一位置候选证据的处理顺序可能影响保留字段。跨构建的图、类型、源码、pending 内容与顺序指纹必须全部一致，否则拒绝性能比较。重复输出及最终普通索引完整事实也必须一致。它直接调用生产的只读会话、Phase3ResolveGraphReport 和完整 shadow Drain；发布的准备克隆、SQLite 打开、最终审计和 Close 均不计入发布阶段计时。
 
 先按根规范初始化固定 Go 缓存，在根目录执行以下命令；输出父目录须存在，指定输出目录须不存在且位于源码之外：
 
@@ -92,3 +92,5 @@ $env:CODEINDEX_STAGE_REPLAY_PROFILE = '1' # 额外采集一次 snapshot-profile�
 ```
 
 捕获阶段显式使用进程内解析，关闭 Semantic/GoAnalysis/LSP/SCIP，4 个解析 worker，排除测试源码；捕获不计时。每个测量前后各做两次边界 GC，均在计时之外，以分开观察阶段分配和存活堆。replay.json 记录该差异、配置、完整原始字节/类型/数组顺序指纹及不变性状态；不能把这些诊断时间直接当作完整 worker 成绩。publication-N.sqlite 保留用于既有完整事实比较脚本。缺少显式环境输入或处于 -short 时此大型手动诊断跳过，普通重放辅助单元测试始终保留。
+
+仅有数据库文件不代表成功：必须有状态为 completed 且两个不变性检查通过的 replay.json。阶段库可以复用 compare.py 的 table_facts/graph_checks 做八表核对；其 CLI 还要求普通索引的摘要和资源文件，不直接适用于阶段库。

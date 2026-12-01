@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer/internal/dataflow"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -123,4 +124,30 @@ func TestReplayOutputBoundary(t *testing.T) {
 	after, err := replaySourceHash(root)
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
+}
+
+// TestReplayPendingOrder retains conflicting evidence and the original store sequence.
+func TestReplayPendingOrder(t *testing.T) {
+	store := dataflow.NewStore()
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	facts := []basetypes.DataflowFact{
+		{SourceFile: "z.go", SourceKey: "source", TargetID: "target", ValueAssumption: basetypes.ValueAssumptionMayAlias, Vias: []string{"original"}},
+		{SourceFile: "a.go", SourceKey: "other", TargetID: "target"},
+		{SourceFile: "z.go", SourceKey: "source", TargetID: "target", ValueAssumption: basetypes.ValueAssumptionControlFlow},
+	}
+	require.NoError(t, store.Append(t.Context(), facts))
+	idx := &Indexer{pendingDataflowStore: store}
+	first, err := replayPendingSnapshot(t.Context(), idx)
+	require.NoError(t, err)
+	require.Equal(t, facts, first)
+	first[0].Vias[0] = "changed"
+	second, err := replayPendingSnapshot(t.Context(), idx)
+	require.NoError(t, err)
+	require.Equal(t, facts, second)
+	original, err := replayValueHash(second)
+	require.NoError(t, err)
+	second[0], second[2] = second[2], second[0]
+	reordered, err := replayValueHash(second)
+	require.NoError(t, err)
+	require.NotEqual(t, original, reordered)
 }

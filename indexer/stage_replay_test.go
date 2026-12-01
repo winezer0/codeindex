@@ -69,7 +69,7 @@ func TestStageReplayDiagnostic(t *testing.T) {
 	require.GreaterOrEqual(t, repeats, 2)
 	fixture := replayCapture(t, root)
 	report := replayReport{Version: 1, Status: "running", HashContract: "raw-bytes-reflection-v1", Source: root, SourceHash: fixture.SourceHash, GoVersion: runtime.Version(), GOMAXPROCS: runtime.GOMAXPROCS(0),
-		Mode: "no_semantic", CaptureIsolation: "in_process_parse_outside_timers", PendingOrder: "full-fact-hash canonical order", AnalysisContract: contextContractSnapshot(true),
+		Mode: "no_semantic", CaptureIsolation: "in_process_parse_outside_timers", PendingOrder: "captured store order; ordered input fingerprint", AnalysisContract: contextContractSnapshot(true),
 		Input: fixture.Identity, PendingHash: fixture.PendingHash, PendingCount: len(fixture.Pending), Files: len(fixture.Files)}
 	defer func() {
 		if t.Failed() {

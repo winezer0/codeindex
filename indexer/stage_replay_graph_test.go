@@ -145,23 +145,7 @@ func replayPendingSnapshot(ctx context.Context, idx *Indexer) ([]basetypes.Dataf
 	if err != nil {
 		return nil, err
 	}
-	// A fixed order isolates retries from parallel parser completion order; final facts must still match indexing.
-	type item struct {
-		hash string
-		fact basetypes.DataflowFact
-	}
-	items := make([]item, len(facts))
-	for i, fact := range facts {
-		hash, err := replayValueHash(fact)
-		if err != nil {
-			return nil, err
-		}
-		items[i] = item{hash, fact}
-	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].hash < items[j].hash })
-	for i := range facts {
-		facts[i] = items[i].fact
-	}
+	// Preserve store order: collision handling can retain different evidence for reordered facts.
 	return facts, nil
 }
 
