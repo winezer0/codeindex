@@ -64,9 +64,7 @@ func sortResolverContext(ctx *ResolverContext) {
 			return keys[left.node] < keys[right.node]
 		})
 	}
-	for site := range ctx.callsBySite {
-		sortResolverEdges(ctx.callsBySite[site])
-	}
+	// Callsite buckets retain the stable order of their already sorted source edges.
 }
 
 // implicitReceiverType gets the receiver type of the method containing the bare method call.

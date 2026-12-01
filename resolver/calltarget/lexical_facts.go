@@ -12,6 +12,7 @@ type lexicalPackage = lexical.Package
 
 type lexicalContext struct {
 	files                  map[importBindingFileKey]*lexical.Index
+	decoded                map[string]resolverLexicalSnapshot
 	packages               map[lexicalPackageKey]*lexicalPackage
 	csharpGlobalBoundaries map[string]bool
 	phpFunctions           map[string][]*basetypes.Node
@@ -23,10 +24,13 @@ type lexicalCallableKey struct {
 	position                    string
 }
 
-// buildLexicalFacts loads file snapshots once per resolver session and analysis scope.
-func (ctx *ResolverContext) buildLexicalFacts() error {
+// buildLexicalFacts reuses only identical immutable file snapshots.
+func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexicalSnapshot) error {
 	ctx.lexical = &lexicalContext{files: make(map[importBindingFileKey]*lexical.Index), packages: make(map[lexicalPackageKey]*lexicalPackage), csharpGlobalBoundaries: make(map[string]bool)}
 	ctx.lexical.callables = make(map[lexicalCallableKey][]*basetypes.Node)
+	if previous != nil {
+		ctx.lexical.decoded = make(map[string]resolverLexicalSnapshot)
+	}
 	ids := make([]string, 0, len(ctx.nodeByID))
 	for id := range ctx.nodeByID {
 		ids = append(ids, id)
@@ -48,7 +52,7 @@ func (ctx *ResolverContext) buildLexicalFacts() error {
 		if node.Language == basetypes.LanguageCSharp && node.Meta[basetypes.MetaGlobalLexicalBoundary] == true {
 			ctx.lexical.csharpGlobalBoundaries[node.ScopeID] = true
 		}
-		index, err := lexical.Decode(node)
+		index, err := decodeResolverLexical(node, previous, ctx.lexical.decoded)
 		if err != nil {
 			return err
 		}

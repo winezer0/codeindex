@@ -404,6 +404,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 }
 
 func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {
+	return buildResolverContextWithReuse(runCtx, g, nil)
+}
+
+// buildResolverContextWithReuse rebuilds mutable indexes while reusing detached lexical facts.
+func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -508,7 +513,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		}
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
-	if err := ctx.buildLexicalFacts(); err != nil {
+	if err := ctx.buildLexicalFacts(previous); err != nil {
 		return nil, err
 	}
 	sortResolverContext(ctx)

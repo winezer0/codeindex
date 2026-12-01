@@ -90,7 +90,7 @@ func TestVisibleSourceBuiltinBoundary(t *testing.T) {
 }
 
 // builtinBoundaryNode creates a canonical source node within a single explicit test scope.
-func builtinBoundaryNode(t *testing.T, name, file, language string, kind basetypes.NodeKind) *basetypes.Node {
+func builtinBoundaryNode(t testing.TB, name, file, language string, kind basetypes.NodeKind) *basetypes.Node {
 	t.Helper()
 	scopeID, err := scope.BuildScopeID("test", "app", ".")
 	require.NoError(t, err)

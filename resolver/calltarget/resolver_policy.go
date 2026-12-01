@@ -289,6 +289,7 @@ type Resolver struct {
 	callFilterErr                 error
 	filterStats                   callfilter.Stats
 	resolveMu                     sync.Mutex
+	lexicalReuse                  resolverLexicalReuse
 	stdlibCallableFallbackEnabled bool
 }
 

@@ -91,6 +91,8 @@ func Run(input Input) (Result, error) {
 		return Result{Resolver: r}, err
 	}
 	defer release()
+	releaseLexical := r.ReuseLexicalSnapshots()
+	defer releaseLexical()
 	result := Result{Resolver: r}
 	resolutionDuration := time.Duration(0)
 	runPass := func(name string, pass func() (int, error)) error {

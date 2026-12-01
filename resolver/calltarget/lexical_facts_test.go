@@ -12,7 +12,7 @@ import (
 )
 
 // addLexicalFile supplies explicit complete facts to synthetic resolver unit graphs.
-func addLexicalFile(t *testing.T, store graph_store.ContextGraphWriter, caller *basetypes.Node, bindings []basetypes.LexicalBindingFact) {
+func addLexicalFile(t testing.TB, store graph_store.ContextGraphWriter, caller *basetypes.Node, bindings []basetypes.LexicalBindingFact) {
 	t.Helper()
 	for i := range bindings {
 		bindings[i].ScopeID = 2
