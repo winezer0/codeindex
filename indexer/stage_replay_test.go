@@ -35,6 +35,7 @@ type replayReport struct {
 	Source, SourceHash, GoVersion                   string
 	GOMAXPROCS                                      int
 	Mode, CaptureIsolation, PendingOrder            string
+	ArtifactHash                                    string
 	AnalysisContract                                string
 	Input                                           replayGraphIdentity
 	PendingHash                                     string
@@ -67,9 +68,28 @@ func TestStageReplayDiagnostic(t *testing.T) {
 		require.NoError(t, err)
 	}
 	require.GreaterOrEqual(t, repeats, 2)
-	fixture := replayCapture(t, root)
+	var fixture *replayFixture
+	artifact := os.Getenv("CODEINDEX_STAGE_REPLAY_INPUT")
+	save := os.Getenv("CODEINDEX_STAGE_REPLAY_SAVE")
+	require.False(t, artifact != "" && save != "", "input and save are mutually exclusive")
+	if artifact != "" {
+		fixture = replayLoadArtifact(t, root, artifact)
+	} else {
+		fixture = replayCapture(t, root)
+		if save != "" {
+			replaySaveArtifact(t, save, fixture)
+			if os.Getenv("CODEINDEX_STAGE_REPLAY_CAPTURE_ONLY") == "1" {
+				return
+			}
+			artifact = save
+			fixture = replayLoadArtifact(t, root, artifact)
+		}
+	}
+	require.False(t, os.Getenv("CODEINDEX_STAGE_REPLAY_CAPTURE_ONLY") == "1", "capture-only requires SAVE")
+	artifactHash, err := replayArtifactIdentity(artifact)
+	require.NoError(t, err)
 	report := replayReport{Version: 1, Status: "running", HashContract: "raw-bytes-reflection-v1", Source: root, SourceHash: fixture.SourceHash, GoVersion: runtime.Version(), GOMAXPROCS: runtime.GOMAXPROCS(0),
-		Mode: "no_semantic", CaptureIsolation: "in_process_parse_outside_timers", PendingOrder: "captured store order; ordered input fingerprint", AnalysisContract: contextContractSnapshot(true),
+		ArtifactHash: artifactHash, Mode: "no_semantic", CaptureIsolation: "in_process_parse_outside_timers", PendingOrder: "captured store order; ordered input fingerprint", AnalysisContract: contextContractSnapshot(true),
 		Input: fixture.Identity, PendingHash: fixture.PendingHash, PendingCount: len(fixture.Pending), Files: len(fixture.Files)}
 	defer func() {
 		if t.Failed() {
@@ -126,6 +146,9 @@ func TestStageReplayDiagnostic(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, fixture.SourceHash, after)
 	report.ImmutableSourceVerified = true
+	finalArtifactHash, err := replayArtifactIdentity(artifact)
+	require.NoError(t, err)
+	require.Equal(t, artifactHash, finalArtifactHash)
 	report.Status = "completed"
 }
 
@@ -155,14 +178,7 @@ func replayCapture(t *testing.T, root string) *replayFixture {
 	t.Helper()
 	hash, err := replaySourceHash(root)
 	require.NoError(t, err)
-	cfg := DefaultConfig()
-	cfg.MaxWorkers = 4
-	cfg.ExcludeTests = true
-	cfg.EnableSemanticPhase = false
-	cfg.EnableGoAnalysis = false
-	cfg.EnableLSP = false
-	cfg.EnableSCIP = false
-	cfg.CrashIsolation = false
+	cfg := replayConfig()
 	graph := graph_memory.New()
 	idx, err := New(graph, NewRegistry(), cfg, nil)
 	require.NoError(t, err)
