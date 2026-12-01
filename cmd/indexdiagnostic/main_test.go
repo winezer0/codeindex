@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
 	"github.com/winezer0/codeindex/indexprogress"
