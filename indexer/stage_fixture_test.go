@@ -47,6 +47,14 @@ func replayFileHash(path string) (string, error) {
 // replaySaveArtifact writes a new external fixture and publishes its manifest only after success.
 func replaySaveArtifact(t *testing.T, path string, fixture *replayFixture) {
 	t.Helper()
+	unknown := make([]string, 0)
+	types := replayWireTypes()
+	for name := range fixture.Identity.MetaTypeCounts {
+		if types[name] == nil {
+			unknown = append(unknown, name)
+		}
+	}
+	require.Empty(t, unknown, "unsupported native metadata types; extend registry explicitly before capture")
 	require.NoError(t, replayValidatePaths(fixture.Indexer.rootPath, path))
 	require.NoError(t, os.Mkdir(path, 0700))
 	manifest := replayArtifactManifest{Version: replayArtifactVersion, Status: "completed", Contract: contextContractSnapshot(true), SourceHash: fixture.SourceHash, PendingHash: fixture.PendingHash, Identity: fixture.Identity, PendingCount: len(fixture.Pending), Files: fixture.Files}
@@ -65,7 +73,6 @@ func replaySaveArtifact(t *testing.T, path string, fixture *replayFixture) {
 	})
 	writer := bufio.NewWriterSize(file, 1<<20)
 	encoder := gob.NewEncoder(writer)
-	types := replayWireTypes()
 	write := func(value any) {
 		t.Helper()
 		wire, err := replayEncodeValue(reflect.ValueOf(value), 0)

@@ -23,7 +23,7 @@ type replayWireValue struct {
 // replayWireTypes builds a closed native-type registry without global gob registration.
 func replayWireTypes() map[string]reflect.Type {
 	types := make(map[string]reflect.Type)
-	for _, value := range []any{basetypes.Node{}, basetypes.Edge{}, basetypes.DataflowFact{}, basetypes.CandidateEvidence{}, []basetypes.TypeSlotFact{}, map[string]any{}, map[string]string{}, []any{}, []string{}, []map[string]any{}, []basetypes.CandidateEvidence{}, json.RawMessage{}, json.Number(""), bool(false), string(""), int(0), int8(0), int16(0), int32(0), int64(0), uint(0), uint8(0), uint16(0), uint32(0), uint64(0), float32(0), float64(0)} {
+	for _, value := range []any{basetypes.Node{}, basetypes.Edge{}, basetypes.DataflowFact{}, basetypes.CandidateEvidence{}, []basetypes.TypeSlotFact{}, []basetypes.StageDiagnostic{}, []basetypes.RouteParticipant{}, map[string]any{}, map[string]string{}, []any{}, []string{}, []map[string]any{}, []basetypes.CandidateEvidence{}, json.RawMessage{}, json.Number(""), bool(false), string(""), int(0), int8(0), int16(0), int32(0), int64(0), uint(0), uint8(0), uint16(0), uint32(0), uint64(0), float32(0), float64(0)} {
 		replayRegisterType(types, reflect.TypeOf(value))
 	}
 	return types

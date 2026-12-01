@@ -23,6 +23,7 @@ import (
 type replayGraphIdentity struct {
 	Facts                                     string
 	MetaTypes                                 string
+	MetaTypeCounts                            map[string]int
 	Nodes, Edges, Bindings, Constants, Scopes int
 }
 
@@ -95,7 +96,7 @@ func replayGraphHash(ctx context.Context, graph *graph_memory.Graph) (replayGrap
 		return replayGraphIdentity{}, err
 	}
 	typeHash, err := replayValueHash(types)
-	return replayGraphIdentity{Facts: facts, MetaTypes: typeHash, Nodes: len(nodes), Edges: len(edges),
+	return replayGraphIdentity{Facts: facts, MetaTypes: typeHash, MetaTypeCounts: types, Nodes: len(nodes), Edges: len(edges),
 		Bindings: len(bindings), Constants: len(sidecars.ConstantValues), Scopes: len(scopes)}, err
 }
 
