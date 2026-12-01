@@ -117,3 +117,19 @@ go test ./codeindex/indexer -run '^TestStageReplayDiagnostic$' -v -count=1 -time
 SAVE 与 INPUT 互斥。省略 CAPTURE_ONLY 时，保存后立即从产物重新加载再测量；CAPTURE_ONLY 只捕获，不生成阶段计时报告。完成的输入目录必须有状态为 completed 的 manifest.json 和通过 SHA256 校验的 records.gob；不完整目录不可使用。传输按行写入，显式保留原始字符串字节、标量类型、候选数组顺序、nil/空容器及 pending 原序。未知动态类型或结构布局会拒绝恢复，不能改用通用 JSON 容器掩盖类型差异。
 
 INPUT 模式不重新解析或执行 Phase 2；从相同源码重建并校验 Phase 0 可观察上下文、配置与文件清单，所有加载、哈希、克隆及校验均在计时之外。源码、分析契约、图/类型/pending 内容及顺序均须匹配。replay.json 的 ArtifactHash 同时涵盖清单和数据文件，前后检查不变。产物保留值和类型，不承诺跨行对象共享或 map 容量；两版都必须从同一产物加载，不与直接捕获图的时间混算。它是显式测试输入，不是生产缓存或跨契约迁移机制。
+
+
+### 元数据复制与所有权诊断
+
+`TestMetaOwnershipDiagnostic` 检查固定 Phase 2 图中 `CloneMeta` 支持复制的容器、根 map 大小及字段类型，单独测量节点和边元数据复制。先初始化 Go 环境，再指定仓库外的新输出目录：
+
+```powershell
+$env:CODEINDEX_META_OWNERSHIP_ROOT = '<固定外部源码目录>'
+$env:CODEINDEX_META_OWNERSHIP_OUTPUT = '<外部目录>/meta-loaded'
+$env:CODEINDEX_META_OWNERSHIP_INPUT = '<外部目录>/artifact'
+go test ./codeindex/indexer -run '^TestMetaOwnershipDiagnostic$' -v -count=1 -timeout=30m
+```
+
+INPUT 为空时重新捕获 Phase 2，用新的 OUTPUT 独立运行，以核查序列化前的实际共享关系；捕获、加载和统计不计时。metadata.json 记录分布、两次 CloneMeta 测量、图/源码不变性及产物身份。地址仅用于单次诊断内的容器计数，不写入报告或用作图事实身份。slice 计数只匹配相同动态类型及相同起始地址的非空切片，不是完整的重叠区间检测。
+
+计数覆盖 CloneMeta 当前支持的深拷贝容器；其他原生类型按现有返回行为记录，不据此认定它们不可变或允许扩大共享。节点/边及同一模型内的不同字段都有独立可写语义，即使源容器共享，也不能直接以源 map 地址缓存复制结果。计时只包含逐对象 CloneMeta，不是完整快照、Resolver 或整项目成绩；加载图和直接捕获图的时间分别记录，不当作优化前后对照。没有显式输入或处于 short 模式时该大型诊断跳过，普通计数/隔离回归仍运行。
