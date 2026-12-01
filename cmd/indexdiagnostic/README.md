@@ -76,3 +76,19 @@ go test ./codeindex/graph/graph_sqlite -run '^TestPublicationReplayDiagnostic$' 
 ```
 
 源数据库以只读快照加载，目标在测试临时目录；profile文件必须不存在。没有指定源数据库时该手动诊断跳过。阶段包含节点、新边、重复边、索引恢复及finish/commit；不包含源加载、最终Close和Indexer外层规范化。Finish会再次检查索引恢复。使用`go tool pprof -list=insertEdgeLocked <profile>`查看规范化、查找、元数据及SQL调用的累计CPU时间；`replay_phase`标签可区分候选回放阶段。CPU时间不等同于墙钟，剖析样本不得混入正常性能对比。
+
+### 固定 Phase 2 图的阶段重放
+
+`indexer/TestStageReplayDiagnostic` 在外部源码上只执行一次解析和 Phase 2，保留原生元数据类型及 pending dataflow，再为各轮创建独立图和待处理存储。当前实现按完整事实哈希排序 pending 输入，重复输出及最终完整索引事实都必须一致。它直接调用生产的只读会话、Phase3ResolveGraphReport 和完整 shadow Drain；发布的准备克隆、SQLite 打开、最终审计和 Close 均不计入发布阶段计时。
+
+先按根规范初始化固定 Go 缓存，在根目录执行以下命令；输出父目录须存在，指定输出目录须不存在且位于源码之外：
+
+```powershell
+$env:CODEINDEX_STAGE_REPLAY_ROOT = '<固定外部源码目录>'
+$env:CODEINDEX_STAGE_REPLAY_OUTPUT = '<外部证据父目录>/replay-B1'
+$env:CODEINDEX_STAGE_REPLAY_REPEATS = '2'
+$env:CODEINDEX_STAGE_REPLAY_PROFILE = '1' # 额外采集一次 snapshot-profile，不混入普通重放
+ go test ./codeindex/indexer -run '^TestStageReplayDiagnostic$' -v -count=1 -timeout=45m
+```
+
+捕获阶段显式使用进程内解析，关闭 Semantic/GoAnalysis/LSP/SCIP，4 个解析 worker，排除测试源码；捕获不计时。每个测量前后各做两次边界 GC，均在计时之外，以分开观察阶段分配和存活堆。replay.json 记录该差异、配置、完整原始字节/类型/数组顺序指纹及不变性状态；不能把这些诊断时间直接当作完整 worker 成绩。publication-N.sqlite 保留用于既有完整事实比较脚本。缺少显式环境输入或处于 -short 时此大型手动诊断跳过，普通重放辅助单元测试始终保留。
