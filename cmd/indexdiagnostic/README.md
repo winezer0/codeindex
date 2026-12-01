@@ -94,3 +94,26 @@ $env:CODEINDEX_STAGE_REPLAY_PROFILE = '1' # 额外采集一次 snapshot-profile�
 捕获阶段显式使用进程内解析，关闭 Semantic/GoAnalysis/LSP/SCIP，4 个解析 worker，排除测试源码；捕获不计时。每个测量前后各做两次边界 GC，均在计时之外，以分开观察阶段分配和存活堆。replay.json 记录该差异、配置、完整原始字节/类型/数组顺序指纹及不变性状态；不能把这些诊断时间直接当作完整 worker 成绩。publication-N.sqlite 保留用于既有完整事实比较脚本。缺少显式环境输入或处于 -short 时此大型手动诊断跳过，普通重放辅助单元测试始终保留。
 
 仅有数据库文件不代表成功：必须有状态为 completed 且两个不变性检查通过的 replay.json。阶段库可以复用 compare.py 的 table_facts/graph_checks 做八表核对；其 CLI 还要求普通索引的摘要和资源文件，不直接适用于阶段库。
+
+
+### 跨版本共享固定输入
+
+在已有阶段工具上，可把一次 Phase 2 捕获保存到仓库外，再让基线和候选二进制读取同一份产物。以下环境变量须与上节的 ROOT、OUTPUT、REPEATS 配合使用；先按根规范初始化 Go 环境。
+
+```powershell
+# 捕获一次；SAVE 和 OUTPUT 都必须是不存在的外部目录。
+$env:CODEINDEX_STAGE_REPLAY_SAVE = '<外部目录>/artifact'
+$env:CODEINDEX_STAGE_REPLAY_INPUT = ''
+$env:CODEINDEX_STAGE_REPLAY_CAPTURE_ONLY = '1'
+go test ./codeindex/indexer -run '^TestStageReplayDiagnostic$' -v -count=1 -timeout=45m
+
+# 后续基线、候选均使用同一 artifact，各自指定新的 OUTPUT。
+$env:CODEINDEX_STAGE_REPLAY_SAVE = ''
+$env:CODEINDEX_STAGE_REPLAY_INPUT = '<外部目录>/artifact'
+$env:CODEINDEX_STAGE_REPLAY_CAPTURE_ONLY = ''
+go test ./codeindex/indexer -run '^TestStageReplayDiagnostic$' -v -count=1 -timeout=45m
+```
+
+SAVE 与 INPUT 互斥。省略 CAPTURE_ONLY 时，保存后立即从产物重新加载再测量；CAPTURE_ONLY 只捕获，不生成阶段计时报告。完成的输入目录必须有状态为 completed 的 manifest.json 和通过 SHA256 校验的 records.gob；不完整目录不可使用。传输按行写入，显式保留原始字符串字节、标量类型、候选数组顺序、nil/空容器及 pending 原序。未知动态类型或结构布局会拒绝恢复，不能改用通用 JSON 容器掩盖类型差异。
+
+INPUT 模式不重新解析或执行 Phase 2；从相同源码重建并校验 Phase 0 可观察上下文、配置与文件清单，所有加载、哈希、克隆及校验均在计时之外。源码、分析契约、图/类型/pending 内容及顺序均须匹配。replay.json 的 ArtifactHash 同时涵盖清单和数据文件，前后检查不变。产物保留值和类型，不承诺跨行对象共享或 map 容量；两版都必须从同一产物加载，不与直接捕获图的时间混算。它是显式测试输入，不是生产缓存或跨契约迁移机制。
