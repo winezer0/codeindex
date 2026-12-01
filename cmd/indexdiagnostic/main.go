@@ -8,13 +8,29 @@ import (
 	"os"
 	"runtime"
 	"runtime/pprof"
+	"strconv"
 	"time"
 
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
 	"github.com/winezer0/codeindex/indexprogress"
 )
 
-const diagnosticHeapProcess = "diagnostic"
+const (
+	diagnosticHeapProcess           = "diagnostic"
+	diagnosticNoSemanticEnvironment = "CODEINDEX_DIAGNOSTIC_NO_SEMANTIC"
+	diagnosticDefaultMode           = "semantic_default"
+	diagnosticNoSemanticMode        = "no_semantic"
+	diagnosticModeError             = "invalid diagnostic no-semantic setting"
+)
+
+type diagnosticAnalysisConfig struct {
+	Mode                string
+	EnableSemanticPhase bool
+	EnableGoAnalysis    bool
+	EnableLSP           bool
+	EnableSCIP          bool
+}
 
 type eventRecord struct {
 	Phase     string
@@ -30,21 +46,26 @@ type eventRecord struct {
 }
 
 type resultSummary struct {
-	Worker          *indexprep.WorkerResourceUsage
-	HeapProcess     string
-	ElapsedMS       int64
-	Error           string
-	IndexTimeout    bool
-	Files           int
-	Nodes           int
-	Edges           int
-	ResolverPasses  int
-	IndexDurationMS int64
-	Quality         any
-	HeapAllocBytes  uint64
-	HeapSysBytes    uint64
-	TotalAllocBytes uint64
-	OutputBytes     int64
+	AnalysisConfig   diagnosticAnalysisConfig
+	Worker           *indexprep.WorkerResourceUsage
+	HeapProcess      string
+	ElapsedMS        int64
+	Error            string
+	IndexTimeout     bool
+	Files            int
+	Nodes            int
+	Edges            int
+	ResolverPasses   int
+	IndexDurationMS  int64
+	Quality          any
+	FailedFiles      []string
+	FileErrors       []indexer.IndexError
+	QuarantinedFiles int
+	SkippedFiles     int
+	HeapAllocBytes   uint64
+	HeapSysBytes     uint64
+	TotalAllocBytes  uint64
+	OutputBytes      int64
 }
 
 func main() {
@@ -61,6 +82,10 @@ func main() {
 	root, output := os.Args[1], os.Args[2]
 	cpuPath, heapPath, eventPath, summaryPath := os.Args[3], os.Args[4], os.Args[5], os.Args[6]
 	options, err := indexprep.WorkerOptionsFromEnvironment()
+	if err != nil {
+		panic(err)
+	}
+	request, analysisConfig, err := diagnosticRequest(root, os.Getenv(diagnosticNoSemanticEnvironment))
 	if err != nil {
 		panic(err)
 	}
@@ -93,7 +118,6 @@ func main() {
 			event.Operation, event.Execution, event.State, event.Completed, event.Total,
 			event.Unit, event.Elapsed.Round(time.Second))
 	})
-	request := indexprep.DefaultRequest(root)
 	request.OutputPath = output
 	request.PrivateStaging = true
 	request.IndexConfig.ProgressPublisher = publisher
@@ -108,6 +132,7 @@ func main() {
 	mem := runtime.MemStats{}
 	runtime.ReadMemStats(&mem)
 	summary := resultSummary{
+		AnalysisConfig: analysisConfig,
 		Worker:         result.Worker,
 		HeapProcess:    diagnosticHeapProcess,
 		ElapsedMS:      elapsed.Milliseconds(),
@@ -124,6 +149,10 @@ func main() {
 		summary.ResolverPasses = result.Index.ResolverPassCount
 		summary.IndexDurationMS = result.Index.DurationMs
 		summary.Quality = result.Index.Quality
+		summary.FailedFiles = result.Index.FailedFiles
+		summary.FileErrors = result.Index.Errors
+		summary.QuarantinedFiles = result.Index.QuarantinedFiles
+		summary.SkippedFiles = result.Index.SkippedFiles
 	}
 	if info, statErr := os.Stat(output); statErr == nil {
 		summary.OutputBytes = info.Size()
@@ -149,4 +178,30 @@ func main() {
 	if indexErr != nil {
 		os.Exit(2)
 	}
+}
+
+// diagnosticRequest keeps native defaults unless the isolated no-semantic mode is selected.
+func diagnosticRequest(root, setting string) (indexprep.Request, diagnosticAnalysisConfig, error) {
+	request := indexprep.DefaultRequest(root)
+	disabled := false
+	if setting != "" {
+		var err error
+		disabled, err = strconv.ParseBool(setting)
+		if err != nil {
+			return indexprep.Request{}, diagnosticAnalysisConfig{}, fmt.Errorf("%s: %w", diagnosticModeError, err)
+		}
+	}
+	mode := diagnosticDefaultMode
+	if disabled {
+		mode = diagnosticNoSemanticMode
+		request.IndexConfig.EnableSemanticPhase = false
+		request.IndexConfig.EnableGoAnalysis = false
+		request.IndexConfig.EnableLSP = false
+		request.IndexConfig.EnableSCIP = false
+	}
+	config := request.IndexConfig
+	return request, diagnosticAnalysisConfig{
+		Mode: mode, EnableSemanticPhase: config.EnableSemanticPhase,
+		EnableGoAnalysis: config.EnableGoAnalysis, EnableLSP: config.EnableLSP, EnableSCIP: config.EnableSCIP,
+	}, nil
 }

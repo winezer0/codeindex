@@ -4,7 +4,8 @@ param(
     [string]$ModuleRoot = ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))),
     [string]$BuildModFile,
     [ValidatePattern('^[BO][0-9]+$')][string]$Trial = 'O1',
-    [switch]$Profile
+    [switch]$Profile,
+    [switch]$NoSemantic
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +48,7 @@ if ($destination -eq $sourceRoot -or $destination.StartsWith($sourceRoot.TrimEnd
 }
 New-Item -ItemType Directory -Path $destination | Out-Null
 [ordered]@{ Status='pending' } | ConvertTo-Json | Set-Content -LiteralPath "$destination/acceptance.json" -Encoding UTF8
-$environmentNames = @('PATH','GOWORK','GOFLAGS','GOCACHE','GOMODCACHE','GOTMPDIR','CGO_ENABLED','CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES','CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE','CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR')
+$environmentNames = @('PATH','GOWORK','GOFLAGS','GOCACHE','GOMODCACHE','GOTMPDIR','CGO_ENABLED','CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES','CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE','CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR','CODEINDEX_DIAGNOSTIC_NO_SEMANTIC')
 $saved = @{}
 foreach ($name in $environmentNames) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
 Push-Location $moduleRoot
@@ -79,7 +80,7 @@ try {
     })
     $files | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$destination/source-manifest.json" -Encoding UTF8
     [ordered]@{
-        CapturedUTC=[DateTime]::UtcNow.ToString('o'); Source=$sourceRoot; Profile=[bool]$Profile
+        CapturedUTC=[DateTime]::UtcNow.ToString('o'); Source=$sourceRoot; Profile=[bool]$Profile; NoSemantic=[bool]$NoSemantic
         BuildInfo=@(& rtk proxy go version -m $executable); SourceStatus=@(& rtk proxy git status --short)
         SourceRevision=(& rtk proxy git rev-parse HEAD); BinarySHA256=(Get-FileHash $executable -Algorithm SHA256).Hash
         ParserRevision=(& rtk proxy git -C ../parser rev-parse HEAD); ParserStatus=@(& rtk proxy git -C ../parser status --short)
@@ -89,11 +90,21 @@ try {
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$destination/environment.json" -Encoding UTF8
     $env:CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE = $null
     $env:CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR = $null
+    $env:CODEINDEX_DIAGNOSTIC_NO_SEMANTIC = ([bool]$NoSemantic).ToString().ToLowerInvariant()
     if ($Profile) {
         $env:CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE = "$destination/worker-cpu.pprof"
         $env:CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR = "$destination/worker-memory"
     }
     & "$PSScriptRoot/measure.ps1" -Root $sourceRoot -Baseline $executable -Candidate $executable -OutputRoot "$destination/results" -Trials $Trial
+    if ($NoSemantic) {
+        $summary = Get-Content -Raw -LiteralPath "$destination/results/$Trial/summary.json" | ConvertFrom-Json
+        $actualConfig = $summary.AnalysisConfig
+        if ($null -eq $actualConfig -or $actualConfig.Mode -cne 'no_semantic' -or
+            $actualConfig.EnableSemanticPhase -ne $false -or $actualConfig.EnableGoAnalysis -ne $false -or
+            $actualConfig.EnableLSP -ne $false -or $actualConfig.EnableSCIP -ne $false) {
+            throw 'Diagnostic binary did not confirm no-semantic configuration'
+        }
+    }
     $afterBuildJSON = @(Get-BuildManifest $moduleRoot) | ConvertTo-Json -Depth 4 -Compress
     if ($afterBuildJSON -cne $buildManifestJSON) {
         throw 'Build inputs changed during measurement; evidence is not a stable-source acceptance'

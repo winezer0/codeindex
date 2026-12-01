@@ -12,6 +12,20 @@ powershell -NoProfile -File .\codeindex\cmd\indexdiagnostic\run-enola-baseline.p
 
 `-CacheRoot` 和 `-OutputRoot` 可指定仓库外目录；输出目录必须不存在。缓存使用 `enola-<commit>-lf`，关闭 Git 换行转换，拒绝脏文件、被忽略的额外文件和非 LF 文本。缓存命中时不访问网络；首次 clone 或未持有固定提交时需访问 GitHub。失败保留 `baseline.json` 和已生成的运行证据，不重置本地修改或覆盖旧样本。
 
+### 独立的无 Semantic 基线
+
+默认模式继续使用原生配置，启用 Semantic 和 GoAnalysis。追加 `-NoSemantic` 可建立独立基线，显式关闭 `EnableSemanticPhase`、`EnableGoAnalysis`、`EnableLSP` 和 `EnableSCIP`；Resolver、契约处理、发布及完整性检查仍执行，不等同于只计单文件AST解析。完整值流等其他选项保持原生默认值。
+
+```powershell
+powershell -NoProfile -File .\codeindex\cmd\indexdiagnostic\run-enola-baseline.ps1 -NoSemantic
+```
+
+`run.ps1` 也支持该开关。模式经诊断专用环境变量 `CODEINDEX_DIAGNOSTIC_NO_SEMANTIC` 传入，脚本显式设置并在退出时恢复环境，避免继承外部残留值。`environment.json`、`baseline.json` 记录选择，`summary.json` 的 `AnalysisConfig` 记录实际请求模式及四项开关。选择无Semantic时，runner要求二进制确认全部关闭；不支持该模式的旧二进制会被拒绝，须使用相同诊断入口重新构建双方。产品索引默认值不变。
+
+两版性能比较必须使用相同模式；无Semantic结果另存独立输出目录，不替换或直接汇总历史启用Semantic的结果。关闭后仍可能出现零耗时的`semantic_enrichment`空操作进度事件，不能仅凭事件名称判断Provider被启用。先核对实际配置，再结合执行记录与完整性结果验收。
+
+摘要同时保留`FailedFiles`、`FileErrors`、`QuarantinedFiles`和`SkippedFiles`，避免有界质量样本未收录失败文件时丢失具体原因。`FileErrors`也包含partial文件的语法错误，不能仅凭列表非空判为提取失败，应结合`FailedFiles`和质量中的failed状态分类。这些字段在计时结束后采集；文件提取失败导致的事实减少不能计为性能收益，即使数据库完整性检查通过也须排除该样本。
+
 ## 两版 CodeIndex 对比
 
 `-BaselineModuleRoot` 接收独立、洁净的 CodeIndex `92cb7846981c4ec1652cb302ce7d940ed65bd667` 工作树。其相邻 `parser`、`semantic` 目录须指向与当前工作区相同的依赖，或显式准备同一份依赖快照。Windows 可在外部构建目录建立目录 junction；创建时不得覆盖已有目录。主工作区无需切换分支。

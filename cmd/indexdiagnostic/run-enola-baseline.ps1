@@ -3,7 +3,8 @@
     [string]$OutputRoot,
     [string]$BaselineModuleRoot,
     [string]$BaselineModFile,
-    [switch]$Profile
+    [switch]$Profile,
+    [switch]$NoSemantic
 )
 $ErrorActionPreference = 'Stop'
 $repository = 'https://github.com/enola-labs/enola.git'
@@ -69,7 +70,7 @@ if ($BaselineModuleRoot) {
     if ($dirty.Count -ne 0) { throw 'Baseline CodeIndex worktree must be clean' }
 }
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
-$report = [ordered]@{ Status = 'pending'; Repository = $repository; Revision = $revision; Profile = [bool]$Profile; Runs = @() }
+$report = [ordered]@{ Status = 'pending'; Repository = $repository; Revision = $revision; Profile = [bool]$Profile; NoSemantic = [bool]$NoSemantic; Runs = @() }
 try {
     New-Item -ItemType Directory -Path $CacheRoot -Force | Out-Null
     $fresh = -not (Test-Path -LiteralPath $checkout)
@@ -102,7 +103,7 @@ try {
         $runPath = Join-Path $OutputRoot $spec.Name
         $run = [ordered]@{ Trial = $spec.Name; ModuleRoot = $spec.Module; Status = 'pending' }
         try {
-            & "$PSScriptRoot/run.ps1" -Root $checkout -ModuleRoot $spec.Module -BuildModFile $spec.ModFile -OutputRoot $runPath -Trial $spec.Name -Profile:$Profile
+            & "$PSScriptRoot/run.ps1" -Root $checkout -ModuleRoot $spec.Module -BuildModFile $spec.ModFile -OutputRoot $runPath -Trial $spec.Name -Profile:$Profile -NoSemantic:$NoSemantic
             $run.Status = 'accepted'
         } catch {
             $run.Status = 'rejected'; $run.Error = $_.Exception.Message

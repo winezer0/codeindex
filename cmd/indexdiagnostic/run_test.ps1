@@ -10,7 +10,10 @@ Set-Content -LiteralPath "$module/main.go" -Value 'package main' -Encoding UTF8
 Set-Content -LiteralPath "$sandbox/source/input.go" -Value 'package example' -Encoding UTF8
 $measure = @'
 param($Root,$Baseline,$Candidate,$OutputRoot,$Trials)
-[ordered]@{ CPU=$env:CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE; Memory=$env:CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR } | ConvertTo-Json | Set-Content "$global:checkOutput/observed.json"
+[ordered]@{ CPU=$env:CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE; Memory=$env:CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR; NoSemantic=$env:CODEINDEX_DIAGNOSTIC_NO_SEMANTIC } | ConvertTo-Json | Set-Content "$global:checkOutput/observed.json"
+New-Item -ItemType Directory -Path "$OutputRoot/$Trials" -Force | Out-Null
+$actualMode = if ($global:checkMode -eq 'mode-mismatch') { 'semantic_default' } else { 'no_semantic' }
+[ordered]@{ AnalysisConfig=@{ Mode=$actualMode; EnableSemanticPhase=$false; EnableGoAnalysis=$false; EnableLSP=$false; EnableSCIP=$false } } | ConvertTo-Json | Set-Content "$OutputRoot/$Trials/summary.json"
 $env:CODEINDEX_INDEX_WORKER_PROCESS='changed'
 switch ($global:checkMode) {
     'source-change' { Add-Content -LiteralPath "$Root/input.go" -Value '// changed' }
@@ -40,12 +43,12 @@ function rtk {
 # Get-CimInstance avoids querying unrelated machine state in the runner harness.
 function Get-CimInstance { [pscustomobject]@{ FreePhysicalMemory=1048576 } }
 
-$names = @('PATH','GOWORK','GOFLAGS','GOCACHE','GOMODCACHE','GOTMPDIR','CGO_ENABLED','CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES','CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE','CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR')
+$names = @('PATH','GOWORK','GOFLAGS','GOCACHE','GOMODCACHE','GOTMPDIR','CGO_ENABLED','CODEINDEX_INDEX_WORKER_PROCESS','CODEINDEX_INDEX_HARD_CPU_PERCENT','CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES','CODEINDEX_DIAGNOSTIC_WORKER_CPU_PROFILE','CODEINDEX_DIAGNOSTIC_WORKER_MEMORY_DIR','CODEINDEX_DIAGNOSTIC_NO_SEMANTIC')
 $original = @{}
 foreach ($name in $names) { $original[$name]=[Environment]::GetEnvironmentVariable($name) }
 $locationBefore = (Get-Location).Path
 try {
-    foreach ($mode in @('normal','profile','source-change','source-add','build-change','modfile-change','build-failure','existing-output','nested-output')) {
+    foreach ($mode in @('normal','profile','no-semantic','mode-mismatch','source-change','source-add','build-change','modfile-change','build-failure','existing-output','nested-output')) {
         $global:checkMode=$mode
         $global:checkModule=$module
         $global:checkOutput=Join-Path $sandbox $mode
@@ -62,10 +65,11 @@ try {
         if ($mode -eq 'nested-output') { $global:checkOutput="$sandbox/source/output" }
         $failed=$false
         $failureMessage=''
-        try { & "$command/run.ps1" -Root "$sandbox/source" -OutputRoot $global:checkOutput -BuildModFile $global:checkModFile -Profile:($mode -eq 'profile') } catch { $failed=$true; $failureMessage=$_.Exception.Message }
-        $shouldFail=$mode -notin @('normal','profile')
+        try { & "$command/run.ps1" -Root "$sandbox/source" -OutputRoot $global:checkOutput -BuildModFile $global:checkModFile -Profile:($mode -eq 'profile') -NoSemantic:($mode -in @('no-semantic','mode-mismatch')) } catch { $failed=$true; $failureMessage=$_.Exception.Message }
+        $shouldFail=$mode -notin @('normal','profile','no-semantic')
         if ($failed -ne $shouldFail) { throw "Unexpected outcome: $mode failed=$failed" }
         $expectedFailure=@{
+            'mode-mismatch'='Diagnostic binary did not confirm no-semantic configuration'
             'source-change'='Source changed during measurement'
             'source-add'='Source file count changed during measurement'
             'build-change'='Build inputs changed during measurement'
@@ -89,6 +93,8 @@ try {
             $observed=Get-Content -Raw "$global:checkOutput/observed.json" | ConvertFrom-Json
             if ($mode -eq 'normal' -and ($observed.CPU -or $observed.Memory)) { throw 'Normal run retained observers' }
             if ($mode -eq 'profile' -and (-not $observed.CPU -or -not $observed.Memory)) { throw 'Profile observers missing' }
+            $expectedMode = if ($mode -eq 'no-semantic') { 'true' } else { 'false' }
+            if ($observed.NoSemantic -cne $expectedMode) { throw "Wrong analysis mode: $mode" }
         }
         Write-Output "PASS $mode"
     }

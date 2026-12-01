@@ -11,8 +11,9 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run-enola-baseline.ps1') -Desti
 Set-Content -LiteralPath "$checkout/LICENSE" -Value 'license' -Encoding UTF8
 Set-Content -LiteralPath "$checkout/go.mod" -Value 'go 1.25.13' -Encoding UTF8
 $stub = @'
-param($Root,$ModuleRoot,$BuildModFile,$OutputRoot,$Trial,$Profile)
+param($Root,$ModuleRoot,$BuildModFile,$OutputRoot,$Trial,$Profile,$NoSemantic)
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
+if ([bool]$NoSemantic -ne ($global:enolaMode -eq 'no-semantic')) { throw 'Wrong no-semantic forwarding' }
 if ($global:enolaMode -eq 'run-failure' -and $Trial -eq 'B1') { throw 'controlled baseline failure' }
 if ($global:enolaMode -eq 'source-change') { Add-Content -LiteralPath "$Root/go.mod" -Value '// changed' }
 '@
@@ -40,20 +41,21 @@ function git {
     }
     throw 'Unexpected Git command'
 }
-foreach ($mode in @('normal','run-failure','source-change','wrong-origin','dirty-source','workspace-output','existing-output')) {
+foreach ($mode in @('normal','no-semantic','run-failure','source-change','wrong-origin','dirty-source','workspace-output','existing-output')) {
     $global:enolaMode = $mode
     Set-Content -LiteralPath "$checkout/go.mod" -Value 'go 1.25.13' -Encoding UTF8
     $output = Join-Path $sandbox $mode
     if ($mode -eq 'workspace-output') { $output = Join-Path $workspace 'output' }
     if ($mode -eq 'existing-output') { New-Item -ItemType Directory -Path $output | Out-Null }
     $failed = $false
-    try { & "$command/run-enola-baseline.ps1" -CacheRoot $cache -OutputRoot $output -BaselineModuleRoot $baseline } catch { $failed = $true }
-    if ($failed -ne ($mode -ne 'normal')) { throw "Unexpected outcome for $mode" }
+    try { & "$command/run-enola-baseline.ps1" -CacheRoot $cache -OutputRoot $output -BaselineModuleRoot $baseline -NoSemantic:($mode -eq 'no-semantic') } catch { $failed = $true }
+    if ($failed -ne ($mode -notin @('normal','no-semantic'))) { throw "Unexpected outcome for $mode" }
     if ($mode -notin @('workspace-output','existing-output')) {
         $report = Get-Content -Raw -LiteralPath "$output/baseline.json" | ConvertFrom-Json
         $expected = if ($failed) { 'rejected' } else { 'accepted' }
         if ($report.Status -cne $expected) { throw "Wrong report status for $mode" }
         if ($mode -eq 'normal' -and ($report.Runs.Count -ne 2 -or $report.Source.Files -ne 2)) { throw 'Missing snapshot or pair evidence' }
+        if ([bool]$report.NoSemantic -ne ($mode -eq 'no-semantic')) { throw 'Wrong analysis mode in report' }
         if ($mode -eq 'run-failure' -and $report.Runs[1].Status -cne 'accepted') { throw 'Candidate evidence lost after baseline failure' }
     }
     Write-Output "PASS $mode"
