@@ -33,7 +33,8 @@ func TestResolveRouterContextsJoinsScopedGroups(t *testing.T) {
 			basetypes.MetaRouterSymbol: "users", basetypes.MetaRouterScopeID: "setup",
 		},
 	})
-	require.NoError(t, resolveRouterContexts(context.Background(), graph, registry, ""))
+	_, contextErr := resolveRouterContexts(context.Background(), graph, registry, Options{})
+	require.NoError(t, contextErr)
 	contracts := registry.All()
 	require.Len(t, contracts, 1)
 	require.Equal(t, "/api/users/{p1}", contracts[0].Meta[basetypes.MetaPath])
@@ -97,7 +98,8 @@ func TestResolveRouterContextsPropagatesCrossFileMount(t *testing.T) {
 	registry.Add(contractmodel.Contract{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, FilePath: "admin/routes.go", Meta: map[string]any{
 		basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET", basetypes.MetaRouterSymbol: "router", basetypes.MetaRouterScopeID: "admin.Router",
 	}})
-	require.NoError(t, resolveRouterContexts(context.Background(), graph, registry, ""))
+	_, contextErr := resolveRouterContexts(context.Background(), graph, registry, Options{})
+	require.NoError(t, contextErr)
 	require.Equal(t, "/admin/users", registry.All()[0].Meta[basetypes.MetaPath])
 }
 
@@ -131,7 +133,8 @@ func setup(root chi.Router) { root.Mount("/admin", admin.Router()) }`,
 			registry.Add(contract)
 		}
 	}
-	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	_, contextErr := resolveRouterContexts(ctx, graph, registry, Options{})
+	require.NoError(t, contextErr)
 	for _, contract := range registry.All() {
 		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/admin/users" {
 			return
@@ -167,7 +170,8 @@ app.register(routes, { prefix: '/api' });`,
 			registry.Add(contract)
 		}
 	}
-	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	_, contextErr := resolveRouterContexts(ctx, graph, registry, Options{})
+	require.NoError(t, contextErr)
 	for _, contract := range registry.All() {
 		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
 			return
@@ -204,7 +208,8 @@ app.use('/api', routes);`,
 			registry.Add(contract)
 		}
 	}
-	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	_, contextErr := resolveRouterContexts(ctx, graph, registry, Options{})
+	require.NoError(t, contextErr)
 	for _, contract := range registry.All() {
 		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
 			return
@@ -244,7 +249,8 @@ app.include_router(router, prefix='/api')
 			registry.Add(contract)
 		}
 	}
-	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	_, contextErr := resolveRouterContexts(ctx, graph, registry, Options{})
+	require.NoError(t, contextErr)
 	for _, contract := range registry.All() {
 		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
 			return
@@ -284,7 +290,8 @@ app.register_blueprint(bp, url_prefix='/api')
 			registry.Add(contract)
 		}
 	}
-	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	_, contextErr := resolveRouterContexts(ctx, graph, registry, Options{})
+	require.NoError(t, contextErr)
 	for _, contract := range registry.All() {
 		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
 			return

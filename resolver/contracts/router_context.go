@@ -34,29 +34,47 @@ type routerRelation struct {
 	participants []basetypes.RouteParticipant
 }
 
-// resolveRouterContexts applies bounded router composition facts to provider contracts.
-func resolveRouterContexts(ctx context.Context, graph graph_store.ContextGraphWriter, registry *contractmodel.Registry, repoPrefix string) error {
-	revision, err := graph.ProjectionRevisionContext(ctx)
-	if err != nil {
-		return err
-	}
-	var nodes []*basetypes.Node
-	var bindings []graph_store.ImportBinding
-	err = withContractReadSession(ctx, graph, func(reader graph_store.ContextReader) error {
+type routerContextInputs struct {
+	nodes    []*basetypes.Node
+	bindings []graph_store.ImportBinding
+	paths    []string
+}
+
+// prepareRouterContextInputs captures file paths with router facts without retaining a reader.
+func prepareRouterContextInputs(ctx context.Context, graph graph_store.ContextGraphWriter, opts Options) (routerContextInputs, error) {
+	var inputs routerContextInputs
+	err := withContractReadSession(ctx, graph, func(reader graph_store.ContextReader) error {
 		var err error
-		nodes, err = graph_store.ReadAllNodesStrict(ctx, reader)
+		inputs.nodes, err = graph_store.ReadAllNodesStrict(ctx, reader)
 		if err != nil {
 			return err
 		}
 		if snapshot, ok := reader.(importbinding.SnapshotReader); ok {
-			bindings, err = importbinding.ListAllInObservedScopes(ctx, snapshot)
+			inputs.bindings, err = importbinding.ListAllInObservedScopes(ctx, snapshot)
+			if err != nil {
+				return err
+			}
+		}
+		if opts.ReadSourceForPath != nil {
+			inputs.paths, err = scanFilePaths(ctx, reader, opts.RepoPrefix)
 		}
 		return err
 	})
+	return inputs, err
+}
+
+// resolveRouterContexts applies router metadata and returns the unchanged contract file paths.
+func resolveRouterContexts(ctx context.Context, graph graph_store.ContextGraphWriter, registry *contractmodel.Registry, opts Options) ([]string, error) {
+	revision, err := graph.ProjectionRevisionContext(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	relations := collectRouterRelations(nodes, repoPrefix, bindings)
+	inputs, err := prepareRouterContextInputs(ctx, graph, opts)
+	if err != nil {
+		return nil, err
+	}
+	nodes := inputs.nodes
+	relations := collectRouterRelations(nodes, opts.RepoPrefix, inputs.bindings)
 	var staged []*basetypes.Node
 	for _, contract := range registry.All() {
 		if contract.Role != contractmodel.RoleProvider || contract.Type != contractmodel.ContractHTTP || contract.Meta == nil {
@@ -94,17 +112,18 @@ func resolveRouterContexts(ctx context.Context, graph graph_store.ContextGraphWr
 		staged = append(staged, projectRouterContext(nodes, updated)...)
 	}
 	if len(staged) == 0 {
-		return nil
+		return inputs.paths, nil
 	}
 	edges, err := projectRouterDispatchEdges(ctx, graph, staged)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	writer, ok := graph.(graph_store.ContextGraphRewriter)
 	if !ok {
-		return graph_store.ErrGraphRewriteUnavailable
+		return nil, graph_store.ErrGraphRewriteUnavailable
 	}
-	return writer.ApplyGraphRewriteContext(ctx, graph_store.GraphRewrite{ExpectedRevision: revision, Nodes: staged, Edges: graph_store.EdgeMutationFromReindexes(edges)})
+	// Router projection changes metadata only; node kind, repository and file path stay unchanged.
+	return inputs.paths, writer.ApplyGraphRewriteContext(ctx, graph_store.GraphRewrite{ExpectedRevision: revision, Nodes: staged, Edges: graph_store.EdgeMutationFromReindexes(edges)})
 }
 
 // projectRouterDispatchEdges refreshes existing framework bindings without changing their endpoints.

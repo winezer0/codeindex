@@ -52,11 +52,13 @@ func TestJoinPrefixesReadsDistinctContractFiles(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"}}
 	registry.Add(peer)
 	var paths []string
-	err := joinPrefixes(context.Background(), store, registry, Options{ReadSourceForPath: func(path string) []byte {
+	opts := Options{ReadSourceForPath: func(path string) []byte {
 		paths = append(paths, path)
 		return []byte("api = APIRouter(prefix=\"/api\")\n@api.get(\"/users\")\ndef users(): pass")
-	}})
+	}}
+	inputs, err := prepareRouterContextInputs(context.Background(), store, opts)
 	require.NoError(t, err)
+	joinPrefixes(registry, inputs.paths, opts)
 	require.Equal(t, []string{"routes.py"}, paths)
 	got := registry.ByFile("routes.py")
 	require.Len(t, got, 1)

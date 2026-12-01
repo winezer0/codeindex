@@ -93,7 +93,8 @@ func recomputeRouterContract(t *testing.T, store graph_store.Store) contractmode
 	t.Helper()
 	registry, err := BuildRegistry(t.Context(), store, "")
 	require.NoError(t, err)
-	require.NoError(t, resolveRouterContexts(t.Context(), store, registry, ""))
+	_, contextErr := resolveRouterContexts(t.Context(), store, registry, Options{})
+	require.NoError(t, contextErr)
 	require.Len(t, registry.All(), 1)
 	return registry.All()[0]
 }

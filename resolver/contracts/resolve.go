@@ -54,12 +54,11 @@ func Resolve(g graph_store.ContextGraphWriter, opts Options) (matching.MatchResu
 		return matching.MatchResult{}, err
 	}
 	inlineWrappers(reg, inputs, opts)
-	if err := resolveRouterContexts(ctx, g, reg, opts.RepoPrefix); err != nil {
+	paths, err := resolveRouterContexts(ctx, g, reg, opts)
+	if err != nil {
 		return matching.MatchResult{}, err
 	}
-	if err := joinPrefixes(ctx, g, reg, opts); err != nil {
-		return matching.MatchResult{}, err
-	}
+	joinPrefixes(reg, paths, opts)
 	result := matching.Match(reg)
 	if err := commitMatchedEdges(ctx, g, result); err != nil {
 		return result, err
@@ -145,21 +144,12 @@ func inlineWrappers(reg *contractmodel.Registry, inputs wrapperGraphInputs, opts
 	}
 }
 
-func joinPrefixes(ctx context.Context, g graph_store.ContextGraphWriter, reg *contractmodel.Registry, opts Options) error {
+// joinPrefixes reads sources only after router projection and its read session have finished.
+func joinPrefixes(reg *contractmodel.Registry, paths []string, opts Options) {
 	if opts.ReadSourceForPath == nil {
-		return nil
-	}
-	var paths []string
-	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
-		var err error
-		paths, err = scanFilePaths(ctx, reader, opts.RepoPrefix)
-		return err
-	})
-	if err != nil {
-		return err
+		return
 	}
 	prefix.JoinRouterPrefixes(reg, paths, opts.ReadSourceForPath)
-	return nil
 }
 func scanFilePaths(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]string, error) {
 	seen := make(map[string]struct{})
