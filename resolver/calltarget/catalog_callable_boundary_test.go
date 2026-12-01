@@ -126,5 +126,5 @@ func TestCatalogFieldImportInference(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, got)
 	require.Equal(t, "net/http", basetypes.ToNodeFromID(edge.To).PkgName)
-	require.Equal(t, "net/url.URL", ctx.nodeByID[edge.To].Meta[basetypes.MetaFieldType])
+	require.Equal(t, "*net/url.URL", ctx.nodeByID[edge.To].Meta[basetypes.MetaFieldType])
 }
