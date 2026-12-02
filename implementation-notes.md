@@ -5955,3 +5955,16 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 第二次冻结b85a232／Parserb98d28c／CodeIndex4fc07bdd的Memory／SQLite各376条完整结果及图事实指纹全部一致，原数组顺序漂移消失。随后完整indexer JSON运行842.884秒失败：538个顶层测试通过、3个跳过、Laravel别名1个失败；消费约2.80GB JSON事件。最慢HTTP多语言测试287.23秒，其次回调候选28.25秒、增量回调23.08秒、词法持久化22.26秒。该失败运行只用于定位和慢测分布，不记为完整验收通过。
 - Laravel实际根因位于共享NodeEmitter将编码FileID当物理路径规范化，破坏PHP命名空间，导致控制器文件的定义边端点校验失败。修复共享生产端后，Memory／SQLite初次及重开定向回归通过；新增文件成功数、失败／跳过文件检查和JSON形态无损handler比较。保留原同名控制器排除和唯一provider断言，不以宽松package匹配补救损坏身份。分析契约126→127及旧图拒绝回归同步完成。
 - 最终完整包将使用普通go test输出，避免再序列化数GB成功观察日志；慢测分布明确归属于上述JSON运行，不能将两者时间差当作代码提速。重新冻结后的纯索引、配对性能和完整结果一致性验收待执行，未合并或推送。
+
+### 2026-12-02 最终冻结后的完整验收与热点选择
+
+- 冻结代码根bf95766／Parserb97abef／CodeIndex92874344。基线只用overlay回退search.go与ValueFlowDiagnosticIdentity的编码优化，保留全部解析／确定性／文件身份修复；独立二进制、源清单及hash位于LocalAppData/mgcodesec/benchmark-results/final-acceptance-fileid-20261202。旧的两次冻结、原始失败及全部样本均保留，未替换不利数据。
+- Memory／SQLite各376条完整QueryResult及节点／边集合指纹一致，覆盖初次索引和重开，不剔除诊断／前缀／候选，也不重排事实内部数组。完整indexer普通模式通过：go test -count=1 -timeout=30m ./codeindex/indexer，包831.617秒，命令wall834.174秒。正式语言覆盖率脚本全部通过，相关vet／whitespace通过。慢测分布仍归属于上一轮JSON失败运行，不据两种输出模式的耗时差宣称提速；未扩大为workspace、前端或race验收。
+- PHP Memory顺序B1/O1/O2/B2：wall57.6098386/36.1957757/36.4370023/56.1069572秒；进程CPU78.5/48.515625/48.84375/79.8125秒。中位wall56.8583979→36.316389秒（-36.1284%）、CPU79.15625→48.6796875秒（-38.5018%）；200ms采样峰值工作集中位1467678720→1467709440字节（+0.0021%）。全部PASS。
+- PHP SQLite同顺序：wall163.0672147/136.1519883/135.3425906/153.2712383秒；CPU200.125/158.171875/158.0625/188.09375秒。中位wall158.1692265→135.74728945秒（-14.1759%）、CPU194.109375→158.1171875秒（-18.5422%），采样峰值工作集中位1581647872→1574684672字节（-0.4402%）。全部PASS。两种后端均包含原完整索引／查询／重开／观察工作，无profiler或并行测试／构建；该工作集口径不是Job提交内存。
+- 固定Enola3095dbdf LF，429文件，Semantic／GoAnalysis／LSP／SCIP均由实际summary确认关闭，4workers、75%CPU／12GiB Job上限。四轮B1/O1/O2/B2新库wall459.770/463.716/408.648/555.935秒；采样CPU752.421875/755.953125/696.734375/720.125秒；Job峰值4133343232/4166365184/4476420096/4320247808字节。中位wall-14.1125%、CPU-1.3486%、Job峰值+2.2380%。两组wall变化+0.8583%/-26.4936%，CPU+0.4693%/-3.2481%，Job峰值+0.7989%/+3.6149%；既定配对／中位wall与CPU+3%、Job峰值+5%门槛全部通过。耗时波动很大，不能据中位-14.11%宣称稳定的纯索引提速。
+- 四份数据库两组交叉版本及两组同版本重复的八张完整事实表全部一致：93352节点、261587边。FTS全部字段与源节点投影一致，静态scope／schema／分析身份一致，仓库节点数与source-owned边数独立重算一致；完整性、外键、端点、Origin／scope、UNRS节点及持久化投影检查通过。源清单保持不变；保留8个部分解析文件（185个parse_error计数）、3114条value_definition_missing及429条stage_disabled诊断，文件状态partial279／success150，无失败文件或索引超时。事实一致不等于没有值流缺口。
+- 独立O3 worker CPU剖析不计入计时样本，516.160秒；与正常O1完整八表、质量及完整性再次一致。profile总样本1009.17秒，OS进程CPU采样694.75秒，不能把profile中的syscall/cgocall样本直接视为实际CPU消耗或可节省比例。CheckpointWAL累计203.80样本秒，其中197.51来自runCheckpointLoop，6.29来自准备完成时调用。worker模式按设计不启动父进程CPU profiler，空的parent-cpu.pprof不是额外失败证据。
+- 最后一组wall差147.288秒，其中publish_graph_snapshot从B2的228.397秒到O2的89.220秒，贡献139.177秒波动；Resolver差7.112秒，嵌套阶段不可重复相加。源码确认所有磁盘store当前每5分钟后台TRUNCATE checkpoint，私有staging也启动同一循环，且完成／关闭仍有显式checkpoint。该重叠是下一项需定向复现的明确线索，尚不能断言锁竞争是全部波动的唯一原因。
+- 下一项建议在共享SQLite层统一维护策略并区分数据库生命周期，先仅调整私有staging周期任务，保留最终checkpoint和关闭／回滚边界。全局修改还涉及长期实例、长读事务、手动checkpoint及关闭协调，范围待用户选择；privateNewStaging会在提交后清除，不能直接作为永久维护模式。本轮尚未修改WAL生产代码，未合并或推送。
+- 比较脚本import曾生成cmd/indexdiagnostic/__pycache__/compare.cpython-314.pyc；仅删除本轮产生的已核实缓存，未保留仓库内输出文件或改变测试输入。
