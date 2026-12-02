@@ -67,6 +67,7 @@ const ConfidenceSourceOriginPolicy = "origin_policy"
 type GraphQueryRequest struct {
 	QueryType                  string           `json:"query_type"`
 	Symbol                     string           `json:"symbol"`
+	Budget                     FlowQueryBudget  `json:"budget,omitempty"`
 	Target                     string           `json:"target,omitempty"`
 	WorkspaceID                string           `json:"workspace_id,omitempty"`
 	RepoPrefix                 string           `json:"repo_prefix,omitempty"`
@@ -207,6 +208,7 @@ type ImportRelationInfo struct {
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
 	Symbol                     string           `json:"symbol"`
+	Budget                     FlowQueryBudget  `json:"budget,omitempty"`
 	WorkspaceID                string           `json:"workspace_id,omitempty"`
 	RepoPrefix                 string           `json:"repo_prefix,omitempty"`
 	ProjectID                  string           `json:"project_id,omitempty"`

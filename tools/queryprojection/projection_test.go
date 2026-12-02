@@ -74,6 +74,21 @@ func TestEdgeProjectionPreservesCanonicalFacts(t *testing.T) {
 	if edge.Meta[basetypes.MetaCandidateCount] != int64(2) || edge.Vias[0] != "via" {
 		t.Fatal("edge evidence retains mutable base data")
 	}
+	span, ok := basetypes.CallSourceSpanMetadata(basetypes.SyntaxFact{
+		Type: "call_expression", StartByte: 10, EndByte: 20, StartLine: 3, StartCol: 7, EndLine: 3, EndCol: 17,
+	})
+	if !ok {
+		t.Fatal("invalid source span fixture")
+	}
+	edge.Meta[basetypes.MetaCallSourceSpan] = span
+	projected := EdgeInfoFromEdge(edge)
+	if got, valid := basetypes.CallSourceSpanFromMeta(projected.Meta); !valid || got.EndByte != 20 {
+		t.Fatalf("projected edge lost its exact source span: %#v", projected.Meta)
+	}
+	projected.Meta[basetypes.MetaCallSourceSpan].(map[string]any)["EndByte"] = uint32(30)
+	if span["EndByte"] != uint32(20) {
+		t.Fatal("projected call span aliases parser metadata")
+	}
 }
 
 // TestProjectionNumericMetadata handles persisted JSON numbers and absent values.

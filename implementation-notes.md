@@ -5857,3 +5857,15 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - All eight complete fact tables match across all four runs: 91,572 persisted nodes and 265,870 edges. Quality, static scope metadata, independently recomputed repository counts, full FTS rows, schema identities, integrity/FK/endpoints/Origin/scope/projection checks pass. Source/build stability and explicit no-Semantic configuration pass. Existing eight partial C/header parse diagnostics are preserved, not silently treated as clean parsing.
 - Targeted full graph/graph_sqlite package tests pass at 82.0% coverage; targeted shadow metadata regression and graph/graph_sqlite vet pass. No module/workspace-wide or race run. External modfiles mirror identical adjacent dependency commits and go-pointer replacement under GOWORK=off without changing repository dependency locks.
 - Evidence and validated Git bundles: LocalAppData/mgcodesec/benchmark-results/metadata-main-full-20261202-092217. Production code remains frozen; this follow-up is documentation only. User review of local merge/cleanup is pending; original Resolver worktree and historical evidence remain intact. Overall ledger and cleanup scope live in root todo/索引性能优化历程与对比记录.md.
+
+## 2026-12-01 graph query budget propagation
+
+- Add an explicit `FlowQueryBudget` to `GraphQueryRequest` and `CallQueryRequest`. Caller/callee queries apply node, edge, path, state, fanout and candidate ceilings through the existing canonical flow-query policy; request depth and result limits remain bounded by their effective limits.
+- `GraphQuery` applies the same explicit budget to taint-path requests. The query service continues to report stable truncation reasons and does not create a second traversal path.
+- Targeted call-query truncation and GraphQuery budget tests pass. No full CodeIndex suite was run.
+
+## 2026-12-02 Remote integration candidate
+
+- Merge origin/main7c38423b with local main5d67053c in an isolated integration worktree; preserve accepted local optimization and remote query budgets/call source spans. Parser combines local9e36787 and origin/main6fef996; Semantic/Vulndemo remain unchanged and MGSAST advances to its accepted remote head.
+- Both parents independently used ParserContractRevision123 for different changes (bounded source admission versus exact invocation spans). Use124 for the combined contract, retaining Go extractor101, and explicitly reject both parent snapshots. Keeping123 would accept local indexes lacking remote source-span facts. This is a new combined identity, not a change to either parent's historical claim.
+- Preserve both complete implementation-note sections. Targeted verification and fixed-source no-Semantic full-index comparison are pending; no local main merge or remote push is authorized by this candidate's existence.

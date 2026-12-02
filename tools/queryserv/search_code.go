@@ -88,13 +88,13 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		}
 		return toolscontract.GraphQueryResult{QueryType: "resolve_node", Node: &result.Node}, nil
 	case "find_callers":
-		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
+		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, Budget: req.Budget, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		return graphQueryCallResult("find_callers", result), nil
 	case "find_callees":
-		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
+		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, Budget: req.Budget, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence, IncludePotentialCandidates: req.IncludePotentialCandidates, IncludeDynamicCandidates: req.IncludeDynamicCandidates})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
@@ -116,16 +116,22 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 			SourceIDs: []string{source.ID},
 			TargetIDs: []string{target.ID},
 			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint,
-				WorkspaceID:         req.WorkspaceID,
-				RepoPrefix:          req.RepoPrefix,
-				ProjectID:           req.ProjectID,
-				ScopeID:             req.ScopeID,
-				Package:             req.Package,
-				Language:            req.Language,
-				MaxDepth:            req.Depth,
-				Confidence:          req.Confidence,
-				SourceReturnIndexes: req.SourceReturnIndexes,
-				TargetArgIndexes:    req.TargetArgIndexes,
+				WorkspaceID:          req.WorkspaceID,
+				RepoPrefix:           req.RepoPrefix,
+				ProjectID:            req.ProjectID,
+				ScopeID:              req.ScopeID,
+				Package:              req.Package,
+				Language:             req.Language,
+				MaxDepth:             boundedDepth(req.Depth, req.Budget.MaxDepth),
+				Limit:                req.Budget.MaxPaths,
+				ScanBudget:           req.Budget.MaxEdges,
+				MaxNodes:             req.Budget.MaxNodes,
+				MaxStates:            req.Budget.MaxStates,
+				MaxFanout:            req.Budget.MaxFanout,
+				MaxCandidateBranches: req.Budget.MaxCandidates,
+				Confidence:           req.Confidence,
+				SourceReturnIndexes:  req.SourceReturnIndexes,
+				TargetArgIndexes:     req.TargetArgIndexes,
 			},
 		})
 		if err != nil {
@@ -140,6 +146,13 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 	default:
 		return toolscontract.GraphQueryResult{}, fmt.Errorf("unknown graph query type: %s", req.QueryType)
 	}
+}
+
+func boundedDepth(requested, maximum int) int {
+	if maximum <= 0 || (requested > 0 && requested <= maximum) {
+		return requested
+	}
+	return maximum
 }
 
 func graphQueryCallResult(queryType string, result toolscontract.CallQueryResult) toolscontract.GraphQueryResult {

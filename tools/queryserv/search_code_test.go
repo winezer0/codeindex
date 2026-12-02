@@ -82,3 +82,17 @@ func TestGraphQueryForwardsEndpointSlotBindings(t *testing.T) {
 		t.Fatalf("slot-bound taint graph result = %#v, want constrained no_path", result)
 	}
 }
+
+func TestGraphQueryAppliesCallBudget(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{
+		QueryType: "find_callees", Symbol: "main.go::Handle", Depth: 3,
+		Budget: toolscontract.FlowQueryBudget{MaxNodes: 32, MaxEdges: 1, MaxCandidates: 8},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonScanBudget || result.ScannedEdges != 1 {
+		t.Fatalf("graph query = %+v, want one-edge budget truncation", result)
+	}
+}
