@@ -93,10 +93,17 @@ func TestCallableArgumentInitializer(t *testing.T) {
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: variable.Name, Kind: basetypes.LexicalVariable, Declaration: ready, VisibleFrom: ready, InitializedAt: &ready, CallableAt: &ready, CallableDeclaration: &at}})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	argument := &basetypes.Edge{Kind: basetypes.EdgeArgOf, From: variable.ID, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaCallerCallable: caller.ID, basetypes.MetaLexicalName: "callee"}}
-	require.Equal(t, closure, callableArgumentTarget(ctx, argument))
+	direct := &basetypes.Edge{Kind: basetypes.EdgeArgOf, From: caller.ID, SourceFile: caller.FilePath, Line: 4, SourceCol: 3}
+	targets, err := CallableArgumentTargets(t.Context(), store, []*basetypes.Edge{argument, direct})
+	require.NoError(t, err)
+	require.Equal(t, map[basetypes.EdgeKey]string{
+		basetypes.EdgeKeyOf(argument): closure.ID, basetypes.EdgeKeyOf(direct): caller.ID,
+	}, targets)
 	require.Equal(t, "callee", argument.Meta[basetypes.MetaLexicalName])
 	delete(argument.Meta, basetypes.MetaCallerCallable)
-	require.Nil(t, callableArgumentTarget(ctx, argument))
+	targets, err = CallableArgumentTargets(t.Context(), store, []*basetypes.Edge{argument})
+	require.NoError(t, err)
+	require.Empty(t, targets)
 	require.False(t, resolveLexicalCallableParameter(nil, argument, "selected"))
 	require.False(t, resolveLexicalCallableParameter(ctx, nil, "selected"))
 	require.False(t, resolveLexicalCallableParameter(ctx, argument, "selected"))

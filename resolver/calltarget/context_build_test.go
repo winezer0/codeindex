@@ -115,7 +115,7 @@ func BenchmarkResolverContextPurposes(b *testing.B) {
 	for _, entry := range []struct {
 		name    string
 		purpose resolverContextPurpose
-	}{{"full", resolverContextFull}, {"pending", resolverContextPending}} {
+	}{{"full", resolverContextFull}, {"pending", resolverContextPending}, {"callback", resolverContextCallback}} {
 		b.Run(entry.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
@@ -192,7 +192,7 @@ func TestResolverContextSnapshotReadsOnce(t *testing.T) {
 func TestRegularResolverContextPreservesReadFailures(t *testing.T) {
 	sentinel := errors.New("edge read failed")
 	for i := 1; i <= 3; i++ {
-		for _, purpose := range []resolverContextPurpose{resolverContextFull, resolverContextPending} {
+		for _, purpose := range []resolverContextPurpose{resolverContextFull, resolverContextPending, resolverContextCallback} {
 			reader := &countingResolverReader{ContextReader: graph_memory.New(), failOnEdgeRead: i, err: sentinel}
 			value, err := buildResolverContextFor(t.Context(), reader, purpose, nil, false)
 			require.ErrorIs(t, err, sentinel)

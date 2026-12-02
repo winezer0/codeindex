@@ -19,7 +19,7 @@ func CallableArgumentTargets(ctx context.Context, graph graph_store.ContextReade
 	if graph == nil {
 		return nil, graph_store.ErrContextReaderUnavailable
 	}
-	resolver, err := buildResolverContext(ctx, graph)
+	resolver, err := buildResolverContextFor(ctx, graph, resolverContextCallback, nil, false)
 	if err != nil {
 		return nil, err
 	}
