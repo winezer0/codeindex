@@ -25,20 +25,28 @@ type lexicalCallableKey struct {
 }
 
 // buildLexicalFacts reuses only identical immutable file snapshots.
-func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexicalSnapshot) error {
-	ctx.lexical = &lexicalContext{files: make(map[importBindingFileKey]*lexical.Index), packages: make(map[lexicalPackageKey]*lexicalPackage), csharpGlobalBoundaries: make(map[string]bool)}
-	ctx.lexical.callables = make(map[lexicalCallableKey][]*basetypes.Node)
-	if previous != nil {
-		ctx.lexical.decoded = make(map[string]resolverLexicalSnapshot)
+func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) error {
+	keepIndex := purpose != resolverContextPending
+	if keepIndex {
+		ctx.lexical = &lexicalContext{files: make(map[importBindingFileKey]*lexical.Index), packages: make(map[lexicalPackageKey]*lexicalPackage), csharpGlobalBoundaries: make(map[string]bool)}
+		ctx.lexical.callables = make(map[lexicalCallableKey][]*basetypes.Node)
+		if previous != nil {
+			ctx.lexical.decoded = make(map[string]resolverLexicalSnapshot)
+		}
 	}
-	ids := make([]string, 0, len(ctx.nodeByID))
-	for id := range ctx.nodeByID {
-		ids = append(ids, id)
+	var ids []string
+	if keepIndex {
+		ids = make([]string, 0, len(ctx.nodeByID))
+	}
+	for id, node := range ctx.nodeByID {
+		if keepIndex || node.Kind == basetypes.KindFile && supportsLexicalLanguage(node.Language) {
+			ids = append(ids, id)
+		}
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
 		node := ctx.nodeByID[id]
-		if isCallableCandidate(node) {
+		if keepIndex && isCallableCandidate(node) {
 			position := (basetypes.LexicalPosition{Line: node.StartLine, Column: node.StartCol}).Identity()
 			if declaration, ok := node.Meta[basetypes.MetaLexicalDeclaration].(string); ok && declaration != "" {
 				position = declaration
@@ -47,6 +55,12 @@ func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexica
 			ctx.lexical.callables[key] = append(ctx.lexical.callables[key], node)
 		}
 		if node.Kind != basetypes.KindFile || !supportsLexicalLanguage(node.Language) {
+			continue
+		}
+		if !keepIndex {
+			if _, err := decodeResolverLexical(node, nil, nil); err != nil {
+				return err
+			}
 			continue
 		}
 		if node.Language == basetypes.LanguageCSharp && node.Meta[basetypes.MetaGlobalLexicalBoundary] == true {
@@ -59,7 +73,9 @@ func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexica
 		ctx.lexical.files[importBindingFileKey{scopeID: node.ScopeID, filePath: canonicalGraphPath(node.FilePath)}] = index
 		ctx.addLexicalPackageFile(node, index)
 	}
-	ctx.indexPHPFunctions()
+	if purpose == resolverContextFull {
+		ctx.indexPHPFunctions()
+	}
 	return nil
 }
 

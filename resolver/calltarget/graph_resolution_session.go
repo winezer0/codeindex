@@ -280,12 +280,12 @@ func (r *Resolver) buildResolverContextInSession(ctx context.Context) (*Resolver
 func (r *Resolver) buildResolverContextSnapshot(ctx context.Context, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
 	provider, ok := r.graph.(graph_store.ContextReadSessionProvider)
 	if !ok {
-		return buildResolverContextWithReuse(ctx, r.graph, previous)
+		return buildResolverContextFor(ctx, r.graph, resolverContextFull, previous)
 	}
 	var result *ResolverContext
 	err := provider.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
 		var err error
-		result, err = buildResolverContextWithReuse(ctx, reader, previous)
+		result, err = buildResolverContextFor(ctx, reader, resolverContextFull, previous)
 		return err
 	})
 	return result, err

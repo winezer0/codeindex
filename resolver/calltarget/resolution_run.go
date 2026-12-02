@@ -1,14 +1,12 @@
-// Resolution run orchestration and context construction.
+// Resolution run orchestration.
 package calltarget
 
 import (
 	"context"
 	"reflect"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callresolution"
-	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -401,131 +399,4 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		return count, err
 	}
 	return count, nil
-}
-
-func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {
-	return buildResolverContextWithReuse(runCtx, g, nil)
-}
-
-// buildResolverContextWithReuse rebuilds mutable indexes while reusing detached lexical facts.
-func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
-	if runCtx == nil {
-		return nil, graph_store.ErrNilContext
-	}
-	ctx := &ResolverContext{
-		context:              runCtx,
-		nodeByID:             make(map[string]*basetypes.Node),
-		nodesByName:          make(map[string][]*basetypes.Node),
-		fileByPath:           make(map[string]*basetypes.Node),
-		dirIndex:             make(map[string][]*basetypes.Node),
-		depModuleIndex:       make(map[string][]depModuleEntry),
-		reachableDirsByFile:  make(map[string]map[string]struct{}),
-		importAliasesByFile:  make(map[importBindingFileKey]map[string]importedSymbol),
-		bindingsByFile:       make(map[importBindingFileKey][]graph_store.ImportBinding),
-		bindingsByLocal:      make(map[importBindingFileKey]map[string][]graph_store.ImportBinding),
-		nodesByUnitAndName:   make(map[string][]*basetypes.Node),
-		filesByUnit:          make(map[string][]*basetypes.Node),
-		persistedImportFiles: make(map[importBindingFileKey]struct{}),
-		workspaceRepos:       make(map[string]map[string]struct{}),
-		repoWorkspaces:       make(map[string]string),
-		typeParents:          make(map[string]map[string]struct{}),
-		scopedTypeParents:    make(map[string]map[string]struct{}),
-		methodSetParents:     make(map[string][]methodSetRelation),
-		returnsToByFile:      make(map[string][]*basetypes.Edge),
-		outEdgesByNode:       make(map[string][]*basetypes.Edge),
-		inEdgesByNode:        make(map[string][]*basetypes.Edge),
-		referencesByObject:   make(map[string][]*basetypes.Node),
-		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
-		callCandidateCache:   make(map[string]candidatepipeline.Evaluation),
-		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
-	}
-	edges, err := resolverEdges(runCtx, g)
-	if err != nil {
-		return nil, err
-	}
-	ctx.callsBySite = buildCallsiteIndex(edges)
-	ctx.edges = edges
-	for _, edge := range edges {
-		if edge == nil {
-			continue
-		}
-		ctx.outEdgesByNode[edge.From] = append(ctx.outEdgesByNode[edge.From], edge)
-		ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
-		if edge.Kind == basetypes.EdgeReturnsTo {
-			// Kind and raw file identity stay stable in this context; endpoints use the current pointers.
-			ctx.returnsToByFile[edge.SourceFile] = append(ctx.returnsToByFile[edge.SourceFile], edge)
-		}
-	}
-	nodes, err := graph_store.ReadAllNodesStrict(runCtx, g)
-	if err != nil {
-		return nil, err
-	}
-	for _, n := range nodes {
-		if n == nil {
-			continue
-		}
-		ctx.nodeByID[n.ID] = n
-		if object, ok := n.Meta[basetypes.MetaMemoryLocation].(string); ok && object != "" && n.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessBind {
-			ctx.referencesByObject[object] = append(ctx.referencesByObject[object], n)
-		}
-		if n.Name != "" {
-			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
-			ctx.indexPHPNodeNames(n)
-			if n.UnitID != "" {
-				key := n.UnitID + "\x00" + n.Name
-				ctx.nodesByUnitAndName[key] = append(ctx.nodesByUnitAndName[key], n)
-			}
-		}
-		if n.Kind == basetypes.KindFile && n.UnitID != "" {
-			ctx.filesByUnit[n.UnitID] = append(ctx.filesByUnit[n.UnitID], n)
-		}
-	}
-	fileNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindFile)
-	if err != nil {
-		return nil, err
-	}
-	for n := range fileNodes {
-		if n == nil || n.FilePath == "" {
-			continue
-		}
-		path := canonicalGraphPath(n.FilePath)
-		if current := ctx.fileByPath[path]; current == nil || n.ID < current.ID {
-			ctx.fileByPath[path] = n
-		}
-		dir := canonicalGraphDir(n.FilePath)
-		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
-	}
-	contractNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindContract)
-	if err != nil {
-		return nil, err
-	}
-	for n := range contractNodes {
-		if n == nil {
-			continue
-		}
-		mp := extractModulePath(n.ID)
-		if mp == "" || strings.Contains(mp, "::") {
-			continue
-		}
-		repo := n.PkgName
-		if repo == "" {
-			repo = n.RepoPrefix
-		}
-		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
-	}
-	if err := ctx.buildLexicalFacts(previous); err != nil {
-		return nil, err
-	}
-	sortResolverContext(ctx)
-	if err := ctx.buildReachabilityIndex(g); err != nil {
-		return nil, err
-	}
-	if err := ctx.buildTypeRelationIndex(g); err != nil {
-		return nil, err
-	}
-	if err := ctx.buildMethodSetIndex(g); err != nil {
-		return nil, err
-	}
-	ctx.reader = resolverContextReader{ctx: ctx}
-	return ctx, nil
 }
