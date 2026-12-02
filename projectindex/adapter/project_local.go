@@ -22,7 +22,7 @@ func RunIndexWorkerMode(arguments []string, stdin io.Reader, stdout io.Writer) (
 // NewLocalProjectService creates the production project-index lifecycle service.
 func NewLocalProjectService() (*graphapp.ProjectService, error) {
 	return graphapp.NewProjectService(graphapp.ProjectDependencies{
-		Stat: os.Stat, Validate: indexprep.ValidateAnalysisContract, StagedPath: stagedPath,
+		Stat: os.Stat, Validate: indexprep.ValidateAnalysisContract, ValidateReady: indexprep.ValidateArtifactReady, StagedPath: stagedPath,
 		Generate: generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
 		MaxConcurrentIndexJobs: 1,
 	})
@@ -35,7 +35,7 @@ func generateProject(ctx context.Context, build graphapp.ProjectBuild) (graphdom
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	request := generatorRequestForContext(ctx, build)
-	request.PrivateStaging = true
+	request.Staging = indexprep.StagingNew
 	result, err := indexprep.GenerateWithWorker(ctx, request, options)
 	return projectPreparationDiagnostics(result), err
 }
@@ -46,7 +46,9 @@ func updateProject(ctx context.Context, build graphapp.ProjectBuild) (graphdomai
 	if err != nil {
 		return graphdomain.PreparationDiagnostics{}, err
 	}
-	result, err := indexprep.UpdateWithWorker(ctx, generatorRequestForContext(ctx, build), build.SourcePath, options)
+	request := generatorRequestForContext(ctx, build)
+	request.Staging = indexprep.StagingCopied
+	result, err := indexprep.UpdateWithWorker(ctx, request, build.SourcePath, options)
 	return projectPreparationDiagnostics(result), err
 }
 
@@ -130,7 +132,14 @@ func copyIndex(ctx context.Context, sourcePath, destinationPath string) error {
 	return indexprep.CopyExistingIndex(ctx, sourcePath, destinationPath)
 }
 
+// replaceAtomically publishes only closed artifacts and preserves uncheckpointed target data.
 func replaceAtomically(staged, target string) error {
+	if err := indexprep.ValidateArtifactReady(context.Background(), staged); err != nil {
+		return err
+	}
+	if err := indexprep.ValidateArtifactReady(context.Background(), target); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	for _, sidecar := range []string{target + "-wal", target + "-shm"} {
 		if err := os.Remove(sidecar); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
@@ -151,7 +160,7 @@ func replaceAtomically(staged, target string) error {
 	}
 	if err := os.Rename(staged, target); err != nil {
 		if hadTarget {
-			_ = os.Rename(backup, target)
+			return errors.Join(err, os.Rename(backup, target))
 		}
 		return err
 	}

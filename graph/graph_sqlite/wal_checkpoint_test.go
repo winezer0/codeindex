@@ -12,10 +12,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCheckpointWALBoundsFileAndPreservesData writes enough rows to push pages into the
-// -wal file, then forces a TRUNCATE checkpoint, asserting the WAL is drained (far below the
-// journal_size_limit cap) and no data is lost.
-func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
+// TestCheckpointTruncateDrainsWALAndPreservesData checks physical WAL draining and unchanged graph facts.
+func TestCheckpointTruncateDrainsWALAndPreservesData(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wal.sqlite")
 	s, err := Open(path)
 	if err != nil {
@@ -23,7 +21,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	// On-disk stores must arm the background checkpoint loop.
-	if s.stopCheckpoint == nil || s.checkpointDone == nil {
+	if s.checkpointCancel == nil || s.checkpointDone == nil {
 		t.Fatal("on-disk store did not start the WAL-checkpoint loop")
 	}
 	const n = 4000
@@ -37,14 +35,20 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 			Language: "go",
 		})
 	}
-	s.AddBatchContext(context.Background(), nodes, nil)
-	if err := s.CheckpointWAL(); err != nil {
-		t.Fatalf("checkpoint: %v", err)
+	if err := s.AddBatchContext(t.Context(), nodes, nil); err != nil {
+		t.Fatal(err)
 	}
-	// journal_size_limit caps the WAL at 64 MiB; after a TRUNCATE checkpoint
-	// with no concurrent reader it should be far smaller still.
-	if fi, err := os.Stat(path + "-wal"); err == nil && fi.Size() > 64<<20 {
-		t.Fatalf("wal not bounded after checkpoint: %d bytes", fi.Size())
+	result, err := s.Checkpoint(t.Context(), CheckpointTruncate)
+	if err != nil || !result.Complete() {
+		t.Fatalf("checkpoint: %+v, %v", result, err)
+	}
+	// TRUNCATE must empty the file; the retention limit is not an active WAL bound.
+	if fi, err := os.Stat(path + "-wal"); err == nil {
+		if fi.Size() != 0 {
+			t.Fatalf("wal not drained after checkpoint: %d bytes", fi.Size())
+		}
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
 	}
 	if got := graph_testutil.NodeCount(t, context.Background(), s); got != n {
 		t.Fatalf("checkpoint lost data: NodeCount = %d, want %d", got, n)
@@ -70,7 +74,9 @@ func TestCloseStopsCheckpointLoop(t *testing.T) {
 	}
 	// stopCheckpointLoop is guarded by sync.Once, so a second stop is a no-op
 	// rather than a close-of-closed-channel panic.
-	s.stopCheckpointLoop()
+	if err := s.stopCheckpointLoop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // TestInMemoryStoreSkipsCheckpointLoop confirms that an ":memory:" store (which has no WAL)
@@ -81,7 +87,7 @@ func TestInMemoryStoreSkipsCheckpointLoop(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
-	if s.stopCheckpoint != nil || s.checkpointDone != nil {
+	if s.checkpointCancel != nil || s.checkpointDone != nil {
 		t.Fatal("in-memory store should not arm the WAL-checkpoint loop")
 	}
 }

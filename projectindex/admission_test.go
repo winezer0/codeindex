@@ -134,8 +134,9 @@ func selectAdmissionEvents(events []indexprogress.Event) []indexprogress.Event {
 func newAdmissionTestService(t *testing.T, limit int, generate func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)) *ProjectService {
 	t.Helper()
 	service, err := NewProjectService(ProjectDependencies{
-		Stat:     os.Stat,
-		Validate: func(context.Context, string) error { return nil },
+		ValidateReady: func(context.Context, string) error { return nil },
+		Stat:          os.Stat,
+		Validate:      func(context.Context, string) error { return nil },
 		StagedPath: func(indexPath string) (string, func(), error) {
 			file, err := os.CreateTemp(filepath.Dir(indexPath), ".admission-*.sqlite")
 			if err != nil {

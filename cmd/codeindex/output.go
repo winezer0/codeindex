@@ -216,17 +216,17 @@ func jsonOutputPath(path string) string {
 }
 
 // outputSQLite outputs the SQLite indexing results.
-func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult, loggers ...*slog.Logger) error {
-	if err := store.CheckpointWAL(); err != nil {
-		return fmt.Errorf("sqlite checkpoint: %w", err)
-	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(context.Background(), store)
+func outputSQLite(ctx context.Context, store *graph_sqlite.Store, result *indexer.IndexResult, loggers ...*slog.Logger) error {
+	nodeCount, err := graph_store.ReadNodeCountStrict(ctx, store)
 	if err != nil {
 		return fmt.Errorf("read sqlite node count: %w", err)
 	}
-	edgeCount, err := graph_store.ReadEdgeCountStrict(context.Background(), store)
+	edgeCount, err := graph_store.ReadEdgeCountStrict(ctx, store)
 	if err != nil {
 		return fmt.Errorf("read sqlite edge count: %w", err)
+	}
+	if err := store.Seal(ctx); err != nil {
+		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
 	logging.Normalize(firstLogger(loggers)).Info("sqlite database written",
 		slog.Int("generated_nodes", result.NodeCount), slog.Int("generated_edges", result.EdgeCount),

@@ -119,7 +119,7 @@ func main() {
 			event.Unit, event.Elapsed.Round(time.Second))
 	})
 	request.OutputPath = output
-	request.PrivateStaging = true
+	request.Staging = indexprep.StagingNew
 	request.IndexConfig.ProgressPublisher = publisher
 	result, indexErr := indexprep.GenerateWithWorker(context.Background(), request, options)
 	elapsed := time.Since(start)

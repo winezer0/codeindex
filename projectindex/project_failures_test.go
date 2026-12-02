@@ -45,7 +45,8 @@ func TestProjectBuildFailureDiagnostics(t *testing.T) {
 			var builds []string
 			cleanupCalls, publishCalls := 0, 0
 			service, err := NewProjectService(ProjectDependencies{
-				Stat: os.Stat, Validate: func(context.Context, string) error { return nil },
+				ValidateReady: func(context.Context, string) error { return nil },
+				Stat:          os.Stat, Validate: func(context.Context, string) error { return nil },
 				StagedPath: func(path string) (string, func(), error) {
 					return path + ".staged", func() { cleanupCalls++ }, test.stageError
 				},

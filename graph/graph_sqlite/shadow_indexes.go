@@ -75,21 +75,3 @@ func (s *Store) rollbackPrivateShadowBegin(err *error) {
 		*err = errors.Join(*err, backendErr(shadowIndexAbortOperation, rollbackErr))
 	}
 }
-
-// abortPrivateShadowForClose releases private shadow work before checkpointing.
-func (s *Store) abortPrivateShadowForClose() error {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	if !s.privateNewStaging {
-		return nil
-	}
-	var err error
-	if s.shadowTx != nil {
-		err = s.shadowTx.Rollback()
-		if errors.Is(err, sql.ErrTxDone) {
-			err = nil
-		}
-	}
-	s.resetShadowState()
-	return backendErr(shadowIndexAbortOperation, err)
-}
