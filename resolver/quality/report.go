@@ -119,30 +119,25 @@ func mergeCounts(target, source map[string]int) {
 
 // BuildResolutionReport aggregates resolution status and confidence distribution based on structured edge fields.
 func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader) (ResolutionReport, error) {
-	report := emptyResolutionReport()
-	if graph == nil {
-		return report, nil
-	}
-	err := graph_store.VisitAllEdgesStrict(ctx, graph, func(edge *basetypes.Edge) error {
-		if edge == nil || edge.Kind == basetypes.EdgeDependsOnModule {
-			return nil
-		}
-		report.addEdge(edge)
-		return nil
-	})
-	if err != nil {
-		return emptyResolutionReport(), err
-	}
-	return report, nil
-}
-
-// emptyResolutionReport initializes independent maps for successful or failed report construction.
-func emptyResolutionReport() ResolutionReport {
-	return ResolutionReport{
+	report := ResolutionReport{
 		ByOrigin:         make(map[string]int),
 		ByConfidenceBand: make(map[string]int),
 		ByResolverReason: make(map[string]int),
 	}
+	if graph == nil {
+		return report, nil
+	}
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
+	if err != nil {
+		return report, err
+	}
+	for _, edge := range edges {
+		if edge == nil || edge.Kind == basetypes.EdgeDependsOnModule {
+			continue
+		}
+		report.addEdge(edge)
+	}
+	return report, nil
 }
 
 // addEdge counts a single non-import relation into the report.

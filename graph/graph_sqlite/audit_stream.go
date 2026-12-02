@@ -55,25 +55,3 @@ func streamAuditRows[T any](ctx context.Context, queryer readQueryer, query stri
 
 var _ graph_store.ContextAuditSnapshotStreamer = (*Store)(nil)
 var _ graph_store.ContextAuditSnapshotStreamer = (*readSessionReader)(nil)
-
-// StreamEdgeSnapshotContext visits complete edge rows without retaining the full edge collection.
-func (s *Store) StreamEdgeSnapshotContext(ctx context.Context, edge func(*basetypes.Edge) error) error {
-	return s.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
-		return reader.(*readSessionReader).StreamEdgeSnapshotContext(ctx, edge)
-	})
-}
-
-// StreamEdgeSnapshotContext preserves the current transaction and complete row decoding contract.
-func (r *readSessionReader) StreamEdgeSnapshotContext(ctx context.Context, edge func(*basetypes.Edge) error) error {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return err
-	}
-	if edge == nil {
-		return graph_store.ErrContextReaderUnavailable
-	}
-	return streamAuditRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, func(rows *sql.Rows) (*basetypes.Edge, error) { return scanEdge(rows) }, edge)
-}
-
-var _ graph_store.ContextEdgeSnapshotStreamer = (*Store)(nil)
-var _ graph_store.ContextEdgeSnapshotStreamer = (*readSessionReader)(nil)
