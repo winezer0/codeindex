@@ -5987,6 +5987,16 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
 
+### 2026-12-03 Pending 上下文阶段内复用实验（验收中）
+
+- 根因：Pending 每批调用独立 builder，未借用 pipeline 已有的有界词法租约；完整上下文重复解码相同文件。第一候选保留现有直接图读取所有权及每批全部可变索引重建，仅通过 Resolver 所有的锁与活跃租约复用 exact wire 的不可变词法索引。未切换会额外克隆图的 session 读取，未修改独立 CallableArgumentTargets，也未跳过空收益轮次。
+- 方案比较：直接切换 session 会引入可变图隔离复制；直接删除词法构建会丢失原有损坏输入检查。当前采用保守的有界解码复用作为可单独测量的候选。更窄视图需要保留调用位置、同文件值归属、可达目录、Java 返回链和继承字段所依赖的导入、节点与边事实，不能只根据函数名裁剪。
+- 已验证：新增跨批节点刷新、与 session 共享只读词法结果、损坏 wire、取消和释放回归；calltarget 完整包测试覆盖率 82.5%，pipeline 完整包 76.7%（尚有覆盖率缺口），定向 Pending/Reuse race 和两包 vet 通过。尚未完成全语言后端矩阵和完整事实验收，不宣称优化已采纳。
+- 正常测量使用冻结 C1，B1/O1/O2/B2 串行、固定 Enola LF 输入、无 Semantic、75% CPU、12GiB Job；启动前系统 CPU 4%。候选 SHA256 为 7440e9cd2fc15c6c51526d1f57dabbff678908a6c25b33adddb1592b34a4b9ce。原始数据保存在 LocalAppData/mgcodesec/benchmark-results/pending-context-20261203；测量期间没有并行测试、构建或剖析。结果待完整四轮及八表/FTS/契约校验后补充。
+- 四轮已完成：B1/O1/O2/B2 wall 为 401.398/398.367/393.033/405.415 秒，CPU 为 677.046875/670.109375/653.9375/675.609375 秒，Job 峰值为 4119683072/4136607744/4108177408/4171075584 字节。中位 wall 403.4065→395.700 秒（-1.9104%）、CPU 676.328125→662.0234375 秒（-2.1151%）、Job 峰值 4145379328→4122392576 字节（-0.5545%）。两对 wall -0.7551%/-3.0542%、CPU -1.0247%/-3.2078%、Job +0.4108%/-1.5080%，保护门槛均通过；每版仅两样本，整体至少10%目标未达成。
+- B1/O1、B2/O2、B1/B2、O1/O2 的八表完整事实、质量计数、SQLite/FK/端点/Origin/UNRS/持久化投影完整性全部通过；完整 FTS 投影、静态 scope/schema/分析身份及冻结输入字节清单一致。独立语言回归正在执行，不把 Enola 的一致性扩大解释为全语言验收完成。第一对 Pending 五轮合计45.823→33.343秒，新增事实1761/27/4/0/0保持一致；阶段节省不能替代整体测量结果。
+- 完整模式语言验收已通过：indexer 定向31个顶层测试、无跳过或失败，120.678秒。范围包含10语言完整值流的Memory/SQLite矩阵、Go条件引用/闭包/遮蔽/时间作用域、MyBatis命名空间、词法绑定/修改恢复/克隆重开、Java返回链、Kotlin字段、Python事实及泛型构造后端parity；覆盖全部12类提取器相关证据，不是workspace全量。日志见外部 language-tests.jsonl。calltarget/pipeline 完整包结果再次保存为 resolver-tests.jsonl 和 coverage.out；calltarget 82.5%，pipeline 76.7%为未修改编排包的存量缺口，不宣称该包达标。
+
 ### 2026-12-03 checkpoint 策略对照与全链路剖析完成：非退步验收通过，10%提速目标未达成
 
 - 用户授权按计划全部实施：保留上一轮020a5609及全部失败证据；在已有独立工作区建立 perf/index-lifecycle-analysis 根仓库及 CodeIndex 分支。先比较同一生命周期实现的 Artifact 自动 checkpoint 关闭/1000页两种策略，再与上一轮已接受基线对照，最后完成快照发布拆解和 Resolver 对象持有分析。主分支不修改，不自动合并或推送。

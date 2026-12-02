@@ -88,6 +88,36 @@ func TestResolverContextReuseKeepsMutableStateFresh(t *testing.T) {
 	require.Nil(t, r.lexicalReuse.decoded)
 }
 
+// TestPendingContextReuseRefreshesGraph checks cross-batch graph changes and exact wire validation.
+func TestPendingContextReuseRefreshesGraph(t *testing.T) {
+	g, caller, file := contextReuseFixture(t, 3)
+	r := New(g)
+	release := r.ReuseLexicalSnapshots()
+	t.Cleanup(release)
+	first, err := r.buildResolverContextInSession(t.Context())
+	require.NoError(t, err)
+	second, err := r.buildPendingResolverContext(t.Context())
+	require.NoError(t, err)
+	require.Same(t, first.lexical.decoded[file.ID].index, second.lexical.decoded[file.ID].index)
+	added := builtinBoundaryNode(t, "Added", "caller.go", basetypes.LanguageGo, basetypes.KindFunction)
+	require.NoError(t, g.AddNodeContext(t.Context(), added))
+	third, err := r.buildPendingResolverContext(t.Context())
+	require.NoError(t, err)
+	require.Contains(t, third.nodeByID, added.ID)
+	require.NotContains(t, second.nodeByID, added.ID)
+	require.Equal(t, caller.Name, third.nodeByID[caller.ID].Name)
+	file.Meta[basetypes.MetaLexicalSnapshot] = "{"
+	require.NoError(t, g.AddNodeContext(t.Context(), file))
+	_, err = r.buildPendingResolverContext(t.Context())
+	require.ErrorContains(t, err, caller.FilePath)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = r.buildPendingResolverContext(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+	release()
+	require.Nil(t, r.lexicalReuse.decoded)
+}
+
 // TestResolverContextReuseSeparatesScopes checks same-path files and current package environments.
 func TestResolverContextReuseSeparatesScopes(t *testing.T) {
 	g, caller, file := contextReuseFixture(t, 1)
