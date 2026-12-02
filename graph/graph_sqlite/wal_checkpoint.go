@@ -13,7 +13,7 @@ type StorePurpose uint8
 const (
 	// StoreOnline retains automatic and low-priority periodic maintenance.
 	StoreOnline StorePurpose = iota
-	// StoreArtifact defers checkpoint work until explicit artifact sealing.
+	// StoreArtifact retains automatic checkpoints, skips periodic maintenance and requires explicit sealing.
 	StoreArtifact
 )
 

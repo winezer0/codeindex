@@ -5986,3 +5986,8 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 两组跨版本和两组同版本重复的八张完整事实表全部一致：93352节点、261587边；完整FTS、静态scope/schema/分析身份、source-owned计数、完整性/外键/端点/Origin/scope/UNRS与持久化投影检查通过。原有8个部分解析文件、185个parse_error计数、3114条value_definition_missing及429条stage_disabled保留，partial279/success150，无失败文件或索引超时。事实一致不等于消除这些既有解析/值流缺口。
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
+
+### 2026-12-03 checkpoint 策略单变量对照与全链路剖析（进行中）
+
+- 用户授权按计划全部实施：保留上一轮020a5609及全部失败证据；在已有独立工作区建立 perf/index-lifecycle-analysis 根仓库及 CodeIndex 分支。先比较同一生命周期实现的 Artifact 自动 checkpoint 关闭/1000页两种策略，再与上一轮已接受基线对照，最后完成快照发布拆解和 Resolver 对象持有分析。主分支不修改，不自动合并或推送。
+- 首个实验仅恢复 Artifact 每连接1000页自动 checkpoint，保持周期任务关闭、严格 Seal、关闭协调、复制/发布保护和重建分类不变。更新既有双连接 PRAGMA 回归及生命周期注释，不新增运行时配置或复制写入实现。两版使用相同 Parser/Semantic、固定 Enola LF 输入、无 Semantic、4workers、75%CPU和12GiB Job；正常计时与剖析分开，原始样本全部保留。

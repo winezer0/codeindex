@@ -207,9 +207,6 @@ func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*
 	//
 	// The retention limit applies after WAL reset; it is not a hard bound on an active WAL.
 	autoCheckpoint := defaultAutoCheckpointPages
-	if options.Purpose == StoreArtifact {
-		autoCheckpoint = 0
-	}
 	dsn := fmt.Sprintf("%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)&_pragma=wal_autocheckpoint(%d)", path, pageCacheKiB, autoCheckpoint)
 	if readOnly {
 		dsn = fmt.Sprintf("file:%s?mode=ro&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)", path, pageCacheKiB)

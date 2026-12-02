@@ -31,9 +31,6 @@ func TestCheckpointPurposeOwnsEveryConnection(t *testing.T) {
 			require.NoError(t, first.QueryRowContext(t.Context(), "PRAGMA wal_autocheckpoint").Scan(&one))
 			require.NoError(t, second.QueryRowContext(t.Context(), "PRAGMA wal_autocheckpoint").Scan(&two))
 			want := defaultAutoCheckpointPages
-			if purpose == StoreArtifact {
-				want = 0
-			}
 			require.Equal(t, want, one)
 			require.Equal(t, want, two)
 			require.Equal(t, purpose == StoreOnline, store.checkpointCancel != nil)
