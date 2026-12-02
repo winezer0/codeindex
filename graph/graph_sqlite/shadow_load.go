@@ -33,6 +33,13 @@ import (
 // long parameter lists.
 const lookupChunkSize = 5000
 
+const (
+	shadowRepositoryCountsOperation = "shadow_metadata_count_repo_facts"
+	shadowRepositoryCountsSQL       = `SELECT COUNT(*), COALESCE(SUM(
+ (SELECT COUNT(*) FROM edges e WHERE e.from_id = n.id)), 0)
+FROM nodes n WHERE n.workspace_id = ? AND n.repo_prefix = ?`
+)
+
 // BeginShadowLoadContext starts one full-database shadow transaction.
 func (s *Store) BeginShadowLoadContext(ctx context.Context) (err error) {
 	if err := contextErr(ctx); err != nil {
@@ -288,7 +295,7 @@ func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []g
 	return nil
 }
 
-// AddShadowMetadata stages file mtimes and repository freshness state in the
+// AddShadowMetadataContext stages file mtimes and repository freshness state in the
 // active replacement transaction. Empty mtimes are authoritative for a full
 // repository snapshot and therefore clear the previous ledger.
 func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]int64, state graph_store.RepoIndexState) error {
@@ -352,13 +359,10 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 			return err
 		}
 	} else {
-		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&nodeCount); err != nil {
-			err = backendErr("shadow_metadata_count_repo_nodes", err)
-			s.shadowErr = err
-			return err
-		}
-		if err := s.shadowTx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges e JOIN nodes n ON n.id = e.from_id WHERE n.workspace_id = ? AND n.repo_prefix = ?`, state.WorkspaceID, state.RepoPrefix).Scan(&edgeCount); err != nil {
-			err = backendErr("shadow_metadata_count_repo_edges", err)
+		// Count each matching node once, including nodes without outgoing edges.
+		// The correlated count preserves source-owned edge semantics without a second node scan.
+		if err := s.shadowTx.QueryRowContext(ctx, shadowRepositoryCountsSQL, state.WorkspaceID, state.RepoPrefix).Scan(&nodeCount, &edgeCount); err != nil {
+			err = backendErr(shadowRepositoryCountsOperation, err)
 			s.shadowErr = err
 			return err
 		}
