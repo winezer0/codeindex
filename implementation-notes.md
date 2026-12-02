@@ -5987,6 +5987,14 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
 
+### 2026-12-03 Pending结构查询索引按用途裁剪（第七候选，首组完整验收通过，重复验证中）
+
+- 第六候选独立worker PID21172：360.413秒、Job峰值4381286400字节、无主动GC、Job查询错误0；与正常O1八表/FTS/质量/身份/完整性完全一致。Resolver139.399秒/累计分配44.451GB，发布85.186秒/3.034GB，审计43.919秒/7.265GB，报告12.629秒/3.280GB。自然GC堆样本仍有两轮滞后，不将分配差视为峰值。复制的verify_profile脚本首次因默认编码误读BOM失败，错误副本保留；显式UTF-8重建后通过。
+- CPU源码归因：context构建累计25.45秒，其中Pending调用链18.69秒；入边构建3.87秒、单元名称约1.95秒。SQLite重复身份解码仅约0.37秒，故不优先微调该处。沿Pending完整依赖确认保留节点/名称、出边归属、导入可达性、Java返回链与继承；省去反向值流、对象引用和单元名称派生索引。仍保留Defines入边以支持声明归属辅助路径；PHP规范名称索引保留，仅按相同purpose省去未使用的单元别名索引。完整Resolver及CallableArgumentTargets不变。
+- 所有节点/边/导入读取及原错误检查保留，缓存生命周期不扩展。新增上下文测试检查完整边成员、精确调用桶顺序、Defines归属与派生结构边界。第一次夹具Meta未初始化、第二次错误要求出边桶顺序与完整全边排序相同，均保留失败日志；修正夹具与成员集合断言，不修改生产逻辑掩盖失败。完整calltarget/pipeline、定向race/vet通过，32项语言/后端矩阵继续执行。证据目录LocalAppData/mgcodesec/benchmark-results/pending-structural-purpose-20261203。
+- 32项语言/后端顶层测试122.635秒，无失败/跳过；calltarget82.6%、pipeline80.7%，race/vet通过。候选SHA256 3cc4852ab26bdfdaad876f9046713c5d3b559c17142b56c6a063088baf788c6f，对照冻结C1 SHA256 3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1；启动CPU4%。B1/O1/O2/B2 wall386.493/346.481/349.457/390.545秒，CPU657.03125/598.6875/599.421875/663.890625秒，Job峰值4125302784/4060532736/4056547328/4114055168字节。中位wall-10.4371%、CPU-9.2975%、Job-1.4841%；配对wall-10.3526%/-10.5207%、CPU-8.8799%/-9.7107%、Job-1.5701%/-1.3978%。全部保护门槛、四组完整八表/FTS/质量/身份/完整性及源字节检查通过。
+- 首组两对wall均超过10%，但仅每版两样本；先保存检查点，使用相同二进制在独立目录继续B/O/O/B重复组，不把跨组百分比相加，不覆盖首组样本。
+
 ### 2026-12-03 Pending词法准备按用途裁剪（第六候选，完整验收通过）
 
 - 从ResolvePendingDataflowFacts逐层检查ArgOf、ReturnsTo、ValueFlow：实际依赖当前节点/名称、调用位置、成员归属、Java返回链/继承及导入可达性；lexicalProjectionCall是结构调用位置选择，并不读取词法查询索引。后续类型关系/方法集构建也不消费callable/package/PHP词法派生索引。保留所有原图读取、错误检查和每批刷新，只在已有purpose边界内省去这些派生结构。

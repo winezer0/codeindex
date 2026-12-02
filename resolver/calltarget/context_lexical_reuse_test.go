@@ -127,6 +127,11 @@ func TestPendingContextReuseRefreshesGraph(t *testing.T) {
 // TestPendingContextCallsiteOrderMatchesFull checks the exact consumed order across fresh graph reads.
 func TestPendingContextCallsiteOrderMatchesFull(t *testing.T) {
 	g, caller, _ := contextReuseFixture(t, 2)
+	caller.UnitID = "test-unit"
+	caller.Meta = map[string]any{basetypes.MetaMemoryLocation: "test-object", basetypes.MetaValueAccess: basetypes.ValueAccessBind}
+	require.NoError(t, g.AddNodeContext(t.Context(), caller))
+	ownership := &basetypes.Edge{From: caller.ID, To: caller.ID, Kind: basetypes.EdgeDefines, Origin: basetypes.OriginASTResolved}
+	require.NoError(t, g.AddEdgeContext(t.Context(), ownership))
 	for _, line := range []int{20, 2, 10} {
 		for _, kind := range []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeValueFlow} {
 			edge := &basetypes.Edge{From: caller.ID, To: caller.ID, Kind: kind, SourceFile: caller.FilePath, Line: line, SourceCol: 1, Origin: basetypes.OriginASTResolved}
@@ -142,6 +147,17 @@ func TestPendingContextCallsiteOrderMatchesFull(t *testing.T) {
 		require.Equal(t, full.callsBySite, pending.callsBySite)
 		require.Equal(t, full.nodesByName, pending.nodesByName)
 		require.ElementsMatch(t, full.edges, pending.edges)
+		require.Len(t, pending.outEdgesByNode, len(full.outEdgesByNode))
+		for id, edges := range full.outEdgesByNode {
+			// Full contexts sort the global edge list; pending ownership checks consume membership only.
+			require.ElementsMatch(t, edges, pending.outEdgesByNode[id])
+		}
+		require.Equal(t, []*basetypes.Edge{ownership}, pending.inEdgesByNode[caller.ID])
+		require.Greater(t, len(full.inEdgesByNode[caller.ID]), len(pending.inEdgesByNode[caller.ID]))
+		require.NotEmpty(t, full.nodesByUnitAndName)
+		require.NotEmpty(t, full.referencesByObject)
+		require.Empty(t, pending.nodesByUnitAndName)
+		require.Empty(t, pending.referencesByObject)
 	}
 }
 
