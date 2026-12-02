@@ -162,11 +162,13 @@ func inheritSyntheticNodeContext(tn *basetypes.ToNode, language *string, node *b
 		*language = node.Language
 	}
 }
+// hasStrongCallsiteEvidence reads the existing line bucket without narrowing legacy evidence by column.
 func hasStrongCallsiteEvidence(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
 		return false
 	}
-	for _, candidate := range ctx.edges {
+	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
+	for _, candidate := range ctx.callsBySite[key] {
 		if candidate == nil || candidate == edge || candidate.Kind != basetypes.EdgeCalls {
 			continue
 		}

@@ -18,6 +18,32 @@ func TestBuildCallsiteIndex(t *testing.T) {
 	require.Len(t, index[callsiteKey{file: "pkg/main.go", line: 12}], 2)
 }
 
+// TestStrongCallsiteEvidencePreservesLinePolicy checks live provenance and exact file identity.
+func TestStrongCallsiteEvidencePreservesLinePolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, origin string
+		line, column       int
+		want               bool
+	}{
+		{"different column remains evidence", "pkg/main.go", basetypes.OriginASTResolved, 12, 30, true},
+		{"text only", "pkg/main.go", basetypes.OriginTextMatched, 12, 2, false},
+		{"other line", "pkg/main.go", basetypes.OriginASTResolved, 13, 2, false},
+		{"canonical collision retains raw identity", "pkg\\main.go", basetypes.OriginASTResolved, 12, 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			call := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: tc.file, Line: tc.line, SourceCol: tc.column, Origin: tc.origin}
+			arg := &basetypes.Edge{Kind: basetypes.EdgeArgOf, SourceFile: "pkg/main.go", Line: 12, SourceCol: 2, Origin: basetypes.OriginTextMatched}
+			ctx := &ResolverContext{edges: []*basetypes.Edge{call, arg}, callsBySite: buildCallsiteIndex([]*basetypes.Edge{call, arg})}
+			require.Equal(t, tc.want, hasStrongCallsiteEvidence(ctx, arg))
+			require.False(t, hasStrongCallsiteEvidence(ctx, call))
+			call.Origin = basetypes.OriginTextMatched
+			require.False(t, hasStrongCallsiteEvidence(ctx, arg))
+		})
+	}
+	require.False(t, hasStrongCallsiteEvidence(nil, &basetypes.Edge{}))
+	require.False(t, hasStrongCallsiteEvidence(&ResolverContext{}, nil))
+}
+
 // TestCallsiteCallsUsesSourceColumn verifies nested same-line calls remain isolated.
 func TestCallsiteCallsUsesSourceColumn(t *testing.T) {
 	outer := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go", Line: 12, SourceCol: 2}

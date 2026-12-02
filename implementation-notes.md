@@ -5987,7 +5987,16 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
 
-### 2026-12-03 Pending 按读取用途缩小排序（第二候选，验收中）
+### 2026-12-03 调用位置证据读取裁剪（第三候选，验收中）
+
+- 前两轮均独立对照冻结C1生产f540d4eb747cebfb7cf70e88518612f7b6878658，二进制SHA256为3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。第一轮-1.9104%和第二轮-4.4480%不能相加，也不能跨组当作增量收益。
+- 第二候选独立worker剖析398.667秒，Job峰值3932614656字节、查询错误0、无主动GC；与正常O1完整八表、FTS、身份及完整性一致。自然GC阶段差：Resolver分配44.948GB/158.512秒，发布3.037GB/92.521秒，发布后审计8.021GB/48.582秒，报告3.880GB/15.433秒。堆profile存在最多两个GC的滞后，累计分配不是峰值。worker CPU中hasStrongCallsiteEvidence累计10.39秒，审计47.71秒；这些CPU样本不能直接等同可节省wall。
+- 下一项优先裁剪已有证据明确的全图重复读取：hasStrongCallsiteEvidence只需要同文件同一行Calls，却每次扫描ctx.edges。改用已有callsBySite桶，不新增索引或缓存，不扩生命周期；保留原始SourceFile完全相等、Line、排除自身及Origin条件，特别不使用会按列过滤的callsiteCalls，避免改变同一行不同列的既有升级行为。主builder建立索引、去重后同步重建，候选Origin仍读取当前对象。
+- 新增不同列、文本来源、不同文件/行、规范路径碰撞、当前Origin变化及nil边界回归。初次完整测试暴露TestUpgradeWeakOriginPromotesArgOfFromStrongCallsite手工上下文未建立callsBySite；已补齐生产上下文不变量，保留原升级断言，没有添加全图扫描兜底。完整calltarget/pipeline、定向race/vet通过；12类语言后端矩阵正在执行。证据目录LocalAppData/mgcodesec/benchmark-results/callsite-read-20261203。
+- 第三轮完整验收通过：31项语言/后端顶层测试119.407秒、无失败/跳过，calltarget覆盖率82.6%，pipeline仍为76.7%存量缺口。候选SHA256为0a97d80818eda7215cb12e903aaeb14b82215cd2c8d7d3773a21fc233645d9b2，启动前系统CPU0%。B1/O1/O2/B2 wall413.693/385.059/383.138/409.583秒，CPU691.015625/654.375/648.90625/689.28125秒，Job峰值4159463424/4075540480/4225236992/4051558400字节。中位wall411.638→384.0985秒（-6.6902%）、CPU690.1484375→651.640625秒（-5.5796%）、Job峰值4105510912→4150388736字节（+1.0931%）。两对wall-6.9216%/-6.4566%、CPU-5.3024%/-5.8576%、Job-2.0176%/+4.2867%，保护门槛均通过；O2内存不利样本保留，10%目标仍未达成。
+- 四组完整事实比较及FTS/质量/静态scope/schema/分析身份/源字节/完整性/FK/端点/Origin/UNRS/持久化投影全部通过。所有正常样本无并行测试/构建/剖析/校验。下一项评估报告流式聚合，保持完整行解码，错误时不得输出部分报告，不引入跨图缓存。
+
+### 2026-12-03 Pending 按读取用途缩小排序（第二候选，完整验收通过）
 
 - 第一轮完整验收仅获得中位wall约1.91%改善，继续定位剩余构建成本。Pending来源裁决实际读取：节点/名称、同调用位置Calls、同文件值的member_of/param_of归属、导入可达目录、Java返回链及继承字段。只有调用位置候选采用首个匹配，必须保持原稳定排序；Java返回链判断唯一性、归属边检查存在性，不消费全边顺序。
 - 统一builder增加内部用途枚举：主解析仍全边排序；Pending在全量严格读取后仅排序Calls位置桶，仍保持原NUL分隔/十进制文本排序键。全图事实、导入/词法错误检查和每批可变索引重建不减少，独立CallableArgumentTargets仍走完整模式。删除已无调用的resolverEdges包装，未另造构建实现或增加缓存生命周期。
