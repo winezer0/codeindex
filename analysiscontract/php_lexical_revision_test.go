@@ -7,6 +7,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestPHPDeterministicLexicalRevision rejects snapshots with unstable branch binding order.
+func TestPHPDeterministicLexicalRevision(t *testing.T) {
+	require.Equal(t, 71, currentMetadata().ExtractorRevisions["php"])
+	previous := currentMetadata()
+	previous.ExtractorRevisions["php"] = 70
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+	require.True(t, RuntimeContractStale(string(wire), false))
+}
+
 // TestPHPLexicalRevisionsRejectPreviousGraph invalidates persisted facts and import decisions.
 func TestPHPLexicalRevisionsRejectPreviousGraph(t *testing.T) {
 	for _, field := range []string{"parser", "resolver", "extractor", "imports"} {

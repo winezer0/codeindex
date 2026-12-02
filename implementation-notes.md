@@ -5945,3 +5945,9 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 独立优化后剖析估算累计分配53153.20MB，约51.91GB，相比基线约减半；保留两个原始 profile，不能把该比例当作峰值节省。旧/新无前缀 gap collection 微基准三次中位：1000条964572→744303ns、5036→3034alloc，10000条8326425→6507203ns、50110→30101alloc；端到端结论只使用上项配对样本。
 - 优化后 basetypes、Pipeline、callsutils、endpoints、graph/graphquery/...、tools/flowquery、tools/queryserv 相关包完整模式测试通过，全部12类矩阵、54组新旧存储回归及BindingMatrix通过；相关vet、whitespace和fuzz通过，traverse单包覆盖率84.4%。没有重跑整个indexer包、workspace、race或Enola全量索引；此处41.4%仅指PHP内存索引与查询测试，不能外推为纯索引或SQLite整体收益。
 - 二进制及CPU／分配profile位于 LocalAppData/mgcodesec/benchmark-results/query-diagnostics-20261202-2124，覆盖率profile仍在仓库外。保留全部配对样本，未放宽门槛或替换不利样本。当前修改继续保留在独立工作区，未合并或推送。
+
+### 2026-12-02 冻结后验收发现 PHP 快照顺序漂移
+
+- 初始冻结根31a3065／Parser75a2369／CodeIndex61e9d6d2。PHP SQLite B1/O1/O2/B2全部通过，wall110.4990377/90.424776/89.4229682/109.9307127秒，CPU137.34375/109.3125/111.046875/143.5秒；中位wall-18.4104%、CPU-21.5367%，采样峰值工作集-0.1591%。这些是修复顺序漂移之前的索引＋查询样本，不是纯索引结果。
+- 独立完整结果指纹：Memory376条一致；SQLite全部372条查询及两次边集合一致，但初次／重开节点集合摘要不同。独立节点对照定位为PHP词法快照中不同名称绑定的数组顺序不确定。未忽略字段、重排数组或放宽验收标准。
+- 用户选择修复PHP生产端的两处map输出后，重新冻结基线和候选。PHP extractor70→71，新增旧契约拒绝回归。之前完整indexer运行因候选将变更而中止，不能记为通过；完整包、重新配对、完整事实一致性和Enola验收待新的冻结版本执行。基线和候选都保留此正确性修复，性能差异仍仅为两个身份编码点。

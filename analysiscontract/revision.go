@@ -40,7 +40,7 @@ var extractorRevisions = map[string]int{
 	"javascript": 45,
 	"kotlin":     42,
 	"mybatis":    1,
-	"php":        70,
+	"php":        71,
 	"python":     72,
 	"ruby":       1,
 	"rust":       71,
