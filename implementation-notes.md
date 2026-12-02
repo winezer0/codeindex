@@ -5987,6 +5987,14 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
 
+### 2026-12-03 元数据解码私有map所有权（第五候选，保护门槛通过，稳定10%未证明）
+
+- 在第三轮已验证生产状态上实施，第四轮流式报告已撤回并保留失败提交。现有真实worker CPU中decodeMeta累计22.93秒；审计后自然GC堆样本中toMap累计分配约0.47GB、UnmarshalJSON自身约0.25GB，这些是累计采样分配，不是峰值或可直接换算的wall收益。
+- 单次JSON decoder生成的raw map没有外部所有者，删除已知字段后直接作为Extra，再由消费式toMap转移给最终结果；保留全部标准JSON解码、typed DTO和数值归一化，不为小map预留所有已知字段容量。通用normalizeMetaValue还服务诊断恢复，仍深拷贝嵌套数据，不全局改为原地修改。无缓存、生命周期或持久化格式变化。
+- 补充两次解码之间嵌套map/切片/候选证据隔离，以及null、空值、零值和大小写重复键的明确结果断言。SQLite完整测试82.3%、定向Meta/Diagnostic/StreamingAudit race及vet通过；现有跨后端、12类提取器证据和真实SQLite重开测试继续执行。证据目录LocalAppData/mgcodesec/benchmark-results/meta-ownership-20261203。
+- 13项语言/后端/重开顶层测试全部通过、无跳过。候选SHA256为3f1c0f9ab78b3393f91c0aa285bcb24b073285660e93f9db73a9f6f4fc25dd62，对照仍为冻结C1 f540d4e/3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。B1/O1/O2/B2 wall435.714/357.764/362.083/388.836秒，CPU721.75/613.265625/618.953125/668.8125秒，Job峰值4097126400/4074074112/4148502528/4100227072字节。中位wall-12.6982%、CPU-11.3870%、Job+0.3077%；配对wall-17.8902%/-6.8803%、CPU-15.0307%/-7.4549%、Job-0.5626%/+1.1774%，保护门槛通过。
+- 四组完整八表、FTS、质量、scope/schema/分析身份、源字节与完整性/FK/端点/Origin/UNRS/投影均一致。启动前CPU32%，B1期间另有basecrawler-a9c6ec4-final高负载，O2时该进程不在高负载名单，外部快照均保留，未停止他人任务。第二对wall仅-6.88%，不能据受干扰的中位-12.70%宣称稳定10%纯代码收益，也不能与前几轮相加。继续检查Pending词法准备中未被消费的派生索引。
+
 ### 2026-12-03 报告流式聚合（第四候选，资源门槛失败，撤回生产改动）
 
 - 独立worker证据显示报告阶段15.433秒、累计分配3.880GB。选择先取消全量边集合持有，保留完整行解码；不以删列或跳过Meta/Vias/arity损坏检测换取速度。graph_store提供可选同步边快照遍历能力，SQLite复用已有事务和逐行扫描核心，Memory及其他后端保留完整读取路径；quality仅拥有聚合状态，任何读取错误均丢弃部分报告。接口仍归属图读取契约，不新增业务包或缓存。
