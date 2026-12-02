@@ -1,16 +1,45 @@
 package indexer_test
 
 import (
+	"encoding/json"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
 )
 
 // TestIndexPHPLaravelRouteAlias checks persisted facade and handler facts.
 func TestIndexPHPLaravelRouteAlias(t *testing.T) {
-	graph, _, _ := IndexVulnDemoFixture(t, "php-laravel-route-alias", DefaultConfig())
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			store, reopen := callableParameterStore(t, backend)
+			cfg := DefaultConfig()
+			registry := tsmgr.NewRegistry()
+			registry.RegisterAllWithOptions(cfg.ParserOptions)
+			idx, err := indexer.New(store, registry, cfg, nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, idx.Close()) })
+			indexed, err := idx.IndexCtx(t.Context(), otherFixturePath("php-laravel-route-alias"))
+			require.NoError(t, err)
+			require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
+			require.Zero(t, indexed.SkippedFiles)
+			require.Equal(t, 3, indexed.FileCount)
+			t.Run("initial", func(t *testing.T) { checkPHPLaravelRouteAlias(t, store) })
+			require.NoError(t, idx.Close())
+			store = reopen()
+			t.Run("reopen", func(t *testing.T) { checkPHPLaravelRouteAlias(t, store) })
+		})
+	}
+}
+
+// checkPHPLaravelRouteAlias excludes same-name controllers from route provider resolution.
+func checkPHPLaravelRouteAlias(t *testing.T, graph graph_store.Store) {
+	t.Helper()
 	var routes int
 	for _, node := range graph_testutil.AllNodes(t, t.Context(), graph) {
 		if node == nil || node.Kind != basetypes.KindEvent || node.Meta[basetypes.MetaFramework] != basetypes.FrameworkLaravel {
@@ -19,10 +48,9 @@ func TestIndexPHPLaravelRouteAlias(t *testing.T) {
 		if node.Meta[basetypes.MetaContractID] != "http::GET::/users" {
 			t.Fatalf("unexpected Laravel route: %#v", node.Meta)
 		}
-		handlers, _ := node.Meta[basetypes.MetaRouteHandlers].([]string)
-		if len(handlers) != 1 || handlers[0] != `App\Http\Controllers\UserController.index` {
-			t.Fatalf("route handlers = %#v", handlers)
-		}
+		handlers, err := json.Marshal(node.Meta[basetypes.MetaRouteHandlers])
+		require.NoError(t, err)
+		require.Equal(t, `["App\\Http\\Controllers\\UserController.index"]`, string(handlers))
 		routes++
 	}
 	if routes != 1 {
