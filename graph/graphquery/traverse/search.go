@@ -161,22 +161,36 @@ type queryGapCollection struct {
 
 // gapIdentity retains the existing evidence identity without ambiguous prefix separators.
 func gapIdentity(gap QueryGap) queryGapIdentity {
-	var prefix strings.Builder
-	for _, id := range gap.PrefixNodeIDs {
-		prefix.WriteString(strconv.Itoa(len(id)))
-		prefix.WriteByte(':')
-		prefix.WriteString(id)
-	}
 	key := queryGapIdentity{
 		nature:     analysiscontract.NormalizeDiagnosticNature(gap.Nature, gap.Code, gap.Truncated),
 		diagnostic: basetypes.ValueFlowDiagnosticIdentity(gap.Diagnostic), code: gap.Code,
 		scope: gap.Scope, from: gap.From, to: gap.To, breakpoint: gap.BreakpointNodeID,
-		prefix: prefix.String(), kind: gap.Kind, hasEdge: gap.BoundaryEdge != nil,
+		prefix: queryPrefixIdentity(gap.PrefixNodeIDs), kind: gap.Kind, hasEdge: gap.BoundaryEdge != nil,
 	}
 	if gap.BoundaryEdge != nil {
 		key.edge = basetypes.EdgeOverlayIdentity(gap.BoundaryEdge)
 	}
 	return key
+}
+
+// queryPrefixIdentity reserves the exact encoded size while retaining the existing length-prefixed bytes.
+func queryPrefixIdentity(ids []string) string {
+	size := 0
+	for _, id := range ids {
+		size += len(id) + 2 // One decimal digit and the separator are always present.
+		for length := len(id); length >= 10; length /= 10 {
+			size++
+		}
+	}
+	var prefix strings.Builder
+	prefix.Grow(size)
+	var digits [20]byte
+	for _, id := range ids {
+		prefix.Write(strconv.AppendInt(digits[:0], int64(len(id)), 10))
+		prefix.WriteByte(':')
+		prefix.WriteString(id)
+	}
+	return prefix.String()
 }
 
 // add retains first-observed evidence order with one identity computation per incoming gap.

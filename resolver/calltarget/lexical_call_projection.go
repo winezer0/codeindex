@@ -3,6 +3,7 @@ package calltarget
 import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/dynamicdispatch"
 )
 
 // lexicalCallableBlocked dispatches language-specific certainty gates through one authoritative entry point.
@@ -31,20 +32,13 @@ func lexicalCallableBlocked(ctx *ResolverContext, edge *basetypes.Edge, name str
 
 // lexicalSelectedCallable accepts only exact literal or named-reference declaration identity.
 func lexicalSelectedCallable(edge *basetypes.Edge, binding basetypes.LexicalBindingFact, candidate *basetypes.Node) bool {
-	if lexicalSelectedClosure(edge, binding, candidate) {
-		return true
-	}
-	return edge != nil && candidate != nil && candidate.Kind == basetypes.KindFunction && binding.CallableDeclaration != nil &&
-		(binding.Stable || binding.CallableAt != nil) && canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(edge.SourceFile) &&
-		candidate.Meta[basetypes.MetaLexicalDeclaration] == binding.CallableDeclaration.Identity()
+	return edge != nil && dynamicdispatch.CallableValueMatches(binding, candidate) &&
+		canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(edge.SourceFile)
 }
 
 // lexicalSelectedClosure requires persisted initializer identity rather than a callable's name.
 func lexicalSelectedClosure(edge *basetypes.Edge, binding basetypes.LexicalBindingFact, candidate *basetypes.Node) bool {
-	position := binding.CallableDeclaration
-	return edge != nil && (binding.Stable || binding.CallableAt != nil) && position != nil && candidate != nil && candidate.Kind == basetypes.KindClosure &&
-		canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(edge.SourceFile) &&
-		candidate.StartLine == position.Line && candidate.StartCol == position.Column
+	return candidate != nil && candidate.Kind == basetypes.KindClosure && lexicalSelectedCallable(edge, binding, candidate)
 }
 
 // lexicalProjectionCall selects the structural call, never a same-line name guess.

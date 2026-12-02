@@ -5919,3 +5919,29 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - Both exact pre-trial comparisons matched all eight complete fact tables. Main controls matched after the previously approved call-source-span and context contract differences; 45,497 spans per candidate, source positions, index quality, source-owned scope counts, FTS, endpoints, foreign keys and SQLite integrity passed.
 - The separate instrumented run observed 5 full, 43 pending and 2 callback builds. Median pending process-wide allocations attributed to the edge read/sort/index window and lexical validation window were about 174 MB and 153 MB per build. The final Job high-water was first observed at 73.0 s during a pending build, following a GC that reduced HeapAlloc from 3.69 GB at 72.0 s to 1.17 GB at 72.5 s while HeapSys rose to 4.29 GB. These are sampled values and cumulative allocations, so they do not establish exact live ownership or the causal effect of individual changes. All eight diagnostic fact hashes matched the uninstrumented candidate.
 - Revert the three combined trial changes after the peak gate failure. Staged Go sources exactly match pre-trial 86170bcd, and restored calltarget/pipeline/dataflow/externalflow tests pass. The necessary metadata ownership repair remains in the integration branch. Retain all normal and separately instrumented samples under LocalAppData/mgcodesec/benchmark-results/resolver-context-20261202-163632. Do not treat the measured per-pass or microbenchmark improvements as evidence that any isolated change improves the full-run peak.
+
+## 2026-12-02 动态调用目标证据统一
+
+- Resolver 复用 `parser/modelutils/dynamicdispatch.CallableValueMatches`，PHP／Rust 按持久化的初始化声明身份匹配函数和闭包；文件、作用域及候选预算检查仍归 Resolver。真正未知的 PHP 调用保留有界跨文件候选，不按名称随意确认目标。
+- Parser 统一源码证据优先级，覆盖 PHP、Rust、Go、Java、C#、Kotlin；适配器负责语言 AST 与词法证据。分析契约更新为 Parser 125、Resolver 122，并更新六种语言 extractor revision，旧索引必须重建。
+- 26 组内存／SQLite 定向回归通过，每组验证初次索引及关闭后重开。最终 `go test -count=1 -timeout 30m ./codeindex/indexer` 通过，耗时 616.902 秒；此前中间版本完整运行 657.893 秒也通过。相关 vet 和 whitespace 检查通过。
+- 原始 774.334 秒基线采用 JSON 事件输出，当前完整测试采用普通输出；输入及输出方式未按性能实验冻结，不能据此宣称性能收益。未进行 workspace 全量或 race 测试，未合并或推送。
+- 相关 calltarget／analysiscontract 覆盖率为 82.4%／88.1%。Parser 有 3 个主分支已复现的 Pipeline 快照失败；共享 endpoints 覆盖率 79.6% 仍低于 80%（原基线 78.9%），不可宣称全部验收门槛通过。
+
+### 2026-12-02 全解析器证据验收补齐
+
+- 复用 vulndemo 的12类提取器证据矩阵，新增24组 Memory／SQLite 初次索引及重开检查；另有4组 MyBatis 跨文件唯一／歧义后端回归。原26组动态目标回归及11语言 BindingMatrix 继续执行。Semantic 由现有确定性测试配置关闭，不据此声称验证外部语义 provider。
+- MyBatis 持久化测试发现 namespace 误连：Parser 单独保留 unknown 外部引用仍会被普通名称回退升级为本地目标。新增 Resolver 语言适配器，以 namespace＋节点类型＋名称匹配，并复用 scope/project/workspace/repo 隔离及统一 edge replacement、候选持久化规则。不存在精确目标则保持 unresolved，多个精确目标保留有界候选。该行为同时验证 include 和 resultMap；没有按名称任取一个目标。
+- ParserContractRevision126、ResolverRuleRevision123；新增 MyBatis extractor identity1，更新 C30、C++54、Python72、JavaScript45、TypeScript128。旧契约和缺失 MyBatis identity 的图必须重建，缓存不能沿用。
+- 相关 analysiscontract／calltarget 包测试及 vet 通过，覆盖率88.1%／82.4%。新增集成测试是确定性正确性门禁，不因使用存储或重开而在 short 模式跳过；按 JSON 事件检查实际耗时。未进行完整 indexer 包、workspace、race 或配对性能验收；此前616.902秒属于上一候选，不代表本次新增修改的完整包耗时。
+- Parser 仍有3个原分支已复现的 Pipeline 快照失败和部分包覆盖率欠项，详见 Parser implementation-notes 的全提取器证据检查。保留独立工作区，未合并、推送；性能优化尚未开始。
+
+### 2026-12-02 验收收口与诊断身份编码性能对照
+
+- 上节快照欠项已修复：历史投影漏排除已独立验收的 call_source_span，而不是生产事实丢失。保留旧摘要并新增精确位置／round-trip 断言后，完整 Pipeline 包通过。项目正式语言覆盖率脚本全部通过，TypeScript 合并口径90.0753%；callsutils／endpoints 独立覆盖率97.0%／85.4%，basetypes 在本包＋Pipeline＋Registry 范围85.1%（独立本包仍77.7%）。详见 Parser 对应收口记录。
+- 对当前正确性候选重新剖析 TestHTTPMultiLanguageCandidates/php/memory，初次＋重开均执行完整原测试，不删候选、路径、诊断或观察日志。基线 CPU sample62.11s、wall43.75s；gapIdentity 累计35.61% CPU。alloc_space 采样估算总103.77GB，其中 Builder 写入75.63GB、gapIdentity累计80.46GB。累计分配不是峰值或存活内存。
+- 仅改两个生产编码点：queryPrefixIdentity 先计算精确长度并一次 Grow，以栈缓冲写入十进制长度；Parser 的诊断身份用直接连接替代 fmt。分隔符、字段顺序及字节值保持一致，不增缓存、不更改预算或分析／查询契约。差分测试覆盖 nil／空字符串、Unicode、NUL、长度十进制边界及整数极值；prefix fuzz5秒完成63326次输入，无失败。
+- 冻结优化前后独立测试二进制，未开启 profiler 的顺序 B1/O1/O2/B2 同输入、同原测试输出方式，无并行测试／构建／剖析。wall44.2263978/25.6183274/25.8402596/43.5840509s；进程CPU63.890625/33.578125/34.859375/62.15625s；200ms采样的进程峰值工作集1478221824/1468465152/1465638912/1474707456B，全部PASS。两样本中位wall43.90522435→25.7292935s（-41.3981%）、CPU63.0234375→34.21875s（-45.7047%）、峰值工作集1476464640→1467052032B（-0.6375%）。该内存口径不是 Job commit。
+- 独立优化后剖析估算累计分配53153.20MB，约51.91GB，相比基线约减半；保留两个原始 profile，不能把该比例当作峰值节省。旧/新无前缀 gap collection 微基准三次中位：1000条964572→744303ns、5036→3034alloc，10000条8326425→6507203ns、50110→30101alloc；端到端结论只使用上项配对样本。
+- 优化后 basetypes、Pipeline、callsutils、endpoints、graph/graphquery/...、tools/flowquery、tools/queryserv 相关包完整模式测试通过，全部12类矩阵、54组新旧存储回归及BindingMatrix通过；相关vet、whitespace和fuzz通过，traverse单包覆盖率84.4%。没有重跑整个indexer包、workspace、race或Enola全量索引；此处41.4%仅指PHP内存索引与查询测试，不能外推为纯索引或SQLite整体收益。
+- 二进制及CPU／分配profile位于 LocalAppData/mgcodesec/benchmark-results/query-diagnostics-20261202-2124，覆盖率profile仍在仓库外。保留全部配对样本，未放宽门槛或替换不利样本。当前修改继续保留在独立工作区，未合并或推送。

@@ -99,6 +99,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	}
 	request := newResolutionRequest(ctx, e)
 	tn := request.Target
+	if !tn.IsResolved && edgeLanguage(e) == basetypes.LanguageMyBatis && e.Kind == basetypes.EdgeReferences {
+		return resolveMyBatisReference(ctx, e, tn), nil
+	}
 	if e.Kind == basetypes.EdgeCalls && !tn.IsResolved && resolveLexicalCallableValue(ctx, e, toNodeSymbolName(tn)) {
 		return true, nil
 	}

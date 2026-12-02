@@ -29,7 +29,7 @@ func phpLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) 
 	if result.Binding.Namespace == basetypes.LexicalNamespaceFunction {
 		return result.Binding.Kind != basetypes.LexicalFunction && result.Binding.Kind != basetypes.LexicalImport
 	}
-	if ctx != nil && lexicalSelectedClosure(edge, result.Binding, ctx.nodeByID[edge.To]) {
+	if ctx != nil && lexicalSelectedCallable(edge, result.Binding, ctx.nodeByID[edge.To]) {
 		return false
 	}
 	return true
@@ -49,7 +49,7 @@ func phpLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *baset
 	}
 	selected := lexicalLookup(ctx, edge, name)
 	if selected.Binding.CallableDeclaration != nil {
-		return lexicalSelectedClosure(edge, selected.Binding, node), true
+		return lexicalSelectedCallable(edge, selected.Binding, node), true
 	}
 	if selected.State == basetypes.LexicalBound && selected.Binding.Kind == basetypes.LexicalFunction {
 		return canonicalGraphPath(node.FilePath) == canonicalGraphPath(edge.SourceFile) && containsDeclaration(node, []basetypes.LexicalPosition{selected.Binding.Declaration}), true
