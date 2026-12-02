@@ -118,6 +118,27 @@ func TestPendingContextReuseRefreshesGraph(t *testing.T) {
 	require.Nil(t, r.lexicalReuse.decoded)
 }
 
+// TestPendingContextCallsiteOrderMatchesFull checks the exact consumed order across fresh graph reads.
+func TestPendingContextCallsiteOrderMatchesFull(t *testing.T) {
+	g, caller, _ := contextReuseFixture(t, 2)
+	for _, line := range []int{20, 2, 10} {
+		for _, kind := range []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeValueFlow} {
+			edge := &basetypes.Edge{From: caller.ID, To: caller.ID, Kind: kind, SourceFile: caller.FilePath, Line: line, SourceCol: 1, Origin: basetypes.OriginASTResolved}
+			require.NoError(t, g.AddEdgeContext(t.Context(), edge))
+		}
+	}
+	r := New(g)
+	for range 2 {
+		pending, err := r.buildPendingResolverContext(t.Context())
+		require.NoError(t, err)
+		full, err := buildResolverContext(t.Context(), g)
+		require.NoError(t, err)
+		require.Equal(t, full.callsBySite, pending.callsBySite)
+		require.Equal(t, full.nodesByName, pending.nodesByName)
+		require.ElementsMatch(t, full.edges, pending.edges)
+	}
+}
+
 // TestResolverContextReuseSeparatesScopes checks same-path files and current package environments.
 func TestResolverContextReuseSeparatesScopes(t *testing.T) {
 	g, caller, file := contextReuseFixture(t, 1)

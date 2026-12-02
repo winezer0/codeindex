@@ -409,6 +409,18 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 
 // buildResolverContextWithReuse rebuilds mutable indexes while reusing detached lexical facts.
 func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
+	return buildResolverContextForPurpose(runCtx, g, previous, resolverContextFull)
+}
+
+type resolverContextPurpose uint8
+
+const (
+	resolverContextFull resolverContextPurpose = iota
+	resolverContextPending
+)
+
+// buildResolverContextForPurpose preserves complete validation while ordering only consumed candidate sequences.
+func buildResolverContextForPurpose(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -439,11 +451,19 @@ func buildResolverContextWithReuse(runCtx context.Context, g graph_store.Context
 		callCandidateCache:   make(map[string]candidatepipeline.Evaluation),
 		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
 	}
-	edges, err := resolverEdges(runCtx, g)
+	edges, err := graph_store.ReadAllEdgesStrict(runCtx, g)
 	if err != nil {
 		return nil, err
 	}
+	if purpose == resolverContextFull {
+		sortResolverEdges(edges)
+	}
 	ctx.callsBySite = buildCallsiteIndex(edges)
+	if purpose == resolverContextPending {
+		for _, calls := range ctx.callsBySite {
+			sortResolverEdges(calls)
+		}
+	}
 	ctx.edges = edges
 	for _, edge := range edges {
 		if edge == nil {

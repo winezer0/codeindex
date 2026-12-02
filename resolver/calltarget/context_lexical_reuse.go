@@ -18,7 +18,7 @@ func (r *Resolver) buildPendingResolverContext(ctx context.Context) (*ResolverCo
 	if reuse.users > 0 {
 		previous = reuse.decoded
 	}
-	result, err := buildResolverContextWithReuse(ctx, r.graph, previous)
+	result, err := buildResolverContextForPurpose(ctx, r.graph, previous, resolverContextPending)
 	if err == nil && result != nil && reuse.users > 0 {
 		reuse.decoded = result.lexical.decoded
 	}
