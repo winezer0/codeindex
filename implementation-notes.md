@@ -5987,6 +5987,15 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
 - 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
 
+### 2026-12-03 Pending词法准备按用途裁剪（第六候选，完整验收通过）
+
+- 从ResolvePendingDataflowFacts逐层检查ArgOf、ReturnsTo、ValueFlow：实际依赖当前节点/名称、调用位置、成员归属、Java返回链/继承及导入可达性；lexicalProjectionCall是结构调用位置选择，并不读取词法查询索引。后续类型关系/方法集构建也不消费callable/package/PHP词法派生索引。保留所有原图读取、错误检查和每批刷新，只在已有purpose边界内省去这些派生结构。
+- buildLexicalFacts对Pending仅收集和排序文件节点ID，仍以相同文件顺序、语言规则和exact wire解码/验证；完整上下文仍排序全部节点并构建原派生索引。阶段内只读快照复用和release清空不变，独立CallableArgumentTargets保持完整builder。现有worker CPU该准备函数累计5.54秒，优化规模有限，不提前宣称10%收益。
+- 在跨批新增节点、快照变化/损坏、取消及释放测试中补充完整与Pending结构差异；新增真实Pending存储失败/回调取消后门禁释放及同Resolver再次运行回归。完整calltarget/pipeline与定向race/vet通过，单包覆盖82.6%/79.4%；32项12类语言/后端/闭包/遮蔽/重开顶层测试123.116秒，无失败/跳过。合并集成覆盖calltarget87.64%、pipeline79.37%，后者仍未达80%，保留缺口。
+- 候选SHA256 d8d3444d23c7f93b526c2aed59b71300b50c5eb7893e7e316b7762d405bac086；正常四轮独立对照冻结C1 3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。原始证据位于LocalAppData/mgcodesec/benchmark-results/pending-lexical-purpose-20261203。
+- 启动CPU4%、无高占用业务进程。B1/O1/O2/B2 wall385.355/352.038/352.402/388.149秒，CPU659.78125/601.90625/605.5/659.046875秒，Job峰值4114874368/4038430720/4063170560/4159864832字节。中位wall-8.9287%、CPU-8.4486%、Job-2.0924%；配对wall-8.6458%/-9.2096%、CPU-8.7718%/-8.1249%、Job-1.8577%/-2.3245%，全部保护门槛通过但10%目标未达成。四组完整八表/FTS/质量/身份/完整性/FK/端点/Origin/UNRS/投影与源字节检查全部通过。
+- 正常测量结束后补充公开入口对缺少解析协调门禁后端的拒绝契约，确认错误后图不变；pipeline完整测试覆盖80.3%、定向race/vet通过。此前79.37%缺口由真实错误边界补测解决，未改变计时生产代码或追加镜像实现测试。接续独立实际worker剖析，剖析不计入正常样本。
+
 ### 2026-12-03 元数据解码私有map所有权（第五候选，保护门槛通过，稳定10%未证明）
 
 - 在第三轮已验证生产状态上实施，第四轮流式报告已撤回并保留失败提交。现有真实worker CPU中decodeMeta累计22.93秒；审计后自然GC堆样本中toMap累计分配约0.47GB、UnmarshalJSON自身约0.25GB，这些是累计采样分配，不是峰值或可直接换算的wall收益。

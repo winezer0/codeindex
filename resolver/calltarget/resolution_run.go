@@ -533,7 +533,7 @@ func buildResolverContextForPurpose(runCtx context.Context, g graph_store.Contex
 		}
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
-	if err := ctx.buildLexicalFacts(previous); err != nil {
+	if err := ctx.buildLexicalFacts(previous, purpose); err != nil {
 		return nil, err
 	}
 	sortResolverContext(ctx)

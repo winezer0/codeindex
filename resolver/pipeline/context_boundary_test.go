@@ -11,6 +11,26 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+type graphWithoutResolutionCoordinator struct{ graph_store.ContextGraphWriter }
+
+// TestPipelineRequiresResolutionCoordinator rejects backends that cannot serialize shared mutations.
+func TestPipelineRequiresResolutionCoordinator(t *testing.T) {
+	graph := graph_memory.New()
+	input := Input{Context: t.Context(), Graph: graphWithoutResolutionCoordinator{graph}}
+	for name, run := range map[string]func(Input) (Result, error){"local": Run, "cross repository": RunCrossRepoFinalize} {
+		t.Run(name, func(t *testing.T) {
+			_, err := run(input)
+			require.ErrorIs(t, err, graph_store.ErrContextReaderUnavailable)
+			nodes, err := graph_store.ReadAllNodesStrict(t.Context(), graph)
+			require.NoError(t, err)
+			require.Empty(t, nodes)
+			edges, err := graph_store.ReadAllEdgesStrict(t.Context(), graph)
+			require.NoError(t, err)
+			require.Empty(t, edges)
+		})
+	}
+}
+
 // TestPipelineContextBoundaries rejects missing or cancelled work before changing graph facts.
 func TestPipelineContextBoundaries(t *testing.T) {
 	entries := map[string]func(context.Context, graph_store.ContextGraphWriter) error{
