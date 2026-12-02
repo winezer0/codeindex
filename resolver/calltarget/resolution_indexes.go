@@ -295,11 +295,7 @@ func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *baset
 }
 
 // buildMethodSetIndex records Go embedding with concrete type-node identities.
-func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) error {
-	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
-	if err != nil {
-		return err
-	}
+func (ctx *ResolverContext) buildMethodSetIndex(edges []*basetypes.Edge) {
 	for _, edge := range edges {
 		if !promotesMethods(edge) {
 			continue
@@ -324,7 +320,6 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 			return !left.pointer && right.pointer
 		})
 	}
-	return nil
 }
 
 // addPersistedImportBindings records structured bindings materialized by the indexer.

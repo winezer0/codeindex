@@ -2,6 +2,8 @@ package calltarget
 
 import (
 	"context"
+	"iter"
+	"slices"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -18,11 +20,11 @@ const (
 
 // buildResolverContext builds a context for full resolution from a regular reader.
 func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {
-	return buildResolverContextFor(runCtx, g, resolverContextFull, nil)
+	return buildResolverContextFor(runCtx, g, resolverContextFull, nil, false)
 }
 
 // buildResolverContextFor builds derived indexes for a single resolution invocation.
-func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader, purpose resolverContextPurpose, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
+func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader, purpose resolverContextPurpose, previous map[string]resolverLexicalSnapshot, stableSnapshot bool) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -77,11 +79,20 @@ func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader
 	if err != nil {
 		return nil, err
 	}
+	var files, contracts []*basetypes.Node
 	for _, n := range nodes {
 		if n == nil {
 			continue
 		}
 		ctx.nodeByID[n.ID] = n
+		if stableSnapshot {
+			switch n.Kind {
+			case basetypes.KindFile:
+				files = append(files, n)
+			case basetypes.KindContract:
+				contracts = append(contracts, n)
+			}
+		}
 		if object, ok := n.Meta[basetypes.MetaMemoryLocation].(string); full && ok && object != "" && n.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessBind {
 			ctx.referencesByObject[object] = append(ctx.referencesByObject[object], n)
 		}
@@ -97,7 +108,7 @@ func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader
 			ctx.filesByUnit[n.UnitID] = append(ctx.filesByUnit[n.UnitID], n)
 		}
 	}
-	fileNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindFile)
+	fileNodes, err := resolverContextNodes(runCtx, g, basetypes.KindFile, files, stableSnapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +123,7 @@ func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader
 		dir := canonicalGraphDir(n.FilePath)
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
-	contractNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindContract)
+	contractNodes, err := resolverContextNodes(runCtx, g, basetypes.KindContract, contracts, stableSnapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -134,27 +145,51 @@ func buildResolverContextFor(runCtx context.Context, g graph_store.ContextReader
 		return nil, err
 	}
 	sortResolverContext(ctx)
-	if err := ctx.buildReachabilityIndex(g); err != nil {
+	// The second file read is redundant only when the backend supplied a stable view.
+	var reachabilityFiles iter.Seq[*basetypes.Node]
+	if stableSnapshot {
+		reachabilityFiles = fileNodes
+	}
+	if err := ctx.buildReachabilityIndex(g, reachabilityFiles); err != nil {
+		return nil, err
+	}
+	if err := ctx.buildRelationIndexes(g, stableSnapshot, full); err != nil {
 		return nil, err
 	}
 	if full {
-		if err := ctx.buildTypeRelationIndex(g); err != nil {
-			return nil, err
-		}
-		if err := ctx.buildMethodSetIndex(g); err != nil {
-			return nil, err
-		}
 		ctx.reader = resolverContextReader{ctx: ctx}
-	} else {
-		// Preserve strict reads on regular readers, including failures after the initial scan.
-		for range 2 {
-			if _, err := graph_store.ReadAllEdgesStrict(runCtx, g); err != nil {
-				return nil, err
-			}
-		}
 	}
 	if err := runCtx.Err(); err != nil {
 		return nil, err
 	}
 	return ctx, nil
+}
+
+// resolverContextNodes reads a kind view or derives it from a stable snapshot.
+func resolverContextNodes(ctx context.Context, g graph_store.ContextReader, kind basetypes.NodeKind, nodes []*basetypes.Node, stableSnapshot bool) (iter.Seq[*basetypes.Node], error) {
+	if !stableSnapshot {
+		return graph_store.ReadNodesByKindStrict(ctx, g, kind)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return slices.Values(nodes), nil
+}
+
+// buildRelationIndexes preserves regular reader validation and uses one edge set in a read session.
+func (ctx *ResolverContext) buildRelationIndexes(g graph_store.ContextReader, stableSnapshot, full bool) error {
+	for _, build := range []func([]*basetypes.Edge){ctx.buildTypeRelationIndex, ctx.buildMethodSetIndex} {
+		edges := ctx.edges
+		if !stableSnapshot {
+			var err error
+			edges, err = graph_store.ReadAllEdgesStrict(ctx.context, g)
+			if err != nil {
+				return err
+			}
+		}
+		if full {
+			build(edges)
+		}
+	}
+	return nil
 }

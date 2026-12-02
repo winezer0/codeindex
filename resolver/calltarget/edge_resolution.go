@@ -3,6 +3,7 @@ package calltarget
 
 import (
 	"context"
+	"iter"
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -518,7 +519,7 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	}
 	return true, nil
 }
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
+func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, nodes iter.Seq[*basetypes.Node]) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
 		dir = canonicalGraphPath(dir)
@@ -533,9 +534,12 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 		}
 		set[dir] = struct{}{}
 	}
-	nodes, err := graph_store.ReadNodesByKindStrict(ctx.context, g, basetypes.KindFile)
-	if err != nil {
-		return err
+	var err error
+	if nodes == nil {
+		nodes, err = graph_store.ReadNodesByKindStrict(ctx.context, g, basetypes.KindFile)
+		if err != nil {
+			return err
+		}
 	}
 	loadedBindingScopes := make(map[string]struct{})
 	if snapshotReader, ok := g.(graph_store.ScopedImportBindingSnapshotReader); ok {
