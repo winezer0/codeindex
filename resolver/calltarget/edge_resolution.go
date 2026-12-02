@@ -3,7 +3,6 @@ package calltarget
 
 import (
 	"context"
-	"iter"
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -519,9 +518,7 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	}
 	return true, nil
 }
-
-// buildReachabilityIndex validates import reads and populates reachability for graph resolution.
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, nodes iter.Seq[*basetypes.Node], populate bool) error {
+func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
 		dir = canonicalGraphPath(dir)
@@ -536,12 +533,9 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, 
 		}
 		set[dir] = struct{}{}
 	}
-	var err error
-	if nodes == nil {
-		nodes, err = graph_store.ReadNodesByKindStrict(ctx.context, g, basetypes.KindFile)
-		if err != nil {
-			return err
-		}
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx.context, g, basetypes.KindFile)
+	if err != nil {
+		return err
 	}
 	loadedBindingScopes := make(map[string]struct{})
 	if snapshotReader, ok := g.(graph_store.ScopedImportBindingSnapshotReader); ok {
@@ -558,9 +552,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, 
 				return loadErr
 			}
 			loadedBindingScopes[node.ScopeID] = struct{}{}
-			if !populate {
-				continue
-			}
 			ctx.addPersistedImportBindings(bindings)
 			for _, binding := range bindings {
 				ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
@@ -568,7 +559,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, 
 		}
 	}
 	for n := range nodes {
-		if populate && n != nil && n.FilePath != "" {
+		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 		if n == nil || n.FilePath == "" || n.ScopeID == "" {
@@ -592,7 +583,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader, 
 		if err != nil {
 			return err
 		}
-		if populate && len(bindings) > 0 {
+		if len(bindings) > 0 {
 			for _, binding := range bindings {
 				ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
 			}

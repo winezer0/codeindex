@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
 	"github.com/winezer0/codeindex/resolver/callresolution"
@@ -228,7 +229,11 @@ func (r *Resolver) returnsToCallee(ctx *ResolverContext, binding *basetypes.Edge
 	}
 	return nil
 }
-func (ctx *ResolverContext) buildTypeRelationIndex(edges []*basetypes.Edge) {
+func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.ContextReader) error {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
+	if err != nil {
+		return err
+	}
 	for _, edge := range edges {
 		if edge == nil || !isTypeRelationEdge(edge.Kind) {
 			continue
@@ -244,6 +249,7 @@ func (ctx *ResolverContext) buildTypeRelationIndex(edges []*basetypes.Edge) {
 			ctx.addScopedTypeParent(childNode, parentNode)
 		}
 	}
+	return nil
 }
 func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName string, namespace *basetypes.Node) *basetypes.Node {
 	rawName = strings.TrimLeft(strings.TrimSpace(rawName), "*")

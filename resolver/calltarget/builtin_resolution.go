@@ -439,7 +439,7 @@ func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []base
 	if ctx == nil {
 		return facts, 0, graph_store.ErrNilContext
 	}
-	resolverCtx, err := buildResolverContextFor(ctx, r.graph, resolverContextPending, nil, false)
+	resolverCtx, err := buildResolverContext(ctx, r.graph)
 	if err != nil {
 		return facts, 0, err
 	}
