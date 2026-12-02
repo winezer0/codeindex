@@ -439,7 +439,10 @@ func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []base
 	if ctx == nil {
 		return facts, 0, graph_store.ErrNilContext
 	}
-	resolverCtx, err := buildResolverContext(ctx, r.graph)
+	// Keep the existing direct-read boundary; reuse only detached decoder output.
+	resolverCtx, err := r.withLexicalContextReuse(ctx, func(ctx context.Context, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
+		return buildResolverContextWithReuse(ctx, r.graph, previous)
+	})
 	if err != nil {
 		return facts, 0, err
 	}

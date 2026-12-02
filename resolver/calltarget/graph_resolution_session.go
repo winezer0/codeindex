@@ -262,18 +262,7 @@ func uniqueMethodSetTypeNode(candidates []*basetypes.Node, matches func(*basetyp
 
 // buildResolverContextInSession isolates fresh mutable indexes and optional immutable fact reuse.
 func (r *Resolver) buildResolverContextInSession(ctx context.Context) (*ResolverContext, error) {
-	reuse := &r.lexicalReuse
-	reuse.mu.Lock()
-	if reuse.users == 0 {
-		reuse.mu.Unlock()
-		return r.buildResolverContextSnapshot(ctx, nil)
-	}
-	defer reuse.mu.Unlock()
-	result, err := r.buildResolverContextSnapshot(ctx, reuse.decoded)
-	if err == nil && result != nil {
-		reuse.decoded = result.lexical.decoded
-	}
-	return result, err
+	return r.withLexicalContextReuse(ctx, r.buildResolverContextSnapshot)
 }
 
 // buildResolverContextSnapshot reads all mutable facts from one fresh backend snapshot.
