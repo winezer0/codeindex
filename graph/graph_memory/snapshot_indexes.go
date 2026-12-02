@@ -2,6 +2,7 @@ package graph_memory
 
 import (
 	"context"
+	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -30,12 +31,38 @@ func (g *Graph) cloneIndexedReadSnapshot(ctx context.Context) (*Graph, error) {
 	if err := clone.validateEdgesForWrite(edges); err != nil {
 		return nil, err
 	}
-	if err := clone.validateEdgeEndpoints(nil, edges); err != nil {
+	if err := clone.validateSnapshotEdgeEndpoints(len(nodes), edges); err != nil {
 		return nil, err
 	}
 	clone.edgeIdentityRevisions.Store(g.edgeIdentityRevisions.Load())
 	clone.edgeMutGen.Store(g.edgeMutGen.Load())
 	return clone, contextErr(ctx)
+}
+
+// validateSnapshotEdgeEndpoints collects primary lookup keys from an unpublished snapshot.
+// Endpoint failures retain the ordinary collection and candidate-diagnostic path.
+func (g *Graph) validateSnapshotEdgeEndpoints(nodeCount int, edges []*basetypes.Edge) error {
+	if !g.scopedMode() || len(edges) == 0 {
+		return nil
+	}
+	// Sparse snapshots should not allocate a full node table for a few endpoints.
+	if nodeCount/2 > len(edges) {
+		return g.validateEdgeEndpoints(nil, edges)
+	}
+	nodes := make(map[string]*basetypes.Node, nodeCount)
+	for _, shard := range g.shards {
+		for id, node := range shard.nodes {
+			// Match getNode's primary key and shard routing even if a caller changed Node.ID.
+			if id != "" && node != nil && g.shardFor(id) == shard {
+				nodes[id] = node
+			}
+		}
+	}
+	err := graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+	if errors.Is(err, graph_store.ErrPersistedEdgeEndpoint) {
+		return g.validateEdgeEndpoints(nil, edges)
+	}
+	return err
 }
 
 // copySnapshotIndexes remaps an already indexed graph without normalizing or hashing its facts again.
