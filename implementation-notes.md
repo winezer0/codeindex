@@ -6115,3 +6115,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - Go 接收者字段解析现在沿构造函数返回类型、精确字段归属和规范导入身份解析到外部 API；保留包限定类型，不使用宽松的裸名称回退。receiver diagnostics 只在读取列或成员 token 与接收者证据吻合时选择 receiver，并保持 CallSiteID、OccurrenceID 等调用身份。
 - RouteComposition 的只读事实 reader 同时暴露当前快照的 import binding，保证 Memory/SQLite 后端在同一个事实时点恢复导入路由挂载。SQLite 替换测试使用空 WAL fixture；另加非空未 checkpoint WAL 时保留目标数据的回归，不以删除 sidecar 的方式绕开所有权约束。
 - GoSec 精确 resolution truth、receiver/selector、route backend parity、WAL publication 及 CodeIndexUI 编译回归通过。根仓库官方全量脚本的 codeindex 测试和 vet 通过，模块全测 775.76 秒；其中 `indexer` 665.313 秒、`testdata-indexer` 390.985 秒、`cmd/codeindexui/internal/flowhttp` 120.708 秒，是主要慢包。
+
+### Go 字段证据复审整改
+
+- 字段和包变量 selector 推导新增调用方的 language/workspace/repo/project/scope 身份校验；同名异域字段既不能绑定，也不能污染本域唯一候选判断。该路径只确认同图身份的声明，不凭包名推断跨项目依赖。
+- 接收者类型只接受唯一的非候选 typed_as/instantiates 事实；type_candidate、候选值边、候选节点、冲突类型和冲突返回均保持未知。值来源递归使用路径级循环检查，所有来源必须一致；不恢复旧的按遍历顺序取首项行为。
+- ResolverRuleRevision 123→124，拒绝复用旧裁决图。回归覆盖规范 scope 身份、异语言同名字段、本域候选不受异域字段干扰、候选/冲突类型与逆序插入。初次 scope fixture 因未重建规范 ScopeID 被存储校验拒绝，随后用 BuildScopeID 修正夹具；未放松生产校验。
+- calltarget 与 analysiscontract 完整包测试及 vet 通过，覆盖率分别 82.7% 与 88.1%；真实 GoSec resolution truth 定向通过。本轮未重跑整个 workspace。

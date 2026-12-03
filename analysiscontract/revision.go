@@ -23,7 +23,7 @@ const (
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 11
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 123
+	ResolverRuleRevision = 124
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.

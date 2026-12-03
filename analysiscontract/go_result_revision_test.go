@@ -7,6 +7,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestReceiverFieldEvidenceRejectsPriorGraphs invalidates graphs with unscoped or candidate field decisions.
+func TestReceiverFieldEvidenceRejectsPriorGraphs(t *testing.T) {
+	previous := currentMetadata()
+	previous.ResolverRuleRevision = 123
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+	require.True(t, RuntimeContractStale(string(wire), false))
+}
+
 // TestBaseReceiverIdentityRejectsPriorGraphs invalidates graphs without lexical receiver objects.
 func TestBaseReceiverIdentityRejectsPriorGraphs(t *testing.T) {
 	previous := currentMetadata()

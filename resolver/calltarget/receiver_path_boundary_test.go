@@ -6,8 +6,90 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestGoFieldCandidateKeepsGraphIdentity rejects homonyms outside the caller's graph scope.
+func TestGoFieldCandidateKeepsGraphIdentity(t *testing.T) {
+	for _, dimension := range []string{"workspace", "repo", "project", "language"} {
+		t.Run(dimension, func(t *testing.T) {
+			store := newTestStore()
+			caller := builtinBoundaryNode(t, "Caller", "source.go", basetypes.LanguageGo, basetypes.KindFunction)
+			root := builtinBoundaryNode(t, "root", "source.go", basetypes.LanguageGo, basetypes.KindLocal)
+			field := builtinBoundaryNode(t, "Field", "other.go", basetypes.LanguageGo, basetypes.KindField)
+			field.PkgName, field.TypeName = "p", "Root"
+			field.Meta = map[string]any{basetypes.MetaFieldType: "Leaf"}
+			switch dimension {
+			case "workspace":
+				field.WorkspaceID = "other"
+			case "repo":
+				field.RepoPrefix = "other"
+			case "project":
+				field.ProjectID = "other"
+			case "language":
+				field.Language = basetypes.LanguageJava
+			}
+			var err error
+			field.ScopeID, err = scope.BuildScopeID(field.WorkspaceID, field.RepoPrefix, field.ProjectID)
+			require.NoError(t, err)
+			field.InitNodeID()
+			typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, root, field}, []*basetypes.Edge{
+				{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
+				{From: root.ID, To: typeRef, Kind: basetypes.EdgeTypedAs},
+			}))
+			ctx := mustBuildResolverContext(t, t.Context(), store)
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Field"}).ToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverPath: "root"}}
+			require.Nil(t, New(store).goFieldCandidate(ctx, edge))
+			own := builtinBoundaryNode(t, "Field", "own.go", basetypes.LanguageGo, basetypes.KindField)
+			own.PkgName, own.TypeName = "p", "Root"
+			own.InitNodeID()
+			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{own}, nil))
+			ctx = mustBuildResolverContext(t, t.Context(), store)
+			require.Equal(t, own.ID, New(store).goFieldCandidate(ctx, edge).ID)
+		})
+	}
+}
+
+// TestReceiverTypeEvidenceRejectsAmbiguity prevents candidate or conflicting types from becoming exact fields.
+func TestReceiverTypeEvidenceRejectsAmbiguity(t *testing.T) {
+	for _, scenario := range []string{"candidate", "conflict", "candidate value", "conflicting returns"} {
+		t.Run(scenario, func(t *testing.T) {
+			store := newTestStore()
+			root := builtinBoundaryNode(t, "root", "source.go", basetypes.LanguageGo, basetypes.KindLocal)
+			first := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "First", PkgName: "p"}.ToNodeID()
+			second := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Second", PkgName: "p"}.ToNodeID()
+			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{root.ID: root}, outEdgesByNode: map[string][]*basetypes.Edge{}, inEdgesByNode: map[string][]*basetypes.Edge{}}
+			switch scenario {
+			case "candidate":
+				ctx.outEdgesByNode[root.ID] = []*basetypes.Edge{{Kind: basetypes.EdgeTypeCandidate, To: first}}
+			case "conflict":
+				ctx.outEdgesByNode[root.ID] = []*basetypes.Edge{{Kind: basetypes.EdgeTypedAs, To: first}, {Kind: basetypes.EdgeTypedAs, To: second}}
+			case "candidate value":
+				ctx.outEdgesByNode[root.ID] = []*basetypes.Edge{{Kind: basetypes.EdgeTypedAs, To: first, Meta: map[string]any{basetypes.MetaCandidate: true}}}
+			case "conflicting returns":
+				for _, name := range []string{"First", "Second"} {
+					factory := builtinBoundaryNode(t, name, "source.go", basetypes.LanguageGo, basetypes.KindFunction)
+					factory.PkgName = "p"
+					factory.Meta = map[string]any{basetypes.MetaReturnType: name}
+					factory.InitNodeID()
+					ctx.nodeByID[factory.ID] = factory
+					ctx.inEdgesByNode[root.ID] = append(ctx.inEdgesByNode[root.ID], &basetypes.Edge{From: factory.ID, To: root.ID, Kind: basetypes.EdgeReturnsTo})
+				}
+			}
+			resolver := New(store)
+			require.Empty(t, resolver.receiverNodeType(ctx, root, map[string]bool{}))
+			// Reverse graph insertion order: ambiguous facts must never pick a different winner.
+			for _, edges := range [][]*basetypes.Edge{ctx.outEdgesByNode[root.ID], ctx.inEdgesByNode[root.ID]} {
+				for i, j := 0, len(edges)-1; i < j; i, j = i+1, j-1 {
+					edges[i], edges[j] = edges[j], edges[i]
+				}
+			}
+			require.Empty(t, resolver.receiverNodeType(ctx, root, map[string]bool{}))
+		})
+	}
+}
 
 // TestReceiverPathValueSources checks typed, forwarded, return-bound and cyclic roots.
 func TestReceiverPathValueSources(t *testing.T) {

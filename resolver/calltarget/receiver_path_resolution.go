@@ -77,49 +77,68 @@ func receiverPathImport(ctx *ResolverContext, edge *basetypes.Edge, root string)
 }
 
 func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, seen map[string]bool) string {
-	if node == nil || seen[node.ID] {
+	if node == nil || seen[node.ID] || basetypes.IsCandidateNode(node) {
 		return ""
 	}
 	seen[node.ID] = true
-	if typed := r.receiverTypedType(ctx, node.ID); typed != "" {
-		return typed
-	}
-	for _, incoming := range ctx.inEdgesByNode[node.ID] {
-		if incoming == nil || incoming.Kind != basetypes.EdgeValueFlow {
-			continue
-		}
-		if source := ctx.nodeByID[incoming.From]; source != nil {
-			if typed := r.receiverNodeType(ctx, source, seen); typed != "" {
-				return typed
+	defer delete(seen, node.ID)
+	if len(ctx.outEdgesByNode[node.ID]) > 0 {
+		for _, edge := range ctx.outEdgesByNode[node.ID] {
+			if edge != nil && (edge.Kind == basetypes.EdgeTypedAs || edge.Kind == basetypes.EdgeTypeCandidate || edge.Kind == basetypes.EdgeInstantiates) {
+				return r.receiverTypedType(ctx, node.ID)
 			}
 		}
 	}
+	selected := ""
 	for _, incoming := range ctx.inEdgesByNode[node.ID] {
-		if incoming == nil || incoming.Kind != basetypes.EdgeReturnsTo {
+		if incoming == nil || (incoming.Kind != basetypes.EdgeValueFlow && incoming.Kind != basetypes.EdgeReturnsTo) {
 			continue
 		}
-		if source := ctx.nodeByID[incoming.From]; source != nil {
-			if typed := receiverCallableReturnType(source, incoming); typed != "" {
-				return typed
-			}
+		if basetypes.IsCandidateValueEdge(incoming) {
+			return ""
 		}
+		source := ctx.nodeByID[incoming.From]
+		if basetypes.IsCandidateNode(source) {
+			return ""
+		}
+		typed := ""
+		if incoming.Kind == basetypes.EdgeReturnsTo {
+			typed = receiverCallableReturnType(source, incoming)
+		} else {
+			typed = r.receiverNodeType(ctx, source, seen)
+		}
+		if typed == "" || (selected != "" && selected != typed) {
+			return ""
+		}
+		selected = typed
 	}
-	return ""
+	return selected
 }
 
+// receiverTypedType requires one authoritative type; candidate facts cannot restore the old first-match behavior.
 func (r *Resolver) receiverTypedType(ctx *ResolverContext, nodeID string) string {
+	selected := ""
 	for _, outgoing := range ctx.outEdgesByNode[nodeID] {
 		if outgoing == nil || (outgoing.Kind != basetypes.EdgeTypedAs && outgoing.Kind != basetypes.EdgeTypeCandidate && outgoing.Kind != basetypes.EdgeInstantiates) {
 			continue
 		}
+		if outgoing.Kind == basetypes.EdgeTypeCandidate || basetypes.IsCandidateValueEdge(outgoing) {
+			return ""
+		}
 		target := ctx.nodeByID[outgoing.To]
+		typed := ""
 		if target == nil {
 			targetRef := basetypes.ToNodeFromID(outgoing.To)
-			return qualifiedReceiverType(targetRef.PkgName, targetRef.TypeName, targetRef.Name)
+			typed = qualifiedReceiverType(targetRef.PkgName, targetRef.TypeName, targetRef.Name)
+		} else if !basetypes.IsCandidateNode(target) {
+			typed = qualifiedReceiverType(target.PkgName, target.TypeName, target.Name)
 		}
-		return qualifiedReceiverType(target.PkgName, target.TypeName, target.Name)
+		if typed == "" || (selected != "" && selected != typed) {
+			return ""
+		}
+		selected = typed
 	}
-	return ""
+	return selected
 }
 
 func receiverCallableReturnType(node *basetypes.Node, binding *basetypes.Edge) string {
@@ -171,7 +190,7 @@ func (r *Resolver) receiverPathFieldType(ctx *ResolverContext, current, member s
 func (r *Resolver) receiverPathFieldTypeForEdge(ctx *ResolverContext, edge *basetypes.Edge, current, member string) string {
 	current = strings.TrimLeft(strings.TrimSpace(current), "*")
 	packagePath, typeName := splitReceiverType(current)
-	if candidate := receiverPathFieldCandidate(ctx, packagePath, typeName, member); candidate != nil {
+	if candidate := receiverPathFieldCandidate(ctx, edge, packagePath, typeName, member); candidate != nil {
 		raw, _ := candidate.Meta[basetypes.MetaFieldType].(string)
 		if edge != nil {
 			raw = qualifyReceiverFieldImport(ctx, candidate, raw)
@@ -179,7 +198,7 @@ func (r *Resolver) receiverPathFieldTypeForEdge(ctx *ResolverContext, edge *base
 		return qualifiedReceiverFieldType(raw, packagePath)
 	}
 	for _, candidate := range ctx.nodesByName[member] {
-		if candidate == nil || candidate.Kind != basetypes.KindVariable || !sameReceiverPackage(candidate.PkgName, packagePath, typeName) {
+		if candidate == nil || candidate.Kind != basetypes.KindVariable || !receiverPathScopeMatches(ctx, edge, candidate) || !sameReceiverPackage(candidate.PkgName, packagePath, typeName) {
 			continue
 		}
 		return r.receiverNodeType(ctx, candidate, map[string]bool{})
@@ -188,13 +207,13 @@ func (r *Resolver) receiverPathFieldTypeForEdge(ctx *ResolverContext, edge *base
 }
 
 // receiverPathFieldCandidate requires one exact owner type before a field can extend receiver identity.
-func receiverPathFieldCandidate(ctx *ResolverContext, packagePath, typeName, member string) *basetypes.Node {
+func receiverPathFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge, packagePath, typeName, member string) *basetypes.Node {
 	if ctx == nil || packagePath == "" || typeName == "" || member == "" {
 		return nil
 	}
 	var selected *basetypes.Node
 	for _, candidate := range ctx.nodesByName[member] {
-		if candidate == nil || candidate.Kind != basetypes.KindField || !sameReceiverType(candidate, packagePath, typeName) {
+		if candidate == nil || candidate.Kind != basetypes.KindField || !receiverPathScopeMatches(ctx, edge, candidate) || !sameReceiverType(candidate, packagePath, typeName) {
 			continue
 		}
 		if selected != nil && selected.ID != candidate.ID {
@@ -203,6 +222,20 @@ func receiverPathFieldCandidate(ctx *ResolverContext, packagePath, typeName, mem
 		selected = candidate
 	}
 	return selected
+}
+
+// receiverPathScopeMatches keeps source homonyms inside the caller's complete graph identity.
+func receiverPathScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
+	if basetypes.IsCandidateNode(candidate) {
+		return false
+	}
+	if edge == nil {
+		return true
+	}
+	caller := ctx.nodeByID[edge.From]
+	return caller != nil && candidate.Language == caller.Language &&
+		candidate.WorkspaceID == caller.WorkspaceID && candidate.RepoPrefix == caller.RepoPrefix &&
+		candidate.ProjectID == caller.ProjectID && candidate.ScopeID == caller.ScopeID
 }
 
 // qualifyReceiverFieldImport maps a source package's import alias to the imported type's canonical path.
@@ -241,7 +274,7 @@ func (r *Resolver) goFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) 
 		}
 	}
 	packagePath, typeName := splitReceiverType(current)
-	return receiverPathFieldCandidate(ctx, packagePath, typeName, toNodeSymbolName(basetypes.ToNodeFromID(edge.To)))
+	return receiverPathFieldCandidate(ctx, edge, packagePath, typeName, toNodeSymbolName(basetypes.ToNodeFromID(edge.To)))
 }
 
 func sameReceiverPackage(candidatePackage, packagePath, packageName string) bool {
