@@ -11,7 +11,6 @@ type RuleConfig struct {
 	Concurrency    int               `yaml:"concurrency"`
 	Timeout        duration.Duration `yaml:"timeout"`
 	ReportLanguage string            `yaml:"-"`
-	Disable        bool              `yaml:"disable"`
 }
 
 // BuiltinsEnabled treats an omitted source switch as enabled.

@@ -1,3 +1,8 @@
+## 2026-12-03 Rule execution configuration ownership
+
+- Removed the obsolete `RuleConfig.Disable` switch. Application engine availability is owned by mgsast engine configuration; CodeIndex retains deterministic rule concurrency, deadline and rule-selection settings.
+- Updated the YAML round-trip test to the surviving contract. `go test ./ruleengine/scanconfig -cover -count=1` passes with 100% statement coverage.
+
 ## 2026-11-30 Shadow publication lifecycle consolidation
 
 - Keep one `shadow.SwapResult` shared with Indexer. Remove the root duplicate DTO, bidirectional field mapping, cached capability fields and unused Manager.Restore. Graph/resolver restoration stays with Indexer.

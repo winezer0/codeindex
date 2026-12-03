@@ -12,12 +12,12 @@ import (
 // TestRuleConfigYAML preserves portable execution settings and omits presentation-only language.
 func TestRuleConfigYAML(t *testing.T) {
 	var config RuleConfig
-	require.NoError(t, yaml.Unmarshal([]byte("concurrency: 3\ntimeout: 2m\ndisable: true\n"), &config))
-	require.Equal(t, RuleConfig{Concurrency: 3, Timeout: duration.Duration(2 * time.Minute), Disable: true}, config)
+	require.NoError(t, yaml.Unmarshal([]byte("concurrency: 3\ntimeout: 2m\n"), &config))
+	require.Equal(t, RuleConfig{Concurrency: 3, Timeout: duration.Duration(2 * time.Minute)}, config)
 	config.ReportLanguage = "zh"
 	data, err := yaml.Marshal(config)
 	require.NoError(t, err)
-	require.Equal(t, "concurrency: 3\ntimeout: 2m0s\ndisable: true\n", string(data))
+	require.Equal(t, "concurrency: 3\ntimeout: 2m0s\n", string(data))
 	var reopened RuleConfig
 	require.NoError(t, yaml.Unmarshal(data, &reopened))
 	config.ReportLanguage = ""
