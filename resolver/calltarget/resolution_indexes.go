@@ -295,7 +295,7 @@ func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *baset
 }
 
 // buildMethodSetIndex records Go embedding with concrete type-node identities.
-func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) error {
+func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextSnapshotReader) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
 	if err != nil {
 		return err

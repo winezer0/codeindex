@@ -408,7 +408,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 }
 
 // buildResolverContextWithReuse rebuilds mutable indexes while reusing detached lexical facts.
-func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
+func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextFactReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
 	return buildResolverContextForPurpose(runCtx, g, previous, resolverContextFull)
 }
 
@@ -420,7 +420,7 @@ const (
 )
 
 // buildResolverContextForPurpose preserves complete validation while ordering only consumed candidate sequences.
-func buildResolverContextForPurpose(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) (*ResolverContext, error) {
+func buildResolverContextForPurpose(runCtx context.Context, g graph_store.ContextFactReader, previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}

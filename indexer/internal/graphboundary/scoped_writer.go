@@ -140,6 +140,11 @@ func (w *ScopedWriter) WithContextReadSession(ctx context.Context, fn func(graph
 	}
 	return w.sessions.WithContextReadSession(ctx, fn)
 }
+
+// WithContextFactSession forwards fact reads to the underlying backend snapshot.
+func (w *ScopedWriter) WithContextFactSession(ctx context.Context, fn func(graph_store.ContextFactReader) error) error {
+	return graph_store.WithContextFactSession(ctx, w.ContextGraphWriter, fn)
+}
 func (w *ScopedWriter) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
 	if w.scopes == nil {
 		return graph_store.ErrContextReaderUnavailable

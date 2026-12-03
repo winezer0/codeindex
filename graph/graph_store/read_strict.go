@@ -56,6 +56,40 @@ func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextEdgeReader, ids []
 	values, err := r.GetInEdgesByNodeIDsContext(ctx, ids)
 	return checkedEdgeMap(values, err)
 }
+
+// ContextFactReader reads persisted facts for consumers that build their own indexes.
+type ContextFactReader interface {
+	ContextSnapshotReader
+	NodesByKindContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
+}
+
+// ContextFactSessionProvider supplies one consistent view of persisted facts and optional import bindings.
+type ContextFactSessionProvider interface {
+	WithContextFactSession(context.Context, func(ContextFactReader) error) error
+}
+
+// WithContextFactSession uses the narrowest supported session while preserving backend transactions.
+func WithContextFactSession(ctx context.Context, reader ContextFactReader, fn func(ContextFactReader) error) error {
+	if ctx == nil {
+		return ErrNilContext
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if reader == nil || fn == nil {
+		return ErrContextReaderUnavailable
+	}
+	if provider, ok := reader.(ContextFactSessionProvider); ok {
+		return provider.WithContextFactSession(ctx, fn)
+	}
+	if provider, ok := reader.(ContextReadSessionProvider); ok {
+		return provider.WithContextReadSession(ctx, func(snapshot ContextReader) error {
+			return fn(snapshot)
+		})
+	}
+	return fn(reader)
+}
+
 func ReadAllNodesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
 }
@@ -63,7 +97,9 @@ func ReadAllEdgesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basety
 	values, err := r.AllEdgesContext(ctx)
 	return checkedEdges(values, err)
 }
-func ReadNodesByKindStrict(ctx context.Context, r ContextReader, kind basetypes.NodeKind) (iter.Seq[*basetypes.Node], error) {
+func ReadNodesByKindStrict(ctx context.Context, r interface {
+	NodesByKindContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
+}, kind basetypes.NodeKind) (iter.Seq[*basetypes.Node], error) {
 	values, err := r.NodesByKindContext(ctx, kind)
 	return sliceNodes(values), err
 }

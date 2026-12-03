@@ -3,6 +3,7 @@ package graph_memory
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -46,9 +47,19 @@ func (g *Graph) snapshotStructure(ctx context.Context) ([]*basetypes.Node, []*ba
 			g.shards[i].mu.RUnlock()
 		}
 	}()
-	nodes := make([]*basetypes.Node, 0)
-	edges := make([]*basetypes.Edge, 0)
+	nodeCount, edgeCount := 0, 0
 	for _, shard := range g.shards {
+		nodeCount += len(shard.nodes)
+		for _, bucket := range shard.outEdges {
+			edgeCount += len(bucket)
+		}
+	}
+	nodes := make([]*basetypes.Node, 0, nodeCount)
+	edges := make([]*basetypes.Edge, 0, edgeCount)
+	for _, shard := range g.shards {
+		if err := contextErr(ctx); err != nil {
+			return nil, nil, err
+		}
 		for _, node := range shard.nodes {
 			nodes = append(nodes, graph_store.CloneNode(node))
 		}
@@ -135,11 +146,20 @@ func (g *Graph) copyAuxiliaryStateFrom(source *Graph) {
 	g.constValues = cloneMap(source.constValues)
 	g.constValuesMu.Unlock()
 	source.constValuesMu.Unlock()
+	g.copyBindingStateFrom(source)
+}
+
+// copyBindingStateFrom detaches import bindings and the scope registry that owns them.
+func (g *Graph) copyBindingStateFrom(source *Graph) {
 	source.importBindingsMu.RLock()
 	g.importBindingsMu.Lock()
 	g.importBindings = make(map[string][]graph_store.ImportBinding, len(source.importBindings))
 	for key, rows := range source.importBindings {
-		g.importBindings[key] = append([]graph_store.ImportBinding(nil), rows...)
+		copied := slices.Clone(rows)
+		for i := range copied {
+			copied[i].CandidateUnitIDs = slices.Clone(copied[i].CandidateUnitIDs)
+		}
+		g.importBindings[key] = copied
 	}
 	g.importBindingsMu.Unlock()
 	source.importBindingsMu.RUnlock()

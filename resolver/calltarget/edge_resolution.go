@@ -521,7 +521,7 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	}
 	return true, nil
 }
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
+func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextFactReader) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
 		dir = canonicalGraphPath(dir)

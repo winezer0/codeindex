@@ -6078,3 +6078,12 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - 正常样本、完整事实对照、worker日志/CPU/堆、overlay内容与hash、计数和分析脚本全部保存在LocalAppData/mgcodesec/benchmark-results/sqlite-policy-20261203，Source字节与实际75%/12GiB限制已核对。主分支未修改，试验分支未合并、未推送；原失败候选和证据完整保留。
 - 计数口径补充：上文93352节点/261587边来自诊断摘要，不是最终SQLite事实表行数；最终八表对照中nodes为91572行、edges为265870行，跨版本及同版本重复均完全相同。1365份输入的路径/字节hash与冻结清单一致，四份二进制hash一致，九次运行退出后的WAL均为空，源码输入仓库无未提交修改。
 - 最终完整模式定向验收（均不带-short）：`go test -json ./codeindex/graph/graph_sqlite ./codeindex/indexprep ./codeindex/projectindex/... ./codeindex/cmd/codeindex ./codeindex/cmd/indexdiagnostic -count=1 -coverprofile=<外部证据目录>/final-coverage.out -timeout=10m`通过，八包覆盖率依次为graph_sqlite82.3%、indexprep81.3%、projectindex92.1%、adapter82.9%、domain100%、indexpath80.0%、cmd/codeindex80.3%、cmd/indexdiagnostic88.1%；无失败，最慢单测4.20秒。另行运行indexer及internal/shadow的SQLite发布、sidecar保留、词法克隆/重开、失败重试和生命周期守卫定向回归，通过；上述八包`go vet`通过。先前同轮graph_sqlite/indexprep/projectindex的checkpoint、artifact、shutdown、concurrent、staging、private、publication及update failure定向race通过。本轮没有运行workspace全量、完整indexer包或全语言覆盖率验收，不把固定Enola事实一致解释为所有解析器问题已修复。
+
+
+## Resolver 内存事实快照
+
+Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点的节点、出边和导入绑定，并在会话内构建自己的索引。Memory 在源图快照锁内深拷贝主事实与导入作用域，释放锁后执行节点、持久化边和端点校验。ScopedWriter 将能力转发到实际后端，SQLite 继续使用事务读会话。通用查询使用完整索引会话。
+
+共享可变事实无法隔离会话对 metadata 的修改。写时复制需要改造各类写入口，以及原地修改边和导入事实的所有权。事实快照沿用主事实复制逻辑，省掉 resolver 不查询的次级结构。本机改动前目标 Memory 测试用时 0.70 秒，原始三分钟超时未复现，无法确认回归来源。
+
+同进程对照容量基准使用 GOMAXPROCS=8、550ms、count=2。4,096 节点和 8,192 边的会话耗时从 35.75–39.54ms 降到 29.33–29.54ms，分配从 24.59MB 降到 14.12MB，复制的次级节点／边引用从 20,480 降到 0。仅含锁获取和事实捕获的基准为 13.72–15.19ms。节点密集和边密集场景分别从 18.92MB 降到 10.90MB、11.48MB 降到 8.35MB。完整 FullValueFlow Go 条件引用用例在三分钟上限内通过，Memory 与 SQLite 合计 1.47 秒。

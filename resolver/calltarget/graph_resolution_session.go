@@ -162,6 +162,7 @@ func inheritSyntheticNodeContext(tn *basetypes.ToNode, language *string, node *b
 		*language = node.Language
 	}
 }
+
 // hasStrongCallsiteEvidence reads the existing line bucket without narrowing legacy evidence by column.
 func hasStrongCallsiteEvidence(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
@@ -268,12 +269,8 @@ func (r *Resolver) buildResolverContextInSession(ctx context.Context) (*Resolver
 
 // buildResolverContextSnapshot reads all mutable facts from one fresh backend snapshot.
 func (r *Resolver) buildResolverContextSnapshot(ctx context.Context, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
-	provider, ok := r.graph.(graph_store.ContextReadSessionProvider)
-	if !ok {
-		return buildResolverContextWithReuse(ctx, r.graph, previous)
-	}
 	var result *ResolverContext
-	err := provider.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
+	err := graph_store.WithContextFactSession(ctx, r.graph, func(reader graph_store.ContextFactReader) error {
 		var err error
 		result, err = buildResolverContextWithReuse(ctx, reader, previous)
 		return err
