@@ -11,7 +11,7 @@ import (
 // TestAccessDiagnosticNature never treats another successful value path as access proof.
 func TestAccessDiagnosticNature(t *testing.T) {
 	field := basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Destination", IsResolved: true}.ToNodeID()
-	for _, name := range []string{"receiver", "other field occurrence", "other owner", "other sink", "missing call", "missing occurrence", "candidate call", "candidate binding", "write", "budget", "forward", "async", "missing position", "field as argument", "missing evidence", "varying receiver", "missing call position", "missing binding position", "callback", "return instead of argument"} {
+	for _, name := range []string{"receiver", "receiver selector base", "other field occurrence", "other owner", "other sink", "missing call", "missing occurrence", "candidate call", "candidate binding", "write", "budget", "forward", "async", "missing position", "field as argument", "missing evidence", "varying receiver", "missing call position", "missing binding position", "callback", "return instead of argument"} {
 		t.Run(name, func(t *testing.T) {
 			read := &basetypes.Edge{From: field, To: "owner", Kind: basetypes.EdgeReads, SourceFile: "flow.go", Line: 8, SourceCol: 4, Origin: basetypes.OriginASTResolved}
 			binding := &basetypes.Edge{From: "value", To: "sink", Kind: basetypes.EdgeArgOf, SourceFile: "flow.go", Line: 8, SourceCol: 2,
@@ -22,6 +22,8 @@ func TestAccessDiagnosticNature(t *testing.T) {
 			gap := bindingGap{Code: analysiscontract.GapAccessValueFlowUnproven, Edge: read}
 			prefix := Path{Nodes: []string{"sink", "value", "owner"}, Edges: []*basetypes.Edge{binding}}
 			switch name {
+			case "receiver selector base":
+				read.SourceCol = 2
 			case "other field occurrence":
 				read.SourceCol = 20
 			case "other owner":
@@ -60,7 +62,7 @@ func TestAccessDiagnosticNature(t *testing.T) {
 				binding.Kind = basetypes.EdgeReturnsTo
 			}
 			want := analysiscontract.DiagnosticMissing
-			if name == "receiver" {
+			if name == "receiver" || name == "receiver selector base" {
 				want = analysiscontract.DiagnosticFiltered
 			}
 			require.Equal(t, want, checker.accessDiagnosticNature(gap, pathState{path: prefix}, name != "forward"))

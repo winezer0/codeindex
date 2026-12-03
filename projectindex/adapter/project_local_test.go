@@ -93,3 +93,23 @@ func TestReplaceAtomically(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceAtomicallyPreservesTargetWithUncheckpointedWAL(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "codeindex.sqlite")
+	staged := filepath.Join(dir, "staged.sqlite")
+	for path, content := range map[string]string{target: "old", target + "-wal": "uncheckpointed", staged: "new"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := replaceAtomically(staged, target); err == nil {
+		t.Fatal("publication accepted a target with uncheckpointed WAL data")
+	}
+	for path, want := range map[string]string{target: "old", target + "-wal": "uncheckpointed", staged: "new"} {
+		content, err := os.ReadFile(path)
+		if err != nil || string(content) != want {
+			t.Fatalf("artifact %q = %q, %v; want %q", path, content, err, want)
+		}
+	}
+}

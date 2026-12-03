@@ -74,6 +74,41 @@ func TestReceiverPathImportedRoots(t *testing.T) {
 	require.Empty(t, resolver.receiverPathFieldType(ctx, "p.Root", "missing"))
 }
 
+// TestGoFieldResolutionUsesExactReturnAndImportIdentity follows a constructor result into its declared field type.
+func TestGoFieldResolutionUsesExactReturnAndImportIdentity(t *testing.T) {
+	store := newTestStore()
+	caller := builtinBoundaryNode(t, "main", "main.go", basetypes.LanguageGo, basetypes.KindFunction)
+	caller.PkgName = "main"
+	caller.InitNodeID()
+	local := builtinBoundaryNode(t, "server", "main.go", basetypes.LanguageGo, basetypes.KindLocal)
+	local.PkgName = "main"
+	local.InitNodeID()
+	constructor := builtinBoundaryNode(t, "NewServer", "core/server.go", basetypes.LanguageGo, basetypes.KindFunction)
+	constructor.PkgName = "core"
+	constructor.Meta = map[string]any{basetypes.MetaReturnType: "Server"}
+	constructor.InitNodeID()
+	field := builtinBoundaryNode(t, "Server", "core/server.go", basetypes.LanguageGo, basetypes.KindField)
+	field.PkgName, field.TypeName = "core", "Server"
+	field.Meta = map[string]any{basetypes.MetaReceiver: "Server", basetypes.MetaFieldType: "*http.Server"}
+	field.InitNodeID()
+	edges := []*basetypes.Edge{
+		{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
+		{From: constructor.ID, To: local.ID, Kind: basetypes.EdgeReturnsTo, Meta: map[string]any{basetypes.MetaReturnPosition: 0}},
+	}
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, local, constructor, field}, edges))
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	ctx.importAliasesByFile[importBindingFileKey{scopeID: field.ScopeID, filePath: field.FilePath}] = map[string]importedSymbol{"http": {importPath: "net/http"}}
+	resolver := New(store)
+	read := &basetypes.Edge{
+		From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Server", PkgName: "main", Language: basetypes.LanguageGo}).ToNodeID(),
+		Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 5,
+		Meta: map[string]any{basetypes.MetaReceiverPath: "server", basetypes.MetaReceiverType: "Server"},
+	}
+	require.Equal(t, field.ID, resolver.goFieldCandidate(ctx, read).ID)
+	call := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath, Line: 5, Meta: map[string]any{basetypes.MetaReceiverPath: "server.Server"}}
+	require.Equal(t, "net/http.Server", resolver.inferReceiverPathType(ctx, call))
+}
+
 // TestReceiverPathNormalization checks source forms without guessing container element types.
 func TestReceiverPathNormalization(t *testing.T) {
 	for _, tc := range []struct{ raw, pkg, want string }{

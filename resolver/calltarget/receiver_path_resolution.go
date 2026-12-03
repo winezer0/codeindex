@@ -21,7 +21,7 @@ func (r *Resolver) inferReceiverPathType(ctx *ResolverContext, edge *basetypes.E
 		return ""
 	}
 	for _, member := range parts[1:] {
-		current = r.receiverPathFieldType(ctx, current, member)
+		current = r.receiverPathFieldTypeForEdge(ctx, edge, current, member)
 		if current == "" {
 			return ""
 		}
@@ -165,13 +165,17 @@ func qualifiedReceiverType(pkg, typeName, fallback string) string {
 }
 
 func (r *Resolver) receiverPathFieldType(ctx *ResolverContext, current, member string) string {
+	return r.receiverPathFieldTypeForEdge(ctx, nil, current, member)
+}
+
+func (r *Resolver) receiverPathFieldTypeForEdge(ctx *ResolverContext, edge *basetypes.Edge, current, member string) string {
 	current = strings.TrimLeft(strings.TrimSpace(current), "*")
 	packagePath, typeName := splitReceiverType(current)
-	for _, candidate := range ctx.nodesByName[member] {
-		if candidate == nil || candidate.Kind != basetypes.KindField || !sameReceiverType(candidate, packagePath, typeName) {
-			continue
-		}
+	if candidate := receiverPathFieldCandidate(ctx, packagePath, typeName, member); candidate != nil {
 		raw, _ := candidate.Meta[basetypes.MetaFieldType].(string)
+		if edge != nil {
+			raw = qualifyReceiverFieldImport(ctx, candidate, raw)
+		}
 		return qualifiedReceiverFieldType(raw, packagePath)
 	}
 	for _, candidate := range ctx.nodesByName[member] {
@@ -181,6 +185,63 @@ func (r *Resolver) receiverPathFieldType(ctx *ResolverContext, current, member s
 		return r.receiverNodeType(ctx, candidate, map[string]bool{})
 	}
 	return ""
+}
+
+// receiverPathFieldCandidate requires one exact owner type before a field can extend receiver identity.
+func receiverPathFieldCandidate(ctx *ResolverContext, packagePath, typeName, member string) *basetypes.Node {
+	if ctx == nil || packagePath == "" || typeName == "" || member == "" {
+		return nil
+	}
+	var selected *basetypes.Node
+	for _, candidate := range ctx.nodesByName[member] {
+		if candidate == nil || candidate.Kind != basetypes.KindField || !sameReceiverType(candidate, packagePath, typeName) {
+			continue
+		}
+		if selected != nil && selected.ID != candidate.ID {
+			return nil
+		}
+		selected = candidate
+	}
+	return selected
+}
+
+// qualifyReceiverFieldImport maps a source package's import alias to the imported type's canonical path.
+func qualifyReceiverFieldImport(ctx *ResolverContext, field *basetypes.Node, raw string) string {
+	if ctx == nil || field == nil || !strings.Contains(raw, ".") {
+		return raw
+	}
+	qualifier, typeName := splitReceiverType(strings.TrimLeft(strings.TrimSpace(raw), "*"))
+	if qualifier == "" || typeName == "" {
+		return raw
+	}
+	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
+	if imported, ok := ctx.importAliasesByFile[key][qualifier]; ok && imported.importPath != "" {
+		return imported.importPath + "." + typeName
+	}
+	return raw
+}
+
+// goFieldCandidate resolves a Go field only from the exact value type carried by its receiver path.
+func (r *Resolver) goFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
+	if r == nil || ctx == nil || edge == nil || edge.Meta == nil {
+		return nil
+	}
+	parts := splitReceiverPath(edge.Meta[basetypes.MetaReceiverPath])
+	if len(parts) == 0 {
+		return nil
+	}
+	current := r.receiverPathRootType(ctx, edge, parts[0])
+	if current == "" {
+		return nil
+	}
+	for _, member := range parts[1:] {
+		current = r.receiverPathFieldTypeForEdge(ctx, edge, current, member)
+		if current == "" {
+			return nil
+		}
+	}
+	packagePath, typeName := splitReceiverType(current)
+	return receiverPathFieldCandidate(ctx, packagePath, typeName, toNodeSymbolName(basetypes.ToNodeFromID(edge.To)))
 }
 
 func sameReceiverPackage(candidatePackage, packagePath, packageName string) bool {

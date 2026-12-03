@@ -6108,3 +6108,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 新增契约版本回归，确认 127 版本图被拒绝；新增 CodeIndex 端到端 fixture，Memory 与 SQLite 分别索引后比较目标值流、missing 诊断和规范化完整节点／边 JSON。SQLite 关闭并只读重开后再次检查，两个回归均通过。
 - 定向命令 `go test github.com/winezer0/codeindex/analysiscontract github.com/winezer0/codeindex/indexer -run 'TestGoMemorySemanticsRevisionRejectsPreviousGraphs|TestGoValueFlowMemorySemanticsPersistAcrossBackends' -count=1` 与对应两个包的 `go vet` 通过。完整语言／共享状态测试及覆盖率、Go vet 记录见 Parser `implementation-notes.md` 的同日 E02/E03 章节。
 - 固定 Enola 新索引与预修复同参数 O1 的事实差异均限于 Go 节点、边及诊断；SQLite 完整性、外键、端点、Origin、scope、FTS、schema／分析身份均通过。该轮是正确性验收，不是配对性能对比；未据单次 wall/CPU 样本宣称提速。机器原始证据及完整事实差分位于 `LocalAppData/mgcodesec/benchmark-results/valueflow-e02-e03-enola-20261203`。
+
+## 2026-12-04 Go resolver 与查询快照边界修复
+
+- `scanconfig.RuleConfig.Disable` 已从配置契约移除；CodeIndexUI 以加载后的规则目录是否为空判断可用性，不再读取过期字段。规则目录的启停仍由现行 builtin/user rule 设置表达。
+- Go 接收者字段解析现在沿构造函数返回类型、精确字段归属和规范导入身份解析到外部 API；保留包限定类型，不使用宽松的裸名称回退。receiver diagnostics 只在读取列或成员 token 与接收者证据吻合时选择 receiver，并保持 CallSiteID、OccurrenceID 等调用身份。
+- RouteComposition 的只读事实 reader 同时暴露当前快照的 import binding，保证 Memory/SQLite 后端在同一个事实时点恢复导入路由挂载。SQLite 替换测试使用空 WAL fixture；另加非空未 checkpoint WAL 时保留目标数据的回归，不以删除 sidecar 的方式绕开所有权约束。
+- GoSec 精确 resolution truth、receiver/selector、route backend parity、WAL publication 及 CodeIndexUI 编译回归通过。根仓库官方全量脚本的 codeindex 测试和 vet 通过，模块全测 775.76 秒；其中 `indexer` 665.313 秒、`testdata-indexer` 390.985 秒、`cmd/codeindexui/internal/flowhttp` 120.708 秒，是主要慢包。

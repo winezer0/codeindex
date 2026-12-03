@@ -4,6 +4,7 @@ package calltarget
 import (
 	"context"
 	"path/filepath"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
@@ -114,6 +115,12 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	if !tn.IsResolved {
 		if target := cFieldCandidate(ctx, e); target != nil {
 			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceModuleBinding, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
+		}
+	}
+	if !tn.IsResolved && edgeLanguage(e) == basetypes.LanguageGo &&
+		(e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField {
+		if target := r.goFieldCandidate(ctx, e); target != nil {
+			return applyResolvedDecision(ctx, e, target, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget), nil
 		}
 	}
 	if (e.Kind == basetypes.EdgeReads || e.Kind == basetypes.EdgeWrites) && tn.NodeKind == basetypes.KindField &&
@@ -329,9 +336,20 @@ func (r *Resolver) resolveCatalogImportedValue(ctx *ResolverContext, edge *baset
 
 // resolveCatalogField materializes a field only when package, receiver type, and field name match an exact catalog entry.
 func (r *Resolver) resolveCatalogField(ctx *ResolverContext, edge *basetypes.Edge, name string) (bool, error) {
-	packagePath, receiverType := exactImportPath(edge), simpleTypeName(edgeReceiverType(edge))
+	receiverTypeRaw := ""
+	if edge != nil && edge.Meta != nil {
+		receiverTypeRaw, _ = edge.Meta[basetypes.MetaReceiverType].(string)
+	}
+	receiverTypeRaw = strings.TrimLeft(strings.TrimSpace(receiverTypeRaw), "*")
+	packagePath, receiverType := exactImportPath(edge), simpleTypeName(receiverTypeRaw)
 	if r == nil || r.graph == nil || ctx == nil || receiverType == "" || name == "" {
 		return false, nil
+	}
+	if packagePath == "" {
+		// A fully qualified API return type carries package identity even when the caller imports only its wrapper package.
+		if qualifiedPackage, qualifiedType := splitReceiverType(receiverTypeRaw); qualifiedPackage != "" {
+			packagePath, receiverType = qualifiedPackage, qualifiedType
+		}
 	}
 	if packagePath == "" {
 		packagePath = inferCatalogFieldImportPath(ctx, edge, receiverType, name)

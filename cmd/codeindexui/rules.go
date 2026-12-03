@@ -61,7 +61,7 @@ func registerRuleScan(mux *http.ServeMux, state *workspace.State, catalog *catal
 			httpapi.WriteError(w, http.StatusBadRequest, err)
 			return
 		}
-		if settings.Disable || len(rules.Rules) == 0 {
+		if len(rules.Rules) == 0 {
 			httpapi.WriteError(w, 400, fmt.Errorf("no executable rules selected"))
 			return
 		}

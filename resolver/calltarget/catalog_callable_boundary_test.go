@@ -127,4 +127,17 @@ func TestCatalogFieldImportInference(t *testing.T) {
 	require.True(t, got)
 	require.Equal(t, "net/http", basetypes.ToNodeFromID(edge.To).PkgName)
 	require.Equal(t, "*net/url.URL", ctx.nodeByID[edge.To].Meta[basetypes.MetaFieldType])
+
+	qualified := &basetypes.Edge{
+		From: caller.ID,
+		To:   (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Filename", Language: basetypes.LanguageGo}).ToNodeID(),
+		Kind: basetypes.EdgeReads, SourceFile: caller.FilePath,
+		Meta: map[string]any{basetypes.MetaReceiverType: "mime/multipart.FileHeader"},
+	}
+	got, err = New(store).resolveCatalogField(ctx, qualified, "Filename")
+	require.NoError(t, err)
+	require.True(t, got)
+	require.Equal(t, "mime/multipart", basetypes.ToNodeFromID(qualified.To).PkgName)
+	require.Equal(t, "FileHeader", basetypes.ToNodeFromID(qualified.To).TypeName)
+	require.Equal(t, "string", ctx.nodeByID[qualified.To].Meta[basetypes.MetaFieldType])
 }

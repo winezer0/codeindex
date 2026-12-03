@@ -216,6 +216,17 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		return false, nil
 	}
 	receiverType := request.Receiver.TypeName
+	if inferred := r.inferReceiverPathType(ctx, e); inferred != "" {
+		// Return and field facts retain package identity when the parser's receiver type is only a short name.
+		receiverType = inferred
+	}
+	if packagePath, qualifiedType := splitReceiverType(strings.TrimLeft(strings.TrimSpace(receiverType), "*")); packagePath != "" {
+		if _, ok := lookupReceiverAPIByPath(edgeLanguage(e), packagePath, qualifiedType, methodName); ok {
+			// A declared field type carries its canonical package even when the caller imports only the owning package.
+			markResolvedImportPath(e, packagePath)
+			receiverType = qualifiedType
+		}
+	}
 	mode := receiverConstraintModeFor(ctx, e)
 	if mode != receiverConstraintHard {
 		if inferred := r.inferFieldFactoryReceiverType(ctx, e, methodName); inferred != "" {

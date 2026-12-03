@@ -11,7 +11,9 @@ import (
 
 // SnapshotReader combines graph and binding snapshot reads.
 type SnapshotReader interface {
-	graph_store.ContextReader
+	// Import-target discovery runs inside fact snapshots, which intentionally expose
+	// only immutable node reads plus the scoped binding snapshot.
+	graph_store.ContextFactReader
 	graph_store.ScopedImportBindingSnapshotReader
 }
 

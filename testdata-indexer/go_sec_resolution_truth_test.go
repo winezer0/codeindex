@@ -29,19 +29,12 @@ func TestIndexer_GoSecResolutionTruth(t *testing.T) {
 	require.Zero(t, failed)
 	require.Zero(t, skipped)
 	var unexpectedUnresolved []string
-	knownUnknownField := false
 	for _, edge := range edges {
 		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
-		if edge.SourceFile == "pkg/handler/unsafe/untar.go" && edge.Line == 87 && edge.SourceCol == 14 && edge.Kind == basetypes.EdgeReads && target.NodeKind == basetypes.KindField && target.Name == "Filename" && edge.Meta[basetypes.MetaReceiverPath] == "file" {
-			knownUnknownField = true
-			continue
-		}
 		unexpectedUnresolved = append(unexpectedUnresolved, fmt.Sprintf("%s:%d:%d:%s:%s", edge.SourceFile, edge.Line, edge.SourceCol, edge.Kind, edge.To))
 	}
-	require.True(t, knownUnknownField, "unknown external return receiver must retain its field read")
 	require.Empty(t, unexpectedUnresolved, "default mode must not retain other UNRS endpoints")
 	require.Empty(t, resolvedCandidateSignatures(edges), "confirmed targets must not retain candidate metadata")
 
@@ -60,6 +53,17 @@ func TestIndexer_GoSecResolutionTruth(t *testing.T) {
 		{file: "pkg/handler/unsafe/ssti.go", line: 60, kind: basetypes.EdgeArgOf, target: basetypes.KindMethod, pkg: "html/template", typeName: "Template", name: "Execute"},
 		{file: "pkg/handler/unsafe/untar.go", line: 58, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "archive/tar", typeName: "Header", name: "Name"},
 		{file: "pkg/handler/unsafe/untar.go", line: 63, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "archive/tar", typeName: "Header", name: "Name"},
+		{file: "pkg/handler/unsafe/untar.go", line: 46, kind: basetypes.EdgeReads, target: basetypes.KindVariable, pkg: "io", name: "EOF"},
+		{file: "pkg/handler/unsafe/untar.go", line: 55, kind: basetypes.EdgeReads, target: basetypes.KindConstant, pkg: "archive/tar", name: "TypeDir"},
+		{file: "pkg/handler/unsafe/untar.go", line: 55, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "archive/tar", typeName: "Header", name: "Typeflag"},
+		{file: "pkg/handler/unsafe/untar.go", line: 87, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "mime/multipart", typeName: "FileHeader", name: "Filename"},
+		{file: "main.go", line: 30, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "core", typeName: "Server", name: "Server"},
+		{file: "pkg/handler/safe/proxy.go", line: 15, kind: basetypes.EdgeCalls, target: basetypes.KindFunction, pkg: "errors", name: "New"},
+		{file: "pkg/handler/safe/proxy.go", line: 16, kind: basetypes.EdgeCalls, target: basetypes.KindFunction, pkg: "errors", name: "New"},
+		{file: "pkg/handler/research/read_body.go", line: 22, kind: basetypes.EdgeReads, target: basetypes.KindConstant, pkg: "os", name: "O_RDWR"},
+		{file: "pkg/handler/research/read_body.go", line: 22, kind: basetypes.EdgeReads, target: basetypes.KindConstant, pkg: "os", name: "O_CREATE"},
+		{file: "pkg/handler/safe/upload_file.go", line: 25, kind: basetypes.EdgeReads, target: basetypes.KindField, pkg: "mime/multipart", typeName: "FileHeader", name: "Filename"},
+		{file: "pkg/handler/safe/proxy.go", line: 47, kind: basetypes.EdgeReads, target: basetypes.KindVariable, pkg: "net/http", name: "DefaultTransport"},
 	}
 	for _, truth := range truths {
 		truth := truth

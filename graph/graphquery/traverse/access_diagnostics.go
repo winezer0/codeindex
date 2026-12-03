@@ -103,6 +103,8 @@ func receiverSelectionMatches(read, binding, call *basetypes.Edge) bool {
 	if field.NodeKind != basetypes.KindField || field.Name == "" || !strings.HasSuffix(receiver, "."+field.Name) || call.SourceCol <= 0 {
 		return false
 	}
-	// Public columns use source byte offsets; the suffix identifies this selector occurrence.
-	return read.SourceCol == call.SourceCol+len(receiver)-len(field.Name)
+	// Some semantic readers anchor the access at the selector start, while others
+	// point at the selected member; the exact receiver path and call identity bound both.
+	memberStart := call.SourceCol + len(receiver) - len(field.Name)
+	return read.SourceCol == call.SourceCol || read.SourceCol == memberStart
 }

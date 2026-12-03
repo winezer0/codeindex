@@ -387,8 +387,8 @@ func TestResetDatabaseRemovesStaleIndexBeforeRebuild(t *testing.T) {
 	root := t.TempDir()
 	webtest.WriteMinimalWorkspaceIndex(t, root)
 	dbPath := indexpath.Path(root, false)
-	for _, path := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
-		if err := os.WriteFile(path, []byte("stale"), 0o600); err != nil {
+	for path, content := range map[string]string{dbPath: "stale", dbPath + "-wal": "", dbPath + "-shm": "stale"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
