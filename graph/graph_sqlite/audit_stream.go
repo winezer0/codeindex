@@ -34,6 +34,29 @@ func (r *readSessionReader) StreamAuditSnapshotContext(ctx context.Context, node
 	return streamAuditRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, func(rows *sql.Rows) (*basetypes.Edge, error) { return scanEdge(rows) }, edge)
 }
 
+// StreamAuditProjectionContext strictly scans full rows while reusing narrow audit records.
+func (s *Store) StreamAuditProjectionContext(ctx context.Context, node func(*basetypes.Node) error, edge func(*basetypes.Edge) error) error {
+	return s.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
+		return reader.(*readSessionReader).StreamAuditProjectionContext(ctx, node, edge)
+	})
+}
+
+// StreamAuditProjectionContext reuses the bound transaction and synchronous row buffers.
+func (r *readSessionReader) StreamAuditProjectionContext(ctx context.Context, node func(*basetypes.Node) error, edge func(*basetypes.Edge) error) error {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return err
+	}
+	if node == nil || edge == nil {
+		return graph_store.ErrContextReaderUnavailable
+	}
+	var diagnostics nodeDiagnosticReadCache
+	if err := streamAuditProjectionRows(ctx, r.tx, `SELECT `+lookupNodeCols+` FROM nodes`, scanAuditNodeWithDiagnosticCache(&diagnostics), node); err != nil {
+		return err
+	}
+	return streamAuditProjectionRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, scanAuditEdge, edge)
+}
+
 // streamAuditRows decodes one complete row at a time and preserves scan, callback and close failures.
 func streamAuditRows[T any](ctx context.Context, queryer readQueryer, query string, scan func(*sql.Rows) (*T, error), visit func(*T) error) (err error) {
 	rows, err := queryer.QueryContext(ctx, query)
@@ -53,5 +76,27 @@ func streamAuditRows[T any](ctx context.Context, queryer readQueryer, query stri
 	return backendErr("audit_stream_rows", rows.Err())
 }
 
+func streamAuditProjectionRows[T any](ctx context.Context, queryer readQueryer, query string, scan func(*sql.Rows, *T) error, visit func(*T) error) (err error) {
+	rows, err := queryer.QueryContext(ctx, query)
+	if err != nil {
+		return backendErr("audit_stream_query", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var row T
+	var zero T
+	for rows.Next() {
+		row = zero
+		if err := scan(rows, &row); err != nil {
+			return backendErr("audit_stream_scan", err)
+		}
+		if err := visit(&row); err != nil {
+			return err
+		}
+	}
+	return backendErr("audit_stream_rows", rows.Err())
+}
+
 var _ graph_store.ContextAuditSnapshotStreamer = (*Store)(nil)
 var _ graph_store.ContextAuditSnapshotStreamer = (*readSessionReader)(nil)
+var _ graph_store.ContextAuditProjectionStreamer = (*Store)(nil)
+var _ graph_store.ContextAuditProjectionStreamer = (*readSessionReader)(nil)

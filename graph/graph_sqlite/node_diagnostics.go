@@ -135,28 +135,13 @@ func restoreNodeDiagnosticMeta(meta map[string]any, digest, payload []byte) (map
 
 // restoreNodeDiagnosticMetaWithCache verifies every row before reusing a private JSON template.
 func restoreNodeDiagnosticMetaWithCache(meta map[string]any, digest, payload []byte, scopeID string, cache *nodeDiagnosticReadCache) (map[string]any, error) {
-	if digest == nil {
-		if len(payload) != 0 {
-			return nil, errors.New(nodeDiagnosticMissingHash)
-		}
-		return meta, nil
-	}
-	if len(digest) != contenthash.Size {
-		return nil, errors.New(nodeDiagnosticHashSize)
-	}
-	if len(payload) == 0 {
-		return nil, errors.New(nodeDiagnosticMissingData)
-	}
-	if _, present := meta[basetypes.MetaValueFlowDiagnostics]; present {
-		return nil, errors.New(nodeDiagnosticDuplicate)
-	}
-	sum := contenthash.Sum256(payload)
-	if !bytes.Equal(sum[:], digest) {
-		return nil, errors.New(nodeDiagnosticHashMismatch)
-	}
-	value, err := cache.decode(nodeDiagnosticIdentity{scopeID: scopeID, digest: sum}, payload)
+	_, hasInlineValue := meta[basetypes.MetaValueFlowDiagnostics]
+	value, present, err := readNodeDiagnosticValue(hasInlineValue, digest, payload, scopeID, cache)
 	if err != nil {
 		return nil, err
+	}
+	if !present {
+		return meta, nil
 	}
 	restored := make(map[string]any, len(meta)+1)
 	for key, child := range meta {
@@ -164,6 +149,38 @@ func restoreNodeDiagnosticMetaWithCache(meta map[string]any, digest, payload []b
 	}
 	restored[basetypes.MetaValueFlowDiagnostics] = normalizeMetaValue(basetypes.MetaValueFlowDiagnostics, value)
 	return restored, nil
+}
+
+func validateNodeDiagnosticMetaWithCache(hasInlineValue bool, digest, payload []byte, scopeID string, cache *nodeDiagnosticReadCache) error {
+	_, _, err := readNodeDiagnosticValue(hasInlineValue, digest, payload, scopeID, cache)
+	return err
+}
+
+func readNodeDiagnosticValue(hasInlineValue bool, digest, payload []byte, scopeID string, cache *nodeDiagnosticReadCache) (any, bool, error) {
+	if digest == nil {
+		if len(payload) != 0 {
+			return nil, false, errors.New(nodeDiagnosticMissingHash)
+		}
+		return nil, false, nil
+	}
+	if len(digest) != contenthash.Size {
+		return nil, false, errors.New(nodeDiagnosticHashSize)
+	}
+	if len(payload) == 0 {
+		return nil, false, errors.New(nodeDiagnosticMissingData)
+	}
+	if hasInlineValue {
+		return nil, false, errors.New(nodeDiagnosticDuplicate)
+	}
+	sum := contenthash.Sum256(payload)
+	if !bytes.Equal(sum[:], digest) {
+		return nil, false, errors.New(nodeDiagnosticHashMismatch)
+	}
+	value, err := cache.decode(nodeDiagnosticIdentity{scopeID: scopeID, digest: sum}, payload)
+	if err != nil {
+		return nil, false, err
+	}
+	return value, true, nil
 }
 
 const (

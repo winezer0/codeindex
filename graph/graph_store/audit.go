@@ -17,6 +17,9 @@ func AuditGraphContext(ctx context.Context, reader ContextGraphReader) error {
 	if reader == nil {
 		return ErrContextReaderUnavailable
 	}
+	if projection, ok := reader.(ContextAuditProjectionStreamer); ok {
+		return auditProjectionContext(ctx, projection)
+	}
 	if streaming, ok := reader.(ContextAuditSnapshotStreamer); ok {
 		return auditStreamContext(ctx, streaming)
 	}

@@ -13,15 +13,32 @@ type ContextAuditSnapshotStreamer interface {
 	StreamAuditSnapshotContext(context.Context, func(*basetypes.Node) error, func(*basetypes.Edge) error) error
 }
 
+// ContextAuditProjectionStreamer streams strictly validated rows as the fields needed by graph auditing.
+// Backends validate every persisted field; callbacks are synchronous and must not retain row buffers.
+type ContextAuditProjectionStreamer interface {
+	StreamAuditProjectionContext(context.Context, func(*basetypes.Node) error, func(*basetypes.Edge) error) error
+}
+
 // auditStreamContext retains endpoint identities and binding ownership without retaining full graph metadata.
 func auditStreamContext(ctx context.Context, reader ContextAuditSnapshotStreamer) error {
+	return auditGraphStream(ctx, reader.StreamAuditSnapshotContext)
+}
+
+func auditProjectionContext(ctx context.Context, reader ContextAuditProjectionStreamer) error {
+	return auditGraphStream(ctx, reader.StreamAuditProjectionContext)
+}
+
+type auditSnapshotStream func(context.Context, func(*basetypes.Node) error, func(*basetypes.Edge) error) error
+
+func auditGraphStream(ctx context.Context, stream auditSnapshotStream) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	nodes := make(map[string]*basetypes.Node)
-	var ownership []*basetypes.Edge
+	var ownership []bindingOwnershipRecord
+	var endpoints *scopedEdgeEndpointValidator
 	index := 0
-	err := reader.StreamAuditSnapshotContext(ctx, func(node *basetypes.Node) error {
+	err := stream(ctx, func(node *basetypes.Node) error {
 		defer func() { index++ }()
 		if node == nil {
 			return nil
@@ -30,13 +47,22 @@ func auditStreamContext(ctx context.Context, reader ContextAuditSnapshotStreamer
 			return fmt.Errorf("node %d: %w", index, err)
 		}
 		nodes[node.ID] = &basetypes.Node{ID: node.ID, Kind: node.Kind, Name: node.Name, FilePath: node.FilePath}
+		if endpoints == nil {
+			endpoints = newScopedEdgeEndpointValidator(nodes)
+		}
 		return ctx.Err()
 	}, func(edge *basetypes.Edge) error {
-		if err := ValidateScopedEdgeEndpoints(nodes, []*basetypes.Edge{edge}); err != nil {
+		if endpoints == nil {
+			endpoints = newScopedEdgeEndpointValidator(nodes)
+		}
+		if err := endpoints.validate(edge); err != nil {
 			return err
 		}
 		if edge != nil && (edge.Kind == basetypes.EdgeMemberOf || edge.Kind == basetypes.EdgeParamOf) {
-			ownership = append(ownership, CloneEdge(edge))
+			ownership = append(ownership, bindingOwnershipRecord{
+				from: edge.From, to: edge.To, kind: edge.Kind,
+				sourceFile: edge.SourceFile, line: edge.Line, sourceCol: edge.SourceCol,
+			})
 		}
 		return ctx.Err()
 	})
@@ -46,7 +72,7 @@ func auditStreamContext(ctx context.Context, reader ContextAuditSnapshotStreamer
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := validateBindingOwnership(nodes, ownership); err != nil {
+	if err := validateBindingOwnershipRecords(nodes, ownership); err != nil {
 		return fmt.Errorf("graph audit: %w", err)
 	}
 	return nil

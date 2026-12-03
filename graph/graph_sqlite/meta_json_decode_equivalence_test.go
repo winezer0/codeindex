@@ -52,6 +52,7 @@ func metaDecodeEquivalenceInputs() map[string][]byte {
 		"wrong_integer":          []byte(`{"complexity":1.5}`),
 		"integer_overflow":       []byte(`{"complexity":9223372036854775808}`),
 		"wrong_nested_map":       []byte(`{"contract_meta":[]}`),
+		"contract_meta_overflow": []byte(`{"contract_meta":{"huge":1e1000}}`),
 		"wrong_typed_array":      []byte(`{"candidate_evidence":{}}`),
 		"wrong_nested_scalar":    []byte(`{"candidate_evidence":[{"candidate_id":7}]}`),
 		"leading_type_error":     []byte(" \t\r\n{\"complexity\":\"invalid\"}"),
@@ -85,6 +86,37 @@ func TestDecodeMetaDirectUnmarshalEquivalent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			assertMetaDecodeEquivalent(t, input)
 		})
+	}
+}
+
+func TestDecodeMetaForAuditPreservesStrictValidation(t *testing.T) {
+	for name, input := range metaDecodeEquivalenceInputs() {
+		t.Run(name, func(t *testing.T) {
+			_, fullErr := decodeMeta(input)
+			_, auditErr := decodeMetaForAudit(input)
+			if (fullErr == nil) != (auditErr == nil) {
+				t.Fatalf("audit validation error = %v, full decode error = %v", auditErr, fullErr)
+			}
+		})
+	}
+}
+
+func TestDecodeMetaForAuditCapturesOnlyAuditFields(t *testing.T) {
+	got, err := decodeMetaForAudit([]byte(`{"version":"v1","query_candidate_branch":true,"value_flow_diagnostics":null,"large":[1,{"nested":true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := auditMetaSummary{version: "v1", hasValueFlowDiagnostics: true, queryCandidateBranch: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("audit metadata summary = %#v, want %#v", got, want)
+	}
+	got, err = decodeMetaForAudit([]byte(`{"version":"v1","version":null,"query_candidate_branch":true,"query_candidate_branch":false,"VALUE_FLOW_DIAGNOSTICS":null}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = auditMetaSummary{}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("duplicate/case-sensitive audit metadata summary = %#v, want %#v", got, want)
 	}
 }
 

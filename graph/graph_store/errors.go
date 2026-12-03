@@ -274,21 +274,54 @@ func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*base
 		if edge == nil {
 			continue
 		}
-		if nodes[edge.From] == nil {
-			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
-		}
-		if classes[edge.To] == endpointResolved && nodes[edge.To] == nil {
-			parsed := basetypes.ToNodeFromID(edge.To)
-			candidates := make([]string, 0, 2)
-			for id, node := range nodes {
-				if node != nil && node.Kind == parsed.NodeKind && node.Name == parsed.SymbolName() && node.FilePath == parsed.FilePath {
-					candidates = append(candidates, id)
-				}
-			}
-			return fmt.Errorf("%w: kind=%s from=%q missing to node %q candidates=%v", ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To, candidates)
+		if err := validateScopedEdgeNodeExistence(nodes, edge, classes); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// scopedEdgeEndpointValidator reuses identity classifications for one graph audit.
+type scopedEdgeEndpointValidator struct {
+	nodes   map[string]*basetypes.Node
+	classes endpointClasses
+}
+
+func newScopedEdgeEndpointValidator(nodes map[string]*basetypes.Node) *scopedEdgeEndpointValidator {
+	return &scopedEdgeEndpointValidator{nodes: nodes, classes: make(endpointClasses)}
+}
+
+func (validator *scopedEdgeEndpointValidator) validate(edge *basetypes.Edge) error {
+	if edge == nil {
+		return nil
+	}
+	if err := ValidatePersistedEdges([]*basetypes.Edge{edge}); err != nil {
+		return err
+	}
+	if edge.From == "" || validator.classes.classify(edge.From) != endpointResolved {
+		return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
+	}
+	if edge.To == "" || validator.classes.classify(edge.To) == endpointInvalid {
+		return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
+	}
+	return validateScopedEdgeNodeExistence(validator.nodes, edge, validator.classes)
+}
+
+func validateScopedEdgeNodeExistence(nodes map[string]*basetypes.Node, edge *basetypes.Edge, classes endpointClasses) error {
+	if nodes[edge.From] == nil {
+		return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
+	}
+	if classes[edge.To] != endpointResolved || nodes[edge.To] != nil {
+		return nil
+	}
+	parsed := basetypes.ToNodeFromID(edge.To)
+	candidates := make([]string, 0, 2)
+	for id, node := range nodes {
+		if node != nil && node.Kind == parsed.NodeKind && node.Name == parsed.SymbolName() && node.FilePath == parsed.FilePath {
+			candidates = append(candidates, id)
+		}
+	}
+	return fmt.Errorf("%w: kind=%s from=%q missing to node %q candidates=%v", ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To, candidates)
 }
 
 // ValidateFinalGraphSnapshot validates every persisted node and endpoint.
@@ -310,34 +343,67 @@ func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge
 	return validateBindingOwnership(nodeSet, edges)
 }
 
-func validateBindingOwnership(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
-	owners := make(map[string]map[string]struct{})
-	for _, edge := range edges {
-		if edge == nil || (edge.Kind != basetypes.EdgeMemberOf && edge.Kind != basetypes.EdgeParamOf) {
-			continue
-		}
-		node := nodes[edge.From]
-		if node == nil || (node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindParam) {
-			continue
-		}
-		if edge.To == "" {
-			return fmt.Errorf("%w: binding=%q empty owner", ErrInvalidBindingOwnership, edge.From)
-		}
-		if err := edgevalidation.Validate(edge); err != nil {
-			return fmt.Errorf("%w: binding=%q: %v", ErrInvalidBindingOwnership, edge.From, err)
-		}
-		if owners[edge.From] == nil {
-			owners[edge.From] = make(map[string]struct{})
-		}
-		owners[edge.From][edge.To] = struct{}{}
+type bindingOwnershipRecord struct {
+	from       string
+	to         string
+	kind       basetypes.EdgeKind
+	sourceFile string
+	line       int
+	sourceCol  int
+}
+
+type bindingOwnershipValidator struct {
+	nodes  map[string]*basetypes.Node
+	owners map[string]map[string]struct{}
+}
+
+func newBindingOwnershipValidator(nodes map[string]*basetypes.Node) *bindingOwnershipValidator {
+	return &bindingOwnershipValidator{nodes: nodes, owners: make(map[string]map[string]struct{})}
+}
+
+func (validator *bindingOwnershipValidator) add(edge *basetypes.Edge) error {
+	if edge == nil {
+		return nil
 	}
-	bindingIDs := make([]string, 0, len(owners))
-	for bindingID := range owners {
+	return validator.addRecord(bindingOwnershipRecord{
+		from: edge.From, to: edge.To, kind: edge.Kind,
+		sourceFile: edge.SourceFile, line: edge.Line, sourceCol: edge.SourceCol,
+	})
+}
+
+func (validator *bindingOwnershipValidator) addRecord(record bindingOwnershipRecord) error {
+	if record.kind != basetypes.EdgeMemberOf && record.kind != basetypes.EdgeParamOf {
+		return nil
+	}
+	node := validator.nodes[record.from]
+	if node == nil || (node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindParam) {
+		return nil
+	}
+	if record.to == "" {
+		return fmt.Errorf("%w: binding=%q empty owner", ErrInvalidBindingOwnership, record.from)
+	}
+	edge := basetypes.Edge{
+		From: record.from, To: record.to, Kind: record.kind,
+		SourceFile: record.sourceFile, Line: record.line, SourceCol: record.sourceCol,
+	}
+	if err := edgevalidation.Validate(&edge); err != nil {
+		return fmt.Errorf("%w: binding=%q: %v", ErrInvalidBindingOwnership, record.from, err)
+	}
+	if validator.owners[record.from] == nil {
+		validator.owners[record.from] = make(map[string]struct{})
+	}
+	validator.owners[record.from][record.to] = struct{}{}
+	return nil
+}
+
+func (validator *bindingOwnershipValidator) finish() error {
+	bindingIDs := make([]string, 0, len(validator.owners))
+	for bindingID := range validator.owners {
 		bindingIDs = append(bindingIDs, bindingID)
 	}
 	sort.Strings(bindingIDs)
 	for _, bindingID := range bindingIDs {
-		ownerSet := owners[bindingID]
+		ownerSet := validator.owners[bindingID]
 		if len(ownerSet) <= 1 {
 			continue
 		}
@@ -349,6 +415,26 @@ func validateBindingOwnership(nodes map[string]*basetypes.Node, edges []*basetyp
 		return &BindingOwnerConflictError{BindingID: bindingID, Owners: values}
 	}
 	return nil
+}
+
+func validateBindingOwnership(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
+	validator := newBindingOwnershipValidator(nodes)
+	for _, edge := range edges {
+		if err := validator.add(edge); err != nil {
+			return err
+		}
+	}
+	return validator.finish()
+}
+
+func validateBindingOwnershipRecords(nodes map[string]*basetypes.Node, records []bindingOwnershipRecord) error {
+	validator := newBindingOwnershipValidator(nodes)
+	for _, record := range records {
+		if err := validator.addRecord(record); err != nil {
+			return err
+		}
+	}
+	return validator.finish()
 }
 
 // BackendError preserves the backend operation and original cause.

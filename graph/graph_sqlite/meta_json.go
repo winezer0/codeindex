@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -245,6 +247,198 @@ func decodeMeta(b []byte) (map[string]any, error) {
 		return nil, err
 	}
 	return w.toMap(), nil
+}
+
+type auditMetaSummary struct {
+	version                 string
+	hasValueFlowDiagnostics bool
+	queryCandidateBranch    bool
+}
+
+// decodeMetaForAudit validates a metadata object without retaining its open-ended values.
+func decodeMetaForAudit(blob []byte) (auditMetaSummary, error) {
+	var summary auditMetaSummary
+	if len(blob) == 0 {
+		return summary, nil
+	}
+	if !isJSONObject(blob) {
+		return summary, fmt.Errorf("meta blob is not a JSON object")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(blob))
+	decoder.UseNumber()
+	token, err := decoder.Token()
+	if err != nil {
+		return summary, err
+	}
+	if token != json.Delim('{') {
+		return summary, fmt.Errorf("meta blob is not a JSON object")
+	}
+	for decoder.More() {
+		keyToken, err := decoder.Token()
+		if err != nil {
+			return summary, err
+		}
+		key, ok := keyToken.(string)
+		if !ok {
+			return summary, fmt.Errorf("meta object key is not a string")
+		}
+		known, err := validateAuditMetaField(decoder, key)
+		if err != nil {
+			return summary, err
+		}
+		if known {
+			continue
+		}
+		switch key {
+		case basetypes.MetaVersion:
+			summary.version = ""
+			value, err := decoder.Token()
+			if err != nil {
+				return summary, err
+			}
+			if version, ok := value.(string); ok {
+				summary.version = version
+			} else if err := skipAuditJSONValueAfterToken(decoder, value); err != nil {
+				return summary, err
+			}
+		case basetypes.MetaQueryCandidateBranch:
+			summary.queryCandidateBranch = false
+			value, err := decoder.Token()
+			if err != nil {
+				return summary, err
+			}
+			if branch, ok := value.(bool); ok {
+				summary.queryCandidateBranch = branch
+			} else if err := skipAuditJSONValueAfterToken(decoder, value); err != nil {
+				return summary, err
+			}
+		case basetypes.MetaValueFlowDiagnostics:
+			summary.hasValueFlowDiagnostics = true
+			if err := skipAuditJSONValue(decoder); err != nil {
+				return summary, err
+			}
+		default:
+			if err := skipAuditJSONValue(decoder); err != nil {
+				return summary, err
+			}
+		}
+	}
+	if _, err := decoder.Token(); err != nil {
+		return summary, err
+	}
+	var trailing json.RawMessage
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err != nil {
+			return summary, err
+		}
+		return summary, fmt.Errorf("meta JSON has trailing value")
+	}
+	return summary, nil
+}
+
+func validateAuditMetaField(decoder *json.Decoder, key string) (bool, error) {
+	switch {
+	case strings.EqualFold(key, basetypes.MetaSignature):
+		var value *string
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaVisibility):
+		var value *string
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaDoc):
+		var value *string
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaComplexity):
+		var value *int
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaLoopDepth):
+		var value *int
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaPosition):
+		var value *int
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaLine):
+		var value *int
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaCandidateCount):
+		var value *int
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaCandidateEvidence):
+		var value []basetypes.CandidateEvidence
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaCandidateExclusions):
+		var value []basetypes.CandidateExclusion
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaResolutionSupports):
+		var value []basetypes.CandidateSupport
+		return true, decoder.Decode(&value)
+	case strings.EqualFold(key, basetypes.MetaContractMeta):
+		var blob json.RawMessage
+		if err := decoder.Decode(&blob); err != nil {
+			return true, err
+		}
+		var value map[string]any
+		return true, json.Unmarshal(blob, &value)
+	default:
+		return false, nil
+	}
+}
+
+func skipAuditJSONValue(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	return skipAuditJSONValueAfterToken(decoder, token)
+}
+
+func skipAuditJSONValueAfterToken(decoder *json.Decoder, token any) error {
+	type container struct {
+		closing json.Delim
+		object  bool
+	}
+	stack := make([]container, 0, 4)
+	push := func(token any) {
+		delim, ok := token.(json.Delim)
+		if !ok {
+			return
+		}
+		switch delim {
+		case '{':
+			stack = append(stack, container{closing: '}', object: true})
+		case '[':
+			stack = append(stack, container{closing: ']'})
+		}
+	}
+	push(token)
+	for len(stack) > 0 {
+		current := stack[len(stack)-1]
+		if !decoder.More() {
+			closing, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if closing != current.closing {
+				return fmt.Errorf("unexpected metadata delimiter %v", closing)
+			}
+			stack = stack[:len(stack)-1]
+			continue
+		}
+		if current.object {
+			key, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if _, ok := key.(string); !ok {
+				return fmt.Errorf("meta object key is not a string")
+			}
+		}
+		value, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		push(value)
+	}
+	return nil
 }
 
 // isJSONObject reports whether b looks like a JSON object (the only shape

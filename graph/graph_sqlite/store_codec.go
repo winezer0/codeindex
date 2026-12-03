@@ -272,5 +272,117 @@ func scanEdge(scanner interface {
 	return &e, nil
 }
 
+func scanAuditNodeWithDiagnosticCache(cache *nodeDiagnosticReadCache) func(*sql.Rows, *basetypes.Node) error {
+	return func(scanner *sql.Rows, node *basetypes.Node) error {
+		*node = basetypes.Node{}
+		var (
+			metaBlob                            []byte
+			sig, vis, doc                       sql.NullString
+			argCount                            sql.NullString
+			boundaryBlob                        []byte
+			boundaryState                       sql.NullString
+			diagnosticDigest, diagnosticPayload []byte
+		)
+		if err := scanner.Scan(
+			&node.ID, &node.Kind, &node.Name, &node.QualName, &node.FilePath,
+			&node.StartLine, &node.StartCol, &node.EndLine, &node.EndCol, &node.Language,
+			&node.ModuleClass, &node.ResolutionState, &node.DeclarationOrigin, &node.CallBoundaryKind,
+			&node.RepoPrefix, &node.PkgName, &node.UnitID, &node.UnitKind, &node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &node.Ecosys, &argCount,
+			&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
+			&diagnosticDigest, &diagnosticPayload,
+		); err != nil {
+			return err
+		}
+		if argCount.Valid && argCount.String != "" {
+			value, err := basetypes.ParseArityRange(argCount.String)
+			if err != nil {
+				return err
+			}
+			node.ArgCount = &value
+		}
+		metadata, err := decodeMetaForAudit(metaBlob)
+		if err != nil {
+			return err
+		}
+		if err := validateNodeDiagnosticMetaWithCache(metadata.hasValueFlowDiagnostics, diagnosticDigest, diagnosticPayload, node.ScopeID, cache); err != nil {
+			return err
+		}
+		if len(boundaryBlob) > 0 {
+			boundaries, err := decodeAccessScopes(boundaryBlob)
+			if err != nil {
+				return err
+			}
+			node.AccessScopes = boundaries
+		} else {
+			node.AccessScopes = []basetypes.AccessScopeFact{}
+		}
+		if boundaryState.Valid {
+			node.AccessScopeState = basetypes.AccessScopeState(boundaryState.String)
+		} else {
+			node.AccessScopeState = basetypes.AccessScopeStateUnknown
+		}
+		if node.AccessScopeState == "" {
+			node.AccessScopeState = basetypes.AccessScopeStateUnknown
+		}
+		if node.AccessScopeState == basetypes.AccessScopeStateUnknown || node.AccessScopeState == basetypes.AccessScopeStateParsed {
+			return fmt.Errorf("sqlite node access boundaries: state %q is not persistable", node.AccessScopeState)
+		}
+		if err := callable.NormalizeAccessScopes(node); err != nil {
+			return fmt.Errorf("sqlite node access boundaries: %w", err)
+		}
+		if err := callable.ValidateIndexedAccessScopes(node); err != nil {
+			return fmt.Errorf("sqlite node access boundaries: %w", err)
+		}
+		if node.Version == "" {
+			node.Version = metadata.version
+		}
+		if node.Version == "" {
+			node.Version = basetypes.ToNodeFromID(node.ID).Version
+		}
+		if node.SystemLayer == basetypes.SystemLayerNone {
+			node.SystemLayer = basetypes.ToNodeFromID(node.ID).SystemLayer
+		}
+		return nil
+	}
+}
+
+func scanAuditEdge(scanner *sql.Rows, edge *basetypes.Edge) error {
+	*edge = basetypes.Edge{}
+	var (
+		metaBlob  []byte
+		crossRepo int64
+		viasBlob  string
+		argCount  sql.NullString
+	)
+	if err := scanner.Scan(
+		&edge.From, &edge.To, &edge.Kind,
+		&edge.TargetModuleClass, &edge.ResolutionState, &edge.TargetRelation, &edge.ResolutionEvidence, &edge.CallBoundaryKind,
+		&edge.SourceFile, &edge.Line, &edge.SourceCol,
+		&edge.Origin,
+		&crossRepo, &viasBlob, &edge.Alias, &argCount, &metaBlob,
+	); err != nil {
+		return err
+	}
+	edge.CrossRepo = crossRepo != 0
+	if _, err := decodeVias(viasBlob); err != nil {
+		return err
+	}
+	if argCount.Valid && argCount.String != "" {
+		value, err := basetypes.ParseArityRange(argCount.String)
+		if err != nil {
+			return err
+		}
+		edge.ArgCount = &value
+	}
+	metadata, err := decodeMetaForAudit(metaBlob)
+	if err != nil {
+		return err
+	}
+	if metadata.queryCandidateBranch {
+		edge.Meta = map[string]any{basetypes.MetaQueryCandidateBranch: true}
+	}
+	return nil
+}
+
 // -- writes ---------------------------------------------------------------
 // insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted

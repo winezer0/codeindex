@@ -283,6 +283,43 @@ func TestValidateFinalGraphSnapshotRejectsBindingOwnershipViolations(t *testing.
 		})
 	}
 }
+
+func TestBindingOwnershipProjectionMatchesFullEdges(t *testing.T) {
+	makeNode := func(kind basetypes.NodeKind, name string, line int) *basetypes.Node {
+		node := &basetypes.Node{Kind: kind, Name: name, FilePath: "main.go", StartLine: line, ScopeID: "scope-a"}
+		node.ID = basetypes.ToNode{NodeKind: kind, Name: name, FilePath: node.FilePath, StartLine: line, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
+		return node
+	}
+	binding := makeNode(basetypes.KindLocal, "value", 3)
+	owner := makeNode(basetypes.KindFunction, "Run", 1)
+	ownerB := makeNode(basetypes.KindFunction, "Other", 8)
+	nodes := map[string]*basetypes.Node{binding.ID: binding, owner.ID: owner, ownerB.ID: ownerB}
+	for _, edges := range [][]*basetypes.Edge{
+		{{From: binding.ID, To: owner.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "main.go", Line: 3, SourceCol: 5, Meta: map[string]any{"large": []any{"not retained"}}}},
+		{{From: binding.ID, To: owner.ID, Kind: basetypes.EdgeParamOf, SourceFile: "main.go", Line: 3, SourceCol: 5}},
+		{{From: binding.ID, To: "", Kind: basetypes.EdgeMemberOf, SourceFile: "main.go", Line: 3, SourceCol: 5}},
+		{{From: binding.ID, To: ownerB.ID, Kind: basetypes.EdgeMemberOf}, {From: binding.ID, To: owner.ID, Kind: basetypes.EdgeMemberOf}},
+	} {
+		var records []bindingOwnershipRecord
+		for _, edge := range edges {
+			records = append(records, bindingOwnershipRecord{
+				from: edge.From, to: edge.To, kind: edge.Kind,
+				sourceFile: edge.SourceFile, line: edge.Line, sourceCol: edge.SourceCol,
+			})
+		}
+		fullErr := validateBindingOwnership(nodes, edges)
+		recordErr := validateBindingOwnershipRecords(nodes, records)
+		if fullErr == nil || recordErr == nil {
+			if fullErr != nil || recordErr != nil {
+				t.Fatalf("full validation error = %v, projected validation error = %v", fullErr, recordErr)
+			}
+			continue
+		}
+		if fullErr.Error() != recordErr.Error() || errors.Is(fullErr, ErrInvalidBindingOwnership) != errors.Is(recordErr, ErrInvalidBindingOwnership) {
+			t.Fatalf("full validation error = %v, projected validation error = %v", fullErr, recordErr)
+		}
+	}
+}
 func TestValidatePersistedEdgesRejectsQueryCandidateBranch(t *testing.T) {
 	err := ValidatePersistedEdges([]*basetypes.Edge{{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
