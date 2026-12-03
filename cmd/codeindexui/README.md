@@ -31,7 +31,7 @@ npm.cmd --prefix cmd/codeindexui/frontend test
 npm.cmd --prefix cmd/codeindexui/frontend run lint
 ```
 
-两个应用独立启动：CodeIndexUI 默认 28080，mgsast-web 默认 8080。mgsast 只加载这里生成的索引，缺失时会提示先生成。CodeIndexUI 不提供“代码审计”跳转入口；使用审计功能时请单独打开 mgsast-web。两边项目目录须指向同一台机器上的相同目录。
+两个应用独立启动：CodeIndexUI 默认 28080，MGSAST 审计工作台 `cmd/mgsast-webui` 默认 8081。CodeIndexUI 不提供“代码审计”跳转入口；使用审计功能时请单独打开 MGSAST 审计工作台。两边项目目录须指向同一台机器上的相同目录；索引准备与共享查询遵循各自当前入口的配置。
 
 自定义跳转地址需在前端构建前设置环境变量：CodeIndexUI 使用 `VITE_MGSAST_URL`，mgsast 使用 `VITE_CODEINDEXUI_URL`。它们是构建期配置，改端口后需要重建前端。scope/package 用于图谱显示上下文，审计扫描范围由审计页自身配置决定。
 
