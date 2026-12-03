@@ -6094,3 +6094,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 新增只在一次绑定 pass 内生效的 reader，缓存经严格读取校验后的 `ParamOf` 入边及节点；每次方法调用重新创建，保留错误和取消检查，不跨 pass 保存可变事实。回归覆盖同 pass 复用、下一 pass 新增参数后的刷新，以及缓存命中时的取消上下文。
 - 固定 Enola 单次 O1 与现有 main O1 对比：wall 335.816 秒（-6.49%）、worker CPU 573.484 秒（-6.75%）、Job commit 4,101,902,336 字节（持平）、工作集 4,099,493,888 字节（+1.04%）。对同一 audit-projection 候选已有 O1 样本，wall -0.21%、CPU -1.69%、Job commit -3.67%、工作集 -2.23%；`materialize_params` 阶段 20.943→18.465 秒，`materialize_final_params` 5.809→3.575 秒。以上是单次非配对样本，阶段改善不能替代稳定的全程收益，不能宣称该缓存单独取得了超过 5% 的端到端收益。
 - 429 个索引文件及 1365 份源码字节清单一致；八类事实表、质量、SQLite/FK/端点、FTS、scope/schema/分析身份全部通过。dataflow 包 79 个测试及缺失外部样例的单测均通过；pipeline 包覆盖率 80.3%，一次秒级计时断言失败后单测重跑通过，未重跑全包。机器证据在 `LocalAppData/mgcodesec/benchmark-results/dataflow-parameter-cache-20261203`；该候选仍留在本地实验分支，未合并或推送。
+
+## 2026-12-03 路由输入事实会话候选
+
+- worker heap 样本显示完整只读索引会话 `Graph.WithContextReadSession` 在解析阶段关联约 450 MB 存活分配，元数据克隆函数 `cloneMetadataMap` 关联约 517 MB 直接存活分配；同期 `inuse_space` 总量约 1.62 GB。它们是指定采样点的堆归因，不等于峰值工作集或可直接节省量。旧 worker profile 还显示 `GetInEdges` 在参数位置查找期间累计约 5.80 GB 分配，已由上节的绑定 pass 局部读取复用处理；累计分配不是同时占用内存。
+- 路由输入阶段只需同一时点的节点与导入绑定，却通过完整索引读会话复制了二级查找索引。现改用已有 `ContextFactSession`，路径从同一节点快照筛选，并沿用仓库查询排序；保存源回调在会话关闭后执行。Memory/SQLite 回归覆盖作用域过滤、重复文件路径、会话边界、取消与读取错误。
+- 合约包定向完整测试通过，覆盖率 87.6%。Enola 单次 O1 完整事实/FTS/质量/身份/SQLite 完整性验收通过：1365 个源文件、429 个索引文件、FTS 91572 行，八类事实表与现有 main O1 一致。候选二进制 SHA256 `5C2A533102B9ACFF94FAE30A4A7B6D09D60D8CD077F0BD2E1F3E7ED78B8B8F3C`，原始证据在 `LocalAppData/mgcodesec/benchmark-results/router-fact-session-20261203-1013Z`。
+- 相对已有 main O1，本次完整候选 wall 334.434 秒（-6.88%）、CPU 572.188 秒（-6.96%）、Job commit 4065480704 字节（-0.89%）、工作集 4052586496 字节（-0.11%）；相对上节 dataflow 候选单样本分别为 wall -0.41%、CPU -0.23%、Job -0.89%、工作集 -1.14%。这些均为不同时间的单次非配对比较；整体速度改善来自当前候选分支此前优化，不能归因于本次路由会话改动，也未证明本改动单独达到 5% 收益。Job commit 峰值低于 12 GiB；主工作区未修改，未合并或推送。

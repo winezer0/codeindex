@@ -17,10 +17,12 @@ import (
 
 type registrySessionStore struct {
 	graph_store.Store
-	sessions int
-	active   bool
-	failure  error
-	reader   func(graph_store.ContextReader) graph_store.ContextReader
+	sessions     int
+	factSessions int
+	active       bool
+	failure      error
+	reader       func(graph_store.ContextReader) graph_store.ContextReader
+	factReader   func(graph_store.ContextFactReader) graph_store.ContextFactReader
 }
 
 // WithContextReadSession tracks lease boundaries while preserving the actual backend implementation.
@@ -39,9 +41,30 @@ func (s *registrySessionStore) WithContextReadSession(ctx context.Context, fn fu
 	})
 }
 
+// WithContextFactSession tracks narrow fact snapshots while preserving backend isolation.
+func (s *registrySessionStore) WithContextFactSession(ctx context.Context, fn func(graph_store.ContextFactReader) error) error {
+	s.factSessions++
+	if s.failure != nil {
+		return s.failure
+	}
+	return graph_store.WithContextFactSession(ctx, s.Store, func(reader graph_store.ContextFactReader) error {
+		s.active = true
+		defer func() { s.active = false }()
+		if s.factReader != nil {
+			reader = s.factReader(reader)
+		}
+		return fn(reader)
+	})
+}
+
 type registryFaultReader struct {
 	graph_store.ContextReader
 	kinds, edges, nodes error
+}
+
+type registryFactFaultReader struct {
+	graph_store.ContextFactReader
+	nodes error
 }
 
 type registryPlainWriter struct {
@@ -70,6 +93,14 @@ func (r registryFaultReader) AllNodesContext(ctx context.Context) ([]*basetypes.
 		return nil, r.nodes
 	}
 	return r.ContextReader.AllNodesContext(ctx)
+}
+
+// AllNodesContext injects router fact-snapshot read failures.
+func (r registryFactFaultReader) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	if r.nodes != nil {
+		return nil, r.nodes
+	}
+	return r.ContextFactReader.AllNodesContext(ctx)
 }
 
 // TestRegistrySessionMaterialization preserves backend parity, callback lifetime and metadata ownership.

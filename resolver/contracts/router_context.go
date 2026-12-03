@@ -43,7 +43,7 @@ type routerContextInputs struct {
 // prepareRouterContextInputs captures file paths with router facts without retaining a reader.
 func prepareRouterContextInputs(ctx context.Context, graph graph_store.ContextGraphWriter, opts Options) (routerContextInputs, error) {
 	var inputs routerContextInputs
-	err := withContractReadSession(ctx, graph, func(reader graph_store.ContextReader) error {
+	err := graph_store.WithContextFactSession(ctx, graph, func(reader graph_store.ContextFactReader) error {
 		var err error
 		inputs.nodes, err = graph_store.ReadAllNodesStrict(ctx, reader)
 		if err != nil {
@@ -56,11 +56,40 @@ func prepareRouterContextInputs(ctx context.Context, graph graph_store.ContextGr
 			}
 		}
 		if opts.ReadSourceForPath != nil {
-			inputs.paths, err = scanFilePaths(ctx, reader, opts.RepoPrefix)
+			inputs.paths = scanFilePathsFromNodes(inputs.nodes, opts.RepoPrefix)
 		}
-		return err
+		return nil
 	})
 	return inputs, err
+}
+
+func scanFilePathsFromNodes(nodes []*basetypes.Node, repoPrefix string) []string {
+	if repoPrefix != "" {
+		query := graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}}
+		contracts := make([]*basetypes.Node, 0)
+		for _, node := range nodes {
+			if node != nil && node.Kind == basetypes.KindContract && graph_store.NodeMatchesQuery(node, query) {
+				contracts = append(contracts, node)
+			}
+		}
+		sort.SliceStable(contracts, func(i, j int) bool {
+			return graph_store.NodeQueryLessFor(query, contracts[i], contracts[j])
+		})
+		nodes = contracts
+	}
+	seen := make(map[string]struct{})
+	var paths []string
+	for _, node := range nodes {
+		if node == nil || node.Kind != basetypes.KindContract || node.FilePath == "" {
+			continue
+		}
+		if _, exists := seen[node.FilePath]; exists {
+			continue
+		}
+		seen[node.FilePath] = struct{}{}
+		paths = append(paths, node.FilePath)
+	}
+	return paths
 }
 
 // resolveRouterContexts applies router metadata and returns the unchanged contract file paths.

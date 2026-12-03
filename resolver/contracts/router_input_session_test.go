@@ -27,13 +27,15 @@ func TestRouterInputSessionParity(t *testing.T) {
 			meta := route.Meta[basetypes.MetaContractMeta].(map[string]any)
 			meta[basetypes.MetaFramework] = basetypes.FrameworkGin
 			meta[basetypes.MetaRouterSymbol], meta[basetypes.MetaRouterScopeID] = "api", "setup"
+			other := contractNode("a-contract", "http::GET::/health", contractmodel.RoleConsumer)
+			other.FilePath, other.RepoPrefix = "other.go", route.RepoPrefix
 			duplicate := contractNode("duplicate", "http::POST::/users", contractmodel.RoleConsumer)
 			duplicate.FilePath, duplicate.RepoPrefix = route.FilePath, route.RepoPrefix
 			foreign := contractNode("foreign", "http::GET::/foreign", contractmodel.RoleConsumer)
 			foreign.FilePath, foreign.RepoPrefix = "foreign.go", "other"
 			group := routerFactNode("api", "root", "/v1")
 			group.RepoPrefix = route.RepoPrefix
-			require.NoError(t, base.AddBatchContext(t.Context(), []*basetypes.Node{route, duplicate, foreign, group}, nil))
+			require.NoError(t, base.AddBatchContext(t.Context(), []*basetypes.Node{route, other, duplicate, foreign, group}, nil))
 			registry, err := BuildRegistry(t.Context(), base, route.RepoPrefix)
 			require.NoError(t, err)
 			tracked := &routerSessionStore{registrySessionStore: &registrySessionStore{Store: base}, ContextGraphRewriter: base.(graph_store.ContextGraphRewriter)}
@@ -49,22 +51,23 @@ func TestRouterInputSessionParity(t *testing.T) {
 			}}
 			paths, err := resolveRouterContexts(t.Context(), tracked, registry, opts)
 			require.NoError(t, err)
-			require.Equal(t, []string{"routes.go"}, paths)
-			require.Equal(t, 1, tracked.sessions)
+			require.Equal(t, []string{"other.go", "routes.go"}, paths)
+			require.Equal(t, 0, tracked.sessions, "router facts should not clone the full indexed graph")
+			require.Equal(t, 1, tracked.factSessions)
 			freshPaths, err := scanFilePaths(t.Context(), base, route.RepoPrefix)
 			require.NoError(t, err)
 			require.Equal(t, freshPaths, paths)
 			joinPrefixes(registry, paths, opts)
 			require.Equal(t, paths, called)
-			require.Equal(t, 1, tracked.sessions)
+			require.Equal(t, 0, tracked.sessions)
 		})
 	}
 }
 
-// TestRouterInputSessionFailures propagates lease, node and path-query failures.
+// TestRouterInputSessionFailures propagates fact-session, node and cancellation failures.
 func TestRouterInputSessionFailures(t *testing.T) {
 	failure := errors.New("controlled router input failure")
-	for _, stage := range []string{"session", "nodes", "paths", "cancelled"} {
+	for _, stage := range []string{"session", "nodes", "cancelled"} {
 		t.Run(stage, func(t *testing.T) {
 			tracked := &registrySessionStore{Store: graph_memory.New()}
 			ctx, cancel := context.WithCancel(t.Context())
@@ -77,13 +80,10 @@ func TestRouterInputSessionFailures(t *testing.T) {
 				cancel()
 				want = context.Canceled
 			}
-			tracked.reader = func(reader graph_store.ContextReader) graph_store.ContextReader {
-				fault := registryFaultReader{ContextReader: reader}
+			tracked.factReader = func(reader graph_store.ContextFactReader) graph_store.ContextFactReader {
+				fault := registryFactFaultReader{ContextFactReader: reader}
 				if stage == "nodes" {
 					fault.nodes = failure
-				}
-				if stage == "paths" {
-					fault.kinds = failure
 				}
 				return fault
 			}
