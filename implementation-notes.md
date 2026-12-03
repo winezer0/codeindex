@@ -6132,4 +6132,4 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 
 - Parser 复审修复了 range 全局 alias 污染与返回摘要的调用目标/未修改形参证明，详见 Parser 同日实施记录。Go extractor revision 从106更新为107，防止旧图继续复用错误事实；ParserContract 保持129。
 - 扩展 TestGoValueFlowMemorySemanticsPersistAcrossBackends：同时验证被覆盖形参/同名回调仅保留 opaque_field_content 候选回退、只读 range 不污染独立指针、迭代写入逐候选弱更新，以及循环后独立强覆盖。Memory 与 SQLite 关闭后只读重开对完整 nodes/edges 语义签名相等，精确来源行、candidate 与 fallback assumption 均有断言。
-- 相关 analysiscontract/indexer 定向集成测试与 vet 通过。先前 Enola 数据是修复前版本，不将其验收结论直接转移到 revision107；新版本完整固定输入验收另行记录。
+- 相关 analysiscontract/indexer 定向集成测试与 vet 通过。revision107另跑单次固定Enola复验（原始证据LocalAppData/mgcodesec/benchmark-results/remaining-review-20261204/enola-repair）：429文件、完整八表对照与逐字段差异归因、FTS92696行、scope/schema/ParserContract129/Go107、integrity/FK/端点/Origin/UNRS/投影验证通过。200个Go节点只改meta，边3移除/5增加；其余6张事实表和全部质量计数与revision106一致，保留原parse errors，无失败/超时。不将这次跨时段单次wall变化作为性能收益或稳定退化证明。
