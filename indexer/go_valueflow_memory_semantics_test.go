@@ -54,6 +54,16 @@ func copy(input, replacement string) {
  x.P = q
  sink(old.F)
  sink(x.P.F)
+}
+type RangeItem struct{ F string }
+func rangePointers(first, second string) {
+ values := []*RangeItem{
+  &RangeItem{F: first},
+  &RangeItem{F: second},
+ }
+ for _, item := range values {
+  sink(item.F)
+ }
 }`)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
@@ -229,6 +239,8 @@ func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*bas
 		{line: 26, wantSource: goPersistedValueSource{line: 21}, want: true},
 		{line: 31, wantSource: goPersistedValueSource{line: 23}, want: true},
 		{line: 32, wantSource: goPersistedValueSource{line: 29}, want: true},
+		{line: 41, wantSource: goPersistedValueSource{line: 37, candidate: true}, want: true},
+		{line: 41, wantSource: goPersistedValueSource{line: 38, candidate: true}, want: true},
 	} {
 		sources := persistedGoReadSources(nodes, edges, test.line)
 		if test.forbiddenLine > 0 {

@@ -35,7 +35,7 @@ var extractorRevisions = map[string]int{
 	"cpp":        54,
 	"csharp":     65,
 	"elixir":     1,
-	"go":         103,
+	"go":         104,
 	"java":       62,
 	"javascript": 45,
 	"kotlin":     42,
