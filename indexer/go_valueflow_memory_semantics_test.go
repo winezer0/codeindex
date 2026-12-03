@@ -64,6 +64,12 @@ func rangePointers(first, second string) {
  for _, item := range values {
   sink(item.F)
  }
+}
+type ReturnItem struct{ F string }
+func makeValue(input string) ReturnItem { return ReturnItem{F: input} }
+func runReturned(input string) {
+ value := makeValue(input)
+ sink(value.F)
 }`)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
@@ -241,6 +247,7 @@ func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*bas
 		{line: 32, wantSource: goPersistedValueSource{line: 29}, want: true},
 		{line: 41, wantSource: goPersistedValueSource{line: 37, candidate: true}, want: true},
 		{line: 41, wantSource: goPersistedValueSource{line: 38, candidate: true}, want: true},
+		{line: 48, wantSource: goPersistedValueSource{line: 46, candidate: true}, want: true},
 	} {
 		sources := persistedGoReadSources(nodes, edges, test.line)
 		if test.forbiddenLine > 0 {
