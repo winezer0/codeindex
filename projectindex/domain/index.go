@@ -1,6 +1,8 @@
 // Package domain defines graph-index lifecycle values.
 package domain
 
+import "errors"
+
 // Action describes how an index became available.
 type Action string
 
@@ -43,3 +45,6 @@ type PreparationWorkerUsage struct {
 func (d PreparationDiagnostics) Incomplete() bool {
 	return len(d.FailedFiles) != 0 || d.QuarantinedFiles != 0 || d.SkippedFiles != 0 || len(d.Errors) != 0
 }
+
+// ErrRebuildRequired authorizes a full rebuild after an explicitly classified incremental failure.
+var ErrRebuildRequired = errors.New("graphindex: full rebuild required")

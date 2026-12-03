@@ -103,17 +103,23 @@ func (w *metaWire) UnmarshalJSON(b []byte) error {
 		delete(raw, k)
 	}
 	if len(raw) > 0 {
-		w.Extra = make(map[string]any, len(raw))
 		for k, v := range raw {
-			w.Extra[k] = normalizeMetaValue(k, v)
+			raw[k] = normalizeMetaValue(k, v)
 		}
+		// The decoder owns raw exclusively; transfer it instead of copying its entries.
+		w.Extra = raw
 	}
 	return nil
 }
 
-// toMap rebuilds the in-memory map[string]any with exact Go types.
+// toMap transfers the private decode map and restores exact typed fields.
+// Each wire is consumed once by decodeMeta; no map is shared between decoded rows.
 func (w *metaWire) toMap() map[string]any {
-	m := make(map[string]any, len(metaWireKnownKeys)+len(w.Extra))
+	m := w.Extra
+	w.Extra = nil
+	if m == nil {
+		m = make(map[string]any)
+	}
 	putString(m, basetypes.MetaSignature, w.Signature)
 	putString(m, basetypes.MetaVisibility, w.Visibility)
 	putString(m, basetypes.MetaDoc, w.Doc)
@@ -132,9 +138,6 @@ func (w *metaWire) toMap() map[string]any {
 		m[basetypes.MetaResolutionSupports] = w.ResolutionSupports
 	}
 	putNestedMap(m, basetypes.MetaContractMeta, w.ContractMeta)
-	for k, v := range w.Extra {
-		m[k] = v
-	}
 	if len(m) == 0 {
 		return nil
 	}

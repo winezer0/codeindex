@@ -79,7 +79,7 @@ type workerRequest struct {
 	Action                string          `json:"action"`
 	Root                  string          `json:"root"`
 	OutputPath            string          `json:"output_path"`
-	PrivateStaging        bool            `json:"private_staging,omitempty"`
+	Staging               StagingMode     `json:"staging,omitempty"`
 	SourcePath            string          `json:"source_path,omitempty"`
 	TimeoutNanoseconds    int64           `json:"timeout_nanoseconds"`
 	MaxSQLiteConnections  int             `json:"max_sqlite_connections"`
@@ -225,8 +225,8 @@ func GenerateWithWorker(ctx context.Context, request Request, options WorkerOpti
 
 // UpdateWithWorker copies and updates an index in the isolated process when enabled.
 func UpdateWithWorker(ctx context.Context, request Request, sourcePath string, options WorkerOptions) (Result, error) {
-	if request.PrivateStaging {
-		return Result{}, errors.New(privateStagingUpdateError)
+	if err := validateStaging(request.Staging, true); err != nil {
+		return Result{}, err
 	}
 	var err error
 	options, err = normalizeWorkerOptions(options)
@@ -251,15 +251,18 @@ func UpdateWithWorker(ctx context.Context, request Request, sourcePath string, o
 }
 
 // CopyExistingIndex copies one existing graph database into a staged output path.
-func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) error {
+func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) (err error) {
 	if ctx == nil {
 		return errors.New("indexprep: copy context is required")
+	}
+	if err := ValidateArtifactReady(ctx, sourcePath); err != nil {
+		return err
 	}
 	source, err := os.Open(sourcePath)
 	if err != nil {
 		return err
 	}
-	defer source.Close()
+	defer func() { err = errors.Join(err, source.Close()) }()
 	info, err := source.Stat()
 	if err != nil {
 		return err
@@ -280,11 +283,18 @@ func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) 
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return statErr
 	}
-	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode().Perm())
+	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
+		if _, err := os.Lstat(destinationPath + suffix); err == nil {
+			return fmt.Errorf(stagingSidecarError, destinationPath+suffix)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
 	if err != nil {
 		return err
 	}
-	defer destination.Close()
+	defer func() { err = errors.Join(err, destination.Close()) }()
 	buffer := make([]byte, 128*1024)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -319,7 +329,9 @@ func RunWorkerMode(arguments []string, stdin io.Reader, stdout io.Writer) (bool,
 		return true, errors.New("indexprep: invalid isolated worker arguments")
 	}
 	var input workerRequest
-	if err := json.NewDecoder(stdin).Decode(&input); err != nil {
+	decoder := json.NewDecoder(stdin)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
 		encoder := json.NewEncoder(stdout)
 		if writeErr := encoder.Encode(workerFrame{Type: workerError, Error: fmt.Errorf(workerConfigDecode, err).Error()}); writeErr != nil {
 			return true, fmt.Errorf(workerProtocolWrite, writeErr)
@@ -505,15 +517,15 @@ func encodeWorkerRequest(request Request, action, sourcePath string) (workerRequ
 		return workerRequest{}, fmt.Errorf(workerConfigEncode, err)
 	}
 	return workerRequest{Action: action, Root: request.Root, OutputPath: request.OutputPath, SourcePath: sourcePath,
-		PrivateStaging:     request.PrivateStaging,
+		Staging:            request.Staging,
 		TimeoutNanoseconds: int64(request.Timeout), MaxSQLiteConnections: request.MaxSQLiteConnections,
 		SQLitePageCacheBytes: request.SQLitePageCacheBytes, IndexConfig: encodedConfig,
 		ManifestBuildIdentity: manifestProvider}, nil
 }
 
 func decodeWorkerRequest(input workerRequest) (Request, error) {
-	if input.Action == workerUpdate && input.PrivateStaging {
-		return Request{}, errors.New(privateStagingUpdateError)
+	if err := validateStaging(input.Staging, input.Action == workerUpdate); err != nil {
+		return Request{}, err
 	}
 	var wireConfig workerIndexConfig
 	if err := json.Unmarshal(input.IndexConfig, &wireConfig); err != nil {
@@ -524,7 +536,7 @@ func decodeWorkerRequest(input workerRequest) (Request, error) {
 		config.BuildIdentityProvider = buildidentity.NewManifestProvider()
 	}
 	return Request{Root: input.Root, OutputPath: input.OutputPath, Timeout: time.Duration(input.TimeoutNanoseconds),
-		PrivateStaging:       input.PrivateStaging,
+		Staging:              input.Staging,
 		MaxSQLiteConnections: input.MaxSQLiteConnections, SQLitePageCacheBytes: input.SQLitePageCacheBytes, IndexConfig: config}, nil
 }
 

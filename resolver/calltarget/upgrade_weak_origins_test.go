@@ -44,6 +44,7 @@ func TestUpgradeWeakOriginPromotesArgOfFromStrongCallsite(t *testing.T) {
 	ctx := &ResolverContext{edges: []*basetypes.Edge{
 		{Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10, Origin: basetypes.OriginASTResolved},
 	}}
+	ctx.callsBySite = buildCallsiteIndex(ctx.edges)
 	edge := &basetypes.Edge{Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, Origin: basetypes.OriginTextMatched}
 	require.True(t, upgradeWeakOrigin(ctx, edge))
 	require.Equal(t, basetypes.OriginASTInferred, edge.Origin)

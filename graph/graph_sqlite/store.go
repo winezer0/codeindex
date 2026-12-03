@@ -26,7 +26,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	_ "modernc.org/sqlite"
@@ -43,7 +42,7 @@ type Store struct {
 	// writeMu serializes all modification operations.
 	// SQLite internally serializes writes; the extra Go-level lock converts a flood of
 	// SQLITE_BUSY waits into a single mutex wait, keeping concurrent consistency-test results stable and predictable.
-	writeMu          sync.Mutex
+	writeMu          writeGate
 	resolutionGate   chan struct{}
 	shadowTx         *sql.Tx
 	shadowErr        error
@@ -61,17 +60,16 @@ type Store struct {
 	projectionRev             atomic.Uint64
 	scopedMode                atomic.Bool
 	unscopedMode              atomic.Bool
-	// WAL prewrite-log background loop lifecycle control.
-	// In WAL mode COMMIT only appends to the -wal file; page migration into the main DB and -wal
-	// file reuse require a checkpoint. SQLite's default passive auto-checkpoint only reuses the
-	// -wal file in place and never shrinks it; under sustained writes with long-lived read
-	// connections (connection pool + external processes holding the DB) the -wal file keeps
-	// inflating and stays at a high watermark.
-	// runCheckpointLoop periodically runs `PRAGMA wal_checkpoint(TRUNCATE)` to drain the log into
-	// the main DB and truncate the file; in-memory DBs have no WAL, so this field is nil.
-	stopCheckpoint chan struct{} // Close sends the stop signal to terminate the loop
-	checkpointDone chan struct{} // closed after the loop exits, used to synchronize waiting for loop end
-	stopOnce       sync.Once     // makes stopping the WAL loop idempotent; repeated Close calls don't re-execute
+	// Maintenance purpose is immutable; privateNewStaging only qualifies deferred indexes.
+	purpose          StorePurpose
+	writableWAL      bool
+	checkpointCancel context.CancelFunc
+	checkpointDone   chan struct{}
+	stopOnce         sync.Once
+	closeGate        writeGate
+	closed           bool
+	sealed           bool
+	closeErr         error
 	// precompiled SQL prepared statements: compiled once at Open, released together at Close.
 	stmtInsertNode         *sql.Stmt
 	stmtGetNode            *sql.Stmt
@@ -117,6 +115,7 @@ func Open(path string) (*Store, error) {
 // OpenOptions controls the read pool and per-connection page cache. Values of
 // zero preserve the general-purpose defaults used by Open.
 type OpenOptions struct {
+	Purpose            StorePurpose
 	MaxOpenConnections int
 	PageCacheBytes     int64
 }
@@ -129,6 +128,9 @@ func OpenWithOptions(path string, options OpenOptions) (*Store, error) {
 // OpenNewPrivateWithOptions exclusively creates an unpublished staging file.
 // The caller owns the private path and publication; existing paths are rejected.
 func OpenNewPrivateWithOptions(path string, options OpenOptions) (store *Store, err error) {
+	if options.Purpose != StoreOnline && options.Purpose != StoreArtifact {
+		return nil, errStorePurpose
+	}
 	if strings.TrimSpace(path) == "" || path == ":memory:" || strings.HasPrefix(path, "file:") || strings.Contains(path, "?") {
 		return nil, errors.New(privateStagingPathError)
 	}
@@ -155,6 +157,7 @@ func OpenNewPrivateWithOptions(path string, options OpenOptions) (store *Store, 
 			return nil, fmt.Errorf(privateStagingInspectError, statErr)
 		}
 	}
+	options.Purpose = StoreArtifact
 	store, err = OpenWithOptions(path, options)
 	if err != nil {
 		return nil, err
@@ -187,6 +190,9 @@ func OpenReadOnlyValidated(path string) (*Store, error) {
 	return open(path, true, true, OpenOptions{})
 }
 func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*Store, error) {
+	if options.Purpose != StoreOnline && options.Purpose != StoreArtifact {
+		return nil, errStorePurpose
+	}
 	maxOpenConnections, pageCacheBytes := normalizeOpenOptions(options)
 	pageCacheKiB := pageCacheBytes / 1024
 	if pageCacheKiB < 1 {
@@ -199,14 +205,9 @@ func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*
 	// OS page cache instead of copying through SQLite's. These materially
 	// speed the resolver/query phases on a large graph.
 	//
-	// journal_size_limit(64 MiB) caps the -wal high-water mark: after any
-	// checkpoint SQLite truncates the WAL back down to this size instead of
-	// leaving it at whatever it grew to. Without it the WAL only ratchets
-	// up (a passive checkpoint reuses the file in place, never shrinking
-	// it), which is how a 535 MB DB ends up with an 11 GB -wal. This bounds
-	// the file even between the explicit TRUNCATE checkpoints runCheckpointLoop
-	// issues, and even if that loop is not running.
-	dsn := fmt.Sprintf("%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)", path, pageCacheKiB)
+	// The retention limit applies after WAL reset; it is not a hard bound on an active WAL.
+	autoCheckpoint := defaultAutoCheckpointPages
+	dsn := fmt.Sprintf("%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)&_pragma=wal_autocheckpoint(%d)", path, pageCacheKiB, autoCheckpoint)
 	if readOnly {
 		dsn = fmt.Sprintf("file:%s?mode=ro&_pragma=cache_size(-%d)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)", path, pageCacheKiB)
 	}
@@ -264,7 +265,7 @@ func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*
 		_ = db.Close()
 		return nil, err
 	}
-	s := &Store{db: db, dbPath: path, resolutionGate: make(chan struct{}, 1)}
+	s := &Store{db: db, dbPath: path, resolutionGate: make(chan struct{}, 1), purpose: options.Purpose, writableWAL: !readOnly && !strings.Contains(path, ":memory:")}
 	s.snapshotNamespace = graph_store.NewSnapshotNamespace()
 	var hasScopes, hasData bool
 	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM code_scopes LIMIT 1)`).Scan(&hasScopes); err != nil {
@@ -300,13 +301,11 @@ func open(path string, readOnly, validateIntegrity bool, options OpenOptions) (*
 			return nil, err
 		}
 	}
-	// In-memory databases have no WAL file to drain, so the periodic
-	// checkpoint is pointless there (and would leak a goroutine per
-	// short-lived test store). Only run it for on-disk stores.
-	if !readOnly && !strings.Contains(path, ":memory:") {
-		s.stopCheckpoint = make(chan struct{})
+	if s.writableWAL && s.purpose == StoreOnline {
+		maintenance, cancel := context.WithCancel(context.Background())
+		s.checkpointCancel = cancel
 		s.checkpointDone = make(chan struct{})
-		go s.runCheckpointLoop(walCheckpointInterval)
+		go s.runCheckpointLoop(maintenance, walCheckpointInterval)
 	}
 	return s, nil
 }
@@ -327,84 +326,6 @@ func normalizeOpenOptions(options OpenOptions) (int, int64) {
 		pageCacheBytes = 32 << 20
 	}
 	return maxOpenConnections, pageCacheBytes
-}
-
-// without triggering checkpoints so often that performance suffers; the DSN journal_size_limit
-// caps how far the log can inflate between two checkpoints.
-const walCheckpointInterval = 5 * time.Minute
-
-// runCheckpointLoop runs a background loop that periodically executes a truncating WAL checkpoint
-// and exits on a stop signal. Best-effort: when a read/write holds the log and it cannot be fully
-// drained, only the truncatable portion is written and the next cycle retries.
-func (s *Store) runCheckpointLoop(interval time.Duration) {
-	defer close(s.checkpointDone)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-s.stopCheckpoint:
-			return
-		case <-ticker.C:
-			_ = s.CheckpointWAL()
-		}
-	}
-}
-
-// CheckpointWAL manually executes PRAGMA wal_checkpoint(TRUNCATE), draining the entire
-// prewrite log into the main DB and truncating the -wal file to zero size.
-// SQLite's default passive checkpoint only reuses log space without reclaiming disk;
-// TRUNCATE mode releases the disk space. Exposed externally to support graceful shutdown
-// flows and ops commands that force a manual flush; also called periodically by the background
-// timer. Executes without the write lock — SQLite internally coordinates the checkpoint with writes.
-func (s *Store) CheckpointWAL() error {
-	_, err := s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
-	return err
-}
-
-// stopCheckpointLoop sends the stop signal and blocks until the WAL background loop has
-// fully exited, guaranteeing no in-flight checkpoint transaction exists before Close.
-// Idempotent: repeated calls have no side effects.
-func (s *Store) stopCheckpointLoop() {
-	s.stopOnce.Do(func() {
-		if s.stopCheckpoint != nil {
-			close(s.stopCheckpoint)
-			<-s.checkpointDone
-		}
-	})
-}
-
-// Close shuts down all prepared statements and the underlying sql.DB handle.
-// New private loads abort unfinished shadow work before the WAL loop is stopped.
-// It then runs one final truncating checkpoint so the
-// graceful shutdown reclaims WAL disk space and leaves no inflated log file behind.
-func (s *Store) Close() error {
-	abortErr := s.abortPrivateShadowForClose()
-	s.stopCheckpointLoop()
-	if s.checkpointDone != nil { // on-disk store: drain the WAL one last time
-		_ = s.CheckpointWAL()
-	}
-	stmts := []*sql.Stmt{
-		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodeByQual,
-		s.stmtFindByName, s.stmtFileNodes,
-		s.stmtAllNodes,
-		s.stmtRepoStatsNodes, s.stmtRepoStatsEdges,
-		s.stmtRepoNodeCount, s.stmtRepoEdgeCount,
-		s.stmtAllRepoCountsNodes, s.stmtAllRepoCountsEdges,
-		s.stmtInsertEdge, s.stmtOutEdges, s.stmtInEdges,
-		s.stmtAllEdges, s.stmtEdgeCount, s.stmtRemoveEdge,
-		s.stmtUpdateEdgeOrigin, s.stmtUpdateEdgeAttrs, s.stmtSelectEdgeOrigin, s.stmtDeleteEdgeByKey,
-		s.stmtSelectFileNodeIDs,
-	}
-	for _, st := range stmts {
-		if st != nil {
-			_ = st.Close()
-		}
-	}
-	closeErr := s.db.Close()
-	if abortErr != nil {
-		return errors.Join(abortErr, closeErr)
-	}
-	return closeErr
 }
 
 // prepare precompiles all node, edge, stats, and delete SQL prepared statements

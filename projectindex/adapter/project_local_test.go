@@ -70,12 +70,12 @@ func TestGeneratorRequestUsesTheEarlierTimeoutOwner(t *testing.T) {
 	}
 }
 
-// TestReplaceAtomically verifies publication removes stale sidecars and backup files.
+// TestReplaceAtomically verifies publication removes empty sidecars and backup files.
 func TestReplaceAtomically(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "codeindex.sqlite")
 	staged := filepath.Join(dir, "staged.sqlite")
-	for path, content := range map[string]string{target: "old", target + "-wal": "wal", staged: "new"} {
+	for path, content := range map[string]string{target: "old", target + "-wal": "", staged: "new"} {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}

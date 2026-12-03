@@ -1,11 +1,29 @@
 package calltarget
 
 import (
+	"context"
 	"sync"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
 )
+
+// buildPendingResolverContext refreshes graph indexes with the pending reader's
+// existing ownership while borrowing only stage-bounded immutable lexical facts.
+func (r *Resolver) buildPendingResolverContext(ctx context.Context) (*ResolverContext, error) {
+	reuse := &r.lexicalReuse
+	reuse.mu.Lock()
+	defer reuse.mu.Unlock()
+	var previous map[string]resolverLexicalSnapshot
+	if reuse.users > 0 {
+		previous = reuse.decoded
+	}
+	result, err := buildResolverContextForPurpose(ctx, r.graph, previous, resolverContextPending)
+	if err == nil && result != nil && reuse.users > 0 {
+		reuse.decoded = result.lexical.decoded
+	}
+	return result, err
+}
 
 // resolverLexicalSnapshot owns only detached, read-only facts keyed by exact wire content.
 type resolverLexicalSnapshot struct {

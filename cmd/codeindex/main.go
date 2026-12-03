@@ -182,7 +182,7 @@ func runIndex(ctx context.Context, args cliArgs) (runErr error) {
 }
 
 // runSingleRepo executes single-repo indexing.
-func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) error {
+func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) (err error) {
 	logger = logging.Normalize(logger)
 	cfg := buildConfig(args, repoCtx, logger)
 	// Select storage backend based on output format.
@@ -190,12 +190,15 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	if err != nil {
 		return err
 	}
+	if sqliteStore != nil {
+		defer func() { err = errors.Join(err, sqliteStore.Close()) }()
+	}
 	// Create indexer.
 	idx, err := indexer.New(store, reg, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("create indexer: %w", err)
 	}
-	defer idx.Close()
+	defer func() { err = errors.Join(err, idx.Close()) }()
 	// Execute indexing.
 	logger.InfoContext(ctx, "index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	if repoCtx.Repo.WorkspaceID != "" {
@@ -206,12 +209,15 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 		return fmt.Errorf("index failed: %w", err)
 	}
 	logger.InfoContext(ctx, "index complete", slog.Int("nodes", result.NodeCount), slog.Int("edges", result.EdgeCount), slog.Int("files", result.FileCount), slog.Int64("duration_ms", result.DurationMs))
+	if err := idx.Close(); err != nil {
+		return err
+	}
 	// Output results based on format.
 	switch args.format {
 	case formatJSON:
 		return outputJSON(store, result, args, logger)
 	case formatSQLite:
-		if err := outputSQLite(sqliteStore, result, logger); err != nil {
+		if err := outputSQLite(ctx, sqliteStore, result, logger); err != nil {
 			return err
 		}
 		return sqliteStore.Close()
@@ -220,7 +226,7 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 }
 
 // runMultiRepo executes multi-repo indexing.
-func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) error {
+func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) (err error) {
 	logger = logging.Normalize(logger)
 	// Multi-repo mode must use SQLite persistent storage (shared graph).
 	sqlitePath := args.outFile
@@ -235,10 +241,11 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	if err := resetSQLiteOutput(sqlitePath); err != nil {
 		return err
 	}
-	store, err := graph_sqlite.Open(sqlitePath)
+	store, err := graph_sqlite.OpenNewPrivateWithOptions(sqlitePath, graph_sqlite.OpenOptions{})
 	if err != nil {
 		return fmt.Errorf("open sqlite store: %w", err)
 	}
+	defer func() { err = errors.Join(err, store.Close()) }()
 	// Create MultiIndexer.
 	mi := indexer.NewMultiIndexer(store, reg, logger)
 	// Register workspace.
@@ -277,7 +284,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	combined.DurationMs = result.DurationMs
 	logger.InfoContext(ctx, "workspace index complete", slog.Int("repos", len(repos)), slog.Int("nodes", combined.NodeCount), slog.Int("edges", combined.EdgeCount), slog.Int("files", combined.FileCount), slog.Int("cross_repo", result.CrossRepoResolved), slog.Int64("duration_ms", result.DurationMs))
 	// Output results.
-	if err := store.CheckpointWAL(); err != nil {
+	if err := store.Seal(ctx); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
 	if err := store.Close(); err != nil {
@@ -303,7 +310,7 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 		if err := resetSQLiteOutput(sqlitePath); err != nil {
 			return nil, nil, err
 		}
-		store, err := graph_sqlite.Open(sqlitePath)
+		store, err := graph_sqlite.OpenNewPrivateWithOptions(sqlitePath, graph_sqlite.OpenOptions{})
 		if err != nil {
 			return nil, nil, fmt.Errorf("open sqlite store: %w", err)
 		}

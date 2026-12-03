@@ -409,6 +409,18 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 
 // buildResolverContextWithReuse rebuilds mutable indexes while reusing detached lexical facts.
 func buildResolverContextWithReuse(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot) (*ResolverContext, error) {
+	return buildResolverContextForPurpose(runCtx, g, previous, resolverContextFull)
+}
+
+type resolverContextPurpose uint8
+
+const (
+	resolverContextFull resolverContextPurpose = iota
+	resolverContextPending
+)
+
+// buildResolverContextForPurpose preserves complete validation while ordering only consumed candidate sequences.
+func buildResolverContextForPurpose(runCtx context.Context, g graph_store.ContextReader, previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -439,18 +451,29 @@ func buildResolverContextWithReuse(runCtx context.Context, g graph_store.Context
 		callCandidateCache:   make(map[string]candidatepipeline.Evaluation),
 		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
 	}
-	edges, err := resolverEdges(runCtx, g)
+	edges, err := graph_store.ReadAllEdgesStrict(runCtx, g)
 	if err != nil {
 		return nil, err
 	}
+	if purpose == resolverContextFull {
+		sortResolverEdges(edges)
+	}
 	ctx.callsBySite = buildCallsiteIndex(edges)
+	if purpose == resolverContextPending {
+		for _, calls := range ctx.callsBySite {
+			sortResolverEdges(calls)
+		}
+	}
 	ctx.edges = edges
 	for _, edge := range edges {
 		if edge == nil {
 			continue
 		}
 		ctx.outEdgesByNode[edge.From] = append(ctx.outEdgesByNode[edge.From], edge)
-		ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
+		// Pending reads declaration ownership, but never reverse value-flow or callable bindings.
+		if purpose == resolverContextFull || edge.Kind == basetypes.EdgeDefines {
+			ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
+		}
 		if edge.Kind == basetypes.EdgeReturnsTo {
 			// Kind and raw file identity stay stable in this context; endpoints use the current pointers.
 			ctx.returnsToByFile[edge.SourceFile] = append(ctx.returnsToByFile[edge.SourceFile], edge)
@@ -465,13 +488,15 @@ func buildResolverContextWithReuse(runCtx context.Context, g graph_store.Context
 			continue
 		}
 		ctx.nodeByID[n.ID] = n
-		if object, ok := n.Meta[basetypes.MetaMemoryLocation].(string); ok && object != "" && n.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessBind {
-			ctx.referencesByObject[object] = append(ctx.referencesByObject[object], n)
+		if purpose == resolverContextFull {
+			if object, ok := n.Meta[basetypes.MetaMemoryLocation].(string); ok && object != "" && n.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessBind {
+				ctx.referencesByObject[object] = append(ctx.referencesByObject[object], n)
+			}
 		}
 		if n.Name != "" {
 			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
-			ctx.indexPHPNodeNames(n)
-			if n.UnitID != "" {
+			ctx.indexPHPNodeNames(n, purpose)
+			if purpose == resolverContextFull && n.UnitID != "" {
 				key := n.UnitID + "\x00" + n.Name
 				ctx.nodesByUnitAndName[key] = append(ctx.nodesByUnitAndName[key], n)
 			}
@@ -513,10 +538,13 @@ func buildResolverContextWithReuse(runCtx context.Context, g graph_store.Context
 		}
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
-	if err := ctx.buildLexicalFacts(previous); err != nil {
+	if err := ctx.buildLexicalFacts(previous, purpose); err != nil {
 		return nil, err
 	}
 	sortResolverContext(ctx)
+	if purpose == resolverContextPending {
+		sortPendingJavaParentEdges(ctx)
+	}
 	if err := ctx.buildReachabilityIndex(g); err != nil {
 		return nil, err
 	}

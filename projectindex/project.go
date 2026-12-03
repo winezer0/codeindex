@@ -93,6 +93,7 @@ type ProjectBuild struct {
 type ProjectDependencies struct {
 	Stat           func(string) (os.FileInfo, error)
 	Validate       func(context.Context, string) error
+	ValidateReady  func(context.Context, string) error
 	StagedPath     func(string) (string, func(), error)
 	Generate       func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
 	Update         func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
@@ -110,7 +111,7 @@ type ProjectService struct {
 
 // NewProjectService creates a project-index lifecycle service.
 func NewProjectService(dependencies ProjectDependencies) (*ProjectService, error) {
-	if dependencies.Stat == nil || dependencies.Validate == nil || dependencies.StagedPath == nil ||
+	if dependencies.Stat == nil || dependencies.Validate == nil || dependencies.ValidateReady == nil || dependencies.StagedPath == nil ||
 		dependencies.Generate == nil || dependencies.Update == nil || dependencies.Publish == nil {
 		return nil, fmt.Errorf("graphindex: complete project dependencies are required")
 	}
@@ -265,7 +266,7 @@ func (service *ProjectService) updateAndPublish(ctx context.Context, request Pro
 	diagnostics, err := service.dependencies.Update(ctx, build)
 	if err != nil {
 		indexOperation.Finish(err, 0)
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if !errors.Is(err, graphdomain.ErrRebuildRequired) {
 			return diagnostics, err
 		}
 		service.progress(request, ProgressRemoving)
@@ -283,6 +284,9 @@ func (service *ProjectService) publish(ctx context.Context, request ProjectReque
 	}
 	publish := func() error {
 		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := service.dependencies.ValidateReady(ctx, staged); err != nil {
 			return err
 		}
 		if request.Mode == ProjectModeCreateMissing {

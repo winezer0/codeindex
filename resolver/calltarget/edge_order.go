@@ -12,6 +12,45 @@ func sortResolverEdges(edges []*basetypes.Edge) {
 	sortResolverValues(edges, resolverEdgeKey)
 }
 
+// sortResolverEdgeSubsequence restores the full-context order for one consumed edge kind.
+func sortResolverEdgeSubsequence(edges []*basetypes.Edge, kind basetypes.EdgeKind) {
+	count := 0
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == kind {
+			count++
+		}
+	}
+	if count < 2 {
+		return
+	}
+	positions := make([]int, 0, count)
+	ordered := make([]*basetypes.Edge, 0, count)
+	for i, edge := range edges {
+		if edge != nil && edge.Kind == kind {
+			positions = append(positions, i)
+			ordered = append(ordered, edge)
+		}
+	}
+	sortResolverEdges(ordered)
+	for i, position := range positions {
+		edges[position] = ordered[i]
+	}
+}
+
+// sortPendingJavaParentEdges preserves only the ordered relation sequence consumed by Java inheritance.
+func sortPendingJavaParentEdges(ctx *ResolverContext) {
+	if ctx == nil {
+		return
+	}
+	for nodeID, edges := range ctx.outEdgesByNode {
+		node := ctx.nodeByID[nodeID]
+		if node == nil || node.Language != basetypes.LanguageJava {
+			continue
+		}
+		sortResolverEdgeSubsequence(edges, basetypes.EdgeExtends)
+	}
+}
+
 // sortResolverNodes preserves the legacy stable order within one immutable sorting window.
 func sortResolverNodes(nodes []*basetypes.Node) {
 	sortResolverValues(nodes, resolverNodeKey)

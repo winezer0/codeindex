@@ -5924,3 +5924,157 @@ The user explicitly accepted functional/current-run closure while retaining unpr
 - Both exact pre-trial comparisons matched all eight complete fact tables. Main controls matched after the previously approved call-source-span and context contract differences; 45,497 spans per candidate, source positions, index quality, source-owned scope counts, FTS, endpoints, foreign keys and SQLite integrity passed.
 - The separate instrumented run observed 5 full, 43 pending and 2 callback builds. Median pending process-wide allocations attributed to the edge read/sort/index window and lexical validation window were about 174 MB and 153 MB per build. The final Job high-water was first observed at 73.0 s during a pending build, following a GC that reduced HeapAlloc from 3.69 GB at 72.0 s to 1.17 GB at 72.5 s while HeapSys rose to 4.29 GB. These are sampled values and cumulative allocations, so they do not establish exact live ownership or the causal effect of individual changes. All eight diagnostic fact hashes matched the uninstrumented candidate.
 - Revert the three combined trial changes after the peak gate failure. Staged Go sources exactly match pre-trial 86170bcd, and restored calltarget/pipeline/dataflow/externalflow tests pass. The necessary metadata ownership repair remains in the integration branch. Retain all normal and separately instrumented samples under LocalAppData/mgcodesec/benchmark-results/resolver-context-20261202-163632. Do not treat the measured per-pass or microbenchmark improvements as evidence that any isolated change improves the full-run peak.
+
+## 2026-12-02 动态调用目标证据统一
+
+- Resolver 复用 `parser/modelutils/dynamicdispatch.CallableValueMatches`，PHP／Rust 按持久化的初始化声明身份匹配函数和闭包；文件、作用域及候选预算检查仍归 Resolver。真正未知的 PHP 调用保留有界跨文件候选，不按名称随意确认目标。
+- Parser 统一源码证据优先级，覆盖 PHP、Rust、Go、Java、C#、Kotlin；适配器负责语言 AST 与词法证据。分析契约更新为 Parser 125、Resolver 122，并更新六种语言 extractor revision，旧索引必须重建。
+- 26 组内存／SQLite 定向回归通过，每组验证初次索引及关闭后重开。最终 `go test -count=1 -timeout 30m ./codeindex/indexer` 通过，耗时 616.902 秒；此前中间版本完整运行 657.893 秒也通过。相关 vet 和 whitespace 检查通过。
+- 原始 774.334 秒基线采用 JSON 事件输出，当前完整测试采用普通输出；输入及输出方式未按性能实验冻结，不能据此宣称性能收益。未进行 workspace 全量或 race 测试，未合并或推送。
+- 相关 calltarget／analysiscontract 覆盖率为 82.4%／88.1%。Parser 有 3 个主分支已复现的 Pipeline 快照失败；共享 endpoints 覆盖率 79.6% 仍低于 80%（原基线 78.9%），不可宣称全部验收门槛通过。
+
+### 2026-12-02 全解析器证据验收补齐
+
+- 复用 vulndemo 的12类提取器证据矩阵，新增24组 Memory／SQLite 初次索引及重开检查；另有4组 MyBatis 跨文件唯一／歧义后端回归。原26组动态目标回归及11语言 BindingMatrix 继续执行。Semantic 由现有确定性测试配置关闭，不据此声称验证外部语义 provider。
+- MyBatis 持久化测试发现 namespace 误连：Parser 单独保留 unknown 外部引用仍会被普通名称回退升级为本地目标。新增 Resolver 语言适配器，以 namespace＋节点类型＋名称匹配，并复用 scope/project/workspace/repo 隔离及统一 edge replacement、候选持久化规则。不存在精确目标则保持 unresolved，多个精确目标保留有界候选。该行为同时验证 include 和 resultMap；没有按名称任取一个目标。
+- ParserContractRevision126、ResolverRuleRevision123；新增 MyBatis extractor identity1，更新 C30、C++54、Python72、JavaScript45、TypeScript128。旧契约和缺失 MyBatis identity 的图必须重建，缓存不能沿用。
+- 相关 analysiscontract／calltarget 包测试及 vet 通过，覆盖率88.1%／82.4%。新增集成测试是确定性正确性门禁，不因使用存储或重开而在 short 模式跳过；按 JSON 事件检查实际耗时。未进行完整 indexer 包、workspace、race 或配对性能验收；此前616.902秒属于上一候选，不代表本次新增修改的完整包耗时。
+- Parser 仍有3个原分支已复现的 Pipeline 快照失败和部分包覆盖率欠项，详见 Parser implementation-notes 的全提取器证据检查。保留独立工作区，未合并、推送；性能优化尚未开始。
+
+### 2026-12-02 验收收口与诊断身份编码性能对照
+
+- 上节快照欠项已修复：历史投影漏排除已独立验收的 call_source_span，而不是生产事实丢失。保留旧摘要并新增精确位置／round-trip 断言后，完整 Pipeline 包通过。项目正式语言覆盖率脚本全部通过，TypeScript 合并口径90.0753%；callsutils／endpoints 独立覆盖率97.0%／85.4%，basetypes 在本包＋Pipeline＋Registry 范围85.1%（独立本包仍77.7%）。详见 Parser 对应收口记录。
+- 对当前正确性候选重新剖析 TestHTTPMultiLanguageCandidates/php/memory，初次＋重开均执行完整原测试，不删候选、路径、诊断或观察日志。基线 CPU sample62.11s、wall43.75s；gapIdentity 累计35.61% CPU。alloc_space 采样估算总103.77GB，其中 Builder 写入75.63GB、gapIdentity累计80.46GB。累计分配不是峰值或存活内存。
+- 仅改两个生产编码点：queryPrefixIdentity 先计算精确长度并一次 Grow，以栈缓冲写入十进制长度；Parser 的诊断身份用直接连接替代 fmt。分隔符、字段顺序及字节值保持一致，不增缓存、不更改预算或分析／查询契约。差分测试覆盖 nil／空字符串、Unicode、NUL、长度十进制边界及整数极值；prefix fuzz5秒完成63326次输入，无失败。
+- 冻结优化前后独立测试二进制，未开启 profiler 的顺序 B1/O1/O2/B2 同输入、同原测试输出方式，无并行测试／构建／剖析。wall44.2263978/25.6183274/25.8402596/43.5840509s；进程CPU63.890625/33.578125/34.859375/62.15625s；200ms采样的进程峰值工作集1478221824/1468465152/1465638912/1474707456B，全部PASS。两样本中位wall43.90522435→25.7292935s（-41.3981%）、CPU63.0234375→34.21875s（-45.7047%）、峰值工作集1476464640→1467052032B（-0.6375%）。该内存口径不是 Job commit。
+- 独立优化后剖析估算累计分配53153.20MB，约51.91GB，相比基线约减半；保留两个原始 profile，不能把该比例当作峰值节省。旧/新无前缀 gap collection 微基准三次中位：1000条964572→744303ns、5036→3034alloc，10000条8326425→6507203ns、50110→30101alloc；端到端结论只使用上项配对样本。
+- 优化后 basetypes、Pipeline、callsutils、endpoints、graph/graphquery/...、tools/flowquery、tools/queryserv 相关包完整模式测试通过，全部12类矩阵、54组新旧存储回归及BindingMatrix通过；相关vet、whitespace和fuzz通过，traverse单包覆盖率84.4%。没有重跑整个indexer包、workspace、race或Enola全量索引；此处41.4%仅指PHP内存索引与查询测试，不能外推为纯索引或SQLite整体收益。
+- 二进制及CPU／分配profile位于 LocalAppData/mgcodesec/benchmark-results/query-diagnostics-20261202-2124，覆盖率profile仍在仓库外。保留全部配对样本，未放宽门槛或替换不利样本。当前修改继续保留在独立工作区，未合并或推送。
+
+### 2026-12-02 冻结后验收发现 PHP 快照顺序漂移
+
+- 初始冻结根31a3065／Parser75a2369／CodeIndex61e9d6d2。PHP SQLite B1/O1/O2/B2全部通过，wall110.4990377/90.424776/89.4229682/109.9307127秒，CPU137.34375/109.3125/111.046875/143.5秒；中位wall-18.4104%、CPU-21.5367%，采样峰值工作集-0.1591%。这些是修复顺序漂移之前的索引＋查询样本，不是纯索引结果。
+- 独立完整结果指纹：Memory376条一致；SQLite全部372条查询及两次边集合一致，但初次／重开节点集合摘要不同。独立节点对照定位为PHP词法快照中不同名称绑定的数组顺序不确定。未忽略字段、重排数组或放宽验收标准。
+- 用户选择修复PHP生产端的两处map输出后，重新冻结基线和候选。PHP extractor70→71，新增旧契约拒绝回归。之前完整indexer运行因候选将变更而中止，不能记为通过；完整包、重新配对、完整事实一致性和Enola验收待新的冻结版本执行。基线和候选都保留此正确性修复，性能差异仍仅为两个身份编码点。
+
+- 第二次冻结b85a232／Parserb98d28c／CodeIndex4fc07bdd的Memory／SQLite各376条完整结果及图事实指纹全部一致，原数组顺序漂移消失。随后完整indexer JSON运行842.884秒失败：538个顶层测试通过、3个跳过、Laravel别名1个失败；消费约2.80GB JSON事件。最慢HTTP多语言测试287.23秒，其次回调候选28.25秒、增量回调23.08秒、词法持久化22.26秒。该失败运行只用于定位和慢测分布，不记为完整验收通过。
+- Laravel实际根因位于共享NodeEmitter将编码FileID当物理路径规范化，破坏PHP命名空间，导致控制器文件的定义边端点校验失败。修复共享生产端后，Memory／SQLite初次及重开定向回归通过；新增文件成功数、失败／跳过文件检查和JSON形态无损handler比较。保留原同名控制器排除和唯一provider断言，不以宽松package匹配补救损坏身份。分析契约126→127及旧图拒绝回归同步完成。
+- 最终完整包将使用普通go test输出，避免再序列化数GB成功观察日志；慢测分布明确归属于上述JSON运行，不能将两者时间差当作代码提速。重新冻结后的纯索引、配对性能和完整结果一致性验收待执行，未合并或推送。
+
+### 2026-12-02 最终冻结后的完整验收与热点选择
+
+- 冻结代码根bf95766／Parserb97abef／CodeIndex92874344。基线只用overlay回退search.go与ValueFlowDiagnosticIdentity的编码优化，保留全部解析／确定性／文件身份修复；独立二进制、源清单及hash位于LocalAppData/mgcodesec/benchmark-results/final-acceptance-fileid-20261202。旧的两次冻结、原始失败及全部样本均保留，未替换不利数据。
+- Memory／SQLite各376条完整QueryResult及节点／边集合指纹一致，覆盖初次索引和重开，不剔除诊断／前缀／候选，也不重排事实内部数组。完整indexer普通模式通过：go test -count=1 -timeout=30m ./codeindex/indexer，包831.617秒，命令wall834.174秒。正式语言覆盖率脚本全部通过，相关vet／whitespace通过。慢测分布仍归属于上一轮JSON失败运行，不据两种输出模式的耗时差宣称提速；未扩大为workspace、前端或race验收。
+- PHP Memory顺序B1/O1/O2/B2：wall57.6098386/36.1957757/36.4370023/56.1069572秒；进程CPU78.5/48.515625/48.84375/79.8125秒。中位wall56.8583979→36.316389秒（-36.1284%）、CPU79.15625→48.6796875秒（-38.5018%）；200ms采样峰值工作集中位1467678720→1467709440字节（+0.0021%）。全部PASS。
+- PHP SQLite同顺序：wall163.0672147/136.1519883/135.3425906/153.2712383秒；CPU200.125/158.171875/158.0625/188.09375秒。中位wall158.1692265→135.74728945秒（-14.1759%）、CPU194.109375→158.1171875秒（-18.5422%），采样峰值工作集中位1581647872→1574684672字节（-0.4402%）。全部PASS。两种后端均包含原完整索引／查询／重开／观察工作，无profiler或并行测试／构建；该工作集口径不是Job提交内存。
+- 固定Enola3095dbdf LF，429文件，Semantic／GoAnalysis／LSP／SCIP均由实际summary确认关闭，4workers、75%CPU／12GiB Job上限。四轮B1/O1/O2/B2新库wall459.770/463.716/408.648/555.935秒；采样CPU752.421875/755.953125/696.734375/720.125秒；Job峰值4133343232/4166365184/4476420096/4320247808字节。中位wall-14.1125%、CPU-1.3486%、Job峰值+2.2380%。两组wall变化+0.8583%/-26.4936%，CPU+0.4693%/-3.2481%，Job峰值+0.7989%/+3.6149%；既定配对／中位wall与CPU+3%、Job峰值+5%门槛全部通过。耗时波动很大，不能据中位-14.11%宣称稳定的纯索引提速。
+- 四份数据库两组交叉版本及两组同版本重复的八张完整事实表全部一致：93352节点、261587边。FTS全部字段与源节点投影一致，静态scope／schema／分析身份一致，仓库节点数与source-owned边数独立重算一致；完整性、外键、端点、Origin／scope、UNRS节点及持久化投影检查通过。源清单保持不变；保留8个部分解析文件（185个parse_error计数）、3114条value_definition_missing及429条stage_disabled诊断，文件状态partial279／success150，无失败文件或索引超时。事实一致不等于没有值流缺口。
+- 独立O3 worker CPU剖析不计入计时样本，516.160秒；与正常O1完整八表、质量及完整性再次一致。profile总样本1009.17秒，OS进程CPU采样694.75秒，不能把profile中的syscall/cgocall样本直接视为实际CPU消耗或可节省比例。CheckpointWAL累计203.80样本秒，其中197.51来自runCheckpointLoop，6.29来自准备完成时调用。worker模式按设计不启动父进程CPU profiler，空的parent-cpu.pprof不是额外失败证据。
+- 最后一组wall差147.288秒，其中publish_graph_snapshot从B2的228.397秒到O2的89.220秒，贡献139.177秒波动；Resolver差7.112秒，嵌套阶段不可重复相加。源码确认所有磁盘store当前每5分钟后台TRUNCATE checkpoint，私有staging也启动同一循环，且完成／关闭仍有显式checkpoint。该重叠是下一项需定向复现的明确线索，尚不能断言锁竞争是全部波动的唯一原因。
+- 下一项建议在共享SQLite层统一维护策略并区分数据库生命周期，先仅调整私有staging周期任务，保留最终checkpoint和关闭／回滚边界。全局修改还涉及长期实例、长读事务、手动checkpoint及关闭协调，范围待用户选择；privateNewStaging会在提交后清除，不能直接作为永久维护模式。本轮尚未修改WAL生产代码，未合并或推送。
+- 比较脚本import曾生成cmd/indexdiagnostic/__pycache__/compare.cpython-314.pyc；仅删除本轮产生的已核实缓存，未保留仓库内输出文件或改变测试输入。
+
+### 2026-12-03 SQLite 生命周期统一：功能通过，性能验收未通过
+
+- 通读链路为 ProjectService → native/worker preparation → Indexer shadow transaction → SQLite → writer sealing → filesystem publication → readonly snapshots。根因不只是五分钟定时器：私有产物继承在线维护策略；privateNewStaging 是一次性延迟索引资格，提交后清除，不能代表完整生命周期；连接池的自动 checkpoint 仍开启；旧 CheckpointWAL 用 Exec 丢弃 SQLite 返回的 busy/WAL/checkpointed 三列，SQL 成功被错误视为 TRUNCATE 完成；发布前删除非空目标 WAL 会掩盖未封存状态。
+- 方案取舍：只停 staging 定时器不能解决连接级自动 checkpoint 和封存错误；所有 store 全局停维护会让长期在线库失去回收机制；采用不可变 StorePurpose 统一策略。Online 保留每连接 1000 页自动 checkpoint 和有界、可取消、跳过写入及 shadow transaction 的低优先级 PASSIVE；Artifact（新建与复制增量）在每个连接禁用自动和周期 checkpoint，仅在封存时严格 TRUNCATE。只读和内存库不启动 WAL 任务。journal_size_limit 是重置后保留大小，不是活动 WAL 硬上限。
+- graph_sqlite 维护唯一的 Checkpoint/Seal/Close 核心：实际读取结果行、区分 SQL 执行与完成、保留等待/SQL 耗时；writeGate 支持取消准入；关闭先取消维护再取写锁，所有未提交 shadow transaction 回滚。Seal 成功同时关闭 writer，之后不能产生新 WAL；失败结果在重复关闭时保留，不能把普通 Close 当作封存成功。Pinned-reader 回归已复现旧实现错误返回 nil，改后按 ErrCheckpointIncomplete 拒绝封存。
+- indexprep.StagingMode 统一 native/worker 的 none/new/copied 所有权，替换旧 PrivateStaging bool；旧 worker JSON 字段显式拒绝，不提供兼容包装。复制使用独占创建并拒绝已有目标 sidecar；读写关闭错误保留。Indexer/Registry 在封存前关闭。CLI 同样使用 Artifact 和显式 Seal，失败分支释放资源。分析 schema、事实、诊断、预算和分析契约不改变。
+- ProjectService 强制注入 ValidateReady，并在实际发布准入闭包内执行；适配层与复制路径复用 indexprep.ValidateArtifactReady，拒绝非空 WAL/journal，禁止通过删除它们让产物看似完整。发布失败保留旧文件；增量失败只有显式 ErrRebuildRequired 才授权完整重建，维护/取消/存储错误直接返回。就绪检查依赖调用方拥有关闭的 artifact，不宣称支持复制外部活跃 writer；外部并发写入仍须走 SQLite snapshot/backup 或明确所有者协调。
+- 包边界不新增全局 manager 或通用 util：graph_sqlite 只管数据库维护和关闭，indexprep 只管准备产物及资源所有权，projectindex 保留发布决策，adapter 负责文件替换，CLI 负责组合。新增文件按 checkpoint、关闭、写入准入、native index 资源生命周期分责；graph_sqlite 已超过文件数量预警，但本轮职责仍集中在单一 SQLite 后端，不为数量拆出循环依赖小包。
+- 验证包含新库与复制增量的 native/实际 worker handler、每连接 PRAGMA、活动 shadow、固定旧读快照、取消、并发封存/关闭、普通/私有事务回滚、旧产物保留、发布闭包顺序及明确重建分类。相关完整包覆盖率、定向 race/vet、固定 Enola B1/O1/O2/B2 全事实和资源门槛待最终记录。当前在独立 fix/sqlite-checkpoint-lifecycle 工作区分支，未合并、未推送。
+- 本次记录曾因 PowerShell 5.1 的管道默认 US-ASCII 导致新增中文段落成为问号；已整体替换该新增段落并使用直接 UTF-8 补丁校验。后续含中文内容不能经默认 Python stdin 管道写入。此问题未修改生产代码或测试输入。
+- 完整模式定向测试命令：go test ./codeindex/graph/graph_sqlite ./codeindex/indexprep ./codeindex/projectindex/... ./codeindex/cmd/codeindex ./codeindex/cmd/indexdiagnostic -count=1 -coverprofile=<仓库外路径> -timeout=10m。全部通过；随后仅 CLI 新增失败清理回归后重跑该包并单独保留覆盖率。最终各包覆盖率分别为 graph_sqlite82.3%、indexprep81.1%、projectindex92.1%、adapter82.9%、domain100%、indexpath80%、CLI80.3%、indexdiagnostic88.1%。相关定向 race、vet 和 whitespace 检查通过。新增及修改用例的 JSON 慢测检查均未超过10秒；封存和发布正确性用例不因 short 跳过。
+- 追加现有 indexer/internal/shadow、indexer 的增量原子发布、常量 sidecar、值流/词法快照重开、发布失败及重试定向回归，完整模式通过，两个包分别13.213秒、2.777秒。不扩大为整个 indexer、workspace、前端、所有语言覆盖率或全量 race 验收；此前全量结果不能冒充本轮重跑。
+- 冻结基线复用上一轮 index-O.exe（SHA256845b3d0f…），与当前接受基线 CodeIndex dc89ff41／Parser88c8469 相比仅 implementation-notes 文档不同；候选154e46b7…保留完整生产源文件指纹。Enola 固定3095dbdf、1365份输入字节不变，429个索引文件，关闭 Semantic/GoAnalysis/LSP/SCIP，4workers、75%CPU、12GiB Job 上限均由实际摘要核实。正常测量 B1/O1/O2/B2，未并行构建、测试或剖析，不清空系统文件缓存。
+- 四轮 wall385.291/382.116/441.111/369.250秒，采样CPU660.203125/657.5625/716.859375/645.8125秒，Job峰值4110098432/4484460544/4127162368/4124958720字节。中位 wall377.2705→411.6135秒（+9.1030%）、CPU653.0078125→687.2109375秒（+5.2378%）、Job峰值4117528576→4305811456字节（+4.5727%）。首组 wall-0.8241%／CPU-0.4000%／内存+9.1083%；第二组 wall+19.4613%／CPU+11.0012%／内存+0.0534%。原定 wall/CPU+3%、内存+5%的配对及中位门槛未通过，没有删去不利样本或放宽标准，不能宣称性能优化成功。
+- 两组跨版本和两组同版本重复的八张完整事实表全部一致：93352节点、261587边；完整FTS、静态scope/schema/分析身份、source-owned计数、完整性/外键/端点/Origin/scope/UNRS与持久化投影检查通过。原有8个部分解析文件、185个parse_error计数、3114条value_definition_missing及429条stage_disabled保留，partial279/success150，无失败文件或索引超时。事实一致不等于消除这些既有解析/值流缺口。
+- 进一步阶段定位：发布快照 B1/O1/O2/B2 为84.766/77.182/114.437/71.853秒，Resolver169.504/167.014/183.348/161.043秒。所有轮次的采样 private-memory 峰值均在 resolve_pending_dataflow，早于最终发布及五分钟维护，不能据本次数据把内存波动归因于 WAL 或直接认定为随机 GC。正常进程CPU与此前 syscall/cgocall 剖析样本不是同一口径；移除后台 checkpoint 热点不自动等于整体提速。
+- 原始二进制、清单、四轮事件/资源/SQLite、完整对照与阶段分析位于 LocalAppData/mgcodesec/benchmark-results/sqlite-lifecycle-20261203；测试 JSON 与覆盖率亦在仓库外。冻结期间仅修复新增文档编码，生产源文件不变；计时后加强物理 WAL 清空测试，不改变性能样本对应的生产代码。分支仅保留候选，不合并或推送。下一步应分别验证生命周期正确性改造与维护策略的收益，优先剖析发布快照及 Resolver 对象持有，未授权为达到门槛随意扩大缓存或并发。
+
+### 2026-12-03 Pending结构查询索引按用途裁剪（第七候选，三组独立完整验收通过）
+
+- 第六候选独立worker PID21172：360.413秒、Job峰值4381286400字节、无主动GC、Job查询错误0；与正常O1八表/FTS/质量/身份/完整性完全一致。Resolver139.399秒/累计分配44.451GB，发布85.186秒/3.034GB，审计43.919秒/7.265GB，报告12.629秒/3.280GB。自然GC堆样本仍有两轮滞后，不将分配差视为峰值。复制的verify_profile脚本首次因默认编码误读BOM失败，错误副本保留；显式UTF-8重建后通过。
+- CPU源码归因：context构建累计25.45秒，其中Pending调用链18.69秒；入边构建3.87秒、单元名称约1.95秒。SQLite重复身份解码仅约0.37秒，故不优先微调该处。沿Pending完整依赖确认保留节点/名称、出边归属、导入可达性、Java返回链与继承；省去反向值流、对象引用和单元名称派生索引。仍保留Defines入边以支持声明归属辅助路径；PHP规范名称索引保留，仅按相同purpose省去未使用的单元别名索引。完整Resolver及CallableArgumentTargets不变。
+- 所有节点/边/导入读取及原错误检查保留，缓存生命周期不扩展。新增上下文测试检查完整边成员、精确调用桶顺序、Defines归属与派生结构边界。第一次夹具Meta未初始化、第二次错误要求出边桶顺序与完整全边排序相同，均保留失败日志；修正夹具与成员集合断言，不修改生产逻辑掩盖失败。完整calltarget/pipeline、定向race/vet通过，32项语言/后端矩阵继续执行。证据目录LocalAppData/mgcodesec/benchmark-results/pending-structural-purpose-20261203。
+- 32项语言/后端顶层测试122.635秒，无失败/跳过；calltarget82.6%、pipeline80.7%，race/vet通过。候选SHA256 3cc4852ab26bdfdaad876f9046713c5d3b559c17142b56c6a063088baf788c6f，对照冻结C1 SHA256 3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1；启动CPU4%。B1/O1/O2/B2 wall386.493/346.481/349.457/390.545秒，CPU657.03125/598.6875/599.421875/663.890625秒，Job峰值4125302784/4060532736/4056547328/4114055168字节。中位wall-10.4371%、CPU-9.2975%、Job-1.4841%；配对wall-10.3526%/-10.5207%、CPU-8.8799%/-9.7107%、Job-1.5701%/-1.3978%。全部保护门槛、四组完整八表/FTS/质量/身份/完整性及源字节检查通过。
+- 首组两对wall均超过10%，但仅每版两样本；保存检查点后以同一二进制在独立目录继续B/O/O/B重复组，不把跨组百分比相加，不覆盖首组样本。
+- 独立重复组位于pending-structural-repeat-20261203，使用上述同一候选与冻结C1二进制，启动CPU5%。B1/O1/O2/B2 wall389.364/347.493/348.102/388.058秒，CPU665.28125/599.96875/600.65625/665.28125秒，Job峰值4324564992/3951398912/4059185152/4048330752字节。中位wall-10.5254%、CPU-9.7656%、Job-4.3272%；配对wall-10.7537%/-10.2964%、CPU-9.8173%/-9.7139%、Job-8.6290%/+0.2681%。全部配对及中位保护门槛、四组完整事实/FTS/质量/身份/完整性与源字节检查通过。两组共四对wall均超过10%，结论仅适用于固定无Semantic Enola工作负载；继续同二进制第三组确认，原始数据不筛选。
+- 第三组首次尝试目录pending-structural-confirm-20261203保留为未完成：B1为389.919秒；O1在约248秒时会话被中断，未生成summary/resources完整记录，故不纳入配对或门槛。没有启动O2/B2或事实验收。随后在独立新目录按完整B/O/O/B顺序重新执行，避免拼接不连续样本。
+- 完整重跑组目录pending-structural-confirm-restart-20261203通过全部验收，启动CPU4%。B1/O1/O2/B2 wall390.569/349.741/348.409/389.026秒，CPU664.125/605.390625/599.765625/660.265625秒，Job峰值4106932224/4011405312/4077510656/4118900736字节。中位wall-10.4471%、CPU-9.0030%、Job-1.6645%；配对wall-10.4535%/-10.4407%、CPU-8.8439%/-9.1630%、Job-2.3260%/-1.0049%。四配对完整事实表、FTS、质量、身份、source bytes、SQLite完整性、外键和端点检查均通过；所有运行CPU限额75%，最大Job commit 4118900736字节，低于12GiB。四个worker资源记录退出码均为0且summary无错误；调用measure.ps1后的包装检查误将未设置的$LASTEXITCODE视为失败，因此直接调用冻结verify.py完成全部验收。三组共六对wall均超过10%，每组均单独对冻结C1比较；不把组间百分比相加，结论限定于该固定无Semantic Enola输入。初次被中断的样本仍保留为未完成记录。
+- 后续顺序回归确认了上述 Pending 顺序差异：真实 `ResolvePendingDataflowFacts` 夹具用两个限定名不同、simple name 相同的 Java 父类型及继承字段，在 Memory/SQLite 和正反两种存储顺序下对照完整 Resolver；另以双父接口节点直接覆盖 `javaDeclaredParent` 的桶顺序。修复前，完整上下文按 `resolverEdgeKey` 选中首位父类型的字段，Pending 在反序时保留 unresolved，说明该边界会改变事实结果。Pending 构建现在只对 Java 类型节点的 `EdgeExtends` 出边子序列恢复同一排序，保持桶成员及其它边序列不变；两组回归共八种后端/顺序组合通过，继承字段最终边保留 `ast_resolved` Origin。calltarget 完整测试覆盖率 82.8%，pipeline 完整测试覆盖率 80.3%；回归及相关 Java 边界 race 测试、`go vet` 通过。
+- 首次固定输入测量误将生产 CLI `cmd/codeindex` 当作诊断 worker：B1 完成后，O1 在 worker 启动前因缺少 `/repo` 参数退出；该目录 `pending-java-parent-order-20261203-021500Z` 的失败日志和资源记录保留，未纳入配对。随后使用正确的 `cmd/indexdiagnostic` 入口和冻结依赖构建，完成独立目录 `pending-java-parent-order-corrected-20261203-022100Z` 的完整 B/O/O/B。冻结 C1 源码为 `f540d4eb747cebfb7cf70e88518612f7b6878658`、二进制 SHA256 `3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1`；候选 CodeIndex 源码为 `a5254e753900c5a4aef287cb9364f866f1ba9dd4`、诊断二进制 SHA256 `67ea0fef7a7b1b276ed7a330ae8b6d801e4e0130148ed27777ca13ee52fe2c10`。四轮 wall 为 388.834/349.526/352.407/390.924 秒，worker CPU 为 666.141/599.359/601.422/664.734 秒，Job commit 峰值为 4118601728/4058570752/4063436800/4073242624 字节；中位 wall/CPU/Job 分别改善 9.9807%/9.7751%/0.8525%，配对 wall 改善 10.1092%/9.8528%，CPU 改善 10.0251%/9.5245%，Job commit 改善 1.4576%/0.2407%。全部样本及中位数通过 wall/CPU +3%、Job +5% 保护门槛，但这组墙钟中位数略低于 10% 目标，且单组不足以证明稳定 10% 收益。四次运行的八类事实表、质量计数、FTS 投影、scope/schema/分析身份、SQLite integrity、外键、端点和持久化检查通过；固定 1365 文件源字节清单一致，四轮均索引 429 个文件且无失败/超时。该复测数据只适用于固定无 Semantic Enola 输入；此前三组性能结果属于不同候选二进制，不与本组拼接。共享 Resolver 的跨语言范围随后按既有 12 类语言/后端矩阵复跑 32 项 indexer 顶层测试，123.629 秒全部通过，无失败或跳过；矩阵包含 Memory/SQLite parity fixtures，不是 workspace 全量测试。
+
+### 2026-12-03 Pending词法准备按用途裁剪（第六候选，完整验收通过）
+
+- 从ResolvePendingDataflowFacts逐层检查ArgOf、ReturnsTo、ValueFlow：实际依赖当前节点/名称、调用位置、成员归属、Java返回链/继承及导入可达性；lexicalProjectionCall是结构调用位置选择，并不读取词法查询索引。后续类型关系/方法集构建也不消费callable/package/PHP词法派生索引。保留所有原图读取、错误检查和每批刷新，只在已有purpose边界内省去这些派生结构。
+- buildLexicalFacts对Pending仅收集和排序文件节点ID，仍以相同文件顺序、语言规则和exact wire解码/验证；完整上下文仍排序全部节点并构建原派生索引。阶段内只读快照复用和release清空不变，独立CallableArgumentTargets保持完整builder。现有worker CPU该准备函数累计5.54秒，优化规模有限，不提前宣称10%收益。
+- 在跨批新增节点、快照变化/损坏、取消及释放测试中补充完整与Pending结构差异；新增真实Pending存储失败/回调取消后门禁释放及同Resolver再次运行回归。完整calltarget/pipeline与定向race/vet通过，单包覆盖82.6%/79.4%；32项12类语言/后端/闭包/遮蔽/重开顶层测试123.116秒，无失败/跳过。合并集成覆盖calltarget87.64%、pipeline79.37%，后者仍未达80%，保留缺口。
+- 候选SHA256 d8d3444d23c7f93b526c2aed59b71300b50c5eb7893e7e316b7762d405bac086；正常四轮独立对照冻结C1 3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。原始证据位于LocalAppData/mgcodesec/benchmark-results/pending-lexical-purpose-20261203。
+- 启动CPU4%、无高占用业务进程。B1/O1/O2/B2 wall385.355/352.038/352.402/388.149秒，CPU659.78125/601.90625/605.5/659.046875秒，Job峰值4114874368/4038430720/4063170560/4159864832字节。中位wall-8.9287%、CPU-8.4486%、Job-2.0924%；配对wall-8.6458%/-9.2096%、CPU-8.7718%/-8.1249%、Job-1.8577%/-2.3245%，全部保护门槛通过但10%目标未达成。四组完整八表/FTS/质量/身份/完整性/FK/端点/Origin/UNRS/投影与源字节检查全部通过。
+- 正常测量结束后补充公开入口对缺少解析协调门禁后端的拒绝契约，确认错误后图不变；pipeline完整测试覆盖80.3%、定向race/vet通过。此前79.37%缺口由真实错误边界补测解决，未改变计时生产代码或追加镜像实现测试。接续独立实际worker剖析，剖析不计入正常样本。
+
+### 2026-12-03 元数据解码私有map所有权（第五候选，保护门槛通过，稳定10%未证明）
+
+- 在第三轮已验证生产状态上实施，第四轮流式报告已撤回并保留失败提交。现有真实worker CPU中decodeMeta累计22.93秒；审计后自然GC堆样本中toMap累计分配约0.47GB、UnmarshalJSON自身约0.25GB，这些是累计采样分配，不是峰值或可直接换算的wall收益。
+- 单次JSON decoder生成的raw map没有外部所有者，删除已知字段后直接作为Extra，再由消费式toMap转移给最终结果；保留全部标准JSON解码、typed DTO和数值归一化，不为小map预留所有已知字段容量。通用normalizeMetaValue还服务诊断恢复，仍深拷贝嵌套数据，不全局改为原地修改。无缓存、生命周期或持久化格式变化。
+- 补充两次解码之间嵌套map/切片/候选证据隔离，以及null、空值、零值和大小写重复键的明确结果断言。SQLite完整测试82.3%、定向Meta/Diagnostic/StreamingAudit race及vet通过；现有跨后端、12类提取器证据和真实SQLite重开测试继续执行。证据目录LocalAppData/mgcodesec/benchmark-results/meta-ownership-20261203。
+- 13项语言/后端/重开顶层测试全部通过、无跳过。候选SHA256为3f1c0f9ab78b3393f91c0aa285bcb24b073285660e93f9db73a9f6f4fc25dd62，对照仍为冻结C1 f540d4e/3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。B1/O1/O2/B2 wall435.714/357.764/362.083/388.836秒，CPU721.75/613.265625/618.953125/668.8125秒，Job峰值4097126400/4074074112/4148502528/4100227072字节。中位wall-12.6982%、CPU-11.3870%、Job+0.3077%；配对wall-17.8902%/-6.8803%、CPU-15.0307%/-7.4549%、Job-0.5626%/+1.1774%，保护门槛通过。
+- 四组完整八表、FTS、质量、scope/schema/分析身份、源字节与完整性/FK/端点/Origin/UNRS/投影均一致。启动前CPU32%，B1期间另有basecrawler-a9c6ec4-final高负载，O2时该进程不在高负载名单，外部快照均保留，未停止他人任务。第二对wall仅-6.88%，不能据受干扰的中位-12.70%宣称稳定10%纯代码收益，也不能与前几轮相加。继续检查Pending词法准备中未被消费的派生索引。
+
+### 2026-12-03 报告流式聚合（第四候选，资源门槛失败，撤回生产改动）
+
+- 独立worker证据显示报告阶段15.433秒、累计分配3.880GB。选择先取消全量边集合持有，保留完整行解码；不以删列或跳过Meta/Vias/arity损坏检测换取速度。graph_store提供可选同步边快照遍历能力，SQLite复用已有事务和逐行扫描核心，Memory及其他后端保留完整读取路径；quality仅拥有聚合状态，任何读取错误均丢弃部分报告。接口仍归属图读取契约，不新增业务包或缓存。
+- 保留原完整读取的错误优先级：Origin缺失被记录后继续解码，后续后端损坏错误优先返回；同时保留取消和访问者错误。补充可复用行缓冲所有权、晚到错误、损坏Meta/Vias/arity、Origin与解码错误同时出现、Memory/SQLite报告相等、事务快照及过期会话回归。
+- 完整graph_store/graph_memory/graph_sqlite/quality测试与定向race/vet通过。单包覆盖graph_store70.5%、SQLite82.4%、quality92.9%；现有四包集成测试以coverpkg测量同一受影响范围后分别82.33%、82.38%、92.94%。首次coverpkg参数未加引号被PowerShell拆分，产生无覆盖结果；已明确作废并用正确引用重跑。此前pipeline76.7%缺口不变，不宣称全部包达标。
+- 候选SHA256 d68137b532f6526bb212ceb90d8dd34cac5dc9981a5781c8f05dcac1f012d3cf；独立对照冻结C1 SHA256 3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。启动前CPU2%，四轮及完整事实验证正在串行运行，证据位于LocalAppData/mgcodesec/benchmark-results/report-stream-20261203；尚无收益结论。
+- 完整B1/O1/O2/B2结果：wall393.828/393.006/383.466/413.184秒，CPU671.6875/664.140625/655.65625/690.09375秒，Job峰值4125487104/4105977856/4359823360/4103933952字节。中位wall-3.7843%、CPU-3.0830%、Job+2.8724%；配对wall-0.2087%/-7.1924%、CPU-1.1236%/-4.9903%、Job-0.4729%/+6.2352%。第二对内存超过+5%，故不采纳；不筛掉O2，不把累计分配降低解释为峰值改善，不能从跨组结果推断流式化增量收益。
+- 四组完整八表、FTS、质量、scope/schema/分析身份、源字节、完整性/FK/端点/Origin/UNRS/投影全部通过；事实正确但资源门槛失败。保留失败提交、候选二进制及所有证据，随后恢复第三轮生产代码。下一方向只在剖析支持下减少解码器私有临时数据复制，通用诊断恢复仍保持隔离语义。
+
+### 2026-12-03 调用位置证据读取裁剪（第三候选，完整验收通过）
+
+- 前两轮均独立对照冻结C1生产f540d4eb747cebfb7cf70e88518612f7b6878658，二进制SHA256为3aafe3a330bc4a3534c03797b241bdd9217907892de52363f6086462715168c1。第一轮-1.9104%和第二轮-4.4480%不能相加，也不能跨组当作增量收益。
+- 第二候选独立worker剖析398.667秒，Job峰值3932614656字节、查询错误0、无主动GC；与正常O1完整八表、FTS、身份及完整性一致。自然GC阶段差：Resolver分配44.948GB/158.512秒，发布3.037GB/92.521秒，发布后审计8.021GB/48.582秒，报告3.880GB/15.433秒。堆profile存在最多两个GC的滞后，累计分配不是峰值。worker CPU中hasStrongCallsiteEvidence累计10.39秒，审计47.71秒；这些CPU样本不能直接等同可节省wall。
+- 下一项优先裁剪已有证据明确的全图重复读取：hasStrongCallsiteEvidence只需要同文件同一行Calls，却每次扫描ctx.edges。改用已有callsBySite桶，不新增索引或缓存，不扩生命周期；保留原始SourceFile完全相等、Line、排除自身及Origin条件，特别不使用会按列过滤的callsiteCalls，避免改变同一行不同列的既有升级行为。主builder建立索引、去重后同步重建，候选Origin仍读取当前对象。
+- 新增不同列、文本来源、不同文件/行、规范路径碰撞、当前Origin变化及nil边界回归。初次完整测试暴露TestUpgradeWeakOriginPromotesArgOfFromStrongCallsite手工上下文未建立callsBySite；已补齐生产上下文不变量，保留原升级断言，没有添加全图扫描兜底。完整calltarget/pipeline、定向race/vet通过；12类语言后端矩阵正在执行。证据目录LocalAppData/mgcodesec/benchmark-results/callsite-read-20261203。
+- 第三轮完整验收通过：31项语言/后端顶层测试119.407秒、无失败/跳过，calltarget覆盖率82.6%，pipeline仍为76.7%存量缺口。候选SHA256为0a97d80818eda7215cb12e903aaeb14b82215cd2c8d7d3773a21fc233645d9b2，启动前系统CPU0%。B1/O1/O2/B2 wall413.693/385.059/383.138/409.583秒，CPU691.015625/654.375/648.90625/689.28125秒，Job峰值4159463424/4075540480/4225236992/4051558400字节。中位wall411.638→384.0985秒（-6.6902%）、CPU690.1484375→651.640625秒（-5.5796%）、Job峰值4105510912→4150388736字节（+1.0931%）。两对wall-6.9216%/-6.4566%、CPU-5.3024%/-5.8576%、Job-2.0176%/+4.2867%，保护门槛均通过；O2内存不利样本保留，10%目标仍未达成。
+- 四组完整事实比较及FTS/质量/静态scope/schema/分析身份/源字节/完整性/FK/端点/Origin/UNRS/持久化投影全部通过。所有正常样本无并行测试/构建/剖析/校验。下一项评估报告流式聚合，保持完整行解码，错误时不得输出部分报告，不引入跨图缓存。
+
+### 2026-12-03 Pending 按读取用途缩小排序（第二候选，完整验收通过）
+
+- 第一轮完整验收仅获得中位wall约1.91%改善，继续定位剩余构建成本。Pending来源裁决实际读取：节点/名称、同调用位置Calls、同文件值的member_of/param_of归属、导入可达目录、Java返回链及继承字段。只有调用位置候选采用首个匹配，必须保持原稳定排序；Java返回链判断唯一性、归属边检查存在性，不消费全边顺序。
+- 统一builder增加内部用途枚举：主解析仍全边排序；Pending在全量严格读取后仅排序Calls位置桶，仍保持原NUL分隔/十进制文本排序键。全图事实、导入/词法错误检查和每批可变索引重建不减少，独立CallableArgumentTargets仍走完整模式。删除已无调用的resolverEdges包装，未另造构建实现或增加缓存生命周期。
+- 首轮已验证提交为CodeIndex45329e61、根e0bb884；第二候选证据保存到LocalAppData/mgcodesec/benchmark-results/pending-order-20261203。定向完整calltarget/pipeline通过，calltarget覆盖率82.5%，新增消费顺序等价测试及已有稳定排序/修改后重算测试通过，定向race/vet通过；12类语言/后端矩阵正在重新执行，尚无测量收益结论。
+- 第二轮完整验收完成：同样31个语言/后端顶层测试通过，122.046秒，无失败或跳过。候选hash98380d5b1f2e7d087c001b515b1f26bb11064f281b9c55e616b41674146cd5aa。B1/O1/O2/B2 wall398.137/376.431/393.404/407.534秒，CPU668.71875/642.25/650.140625/682.421875秒，Job峰值4115296256/4106203136/4084633600/4101578752字节。中位wall402.8355→384.9175秒（-4.4480%）、CPU675.5703125→646.1953125秒（-4.3482%）、Job峰值4108437504→4095418368字节（-0.3169%）。两对wall-5.4519%/-3.4672%、CPU-3.9581%/-4.7304%、Job-0.2210%/-0.4131%，保护门槛均通过，仍未达到10%整体目标。
+- 两组跨版本及两组同版本重复的八表完整事实/质量计数、FTS、scope/schema/分析身份、完整性/FK/端点/Origin/UNRS/持久化投影全部一致；源字节清单一致，实际worker确认isolated=true、cpu_percent=75、memory_commit_limit_bytes=12884901888。启动前系统CPU11%。本轮无并行测试/构建/剖析，无筛样本；O2比O1慢约17秒，保留阶段事件而不武断归因。后续独立剖析不计入正常样本。
+
+### 2026-12-03 Pending 上下文阶段内复用实验（首轮完成，10%目标未达成）
+
+- 根因：Pending 每批调用独立 builder，未借用 pipeline 已有的有界词法租约；完整上下文重复解码相同文件。第一候选保留现有直接图读取所有权及每批全部可变索引重建，仅通过 Resolver 所有的锁与活跃租约复用 exact wire 的不可变词法索引。未切换会额外克隆图的 session 读取，未修改独立 CallableArgumentTargets，也未跳过空收益轮次。
+- 方案比较：直接切换 session 会引入可变图隔离复制；直接删除词法构建会丢失原有损坏输入检查。当前采用保守的有界解码复用作为可单独测量的候选。更窄视图需要保留调用位置、同文件值归属、可达目录、Java 返回链和继承字段所依赖的导入、节点与边事实，不能只根据函数名裁剪。
+- 已验证：新增跨批节点刷新、与 session 共享只读词法结果、损坏 wire、取消和释放回归；calltarget 完整包测试覆盖率 82.5%，pipeline 完整包 76.7%（尚有覆盖率缺口），定向 Pending/Reuse race 和两包 vet 通过。尚未完成全语言后端矩阵和完整事实验收，不宣称优化已采纳。
+- 正常测量使用冻结 C1，B1/O1/O2/B2 串行、固定 Enola LF 输入、无 Semantic、75% CPU、12GiB Job；启动前系统 CPU 4%。候选 SHA256 为 7440e9cd2fc15c6c51526d1f57dabbff678908a6c25b33adddb1592b34a4b9ce。原始数据保存在 LocalAppData/mgcodesec/benchmark-results/pending-context-20261203；测量期间没有并行测试、构建或剖析。结果待完整四轮及八表/FTS/契约校验后补充。
+- 四轮已完成：B1/O1/O2/B2 wall 为 401.398/398.367/393.033/405.415 秒，CPU 为 677.046875/670.109375/653.9375/675.609375 秒，Job 峰值为 4119683072/4136607744/4108177408/4171075584 字节。中位 wall 403.4065→395.700 秒（-1.9104%）、CPU 676.328125→662.0234375 秒（-2.1151%）、Job 峰值 4145379328→4122392576 字节（-0.5545%）。两对 wall -0.7551%/-3.0542%、CPU -1.0247%/-3.2078%、Job +0.4108%/-1.5080%，保护门槛均通过；每版仅两样本，整体至少10%目标未达成。
+- B1/O1、B2/O2、B1/B2、O1/O2 的八表完整事实、质量计数、SQLite/FK/端点/Origin/UNRS/持久化投影完整性全部通过；完整 FTS 投影、静态 scope/schema/分析身份及冻结输入字节清单一致。独立语言回归正在执行，不把 Enola 的一致性扩大解释为全语言验收完成。第一对 Pending 五轮合计45.823→33.343秒，新增事实1761/27/4/0/0保持一致；阶段节省不能替代整体测量结果。
+- 完整模式语言验收已通过：indexer 定向31个顶层测试、无跳过或失败，120.678秒。范围包含10语言完整值流的Memory/SQLite矩阵、Go条件引用/闭包/遮蔽/时间作用域、MyBatis命名空间、词法绑定/修改恢复/克隆重开、Java返回链、Kotlin字段、Python事实及泛型构造后端parity；覆盖全部12类提取器相关证据，不是workspace全量。日志见外部 language-tests.jsonl。calltarget/pipeline 完整包结果再次保存为 resolver-tests.jsonl 和 coverage.out；calltarget 82.5%，pipeline 76.7%为未修改编排包的存量缺口，不宣称该包达标。
+
+### 2026-12-03 checkpoint 策略对照与全链路剖析完成：非退步验收通过，10%提速目标未达成
+
+- 用户授权按计划全部实施：保留上一轮020a5609及全部失败证据；在已有独立工作区建立 perf/index-lifecycle-analysis 根仓库及 CodeIndex 分支。先比较同一生命周期实现的 Artifact 自动 checkpoint 关闭/1000页两种策略，再与上一轮已接受基线对照，最后完成快照发布拆解和 Resolver 对象持有分析。主分支不修改，不自动合并或推送。
+- 首个实验仅恢复 Artifact 每连接1000页自动 checkpoint，保持周期任务关闭、严格 Seal、关闭协调、复制/发布保护和重建分类不变。更新既有双连接 PRAGMA 回归及生命周期注释，不新增运行时配置或复制写入实现。两版使用相同 Parser/Semantic、固定 Enola LF 输入、无 Semantic、4workers、75%CPU和12GiB Job；正常计时与剖析分开，原始样本全部保留。
+- 冻结三版：已接受基线B为dc89ff41同生产源码的845b3d0f…二进制；C0为020a5609同生产源码、自动checkpoint关闭的154e46b7…；C1为f540d4eb、恢复1000页自动checkpoint的3aafe3a3…。本轮未修改Parser、Semantic或Resolver生产代码。八轮正常测量均使用同一固定Enola输入和资源上限，没有并行测试、构建、验证或剖析，也未清理系统文件缓存。
+- 单变量实验C0/C1，顺序B1/O1/O2/B2，wall469.366/503.954/468.063/460.667秒。中位wall465.0165→486.0085秒（+4.5142%）、采样CPU767.2265625→779.8125秒（+1.6404%）、Job峰值4108754944→4223023104字节（+2.7811%）。首组wall+7.3691%、第二组+1.6055%，该实验未通过既定耗时门槛，不能将恢复自动checkpoint宣称为提速方案。
+- 第二组以双方自动checkpoint均为1000页比较已接受基线B/C1，用于隔离其余生命周期改造。wall408.109/414.718/398.442/412.584秒；中位wall410.3465→406.580秒（-0.9179%）、CPU691.9296875→680.4765625秒（-1.6552%）、Job峰值4294225920→4162443264字节（-3.0688%）。两组配对wall+1.6194%/-3.4277%、CPU+0.2353%/-3.5382%、内存-8.1369%/+2.4713%，配对及中位的wall/CPU+3%、内存+5%保护门槛均通过；每版仅两个样本，没有达到稳定整体提速至少10%的目标。
+- 两组实验不能串联比较收益：同一C1二进制的组间中位wall486.0085→406.580秒，存在约16.34%的跨时段差异。八轮及独立剖析的pending五轮解析数均为1761/27/4/0/0，最终剩余3674，未发现这些中间工作计数变化。现有数据不足以进一步把波动归因于具体运行时、缓存、调度或硬件因素；不通过换基线、筛样本或放宽门槛消除不利结果。
+- 两组各两组跨版本及两组同版本重复的完整八表、质量计数、FTS、静态scope/schema/分析身份、source-owned计数及数据库/图完整性全部通过。独立剖析与正常C1再次完成完整八表、FTS、scope/schema及完整性一致性验收。均保留93352节点、261587边、8个部分解析文件、185个parse_error计数、3114条value_definition_missing、429条stage_disabled、partial279/success150，无失败文件或索引超时。原有缺口仍存在。
+- 剖析复用现有诊断入口和自然GC观察器，仅在仓库外的8文件Go overlay中启用日志、批量编码计数、索引/提交计时和pending上下文计数；未增加产品配置、永久缓存或产品源码探针。overlay的生成/复制增量及WAL回归通过。独立运行404.449秒、Job峰值4275351552字节，明确不计入正常性能样本；Job查询错误0，未主动GC，30个阶段边界及worker CPU/堆证据完整。parent heap/CPU与实际worker数据保持各自口径。
+- pending五轮共47.791秒，其中43次完整上下文构建47.1471311秒，占约98.65%；构建区间的进程级TotalAlloc差合计17864645112字节，单次中位415199736字节。最后一批90条事实与512条批次承担近似构建分配。累计分配不是常驻内存或可直接节省的峰值；区间可能包含并发观察开销，GC可使HeapAlloc在构建后下降，不能据此认定泄漏或全部47秒都可消除。
+- 数据流根因链路为PendingStore.Process每512条→ResolvePendingDataflowFacts→buildResolverContext→全图边排序、节点/名称/邻接等索引及词法解码。该入口没有借用pipeline已开启的ReuseLexicalSnapshots；主调用解析经buildResolverContextInSession使用隔离读快照并复用内容完全相同的只读词法事实。直接内存图读取返回引用和切片，不是整图深拷贝；会话读取会克隆隔离索引，两者有不同所有权和成本，不能机械替换后直接认定收益。复用会话最后release会清空保留事实，不能扩大为跨图可变上下文缓存。
+- 另一个直接构建入口CallableArgumentTargets被async/callback解析使用，确实依赖词法初始化器证据，且没有相同Resolver所有者。它需要单独明确读取需求和生命周期，不得为优化pending而全局删除词法索引。现有排序已在单次排序窗口内每条记录只计算一次key；alloc_space中resolverEdgeKey约5846.70MB的flat分配反映多次构建窗口的重复工作，不是比较器内重复构键。getInEdges等读取和cloneMetadataMap亦有大量分配，不能只增加缓存掩盖。
+- 诊断运行的发布细分：节点阶段30.735秒，其中后端批量30.252秒、Meta编码0.568秒；边阶段28.875秒，其中后端批量28.028秒、Meta编码2.893秒；次级索引重建7.147秒，实际COMMIT12.454秒。Meta编码共357442次、377576445输出字节、3.461秒，已包含在后端耗时内；COMMIT可包含SQLite自动checkpoint。源迭代/准备的两个残差0.484/0.847秒不代表整个发布的全部投影/规范化成本，发布总阶段86.183秒另含投影、metadata和辅助事实等工作。
+- 自然GC边界MemStats显示Resolver阶段累计分配53950169824字节、GC49次；发布3031926744字节；发布后审计8021439168字节、GC114次；解析报告3880204528字节、GC20次。这些是进程级阶段差值。堆profile最多滞后两个GC周期，差分profile可能带入上一阶段分配，不能把pprof差分全部归到当前阶段或重复相加；CPU样本也不能无条件换算为可节省时间。
+- 审计已使用ContextAuditSnapshotStreamer，但SQLite仍SELECT完整lookupNodeCols/lookupEdgeCols并解码完整行，随后只保留身份/归属供验证；解析报告仍ReadAllEdges后聚合少量字段。后续应评估保持同等错误检测与计数契约的读取投影/聚合能力，不能关闭审计、删除诊断或放松错误输入校验。pending后两轮本次均0新增解析，但中间图可能变化，不得硬编码删轮次；若要减少重试，需完整输入身份与变化证据。
+- 当前C1仅保留为相同默认维护参数的正确性候选，不以恢复开关作为性能优化采纳。下一项建议先设计按实际读取需求构建pending视图，并评估如何借用既有阶段内不可变词法事实，保持每批可变图事实刷新；再处理审计/报告的读取成本。需要跨批依赖、作用域/遮蔽、所有12类解析器及Memory/SQLite同结果验证。本轮第5项止于剖析和方案确定，未越过范围修改Resolver。
+- 正常样本、完整事实对照、worker日志/CPU/堆、overlay内容与hash、计数和分析脚本全部保存在LocalAppData/mgcodesec/benchmark-results/sqlite-policy-20261203，Source字节与实际75%/12GiB限制已核对。主分支未修改，试验分支未合并、未推送；原失败候选和证据完整保留。
+- 计数口径补充：上文93352节点/261587边来自诊断摘要，不是最终SQLite事实表行数；最终八表对照中nodes为91572行、edges为265870行，跨版本及同版本重复均完全相同。1365份输入的路径/字节hash与冻结清单一致，四份二进制hash一致，九次运行退出后的WAL均为空，源码输入仓库无未提交修改。
+- 最终完整模式定向验收（均不带-short）：`go test -json ./codeindex/graph/graph_sqlite ./codeindex/indexprep ./codeindex/projectindex/... ./codeindex/cmd/codeindex ./codeindex/cmd/indexdiagnostic -count=1 -coverprofile=<外部证据目录>/final-coverage.out -timeout=10m`通过，八包覆盖率依次为graph_sqlite82.3%、indexprep81.3%、projectindex92.1%、adapter82.9%、domain100%、indexpath80.0%、cmd/codeindex80.3%、cmd/indexdiagnostic88.1%；无失败，最慢单测4.20秒。另行运行indexer及internal/shadow的SQLite发布、sidecar保留、词法克隆/重开、失败重试和生命周期守卫定向回归，通过；上述八包`go vet`通过。先前同轮graph_sqlite/indexprep/projectindex的checkpoint、artifact、shutdown、concurrent、staging、private、publication及update failure定向race通过。本轮没有运行workspace全量、完整indexer包或全语言覆盖率验收，不把固定Enola事实一致解释为所有解析器问题已修复。

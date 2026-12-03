@@ -24,21 +24,30 @@ type lexicalCallableKey struct {
 	position                    string
 }
 
-// buildLexicalFacts reuses only identical immutable file snapshots.
-func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexicalSnapshot) error {
+// buildLexicalFacts validates every file snapshot and prepares only the requested query indexes.
+func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexicalSnapshot, purpose resolverContextPurpose) error {
 	ctx.lexical = &lexicalContext{files: make(map[importBindingFileKey]*lexical.Index), packages: make(map[lexicalPackageKey]*lexicalPackage), csharpGlobalBoundaries: make(map[string]bool)}
 	ctx.lexical.callables = make(map[lexicalCallableKey][]*basetypes.Node)
 	if previous != nil {
 		ctx.lexical.decoded = make(map[string]resolverLexicalSnapshot)
 	}
-	ids := make([]string, 0, len(ctx.nodeByID))
-	for id := range ctx.nodeByID {
+	capacity := len(ctx.nodeByID)
+	if purpose == resolverContextPending {
+		capacity = len(ctx.fileByPath)
+	}
+	ids := make([]string, 0, capacity)
+	for id, node := range ctx.nodeByID {
+		// Pending source resolution consumes structural graph facts, not callable/package lookups.
+		// Keep file decoding, language eligibility and deterministic error order.
+		if purpose == resolverContextPending && node.Kind != basetypes.KindFile {
+			continue
+		}
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
 		node := ctx.nodeByID[id]
-		if isCallableCandidate(node) {
+		if purpose == resolverContextFull && isCallableCandidate(node) {
 			position := (basetypes.LexicalPosition{Line: node.StartLine, Column: node.StartCol}).Identity()
 			if declaration, ok := node.Meta[basetypes.MetaLexicalDeclaration].(string); ok && declaration != "" {
 				position = declaration
@@ -57,9 +66,13 @@ func (ctx *ResolverContext) buildLexicalFacts(previous map[string]resolverLexica
 			return err
 		}
 		ctx.lexical.files[importBindingFileKey{scopeID: node.ScopeID, filePath: canonicalGraphPath(node.FilePath)}] = index
-		ctx.addLexicalPackageFile(node, index)
+		if purpose == resolverContextFull {
+			ctx.addLexicalPackageFile(node, index)
+		}
 	}
-	ctx.indexPHPFunctions()
+	if purpose == resolverContextFull {
+		ctx.indexPHPFunctions()
+	}
 	return nil
 }
 

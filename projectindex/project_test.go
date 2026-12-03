@@ -31,7 +31,7 @@ func TestProjectServicePrepareProject(t *testing.T) {
 		{name: "auto generate missing", mode: ProjectModeAuto, wantBuilds: []string{"generate"}},
 		{name: "auto update valid", mode: ProjectModeAuto, exists: true, valid: true, wantBuilds: []string{"update"}},
 		{name: "auto rebuild invalid", mode: ProjectModeAuto, exists: true, wantBuilds: []string{"generate"}},
-		{name: "auto rebuild after update failure", mode: ProjectModeAuto, exists: true, valid: true, updateErr: errors.New("update"), wantBuilds: []string{"update", "generate"}},
+		{name: "auto rebuild after update failure", mode: ProjectModeAuto, exists: true, valid: true, updateErr: graphdomain.ErrRebuildRequired, wantBuilds: []string{"update", "generate"}},
 		{name: "ensure generate missing", mode: ProjectModeEnsure, wantBuilds: []string{"generate"}},
 		{name: "ensure reuse valid", mode: ProjectModeEnsure, exists: true, valid: true},
 		{name: "ensure rebuild invalid", mode: ProjectModeEnsure, exists: true, wantBuilds: []string{"generate"}},
@@ -49,7 +49,8 @@ func TestProjectServicePrepareProject(t *testing.T) {
 			generated := graphdomain.PreparationDiagnostics{FailedFiles: []string{"bad.go"}}
 			updated := graphdomain.PreparationDiagnostics{QuarantinedFiles: 2}
 			service, err := NewProjectService(ProjectDependencies{
-				Stat: os.Stat,
+				ValidateReady: func(context.Context, string) error { return nil },
+				Stat:          os.Stat,
 				Validate: func(context.Context, string) error {
 					if test.valid {
 						return nil
@@ -102,9 +103,10 @@ func TestProjectServicePassesSemanticConfigToBuild(t *testing.T) {
 	path := filepath.Join(root, "codeindex.sqlite")
 	var got ProjectBuild
 	service, err := NewProjectService(ProjectDependencies{
-		Stat:       os.Stat,
-		Validate:   func(context.Context, string) error { return errors.New("invalid") },
-		StagedPath: func(string) (string, func(), error) { return filepath.Join(root, "staged"), func() {}, nil },
+		ValidateReady: func(context.Context, string) error { return nil },
+		Stat:          os.Stat,
+		Validate:      func(context.Context, string) error { return errors.New("invalid") },
+		StagedPath:    func(string) (string, func(), error) { return filepath.Join(root, "staged"), func() {}, nil },
 		Generate: func(_ context.Context, build ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 			got = build
 			return graphdomain.PreparationDiagnostics{}, nil

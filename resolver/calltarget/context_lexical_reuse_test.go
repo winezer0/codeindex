@@ -88,6 +88,79 @@ func TestResolverContextReuseKeepsMutableStateFresh(t *testing.T) {
 	require.Nil(t, r.lexicalReuse.decoded)
 }
 
+// TestPendingContextReuseRefreshesGraph checks cross-batch graph changes and exact wire validation.
+func TestPendingContextReuseRefreshesGraph(t *testing.T) {
+	g, caller, file := contextReuseFixture(t, 3)
+	r := New(g)
+	release := r.ReuseLexicalSnapshots()
+	t.Cleanup(release)
+	first, err := r.buildResolverContextInSession(t.Context())
+	require.NoError(t, err)
+	second, err := r.buildPendingResolverContext(t.Context())
+	require.NoError(t, err)
+	require.Same(t, first.lexical.decoded[file.ID].index, second.lexical.decoded[file.ID].index)
+	require.NotEmpty(t, first.lexical.callables)
+	require.NotEmpty(t, first.lexical.packages)
+	require.Empty(t, second.lexical.callables)
+	require.Empty(t, second.lexical.packages)
+	require.Empty(t, second.lexical.phpFunctions)
+	require.Equal(t, first.lexical.files, second.lexical.files)
+	added := builtinBoundaryNode(t, "Added", "caller.go", basetypes.LanguageGo, basetypes.KindFunction)
+	require.NoError(t, g.AddNodeContext(t.Context(), added))
+	third, err := r.buildPendingResolverContext(t.Context())
+	require.NoError(t, err)
+	require.Contains(t, third.nodeByID, added.ID)
+	require.NotContains(t, second.nodeByID, added.ID)
+	require.Equal(t, caller.Name, third.nodeByID[caller.ID].Name)
+	file.Meta[basetypes.MetaLexicalSnapshot] = "{"
+	require.NoError(t, g.AddNodeContext(t.Context(), file))
+	_, err = r.buildPendingResolverContext(t.Context())
+	require.ErrorContains(t, err, caller.FilePath)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = r.buildPendingResolverContext(cancelled)
+	require.ErrorIs(t, err, context.Canceled)
+	release()
+	require.Nil(t, r.lexicalReuse.decoded)
+}
+
+// TestPendingContextCallsiteOrderMatchesFull checks the exact consumed order across fresh graph reads.
+func TestPendingContextCallsiteOrderMatchesFull(t *testing.T) {
+	g, caller, _ := contextReuseFixture(t, 2)
+	caller.UnitID = "test-unit"
+	caller.Meta = map[string]any{basetypes.MetaMemoryLocation: "test-object", basetypes.MetaValueAccess: basetypes.ValueAccessBind}
+	require.NoError(t, g.AddNodeContext(t.Context(), caller))
+	ownership := &basetypes.Edge{From: caller.ID, To: caller.ID, Kind: basetypes.EdgeDefines, Origin: basetypes.OriginASTResolved}
+	require.NoError(t, g.AddEdgeContext(t.Context(), ownership))
+	for _, line := range []int{20, 2, 10} {
+		for _, kind := range []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeValueFlow} {
+			edge := &basetypes.Edge{From: caller.ID, To: caller.ID, Kind: kind, SourceFile: caller.FilePath, Line: line, SourceCol: 1, Origin: basetypes.OriginASTResolved}
+			require.NoError(t, g.AddEdgeContext(t.Context(), edge))
+		}
+	}
+	r := New(g)
+	for range 2 {
+		pending, err := r.buildPendingResolverContext(t.Context())
+		require.NoError(t, err)
+		full, err := buildResolverContext(t.Context(), g)
+		require.NoError(t, err)
+		require.Equal(t, full.callsBySite, pending.callsBySite)
+		require.Equal(t, full.nodesByName, pending.nodesByName)
+		require.ElementsMatch(t, full.edges, pending.edges)
+		require.Len(t, pending.outEdgesByNode, len(full.outEdgesByNode))
+		for id, edges := range full.outEdgesByNode {
+			// Purpose-specific consumers may order a subsequence; every context still retains the same edge membership.
+			require.ElementsMatch(t, edges, pending.outEdgesByNode[id])
+		}
+		require.Equal(t, []*basetypes.Edge{ownership}, pending.inEdgesByNode[caller.ID])
+		require.Greater(t, len(full.inEdgesByNode[caller.ID]), len(pending.inEdgesByNode[caller.ID]))
+		require.NotEmpty(t, full.nodesByUnitAndName)
+		require.NotEmpty(t, full.referencesByObject)
+		require.Empty(t, pending.nodesByUnitAndName)
+		require.Empty(t, pending.referencesByObject)
+	}
+}
+
 // TestResolverContextReuseSeparatesScopes checks same-path files and current package environments.
 func TestResolverContextReuseSeparatesScopes(t *testing.T) {
 	g, caller, file := contextReuseFixture(t, 1)

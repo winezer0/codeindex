@@ -281,7 +281,8 @@ func TestServiceErrors(t *testing.T) {
 func testProjectService(t *testing.T, stat func(string) (os.FileInfo, error), generate func(context.Context, ProjectBuild) error) *ProjectService {
 	t.Helper()
 	service, err := NewProjectService(ProjectDependencies{
-		Stat: stat, Validate: func(context.Context, string) error { return nil },
+		ValidateReady: func(context.Context, string) error { return nil },
+		Stat:          stat, Validate: func(context.Context, string) error { return nil },
 		StagedPath: func(path string) (string, func(), error) { return path + ".staged", func() {}, nil },
 		Generate: func(ctx context.Context, build ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 			return graphdomain.PreparationDiagnostics{}, generate(ctx, build)

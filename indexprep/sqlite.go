@@ -53,9 +53,8 @@ type Request struct {
 	OutputPath  string
 	IndexConfig indexer.IndexConfig
 	Timeout     time.Duration
-	// PrivateStaging requires a new unpublished output file owned by the caller.
-	// It allows transactional edge-index deferral during a full shadow transfer.
-	PrivateStaging bool
+	// Staging identifies new or copied unpublished output owned by the caller.
+	Staging StagingMode
 	// MaxSQLiteConnections caps the indexer's read pool. Zero follows MaxWorkers.
 	MaxSQLiteConnections int
 	// SQLitePageCacheBytes is a per-connection SQLite page-cache soft budget.
@@ -97,8 +96,8 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if update && request.PrivateStaging {
-		return Result{}, errors.New(privateStagingUpdateError)
+	if err := validateStaging(request.Staging, update); err != nil {
+		return Result{}, err
 	}
 	if request.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -146,12 +145,13 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 		pageCacheBytes = DefaultSQLitePageCacheBytes
 	}
 	openStore := graph_sqlite.OpenWithOptions
-	if request.PrivateStaging {
+	if request.Staging == StagingNew {
 		openStore = graph_sqlite.OpenNewPrivateWithOptions
 	}
 	store, err := openStore(path, graph_sqlite.OpenOptions{
 		MaxOpenConnections: maxConnections,
 		PageCacheBytes:     pageCacheBytes,
+		Purpose:            stagingPurpose(request.Staging),
 	})
 	if err != nil {
 		openOperation.Finish(err, 0)
@@ -164,27 +164,13 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 			return Result{}, err
 		}
 	}
-	registry := indexer.NewRegistryWithOptions(config.ParserOptions)
-	defer func() { err = joinCloseError(err, registry.Close(), closeRegistryError) }()
-	idx, err := indexer.New(store, registry, config, nil)
-	if err != nil {
-		return Result{}, fmt.Errorf(createIndexerError, err)
-	}
-	defer func() { err = joinCloseError(err, idx.Close(), closeIndexerError) }()
 	result.Path = path
-	if update {
-		result.Index, err = idx.ReindexCurrentFilesContext(ctx, root)
-		if err != nil {
-			return result, fmt.Errorf(updateError, err)
-		}
-	} else {
-		result.Index, err = idx.IndexCtx(ctx, root)
-		if err != nil {
-			return result, fmt.Errorf(buildError, err)
-		}
+	result.Index, err = indexStore(ctx, root, store, config, update)
+	if err != nil {
+		return result, err
 	}
 	checkpoint := publisher.Start(indexprogress.PhasePublish, indexprogress.OperationCheckpoint, indexprogress.UnitOperations, 1, 0)
-	if err := store.CheckpointWAL(); err != nil {
+	if err := store.Seal(ctx); err != nil {
 		checkpoint.Finish(err, 0)
 		return result, fmt.Errorf(checkpointError, err)
 	}

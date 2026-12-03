@@ -58,7 +58,7 @@ func rustLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string)
 		return path == ""
 	}
 	if !hasReceiverHint(edge) && edgeReceiverName(edge) == "" {
-		if ctx != nil && lexicalSelectedClosure(edge, result.Binding, ctx.nodeByID[edge.To]) {
+		if ctx != nil && lexicalSelectedCallable(edge, result.Binding, ctx.nodeByID[edge.To]) {
 			return false
 		}
 		return result.Binding.Kind != basetypes.LexicalFunction && result.Binding.Kind != basetypes.LexicalType
@@ -118,7 +118,7 @@ func rustLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *base
 	}
 	selected := lexicalLookup(ctx, edge, name)
 	if selected.State == basetypes.LexicalBound && selected.Binding.CallableDeclaration != nil {
-		return lexicalSelectedClosure(edge, selected.Binding, node), true
+		return lexicalSelectedCallable(edge, selected.Binding, node), true
 	}
 	if selected.State == basetypes.LexicalBound && selected.Binding.Kind == basetypes.LexicalImport {
 		return false, false

@@ -14,7 +14,7 @@ import (
 func phpCanonicalName(name string) string { return strings.ToLower(strings.Trim(name, "\\")) }
 
 // indexPHPNodeNames adds language-canonical aliases without changing source spelling or identity.
-func (ctx *ResolverContext) indexPHPNodeNames(node *basetypes.Node) {
+func (ctx *ResolverContext) indexPHPNodeNames(node *basetypes.Node, purpose resolverContextPurpose) {
 	if node.Language != basetypes.LanguagePHP || node.Name == "" {
 		return
 	}
@@ -28,7 +28,7 @@ func (ctx *ResolverContext) indexPHPNodeNames(node *basetypes.Node) {
 		}
 		seen[alias] = true
 		ctx.nodesByName[alias] = append(ctx.nodesByName[alias], node)
-		if node.UnitID != "" {
+		if purpose == resolverContextFull && node.UnitID != "" {
 			key := node.UnitID + "\x00" + alias
 			ctx.nodesByUnitAndName[key] = append(ctx.nodesByUnitAndName[key], node)
 		}

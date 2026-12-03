@@ -23,21 +23,23 @@ func TestPrivateStagingWorkerRequestRoundTrip(t *testing.T) {
 	}{{"ordinary", false}, {"private", true}} {
 		t.Run(test.name, func(t *testing.T) {
 			request := DefaultRequest(t.TempDir())
-			require.False(t, request.PrivateStaging)
-			request.PrivateStaging = test.private
+			require.Equal(t, StagingNone, request.Staging)
+			if test.private {
+				request.Staging = StagingNew
+			}
 			wire, err := encodeWorkerRequest(request, workerGenerate, "")
 			require.NoError(t, err)
 			data, err := json.Marshal(wire)
 			require.NoError(t, err)
 			var payload map[string]json.RawMessage
 			require.NoError(t, json.Unmarshal(data, &payload))
-			_, exists := payload["private_staging"]
+			_, exists := payload["staging"]
 			require.Equal(t, test.private, exists)
 			var received workerRequest
 			require.NoError(t, json.Unmarshal(data, &received))
 			decoded, err := decodeWorkerRequest(received)
 			require.NoError(t, err)
-			require.Equal(t, test.private, decoded.PrivateStaging)
+			require.Equal(t, request.Staging, decoded.Staging)
 		})
 	}
 }
@@ -54,7 +56,7 @@ func TestPrivateStagingGenerate(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(root, name), data, 0o600))
 			}
 			request := DefaultRequest(root)
-			request.PrivateStaging = true
+			request.Staging = StagingNew
 			request.OutputPath = filepath.Join(t.TempDir(), "private.sqlite")
 			request.IndexConfig.MaxWorkers = 1
 			request.IndexConfig.CrashIsolation = false
@@ -77,6 +79,27 @@ func TestPrivateStagingGenerate(t *testing.T) {
 			require.NoError(t, ValidateAnalysisContract(t.Context(), result.Path))
 			require.Greater(t, preparationSourceLine(t, result.Path), 0)
 			requirePrivateStagingIndexes(t, result.Path)
+			require.NoError(t, ValidateArtifactReady(t.Context(), result.Path))
+			original, err := os.ReadFile(result.Path)
+			require.NoError(t, err)
+			updated := request
+			updated.Staging = StagingCopied
+			updated.OutputPath = filepath.Join(t.TempDir(), "copied.sqlite")
+			if mode == "worker" {
+				frame := runPrivateStagingWorker(t, updated, workerUpdate, result.Path)
+				require.Equal(t, workerResult, frame.Type, frame.Error)
+			} else {
+				require.NoError(t, CopyExistingIndex(t.Context(), result.Path, updated.OutputPath))
+				_, err = Update(t.Context(), updated)
+				require.NoError(t, err)
+			}
+			require.NoError(t, ValidateArtifactReady(t.Context(), updated.OutputPath))
+			require.NoError(t, ValidateAnalysisContract(t.Context(), updated.OutputPath))
+			require.Equal(t, preparationSourceLine(t, result.Path), preparationSourceLine(t, updated.OutputPath))
+			requirePrivateStagingIndexes(t, updated.OutputPath)
+			after, err := os.ReadFile(result.Path)
+			require.NoError(t, err)
+			require.Equal(t, original, after)
 		})
 	}
 }
@@ -89,7 +112,7 @@ func TestPrivateStagingExistingArtifacts(t *testing.T) {
 				t.Run("existing"+suffix, func(t *testing.T) {
 					request := DefaultRequest(t.TempDir())
 					request.OutputPath = filepath.Join(t.TempDir(), "private.sqlite")
-					request.PrivateStaging = true
+					request.Staging = StagingNew
 					marker := []byte("previous artifact must remain byte-for-byte unchanged")
 					require.NoError(t, os.WriteFile(request.OutputPath+suffix, marker, 0o600))
 					if mode == "worker" {
@@ -119,7 +142,7 @@ func TestPrivateStagingUpdateRejectedBeforeCopy(t *testing.T) {
 	for _, mode := range []string{"native", "fallback", "isolated", "worker"} {
 		t.Run(mode, func(t *testing.T) {
 			request := DefaultRequest(t.TempDir())
-			request.PrivateStaging = true
+			request.Staging = StagingNew
 			request.OutputPath = filepath.Join(t.TempDir(), "published.sqlite")
 			source := filepath.Join(t.TempDir(), "source.sqlite")
 			require.NoError(t, os.WriteFile(source, []byte("different source index"), 0o600))
@@ -156,7 +179,7 @@ func TestPrivateStagingUpdateRejectedBeforeCopy(t *testing.T) {
 // TestPrivateStagingCancellationAfterOpenRetainsSchema checks cleanup after reservation and an opened store.
 func TestPrivateStagingCancellationAfterOpenRetainsSchema(t *testing.T) {
 	request := DefaultRequest(t.TempDir())
-	request.PrivateStaging = true
+	request.Staging = StagingNew
 	request.OutputPath = filepath.Join(t.TempDir(), "cancelled-private.sqlite")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

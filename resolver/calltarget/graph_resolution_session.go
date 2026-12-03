@@ -117,18 +117,6 @@ func receiverNodeScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, node *
 }
 
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
-func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*basetypes.Edge, error) {
-	if g == nil {
-		return nil, nil
-	}
-	edges, err := graph_store.ReadAllEdgesStrict(runCtx, g)
-	if err != nil {
-		return nil, err
-	}
-	sortResolverEdges(edges)
-	return edges, nil
-}
-
 // resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
 func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *basetypes.Edge, targetName string) (bool, error) {
 	if resolvedCallTargetMatches(call, targetName) {
@@ -174,11 +162,13 @@ func inheritSyntheticNodeContext(tn *basetypes.ToNode, language *string, node *b
 		*language = node.Language
 	}
 }
+// hasStrongCallsiteEvidence reads the existing line bucket without narrowing legacy evidence by column.
 func hasStrongCallsiteEvidence(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
 		return false
 	}
-	for _, candidate := range ctx.edges {
+	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
+	for _, candidate := range ctx.callsBySite[key] {
 		if candidate == nil || candidate == edge || candidate.Kind != basetypes.EdgeCalls {
 			continue
 		}
