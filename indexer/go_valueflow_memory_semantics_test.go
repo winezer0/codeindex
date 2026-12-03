@@ -111,6 +111,78 @@ func copy(input, replacement string) {
 	}
 }
 
+// TestGoInlinePointerLiteralPersistsAcrossBackends checks source-anchored allocations after SQLite reopen.
+func TestGoInlinePointerLiteralPersistsAcrossBackends(t *testing.T) {
+	fixture := NewRepoFixture().SetGoMod("example.com/valueflow").AddFile("main.go", `package sample
+type Nested struct{ F string }
+type Box struct{ P *Nested }
+func sink(string) {}
+func run(first, second string) {
+ x := Box{P: &Nested{F: first}}
+ sink(x.P.F)
+ old := x.P
+ x.P = &Nested{F: second}
+ sink(x.P.F)
+ sink(old.F)
+}`)
+	root := fixture.Write(t)
+	options := pipeline.FullValueFlowOptions()
+	config := DefaultConfig()
+	config.ParserOptions = options
+	var baselineNodes []*basetypes.Node
+	var baselineEdges []*basetypes.Edge
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			var store graph_store.ContextGraphWriter
+			var sqliteStore *graph_sqlite.Store
+			var sqlitePath string
+			if backend == "memory" {
+				store = graph_memory.New()
+			} else {
+				sqlitePath = filepath.Join(t.TempDir(), "inline-pointer.sqlite")
+				var err error
+				sqliteStore, err = graph_sqlite.Open(sqlitePath)
+				require.NoError(t, err)
+				store = sqliteStore
+			}
+			registry := tsmgr.NewRegistry()
+			registry.RegisterAllWithOptions(options)
+			idx, err := indexer.New(store, registry, config, nil)
+			require.NoError(t, err)
+			indexed, err := idx.IndexCtx(t.Context(), root)
+			require.NoError(t, err)
+			require.Empty(t, indexed.FailedFiles)
+			require.NoError(t, idx.Close())
+
+			var nodes []*basetypes.Node
+			var edges []*basetypes.Edge
+			if backend == "sqlite" {
+				require.NoError(t, sqliteStore.Close())
+				reader, err := graph_sqlite.OpenReadOnly(sqlitePath)
+				require.NoError(t, err)
+				nodes = graph_testutil.AllNodes(t, t.Context(), reader)
+				edges = graph_testutil.AllEdges(t, t.Context(), reader)
+				require.NoError(t, reader.Close())
+			} else {
+				nodes = graph_testutil.AllNodes(t, t.Context(), store)
+				edges = graph_testutil.AllEdges(t, t.Context(), store)
+			}
+			for _, test := range []struct {
+				line int
+				want goPersistedValueSource
+			}{{line: 7, want: goPersistedValueSource{line: 6}}, {line: 10, want: goPersistedValueSource{line: 9}}, {line: 11, want: goPersistedValueSource{line: 6}}} {
+				require.Contains(t, persistedGoReadSources(nodes, edges, test.line), test.want, "read at line %d", test.line)
+			}
+			if baselineNodes == nil {
+				baselineNodes, baselineEdges = nodes, edges
+				return
+			}
+			require.Equal(t, canonicalGraphSignatures(t, baselineNodes), canonicalGraphSignatures(t, nodes))
+			require.Equal(t, canonicalGraphSignatures(t, baselineEdges), canonicalGraphSignatures(t, edges))
+		})
+	}
+}
+
 // canonicalGraphSignatures compares semantic JSON facts independently of in-memory Go map value types.
 func canonicalGraphSignatures[T any](t *testing.T, values []T) []string {
 	t.Helper()
