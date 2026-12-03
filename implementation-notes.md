@@ -6087,3 +6087,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 共享可变事实无法隔离会话对 metadata 的修改。写时复制需要改造各类写入口，以及原地修改边和导入事实的所有权。事实快照沿用主事实复制逻辑，省掉 resolver 不查询的次级结构。本机改动前目标 Memory 测试用时 0.70 秒，原始三分钟超时未复现，无法确认回归来源。
 
 同进程对照容量基准使用 GOMAXPROCS=8、550ms、count=2。4,096 节点和 8,192 边的会话耗时从 35.75–39.54ms 降到 29.33–29.54ms，分配从 24.59MB 降到 14.12MB，复制的次级节点／边引用从 20,480 降到 0。仅含锁获取和事实捕获的基准为 13.72–15.19ms。节点密集和边密集场景分别从 18.92MB 降到 10.90MB、11.48MB 降到 8.35MB。完整 FullValueFlow Go 条件引用用例在三分钟上限内通过，Memory 与 SQLite 合计 1.47 秒。
+
+## 2026-12-03 Pending 参数绑定读取复用候选
+
+- worker profile 的旧样本中，`positionalArgumentTarget` 及其 `GetInEdges` 调用累计约 5.86 GB 分配；这是累计分配，不代表同时驻留内存。`MaterializeBindingsWithPolicy` 在重复绑定检测和逐参数重写期间反复读取同一 callee 的 `ParamOf` 边与声明节点。
+- 新增只在一次绑定 pass 内生效的 reader，缓存经严格读取校验后的 `ParamOf` 入边及节点；每次方法调用重新创建，保留错误和取消检查，不跨 pass 保存可变事实。回归覆盖同 pass 复用、下一 pass 新增参数后的刷新，以及缓存命中时的取消上下文。
+- 固定 Enola 单次 O1 与现有 main O1 对比：wall 335.816 秒（-6.49%）、worker CPU 573.484 秒（-6.75%）、Job commit 4,101,902,336 字节（持平）、工作集 4,099,493,888 字节（+1.04%）。对同一 audit-projection 候选已有 O1 样本，wall -0.21%、CPU -1.69%、Job commit -3.67%、工作集 -2.23%；`materialize_params` 阶段 20.943→18.465 秒，`materialize_final_params` 5.809→3.575 秒。以上是单次非配对样本，阶段改善不能替代稳定的全程收益，不能宣称该缓存单独取得了超过 5% 的端到端收益。
+- 429 个索引文件及 1365 份源码字节清单一致；八类事实表、质量、SQLite/FK/端点、FTS、scope/schema/分析身份全部通过。dataflow 包 79 个测试及缺失外部样例的单测均通过；pipeline 包覆盖率 80.3%，一次秒级计时断言失败后单测重跑通过，未重跑全包。机器证据在 `LocalAppData/mgcodesec/benchmark-results/dataflow-parameter-cache-20261203`；该候选仍留在本地实验分支，未合并或推送。

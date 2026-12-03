@@ -83,7 +83,8 @@ func MaterializeBindingsWithPolicy(ctx context.Context, g graph_store.ContextGra
 	for e := range retSeq {
 		retEdges = append(retEdges, e)
 	}
-	conflicts, err := duplicateArgumentBindings(ctx, g, argEdges)
+	parameterReader := newBindingParameterReader(g)
+	conflicts, err := duplicateArgumentBindings(ctx, parameterReader, argEdges)
 	if err != nil {
 		return err
 	}
@@ -92,7 +93,7 @@ func MaterializeBindingsWithPolicy(ctx context.Context, g graph_store.ContextGra
 		if conflicts[e] {
 			continue
 		}
-		if err := rewriteArgOf(ctx, g, e); err != nil {
+		if err := rewriteArgOfWithReader(ctx, g, parameterReader, e); err != nil {
 			return err
 		}
 	}
@@ -113,13 +114,71 @@ func MaterializeBindingsWithPolicy(ctx context.Context, g graph_store.ContextGra
 	return nil
 }
 
+// bindingParameterReader reuses parameter declarations only for one binding pass.
+// The pass may retarget argument edges, but it does not mutate ParamOf edges or nodes.
+type bindingParameterReader struct {
+	graph_store.ContextGraphReader
+	inEdges map[string][]*basetypes.Edge
+	nodes   map[string]*basetypes.Node
+}
+
+func newBindingParameterReader(reader graph_store.ContextGraphReader) *bindingParameterReader {
+	return &bindingParameterReader{
+		ContextGraphReader: reader,
+		inEdges:            make(map[string][]*basetypes.Edge),
+		nodes:              make(map[string]*basetypes.Node),
+	}
+}
+
+func (reader *bindingParameterReader) GetInEdgesContext(ctx context.Context, ownerID string) ([]*basetypes.Edge, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if edges, ok := reader.inEdges[ownerID]; ok {
+		return edges, nil
+	}
+	incoming, err := graph_store.ReadInEdgesStrict(ctx, reader.ContextGraphReader, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	parameters := make([]*basetypes.Edge, 0, len(incoming))
+	for _, edge := range incoming {
+		if edge == nil || edge.Kind == basetypes.EdgeParamOf {
+			parameters = append(parameters, edge)
+		}
+	}
+	reader.inEdges[ownerID] = parameters
+	return parameters, nil
+}
+
+func (reader *bindingParameterReader) GetNodeContext(ctx context.Context, nodeID string) (*basetypes.Node, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if node, ok := reader.nodes[nodeID]; ok {
+		return node, nil
+	}
+	node, err := graph_store.ReadNodeStrict(ctx, reader.ContextGraphReader, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	reader.nodes[nodeID] = node
+	return node, nil
+}
+
 type argumentCallSite struct {
 	callee, file, caller string
 	line, col            int
 }
 
 // duplicateArgumentBindings finds positional and named edges that bind one parameter at the same call.
-func duplicateArgumentBindings(ctx context.Context, g graph_store.ContextReader, edges []*basetypes.Edge) (map[*basetypes.Edge]bool, error) {
+func duplicateArgumentBindings(ctx context.Context, g graph_store.ContextGraphReader, edges []*basetypes.Edge) (map[*basetypes.Edge]bool, error) {
 	groups := make(map[argumentCallSite][]*basetypes.Edge)
 	for _, edge := range edges {
 		if edge == nil || edge.Meta == nil || repoutils.IsUnresolvedTarget(edge.To) || basetypes.IsExternalEdge(edge) {
@@ -175,6 +234,10 @@ func duplicateArgumentBindings(ctx context.Context, g graph_store.ContextReader,
 // and promotes the edge target from the function node to the parameter node at the recorded position.
 // Edges already pointing to a parameter node remain unchanged.
 func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
+	return rewriteArgOfWithReader(ctx, g, newBindingParameterReader(g), e)
+}
+
+func rewriteArgOfWithReader(ctx context.Context, g graph_store.ContextGraphWriter, reader graph_store.ContextGraphReader, e *basetypes.Edge) error {
 	if e == nil || e.Meta == nil {
 		return nil
 	}
@@ -183,7 +246,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 		return nil
 	}
 	to := e.To
-	target, err := graph_store.ReadNodeStrict(ctx, g, to)
+	target, err := graph_store.ReadNodeStrict(ctx, reader, to)
 	if err != nil {
 		return err
 	}
@@ -196,9 +259,9 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	calleeID := to
 	var paramID string
 	if name, _ := e.Meta[basetypes.MetaArgumentName].(string); name != "" {
-		paramID, err = paramNodeByKeyword(ctx, g, calleeID, name)
+		paramID, err = paramNodeByKeyword(ctx, reader, calleeID, name)
 	} else {
-		paramID, err = positionalArgumentTarget(ctx, g, e, pos)
+		paramID, err = positionalArgumentTarget(ctx, reader, e, pos)
 	}
 	if err != nil {
 		return err
