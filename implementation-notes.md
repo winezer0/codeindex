@@ -6122,3 +6122,8 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 接收者类型只接受唯一的非候选 typed_as/instantiates 事实；type_candidate、候选值边、候选节点、冲突类型和冲突返回均保持未知。值来源递归使用路径级循环检查，所有来源必须一致；不恢复旧的按遍历顺序取首项行为。
 - ResolverRuleRevision 123→124，拒绝复用旧裁决图。回归覆盖规范 scope 身份、异语言同名字段、本域候选不受异域字段干扰、候选/冲突类型与逆序插入。初次 scope fixture 因未重建规范 ScopeID 被存储校验拒绝，随后用 BuildScopeID 修正夹具；未放松生产校验。
 - calltarget 与 analysiscontract 完整包测试及 vet 通过，覆盖率分别 82.7% 与 88.1%；真实 GoSec resolution truth 定向通过。本轮未重跑整个 workspace。
+## 2026-12-04 包级初始化 IIFE 数据流
+
+- Parser 将 Go extractor revision 提至106、ParserContractRevision提至129。CodeIndex 版本回归通过，确保旧图不会因新增包级初始化参数与返回值事实而复用。
+- `TestGoValueFlowMemorySemanticsPersistAcrossBackends` 已增加包级初始化 IIFE fixture；Memory 和 SQLite 关闭后只读重开均保留 package Variable 到闭包参数的 `arg_of`、闭包到结果 Variable 的 `returns_to`，且闭包参数仍归属于实际 closure。后端规范化完整节点／边 parity 通过。
+- 完整 Enola 验收尚未运行；E06 本身是正确性修复，不据此宣称性能收益。

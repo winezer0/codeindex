@@ -70,7 +70,11 @@ func makeValue(input string) ReturnItem { return ReturnItem{F: input} }
 func runReturned(input string) {
  value := makeValue(input)
  sink(value.F)
-}`)
+}
+func identity(input string) string { return input }
+var packageSeed = "seed"
+var packageOutput = func(value string) string { return identity(value) }(packageSeed)
+`)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
 	config := DefaultConfig()
@@ -220,6 +224,34 @@ func canonicalGraphSignatures[T any](t *testing.T, values []T) []string {
 // assertGoMemorySemantics checks strong and weak subtree updates plus shallow pointer copies.
 func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	t.Helper()
+	var packageSeed, packageOutput, packageClosure, packageParameter *basetypes.Node
+	for _, node := range nodes {
+		if node.Kind == basetypes.KindVariable && node.Name == "packageSeed" {
+			packageSeed = node
+		}
+		if node.Kind == basetypes.KindVariable && node.Name == "packageOutput" {
+			packageOutput = node
+		}
+		if node.Kind == basetypes.KindClosure {
+			packageClosure = node
+		}
+		if node.Kind == basetypes.KindParam && node.Name == "value" {
+			packageParameter = node
+		}
+	}
+	require.NotNil(t, packageSeed)
+	require.NotNil(t, packageOutput)
+	require.NotNil(t, packageClosure)
+	require.NotNil(t, packageParameter)
+	var packageArgument, packageResult, packageParameterOwner bool
+	for _, edge := range edges {
+		packageArgument = packageArgument || edge.Kind == basetypes.EdgeArgOf && edge.From == packageSeed.ID && edge.To == packageParameter.ID
+		packageResult = packageResult || edge.Kind == basetypes.EdgeReturnsTo && edge.From == packageClosure.ID && edge.To == packageOutput.ID
+		packageParameterOwner = packageParameterOwner || edge.Kind == basetypes.EdgeParamOf && edge.From == packageParameter.ID && edge.To == packageClosure.ID
+	}
+	require.True(t, packageArgument, "package initializer argument should reach the canonical closure parameter")
+	require.True(t, packageResult, "package initializer result should survive persistence")
+	require.True(t, packageParameterOwner, "argument target should belong to the invoked closure")
 	missing := map[int]bool{}
 	for _, node := range nodes {
 		diagnostics, err := basetypes.ValueFlowDiagnostics(node)
