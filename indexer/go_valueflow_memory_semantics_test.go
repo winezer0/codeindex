@@ -74,6 +74,29 @@ func runReturned(input string) {
 func identity(input string) string { return input }
 var packageSeed = "seed"
 var packageOutput = func(value string) string { return identity(value) }(packageSeed)
+func replacedParameter(input string) ReturnItem {
+ input = "safe"
+ return ReturnItem{F:input}
+}
+func runReplaced(input string) {
+ value := replacedParameter(input)
+ sink(value.F)
+}
+func runCallback(input string, makeValue func(string) ReturnItem) {
+ value := makeValue(input)
+ sink(value.F)
+}
+func runIndependent(first, second, third string) {
+ a := &RangeItem{F:first}
+ b := &RangeItem{F:second}
+ values := []*RangeItem{a,b}
+ for _, item := range values { sink(item.F) }
+ sink(a.F)
+ for _, item := range values { item.F = third }
+ sink(a.F)
+ a.F = third
+ sink(a.F)
+}
 `)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
@@ -121,6 +144,7 @@ var packageOutput = func(value string) string { return identity(value) }(package
 			}
 
 			assertGoMemorySemantics(t, nodes, edges)
+			assertGoReviewedMemorySemantics(t, nodes, edges)
 			if baselineNodes == nil {
 				baselineNodes, baselineEdges = nodes, edges
 				return
@@ -128,6 +152,37 @@ var packageOutput = func(value string) string { return identity(value) }(package
 			require.Equal(t, canonicalGraphSignatures(t, baselineNodes), canonicalGraphSignatures(t, nodes), "serialized node facts must match")
 			require.Equal(t, canonicalGraphSignatures(t, baselineEdges), canonicalGraphSignatures(t, edges), "serialized edge facts must match")
 		})
+	}
+}
+
+// assertGoReviewedMemorySemantics checks the actual persisted facts, including SQLite read-only reopen.
+func assertGoReviewedMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge) {
+	t.Helper()
+	for _, test := range []struct {
+		line int
+		want []goPersistedValueSource
+	}{
+		{line: 59, want: []goPersistedValueSource{{line: 58, candidate: true}}},
+		{line: 63, want: []goPersistedValueSource{{line: 62, candidate: true}}},
+		{line: 69, want: []goPersistedValueSource{{line: 66, candidate: true}, {line: 67, candidate: true}}},
+		{line: 70, want: []goPersistedValueSource{{line: 66}}},
+		{line: 72, want: []goPersistedValueSource{{line: 66, candidate: true}, {line: 71, candidate: true}}},
+		{line: 74, want: []goPersistedValueSource{{line: 73}}},
+	} {
+		require.Equal(t, test.want, persistedGoReadSources(nodes, edges, test.line), "reviewed read at line %d", test.line)
+	}
+	// Default indexing retains an opaque field fallback. It must never be
+	// mistaken for the direct parameter proof rejected by the parser.
+	for _, node := range nodes {
+		if node.Name != "$access_value" || node.StartLine != 59 && node.StartLine != 63 {
+			continue
+		}
+		for _, edge := range edges {
+			if edge.To == node.ID && edge.Kind == basetypes.EdgeValueFlow {
+				require.Equal(t, basetypes.ValueAssumptionOpaqueField, edge.Meta[basetypes.MetaValueAssumption])
+				require.Equal(t, true, edge.Meta[basetypes.MetaCandidate])
+			}
+		}
 	}
 }
 

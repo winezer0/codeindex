@@ -6127,3 +6127,9 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - Parser 将 Go extractor revision 提至106、ParserContractRevision提至129。CodeIndex 版本回归通过，确保旧图不会因新增包级初始化参数与返回值事实而复用。
 - `TestGoValueFlowMemorySemanticsPersistAcrossBackends` 已增加包级初始化 IIFE fixture；Memory 和 SQLite 关闭后只读重开均保留 package Variable 到闭包参数的 `arg_of`、闭包到结果 Variable 的 `returns_to`，且闭包参数仍归属于实际 closure。后端规范化完整节点／边 parity 通过。
 - 完整 Enola 验收尚未运行；E06 本身是正确性修复，不据此宣称性能收益。
+
+## 2026-12-04 E04/E05 复审修复的持久化回归
+
+- Parser 复审修复了 range 全局 alias 污染与返回摘要的调用目标/未修改形参证明，详见 Parser 同日实施记录。Go extractor revision 从106更新为107，防止旧图继续复用错误事实；ParserContract 保持129。
+- 扩展 TestGoValueFlowMemorySemanticsPersistAcrossBackends：同时验证被覆盖形参/同名回调仅保留 opaque_field_content 候选回退、只读 range 不污染独立指针、迭代写入逐候选弱更新，以及循环后独立强覆盖。Memory 与 SQLite 关闭后只读重开对完整 nodes/edges 语义签名相等，精确来源行、candidate 与 fallback assumption 均有断言。
+- 相关 analysiscontract/indexer 定向集成测试与 vet 通过。先前 Enola 数据是修复前版本，不将其验收结论直接转移到 revision107；新版本完整固定输入验收另行记录。
