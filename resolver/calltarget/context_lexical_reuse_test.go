@@ -149,7 +149,7 @@ func TestPendingContextCallsiteOrderMatchesFull(t *testing.T) {
 		require.ElementsMatch(t, full.edges, pending.edges)
 		require.Len(t, pending.outEdgesByNode, len(full.outEdgesByNode))
 		for id, edges := range full.outEdgesByNode {
-			// Full contexts sort the global edge list; pending ownership checks consume membership only.
+			// Purpose-specific consumers may order a subsequence; every context still retains the same edge membership.
 			require.ElementsMatch(t, edges, pending.outEdgesByNode[id])
 		}
 		require.Equal(t, []*basetypes.Edge{ownership}, pending.inEdgesByNode[caller.ID])

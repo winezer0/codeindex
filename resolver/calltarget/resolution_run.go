@@ -542,6 +542,9 @@ func buildResolverContextForPurpose(runCtx context.Context, g graph_store.Contex
 		return nil, err
 	}
 	sortResolverContext(ctx)
+	if purpose == resolverContextPending {
+		sortPendingJavaParentEdges(ctx)
+	}
 	if err := ctx.buildReachabilityIndex(g); err != nil {
 		return nil, err
 	}
