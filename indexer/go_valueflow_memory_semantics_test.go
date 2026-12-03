@@ -1,0 +1,199 @@
+package indexer_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
+	"github.com/winezer0/parser/tsmgr"
+)
+
+// TestGoValueFlowMemorySemanticsPersistAcrossBackends checks exact source facts after SQLite reopen.
+func TestGoValueFlowMemorySemanticsPersistAcrossBackends(t *testing.T) {
+	fixture := NewRepoFixture().SetGoMod("example.com/valueflow").AddFile("main.go", `package sample
+type Nested struct{ F, G string }
+type Box struct{ N Nested }
+func sink(string) {}
+func overwrite(input string, flag bool) {
+ var x Box
+ x.N.F = input
+ x.N.G = input
+ x.N = Nested{}
+ sink(x.N.F)
+ sink(x.N.G)
+ x.N.F = input
+ if flag { x.N = Nested{} }
+ sink(x.N.F)
+}
+type PointerBox struct{ P *Nested; V Nested }
+func copy(input, replacement string) {
+ p := &Nested{}
+ p.F = input
+ x := PointerBox{P: p}
+ x.V.F = input
+ y := x
+ y.P.F = replacement
+ y.V.F = replacement
+ sink(x.P.F)
+ sink(x.V.F)
+ old := x.P
+ q := &Nested{}
+ q.F = input
+ x.P = q
+ sink(old.F)
+ sink(x.P.F)
+}`)
+	root := fixture.Write(t)
+	options := pipeline.FullValueFlowOptions()
+	config := DefaultConfig()
+	config.ParserOptions = options
+	config.MaxWorkers = 1
+
+	var baselineNodes []*basetypes.Node
+	var baselineEdges []*basetypes.Edge
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			var store graph_store.ContextGraphWriter
+			var sqliteStore *graph_sqlite.Store
+			var sqlitePath string
+			if backend == "memory" {
+				store = graph_memory.New()
+			} else {
+				sqlitePath = filepath.Join(t.TempDir(), "valueflow.sqlite")
+				var err error
+				sqliteStore, err = graph_sqlite.Open(sqlitePath)
+				require.NoError(t, err)
+				store = sqliteStore
+			}
+			registry := tsmgr.NewRegistry()
+			registry.RegisterAllWithOptions(options)
+			idx, err := indexer.New(store, registry, config, nil)
+			require.NoError(t, err)
+			indexed, err := idx.IndexCtx(t.Context(), root)
+			require.NoError(t, err)
+			require.Empty(t, indexed.FailedFiles)
+			require.NoError(t, idx.Close())
+
+			var nodes []*basetypes.Node
+			var edges []*basetypes.Edge
+			if backend == "sqlite" {
+				require.NoError(t, sqliteStore.Close())
+				reader, err := graph_sqlite.OpenReadOnly(sqlitePath)
+				require.NoError(t, err)
+				nodes = graph_testutil.AllNodes(t, t.Context(), reader)
+				edges = graph_testutil.AllEdges(t, t.Context(), reader)
+				require.NoError(t, reader.Close())
+			} else {
+				nodes = graph_testutil.AllNodes(t, t.Context(), store)
+				edges = graph_testutil.AllEdges(t, t.Context(), store)
+			}
+
+			assertGoMemorySemantics(t, nodes, edges)
+			if baselineNodes == nil {
+				baselineNodes, baselineEdges = nodes, edges
+				return
+			}
+			require.Equal(t, canonicalGraphSignatures(t, baselineNodes), canonicalGraphSignatures(t, nodes), "serialized node facts must match")
+			require.Equal(t, canonicalGraphSignatures(t, baselineEdges), canonicalGraphSignatures(t, edges), "serialized edge facts must match")
+		})
+	}
+}
+
+// canonicalGraphSignatures compares semantic JSON facts independently of in-memory Go map value types.
+func canonicalGraphSignatures[T any](t *testing.T, values []T) []string {
+	t.Helper()
+	signatures := make([]string, 0, len(values))
+	for _, value := range values {
+		encoded, err := json.Marshal(value)
+		require.NoError(t, err)
+		var normalized any
+		require.NoError(t, json.Unmarshal(encoded, &normalized))
+		encoded, err = json.Marshal(normalized)
+		require.NoError(t, err)
+		hash := sha256.Sum256(encoded)
+		signatures = append(signatures, fmt.Sprintf("%T:%s", value, hex.EncodeToString(hash[:])))
+	}
+	sort.Strings(signatures)
+	return signatures
+}
+
+// assertGoMemorySemantics checks strong and weak subtree updates plus shallow pointer copies.
+func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge) {
+	t.Helper()
+	missing := map[int]bool{}
+	for _, node := range nodes {
+		diagnostics, err := basetypes.ValueFlowDiagnostics(node)
+		require.NoError(t, err)
+		for _, diagnostic := range diagnostics {
+			if diagnostic.Code == basetypes.GapValueDefinitionMissing {
+				missing[diagnostic.Line] = true
+			}
+		}
+	}
+	require.True(t, missing[10], "strong parent replacement must retain the missing child-field diagnostic")
+	require.True(t, missing[11], "strong parent replacement must retain the sibling child-field diagnostic")
+	for _, test := range []struct {
+		line          int
+		forbiddenLine int
+		wantSource    goPersistedValueSource
+		want          bool
+	}{
+		{line: 10, forbiddenLine: 7},
+		{line: 11, forbiddenLine: 8},
+		{line: 14, wantSource: goPersistedValueSource{line: 12, candidate: true}, want: true},
+		{line: 25, wantSource: goPersistedValueSource{line: 23}, want: true},
+		{line: 26, wantSource: goPersistedValueSource{line: 21}, want: true},
+		{line: 31, wantSource: goPersistedValueSource{line: 23}, want: true},
+		{line: 32, wantSource: goPersistedValueSource{line: 29}, want: true},
+	} {
+		sources := persistedGoReadSources(nodes, edges, test.line)
+		if test.forbiddenLine > 0 {
+			for _, source := range sources {
+				require.NotEqual(t, test.forbiddenLine, source.line, "read at line %d retained replaced input: %+v", test.line, sources)
+			}
+		}
+		if test.want {
+			require.Contains(t, sources, test.wantSource, "read at line %d: %+v", test.line, sources)
+		}
+	}
+}
+
+type goPersistedValueSource struct {
+	line      int
+	candidate bool
+}
+
+// persistedGoReadSources returns exact write-operation locations reaching one field read.
+func persistedGoReadSources(nodes []*basetypes.Node, edges []*basetypes.Edge, line int) []goPersistedValueSource {
+	nodesByID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		nodesByID[node.ID] = node
+	}
+	var sources []goPersistedValueSource
+	for _, node := range nodes {
+		if node.Name != "$access_value" || node.StartLine != line || node.Meta[basetypes.MetaValueAccess] != basetypes.ValueAccessRead {
+			continue
+		}
+		for _, edge := range edges {
+			if edge.Kind != basetypes.EdgeValueFlow || edge.To != node.ID {
+				continue
+			}
+			if source := nodesByID[edge.From]; source != nil {
+				sources = append(sources, goPersistedValueSource{line: source.StartLine, candidate: edge.Meta[basetypes.MetaCandidate] == true})
+			}
+		}
+	}
+	return sources
+}

@@ -6101,3 +6101,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 路由输入阶段只需同一时点的节点与导入绑定，却通过完整索引读会话复制了二级查找索引。现改用已有 `ContextFactSession`，路径从同一节点快照筛选，并沿用仓库查询排序；保存源回调在会话关闭后执行。Memory/SQLite 回归覆盖作用域过滤、重复文件路径、会话边界、取消与读取错误。
 - 合约包定向完整测试通过，覆盖率 87.6%。Enola 单次 O1 完整事实/FTS/质量/身份/SQLite 完整性验收通过：1365 个源文件、429 个索引文件、FTS 91572 行，八类事实表与现有 main O1 一致。候选二进制 SHA256 `5C2A533102B9ACFF94FAE30A4A7B6D09D60D8CD077F0BD2E1F3E7ED78B8B8F3C`，原始证据在 `LocalAppData/mgcodesec/benchmark-results/router-fact-session-20261203-1013Z`。
 - 相对已有 main O1，本次完整候选 wall 334.434 秒（-6.88%）、CPU 572.188 秒（-6.96%）、Job commit 4065480704 字节（-0.89%）、工作集 4052586496 字节（-0.11%）；相对上节 dataflow 候选单样本分别为 wall -0.41%、CPU -0.23%、Job -0.89%、工作集 -1.14%。这些均为不同时间的单次非配对比较；整体速度改善来自当前候选分支此前优化，不能归因于本次路由会话改动，也未证明本改动单独达到 5% 收益。Job commit 峰值低于 12 GiB；主工作区未修改，未合并或推送。
+
+## 2026-12-03 E02/E03 Go 值流语义验收
+
+- Parser `State.Write` 的父字段强／弱覆盖与 Go 浅复制／指针别名语义已修复；CodeIndex 将共享 `ParserContractRevision` 从 127 提升到 128，使旧图不会沿用旧值流契约。Go extractor revision 保持 102。
+- 新增契约版本回归，确认 127 版本图被拒绝；新增 CodeIndex 端到端 fixture，Memory 与 SQLite 分别索引后比较目标值流、missing 诊断和规范化完整节点／边 JSON。SQLite 关闭并只读重开后再次检查，两个回归均通过。
+- 定向命令 `go test github.com/winezer0/codeindex/analysiscontract github.com/winezer0/codeindex/indexer -run 'TestGoMemorySemanticsRevisionRejectsPreviousGraphs|TestGoValueFlowMemorySemanticsPersistAcrossBackends' -count=1` 与对应两个包的 `go vet` 通过。完整语言／共享状态测试及覆盖率、Go vet 记录见 Parser `implementation-notes.md` 的同日 E02/E03 章节。
+- 固定 Enola 新索引与预修复同参数 O1 的事实差异均限于 Go 节点、边及诊断；SQLite 完整性、外键、端点、Origin、scope、FTS、schema／分析身份均通过。该轮是正确性验收，不是配对性能对比；未据单次 wall/CPU 样本宣称提速。机器原始证据及完整事实差分位于 `LocalAppData/mgcodesec/benchmark-results/valueflow-e02-e03-enola-20261203`。
