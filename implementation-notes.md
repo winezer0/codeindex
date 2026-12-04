@@ -6146,3 +6146,8 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 按执行编排、完成判定/summary、证据资源所有权拆分，证据编码/写入/关闭错误传播；进度回调串行写入并仅保留首组错误，资源只关闭一次。文件创建成功后才赋给接口，避免 typed nil 导致清理异常。父进程不采集隔离 worker 的 CPU profile，资源统计口径不变。
 - 真实 Windows 文件共享冲突在原地/独立 worker 两模式下均先复现退出码 0 的错误，修复后均为 2，失败图仍通过只读分析契约检查。健康索引两模式退出 0；heap 输出失败两模式退出 2、summary 保留原因与成功文件。另覆盖正常 partial 不误拒、失败 stage/diagnostic、timeout 身份、summary 输出失败、并发回调与重复关闭。
 - cmd/indexdiagnostic 整包测试通过，覆盖率 90.6%；资源所有权定向 race 和本包 vet 通过。证据位于仓库外 diagnostic-completion-release-20261204。未修改索引/解析事实语义，复用上一节完整 Enola 验收，不重复进行性能对照，不宣称新增提速。并非所有系统级 I/O 故障均已实际注入，未以覆盖率代替行为证明。
+
+## 2026-12-04 typed 诊断的会话隔离回归
+
+- 从独立候选中保留 `graph_memory` 的 typed `StageDiagnostic` 会话回归：修改 reader 返回的诊断切片不会改写存储源，也不会污染下一次事实/读取会话；nil、空切片、重复记录顺序与 Count 均保持。
+- CodeIndex `graph_memory` 整包测试通过，覆盖率83.9%；新增用例定向 race 和本包 vet 通过。本次只增加回归，不改生产存储逻辑。验收命令和覆盖率产物在仓库外 `merge-next-20261204`。
