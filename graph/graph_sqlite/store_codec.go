@@ -378,8 +378,14 @@ func scanAuditEdge(scanner *sql.Rows, edge *basetypes.Edge) error {
 	if err != nil {
 		return err
 	}
-	if metadata.queryCandidateBranch {
-		edge.Meta = map[string]any{basetypes.MetaQueryCandidateBranch: true}
+	if metadata.queryCandidateBranch || metadata.resolverReason != "" {
+		edge.Meta = make(map[string]any, 2)
+		if metadata.queryCandidateBranch {
+			edge.Meta[basetypes.MetaQueryCandidateBranch] = true
+		}
+		if metadata.resolverReason != "" {
+			edge.Meta[basetypes.MetaResolverReason] = metadata.resolverReason
+		}
 	}
 	return nil
 }

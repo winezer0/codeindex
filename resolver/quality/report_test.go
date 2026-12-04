@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -45,6 +46,30 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginLSPResolved])
 	require.Equal(t, 2, report.ByOrigin[basetypes.OriginTextMatched])
 }
+
+func TestBuildResolutionReportSQLiteProjectionMatchesMemory(t *testing.T) {
+	ctx := context.Background()
+	memory := graph_memory.New()
+	sqlite, err := graph_sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
+	edges := []*basetypes.Edge{
+		{From: "a", To: "resolved", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved},
+		{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaResolverReason: "speculative_dispatch"}},
+		{From: "a", To: "external", Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}},
+		{From: "a", To: "module", Kind: basetypes.EdgeDependsOnModule, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal},
+	}
+	for _, edge := range edges {
+		require.NoError(t, memory.AddEdgeContext(ctx, edge))
+		require.NoError(t, sqlite.AddEdgeContext(ctx, edge))
+	}
+	memoryReport, err := BuildResolutionReport(ctx, memory)
+	require.NoError(t, err)
+	sqliteReport, err := BuildResolutionReport(ctx, sqlite)
+	require.NoError(t, err)
+	require.Equal(t, memoryReport, sqliteReport)
+}
+
 func TestResolutionReportRatesHandleEmptyReport(t *testing.T) {
 	var report ResolutionReport
 	require.Zero(t, report.SpeculativeRate())

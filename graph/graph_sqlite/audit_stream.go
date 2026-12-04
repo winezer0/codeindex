@@ -57,6 +57,26 @@ func (r *readSessionReader) StreamAuditProjectionContext(ctx context.Context, no
 	return streamAuditProjectionRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, scanAuditEdge, edge)
 }
 
+// StreamResolutionReportEdgesContext streams validated report edge projections in one read session.
+func (s *Store) StreamResolutionReportEdgesContext(ctx context.Context, visit func(*basetypes.Edge) error) error {
+	return s.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
+		return reader.(*readSessionReader).StreamResolutionReportEdgesContext(ctx, visit)
+	})
+}
+
+// StreamResolutionReportEdgesContext reuses the active read transaction when a session is already bound.
+func (r *readSessionReader) StreamResolutionReportEdgesContext(ctx context.Context, visit func(*basetypes.Edge) error) error {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return err
+	}
+	if visit == nil {
+		return graph_store.ErrContextReaderUnavailable
+	}
+	// Read every full row so excluded report kinds still receive the same strict persisted-field validation.
+	return streamAuditProjectionRows(ctx, r.tx, `SELECT `+lookupEdgeCols+` FROM edges`, scanAuditEdge, visit)
+}
+
 // streamAuditRows decodes one complete row at a time and preserves scan, callback and close failures.
 func streamAuditRows[T any](ctx context.Context, queryer readQueryer, query string, scan func(*sql.Rows) (*T, error), visit func(*T) error) (err error) {
 	rows, err := queryer.QueryContext(ctx, query)
@@ -100,3 +120,5 @@ var _ graph_store.ContextAuditSnapshotStreamer = (*Store)(nil)
 var _ graph_store.ContextAuditSnapshotStreamer = (*readSessionReader)(nil)
 var _ graph_store.ContextAuditProjectionStreamer = (*Store)(nil)
 var _ graph_store.ContextAuditProjectionStreamer = (*readSessionReader)(nil)
+var _ graph_store.ContextEdgeProjectionStreamer = (*Store)(nil)
+var _ graph_store.ContextEdgeProjectionStreamer = (*readSessionReader)(nil)

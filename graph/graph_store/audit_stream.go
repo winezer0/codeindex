@@ -19,6 +19,12 @@ type ContextAuditProjectionStreamer interface {
 	StreamAuditProjectionContext(context.Context, func(*basetypes.Node) error, func(*basetypes.Edge) error) error
 }
 
+// ContextEdgeProjectionStreamer validates and visits every persisted edge in one read session.
+// Callbacks are synchronous and must not retain the projected row.
+type ContextEdgeProjectionStreamer interface {
+	StreamResolutionReportEdgesContext(context.Context, func(*basetypes.Edge) error) error
+}
+
 // auditStreamContext retains endpoint identities and binding ownership without retaining full graph metadata.
 func auditStreamContext(ctx context.Context, reader ContextAuditSnapshotStreamer) error {
 	return auditGraphStream(ctx, reader.StreamAuditSnapshotContext)

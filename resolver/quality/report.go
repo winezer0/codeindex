@@ -127,15 +127,29 @@ func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader)
 	if graph == nil {
 		return report, nil
 	}
+	visit := func(edge *basetypes.Edge) error {
+		if edge == nil || edge.Kind == basetypes.EdgeDependsOnModule {
+			return nil
+		}
+		report.addEdge(edge)
+		return nil
+	}
+	if streamer, ok := graph.(graph_store.ContextEdgeProjectionStreamer); ok {
+		if err := streamer.StreamResolutionReportEdgesContext(ctx, visit); err != nil {
+			return ResolutionReport{
+				ByOrigin: make(map[string]int), ByConfidenceBand: make(map[string]int), ByResolverReason: make(map[string]int),
+			}, err
+		}
+		return report, nil
+	}
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
 	if err != nil {
 		return report, err
 	}
 	for _, edge := range edges {
-		if edge == nil || edge.Kind == basetypes.EdgeDependsOnModule {
-			continue
+		if err := visit(edge); err != nil {
+			return report, err
 		}
-		report.addEdge(edge)
 	}
 	return report, nil
 }

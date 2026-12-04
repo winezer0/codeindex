@@ -6151,3 +6151,11 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 
 - 从独立候选中保留 `graph_memory` 的 typed `StageDiagnostic` 会话回归：修改 reader 返回的诊断切片不会改写存储源，也不会污染下一次事实/读取会话；nil、空切片、重复记录顺序与 Count 均保持。
 - CodeIndex `graph_memory` 整包测试通过，覆盖率83.9%；新增用例定向 race 和本包 vet 通过。本次只增加回归，不改生产存储逻辑。验收命令和覆盖率产物在仓库外 `merge-next-20261204`。
+
+## 2026-12-04 ResolutionReport SQLite 流式聚合
+
+- `BuildResolutionReport` 原先通过 `ReadAllEdgesStrict` 持有全量 `[]Edge`，但最终只保留各类计数。新增可选 `ContextEdgeProjectionStreamer`，不扩大 `ContextReader` 必需方法；SQLite 实现在现有读会话事务内逐行扫描，回调只更新报告聚合 map，不保留边对象。无法提供流接口的后端继续走原有严格读取路径。
+- 为保持严格读取契约，SQLite 仍扫描 `lookupEdgeCols` 的完整持久化行，并运行原有边、来源、候选证据和 Meta 解码校验；仅额外投影报告消费的 `resolver_reason`。其他 Meta 值校验后丢弃，不构造完整 Meta map。重复 JSON 键保持最后值语义；扫描失败时返回空报告，避免泄漏部分计数。无数据写入、格式或缓存生命周期变化。
+- 回归覆盖 SQLite 流投影字段、无关 Meta 丢弃、重复键、损坏 Meta 拒绝，以及 Memory/SQLite 报告逐字段相等。定向命令 `go test -modfile=<外部 codeindex-test.mod> ./resolver/quality ./graph/graph_sqlite -count=1 -cover` 通过，覆盖率分别 91.5% 和 82.2%；两包 `-race` 与 `go vet` 通过。候选 `cmd/indexdiagnostic` 构建成功，二进制 SHA256 `9750D7614382A0C5BA28ABCABD61F459D9E50578358B9619804DCF96D6ADC571`。
+- 固定无 Semantic Enola 验收使用 3095dbdf 输入；1365 个源文件、43,356,674 字节及逐文件哈希一致，索引429个文件，无错误、超时或失败文件。与已验收 O1 对照的8张完整事实表及质量计数字段一致；FTS 92,700行与节点投影相同，scope/schema/分析身份一致，SQLite integrity、外键、端点、Origin、scope 和持久化投影检查通过。节点和边逐字段差异均为0。原始结果及脚本在 `LocalAppData/mgcodesec/benchmark-results/report-stream-main-20261204`。
+- 此次只运行一个候选正确性样本（wall 383.912秒、Job commit 峰值 4,042,805,248字节），不是受控性能配对。主分支生产源码与复用的 O1 基线提交 e06cbe8 一致；本轮比较器输出的单样本百分比不作为性能证据。2026-12-03 报告流实验中有一对 Job commit 增加 6.2352% 并未通过资源门槛，见上文原始记录；本次用户明确要求整合后按要求合并代码，但不据此宣称该实现已通过性能验收或已证明大项目收益。

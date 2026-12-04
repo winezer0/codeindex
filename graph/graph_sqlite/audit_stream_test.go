@@ -94,6 +94,47 @@ func TestAuditProjectionReturnsValidatedContractFields(t *testing.T) {
 	require.Equal(t, 1, edgeCount)
 }
 
+func TestResolutionReportStreamKeepsRequiredFieldsAndRejectsCorruption(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	edge := &basetypes.Edge{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal,
+		Origin: basetypes.OriginTextMatched, Meta: map[string]any{
+			basetypes.MetaResolverReason: "text_match", "unused": []any{1, 2, 3},
+		},
+	}
+	require.NoError(t, store.AddEdgeContext(t.Context(), edge))
+	count := 0
+	err = store.StreamResolutionReportEdgesContext(t.Context(), func(projected *basetypes.Edge) error {
+		count++
+		require.Equal(t, edge.Kind, projected.Kind)
+		require.Equal(t, edge.Origin, projected.Origin)
+		require.Equal(t, edge.TargetModuleClass, projected.TargetModuleClass)
+		require.Equal(t, edge.ResolutionState, projected.ResolutionState)
+		require.Equal(t, "text_match", projected.Meta[basetypes.MetaResolverReason])
+		require.NotContains(t, projected.Meta, "unused")
+		return nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+
+	// Duplicate JSON keys retain encoding/json's last-value behavior.
+	_, err = store.db.Exec(`UPDATE edges SET meta = ?`, []byte(`{"resolver_reason":"text_match","resolver_reason":5}`))
+	require.NoError(t, err)
+	err = store.StreamResolutionReportEdgesContext(t.Context(), func(projected *basetypes.Edge) error {
+		require.NotContains(t, projected.Meta, basetypes.MetaResolverReason)
+		return nil
+	})
+	require.NoError(t, err)
+
+	_, err = store.db.Exec(`UPDATE edges SET meta='[]'`)
+	require.NoError(t, err)
+	err = store.StreamResolutionReportEdgesContext(t.Context(), func(*basetypes.Edge) error { return nil })
+	require.Error(t, err, "projection must reject malformed persisted metadata")
+}
+
 func TestAuditProjectionRejectsCorruptDiagnosticPayload(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
