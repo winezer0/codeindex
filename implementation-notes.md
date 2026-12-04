@@ -6165,3 +6165,9 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 文本搜索原先按 Rune 计 `StartColumn`/`EndColumn`，现统一输出 1-based UTF-8 字节列；`StartByte`/`EndByte` 仍是原始源码快照中的零基半开字节范围。可选 CRLF 归一化保留删除的 CR 位置映射，因此命中坐标和字节范围仍指向原始输入。
 - Code anchor、finding 和 graph 投影保持同一数值单位，不再在消费端转换。解析器原有 Tree-sitter 位置已是字节列，无需改动语言提取器；但 SCIP/LSP 语义边的持久化列值可能变化，故 `ParserContractRevision` 从 130 提到 131，使旧分析图失效并重建。未增加 extractor revision 或猜测性重解释旧值。
 - 验证通过：`go test ./pkg/textsearch ./analysiscontract`、`go test ./ruleengine/codematch ./ruleengine/finding ./ruleengine/codegraph ./ruleengine/codeanchor`；`go test -race ./pkg/textsearch` 与对应 `go vet` 通过。测试包含中文前缀、CRLF 跨行原始字节范围，以及 130 版图契约拒绝。
+
+## 2026-12-04 SCIP 坐标后端持久化复核
+
+- 新增的 CodeIndex 集成回归通过公开 `scip.Provider.Enrich` 和现有 `process-lifecycle` 子进程夹具，将同一 SCIP JSON 分别写入 Memory 与 SQLite。UTF-16 字符偏移 26 在含 emoji 的源码快照中持久化为 UTF-8 字节列 29；SQLite 关闭并重开后字段与 Memory 一致。
+- 无源码的负定义范围和有源码的越界未声明范围在两种后端均报错，且失败后重新打开 SQLite 仍无部分边。`go test ./indexer -run '^TestSCIPCoordinatesPersistConsistentlyAcrossGraphBackends$' -count=1`、该用例的 `-race` 与 `go vet ./indexer` 通过；用例耗时 1.292 秒。未运行 indexer 全包或完整 Enola 验收。
+- `pkg/textsearch` 定向测试、race 和 vet 通过，包覆盖率为 74.1%；本轮只为共享坐标映射调用链增加 Unicode 命中断言，没有修改文本搜索生产代码。

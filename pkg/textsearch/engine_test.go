@@ -76,6 +76,31 @@ func TestExecuteReportsUTF8ByteColumns(t *testing.T) {
 	}
 }
 
+func TestExecuteReportsUnicodeMatchAtUTF8Boundaries(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "unicode.txt"), []byte("a🚀b\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Execute(context.Background(), Plan{
+		Root: root, Patterns: []Pattern{{ID: "p", Expression: "🚀"}},
+		Mode: MatchWholeFile, Emission: EmitPerOccurrence,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Matches) != 1 {
+		t.Fatalf("matches = %+v, want one Unicode match", result.Matches)
+	}
+	match := result.Matches[0]
+	if match.StartByte != 1 || match.EndByte != 5 || match.StartLine != 1 || match.EndLine != 1 || match.StartColumn != 2 || match.EndColumn != 6 {
+		t.Fatalf("match = %+v, want original byte range [1,5) at 1:2-1:6", match)
+	}
+}
+
 func TestExecuteNormalizedCRLFKeepsOriginalByteRangesAndPublicPositions(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "unicode.txt"), []byte("你好 secret\r\nx"), 0o600); err != nil {
