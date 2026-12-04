@@ -6139,3 +6139,10 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 修复共享Parser标准库物化器后，ParserContract升至130以拒绝旧身份图，Go107、Resolver124保留。新增TestStdGlobalIdentityRejectsPreviousGraphs；Memory/SQLite持久化夹具加入aliased io.EOF、time.UTC、net/http.DefaultTransport，断言精确QualName、ID、file-less外部归属和完整图parity，不把“catalog能查到”视为“可成功持久化”。
 - 最终组合的相关包测试、GoSec truth、indexer端到端/Memory-SQLite parity、vet通过；parserowned87.4%、Go90.2%、analysiscontract88.1%、calltarget82.7%，未修改依赖basetypes77.7%/graph_store68.7%为存量覆盖率缺口，未声明全包均达80%。未跑workspace无关全量或race。
 - 单次修复后Enola377.037秒、worker CPU590.953125秒、Job峰值4063641600字节，429文件、failed/timeout/quarantine/skipped均为0；状态partial270/success159，诊断parse_error185/stage_disabled429/value_definition_missing3044，与原修复候选一致。八表全量对比nodes92696→92700（4个标准库节点，无旧节点变化/删除）、edges266219→266210（1154移除/1145增加）、edge candidates9678→9080（816移除/218增加），其余5表完全一致。全部边差异属于Go，包含远端精确字段所有权和权威接收者证据裁决；calls有升级也有降级，不以数量或强边增减代替正确性证明。FTS、schema、scope/分析身份、integrity/FK/端点/Origin/UNRS/持久化投影验证通过，io.EOF file-less规范限定名已持久化。原始证据位于index-correctness-integration-20261204/enola-final-fixed-global-identity，不把跨组合单次时长作为性能验收。
+
+## 2026-12-04 诊断命令严格完成判定
+
+- 根因：indexprep 有意允许返回部分图，调用 error 为空不代表每个文件均成功。严格验收策略放在 indexdiagnostic 命令入口，不修改库的部分结果契约；统一检查失败文件、失败质量/阶段、致命操作诊断、隔离和跳过，正常 partial parse 与保守诊断仍保留。失败输出完整 summary、事件、数据库和 profile 后返回退出码 2。
+- 按执行编排、完成判定/summary、证据资源所有权拆分，证据编码/写入/关闭错误传播；进度回调串行写入并仅保留首组错误，资源只关闭一次。文件创建成功后才赋给接口，避免 typed nil 导致清理异常。父进程不采集隔离 worker 的 CPU profile，资源统计口径不变。
+- 真实 Windows 文件共享冲突在原地/独立 worker 两模式下均先复现退出码 0 的错误，修复后均为 2，失败图仍通过只读分析契约检查。健康索引两模式退出 0；heap 输出失败两模式退出 2、summary 保留原因与成功文件。另覆盖正常 partial 不误拒、失败 stage/diagnostic、timeout 身份、summary 输出失败、并发回调与重复关闭。
+- cmd/indexdiagnostic 整包测试通过，覆盖率 90.6%；资源所有权定向 race 和本包 vet 通过。证据位于仓库外 diagnostic-completion-release-20261204。未修改索引/解析事实语义，复用上一节完整 Enola 验收，不重复进行性能对照，不宣称新增提速。并非所有系统级 I/O 故障均已实际注入，未以覆盖率代替行为证明。
