@@ -97,6 +97,19 @@ func runIndependent(first, second, third string) {
  a.F = third
  sink(a.F)
 }
+`).AddFile("catalog_globals.go", `package sample
+import (
+ "errors"
+ streams "io"
+ transport "net/http"
+ clock "time"
+)
+func consumeCatalogValue(any) {}
+func catalogGlobals(err error) {
+ _ = errors.Is(err, streams.EOF)
+ _ = clock.Date(2026, 1, 1, 0, 0, 0, 0, clock.UTC)
+ consumeCatalogValue(transport.DefaultTransport)
+}
 `)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
@@ -145,6 +158,7 @@ func runIndependent(first, second, third string) {
 
 			assertGoMemorySemantics(t, nodes, edges)
 			assertGoReviewedMemorySemantics(t, nodes, edges)
+			assertGoCatalogGlobalIdentities(t, nodes)
 			if baselineNodes == nil {
 				baselineNodes, baselineEdges = nodes, edges
 				return
@@ -152,6 +166,28 @@ func runIndependent(first, second, third string) {
 			require.Equal(t, canonicalGraphSignatures(t, baselineNodes), canonicalGraphSignatures(t, nodes), "serialized node facts must match")
 			require.Equal(t, canonicalGraphSignatures(t, baselineEdges), canonicalGraphSignatures(t, edges), "serialized edge facts must match")
 		})
+	}
+}
+
+// assertGoCatalogGlobalIdentities verifies imported aliases retain canonical external identities after persistence.
+func assertGoCatalogGlobalIdentities(t *testing.T, nodes []*basetypes.Node) {
+	t.Helper()
+	for _, test := range []struct{ pkg, name, qualified string }{
+		{"io", "EOF", "io.EOF"},
+		{"time", "UTC", "time.UTC"},
+		{"net/http", "DefaultTransport", "net/http.DefaultTransport"},
+	} {
+		var found *basetypes.Node
+		for _, node := range nodes {
+			if node.Kind == basetypes.KindVariable && node.Name == test.name && node.PkgName == test.pkg && node.ResolutionState == basetypes.ResolutionExternal {
+				found = node
+				break
+			}
+		}
+		require.NotNil(t, found, "catalog global %s was not persisted", test.qualified)
+		require.Equal(t, test.qualified, found.QualName)
+		require.Empty(t, found.FilePath)
+		require.Equal(t, test.qualified, basetypes.ToNodeFromID(found.ID).QualName)
 	}
 }
 
