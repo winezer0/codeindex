@@ -55,9 +55,9 @@ func TestExecuteRejectsTraversalAndDuplicatePattern(t *testing.T) {
 	}
 }
 
-func TestExecuteReportsRuneBasedColumns(t *testing.T) {
+func TestExecuteReportsUTF8ByteColumns(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "unicode.txt"), []byte("你好 secret\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "unicode.txt"), []byte("你好 secret\r\nx"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	engine, err := New(Options{})
@@ -71,8 +71,34 @@ func TestExecuteReportsRuneBasedColumns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Matches) != 1 || result.Matches[0].StartColumn != 4 || result.Matches[0].EndColumn != 10 {
+	if len(result.Matches) != 1 || result.Matches[0].StartByte != 7 || result.Matches[0].EndByte != 13 || result.Matches[0].StartLine != 1 || result.Matches[0].EndLine != 1 || result.Matches[0].StartColumn != 8 || result.Matches[0].EndColumn != 14 {
 		t.Fatalf("matches = %+v", result.Matches)
+	}
+}
+
+func TestExecuteNormalizedCRLFKeepsOriginalByteRangesAndPublicPositions(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "unicode.txt"), []byte("你好 secret\r\nx"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Execute(context.Background(), Plan{
+		Root: root, Patterns: []Pattern{{ID: "p", Expression: "secret\\nx"}},
+		Mode: MatchWholeFile, Emission: EmitPerOccurrence,
+		Policy: FilePolicy{NormalizeNewlines: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Matches) != 1 {
+		t.Fatalf("matches = %+v, want one normalized CRLF match", result.Matches)
+	}
+	match := result.Matches[0]
+	if match.StartByte != 7 || match.EndByte != 16 || match.StartLine != 1 || match.EndLine != 2 || match.StartColumn != 8 || match.EndColumn != 2 {
+		t.Fatalf("match = %+v, want original byte range [7,16) at 1:8-2:2", match)
 	}
 }
 

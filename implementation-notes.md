@@ -6159,3 +6159,9 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 回归覆盖 SQLite 流投影字段、无关 Meta 丢弃、重复键、损坏 Meta 拒绝，以及 Memory/SQLite 报告逐字段相等。定向命令 `go test -modfile=<外部 codeindex-test.mod> ./resolver/quality ./graph/graph_sqlite -count=1 -cover` 通过，覆盖率分别 91.5% 和 82.2%；两包 `-race` 与 `go vet` 通过。候选 `cmd/indexdiagnostic` 构建成功，二进制 SHA256 `9750D7614382A0C5BA28ABCABD61F459D9E50578358B9619804DCF96D6ADC571`。
 - 固定无 Semantic Enola 验收使用 3095dbdf 输入；1365 个源文件、43,356,674 字节及逐文件哈希一致，索引429个文件，无错误、超时或失败文件。与已验收 O1 对照的8张完整事实表及质量计数字段一致；FTS 92,700行与节点投影相同，scope/schema/分析身份一致，SQLite integrity、外键、端点、Origin、scope 和持久化投影检查通过。节点和边逐字段差异均为0。原始结果及脚本在 `LocalAppData/mgcodesec/benchmark-results/report-stream-main-20261204`。
 - 此次只运行一个候选正确性样本（wall 383.912秒、Job commit 峰值 4,042,805,248字节），不是受控性能配对。主分支生产源码与复用的 O1 基线提交 e06cbe8 一致；本轮比较器输出的单样本百分比不作为性能证据。2026-12-03 报告流实验中有一对 Job commit 增加 6.2352% 并未通过资源门槛，见上文原始记录；本次用户明确要求整合后按要求合并代码，但不据此宣称该实现已通过性能验收或已证明大项目收益。
+
+## 2026-12-04 文本搜索公共列号统一为 UTF-8 字节
+
+- 文本搜索原先按 Rune 计 `StartColumn`/`EndColumn`，现统一输出 1-based UTF-8 字节列；`StartByte`/`EndByte` 仍是原始源码快照中的零基半开字节范围。可选 CRLF 归一化保留删除的 CR 位置映射，因此命中坐标和字节范围仍指向原始输入。
+- Code anchor、finding 和 graph 投影保持同一数值单位，不再在消费端转换。解析器原有 Tree-sitter 位置已是字节列，无需改动语言提取器；但 SCIP/LSP 语义边的持久化列值可能变化，故 `ParserContractRevision` 从 130 提到 131，使旧分析图失效并重建。未增加 extractor revision 或猜测性重解释旧值。
+- 验证通过：`go test ./pkg/textsearch ./analysiscontract`、`go test ./ruleengine/codematch ./ruleengine/finding ./ruleengine/codegraph ./ruleengine/codeanchor`；`go test -race ./pkg/textsearch` 与对应 `go vet` 通过。测试包含中文前缀、CRLF 跨行原始字节范围，以及 130 版图契约拒绝。

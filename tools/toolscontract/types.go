@@ -45,8 +45,9 @@ type NodeInfo struct {
 	Ecosys              string                      `json:"ecosys,omitempty"`
 	ArgCount            *basetypes.ArityRange       `json:"arg_count,omitempty"`
 	Meta                map[string]any              `json:"meta,omitempty"`
-	StartCol            int                         `json:"start_col,omitempty"`
-	EndCol              int                         `json:"end_col,omitempty"`
+	// StartCol and EndCol use one-based UTF-8 byte columns; zero means unknown.
+	StartCol            int                         `json:"start_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
+	EndCol              int                         `json:"end_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
 	ReferenceMode       string                      `json:"reference_mode,omitempty"`
 	ReceiverBinding     string                      `json:"receiver_binding,omitempty"`
 	ParameterPosition   int                         `json:"parameter_position,omitempty"`
@@ -89,7 +90,7 @@ type EdgeInfo struct {
 	Kind                      basetypes.EdgeKind `json:"kind"`
 	SourceFile                string             `json:"source_file,omitempty"`
 	Line                      int                `json:"line,omitempty"`
-	SourceCol                 int                `json:"source_col,omitempty"`
+	SourceCol                 int                `json:"source_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
 	ArgIndex                  int                `json:"arg_index,omitempty"`
 	HasArgIndex               bool               `json:"has_arg_index,omitempty"`
 	ReturnPosition            int                `json:"return_position,omitempty"`

@@ -1,6 +1,6 @@
 package toolscontract
 
-// CallLocation is a one-based source location used for navigation.
+// CallLocation is a one-based source location; Column is a UTF-8 byte column.
 type CallLocation struct {
 	File   string `json:"file"`
 	Line   int    `json:"line"`

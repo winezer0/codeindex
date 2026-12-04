@@ -22,7 +22,7 @@
 表示完整的图分析身份，包括：
 
 - `ProjectionRevision`：图投影或实例状态的版本。
-- `ParserContractRevision`：解析器节点和边的身份语义版本。
+- `ParserContractRevision`：解析器节点和边的身份语义、持久化源码坐标契约版本。
 - `ExtractorRevisions`：各编程语言提取器的版本。
 - `ImportSemanticsRevision`：导入和重新导出语义版本。
 - `ResolverRuleRevision`：解析候选决策规则版本。

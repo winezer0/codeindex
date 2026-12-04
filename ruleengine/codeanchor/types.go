@@ -13,7 +13,7 @@ type Source interface {
 	FindEnclosingCallableByRange(context.Context, toolscontract.EnclosingCallableRangeRequest) (toolscontract.EnclosingCallableResult, error)
 }
 
-// SourceRange is a project-coordinate source range.
+// SourceRange is a project-coordinate range with one-based UTF-8 byte columns.
 type SourceRange struct {
 	FilePath  string `json:"file_path"`
 	StartLine int    `json:"start_line"`

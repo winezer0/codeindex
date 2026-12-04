@@ -67,8 +67,8 @@ type Finding struct {
 	FilePath    string `json:"file_path,omitempty"`
 	StartLine   int    `json:"start_line,omitempty"`
 	EndLine     int    `json:"end_line,omitempty"`
-	StartColumn int    `json:"start_column,omitempty"`
-	EndColumn   int    `json:"end_column,omitempty"`
+	StartColumn int    `json:"start_column,omitempty"` // One-based UTF-8 byte column.
+	EndColumn   int    `json:"end_column,omitempty"`   // One-based UTF-8 byte column.
 	PatternUsed string `json:"pattern_used,omitempty"`
 
 	// Code anchor evidence keeps exact, traversal, and TF carrier nodes separate.

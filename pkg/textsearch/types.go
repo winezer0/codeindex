@@ -79,16 +79,17 @@ type Plan struct {
 	Errors   ErrorPolicy
 }
 
-// Match is one deterministic text match.
+// Match is one deterministic text match. Lines and columns are one-based;
+// byte offsets are zero-based and refer to the original source snapshot.
 type Match struct {
 	PatternID   string
 	FilePath    string
-	StartByte   int
-	EndByte     int
-	StartLine   int
-	EndLine     int
-	StartColumn int
-	EndColumn   int
+	StartByte   int // Zero-based byte offset in the original source snapshot, inclusive.
+	EndByte     int // Zero-based byte offset in the original source snapshot, exclusive.
+	StartLine   int // One-based source line.
+	EndLine     int // One-based line of the exclusive end position.
+	StartColumn int // One-based UTF-8 byte column.
+	EndColumn   int // One-based UTF-8 byte column of the exclusive end position.
 	MatchedText string
 	LineText    string
 	ContextText string

@@ -37,7 +37,7 @@ type ImportBinding struct {
 	CandidateUnitIDs    []string                  `json:"candidate_unit_ids"`
 	BindingKind         string                    `json:"binding_kind"`
 	StartLine           int                       `json:"start_line"`
-	StartCol            int                       `json:"start_col"`
+	StartCol            int                       `json:"start_col"` // One-based UTF-8 byte column; zero is unknown.
 	BindingOrdinal      int                       `json:"binding_ordinal"`
 	ResolutionSource    string                    `json:"resolution_source"`
 	Origin              string                    `json:"origin"`

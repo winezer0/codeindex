@@ -11,12 +11,17 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/contenthash"
 )
 
 var errSourceChanged = errors.New(IssueSourceChanged)
+
+const (
+	mapTextMatchStartPositionError = "map text match start position: %w"
+	mapTextMatchEndPositionError   = "map text match end position: %w"
+)
 
 type fileResult struct {
 	index       int
@@ -28,6 +33,20 @@ type fileResult struct {
 type patternRouter struct {
 	universal []compiledPattern
 	bySuffix  map[string][]compiledPattern
+}
+
+type searchableSource struct {
+	content       []byte
+	coordinates   *basetypes.SourceCoordinateMap
+	removedCRLFAt []int
+}
+
+func (source searchableSource) sourceOffset(contentOffset int) int {
+	return contentOffset + sort.SearchInts(source.removedCRLFAt, contentOffset)
+}
+
+func (source searchableSource) publicPosition(contentOffset int) (basetypes.LexicalPosition, error) {
+	return source.coordinates.PublicPositionAtByteOffset(source.sourceOffset(contentOffset))
 }
 
 // scanFiles scans concurrently and streams matches in deterministic file/offset/pattern order.
@@ -143,8 +162,9 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 			return fileError(plan, file, applicable, index, errSourceChanged)
 		}
 	}
+	source := searchableSource{content: data, coordinates: basetypes.NewSourceCoordinateMap(data)}
 	if plan.Policy.NormalizeNewlines {
-		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+		source.content, source.removedCRLFAt = normalizeNewlines(data)
 	}
 	patternFiles := make(map[string]int, len(applicable))
 	for _, pattern := range applicable {
@@ -152,11 +172,14 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 	}
 	result := fileResult{index: index, diagnostics: Diagnostics{ScannedFiles: 1, ScannedBytes: int64(len(data)), PatternChecks: int64(len(applicable)), PatternScannedFiles: patternFiles}}
 	if plan.Mode == MatchLine {
-		result.matches = matchLines(ctx, file.relative, data, applicable, plan.Budget.MaxMatchesPerFile+1)
+		result.matches, result.err = matchLines(ctx, file.relative, source, applicable, plan.Budget.MaxMatchesPerFile+1)
 	} else {
 		var truncatedPatterns []string
 		var fileTruncated bool
-		result.matches, truncatedPatterns, fileTruncated = matchWholeFile(ctx, file.relative, data, applicable, plan.Budget)
+		result.matches, truncatedPatterns, fileTruncated, result.err = matchWholeFile(ctx, file.relative, source, applicable, plan.Budget)
+		if result.err != nil {
+			return result
+		}
 		if len(truncatedPatterns) > 0 {
 			result.diagnostics.Truncated = true
 			result.diagnostics.Reasons = append(result.diagnostics.Reasons, ReasonMaxMatchesPerPattern)
@@ -167,6 +190,9 @@ func scanFile(ctx context.Context, plan Plan, router patternRouter, file sourceF
 			result.diagnostics.Reasons = append(result.diagnostics.Reasons, ReasonMaxMatchesPerFile)
 			result.diagnostics.Issues = append(result.diagnostics.Issues, Issue{Code: IssueMatchLimit, FilePath: file.relative, PatternIDs: patternIDs(applicable), Reason: "matches exceed per-file limit"})
 		}
+	}
+	if result.err != nil {
+		return result
 	}
 	if len(result.matches) > plan.Budget.MaxMatchesPerFile {
 		result.matches = result.matches[:plan.Budget.MaxMatchesPerFile]
@@ -281,10 +307,10 @@ func normalizeSearchPath(value string) string {
 }
 
 // matchLines returns at most one match per line and pattern.
-func matchLines(ctx context.Context, path string, data []byte, patterns []compiledPattern, limit int) []Match {
+func matchLines(ctx context.Context, path string, source searchableSource, patterns []compiledPattern, limit int) ([]Match, error) {
 	var matches []Match
 	offset, line := 0, 0
-	for _, rawLine := range bytes.Split(data, []byte{'\n'}) {
+	for _, rawLine := range bytes.Split(source.content, []byte{'\n'}) {
 		if ctx.Err() != nil || len(matches) >= limit {
 			break
 		}
@@ -295,18 +321,26 @@ func matchLines(ctx context.Context, path string, data []byte, patterns []compil
 			if indices == nil {
 				continue
 			}
-			matches = append(matches, Match{PatternID: pattern.source.ID, FilePath: path, StartByte: offset + indices[0], EndByte: offset + indices[1], StartLine: line, EndLine: line, StartColumn: utf8.RuneCountInString(content[:indices[0]]) + 1, EndColumn: utf8.RuneCountInString(content[:indices[1]]) + 1, MatchedText: content[indices[0]:indices[1]], LineText: content, ContextText: content})
+			startPosition, err := source.publicPosition(offset + indices[0])
+			if err != nil {
+				return matches, fmt.Errorf(mapTextMatchStartPositionError, err)
+			}
+			endPosition, err := source.publicPosition(offset + indices[1])
+			if err != nil {
+				return matches, fmt.Errorf(mapTextMatchEndPositionError, err)
+			}
+			matches = append(matches, Match{PatternID: pattern.source.ID, FilePath: path, StartByte: source.sourceOffset(offset + indices[0]), EndByte: source.sourceOffset(offset + indices[1]), StartLine: startPosition.Line, EndLine: endPosition.Line, StartColumn: startPosition.Column, EndColumn: endPosition.Column, MatchedText: content[indices[0]:indices[1]], LineText: content, ContextText: content})
 		}
 		offset += len(content) + 1
 	}
-	return matches
+	return matches, nil
 }
 
 // matchWholeFile returns every bounded match occurrence.
-func matchWholeFile(ctx context.Context, path string, data []byte, patterns []compiledPattern, budget Budget) ([]Match, []string, bool) {
+func matchWholeFile(ctx context.Context, path string, source searchableSource, patterns []compiledPattern, budget Budget) ([]Match, []string, bool, error) {
 	var matches []Match
 	var truncatedPatterns []string
-	content := string(data)
+	content := string(source.content)
 	for _, pattern := range patterns {
 		indices := pattern.re.FindAllStringIndex(content, budget.MaxMatchesPerPattern+1)
 		if len(indices) > budget.MaxMatchesPerPattern {
@@ -315,25 +349,39 @@ func matchWholeFile(ctx context.Context, path string, data []byte, patterns []co
 		}
 		for _, index := range indices {
 			if ctx.Err() != nil {
-				return matches, truncatedPatterns, false
+				return matches, truncatedPatterns, false, nil
 			}
 			if len(matches) >= budget.MaxMatchesPerFile {
-				return matches, truncatedPatterns, true
+				return matches, truncatedPatterns, true, nil
 			}
-			startLine, startColumn := lineColumn(data, index[0])
-			endLine, endColumn := lineColumn(data, index[1])
-			matches = append(matches, Match{PatternID: pattern.source.ID, FilePath: path, StartByte: index[0], EndByte: index[1], StartLine: startLine, EndLine: endLine, StartColumn: startColumn, EndColumn: endColumn, MatchedText: content[index[0]:index[1]], ContextText: contextText(content, index[0], index[1])})
+			startPosition, err := source.publicPosition(index[0])
+			if err != nil {
+				return matches, truncatedPatterns, false, fmt.Errorf(mapTextMatchStartPositionError, err)
+			}
+			endPosition, err := source.publicPosition(index[1])
+			if err != nil {
+				return matches, truncatedPatterns, false, fmt.Errorf(mapTextMatchEndPositionError, err)
+			}
+			matches = append(matches, Match{PatternID: pattern.source.ID, FilePath: path, StartByte: source.sourceOffset(index[0]), EndByte: source.sourceOffset(index[1]), StartLine: startPosition.Line, EndLine: endPosition.Line, StartColumn: startPosition.Column, EndColumn: endPosition.Column, MatchedText: content[index[0]:index[1]], ContextText: contextText(content, index[0], index[1])})
 		}
 	}
-	return matches, truncatedPatterns, false
+	return matches, truncatedPatterns, false, nil
 }
 
-// lineColumn converts a byte offset to one-based line and column values.
-func lineColumn(data []byte, offset int) (int, int) {
-	line := bytes.Count(data[:min(offset, len(data))], []byte{'\n'}) + 1
-	bounded := min(offset, len(data))
-	last := bytes.LastIndexByte(data[:bounded], '\n')
-	return line, utf8.RuneCount(data[last+1:bounded]) + 1
+func normalizeNewlines(source []byte) ([]byte, []int) {
+	content := make([]byte, 0, len(source))
+	var removedCRLFAt []int
+	for offset := 0; offset < len(source); {
+		if source[offset] == '\r' && offset+1 < len(source) && source[offset+1] == '\n' {
+			removedCRLFAt = append(removedCRLFAt, len(content))
+			content = append(content, '\n')
+			offset += 2
+			continue
+		}
+		content = append(content, source[offset])
+		offset++
+	}
+	return content, removedCRLFAt
 }
 
 // contextText returns the complete matched line range.

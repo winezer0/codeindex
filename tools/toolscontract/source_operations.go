@@ -25,8 +25,8 @@ type SourceOperation struct {
 	Text               string                                      `json:"text"`
 	StartLine          int                                         `json:"start_line"`
 	EndLine            int                                         `json:"end_line"`
-	StartCol           int                                         `json:"start_column"`
-	EndCol             int                                         `json:"end_column"`
+	StartCol           int                                         `json:"start_column"` // One-based UTF-8 byte column.
+	EndCol             int                                         `json:"end_column"`   // One-based UTF-8 byte column.
 	StartByte          uint32                                      `json:"start_byte"`
 	EndByte            uint32                                      `json:"end_byte"`
 	Expressions        []basetypes.SyntaxFact                      `json:"expressions,omitempty"`
