@@ -41,7 +41,9 @@ func TestFasthttpOutputModel(t *testing.T) {
 					require.Equal(t, "github.com/valyala/fasthttp", basetypes.ToNodeFromID(edge.To).PkgName, "%s:%d %v", edge.SourceFile, edge.Line, edge.Meta)
 				}
 				if edge.Kind == basetypes.EdgeReturnsTo && edge.Meta[basetypes.MetaContentModel] == "go.fasthttp.client-body" {
-					clientBody = edge
+					if basetypes.ToNodeFromID(edge.To).Name == "zeroBody" {
+						clientBody = edge
+					}
 				}
 			}
 			require.Len(t, outputs, 1)
@@ -50,11 +52,70 @@ func TestFasthttpOutputModel(t *testing.T) {
 			require.NotNil(t, clientBody)
 			require.Equal(t, 1, basetypes.DataflowFactFromEdge(clientBody).ReturnIndex)
 			checkFasthttpOutputQueries(t, store, nodes)
+			checkFasthttpBoundReceivers(t, store, true)
 			require.NoError(t, idx.Close())
 			store = reopen()
 			require.ElementsMatch(t, nodes, graph_testutil.AllNodes(t, t.Context(), store))
 			require.ElementsMatch(t, edges, graph_testutil.AllEdges(t, t.Context(), store))
 			checkFasthttpOutputQueries(t, store, nodes)
+			checkFasthttpBoundReceivers(t, store, true)
+		})
+	}
+}
+
+// checkFasthttpBoundReceivers verifies exact model admission independently of graph reachability.
+func checkFasthttpBoundReceivers(t *testing.T, store graph_store.Store, full bool) {
+	t.Helper()
+	want := map[string]bool{"boundAliasBody": true, "boundWriteBody": false, "boundCallBody": false, "boundReassignedBody": true, "boundConditionalBody": false, "boundLoopBody": false, "fastClientOut": false, "hostClientOut": false}
+	if !full {
+		for name := range want {
+			want[name] = false
+		}
+	}
+	found := map[string]bool{}
+	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
+		name := basetypes.ToNodeFromID(edge.To).Name
+		expected, ok := want[name]
+		if !ok || edge.Kind != basetypes.EdgeReturnsTo {
+			continue
+		}
+		modeled := edge.Meta[basetypes.MetaContentModel] == "go.fasthttp.client-body"
+		if !expected {
+			require.False(t, modeled, "unexpected receiver model for %s", name)
+		}
+		if modeled {
+			require.Equal(t, 1, basetypes.DataflowFactFromEdge(edge).ReturnIndex)
+			require.Equal(t, basetypes.ValueProofVerified, edge.Meta[basetypes.MetaValueProof])
+		}
+		found[name] = found[name] || modeled
+	}
+	for name, expected := range want {
+		actual, exists := found[name]
+		require.True(t, exists, "missing return binding for %s", name)
+		require.Equal(t, expected, actual, "receiver model for %s", name)
+	}
+}
+
+// TestFasthttpBaseReceiverSafety rejects proofs that require full mutable-object evidence.
+func TestFasthttpBaseReceiverSafety(t *testing.T) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			store, reopen := callableParameterStore(t, backend)
+			options := pipeline.DefaultExtractOptions()
+			cfg := DefaultConfig()
+			cfg.ParserOptions = options
+			registry := tsmgr.NewRegistry()
+			registry.RegisterAllWithOptions(options)
+			idx, err := indexer.New(store, registry, cfg, nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, idx.Close()) })
+			indexed, err := idx.IndexCtx(t.Context(), otherFixturePath("full-value-flow/external-http/fasthttp"))
+			require.NoError(t, err)
+			require.Empty(t, indexed.FailedFiles)
+			checkFasthttpBoundReceivers(t, store, false)
+			require.NoError(t, idx.Close())
+			store = reopen()
+			checkFasthttpBoundReceivers(t, store, false)
 		})
 	}
 }

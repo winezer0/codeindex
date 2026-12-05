@@ -11,7 +11,11 @@ import (
 // receiverCallsPreserveState includes void calls that have no parser-generated mutable output node.
 func (pass *materializer) receiverCallsPreserveState(ctx context.Context, use *basetypes.Edge, object string) (bool, error) {
 	clean := true
-	for _, invocation := range pass.stateReceivers[object] {
+	calls, err := pass.receiverObjectCalls(ctx, use, object)
+	if err != nil {
+		return false, err
+	}
+	for _, invocation := range calls {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}

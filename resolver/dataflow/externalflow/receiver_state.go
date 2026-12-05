@@ -112,7 +112,30 @@ func (pass *materializer) defaultValue(ctx context.Context, use *basetypes.Edge,
 		}
 		known = known && valid
 	}
-	return known, nil
+	if len(sources) > 0 {
+		return known, nil
+	}
+	// Reference bindings identify storage, not factory semantics. Preserve existing
+	// origin/flow proof first; this fallback only serves catalog-declared zero receivers.
+	model := modelForCall(use)
+	if model == nil || !model.AcceptsZeroReceiver {
+		return false, nil
+	}
+	object, bound, exact, err := pass.receiverObject(ctx, use, value)
+	if err != nil || !bound || !exact || object == value {
+		return false, err
+	}
+	owner, err := graph_store.ReadNodeStrict(ctx, pass.graph, use.From)
+	if err != nil {
+		return false, err
+	}
+	// Base extraction omits opaque mutable-argument effects. Absence of those
+	// writes cannot prove a bound allocation unchanged (TestFasthttpBaseReceiverSafety).
+	if owner == nil || owner.Meta[basetypes.MetaConservativeValueFlow] != true {
+		return false, nil
+	}
+	known, err = pass.defaultValue(ctx, use, object, seen)
+	return known && clean, err
 }
 
 // defaultOrigin follows only catalog-declared state-preserving creation chains in the same owner.

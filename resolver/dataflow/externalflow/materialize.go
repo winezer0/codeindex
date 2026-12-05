@@ -100,6 +100,7 @@ type materializer struct {
 	stateReceivers    map[string][]Invocation
 	stateSites        map[outputSite]Invocation
 	stateDependencies map[string]map[string]bool
+	receiverBindings  map[string]*receiverBindingIndex
 }
 
 // Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.

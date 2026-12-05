@@ -7,6 +7,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestReceiverAllocationBindingsRejectPriorGraphs invalidates graphs missing default-receiver allocation proof.
+func TestReceiverAllocationBindingsRejectPriorGraphs(t *testing.T) {
+	previous := currentMetadata()
+	previous.ResolverRuleRevision = 124
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+	require.True(t, RuntimeContractStale(string(wire), false))
+}
+
 // TestReceiverFieldEvidenceRejectsPriorGraphs invalidates graphs with unscoped or candidate field decisions.
 func TestReceiverFieldEvidenceRejectsPriorGraphs(t *testing.T) {
 	previous := currentMetadata()
