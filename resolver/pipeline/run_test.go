@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -27,26 +28,43 @@ func mustRunCrossRepoFinalize(t *testing.T, input Input) Result {
 	return got
 }
 func TestRunResolvesUnresolvedCall(t *testing.T) {
+	const unresolvedCallCount = 64
+
 	g := graph_memory.New()
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "doStuff", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
-	result := mustRun(t, Input{Context: context.Background(), Graph: g})
+	ctx := context.Background()
+	if err := g.AddNodeContext(ctx, &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"}); err != nil {
+		t.Fatal(err)
+	}
+	to := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "doStuff", IsResolved: false}.ToNodeID()
+	callerIDs := make([]string, 0, unresolvedCallCount)
+	for i := 0; i < unresolvedCallCount; i++ {
+		callerID := fmt.Sprintf("caller-%d", i)
+		callerIDs = append(callerIDs, callerID)
+		if err := g.AddNodeContext(ctx, &basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"}); err != nil {
+			t.Fatalf("add caller %s: %v", callerID, err)
+		}
+		if err := g.AddEdgeContext(ctx, &basetypes.Edge{From: callerID, To: to, Kind: basetypes.EdgeCalls}); err != nil {
+			t.Fatalf("add unresolved call for %s: %v", callerID, err)
+		}
+	}
+	result := mustRun(t, Input{Context: ctx, Graph: g})
 	if result.Resolver == nil {
 		t.Fatal("resolver was not returned")
 	}
-	if result.Resolution.Edges != 1 || result.Resolution.CandidateEdges != 1 {
+	if result.Resolution.Edges != unresolvedCallCount || result.Resolution.CandidateEdges != unresolvedCallCount {
 		t.Fatalf("resolution metrics = %#v", result.Resolution)
 	}
 	if result.PipelineDuration <= 0 || result.PipelineDuration < result.Resolution.ResolutionDuration {
 		t.Fatalf("duration metrics = pipeline %s, resolution %s", result.PipelineDuration, result.Resolution.ResolutionDuration)
 	}
-	edges := graph_testutil.OutEdges(t, context.Background(), g, "caller")
-	if len(edges) == 0 || !basetypes.IsUnresolvedTarget(edges[0].To) {
-		t.Fatalf("call edge = %+v, want unresolved boundary", edges)
-	}
-	if edges[0].Meta[basetypes.MetaCandidateEvidence] == nil {
-		t.Fatalf("call edge lacks candidate evidence: %#v", edges[0].Meta)
+	for _, callerID := range callerIDs {
+		edges := graph_testutil.OutEdges(t, ctx, g, callerID)
+		if len(edges) != 1 || !basetypes.IsUnresolvedTarget(edges[0].To) {
+			t.Fatalf("call edges for %s = %+v, want one unresolved boundary", callerID, edges)
+		}
+		if edges[0].Meta[basetypes.MetaCandidateEvidence] == nil {
+			t.Fatalf("call edge for %s lacks candidate evidence: %#v", callerID, edges[0].Meta)
+		}
 	}
 }
 
