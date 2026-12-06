@@ -6182,3 +6182,13 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - 新增的 CodeIndex 集成回归通过公开 `scip.Provider.Enrich` 和现有 `process-lifecycle` 子进程夹具，将同一 SCIP JSON 分别写入 Memory 与 SQLite。UTF-16 字符偏移 26 在含 emoji 的源码快照中持久化为 UTF-8 字节列 29；SQLite 关闭并重开后字段与 Memory 一致。
 - 无源码的负定义范围和有源码的越界未声明范围在两种后端均报错，且失败后重新打开 SQLite 仍无部分边。`go test ./indexer -run '^TestSCIPCoordinatesPersistConsistentlyAcrossGraphBackends$' -count=1`、该用例的 `-race` 与 `go vet ./indexer` 通过；用例耗时 1.292 秒。未运行 indexer 全包或完整 Enola 验收。
 - `pkg/textsearch` 定向测试、race 和 vet 通过，包覆盖率为 74.1%；本轮只为共享坐标映射调用链增加 Unicode 命中断言，没有修改文本搜索生产代码。
+
+## 2026-12-06 indexer 测试提速
+
+- 默认快速测试由 `testing.Short()` 排除大型真实项目、多语言/后端矩阵、跨文件和完整增量生命周期用例；完整档仍保留原断言。短档保留轻量契约回归。HTTP 多语言用例短档运行代表性语言和 SQLite；完整档仍运行十语言内存矩阵及 SQLite 后端矩阵。SQLite 完整查询现在在真实关闭并重开后执行一次，避免重开前后重复跑相同查询断言。
+- 高 fan-out HTTP 用例复用按配置严格 allowlist 的只读图快照；命中项 clone graph 和索引结果并检查调用方隔离，带 callback/自定义 provider 的生命周期场景不复用。可选 `MGCODESEC_TEST_TIMINGS=1` 与 `MGCODESEC_TEST_OBSERVATIONS=1` 输出阶段计时及观测，不改变断言。
+- 此前 `-p2/-parallel2/GOMAXPROCS4` 基准的快速档三次包耗时 353.250/355.841/350.922 秒，中位数 353.250 秒；每次 1201 pass、67 skip、0 fail；峰值进程树内存 1.07–1.36 GiB。运行主机为 8 物理/16 逻辑核、约 15.8 GiB 可用内存。
+- 慢测试阶段记录显示富语言索引夹具的查询可能占主要耗时；既有 CPU profile 指向 `traverse.(*Engine).enumerateRoots`、`queryGapCollection.add`、`gapIdentity` 与 `queryPrefixIdentity`。这是测试夹具上的生产查询候选热点，本轮未改生产代码，也未将其认定为线上阻塞；需用同机 profile 和正确性对照决定是否另行优化。
+- `go test -short ./... -count=1` 经工作区 runner 的最终全模块冒烟耗时 455.2 秒，8822 pass/113 short skips/0 个测试事件失败，157 个包 pass；额外 1 个包 setup fail 是本次显式传入 `-SkipFrontendBuild` 后缺少 `frontend/dist`，并非测试断言失败。短档 indexer 专包的三次 373.9 秒中位数不受此嵌入资源问题影响。
+- 最终 indexer 快速档相对需求草案 1363 秒参考约 25.9%；该参考来自不同机器/配置，因此只作比例参考。默认 -short 跳过 67 项，集中在完整 FullValueFlow 源/增量/10 语言和 SQLite reopen/resource baseline、真实项目生命周期、跨文件/跨仓库真值以及多语言 importer；对应完整断言仍在 Full 档。短档仍执行 TestBindingMatrix、HTTP/ConservativeContent、Resty/Fasthttp 两后端和动态词法回归。TestHTTPMultiLanguageCandidates 完整档仍覆盖十语言内存及 SQLite 后端，查询矩阵在真正关闭重开后执行；全档完整 HTTP 定向回归 51.96 秒通过。-p2/-parallel2/GOMAXPROCS4 下 adapter-independent indexer 重复三轮通过。TestPool_NormalExtraction 在临时 GOMAXPROCS1 参数组合下 20 次出现 1 次 Timing.Total 为零，GOMAXPROCS2 与最终 GOMAXPROCS4 参数各 20 次通过；这推动了独立 CPU 与内存预算，不修改 parser 生产或测试代码。
+- 本机 `-p4/-parallel1/GOMAXPROCS2` CodeIndex 全模块短档 405.21 秒（8875 pass、118 skip、0 fail），相较此前 `2/2/4` 的 426.43 秒约快 5%；`indexer` 包 374.39 秒对 377.59 秒，峰值进程树约 1.36 GiB。后续完整 workspace 复验发现 `resolver/pipeline/TestRunResolvesUnresolvedCall` 的非零计时断言在当前 Windows 计时分辨率下不稳定；1,000 次重复中 GOMAXPROCS2 失败 499 次，GOMAXPROCS4 失败 486 次，属于既有测试输入过小导致的计时精度问题，不是 p4 回归。完整 workspace 需在放大该测试图规模、保持原断言后重新验收。

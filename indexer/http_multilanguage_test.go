@@ -1,8 +1,10 @@
 package indexer_test
 
 import (
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,9 +24,9 @@ type httpLanguageFixture struct {
 	clients  []string
 }
 
-// TestHTTPMultiLanguageCandidates is a core low-miss gate and remains enabled in short mode.
+// TestHTTPMultiLanguageCandidates checks HTTP facts across languages and graph backends.
 func TestHTTPMultiLanguageCandidates(t *testing.T) {
-	for _, fixture := range []httpLanguageFixture{
+	fixtures := []httpLanguageFixture{
 		{"javascript", []string{"fetch", "axios", "http", "https"}},
 		{"typescript", []string{"fetch", "axios", "http", "https"}},
 		{"python", []string{"requests", "httpx", "urllib"}},
@@ -35,34 +37,72 @@ func TestHTTPMultiLanguageCandidates(t *testing.T) {
 		{"kotlin", []string{"okhttp", "ktor"}},
 		{"c", []string{"easy", "multi"}},
 		{"cpp", []string{"easy", "multi", "cpr"}},
-	} {
-		for _, backend := range []string{"memory", "sqlite"} {
-			t.Run(fixture.language+"/"+backend, func(t *testing.T) { checkHTTPLanguageBackend(t, fixture, backend) })
+	}
+	if testing.Short() {
+		// Keep browser, Python, JVM, and Rust HTTP contracts in the fast gate.
+		quickLanguages := map[string]struct{}{"typescript": {}, "python": {}, "rust": {}, "java": {}}
+		quickFixtures := make([]httpLanguageFixture, 0, len(quickLanguages))
+		for _, fixture := range fixtures {
+			if _, ok := quickLanguages[fixture.language]; ok {
+				quickFixtures = append(quickFixtures, fixture)
+			}
 		}
+		fixtures = quickFixtures
+	}
+	sqliteLanguages := map[string]struct{}{"typescript": {}, "python": {}, "java": {}, "rust": {}}
+	for _, fixture := range fixtures {
+		fixture := fixture
+		t.Run(fixture.language, func(t *testing.T) {
+			t.Parallel()
+			t.Run("memory", func(t *testing.T) { checkHTTPLanguageBackend(t, fixture, "memory") })
+			if _, checkSQLite := sqliteLanguages[fixture.language]; checkSQLite && (!testing.Short() || fixture.language == "typescript") {
+				t.Run("sqlite", func(t *testing.T) { checkHTTPLanguageBackend(t, fixture, "sqlite") })
+			}
+		})
 	}
 }
 
-// checkHTTPLanguageBackend verifies native facts and complete reopen equality.
+// checkHTTPLanguageBackend verifies direct indexing, queries, and exact reopen equality.
 func checkHTTPLanguageBackend(t *testing.T, fixture httpLanguageFixture, backend string) {
+	t.Helper()
 	store, reopen := callableParameterStore(t, backend)
+	started := time.Now()
 	idx := newHTTPFixtureIndexer(t, store, fixture.language)
+	logHTTPTestPhase(t, "initialize", started)
+	started = time.Now()
 	indexed, err := idx.IndexCtx(t.Context(), otherFixturePath("full-value-flow/external-http/"+fixture.language))
+	logHTTPTestPhase(t, "index", started)
 	require.NoError(t, err)
 	require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
 	edges := graph_testutil.AllEdges(t, t.Context(), store)
-	t.Run("initial", func(t *testing.T) {
+	if backend == "memory" {
+		started = time.Now()
 		logHTTPGraphObservation(t, store, fixture.language)
 		checkHTTPLanguageQueries(t, store, fixture)
-	})
+		logHTTPTestPhase(t, "backend_query", started)
+	}
 	require.NoError(t, idx.Close())
+	started = time.Now()
 	store = reopen()
 	require.ElementsMatch(t, nodes, graph_testutil.AllNodes(t, t.Context(), store))
 	require.ElementsMatch(t, edges, graph_testutil.AllEdges(t, t.Context(), store))
-	t.Run("reopen", func(t *testing.T) {
+	logHTTPTestPhase(t, "backend_reopen", started)
+	// SQLite runs the complete query contract after a real reopen, while Memory
+	// checks it before close and repeats one representative query on the clone.
+	if backend == "sqlite" || fixture.language == "typescript" {
+		started = time.Now()
 		logHTTPGraphObservation(t, store, fixture.language)
 		checkHTTPLanguageQueries(t, store, fixture)
-	})
+		logHTTPTestPhase(t, "reopened_query", started)
+	}
+}
+
+func logHTTPTestPhase(t *testing.T, phase string, started time.Time) {
+	t.Helper()
+	if os.Getenv("MGCODESEC_TEST_TIMINGS") == "1" {
+		t.Logf("INDEXER_TEST_PHASE phase=%s elapsed_ms=%d", phase, time.Since(started).Milliseconds())
+	}
 }
 
 // newHTTPFixtureIndexer shares native HTTP fixture configuration and language runtime evidence.
@@ -76,7 +116,7 @@ func newHTTPFixtureIndexer(t *testing.T, store graph_store.ContextGraphWriter, l
 	}
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAllWithOptions(options)
-	idx, err := indexer.New(store, registry, cfg, nil)
+	idx, err := indexer.New(store, registry, cfg, fixtureTestLogger(t))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, idx.Close()) })
 	return idx

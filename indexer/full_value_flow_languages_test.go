@@ -74,16 +74,20 @@ func runLanguageCases(t *testing.T, language, backend string, cases []string) {
 	require.NoError(t, err)
 	require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
-	nodesJSON, err := json.Marshal(nodes)
-	require.NoError(t, err)
-	t.Logf("FULL_VALUE_LANGUAGE_NODES language=%s nodes=%s", language, nodesJSON)
+	if testObservationsEnabled() {
+		nodesJSON, err := json.Marshal(nodes)
+		require.NoError(t, err)
+		t.Logf("FULL_VALUE_LANGUAGE_NODES language=%s nodes=%s", language, nodesJSON)
+	}
 	edges := graph_testutil.AllEdges(t, t.Context(), store)
 	if language == basetypes.LanguageKotlin {
 		assertKotlinFactoryIdentity(t, nodes, edges)
 	}
-	edgesJSON, err := json.Marshal(edges)
-	require.NoError(t, err)
-	t.Logf("FULL_VALUE_LANGUAGE_EDGES language=%s edges=%s", language, edgesJSON)
+	if testObservationsEnabled() {
+		edgesJSON, err := json.Marshal(edges)
+		require.NoError(t, err)
+		t.Logf("FULL_VALUE_LANGUAGE_EDGES language=%s edges=%s", language, edgesJSON)
+	}
 	engine, err := traverse.NewEngine(t.Context(), store)
 	require.NoError(t, err)
 	fixture := languageBaseline{language: language, backend: backend, nodes: nodes, engine: engine}
@@ -223,9 +227,11 @@ func (fixture languageBaseline) runDirection(t *testing.T, name string, directio
 	}
 	result, err := fixture.engine.QueryContext(t.Context(), request)
 	require.NoError(t, err)
-	encoded, err := json.Marshal(map[string]any{"language": fixture.language, "backend": fixture.backend, "case": name, "direction": direction, "request": request, "result": result, "signatures": fullValueBaselineSignatures(result)})
-	require.NoError(t, err)
-	t.Logf("FULL_VALUE_LANGUAGE=%s", encoded)
+	if testObservationsEnabled() {
+		encoded, err := json.Marshal(map[string]any{"language": fixture.language, "backend": fixture.backend, "case": name, "direction": direction, "request": request, "result": result, "signatures": fullValueBaselineSignatures(result)})
+		require.NoError(t, err)
+		t.Logf("FULL_VALUE_LANGUAGE=%s", encoded)
+	}
 	if fixture.language == basetypes.LanguageJava && name == "reference_nested_call" {
 		require.False(t, result.Truncated, "nested reference must fit the unchanged query budget")
 		require.Empty(t, result.Gaps, "literal field definitions must close native losses without file-wide pollution")

@@ -75,6 +75,9 @@ type httpCallObservation struct {
 
 // logHTTPPairObservation records actual query outcomes separately from their frozen expectations.
 func logHTTPPairObservation(t *testing.T, endpoints httpPairEndpoints, expected httpPairExpectation, result graphquery.QueryResult) {
+	if !testObservationsEnabled() {
+		return
+	}
 	observation := httpPairObservation{Test: t.Name(), Language: endpoints.source.Language, Source: endpoints.source.Name, Target: endpoints.target.Name,
 		SourceFile: endpoints.source.FilePath, SourceLine: endpoints.source.StartLine, SourceColumn: endpoints.source.StartCol,
 		TargetFile: endpoints.target.FilePath, TargetLine: endpoints.target.StartLine, TargetColumn: endpoints.target.StartCol,
@@ -104,6 +107,9 @@ func logHTTPPairObservation(t *testing.T, endpoints httpPairEndpoints, expected 
 
 // logHTTPGraphObservation reports native graph facts without treating effect edges as completed API coverage.
 func logHTTPGraphObservation(t *testing.T, store graph_store.Store, language string) {
+	if !testObservationsEnabled() {
+		return
+	}
 	observation := struct {
 		Test            string                `json:"test"`
 		Language        string                `json:"language"`
