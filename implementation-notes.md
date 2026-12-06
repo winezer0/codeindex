@@ -6201,3 +6201,22 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 - SQLite 数据库大小及关闭后重新 `graph_sqlite.Open` 用时：Java 30.9 MB/2.91 秒、C# 45.9 MB/13.63 秒、Rust 11.2 MB/0.44 秒、PHP 1.06 MB/未单独超过 10 秒、C 2.17 MB/未单独超过 10 秒、C++ 69.3 MB/29.69 秒。`Open` 的代码路径每次都会调用 `repairSearchIndexIfNeeded`，对 nodes/FTS 执行总数、distinct、缺项、孤项、重复组等完整一致性查询；这与大库重开耗时同步增长，是明确的生产热路径候选，但本轮尚未做函数级 profile，未改其完整性保障。
 - `ReindexFilesContext` 对 SQLite 输入先完整克隆图，再做失效、Phase 2/Phase 3、报告和原子发布；C++ 单文件重建耗时已接近完整索引。该路径同样是生产优化候选，但需要进一步分解克隆、受影响文件解析、Phase 2/解析器和发布各阶段，并保持原子发布/边界契约，当前不据总耗时直接改生产实现。
 - 快档缩减的完整场景保留在全档：`TestFullValueFlowSourceBaseline`、`TestFullValueFlowIncremental`、`TestFullValueFlowLanguageBaseline`、`TestFullValueFlowGoConditionalReferences`、`TestFullValueFlowSQLiteReopen`、`TestFullValueFlowResourceBaseline` 和 `TestRealProjectLifecycle`。快档仍执行 `TestHTTPMultiLanguageCandidates` 的 TypeScript/Python/Rust/Java 内存用例及 TypeScript SQLite reopen；增量原子发布、SQLite 快照与删除行为由 `TestReindexFilesContextPublishesOnlyAfterStagingCompletes`、`TestReindexFilesContextPublishesSQLiteSnapshotAtomically`、`TestReindexFilesContextRemovesDeletedFiles` 覆盖。全档 targeted/full `./indexer/...` 与本次六项目生命周期完整用例均已通过。
+
+## 2026-12-06 Windows 规则文件原子替换回归
+
+- `TestFileCatalogUsesFileTimeForLegacyRule` 在 Windows 上因短暂文件占用偶发 `os.Rename` Access denied；100 次复现确认失败位于规则文件临时文件发布边界。仅 Windows 对 Access denied、sharing violation、lock violation 做最多 10 次、25–225 ms 递增间隔重试；非 Windows 路径保持单次 rename，永久错误立即返回。
+- 新增重试策略测试覆盖成功、三类可重试错误、耗尽预算及永久错误。`go test -count=100 -run '^TestFileCatalogUsesFileTimeForLegacyRule$' ./ruleengine/rule`、规则包整包测试及 vet 通过。此改动修复测试运行可靠性，不宣称带来性能收益。
+- 本次 CodeIndex `./... -short` 通过 8,881 项、118 项跳过、0 失败，耗时 434.71 秒；模块 `go vet -p 2 ./...` 通过。短档跳过大型跨文件、多语言及真实项目矩阵；完整项目生命周期和完整 semantic/query 矩阵仍由完整模式保留。
+- 大库 `Open` 中的 FTS 一致性修复扫描及 `ReindexFilesContext` 全图克隆仍是待 profile 的生产性能候选，本轮没有改变这两条数据完整性/发布路径。
+
+## 2026-12-06 indexer 快档三轮与工作区回归
+
+- 当前宿主预热构建缓存后以 `-p2/-parallel2/GOMAXPROCS2` 顺序运行 `./indexer/... -short` 三次，均 1,312 pass/67 short skip/0 fail；耗时 366.87/368.52/368.22 秒，中位数 368.22 秒。峰值进程树 1,396.9/1,098.4/1,104.4 MiB，平均进程树 CPU 均为 6.1%，最低可用内存 13.9/14.2/14.2 GiB。
+- 相对需求草案给出的 1,363 秒 indexer 参考值，当前短档中位数约 27.0%；由于实测宿主为 8 物理核/16 逻辑核/29.8 GiB 总内存，与草案目标机不同，该数值不代表目标机器的同机配对结果。模块 `./... -short` 另通过 8,881 项、118 skip、0 fail，用时 435.05 秒，完整 vet 通过。
+- Full 模式的多语言 Memory/SQLite 矩阵、增量行为及六项目 `TestRealProjectLifecycle` 仍由非-short回归覆盖；此前完整定向结果见本文件 2026-12-06 indexer 测试提速和生命周期计时记录。短档刻意跳过的项目只在 Full 档跳过标记关闭时执行。
+- 当前无 `-short` 定向完整验收再次运行十语言 `TestHTTPMultiLanguageCandidates`、六项目 `TestRealProjectLifecycle`、完整 value-flow/SQLite reopen/resource 及三项增量发布回归：2,517 pass/0 skip/0 fail、12 包通过、446.84 秒。真实项目生命周期用时339秒，峰值进程树618.5 MiB；HTTP 多语言矩阵用时92.25秒。该命令按 `-p1/-parallel1/GOMAXPROCS4` 串行运行，以隔离资源测量；它是关键 Full 场景验收，不是整个 CodeIndex 模块的全量 Full 测试。
+
+## 2026-12-06 CodeIndex 整模块 Full 收尾验收
+
+- 当前宿主整模块非-short测试 `./...` 通过：158 包、12,305 pass、15 skip、0 fail，耗时 883.18 秒；进程树峰值 3,697 MiB，平均 CPU 18.7%，最低可用内存 13.5 GiB。跳过项由外部服务/标记或系统能力条件显式控制。
+- `go vet -p2 ./...` 通过。该结果补全前文“定向 Full 场景验收”之外的整模块 Full 覆盖；仍不等同于前端构建或整个多模块工作区 Full 验收。

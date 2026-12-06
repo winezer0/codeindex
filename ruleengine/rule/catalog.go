@@ -11,9 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -422,7 +424,35 @@ func writeRuleFile(path string, data []byte) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), path)
+	return renameRuleFile(temp.Name(), path)
+}
+
+const (
+	ruleFileRenameAttempts  = 10
+	ruleFileRenameDelay     = 25 * time.Millisecond
+	windowsAccessDenied     = syscall.Errno(5)
+	windowsSharingViolation = syscall.Errno(32)
+	windowsLockViolation    = syscall.Errno(33)
+)
+
+func renameRuleFile(source, destination string) error {
+	if runtime.GOOS != "windows" {
+		return os.Rename(source, destination)
+	}
+	return retryWindowsFileOperation(func() error { return os.Rename(source, destination) }, time.Sleep)
+}
+
+// retryWindowsFileOperation absorbs short-lived Windows file locks while keeping
+// permanent rename failures immediate and bounded.
+func retryWindowsFileOperation(operation func() error, wait func(time.Duration)) error {
+	for attempt := 1; ; attempt++ {
+		err := operation()
+		if err == nil || attempt >= ruleFileRenameAttempts ||
+			(!errors.Is(err, windowsAccessDenied) && !errors.Is(err, windowsSharingViolation) && !errors.Is(err, windowsLockViolation)) {
+			return err
+		}
+		wait(time.Duration(attempt) * ruleFileRenameDelay)
+	}
 }
 
 func languageBucket(languages []string) (string, error) {

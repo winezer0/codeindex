@@ -2,6 +2,7 @@ package rule
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -305,6 +306,53 @@ func TestFileCatalogUsesFileTimeForLegacyRule(t *testing.T) {
 	}
 	if updated.Rule.CreatedAt != want || updated.Rule.UpdatedAt == want {
 		t.Fatalf("saved timestamps: %+v", updated.Rule)
+	}
+}
+
+func TestRetryWindowsFileOperation(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		failure   error
+		failures  int
+		wantCalls int
+		wantWaits int
+		wantError bool
+	}{
+		{name: "success", wantCalls: 1},
+		{name: "access denied recovers", failure: windowsAccessDenied, failures: 2, wantCalls: 3, wantWaits: 2},
+		{name: "sharing violation recovers", failure: windowsSharingViolation, failures: 1, wantCalls: 2, wantWaits: 1},
+		{name: "lock violation exhausts budget", failure: windowsLockViolation, failures: ruleFileRenameAttempts, wantCalls: ruleFileRenameAttempts, wantWaits: ruleFileRenameAttempts - 1, wantError: true},
+		{name: "permanent error is immediate", failure: os.ErrNotExist, failures: 1, wantCalls: 1, wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := 0
+			var waits []time.Duration
+			err := retryWindowsFileOperation(func() error {
+				calls++
+				if calls <= test.failures {
+					if linkErr, ok := test.failure.(*os.LinkError); ok {
+						return linkErr
+					}
+					return &os.LinkError{Op: "rename", Old: "source", New: "destination", Err: test.failure}
+				}
+				return nil
+			}, func(delay time.Duration) { waits = append(waits, delay) })
+			if calls != test.wantCalls || len(waits) != test.wantWaits {
+				t.Fatalf("calls=%d waits=%v, want calls=%d wait-count=%d", calls, waits, test.wantCalls, test.wantWaits)
+			}
+			for index, delay := range waits {
+				if want := time.Duration(index+1) * ruleFileRenameDelay; delay != want {
+					t.Fatalf("wait[%d]=%s, want %s", index, delay, want)
+				}
+			}
+			if test.wantError {
+				if !errors.Is(err, test.failure) {
+					t.Fatalf("error=%v, want cause %v", err, test.failure)
+				}
+			} else if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
 	}
 }
 
