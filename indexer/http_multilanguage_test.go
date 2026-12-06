@@ -68,10 +68,10 @@ func checkHTTPLanguageBackend(t *testing.T, fixture httpLanguageFixture, backend
 	store, reopen := callableParameterStore(t, backend)
 	started := time.Now()
 	idx := newHTTPFixtureIndexer(t, store, fixture.language)
-	logHTTPTestPhase(t, "initialize", started)
+	logIndexerTestPhase(t, "initialize", started)
 	started = time.Now()
 	indexed, err := idx.IndexCtx(t.Context(), otherFixturePath("full-value-flow/external-http/"+fixture.language))
-	logHTTPTestPhase(t, "index", started)
+	logIndexerTestPhase(t, "index", started)
 	require.NoError(t, err)
 	require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
@@ -80,25 +80,25 @@ func checkHTTPLanguageBackend(t *testing.T, fixture httpLanguageFixture, backend
 		started = time.Now()
 		logHTTPGraphObservation(t, store, fixture.language)
 		checkHTTPLanguageQueries(t, store, fixture)
-		logHTTPTestPhase(t, "backend_query", started)
+		logIndexerTestPhase(t, "backend_query", started)
 	}
 	require.NoError(t, idx.Close())
 	started = time.Now()
 	store = reopen()
 	require.ElementsMatch(t, nodes, graph_testutil.AllNodes(t, t.Context(), store))
 	require.ElementsMatch(t, edges, graph_testutil.AllEdges(t, t.Context(), store))
-	logHTTPTestPhase(t, "backend_reopen", started)
+	logIndexerTestPhase(t, "backend_reopen", started)
 	// SQLite runs the complete query contract after a real reopen, while Memory
 	// checks it before close and repeats one representative query on the clone.
 	if backend == "sqlite" || fixture.language == "typescript" {
 		started = time.Now()
 		logHTTPGraphObservation(t, store, fixture.language)
 		checkHTTPLanguageQueries(t, store, fixture)
-		logHTTPTestPhase(t, "reopened_query", started)
+		logIndexerTestPhase(t, "reopened_query", started)
 	}
 }
 
-func logHTTPTestPhase(t *testing.T, phase string, started time.Time) {
+func logIndexerTestPhase(t *testing.T, phase string, started time.Time) {
 	t.Helper()
 	if os.Getenv("MGCODESEC_TEST_TIMINGS") == "1" {
 		t.Logf("INDEXER_TEST_PHASE phase=%s elapsed_ms=%d", phase, time.Since(started).Milliseconds())

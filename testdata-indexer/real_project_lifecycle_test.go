@@ -53,12 +53,15 @@ func TestRealProjectLifecycle(t *testing.T) {
 
 // runRealProjectLifecycle reuses the source truth evaluator and existing resolver lifecycle APIs.
 func runRealProjectLifecycle(t *testing.T, spec realProjectCase) {
+	fixtureStarted := time.Now()
 	root, err := filepath.Abs(isolatedRealProject(t, spec.directory))
 	require.NoError(t, err)
 	truths := loadSourceProjectTruth(t, spec.language+"_truth.json", spec.commit, spec.prefix)
+	logRealProjectLifecyclePhase(t, "fixture_prepare", time.Since(fixtureStarted))
 	var baseline string
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
+			phaseStarted := time.Now()
 			var store graph_store.ContextGraphWriter = graph_memory.New()
 			dbPath := filepath.Join(t.TempDir(), "project.sqlite")
 			if backend == "sqlite" {
@@ -67,12 +70,15 @@ func runRealProjectLifecycle(t *testing.T, spec realProjectCase) {
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				store = db
 			}
+			logRealProjectLifecyclePhase(t, "backend_initialize", time.Since(phaseStarted))
+			phaseStarted = time.Now()
 			reg := tsmgr.NewRegistry()
 			reg.RegisterAll()
 			cfg := newTestdataIndexerConfig()
 			cfg.ExcludeTests = !spec.includeTests
 			idx, err := indexer.New(store, reg, cfg, nil)
 			require.NoError(t, err)
+			logRealProjectLifecyclePhase(t, "indexer_initialize", time.Since(phaseStarted))
 			t.Cleanup(func() { require.NoError(t, idx.Close()) })
 			started := time.Now()
 			stopSampling := startProjectHeapSampling()
@@ -80,43 +86,84 @@ func runRealProjectLifecycle(t *testing.T, spec realProjectCase) {
 			peakHeap := stopSampling()
 			require.NoError(t, err)
 			require.Empty(t, result.FailedFiles)
-			initialSeconds := time.Since(started).Seconds()
+			initialDuration := time.Since(started)
+			initialSeconds := initialDuration.Seconds()
+			logRealProjectLifecyclePhase(t, "initial_index", initialDuration)
+			phaseStarted = time.Now()
 			got := realProjectTruthSnapshot(t, root, truths, store)
 			if baseline == "" {
 				baseline = got
 			}
 			require.Equal(t, baseline, got)
+			logRealProjectLifecyclePhase(t, "initial_truth_snapshot", time.Since(phaseStarted))
 			started = time.Now()
+			var resolveDuration, repeatSnapshotDuration time.Duration
 			for range 2 {
+				phaseStarted = time.Now()
 				_, err = calltarget.New(store).ResolveAllResult(t.Context())
 				require.NoError(t, err)
+				resolveDuration += time.Since(phaseStarted)
+				phaseStarted = time.Now()
 				require.Equal(t, baseline, realProjectTruthSnapshot(t, root, truths, store))
+				repeatSnapshotDuration += time.Since(phaseStarted)
 			}
-			repeatSeconds := time.Since(started).Seconds()
+			repeatDuration := time.Since(started)
+			repeatSeconds := repeatDuration.Seconds()
+			logRealProjectLifecyclePhase(t, "repeat_resolve", resolveDuration)
+			logRealProjectLifecyclePhase(t, "repeat_truth_snapshots", repeatSnapshotDuration)
+			logRealProjectLifecyclePhase(t, "repeat_total", repeatDuration)
 			started = time.Now()
+			phaseStarted = time.Now()
 			_, err = idx.ReindexFilesContext(t.Context(), root, []string{truths[0].File})
 			require.NoError(t, err)
+			incrementalReindexDuration := time.Since(phaseStarted)
+			phaseStarted = time.Now()
 			require.Equal(t, baseline, realProjectTruthSnapshot(t, root, truths, store))
-			incrementalSeconds := time.Since(started).Seconds()
+			incrementalSnapshotDuration := time.Since(phaseStarted)
+			incrementalDuration := time.Since(started)
+			incrementalSeconds := incrementalDuration.Seconds()
+			logRealProjectLifecyclePhase(t, "incremental_reindex", incrementalReindexDuration)
+			logRealProjectLifecyclePhase(t, "incremental_truth_snapshot", incrementalSnapshotDuration)
+			logRealProjectLifecyclePhase(t, "incremental_total", incrementalDuration)
+			phaseStarted = time.Now()
 			edges := graph_testutil.AllEdges(t, t.Context(), store)
+			logRealProjectLifecyclePhase(t, "edge_read", time.Since(phaseStarted))
 			var memory runtime.MemStats
 			runtime.ReadMemStats(&memory)
 			var databaseBytes int64
 			if backend == "sqlite" {
+				phaseStarted = time.Now()
 				require.NoError(t, idx.Close())
 				require.NoError(t, store.(interface{ Close() error }).Close())
+				logRealProjectLifecyclePhase(t, "sqlite_close", time.Since(phaseStarted))
+				phaseStarted = time.Now()
 				stat, err := os.Stat(dbPath)
 				require.NoError(t, err)
 				databaseBytes = stat.Size()
+				logRealProjectLifecyclePhase(t, "sqlite_stat", time.Since(phaseStarted))
+				phaseStarted = time.Now()
 				db, err := graph_sqlite.Open(dbPath)
 				require.NoError(t, err)
+				logRealProjectLifecyclePhase(t, "sqlite_reopen", time.Since(phaseStarted))
 				t.Cleanup(func() { require.NoError(t, db.Close()) })
+				phaseStarted = time.Now()
 				require.Equal(t, baseline, realProjectTruthSnapshot(t, root, truths, db))
+				logRealProjectLifecyclePhase(t, "sqlite_reopen_snapshot", time.Since(phaseStarted))
 			}
+			timingReport, err := json.Marshal(map[string]any{"language": spec.language, "backend": backend, "initial_index_seconds": initialSeconds, "repeat_resolve_seconds": repeatSeconds, "unchanged_file_reindex_seconds": incrementalSeconds, "database_bytes": databaseBytes, "sampled_go_heap_peak_bytes": peakHeap})
+			require.NoError(t, err)
+			t.Logf("REAL_PROJECT_LIFECYCLE_TIMING=%s", timingReport)
 			report, err := json.Marshal(map[string]any{"language": spec.language, "backend": backend, "initial_seconds": initialSeconds, "repeat_resolve_seconds": repeatSeconds, "unchanged_file_reindex_seconds": incrementalSeconds, "database_bytes": databaseBytes, "sampled_go_heap_peak_bytes": peakHeap, "heap_alloc_after_bytes": memory.HeapAlloc, "go_runtime_sys_after_bytes": memory.Sys, "resolution": resolver.SummarizeResolutionMetrics(edges, 0)})
 			require.NoError(t, err)
 			t.Logf("REAL_PROJECT_LIFECYCLE=%s", report)
 		})
+	}
+}
+
+func logRealProjectLifecyclePhase(t *testing.T, phase string, elapsed time.Duration) {
+	t.Helper()
+	if os.Getenv("MGCODESEC_TEST_TIMINGS") == "1" {
+		t.Logf("INDEXER_TEST_PHASE phase=%s elapsed_ms=%d", phase, elapsed.Milliseconds())
 	}
 }
 
