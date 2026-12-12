@@ -6220,3 +6220,6 @@ Phase 3 的调用目标 resolver 通过 `ContextFactReader` 读取同一时点�
 
 - 当前宿主整模块非-short测试 `./...` 通过：158 包、12,305 pass、15 skip、0 fail，耗时 883.18 秒；进程树峰值 3,697 MiB，平均 CPU 18.7%，最低可用内存 13.5 GiB。跳过项由外部服务/标记或系统能力条件显式控制。
 - `go vet -p2 ./...` 通过。该结果补全前文“定向 Full 场景验收”之外的整模块 Full 覆盖；仍不等同于前端构建或整个多模块工作区 Full 验收。
+## 2026-12-09 HTTP listener review signal
+
+builtin-go-network-bind-02 retains its call mode, net/http.ListenAndServe matcher and two existing rule cases. Its description now states that all-interface binding is common for public services and requires an independently evidenced violated restriction before confirmation. Matching remains deterministic and does not inspect deployment policy or silently suppress candidates. Catalog regression verifies this boundary; MGSAST performs source-based adjudication. No query, graph identity or persistence contract changes.

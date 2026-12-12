@@ -1,7 +1,7 @@
 rules:
     - id: builtin-go-network-bind-02
       name: Go - net/http.ListenAndServe
-      description: starts HTTP server; binding 0.0.0.0 may lead to unauthorized access
+      description: Review the HTTP listener address and intended access boundary. Listening on all interfaces is common for public services and is not itself a vulnerability. Confirm only an independently evidenced violation of a required restriction; an API match alone establishes no unauthorized access.
       severity: medium
       category: config.security
       languages:
