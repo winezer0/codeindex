@@ -5,6 +5,7 @@ package ruleengine
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/pkg/textsearch"
@@ -44,6 +45,7 @@ type RuleResult struct {
 	Node         *graphmatch.Execution          `json:"node,omitempty"`
 	Code         *codegraph.Execution           `json:"code,omitempty"`
 	ScannedFiles int                            `json:"scanned_files"`
+	Duration     time.Duration                  `json:"-"`
 	Incomplete   bool                           `json:"incomplete"`
 	Discovery    *toolscontract.QueryTruncation `json:"discovery,omitempty"`
 	Error        error                          `json:"-"`
@@ -56,7 +58,7 @@ type Result struct {
 }
 
 // Scan scans CODE patterns once and executes graph work through the caller-owned Session.
-// The default sequential read shares one snapshot lease; explicit workers borrow one lease per rule.
+// Sequential graph rules share one snapshot lease; concurrent workers reuse their own leases.
 // A failed rule retains its partial evidence and does not discard independent rules' results.
 func Scan(ctx context.Context, request Request) Result {
 	result := Result{Rules: make([]RuleResult, len(request.Code.Rules))}

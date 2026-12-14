@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/winezer0/codeindex/ruleengine/codegraph"
 	"github.com/winezer0/codeindex/ruleengine/finding"
@@ -48,6 +49,8 @@ func executeUntilFailure(ctx context.Context, request Request, result *Result, i
 
 // executeRule consumes one leased service and keeps rule-local evidence independent of failures.
 func executeRule(ctx context.Context, source *queryserv.Service, request Request, item *RuleResult, current *rule.Rule) {
+	startedAt := time.Now()
+	defer func() { item.Duration = time.Since(startedAt) }()
 	options := request.Options
 	if request.Policy != nil {
 		defaults := request.Policy.Options(current)
@@ -77,35 +80,60 @@ func executeRule(ctx context.Context, source *queryserv.Service, request Request
 	item.Findings = finding.FromNode(current, executed)
 }
 
-// executeConcurrent bounds active read leases while each worker owns a distinct result position.
+// executeConcurrent dynamically distributes independent rules across workers with private read leases.
 func executeConcurrent(ctx context.Context, request Request, result *Result, indexes []int) {
 	workers := min(request.Workers, len(indexes))
-	jobs := make(chan int)
-	var group sync.WaitGroup
-	for range workers {
-		group.Go(func() {
-			for index := range jobs {
-				err := request.Session.WithService(ctx, func(source *queryserv.Service) error {
-					executeRule(ctx, source, request, &result.Rules[index], request.Code.Rules[index])
-					return nil
-				})
-				if err != nil {
-					item := &result.Rules[index]
-					item.Error, item.Incomplete = errors.Join(item.Error, err), true
-				}
-			}
-		})
-	}
+	jobs := make(chan int, len(indexes))
 	for _, index := range indexes {
-		select {
-		case jobs <- index:
-		case <-ctx.Done():
-			close(jobs)
-			group.Wait()
-			failPending(result, indexes, ctx.Err())
-			return
-		}
+		jobs <- index
 	}
 	close(jobs)
+	var group sync.WaitGroup
+	var errorMu sync.Mutex
+	var leaseErrors error
+	for range workers {
+		group.Go(func() {
+			var processed []int
+			err := request.Session.WithService(ctx, func(source *queryserv.Service) error {
+				for index := range jobs {
+					if err := ctx.Err(); err != nil {
+						return err
+					}
+					executeRule(ctx, source, request, &result.Rules[index], request.Code.Rules[index])
+					processed = append(processed, index)
+				}
+				return nil
+			})
+			if err == nil {
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if len(processed) == 0 {
+				errorMu.Lock()
+				leaseErrors = errors.Join(leaseErrors, err)
+				errorMu.Unlock()
+				return
+			}
+			for _, index := range processed {
+				item := &result.Rules[index]
+				item.Error, item.Incomplete = errors.Join(item.Error, err), true
+			}
+			errorMu.Lock()
+			leaseErrors = errors.Join(leaseErrors, err)
+			errorMu.Unlock()
+		})
+	}
 	group.Wait()
+	if err := ctx.Err(); err != nil {
+		failPending(result, indexes, err)
+		return
+	}
+	errorMu.Lock()
+	err := leaseErrors
+	errorMu.Unlock()
+	if err != nil {
+		failPending(result, indexes, err)
+	}
 }

@@ -22,9 +22,25 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 		query = req.Query
 	}
 	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
-	n, err := s.resolveNodeSearch(ctx, query, filter)
-	if err != nil {
-		return toolscontract.SymbolContextResult{}, err
+	var (
+		n   *basetypes.Node
+		err error
+	)
+	if req.ID != "" {
+		// An explicit node ID is already an exact identity. Resolve it by primary key
+		// instead of sending it through fuzzy/text candidate discovery.
+		n, err = readNode(ctx, s.store, req.ID)
+		if err != nil {
+			return toolscontract.SymbolContextResult{}, err
+		}
+		if !nodeMatchesScopeFilter(n, filter) {
+			return toolscontract.SymbolContextResult{}, toolscontract.ErrNodeNotFound
+		}
+	} else {
+		n, err = s.resolveNodeSearch(ctx, query, filter)
+		if err != nil {
+			return toolscontract.SymbolContextResult{}, err
+		}
 	}
 	limit := req.MaxEdges
 	if limit <= 0 {
@@ -67,12 +83,14 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 		Callees:   callees,
 		DataFlows: dataFlows,
 	}
-	queryNodes, err := readScopedTextNodes(ctx, s.store, req.Query, filter)
-	if err != nil {
-		return toolscontract.SymbolContextResult{}, err
-	}
-	if req.ID == "" && req.Query != "" && len(queryNodes) > 1 {
-		result.Uncertainties = []string{"symbol_query_is_ambiguous"}
+	if req.ID == "" && req.Query != "" {
+		queryNodes, err := readScopedTextNodes(ctx, s.store, req.Query, filter)
+		if err != nil {
+			return toolscontract.SymbolContextResult{}, err
+		}
+		if len(queryNodes) > 1 {
+			result.Uncertainties = []string{"symbol_query_is_ambiguous"}
+		}
 	}
 	return result, nil
 }

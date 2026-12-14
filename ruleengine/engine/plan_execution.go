@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/pkg/textsearch"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/winezer0/codeindex/ruleengine"
 	"github.com/winezer0/codeindex/ruleengine/codegraph"
@@ -56,6 +57,7 @@ type RuleExecution struct {
 	ScannedFiles  int             `json:"scanned_files"`
 	FindingCount  int             `json:"finding_count"`
 	Status        ExecutionStatus `json:"status"`
+	Duration      time.Duration   `json:"-"`
 }
 
 // TargetFailure records one stable execution failure without parsing log text.
@@ -179,6 +181,7 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 		for index, item := range result.Rules {
 			execution := &report.Rules[positions[index]]
 			execution.ScannedFiles, execution.FindingCount = item.ScannedFiles, len(item.Findings)
+			execution.Duration = item.Duration
 			execution.Status = ExecutionCompleted
 			report.Findings = append(report.Findings, item.Findings...)
 			err := nativeExecutionError(item)
