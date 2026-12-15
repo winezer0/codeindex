@@ -96,7 +96,7 @@ func CandidateSetIdentity(candidates []FullValueFlowCandidate) string {
 // UpgradeIdentity combines the candidate, revision, capability, and budget
 // contract used to coalesce one bounded upgrade attempt.
 func UpgradeIdentity(candidate FullValueFlowCandidate, revision string, budget FullValueFlowBudget) string {
-	parts := []string{CandidateIdentity(candidate), strings.TrimSpace(revision)}
+	parts := []string{CandidateIdentity(candidate), strings.TrimSpace(revision), strconv.FormatBool(budget.Enabled)}
 	values := []int{budget.MaxCandidates, budget.MaxTraversalDepth, budget.MaxTraversalNodes, budget.MaxTraversalEdges, budget.MaxFunctionFanout, budget.MaxValueFlowEdges, budget.MaxFunctionComplexity, budget.MaxLoopDepth}
 	for _, value := range values {
 		parts = append(parts, strconv.Itoa(value))

@@ -37,6 +37,7 @@ func (p *retryTestProvider) FullValueFlowUpgradeStatus(candidates []FullValueFlo
 func TestRetryStatusesAreRequestScoped(t *testing.T) {
 	candidate := FullValueFlowCandidate{FilePath: "a.go", FunctionID: "handler", Revision: "current"}
 	budget := DefaultFullValueFlowBudget()
+	budget.Enabled = true
 	want := FullValueFlowUpgradeStatus{CandidateKey: CandidateIdentity(candidate), Revision: candidate.Revision, Budget: budget, State: FullValueFlowUpgradeStateUpgraded}
 	otherCandidate, otherRevision, otherBudget := want, want, want
 	otherCandidate.CandidateKey = CandidateIdentity(FullValueFlowCandidate{FilePath: "other.go", FunctionID: "other"})
@@ -47,6 +48,7 @@ func TestRetryStatusesAreRequestScoped(t *testing.T) {
 			provider := &retryTestProvider{candidates: []FullValueFlowCandidate{candidate}, statuses: []FullValueFlowUpgradeStatus{otherCandidate, otherRevision, otherBudget, want}}
 			var got []FullValueFlowUpgradeStatus
 			err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider, CandidateResolver: provider, UpgradeStatus: provider}, FullValueFlowRetry{
+				Budget:            budget,
 				Query:             func(context.Context) (bool, error) { return eligible, nil },
 				OnUpgradeStatuses: func(statuses []FullValueFlowUpgradeStatus) { got = statuses },
 			})
@@ -99,7 +101,7 @@ func TestFullValueFlowRetryLifecycle(t *testing.T) {
 			queries := 0
 			err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider, CandidateResolver: provider}, FullValueFlowRetry{
 				OnDiscoveryIncomplete: func(value toolscontract.QueryTruncation) { require.True(t, value.Truncated) },
-				Budget:                FullValueFlowBudget{MaxCandidates: 1, MaxTraversalNodes: 7},
+				Budget:                FullValueFlowBudget{Enabled: true, MaxCandidates: 1, MaxTraversalNodes: 7},
 				Query:                 func(context.Context) (bool, error) { queries++; return test.eligible, test.queryError },
 			})
 			require.ErrorIs(t, err, test.wantError)
@@ -128,4 +130,31 @@ func TestFullValueFlowRetryBoundaries(t *testing.T) {
 	provider := &retryTestProvider{}
 	require.NoError(t, RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider, CandidateResolver: provider}, FullValueFlowRetry{Query: func(context.Context) (bool, error) { return true, nil }}))
 	require.Zero(t, provider.upgrades)
+}
+
+// TestFullValueFlowRetryOptIn preserves base evidence and errors without discovery when disabled.
+func TestFullValueFlowRetryOptIn(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(map[bool]string{false: "default_disabled", true: "explicit_enabled"}[enabled], func(t *testing.T) {
+			provider := &retryTestProvider{candidates: []FullValueFlowCandidate{{FilePath: "a.go", FunctionID: "f"}}}
+			base := toolscontract.FlowPathResult{FlowEvidence: toolscontract.FlowEvidence{Gaps: []toolscontract.Gap{{Code: "no_path"}}}}
+			var result toolscontract.FlowPathResult
+			queries := 0
+			err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider, CandidateResolver: provider}, FullValueFlowRetry{
+				Budget: FullValueFlowBudget{Enabled: enabled},
+				Query:  func(context.Context) (bool, error) { queries++; result = base; return true, nil },
+			})
+			require.NoError(t, err)
+			require.Equal(t, base, result)
+			if enabled {
+				require.Equal(t, 2, queries)
+				require.Equal(t, 1, provider.upgrades)
+				require.Equal(t, 1, provider.discoveries)
+			} else {
+				require.Equal(t, 1, queries)
+				require.Zero(t, provider.upgrades)
+				require.Zero(t, provider.discoveries)
+			}
+		})
+	}
 }

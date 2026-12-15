@@ -21,16 +21,18 @@ type FullValueFlowCandidate struct {
 	Ambiguous  bool
 }
 
-// FullValueFlowBudget bounds candidate discovery and parser-side expansion.
+// FullValueFlowBudget controls optional query-time expansion and bounds its work.
+// Enabled is opt-in; base value-flow queries do not depend on this policy.
 type FullValueFlowBudget struct {
-	MaxCandidates         int `yaml:"max_candidates"`
-	MaxTraversalDepth     int `yaml:"max_traversal_depth"`
-	MaxTraversalNodes     int `yaml:"max_traversal_nodes"`
-	MaxTraversalEdges     int `yaml:"max_traversal_edges"`
-	MaxFunctionFanout     int `yaml:"max_function_fanout"`
-	MaxValueFlowEdges     int `yaml:"max_value_flow_edges"`
-	MaxFunctionComplexity int `yaml:"max_function_complexity"`
-	MaxLoopDepth          int `yaml:"max_loop_depth"`
+	Enabled               bool `yaml:"enabled"`
+	MaxCandidates         int  `yaml:"max_candidates"`
+	MaxTraversalDepth     int  `yaml:"max_traversal_depth"`
+	MaxTraversalNodes     int  `yaml:"max_traversal_nodes"`
+	MaxTraversalEdges     int  `yaml:"max_traversal_edges"`
+	MaxFunctionFanout     int  `yaml:"max_function_fanout"`
+	MaxValueFlowEdges     int  `yaml:"max_value_flow_edges"`
+	MaxFunctionComplexity int  `yaml:"max_function_complexity"`
+	MaxLoopDepth          int  `yaml:"max_loop_depth"`
 }
 
 // DefaultFullValueFlowBudget returns conservative production limits.

@@ -55,7 +55,11 @@ func TestNativeEnhancementIdentitySeparatesRevisionCapabilityAndEveryBudget(t *t
 	for index := range reflect.TypeOf(budget).NumField() {
 		changed := budget
 		field := reflect.ValueOf(&changed).Elem().Field(index)
-		field.SetInt(field.Int() + 1)
+		if field.Kind() == reflect.Bool {
+			field.SetBool(!field.Bool())
+		} else {
+			field.SetInt(field.Int() + 1)
+		}
 		if key == UpgradeIdentity(candidate, "revision-one", changed) {
 			t.Fatalf("budget field %s was ignored", reflect.TypeOf(budget).Field(index).Name)
 		}

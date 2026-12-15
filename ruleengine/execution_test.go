@@ -127,7 +127,7 @@ func TestScanNativePublication(t *testing.T) {
 	// Native value-flow publication applies to taint queries, never missing call edges.
 	current := validRule(rule.LocateNode, rule.ModeTF)
 	current.Sources = []string{"Source"}
-	request := Request{Session: owner, Enhancement: coordinator, Workers: 2, Policy: &FlowPolicy{CallDepth: 8}, Code: codematch.Request{Root: root, Rules: []*rule.Rule{current}}}
+	request := Request{Session: owner, Enhancement: coordinator, Workers: 2, Policy: &FlowPolicy{CallDepth: 8, ExpansionBudget: &enrichment.FullValueFlowBudget{Enabled: true}}, Code: codematch.Request{Root: root, Rules: []*rule.Rule{current}}}
 	result := Scan(t.Context(), request)
 	require.NoError(t, result.Rules[0].Error)
 	require.False(t, result.Rules[0].Incomplete)

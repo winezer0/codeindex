@@ -16,23 +16,28 @@ import (
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
+	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphadapter "github.com/winezer0/codeindex/projectindex/adapter"
 )
 
 // TestWebFlowProductionUpgrade uses the production preparer, resolver and overlay producer.
 // This core lifecycle regression remains enabled in short mode.
 func TestWebFlowProductionUpgrade(t *testing.T) {
-	for _, mode := range []string{"pair", "neighborhood"} {
+	fixtureRoot := os.Getenv("MGSAST_TEST_VULNDEMO_ROOT")
+	if fixtureRoot == "" {
+		fixtureRoot = filepath.Join("..", "..", "..", "..", "..", "vulndemo")
+	}
+	for _, mode := range []string{"pair", "neighborhood", "disabled"} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
 			for _, name := range []string{"main.go", "go.mod"} {
-				data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "flow-closure", name))
+				data, err := os.ReadFile(filepath.Join(fixtureRoot, "others", "flow-closure", name))
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(filepath.Join(root, name), data, 0o600))
 			}
 			preparer, err := graphadapter.NewLocalPreparer()
 			require.NoError(t, err)
-			prepared, err := preparer.Prepare(t.Context(), root, false)
+			prepared, err := preparer.(graphapp.PolicyPreparer).PrepareWithOptions(t.Context(), root, graphapp.PrepareOptions{ValueFlowBudget: enrichment.FullValueFlowBudget{Enabled: mode != "disabled"}})
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, prepared.Close(nil)) })
 			source := upgradeFixtureNode(t, prepared.Queries, "Source")
@@ -50,8 +55,12 @@ func TestWebFlowProductionUpgrade(t *testing.T) {
 				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, MaxDepth: 12, Limit: 8,
 					SourceReturnIndexes: map[string][]int{source: {0}}, TargetArgIndexes: map[string][]int{sink: {1}}}})
 			published := productionFlowHTTP(t, state, input)
-			if mode == "neighborhood" {
-				require.Empty(t, published.diagnosticsFor(basetypes.FlowCall).UpgradeStatuses)
+			if mode == "neighborhood" || mode == "disabled" {
+				profile := basetypes.FlowCall
+				if mode == "disabled" {
+					profile = basetypes.FlowTaint
+				}
+				require.Empty(t, published.diagnosticsFor(profile).UpgradeStatuses)
 				after := assertConsumerPairParity(t, state, toolscontract.FlowPathRequest{SourceIDs: []string{source}, TargetIDs: []string{sink},
 					FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, MaxDepth: 12, Limit: 8,
 						SourceReturnIndexes: map[string][]int{source: {0}}, TargetArgIndexes: map[string][]int{sink: {1}}}})

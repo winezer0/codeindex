@@ -31,6 +31,7 @@ type Preparer interface {
 
 // PrepareOptions contains source-selection settings and request-scoped progress observers.
 type PrepareOptions struct {
+	ValueFlowBudget           enrichment.FullValueFlowBudget
 	IncludeTestFiles          bool
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
@@ -50,11 +51,12 @@ type Loader interface {
 
 // PreparedIndex exposes one native query owner and its optional enhancement coordinator.
 type PreparedIndex struct {
-	Queries     *codequery.Session
-	Enhancement *enrichment.Coordinator
-	Path        string
-	Action      graphdomain.Action
-	Preparation *graphdomain.PreparationDiagnostics
+	ValueFlowBudget enrichment.FullValueFlowBudget
+	Queries         *codequery.Session
+	Enhancement     *enrichment.Coordinator
+	Path            string
+	Action          graphdomain.Action
+	Preparation     *graphdomain.PreparationDiagnostics
 }
 
 // Close delegates parser and backend release to the public owner, preserving earlier failures.
@@ -159,11 +161,12 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 		}
 	}
 	prepared := &PreparedIndex{
-		Queries:     queries,
-		Enhancement: coordinator,
-		Path:        path,
-		Action:      action,
-		Preparation: project.Preparation,
+		ValueFlowBudget: enrichment.NormalizeFullValueFlowBudget(options.ValueFlowBudget),
+		Queries:         queries,
+		Enhancement:     coordinator,
+		Path:            path,
+		Action:          action,
+		Preparation:     project.Preparation,
 	}
 	var nodes toolscontract.NodeCatalogResult
 	err = queries.WithService(ctx, func(service *codequery.Service) error {

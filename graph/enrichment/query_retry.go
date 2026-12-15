@@ -35,6 +35,9 @@ func RunFullValueFlowQuery(ctx context.Context, capabilities QueryCapabilities, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if !request.Budget.Enabled {
+		return nil
+	}
 	if capabilities.FullValueFlow == nil && capabilities.BudgetedFullValue == nil {
 		return nil
 	}

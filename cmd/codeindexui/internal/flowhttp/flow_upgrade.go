@@ -17,6 +17,7 @@ type nativeFlowReader interface {
 }
 
 type nativeFlowResources struct {
+	budget            enrichment.FullValueFlowBudget
 	read              func(context.Context, func(nativeFlowReader) error) error
 	capabilities      enrichment.QueryCapabilities
 	onUpgradeStatuses func([]enrichment.FullValueFlowUpgradeStatus)
@@ -26,7 +27,7 @@ type nativeFlowResources struct {
 func withNativeFlow(ctx context.Context, state Workspace, fn func(nativeFlowResources) error) error {
 	return state.WithPreparedIndex(ctx, func(index *graphapp.PreparedIndex) error {
 		owner := index.Queries
-		resources := nativeFlowResources{read: func(ctx context.Context, fn func(nativeFlowReader) error) error {
+		resources := nativeFlowResources{budget: index.ValueFlowBudget, read: func(ctx context.Context, fn func(nativeFlowReader) error) error {
 			return owner.WithService(ctx, func(service *codequery.Service) error { return fn(service) })
 		}}
 		if coordinator := index.Enhancement; coordinator != nil {
@@ -54,6 +55,7 @@ func queryFlowPairWithUpgrade(ctx context.Context, state Workspace, request tool
 func runNativePairFlow(ctx context.Context, resources nativeFlowResources, request toolscontract.FlowPathRequest) (toolscontract.FlowPathResult, error) {
 	var result toolscontract.FlowPathResult
 	err := enrichment.RunFullValueFlowQuery(ctx, resources.capabilities, enrichment.FullValueFlowRetry{
+		Budget:                resources.budget,
 		OnUpgradeStatuses:     resources.onUpgradeStatuses,
 		EndpointIDs:           append(append([]string(nil), request.SourceIDs...), request.TargetIDs...),
 		OnDiscoveryIncomplete: func(loss toolscontract.QueryTruncation) { enrichment.RetainPairFlowDiscovery(&result, loss) },
@@ -87,6 +89,7 @@ func queryFlowNeighborhoodWithUpgrade(ctx context.Context, state Workspace, requ
 func runNativeNeighborhoodFlow(ctx context.Context, resources nativeFlowResources, request toolscontract.FlowNeighborhoodRequest) (toolscontract.FlowNeighborhoodResult, error) {
 	var result toolscontract.FlowNeighborhoodResult
 	err := enrichment.RunFullValueFlowQuery(ctx, resources.capabilities, enrichment.FullValueFlowRetry{
+		Budget:                resources.budget,
 		OnUpgradeStatuses:     resources.onUpgradeStatuses,
 		EndpointIDs:           request.RootIDs,
 		OnDiscoveryIncomplete: func(loss toolscontract.QueryTruncation) { enrichment.RetainNeighborhoodFlowDiscovery(&result, loss) },

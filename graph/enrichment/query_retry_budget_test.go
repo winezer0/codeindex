@@ -29,7 +29,7 @@ func TestDiscoveryBudgetProgression(t *testing.T) {
 			var retained toolscontract.QueryTruncation
 			queries := 0
 			err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: provider}, FullValueFlowRetry{
-				Budget: FullValueFlowBudget{MaxTraversalNodes: 1024},
+				Budget: FullValueFlowBudget{Enabled: true, MaxTraversalNodes: 1024},
 				Query:  func(context.Context) (bool, error) { queries++; return true, nil },
 				Discover: func(_ context.Context, budget FullValueFlowBudget) ([]FullValueFlowCandidate, error) {
 					nodes = append(nodes, budget.MaxTraversalNodes)

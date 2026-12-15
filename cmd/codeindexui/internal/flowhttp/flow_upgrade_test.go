@@ -130,6 +130,7 @@ func TestFlowUpgradeFailureRemainsAnError(t *testing.T) {
 
 func (q *upgradeQueryStub) resources() nativeFlowResources {
 	return nativeFlowResources{
+		budget: enrichment.FullValueFlowBudget{Enabled: true},
 		read: func(ctx context.Context, fn func(nativeFlowReader) error) error {
 			q.readActive = true
 			defer func() { q.readActive = false }()

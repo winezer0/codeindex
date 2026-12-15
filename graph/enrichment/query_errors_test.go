@@ -39,7 +39,8 @@ func TestQueryRetryJoinedFailures(t *testing.T) {
 	for _, diagnostic := range []error{&CandidateDiscoveryError{}, toolscontract.ErrCapabilityUnavailable} {
 		queries := 0
 		err := RunFullValueFlowQuery(t.Context(), QueryCapabilities{BudgetedFullValue: &retryTestProvider{}}, FullValueFlowRetry{
-			Query: func(context.Context) (bool, error) { queries++; return true, nil },
+			Budget: FullValueFlowBudget{Enabled: true},
+			Query:  func(context.Context) (bool, error) { queries++; return true, nil },
 			Discover: func(context.Context, FullValueFlowBudget) ([]FullValueFlowCandidate, error) {
 				return nil, errors.Join(diagnostic, fatal)
 			},
