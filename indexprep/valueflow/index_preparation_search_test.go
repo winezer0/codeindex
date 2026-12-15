@@ -71,6 +71,7 @@ func TestNativeSQLiteUpgradeRetries(t *testing.T) {
 		Severity: rule.SeverityHigh, Category: rule.CategoryCommandInjection, Locate: rule.LocateNode, Mode: rule.ModeTF,
 		Sources: []string{"Source"}, Sinks: []string{"Sink"}}
 	config := engine.NewEngineConfig()
+	config.ExpansionBudget.Enabled = true
 	config.SourceRoot, config.MaxTaintDepth = root, 8
 	findings, err := engine.New(engine.Resources{Session: owner, Enhancement: coordinator}, &rule.RuleSet{Rules: []rule.Rule{current}}, config).RunWithContext(t.Context())
 	require.NoError(t, err)
