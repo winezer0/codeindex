@@ -80,33 +80,14 @@ func (e *Engine) executeQuery(ctx context.Context, request QueryRequest) QueryRe
 	if policy.Profile == basetypes.FlowTaint {
 		result.Gaps = structuralCallThroughGaps(result.Gaps, result.Paths)
 	}
-	result.Truncated = result.Truncated || work.candidateLowerBound > 0
-	if result.Truncated {
-		code := graphquery.TruncationGeneric
-		message := "query traversal was bounded"
-		lowerBound := policy.Budget.MaxDepth + 1
-		switch {
-		case cancelled(ctx):
-			code, message = graphquery.TruncationCancelled, "query context was cancelled"
-		case work.candidateLowerBound > 0:
-			code, message, lowerBound = graphquery.TruncationMaxCandidates, candidateBudgetMessage, work.candidateLowerBound
-		case resultDepth(result) >= policy.Budget.MaxDepth:
-			code, message = graphquery.TruncationMaxDepth, "query depth budget was exhausted"
-		case result.Stats.TraversedEdges >= policy.Budget.MaxEdges:
-			code, message = graphquery.TruncationMaxEdges, "query edge budget was exhausted"
-		case result.Stats.VisitedStates >= policy.Budget.MaxStates:
-			code, message = graphquery.TruncationStateBudget, "query state budget was exhausted"
-		case len(result.Paths) >= policy.Budget.MaxPaths:
-			code, message = graphquery.TruncationPathBudget, "query path budget was exhausted"
-		case result.Stats.MaxFanout > policy.Budget.MaxFanout:
-			code, message = graphquery.TruncationFanoutBudget, "query fan-out budget was exhausted"
-		}
-		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
-		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
-		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
-			Code: code, Scope: analysiscontract.GapScopeQuery,
-			Truncated: true, LowerBound: lowerBound,
-		})
+	if work.candidateLowerBound > 0 {
+		recordQueryBound(&result, graphquery.TruncationMaxCandidates, work.candidateLowerBound)
+	}
+	if result.Truncated && cancelled(ctx) {
+		recordQueryBound(&result, graphquery.TruncationCancelled, 0)
+	}
+	if result.Truncated && len(result.Stats.TruncationReasons) == 0 {
+		recordQueryBound(&result, graphquery.TruncationGeneric, 0)
 	}
 	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
 		gap := QueryGap{Code: graphquery.GapNoPath, Scope: analysiscontract.GapScopeQuery}

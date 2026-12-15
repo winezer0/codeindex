@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/typecandidate"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -407,8 +408,11 @@ func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T)
 	if result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
 		t.Fatalf("path = %+v, want one possible candidate path", result.Paths[0])
 	}
-	if len(result.Gaps) != 1 || len(result.Gaps[0].CandidateNodeIDs) != 2 {
-		t.Fatalf("gaps = %+v, want unresolved gap with both conflicting candidates", result.Gaps)
+	// The caller requests one path for two possible branches. Retain the type
+	// conflict and explicitly report the omitted alternative under that limit.
+	if len(result.Gaps) != 2 || len(result.Gaps[0].CandidateNodeIDs) != 2 ||
+		result.Gaps[1].Code != graphquery.TruncationPathBudget || !result.Gaps[1].Truncated {
+		t.Fatalf("gaps = %+v, want unresolved candidates and an explicit path-budget gap", result.Gaps)
 	}
 }
 
