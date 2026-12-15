@@ -32,7 +32,8 @@ func (s *Service) QueryNodes(ctx context.Context, request toolscontract.NodeCata
 		kinds = append(kinds, string(kind))
 	}
 	nodes, err := reader.QueryNodesContext(ctx, graph_store.NodeQuery{
-		Text: request.Text, Kinds: kinds, Languages: request.Languages, Packages: request.Packages,
+		IdentityOnly: request.IdentityOnly,
+		Text:         request.Text, Kinds: kinds, Languages: request.Languages, Packages: request.Packages,
 		WorkspaceIDs: optionalFilter(request.WorkspaceID), RepoPrefixes: optionalFilter(request.RepoPrefix),
 		ProjectIDs: optionalFilter(request.ProjectID), ScopeIDs: optionalFilter(request.ScopeID),
 		FilePaths: request.FilePaths, UnitIDs: request.UnitIDs, Limit: page.Limit + 1, Offset: page.Offset,
@@ -46,6 +47,9 @@ func (s *Service) QueryNodes(ctx context.Context, request toolscontract.NodeCata
 	}
 	result := toolscontract.NodeCatalogResult{CatalogPageResult: metadata, Nodes: make([]toolscontract.NodeInfo, 0, len(nodes))}
 	for _, node := range nodes {
+		if request.IdentityOnly {
+			node = graph_store.CatalogNodeIdentity(node)
+		}
 		result.Nodes = append(result.Nodes, queryprojection.EvidenceNodeInfoFromNode(node))
 	}
 	return result, ctx.Err()

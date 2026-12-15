@@ -74,7 +74,7 @@ func TestPatternOversizedPage(t *testing.T) {
 	first := toolscontract.NodeInfo{ID: "first", Name: "Handler", Kind: basetypes.KindFunction}
 	second := first
 	second.ID = "second"
-	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {Nodes: []toolscontract.NodeInfo{first, second}}}}
+	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot"}, Nodes: []toolscontract.NodeInfo{first, second}}}}
 	actual, err := Discover(t.Context(), source, Request{Selector: "Handler", Limit: 1})
 	expected := []toolscontract.SymbolCandidate{{Node: first, MatchReason: patternMatchReason, IdentityConstrained: true}}
 	if err != nil || !actual.Incomplete || !actual.Resolution.Truncated || !reflect.DeepEqual(actual.Candidates, expected) {

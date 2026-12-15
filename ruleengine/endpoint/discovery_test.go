@@ -18,7 +18,7 @@ func TestDiscoveryRetainsSameNameRoots(t *testing.T) {
 		{ID: "second", Name: "execve", QualName: "unistd.h.execve", Kind: basetypes.KindFunction},
 		{ID: "other", Name: "Other", Kind: basetypes.KindFunction},
 	}
-	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {Nodes: nodes}}}
+	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot"}, Nodes: nodes}}}
 	actual, err := Discover(t.Context(), source, Request{Selector: "execve"})
 	expected := []toolscontract.SymbolCandidate{{Node: nodes[0], MatchReason: patternMatchReason, IdentityConstrained: true}, {Node: nodes[1], MatchReason: patternMatchReason, IdentityConstrained: true}}
 	if err != nil || actual.Incomplete || !reflect.DeepEqual(actual.Candidates, expected) || source.resolveRequest.Query != "" {
@@ -30,7 +30,7 @@ func TestDiscoveryRetainsSameNameRoots(t *testing.T) {
 func TestDiscoveryFilters(t *testing.T) {
 	filters := &rule.EndpointFilters{Kinds: []string{string(basetypes.KindType)}, Packages: []string{"app"}}
 	node := toolscontract.NodeInfo{ID: "class", Name: "Builder", Kind: basetypes.KindType, Package: "app"}
-	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {Nodes: []toolscontract.NodeInfo{node,
+	source := &querySource{pages: map[int]toolscontract.NodeCatalogResult{0: {CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot"}, Nodes: []toolscontract.NodeInfo{node,
 		{ID: "wrong_kind", Name: "Builder", Kind: basetypes.KindFunction, Package: "app"},
 		{ID: "wrong_package", Name: "Builder", Kind: basetypes.KindType, Package: "foreign"},
 	}}}}

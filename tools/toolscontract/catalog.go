@@ -39,11 +39,13 @@ type CatalogPageResult struct {
 type NodeCatalogRequest struct {
 	CatalogScope
 	CatalogPage
-	Text      string               `json:"text,omitempty"`
-	Kinds     []basetypes.NodeKind `json:"kinds,omitempty"`
-	Languages []string             `json:"languages,omitempty"`
-	FilePaths []string             `json:"file_paths,omitempty"`
-	UnitIDs   []string             `json:"unit_ids,omitempty"`
+	// IdentityOnly selects endpoint identities; GetNodes restores full evidence under the same snapshot.
+	IdentityOnly bool                 `json:"identity_only,omitempty"`
+	Text         string               `json:"text,omitempty"`
+	Kinds        []basetypes.NodeKind `json:"kinds,omitempty"`
+	Languages    []string             `json:"languages,omitempty"`
+	FilePaths    []string             `json:"file_paths,omitempty"`
+	UnitIDs      []string             `json:"unit_ids,omitempty"`
 }
 
 // NodeCatalogResult returns detached evidence nodes in canonical backend order.

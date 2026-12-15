@@ -70,6 +70,14 @@ func TestCatalogBackendParity(t *testing.T) {
 				t.Fatalf("first page=%+v error=%v", first, err)
 			}
 			first.Nodes[0].Meta[basetypes.MetaParameterKind] = "changed"
+			identityRequest := request
+			identityRequest.IdentityOnly = true
+			identityPage, err := service.QueryNodes(t.Context(), identityRequest)
+			if err != nil || identityPage.SnapshotIdentity != first.SnapshotIdentity ||
+				identityPage.NextOffset != first.NextOffset || !identityPage.Truncated ||
+				!reflect.DeepEqual(catalogNodeIDs(identityPage.Nodes), []string{firstID}) || identityPage.Nodes[0].Meta != nil {
+				t.Fatalf("identity page=%+v error=%v", identityPage, err)
+			}
 			batch, err := service.GetNodes(t.Context(), toolscontract.NodeBatchRequest{IDs: []string{secondID, firstID, "missing", secondID, ""}, ExpectedSnapshotIdentity: first.SnapshotIdentity})
 			if err != nil || !reflect.DeepEqual(catalogNodeIDs(batch.Nodes), []string{secondID, firstID}) || !reflect.DeepEqual(batch.MissingIDs, []string{"missing"}) || batch.Nodes[1].Meta[basetypes.MetaParameterKind] != "original" {
 				t.Fatalf("batch=%+v error=%v", batch, err)

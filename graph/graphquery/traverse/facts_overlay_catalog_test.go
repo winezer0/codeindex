@@ -91,6 +91,7 @@ func TestOverlayCatalogNodePagination(t *testing.T) {
 	for _, filter := range []graph_store.NodeQuery{
 		{}, {Kinds: []string{string(basetypes.KindFile)}}, {ScopeIDs: []string{scopeID}, Packages: []string{"APP"}},
 		{Languages: []string{basetypes.LanguagePython}}, {FilePaths: []string{"a.go"}}, {Text: "absent"},
+		{IdentityOnly: true}, {IdentityOnly: true, ScopeIDs: []string{scopeID}},
 	} {
 		for _, offset := range []int{-1, 0, 1, 2, 4, 6, 8, 100000} {
 			for _, limit := range []int{0, 1, 2, 8} {
@@ -133,7 +134,13 @@ func expectedOverlayCatalogPage(nodes []*basetypes.Node, query graph_store.NodeQ
 	if query.Limit > 0 {
 		end = start + min(query.Limit, end-start)
 	}
-	return selected[start:end]
+	page := selected[start:end]
+	if query.IdentityOnly {
+		for i, node := range page {
+			page[i] = graph_store.CatalogNodeIdentity(node)
+		}
+	}
+	return page
 }
 
 type unsupportedOverlayCatalogReader struct{ graph_store.ContextQueryReader }

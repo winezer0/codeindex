@@ -19,6 +19,7 @@ const (
 type Source interface {
 	ResolveSymbolCandidates(context.Context, toolscontract.ResolveSymbolCandidatesRequest) (toolscontract.ResolveSymbolCandidatesResult, error)
 	QueryNodes(context.Context, toolscontract.NodeCatalogRequest) (toolscontract.NodeCatalogResult, error)
+	GetNodes(context.Context, toolscontract.NodeBatchRequest) (toolscontract.NodeBatchResult, error)
 }
 
 // Request configures one rule selector without treating fuzzy text as identity.

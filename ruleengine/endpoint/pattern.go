@@ -40,8 +40,12 @@ func resolvePattern(ctx context.Context, source Source, selector rule.EndpointSe
 		}
 		count := min(len(page.Nodes), request.Limit)
 		scanned += count
+		previous := len(result.Candidates)
 		appendPatternCandidates(&result, selector, page.Nodes[:count], seen, input.Filters)
 		if err != nil {
+			return failedPatternResolution(result, err)
+		}
+		if err := hydratePatternCandidates(ctx, source, &result, previous, page.SnapshotIdentity); err != nil {
 			return failedPatternResolution(result, err)
 		}
 		if count < len(page.Nodes) {
@@ -73,6 +77,7 @@ func failedPatternResolution(result Result, err error) (Result, error) {
 func patternCatalogRequest(input Request) toolscontract.NodeCatalogRequest {
 	scope := input.Scope
 	request := toolscontract.NodeCatalogRequest{
+		IdentityOnly: true,
 		CatalogScope: toolscontract.CatalogScope{WorkspaceID: scope.WorkspaceID, RepoPrefix: scope.RepoPrefix, ProjectID: scope.ProjectID, ScopeID: scope.ScopeID},
 		Kinds:        []basetypes.NodeKind{basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure},
 	}

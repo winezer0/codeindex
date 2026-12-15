@@ -15,7 +15,11 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		return nil, err
 	}
 	where, args := buildNodeFilter(query)
-	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + where
+	columns := lookupNodeCols
+	if query.IdentityOnly {
+		columns = catalogIdentityCols
+	}
+	querySQL := `SELECT ` + columns + ` FROM nodes WHERE ` + where
 	if text := strings.ToLower(strings.TrimSpace(query.Text)); text != "" {
 		querySQL += ` ORDER BY CASE
 			WHEN LOWER(name) = ? THEN 0
@@ -39,6 +43,9 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		}
 		querySQL += " OFFSET ?"
 		args = append(args, query.Offset)
+	}
+	if query.IdentityOnly {
+		return queryCatalogIdentities(ctx, s.readQueryer(ctx), querySQL, args...)
 	}
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
 }

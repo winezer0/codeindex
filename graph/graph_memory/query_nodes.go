@@ -32,7 +32,13 @@ func (g *Graph) queryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	sort.SliceStable(matched, func(i, j int) bool {
 		return graph_store.NodeQueryLessFor(query, matched[i], matched[j])
 	})
-	return paginateNodes(matched, query.Offset, query.Limit)
+	page := paginateNodes(matched, query.Offset, query.Limit)
+	if query.IdentityOnly {
+		for i, node := range page {
+			page[i] = graph_store.CatalogNodeIdentity(node)
+		}
+	}
+	return page
 }
 
 // matchesExactString reports an exact match without changing path case semantics.

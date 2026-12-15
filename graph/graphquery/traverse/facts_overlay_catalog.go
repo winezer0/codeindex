@@ -36,6 +36,10 @@ func (r *factsOverlayReader) QueryNodesContext(ctx context.Context, query graph_
 	// Use only the admitted overlay-only nodes; merged base nodes retain their canonical filters.
 	selected := make([]*basetypes.Node, 0, len(base)+len(extra))
 	for _, node := range base {
+		if query.IdentityOnly {
+			selected = append(selected, node)
+			continue
+		}
 		merged, err := mergeOverlayNode(node, r.byID[node.ID])
 		if err != nil {
 			return nil, err
@@ -49,7 +53,13 @@ func (r *factsOverlayReader) QueryNodesContext(ctx context.Context, query graph_
 	if query.Limit > 0 {
 		end = start + min(query.Limit, end-start)
 	}
-	return selected[start:end], ctx.Err()
+	page := selected[start:end]
+	if query.IdentityOnly {
+		for i, node := range page {
+			page[i] = graph_store.CatalogNodeIdentity(node)
+		}
+	}
+	return page, ctx.Err()
 }
 
 // catalogExtraNodes admits only new matching identities, without scanning the persisted graph.

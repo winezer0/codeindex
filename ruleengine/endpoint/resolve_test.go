@@ -16,6 +16,33 @@ type querySource struct {
 	pages          map[int]toolscontract.NodeCatalogResult
 	requests       []toolscontract.NodeCatalogRequest
 	resolveRequest toolscontract.ResolveSymbolCandidatesRequest
+	batchRequests  []toolscontract.NodeBatchRequest
+	batchResult    *toolscontract.NodeBatchResult
+	batchErr       error
+}
+
+// GetNodes restores selected fixture identities without generating new evidence.
+func (source *querySource) GetNodes(_ context.Context, request toolscontract.NodeBatchRequest) (toolscontract.NodeBatchResult, error) {
+	source.batchRequests = append(source.batchRequests, request)
+	if source.batchResult != nil || source.batchErr != nil {
+		if source.batchResult == nil {
+			return toolscontract.NodeBatchResult{}, source.batchErr
+		}
+		return *source.batchResult, source.batchErr
+	}
+	result := toolscontract.NodeBatchResult{SnapshotIdentity: request.ExpectedSnapshotIdentity}
+	byID := make(map[string]toolscontract.NodeInfo)
+	for _, page := range source.pages {
+		for _, node := range page.Nodes {
+			byID[node.ID] = node
+		}
+	}
+	for _, id := range request.IDs {
+		if node, ok := byID[id]; ok {
+			result.Nodes = append(result.Nodes, node)
+		}
+	}
+	return result, nil
 }
 
 // ResolveSymbolCandidates returns controlled identity evidence for admission tests.
@@ -27,7 +54,14 @@ func (source *querySource) ResolveSymbolCandidates(_ context.Context, request to
 // QueryNodes records public paging and snapshot constraints.
 func (source *querySource) QueryNodes(_ context.Context, request toolscontract.NodeCatalogRequest) (toolscontract.NodeCatalogResult, error) {
 	source.requests = append(source.requests, request)
-	return source.pages[request.Offset], source.err
+	page := source.pages[request.Offset]
+	if request.IdentityOnly {
+		page.Nodes = append([]toolscontract.NodeInfo(nil), page.Nodes...)
+		for i := range page.Nodes {
+			page.Nodes[i].Meta = nil
+		}
+	}
+	return page, source.err
 }
 
 // TestAdmission keeps precise identity, qualified candidates, and diagnostic-only suggestions distinct.
@@ -132,8 +166,8 @@ func TestPatternLimits(t *testing.T) {
 		incomplete    bool
 	}{
 		{name: "complete_absence"},
-		{name: "node_budget", limit: 1, page: toolscontract.NodeCatalogResult{Nodes: []toolscontract.NodeInfo{{ID: "x", Name: "X", Kind: basetypes.KindFunction}}, CatalogPageResult: toolscontract.CatalogPageResult{Truncated: true, NextOffset: 1}}, incomplete: true},
-		{name: "stalled", page: toolscontract.NodeCatalogResult{Nodes: []toolscontract.NodeInfo{{ID: "x", Name: "X", Kind: basetypes.KindFunction}}, CatalogPageResult: toolscontract.CatalogPageResult{Truncated: true}}, incomplete: true, expectedError: invalidNextPage},
+		{name: "node_budget", limit: 1, page: toolscontract.NodeCatalogResult{Nodes: []toolscontract.NodeInfo{{ID: "x", Name: "X", Kind: basetypes.KindFunction}}, CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot", Truncated: true, NextOffset: 1}}, incomplete: true},
+		{name: "stalled", page: toolscontract.NodeCatalogResult{Nodes: []toolscontract.NodeInfo{{ID: "x", Name: "X", Kind: basetypes.KindFunction}}, CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot", Truncated: true}}, incomplete: true, expectedError: invalidNextPage},
 		{name: "empty_continuation", page: toolscontract.NodeCatalogResult{CatalogPageResult: toolscontract.CatalogPageResult{Truncated: true, NextOffset: 1}}, incomplete: true, expectedError: invalidNextPage},
 	} {
 		t.Run(test.name, func(t *testing.T) {

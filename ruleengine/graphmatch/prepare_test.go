@@ -75,6 +75,27 @@ func (source *preparationSource) QueryNodes(_ context.Context, request toolscont
 	return toolscontract.NodeCatalogResult{CatalogPageResult: toolscontract.CatalogPageResult{SnapshotIdentity: "snapshot"}}, nil
 }
 
+// GetNodes restores selected catalog fixtures under their requested snapshot.
+func (source *preparationSource) GetNodes(_ context.Context, request toolscontract.NodeBatchRequest) (toolscontract.NodeBatchResult, error) {
+	result := toolscontract.NodeBatchResult{SnapshotIdentity: request.ExpectedSnapshotIdentity}
+	byID := make(map[string]toolscontract.NodeInfo)
+	for _, page := range source.catalog {
+		nodes, err := source.nodes(page)
+		if err != nil {
+			return result, err
+		}
+		for _, node := range nodes.Nodes {
+			byID[node.ID] = node
+		}
+	}
+	for _, id := range request.IDs {
+		if node, ok := byID[id]; ok {
+			result.Nodes = append(result.Nodes, node)
+		}
+	}
+	return result, nil
+}
+
 // QueryGraphContext records slot/discovery options and delegates only the requested read.
 func (source *preparationSource) QueryGraphContext(_ context.Context, request toolscontract.GraphContextRequest) (toolscontract.GraphContextResult, error) {
 	source.contexts = append(source.contexts, request)
