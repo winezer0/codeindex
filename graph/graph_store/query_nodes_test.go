@@ -17,6 +17,11 @@ func TestNodeMatchesQuery(t *testing.T) {
 		want  bool
 	}{
 		{name: "empty", want: true},
+		{name: "exact name", query: NodeQuery{Names: []string{"other", "Value"}}, want: true},
+		{name: "exact name case", query: NodeQuery{Names: []string{"value"}}},
+		{name: "exact qualified name", query: NodeQuery{QualNames: []string{"pkg.Value"}}, want: true},
+		{name: "exact qualified name case", query: NodeQuery{QualNames: []string{"PKG.Value"}}},
+		{name: "combined names", query: NodeQuery{Names: []string{"Value"}, QualNames: []string{"pkg.Other"}}},
 		{name: "text", query: NodeQuery{Text: "EXAMPLE"}, want: true},
 		{name: "name text", query: NodeQuery{Text: "VALUE"}, want: true},
 		{name: "qualified text", query: NodeQuery{Text: "pkg.Value"}, want: true},

@@ -51,6 +51,10 @@ func NodeMatchesQuery(node *basetypes.Node, query NodeQuery) bool {
 	if node == nil || !nodeMatchesQueryText(node, query.Text) {
 		return false
 	}
+	if len(query.Names) > 0 && !slices.Contains(query.Names, node.Name) ||
+		len(query.QualNames) > 0 && !slices.Contains(query.QualNames, node.QualName) {
+		return false
+	}
 	if !matchesQueryString(string(node.Kind), query.Kinds) || !matchesQueryString(node.Language, query.Languages) || !matchesQueryPackage(node.PkgName, query.Packages) {
 		return false
 	}

@@ -173,7 +173,7 @@ func (r *SeedResolver) getNodesByQualName(ctx context.Context, qualName string) 
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	nodes, err := graph_store.ReadAllNodesStrict(ctx, r.contextReader)
+	nodes, err := r.queryNodes(ctx, graph_store.NodeQuery{QualNames: []string{qualName}})
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (r *SeedResolver) getNodesByName(ctx context.Context, name string) ([]*base
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	nodes, err := graph_store.ReadAllNodesStrict(ctx, r.contextReader)
+	nodes, err := r.queryNodes(ctx, graph_store.NodeQuery{Names: []string{name}})
 	if err != nil {
 		return nil, err
 	}

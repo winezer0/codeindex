@@ -45,6 +45,8 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	parts := []string{"1=1"}
 	args := make([]any, 0)
+	appendExactStringInFilter(&parts, &args, "name", query.Names)
+	appendExactStringInFilter(&parts, &args, "qual_name", query.QualNames)
 	if query.Text != "" {
 		pattern := "%" + escapeLikePattern(query.Text) + "%"
 		parts = append(parts, `(LOWER(id) LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\' OR LOWER(qual_name) LIKE ? ESCAPE '\' OR LOWER(file_path) LIKE ? ESCAPE '\')`)

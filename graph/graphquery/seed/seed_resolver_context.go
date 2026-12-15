@@ -84,7 +84,7 @@ func (r *SeedResolver) addNameCandidates(ctx context.Context, candidates map[str
 }
 func (r *SeedResolver) findCandidateNodes(ctx context.Context, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, allowFuzzy bool) ([]SeedCandidate, error) {
 	result := make([]SeedCandidate, 0)
-	nodes, err := r.allNodes(ctx)
+	nodes, err := r.queryNodes(ctx, graph_store.NodeQuery{Names: []string{parts.method}})
 	if err != nil {
 		return nil, err
 	}

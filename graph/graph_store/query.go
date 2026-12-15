@@ -10,7 +10,9 @@ import (
 // NodeQuery describes a storage-level node search. Empty filters are ignored;
 // Limit zero means no limit and Offset is clamped to zero by implementations.
 type NodeQuery struct {
-	Text         string // Literal case-insensitive substring against ID, name, qualified name or file path.
+	Names        []string // Exact, case-sensitive symbol names.
+	QualNames    []string // Exact, case-sensitive qualified identities.
+	Text         string   // Literal case-insensitive substring against ID, name, qualified name or file path.
 	Kinds        []string
 	Languages    []string
 	Packages     []string

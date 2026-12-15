@@ -10,6 +10,35 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// TestExactSymbolFilters preserves case, alternatives and conjunction without text matching.
+func TestExactSymbolFilters(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{
+		{ID: "a", Name: "Run", QualName: "app.Run", Kind: basetypes.KindFunction},
+		{ID: "b", Name: "Run", QualName: "other.Run", Kind: basetypes.KindFunction},
+		{ID: "c", Name: "run", QualName: "app.run", Kind: basetypes.KindFunction},
+	}, nil))
+	for _, tc := range []struct {
+		query graph_store.NodeQuery
+		ids   string
+	}{
+		{graph_store.NodeQuery{Names: []string{"Run"}}, "a,b"},
+		{graph_store.NodeQuery{QualNames: []string{"app.Run"}}, "a"},
+		{graph_store.NodeQuery{Names: []string{"Run", "run"}}, "a,b,c"},
+		{graph_store.NodeQuery{Names: []string{"Run"}, QualNames: []string{"app.run"}}, ""},
+	} {
+		nodes, err := store.QueryNodesContext(t.Context(), tc.query)
+		require.NoError(t, err)
+		var ids []string
+		for _, node := range nodes {
+			ids = append(ids, node.ID)
+		}
+		require.Equal(t, tc.ids, strings.Join(ids, ","))
+	}
+}
+
 func TestNodeTextFilterSearchesUserVisibleFields(t *testing.T) {
 	where, args := buildNodeFilter(graph_store.NodeQuery{Text: "exec.go"})
 	require.Contains(t, where, "LOWER(name)")
