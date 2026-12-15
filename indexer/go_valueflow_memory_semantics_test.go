@@ -222,7 +222,7 @@ func assertGoReviewedMemorySemantics(t *testing.T, nodes []*basetypes.Node, edge
 	}
 }
 
-// TestGoInlinePointerLiteralPersistsAcrossBackends checks source-anchored allocations after SQLite reopen.
+// TestGoInlinePointerLiteralPersistsAcrossBackends checks allocations and forwarded fields after SQLite reopen.
 func TestGoInlinePointerLiteralPersistsAcrossBackends(t *testing.T) {
 	fixture := NewRepoFixture().SetGoMod("example.com/valueflow").AddFile("main.go", `package sample
 type Nested struct{ F string }
@@ -235,6 +235,16 @@ func run(first, second string) {
  x.P = &Nested{F: second}
  sink(x.P.F)
  sink(old.F)
+}
+func makeNested(input string) Nested { return Nested{F:input} }
+func forwardNested(input string) Nested { return makeNested(input) }
+func returnedFields(
+ first string,
+ second string,
+) {
+ left := forwardNested(first); right := forwardNested(second)
+ sink(left.F)
+ sink(right.F)
 }`)
 	root := fixture.Write(t)
 	options := pipeline.FullValueFlowOptions()
@@ -283,6 +293,9 @@ func run(first, second string) {
 				want goPersistedValueSource
 			}{{line: 7, want: goPersistedValueSource{line: 6}}, {line: 10, want: goPersistedValueSource{line: 9}}, {line: 11, want: goPersistedValueSource{line: 6}}} {
 				require.Contains(t, persistedGoReadSources(nodes, edges, test.line), test.want, "read at line %d", test.line)
+			}
+			for _, test := range []struct{ read, source int }{{20, 16}, {21, 17}} {
+				require.Contains(t, persistedGoReadSources(nodes, edges, test.read), goPersistedValueSource{line: test.source, candidate: true})
 			}
 			if baselineNodes == nil {
 				baselineNodes, baselineEdges = nodes, edges
