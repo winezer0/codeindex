@@ -324,6 +324,9 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
 		return nil
 	}
+	if selected, applicable := lexicalReceiverLocal(ctx, e, receiver); applicable {
+		return selected
+	}
 	var best *basetypes.Node
 	bestLine := -1
 	for _, edge := range ctx.inEdgesByNode[e.From] {

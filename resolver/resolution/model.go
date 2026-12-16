@@ -83,6 +83,8 @@ type Decision struct {
 	Truncated      bool
 	Conflict       bool
 	AllowExpansion bool
+	// Exclusions contains conflicts reevaluated for this decision, not historical diagnostics.
+	Exclusions []basetypes.CandidateExclusion
 }
 
 // ApplyResult describes the persisted edge effects of one decision.

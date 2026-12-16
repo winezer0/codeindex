@@ -148,7 +148,8 @@ func CompilePolicy(req toolscontract.FlowPathRequest) querypolicy.Policy {
 		maxDepth = 64
 	}
 	return querypolicy.Normalize(querypolicy.Policy{
-		Profile: profile,
+		BoundaryNodeIDs: append([]string(nil), req.BoundaryNodeIDs...),
+		Profile:         profile,
 		Budget: querypolicy.Budget{
 			MaxNodes: req.MaxNodes, MaxDepth: maxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget,
 			MaxStates: req.MaxStates, MaxFanout: req.MaxFanout,

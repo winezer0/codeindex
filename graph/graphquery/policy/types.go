@@ -1,6 +1,13 @@
 package policy
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+
+	"github.com/winezer0/parser/basetypes"
+)
+
+// BoundaryClassifier recognizes bounded frontier nodes inside the query's current snapshot.
+type BoundaryClassifier func(context.Context, []string) (map[string]bool, error)
 
 // Direction controls graph traversal orientation.
 type Direction string
@@ -97,6 +104,10 @@ type TraversalBoundary struct {
 
 // Policy controls filtering, projections, seed matching, and work budgets.
 type Policy struct {
+	BoundaryClassifier BoundaryClassifier `json:"-"`
+	BoundaryNodeIDs    []string
+	// PreferBoundaryPaths reserves one-sided path slots for known boundaries before unknown leaves.
+	PreferBoundaryPaths        bool
 	TargetOrigins              map[string][]string
 	Budget                     Budget
 	Profile                    basetypes.FlowProfile

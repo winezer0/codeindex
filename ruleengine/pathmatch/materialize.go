@@ -102,6 +102,9 @@ func MaterializeNeighborhood(ctx context.Context, source NodeSource, input Neigh
 	}
 	nodes, missing, err := materializationNodes(ctx, source, input.Result.FlowEvidence, input.Request.Endpoints)
 	result := Candidates{MissingNodeIDs: missing, Incomplete: err != nil || input.Result.EndpointsIncomplete || input.Result.Truncated}
+	if input.Result.EntrypointDiscovery != nil && input.Result.EntrypointDiscovery.Truncated {
+		result.Incomplete = true
+	}
 	for _, root := range input.Result.Roots {
 		if root.State != toolscontract.FlowRootFound && root.State != toolscontract.FlowRootNoPath {
 			result.Incomplete = true
@@ -125,7 +128,7 @@ func MaterializeNeighborhood(ctx context.Context, source NodeSource, input Neigh
 			if !input.Request.SourceSide {
 				prefix.Prefix = nil
 			}
-			candidate := materializeCandidate(path, prefix, nodes, gaps, nil)
+			candidate := materializeCandidate(path, prefix, nodes, neighborhoodPathGaps(gaps, path), nil)
 			candidate.SourceIndex, candidate.SinkIndex = -1, index
 			if input.Request.SourceSide {
 				candidate.SourceIndex, candidate.SinkIndex = index, -1

@@ -116,6 +116,22 @@ func rootGaps(result NeighborhoodResult, root string) []toolscontract.Gap {
 	return selectedGaps(result.Gaps, ids)
 }
 
+// neighborhoodPathGaps keeps unknown-entry diagnostics on their originating reverse branch.
+func neighborhoodPathGaps(gaps []toolscontract.Gap, path toolscontract.GraphPath) []toolscontract.Gap {
+	var result []toolscontract.Gap
+	for _, gap := range gaps {
+		if len(gap.PrefixNodeIDs) > 0 && len(path.NodeIDs) > 0 && gap.From == path.NodeIDs[len(path.NodeIDs)-1] {
+			prefix := slices.Clone(gap.PrefixNodeIDs)
+			slices.Reverse(prefix)
+			if len(prefix) > len(path.NodeIDs) || !slices.Equal(prefix, path.NodeIDs[len(path.NodeIDs)-len(prefix):]) {
+				continue
+			}
+		}
+		result = append(result, gap)
+	}
+	return result
+}
+
 // selectedGaps preserves native diagnostic order and leaves unassociated gaps in the query result.
 func selectedGaps(gaps []toolscontract.Gap, ids []string) []toolscontract.Gap {
 	var selected []toolscontract.Gap

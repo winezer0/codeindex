@@ -182,6 +182,12 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
+	if node != nil && node.Kind == basetypes.KindMethod && hasReceiverHint(edge) && basetypes.OriginScore(edge.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) && receiverHasReturnBinding(ctx, edge) {
+		return true
+	}
+	if node != nil && node.Kind == basetypes.KindMethod && node.FilePath != "" && hasReceiverHint(edge) && basetypes.OriginScore(edge.Origin) < basetypes.OriginScore(basetypes.OriginASTResolved) {
+		return true
+	}
 	if receiverTargetNeedsResolution(ctx, edge, node) {
 		return true
 	}
@@ -194,6 +200,18 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 	}
 	synthetic, _ := node.Meta[basetypes.MetaSynthetic].(bool)
 	return synthetic || node.ResolutionState == basetypes.ResolutionMissing
+}
+
+// receiverHasReturnBinding keeps derived receiver decisions eligible after upstream call reconciliation.
+func receiverHasReturnBinding(ctx *ResolverContext, edge *basetypes.Edge) bool {
+	for _, id := range basetypes.CallReceiverValues(edge.Meta) {
+		for _, binding := range ctx.inEdgesByNode[id] {
+			if binding.Kind == basetypes.EdgeReturnsTo && binding.Meta[basetypes.MetaReturnsToCall] == true {
+				return true
+			}
+		}
+	}
+	return false
 }
 func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.Edge, receiver string) bool {
 	if binding == nil || binding.Kind != basetypes.EdgeReturnsTo || call == nil {

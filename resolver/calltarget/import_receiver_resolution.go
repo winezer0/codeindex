@@ -219,6 +219,10 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	if inferred := r.inferReceiverPathType(ctx, e); inferred != "" {
 		// Return and field facts retain package identity when the parser's receiver type is only a short name.
 		receiverType = inferred
+	} else if len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 && receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
+		if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
+			receiverType = inferred
+		}
 	}
 	if packagePath, qualifiedType := splitReceiverType(strings.TrimLeft(strings.TrimSpace(receiverType), "*")); packagePath != "" {
 		if _, ok := lookupReceiverAPIByPath(edgeLanguage(e), packagePath, qualifiedType, methodName); ok {

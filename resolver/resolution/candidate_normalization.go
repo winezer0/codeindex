@@ -6,6 +6,31 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// excludeProvenCandidateConflicts removes only conflicts established for the current decision.
+func excludeProvenCandidateConflicts(edge *basetypes.Edge, candidates []Candidate, exclusions []basetypes.CandidateExclusion) ([]Candidate, []string) {
+	rejected := make(map[string]bool)
+	for _, exclusion := range exclusions {
+		packageConflict := exclusion.Reason == basetypes.CandidateExclusionPackagePathConflict && exclusion.Evidence&basetypes.EvidenceExplicitImport != 0
+		receiverConflict := exclusion.Reason == basetypes.CandidateExclusionReceiverTypeConflict && exclusion.Evidence&basetypes.EvidenceReceiverType != 0
+		if packageConflict || receiverConflict {
+			rejected[exclusion.CandidateID] = true
+		}
+	}
+	retained := make([]Candidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate.Node != nil && !rejected[candidate.Node.ID] {
+			retained = append(retained, candidate)
+		}
+	}
+	var existing []string
+	for _, id := range ExistingCandidateIDs(edge) {
+		if !rejected[id] {
+			existing = append(existing, id)
+		}
+	}
+	return retained, existing
+}
+
 func normalizeCandidates(candidates []Candidate) []Candidate {
 	byID := make(map[string]Candidate, len(candidates))
 	for _, candidate := range candidates {

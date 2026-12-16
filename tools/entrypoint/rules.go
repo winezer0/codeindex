@@ -336,7 +336,7 @@ func appendUnique(values []string, value string) []string {
 
 func appendUniqueEntrypointEvidence(values []toolscontract.EntrypointEvidence, value toolscontract.EntrypointEvidence) []toolscontract.EntrypointEvidence {
 	for _, existing := range values {
-		if existing.Type == value.Type && existing.Detail == value.Detail && existing.SourceNode == value.SourceNode && existing.EdgeKind == value.EdgeKind {
+		if existing.Type == value.Type && existing.Detail == value.Detail && existing.SourceNode == value.SourceNode && existing.EdgeKind == value.EdgeKind && existing.ContractNode == value.ContractNode {
 			return values
 		}
 	}

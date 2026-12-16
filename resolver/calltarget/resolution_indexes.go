@@ -249,7 +249,10 @@ func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, c
 	if qualifier := qualifiedReceiverPackage(rawReceiverType); qualifier != "" {
 		candidatePkg := pkgName(candidate)
 		if candidatePkg != "" {
-			return candidatePkg == qualifier || strings.HasSuffix(candidatePkg, "."+qualifier)
+			if candidatePkg == qualifier || strings.HasSuffix(candidatePkg, "."+qualifier) {
+				return true
+			}
+			return candidate.FilePath != "" && sameImportScope(caller, candidate) && candidateMatchesImportPath(canonicalGraphPath(candidate.FilePath), candidate.RepoPrefix, qualifier)
 		}
 	}
 	if caller.ScopeID != "" {

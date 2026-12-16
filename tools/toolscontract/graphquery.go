@@ -246,6 +246,8 @@ type FlowPathRequest struct {
 
 // FlowQueryOptions is the shared policy and endpoint-slot contract for pair and neighborhood queries.
 type FlowQueryOptions struct {
+	// BoundaryNodeIDs stop one-sided traversal without excluding other source branches.
+	BoundaryNodeIDs []string `json:"boundary_node_ids,omitempty"`
 	// TargetOrigins binds each discovered sink to alternative original query roots.
 	TargetOrigins              map[string][]string     `json:"target_origins,omitempty"`
 	SourceReturnIndexes        map[string][]int        `json:"source_return_indexes,omitempty"`
@@ -339,22 +341,23 @@ type FlowPathResult struct {
 
 // FlowEvidence materializes shared flow evidence once, referenced by pair or root outcomes.
 type FlowEvidence struct {
-	Profile           basetypes.FlowProfile     `json:"profile"`
-	Budget            FlowQueryBudget           `json:"budget"`
-	AnalysisRevision  analysiscontract.Revision `json:"analysis_revision"`
-	SnapshotIdentity  string                    `json:"snapshot_identity"`
-	EffectiveOptions  FlowQueryOptions          `json:"effective_options"`
-	Nodes             []NodeInfo                `json:"nodes,omitempty"`
-	Edges             []EdgeInfo                `json:"edges,omitempty"`
-	Stats             FlowQueryStats            `json:"stats"`
-	Paths             []GraphPath               `json:"paths,omitempty"`
-	PotentialPaths    []PotentialPath           `json:"potential_paths,omitempty"`
-	Gaps              []Gap                     `json:"gaps,omitempty"`
-	ScannedNodes      int                       `json:"scanned_nodes"`
-	ScannedEdges      int                       `json:"scanned_edges"`
-	Truncated         bool                      `json:"truncated"`
-	LowerBound        *int                      `json:"lower_bound"`
-	TruncationReason  string                    `json:"truncation_reason,omitempty"`
-	TruncationReasons []string                  `json:"truncation_reasons,omitempty"`
-	TruncationDepth   int                       `json:"truncation_depth,omitempty"`
+	EntrypointDiscovery *EntrypointDiscoveryReceipt `json:"entrypoint_discovery,omitempty"`
+	Profile             basetypes.FlowProfile       `json:"profile"`
+	Budget              FlowQueryBudget             `json:"budget"`
+	AnalysisRevision    analysiscontract.Revision   `json:"analysis_revision"`
+	SnapshotIdentity    string                      `json:"snapshot_identity"`
+	EffectiveOptions    FlowQueryOptions            `json:"effective_options"`
+	Nodes               []NodeInfo                  `json:"nodes,omitempty"`
+	Edges               []EdgeInfo                  `json:"edges,omitempty"`
+	Stats               FlowQueryStats              `json:"stats"`
+	Paths               []GraphPath                 `json:"paths,omitempty"`
+	PotentialPaths      []PotentialPath             `json:"potential_paths,omitempty"`
+	Gaps                []Gap                       `json:"gaps,omitempty"`
+	ScannedNodes        int                         `json:"scanned_nodes"`
+	ScannedEdges        int                         `json:"scanned_edges"`
+	Truncated           bool                        `json:"truncated"`
+	LowerBound          *int                        `json:"lower_bound"`
+	TruncationReason    string                      `json:"truncation_reason,omitempty"`
+	TruncationReasons   []string                    `json:"truncation_reasons,omitempty"`
+	TruncationDepth     int                         `json:"truncation_depth,omitempty"`
 }

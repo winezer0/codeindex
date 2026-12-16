@@ -341,7 +341,7 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 	})
 	r.register(Tool{
 		Name:        "find_entrypoints",
-		Description: "Find derived function, file/module, and route Contract code entry points with evidence.",
+		Description: "Find derived function, file/module, route and execution-provider contract entry points with evidence; entry discovery does not prove external input control or complete coverage.",
 		InputSchema: objectSchema(withScopeFilter(map[string]any{
 			"repo_prefix":     stringSchema("Optional repository prefix filter."),
 			"include_tests":   map[string]any{"type": "boolean", "description": "Include test entry points."},

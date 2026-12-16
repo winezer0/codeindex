@@ -53,6 +53,13 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 		return nil, 0, false, wrapBackendError("entrypoint_annotations", err)
 	}
 	annotated := slices.Collect(annotatedSeq)
+	findings, err := r.resolveNodeFacts(ctx, req, scannedNodes, provides, annotated)
+	return findings, len(scannedNodes), scanTruncated, err
+}
+
+// resolveNodeFacts applies the same entry rules to catalog discovery and selected traversal nodes.
+func (r *Resolver) resolveNodeFacts(ctx context.Context, req toolscontract.FindEntrypointsRequest, scannedNodes []*basetypes.Node, provides, annotated []*basetypes.Edge) ([]toolscontract.EntrypointFinding, error) {
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	targetIDs := make([]string, 0, len(provides)+len(annotated))
 	for _, edge := range provides {
 		if edge != nil && edge.To != "" {
@@ -66,7 +73,7 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 	}
 	targetNodes, err := r.store.GetNodesByIDsContext(ctx, uniqueStrings(targetIDs))
 	if err != nil {
-		return nil, 0, false, wrapBackendError("entrypoint_target_nodes", err)
+		return nil, wrapBackendError("entrypoint_target_nodes", err)
 	}
 
 	byID := make(map[string]*basetypes.Node, len(scannedNodes))
@@ -109,11 +116,13 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 		}
 		evidence := toolscontract.EntrypointEvidence{Type: "provides", Detail: detail, SourceNode: source.ID, EdgeKind: string(edge.Kind)}
 		if isRouteContract(target) {
+			evidence.ContractNode = target.ID
 			add(target, toolscontract.EntrypointCategoryRoute, "api", evidence)
 			continue
 		}
-		if isPublicCallableNode(source) {
-			add(source, toolscontract.EntrypointCategoryFunction, "api", evidence)
+		if isExecutionContract(target) {
+			evidence.ContractNode = target.ID
+			add(source, toolscontract.EntrypointCategoryContract, toolscontract.EntrypointKindContractPrefix+metaString(target, basetypes.MetaContractType), evidence)
 		}
 	}
 
@@ -167,12 +176,15 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 			if finding.Evidence[i].SourceNode != finding.Evidence[j].SourceNode {
 				return finding.Evidence[i].SourceNode < finding.Evidence[j].SourceNode
 			}
-			return finding.Evidence[i].EdgeKind < finding.Evidence[j].EdgeKind
+			if finding.Evidence[i].EdgeKind != finding.Evidence[j].EdgeKind {
+				return finding.Evidence[i].EdgeKind < finding.Evidence[j].EdgeKind
+			}
+			return finding.Evidence[i].ContractNode < finding.Evidence[j].ContractNode
 		})
 		result = append(result, *finding)
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].Node.ID < result[j].Node.ID })
-	return result, len(scannedNodes), scanTruncated, nil
+	return result, nil
 }
 
 func readScopedNodesLimited(ctx context.Context, store graph_store.ContextReader, kinds []basetypes.NodeKind, filter toolscontract.ScopeFilter, limit int) ([]*basetypes.Node, bool, error) {
@@ -224,6 +236,19 @@ func isRouteContract(node *basetypes.Node) bool {
 	return node != nil && node.Kind == basetypes.KindContract &&
 		metaString(node, basetypes.MetaContractType) == basetypes.ContractHTTP &&
 		metaString(node, basetypes.MetaRole) == string(basetypes.ContractRoleProvider)
+}
+
+// isExecutionContract excludes configuration, dependency and injection metadata from runtime entry classification.
+func isExecutionContract(node *basetypes.Node) bool {
+	if node == nil || node.Kind != basetypes.KindContract || metaString(node, basetypes.MetaRole) != basetypes.ContractRoleProvider {
+		return false
+	}
+	switch metaString(node, basetypes.MetaContractType) {
+	case basetypes.ContractHTTP, basetypes.ContractGRPC, basetypes.ContractGraphQL, basetypes.ContractWS, basetypes.ContractThrift, basetypes.ContractOpenAPI:
+		return true
+	default:
+		return false
+	}
 }
 
 func metaString(node *basetypes.Node, key string) string {

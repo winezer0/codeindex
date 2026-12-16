@@ -109,6 +109,16 @@ MGSAST 的整个旧 `scanengine` 与 `graphprov` 已移除，调用方直接使�
 
 ## 外部规则入口
 
+### sink-only 的调用来源调查
+
+CF sink-only 规则通过 `CompileNeighborhood` 打开 `StopAtEntrypoints`，复用公共入口解析器与反向遍历。查询在已识别入口停止，优先返回入口路径，并在剩余路径预算中保留未知来源、递归及预算边界。显式双端、source-only、TF 和通用 neighborhood 默认不使用该策略。独立调用路径与槽位身份不合并为同一个漏洞结论。
+
+`entrypoint_discovery` 记录当前前沿识别到的节点数、分类节点数、入口类型计数和遍历截断；`coverage_unknown=true` 不代表所有入口均已发现。仅分类本次状态预算已接纳的前沿节点，不另行全图扫描；元数据读取不冒充路径边预算内的完整 I/O 计量。`effective_options.boundary_node_ids` 保存本次识别或显式指定的停止节点。路由、执行型契约、程序/模块启动、框架约定和 runtime 回调复用入口 Resolver 的权威规则；公开函数和消息发布者不因此自动成为执行入口。查询契约 v56 区分此前的默认语义，不要求重建未变化的 Parser/索引契约。
+
+`entrypoint_unknown` 是来源未闭合的调查边界，不能推断安全或攻击者可控；循环及预算停止同时保留具体原因。无调用者的操作仍可生成局部记录；已完整执行的空路径查询不因未知来源自动变成执行失败。各规则的确认条件与审计覆盖条件继续独立适用。
+
+### 显式外部 selector
+
 `entrypoint.Resolve(ctx, service, request)` 接受同一读回调中的公共目录服务，批量读取 source、持久化入边及 handler，不复制路由提取或图遍历。`Limit` 同时限制一次 source 与关系目录读取（默认 1000，上限为公共目录上限）；达到限制保留实际结果与 `IncompleteResolutionError`，不把这一有界页面声明为完整覆盖。
 
 精确外部身份在文本目录过滤后再次校验；配置键保留生态与键身份，路径使用 parser 的规范化。三次读取使用同一快照，跨快照结果不会进入关联。原始关系仍为 handler → contract，分析前缀为 contract → handler，并标记原生 `FlowDirectionReverse`；该方向仅属于查询 DTO，不写入数据库。错误对象携带原生部分结果，以便仍使用 Finding 列表的调用方保留来源。

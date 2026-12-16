@@ -103,6 +103,7 @@ func TestCompileNeighborhoodDirections(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := toolscontract.FlowNeighborhoodRequest{RootIDs: []string{"root"}, Direction: toolscontract.FlowDirectionReverse, FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall, MaxDepth: MaxFlowDepth, IncludePotentialCandidates: true, IncludeDynamicCandidates: true, Confidence: toolscontract.ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}, States: []string{string(querypolicy.StateResolved), string(querypolicy.StatePotential)}}, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, TargetArgIndexes: map[string][]int{"root": {1}}}}
+			want.StopAtEntrypoints = !sourceSide
 			if sourceSide {
 				want.Direction = toolscontract.FlowDirectionForward
 				want.SourceReturnIndexes = map[string][]int{"root": {0}}

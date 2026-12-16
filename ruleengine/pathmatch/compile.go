@@ -41,7 +41,8 @@ func CompileNeighborhood(request NeighborhoodRequest) (toolscontract.FlowNeighbo
 		options.TargetArgIndexes = endpointIndexes(request.Endpoints, options.TargetArgIndexes, false)
 		options.TargetOrigins = endpointTargetOrigins(request.Endpoints, options.TargetOrigins)
 	}
-	return toolscontract.FlowNeighborhoodRequest{FlowQueryOptions: options, RootIDs: endpointIDs(request.Endpoints), Direction: direction}, nil
+	return toolscontract.FlowNeighborhoodRequest{FlowQueryOptions: options, RootIDs: endpointIDs(request.Endpoints), Direction: direction,
+		StopAtEntrypoints: !request.SourceSide && request.Rule.GetMode() == rule.ModeCF}, nil
 }
 
 // endpointTargetOrigins shares shifted-target policy with the workbench endpoint adapter.

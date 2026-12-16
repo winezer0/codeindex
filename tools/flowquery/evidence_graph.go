@@ -110,6 +110,7 @@ const flowEdgeEvidenceKind = "edge"
 
 // effectiveOptions freezes the normalized policy, retaining request endpoint filters.
 func effectiveOptions(options toolscontract.FlowQueryOptions, policy querypolicy.Policy) toolscontract.FlowQueryOptions {
+	options.BoundaryNodeIDs = slices.Clone(policy.BoundaryNodeIDs)
 	options.Profile = policy.Profile
 	options.MaxDepth, options.Limit, options.ScanBudget = policy.Budget.MaxDepth, policy.Budget.MaxPaths, policy.Budget.MaxEdges
 	options.MaxNodes, options.MaxStates = policy.Budget.MaxNodes, policy.Budget.MaxStates

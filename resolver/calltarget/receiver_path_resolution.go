@@ -48,11 +48,6 @@ func (r *Resolver) receiverPathRootType(ctx *ResolverContext, edge *basetypes.Ed
 	if root == "" {
 		return ""
 	}
-	if edge.Meta != nil {
-		if importPath, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && importPath != "" {
-			return importPath
-		}
-	}
 	if imported, ok := receiverPathImport(ctx, edge, root); ok {
 		return imported.importPath
 	}
@@ -98,12 +93,19 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 			return ""
 		}
 		source := ctx.nodeByID[incoming.From]
+		if incoming.Kind == basetypes.EdgeReturnsTo {
+			source = receiverCurrentReturnSource(ctx, incoming)
+		}
 		if basetypes.IsCandidateNode(source) {
 			return ""
 		}
 		typed := ""
 		if incoming.Kind == basetypes.EdgeReturnsTo {
-			typed = receiverCallableReturnType(source, incoming)
+			var declared bool
+			typed, declared = receiverDeclaredReturnType(ctx, source, incoming)
+			if !declared {
+				typed = receiverCallableReturnType(source, incoming)
+			}
 		} else {
 			typed = r.receiverNodeType(ctx, source, seen)
 		}
@@ -113,6 +115,57 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 		selected = typed
 	}
 	return selected
+}
+
+// receiverCurrentReturnSource follows the current callsite target while return bindings await reconciliation.
+func receiverCurrentReturnSource(ctx *ResolverContext, binding *basetypes.Edge) *basetypes.Node {
+	source := ctx.nodeByID[binding.From]
+	if binding.Meta[basetypes.MetaReturnsToCall] != true || binding.Meta[basetypes.MetaAsyncCallbackInvocation] == true {
+		return source
+	}
+	calls := ctx.callsiteCalls(binding)
+	if len(calls) == 0 {
+		return source
+	}
+	var selected *basetypes.Node
+	for _, call := range calls {
+		node := ctx.nodeByID[call.To]
+		if basetypes.IsUnresolvedTarget(call.To) || node == nil || basetypes.IsCandidateNode(node) {
+			return nil
+		}
+		if selected != nil && selected.ID != node.ID {
+			return nil
+		}
+		selected = node
+	}
+	return selected
+}
+
+// receiverDeclaredReturnType retains the package and positional identity of declared return edges.
+func receiverDeclaredReturnType(ctx *ResolverContext, node *basetypes.Node, binding *basetypes.Edge) (string, bool) {
+	if node == nil {
+		return "", false
+	}
+	selected, found := "", false
+	for _, edge := range ctx.outEdgesByNode[node.ID] {
+		if edge == nil || edge.Kind != basetypes.EdgeReturns || edgeReturnPosition(edge) != edgeReturnPosition(binding) {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if target.NodeKind != basetypes.KindType {
+			continue
+		}
+		found = true
+		if basetypes.IsCandidateValueEdge(edge) || basetypes.IsCandidateNode(ctx.nodeByID[edge.To]) {
+			return "", true
+		}
+		typed := qualifiedReceiverType(target.PkgName, target.TypeName, target.Name)
+		if typed == "" || selected != "" && selected != typed {
+			return "", true
+		}
+		selected = typed
+	}
+	return selected, found
 }
 
 // receiverTypedType requires one authoritative type; candidate facts cannot restore the old first-match behavior.

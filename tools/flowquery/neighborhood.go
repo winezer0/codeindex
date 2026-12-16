@@ -13,17 +13,19 @@ import (
 
 // NeighborhoodRequest describes one canonical one-sided flow query.
 type NeighborhoodRequest struct {
-	RootIDs   []string
-	Direction querypolicy.Direction
-	Flow      toolscontract.FlowPathRequest
+	PreferEntrypoints bool
+	RootIDs           []string
+	Direction         querypolicy.Direction
+	Flow              toolscontract.FlowPathRequest
 }
 
 // NeighborhoodResult preserves native evidence for adapter-specific projection.
 type NeighborhoodResult struct {
-	Query    graphquery.QueryResult
-	Policy   querypolicy.Policy
-	Revision analysiscontract.Revision
-	Existing map[string]bool
+	EntrypointDiscovery *toolscontract.EntrypointDiscoveryReceipt
+	Query               graphquery.QueryResult
+	Policy              querypolicy.Policy
+	Revision            analysiscontract.Revision
+	Existing            map[string]bool
 }
 
 // QueryNeighborhood executes one-sided traversal through the shared policy and endpoint boundary.
@@ -56,6 +58,10 @@ func (s *Service) QueryNeighborhood(ctx context.Context, req NeighborhoodRequest
 	if len(starts) == 0 {
 		return NeighborhoodResult{Policy: policy, Revision: revision, Existing: existing}, nil
 	}
+	probe, err := s.neighborhoodEntrypoints(req, &policy)
+	if err != nil {
+		return NeighborhoodResult{}, err
+	}
 	traversal, err := s.traversal(ctx)
 	if err != nil {
 		return NeighborhoodResult{}, err
@@ -64,5 +70,11 @@ func (s *Service) QueryNeighborhood(ctx context.Context, req NeighborhoodRequest
 	if err != nil {
 		return NeighborhoodResult{}, err
 	}
-	return NeighborhoodResult{Query: queried, Policy: policy, Revision: traversal.AnalysisRevision(), Existing: existing}, nil
+	var discovery *toolscontract.EntrypointDiscoveryReceipt
+	if probe != nil {
+		probe.receipt.Truncated = queried.Truncated
+		discovery = &probe.receipt
+		policy.BoundaryNodeIDs = probe.boundaries(policy.BoundaryNodeIDs)
+	}
+	return NeighborhoodResult{Query: queried, Policy: policy, Revision: traversal.AnalysisRevision(), Existing: existing, EntrypointDiscovery: discovery}, nil
 }

@@ -120,6 +120,9 @@ func annotateCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, candidat
 	inputs := make([]resolution.Candidate, 0, len(candidates))
 	evidence := candidateMatchEvidence(matchType)
 	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
 		inputs = append(inputs, resolution.Candidate{Node: candidate, Rank: structuralCandidateRank(e, candidate, importPath), Supports: []basetypes.CandidateSupport{
 			resolution.Support(matchType, reason, "", evidence, importPath, importedName),
 		}})
@@ -145,12 +148,14 @@ func annotateRankedCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, in
 	if e == nil || e.Kind != basetypes.EdgeCalls {
 		return false
 	}
+	inputs, exclusions := constrainCallCandidates(ctx, e, inputs)
 	origin := e.Origin
 	if origin == "" {
 		origin = basetypes.OriginTextMatched
 	}
 	decision := resolution.DiscoveryDecision(inputs, resolution.DefaultCandidateLimit, basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
 	decision.Source = reason
+	decision.Exclusions = exclusions
 	if decision.State == basetypes.ResolutionResolved && decision.Target != nil {
 		return applyResolvedDecision(ctx, e, decision.Target, decision.Evidence, decision.Origin, decision.Reason)
 	}

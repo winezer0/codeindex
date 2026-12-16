@@ -1,5 +1,7 @@
 package toolscontract
 
+import "github.com/winezer0/codeindex/analysiscontract"
+
 // FlowDirection selects the frontier of a one-sided flow query.
 type FlowDirection string
 
@@ -12,8 +14,10 @@ const (
 // Paths remain ordered from source to target, including reverse queries.
 type FlowNeighborhoodRequest struct {
 	FlowQueryOptions
-	RootIDs   []string      `json:"root_ids"`
-	Direction FlowDirection `json:"direction"`
+	// StopAtEntrypoints requests entry-aware reverse call exploration with unknown-source retention.
+	StopAtEntrypoints bool          `json:"stop_at_entrypoints,omitempty"`
+	RootIDs           []string      `json:"root_ids"`
+	Direction         FlowDirection `json:"direction"`
 }
 
 // FlowRootState describes a bounded root outcome, independently of other roots.
@@ -43,3 +47,17 @@ type FlowNeighborhoodResult struct {
 	Direction FlowDirection    `json:"direction"`
 	Roots     []FlowRootResult `json:"roots"`
 }
+
+// EntrypointDiscoveryReceipt describes bounded discovery, never global entry coverage.
+type EntrypointDiscoveryReceipt struct {
+	KindCounts      map[string]int `json:"kind_counts,omitempty"`
+	KnownCount      int            `json:"known_count"`
+	ScannedNodes    int            `json:"scanned_nodes"`
+	Truncated       bool           `json:"truncated"`
+	CoverageUnknown bool           `json:"coverage_unknown"`
+}
+
+const (
+	// GapEntrypointUnknown retains a reverse path whose source is not a known entry.
+	GapEntrypointUnknown = analysiscontract.GapEntrypointUnknown
+)

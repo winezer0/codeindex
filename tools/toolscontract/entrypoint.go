@@ -17,22 +17,25 @@ type FindEntrypointsRequest struct {
 
 // EntrypointCategory classifies the canonical execution root.
 const (
-	EntrypointCategoryFunction = "function"
-	EntrypointCategoryModule   = "module"
-	EntrypointCategoryRoute    = "route"
+	EntrypointCategoryFunction   = "function"
+	EntrypointCategoryModule     = "module"
+	EntrypointCategoryRoute      = "route"
+	EntrypointCategoryContract   = "contract"
+	EntrypointKindContractPrefix = "contract:"
 )
 
 // EntrypointEvidence explains the persisted parser fact used to derive an entry point.
 type EntrypointEvidence struct {
-	Type       string `json:"type"`
-	Detail     string `json:"detail,omitempty"`
-	SourceNode string `json:"source_node,omitempty"`
-	EdgeKind   string `json:"edge_kind,omitempty"`
+	ContractNode string `json:"contract_node,omitempty"`
+	Type         string `json:"type"`
+	Detail       string `json:"detail,omitempty"`
+	SourceNode   string `json:"source_node,omitempty"`
+	EdgeKind     string `json:"edge_kind,omitempty"`
 }
 
 // EntrypointFinding describes one derived code execution root. Category is one
-// of function, module, or route. A route root is represented by its Contract;
-// its handler is retained in evidence.
+// of function, module, route, or contract. A route root is its Contract;
+// other execution contracts use their provider callable with contract evidence.
 type EntrypointFinding struct {
 	Node     NodeInfo             `json:"node"`
 	Category string               `json:"category"`

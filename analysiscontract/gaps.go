@@ -10,10 +10,12 @@ const GapAccessValueFlowUnproven = basetypes.GapAccessValueFlowUnproven
 type DiagnosticNature string
 
 const (
-	DiagnosticFiltered DiagnosticNature = "normal_filter"
-	DiagnosticMissing  DiagnosticNature = "evidence_missing"
-	DiagnosticBudget   DiagnosticNature = "budget_truncated"
-	GapNoPath                           = "no_path"
+	DiagnosticFiltered         DiagnosticNature = "normal_filter"
+	DiagnosticMissing          DiagnosticNature = "evidence_missing"
+	DiagnosticBudget           DiagnosticNature = "budget_truncated"
+	GapNoPath                                   = "no_path"
+	GapEntrypointUnknown                        = "entrypoint_unknown"
+	GapEntrypointCycleBoundary                  = "entrypoint_cycle_boundary"
 )
 
 // NormalizeDiagnosticNature keeps unknown classifications conservative and budgets authoritative.

@@ -186,7 +186,8 @@ func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 		applyTruncatedCandidateMeta(edge, decision)
 		return
 	}
-	refined := RefineCandidateSet(decision.Candidates, ExistingCandidateIDs(edge), decision.AllowExpansion)
+	candidates, existing := excludeProvenCandidateConflicts(edge, decision.Candidates, decision.Exclusions)
+	refined := RefineCandidateSet(candidates, existing, decision.AllowExpansion)
 	if refined.State == RefinementConflict {
 		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusConflict
 		setResolverReason(edge, decision.Reason)

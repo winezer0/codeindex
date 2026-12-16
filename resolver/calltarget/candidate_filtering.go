@@ -262,6 +262,11 @@ func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName strin
 		return candidate
 	}
 	if qualifier := qualifiedReceiverPackage(rawName); qualifier != "" {
+		if namespace != nil && qualifier == namespace.PkgName {
+			return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
+				return callresolution.SameMethodSetNamespace(namespace, candidate)
+			})
+		}
 		imported, ok := ctx.importedSymbolForEdge(edge, qualifier)
 		if !ok {
 			return nil
@@ -379,6 +384,15 @@ func receiverEvidenceSource(e *basetypes.Edge) string {
 // inferReceiverVariableType infers explicit receiver type through local variable definitions in the same function.
 func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge, methodName string) string {
 	facts := &receiverVariableFacts{resolver: r, ctx: ctx, edge: e, methodName: methodName, receiver: edgeReceiverName(e)}
+	if local := facts.receiverLocal(); local != nil {
+		if typed := r.receiverNodeType(ctx, local, map[string]bool{}); typed != "" {
+			if e.Meta == nil {
+				e.Meta = make(map[string]any)
+			}
+			e.Meta[basetypes.MetaReceiverType], e.Meta[basetypes.MetaReceiverEvidence] = typed, basetypes.ReceiverEvidenceTyped
+			return typed
+		}
+	}
 	return callresolution.InferReceiverType(facts).TypeName
 }
 

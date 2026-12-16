@@ -129,7 +129,7 @@ func TestReceiverPathValueSources(t *testing.T) {
 	call.Meta[basetypes.MetaReceiverPath] = "root"
 	require.Empty(t, resolver.inferReceiverPathType(ctx, call))
 	call.Meta[basetypes.MetaImportPath] = "p.Root"
-	require.Equal(t, "p.Root", resolver.receiverPathRootType(ctx, call, "root"))
+	require.Empty(t, resolver.receiverPathRootType(ctx, call, "root"), "target package metadata does not identify the receiver variable")
 	require.Empty(t, resolver.receiverPathRootType(ctx, call, ""))
 }
 
@@ -218,4 +218,33 @@ func TestReceiverPathNormalization(t *testing.T) {
 	require.Zero(t, edgeReturnPosition(&basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: "2"}}))
 	require.True(t, sameReceiverPackage("p", "example/p", "T"))
 	require.False(t, sameReceiverPackage("q", "example/p", "T"))
+}
+
+// TestReceiverDeclaredReturnsPreservePackageAndSlot rejects contradictory declarations instead of guessing from a short name.
+func TestReceiverDeclaredReturnsPreservePackageAndSlot(t *testing.T) {
+	factory := &basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Factory", PkgName: "owner", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(), Meta: map[string]any{basetypes.MetaReturnType: "Wrong"}}
+	store := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Store", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	other := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Other", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	for _, tc := range []struct {
+		name    string
+		slot    int
+		targets []string
+		want    string
+		found   bool
+	}{
+		{"cross package", 0, []string{store}, "facts.Store", true},
+		{"second result", 1, []string{other}, "facts.Other", true},
+		{"ambiguous result", 0, []string{store, other}, "", true},
+		{"no declaration", 0, nil, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{}, outEdgesByNode: map[string][]*basetypes.Edge{}}
+			for _, target := range tc.targets {
+				ctx.outEdgesByNode[factory.ID] = append(ctx.outEdgesByNode[factory.ID], &basetypes.Edge{Kind: basetypes.EdgeReturns, To: target, Meta: map[string]any{basetypes.MetaReturnPosition: tc.slot}})
+			}
+			typed, found := receiverDeclaredReturnType(ctx, factory, &basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: tc.slot}})
+			require.Equal(t, tc.want, typed)
+			require.Equal(t, tc.found, found)
+		})
+	}
 }

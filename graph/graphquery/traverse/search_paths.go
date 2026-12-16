@@ -23,6 +23,7 @@ const (
 )
 
 type pathState struct {
+	stopReason string
 	node       string
 	root       string
 	path       Path
@@ -53,6 +54,7 @@ func (e *Engine) enumerateBetween(ctx context.Context, starts, targets []string,
 }
 
 func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map[string]struct{}, reverse bool, policy Policy) QueryResult {
+	policy.PreferBoundaryPaths = policy.PreferBoundaryPaths && reverse && len(targets) == 0 && policy.Profile == basetypes.FlowCall
 	result := QueryResult{}
 	neighborhood := newNeighborhoodEvidence(len(targets) == 0)
 	result.RootEdges = neighborhood.edges
@@ -65,7 +67,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	var bindingGaps queryGapCollection
 	consistency := newCallConsistency(e.view, policy)
 	adjacency := newTraversalAdjacency()
-	recorder := pathRecorder{ctx: ctx, targets: targets, reverse: reverse, policy: policy}
+	recorder := pathRecorder{ctx: ctx, targets: targets, reverse: reverse, policy: policy, boundaries: stringSet(policy.BoundaryNodeIDs)}
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			recordQueryBound(&result, graphquery.TruncationCancelled, 0)
@@ -98,7 +100,22 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				bindingGaps.add(gap)
 			}
 		}
+		if policy.PreferBoundaryPaths && policy.BoundaryClassifier != nil {
+			boundaries, err := policy.BoundaryClassifier(ctx, pathStateNodeIDs(current))
+			if err != nil {
+				result.Error = err
+				return result
+			}
+			for id, boundary := range boundaries {
+				if boundary {
+					recorder.boundaries[id] = struct{}{}
+				}
+			}
+		}
 		expandableIDs := expandablePathStateNodeIDs(current, targets, policy.Budget.MaxDepth)
+		if len(targets) == 0 {
+			expandableIDs = withoutBoundaryNodes(expandableIDs, recorder.boundaries)
+		}
 		edgesByNode, scopeRejected, err := adjacency.read(ctx, e, expandableIDs, reverse, policy)
 		if err != nil {
 			result.Error = err
@@ -149,10 +166,14 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				recordQueryBound(&result, graphquery.TruncationFanoutBudget, len(edges))
 				edges = edges[:policy.Budget.MaxFanout]
 			}
-			if state.depth >= policy.Budget.MaxDepth {
+			_, atBoundary := recorder.boundaries[state.node]
+			if len(targets) == 0 && atBoundary && state.depth > 0 {
+				recorder.record(&result, state, true)
+			} else if state.depth >= policy.Budget.MaxDepth {
 				if _, terminal := targets[state.node]; !terminal {
 					recordQueryBound(&result, graphquery.TruncationMaxDepth, 0)
 				}
+				state.stopReason = graphquery.TruncationMaxDepth
 				recorder.record(&result, state, true)
 			} else {
 				neighborhood.observe(state.root, edges)
@@ -163,7 +184,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 					}
 				}
 				if !recorder.record(&result, state, len(edges) == 0) {
-					frontier = append(frontier, nextPathStates(state, edges, reverse, policy)...)
+					next := nextPathStates(state, edges, reverse, policy)
+					recorder.recordCycle(&result, state, len(edges), len(next))
+					frontier = append(frontier, next...)
 				}
 			}
 			if (len(targets) == 0 || policy.ReturnMode == querypolicy.ReturnTopPaths) && len(result.Paths) >= policy.Budget.MaxPaths && (len(frontier) > 0 || index+1 < len(current)) {
@@ -187,6 +210,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				if len(result.Paths) >= policy.Budget.MaxPaths {
 					break
 				}
+				if len(result.Stats.TruncationReasons) > 0 {
+					state.stopReason = result.Stats.TruncationReasons[len(result.Stats.TruncationReasons)-1]
+				}
 				recorder.record(&result, state, true)
 				if len(result.Paths) >= policy.Budget.MaxPaths {
 					break
@@ -194,6 +220,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 			}
 		}
 	}
+	recorder.finish(&result)
 	result.Visited = len(discovered)
 	result.Stats.VisitedStates = result.Visited
 	mergedGaps := queryGapCollection{values: result.Gaps}
@@ -203,6 +230,17 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	result.Gaps = mergedGaps.values
 	if policy.Profile == basetypes.FlowTaint {
 		result.Gaps = filterTargetOriginGaps(result.Gaps, result.Paths, reverse, policy.TargetOrigins)
+	}
+	return result
+}
+
+// withoutBoundaryNodes avoids reading callers beyond an already identified execution boundary.
+func withoutBoundaryNodes(ids []string, boundaries map[string]struct{}) []string {
+	result := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, boundary := boundaries[id]; !boundary {
+			result = append(result, id)
+		}
 	}
 	return result
 }

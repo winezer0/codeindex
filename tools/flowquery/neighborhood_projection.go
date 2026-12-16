@@ -16,7 +16,7 @@ import (
 func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.FlowNeighborhoodRequest) (toolscontract.FlowNeighborhoodResult, error) {
 	flow := toolscontract.FlowPathRequest{FlowQueryOptions: req.FlowQueryOptions}
 	traced, err := s.QueryNeighborhood(ctx, NeighborhoodRequest{
-		RootIDs: req.RootIDs, Direction: querypolicy.Direction(req.Direction), Flow: flow,
+		RootIDs: req.RootIDs, Direction: querypolicy.Direction(req.Direction), Flow: flow, PreferEntrypoints: req.StopAtEntrypoints,
 	})
 	if err != nil {
 		return toolscontract.FlowNeighborhoodResult{}, err
@@ -28,6 +28,7 @@ func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.F
 	if err != nil {
 		return toolscontract.FlowNeighborhoodResult{}, err
 	}
+	projected.EntrypointDiscovery = traced.EntrypointDiscovery
 	result := toolscontract.FlowNeighborhoodResult{FlowEvidence: projected.FlowEvidence, Direction: req.Direction}
 	// One-sided exploration cannot prove both endpoint value bindings.
 	for index := range result.Paths {
@@ -52,7 +53,26 @@ func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.F
 		}
 		result.Roots = append(result.Roots, outcome)
 	}
+	if req.StopAtEntrypoints {
+		retainUnknownRoots(&result)
+	}
 	return result, nil
+}
+
+// retainUnknownRoots keeps isolated and cycle-only operations available for local source analysis.
+func retainUnknownRoots(result *toolscontract.FlowNeighborhoodResult) {
+	for index := range result.Roots {
+		root := &result.Roots[index]
+		if root.State == toolscontract.FlowRootMissing || len(root.PathIDs) > 0 || slices.Contains(result.EffectiveOptions.BoundaryNodeIDs, root.RootID) {
+			continue
+		}
+		gap := toolscontract.Gap{Code: toolscontract.GapEntrypointUnknown, Nature: analysiscontract.DiagnosticMissing,
+			Scope: analysiscontract.GapScopeRoot, From: root.RootID, BreakpointNodeID: root.RootID, PrefixNodeIDs: []string{root.RootID}}
+		gap.ID = stableEvidenceID("gap", gap.Code, root.RootID)
+		result.Gaps = append(result.Gaps, gap)
+		root.GapIDs = append(root.GapIDs, gap.ID)
+		// A completed search without callers remains an execution outcome, not proof of source safety.
+	}
 }
 
 // neighborhoodRoot links only evidence belonging to this request root.

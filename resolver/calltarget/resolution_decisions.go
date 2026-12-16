@@ -143,6 +143,15 @@ func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *b
 	if basetypes.IsCandidateNode(target) {
 		return false
 	}
+	if edge.Kind == basetypes.EdgeCalls {
+		if conflict, found := callCandidateConflict(ctx, edge, target); found {
+			if edge.Meta == nil {
+				edge.Meta = make(map[string]any)
+			}
+			appendCandidateExclusions(edge.Meta, []basetypes.CandidateExclusion{conflict})
+			return false
+		}
+	}
 	if !callablePolicyAllowsResolution(ctx, edge, target) {
 		return false
 	}
