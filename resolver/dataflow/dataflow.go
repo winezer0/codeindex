@@ -314,7 +314,7 @@ func paramNodeByKeyword(ctx context.Context, g graph_store.ContextGraphReader, o
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
 func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
-	if e == nil || e.Meta == nil || e.Meta[basetypes.MetaAsyncCallbackInvocation] == true {
+	if e == nil || e.Meta == nil || isCallbackInvocation(e) {
 		return nil
 	}
 	_, markedCallResult := e.Meta[basetypes.MetaReturnsToCall]
@@ -368,7 +368,7 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 	}
 	var exact, legacy []*basetypes.Edge
 	for _, e := range out {
-		if e.Kind != basetypes.EdgeCalls {
+		if e.Kind != basetypes.EdgeCalls || isCallbackInvocation(e) {
 			continue
 		}
 		if line != 0 && e.Line != line {
@@ -390,6 +390,12 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 		return uniqueCallTarget(exact, calleeText), nil
 	}
 	return uniqueCallTarget(legacy, calleeText), nil
+}
+
+// isCallbackInvocation distinguishes projected callback execution from its registering source call.
+func isCallbackInvocation(edge *basetypes.Edge) bool {
+	return edge.Meta[basetypes.MetaAsyncCallbackInvocation] == true ||
+		edge.Meta[basetypes.MetaOpaqueCallbackInvocation] == true
 }
 
 func uniqueCallTarget(calls []*basetypes.Edge, calleeText string) string {
