@@ -43,3 +43,35 @@ func TestReturnBindingSeparatesCallbackProjection(t *testing.T) {
 		}
 	}
 }
+
+// TestActualCallTargetIgnoresCallbackProjections retains real resolved calls and legacy column matching.
+func TestActualCallTargetIgnoresCallbackProjections(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		column   int
+		resolved bool
+	}{
+		{"unresolved external", 9, false},
+		{"resolved external", 9, true},
+		{"legacy resolved external", 0, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			graph := graph_memory.New()
+			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "WalkDir", IsResolved: test.resolved}.ToNodeID()
+			closure := basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "callback", IsResolved: true}.ToNodeID()
+			actual := &basetypes.Edge{Kind: basetypes.EdgeCalls, From: "owner", To: target, SourceFile: "main.go", Line: 46, SourceCol: test.column}
+			callback := graphcopy.CloneEdge(actual)
+			callback.To, callback.SourceCol = closure, 9
+			callback.Meta = map[string]any{basetypes.MetaOpaqueCallbackInvocation: true}
+			require.NoError(t, graph.AddBatchContext(t.Context(), nil, []*basetypes.Edge{actual, callback}))
+			result := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: "owner", To: "err", SourceFile: "main.go", Line: 46, SourceCol: 9}
+			got, err := findCallTarget(t.Context(), graph, "owner", result, target)
+			require.NoError(t, err)
+			if test.resolved {
+				require.Equal(t, target, got)
+			} else {
+				require.Empty(t, got)
+			}
+		})
+	}
+}
