@@ -3,6 +3,7 @@ package traverse
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
@@ -167,7 +168,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				edges = edges[:policy.Budget.MaxFanout]
 			}
 			_, atBoundary := recorder.boundaries[state.node]
-			if len(targets) == 0 && atBoundary && state.depth > 0 {
+			if state.stopReason == analysiscontract.GapCandidateIdentityUnproven {
+				recorder.record(&result, state, true)
+			} else if len(targets) == 0 && atBoundary && state.depth > 0 {
 				recorder.record(&result, state, true)
 			} else if state.depth >= policy.Budget.MaxDepth {
 				if _, terminal := targets[state.node]; !terminal {
@@ -389,7 +392,7 @@ func pathStateNodeIDs(states []pathState) []string {
 func expandablePathStateNodeIDs(states []pathState, targets map[string]struct{}, maxDepth int) []string {
 	result := make([]pathState, 0, len(states))
 	for _, state := range states {
-		if state.depth >= maxDepth {
+		if state.depth >= maxDepth || state.stopReason == analysiscontract.GapCandidateIdentityUnproven {
 			continue
 		}
 		if state.depth > 0 {

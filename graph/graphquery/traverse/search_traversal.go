@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
@@ -136,8 +137,13 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 		}
 		seen := cloneStringSet(state.seen)
 		seen[identity] = struct{}{}
+		stopReason := ""
+		if reverse && policy.PreferBoundaryPaths && nameOnlyCandidateBoundary(edge) {
+			stopReason = analysiscontract.GapCandidateIdentityUnproven
+		}
 		result = append(result, pathState{
-			node: next, root: state.root, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1,
+			stopReason: stopReason,
+			node:       next, root: state.root, path: extendPath(state.path, edge, next), seen: seen, depth: state.depth + 1,
 			source: source, callFrames: callFrames, framework: framework,
 		})
 	}

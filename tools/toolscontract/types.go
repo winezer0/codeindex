@@ -6,7 +6,7 @@ const (
 	// DefaultSymbolEdgeLimit bounds each direction of symbol search context.
 	DefaultSymbolEdgeLimit = 80
 	// QueryContractVersion is the consumer contract version.
-	QueryContractVersion = "codeindex-query-v56"
+	QueryContractVersion = "codeindex-query-v57"
 	// TruncationReasonLimit indicates that the result limit was reached.
 	TruncationReasonLimit = "limit"
 	// TruncationReasonMaxDepth indicates traversal depth truncation.

@@ -100,6 +100,7 @@ func (recorder *pathRecorder) record(result *QueryResult, state pathState, leaf 
 		path = reversePath(path)
 	}
 	appendEnumeratedPath(recorder.ctx, result, path, policy, len(targets) > 0)
+	recorder.recordStopGap(result, state)
 	return boundary
 }
 
@@ -120,18 +121,24 @@ func (recorder *pathRecorder) finish(result *QueryResult) {
 			Scope: analysiscontract.GapScopeRoot, From: state.root, BreakpointNodeID: state.node,
 			PrefixNodeIDs: append([]string(nil), state.path.Nodes...),
 		})
-		if state.stopReason != "" {
-			result.Gaps = appendQueryGap(result.Gaps, QueryGap{
-				Nature: analysiscontract.DiagnosticMissing, Code: state.stopReason,
-				Scope: analysiscontract.GapScopeRoot, From: state.root, BreakpointNodeID: state.node,
-				PrefixNodeIDs: append([]string(nil), state.path.Nodes...),
-				Truncated:     state.stopReason != analysiscontract.GapEntrypointCycleBoundary,
-			})
-		}
+		recorder.recordStopGap(result, state)
 	}
 	if recorder.omittedUnknown > 0 {
 		recordQueryBound(result, graphquery.TruncationPathBudget, 0)
 	}
+}
+
+// recordStopGap retains a bounded investigation stop without presenting weak identity as budget loss.
+func (recorder *pathRecorder) recordStopGap(result *QueryResult, state pathState) {
+	if state.stopReason == "" {
+		return
+	}
+	result.Gaps = appendQueryGap(result.Gaps, QueryGap{
+		Nature: analysiscontract.DiagnosticMissing, Code: state.stopReason,
+		Scope: analysiscontract.GapScopeRoot, From: state.root, BreakpointNodeID: state.node,
+		PrefixNodeIDs: append([]string(nil), state.path.Nodes...),
+		Truncated:     state.stopReason != analysiscontract.GapEntrypointCycleBoundary && state.stopReason != analysiscontract.GapCandidateIdentityUnproven,
+	})
 }
 
 // recordCycle retains recursive callers when every continuation was already visited in this path.
