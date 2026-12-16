@@ -377,10 +377,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
 		res.UnresolvedDataflowFacts = phase3Report.UnresolvedDataflowFacts
 		res.UnresolvedDataflowEvidence = phase3Report.UnresolvedDataflowEvidence
-		if err := compactValueFlowDiagnosticDetails(ctx, idx.graph, scope.RepositoryScope{
+		if err := idx.compactDiagnosticDetails(ctx, scope.RepositoryScope{
 			WorkspaceID: idx.prectx.Repo.WorkspaceID,
 			RepoPrefix:  idx.prectx.Repo.RepoPrefix,
-		}, idx.logger); err != nil {
+		}); err != nil {
 			resolveOperation.Finish(err, 1)
 			return nil, fmt.Errorf("compact Value Flow diagnostic details: %w", err)
 		}

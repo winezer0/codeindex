@@ -326,7 +326,7 @@ func workerMemorySelectedOperation(operation string) bool {
 		indexprogress.OperationSemantic, indexprogress.OperationContracts,
 		indexprogress.OperationResolverPipeline, indexprogress.OperationPublishGraph,
 		indexprogress.OperationAuditGraph, indexprogress.OperationBuildResolutionReport,
-		indexprogress.OperationCheckpoint:
+		indexprogress.OperationCheckpoint, indexprogress.OperationCompactDiagnostics:
 		return true
 	default:
 		return false
@@ -335,7 +335,7 @@ func workerMemorySelectedOperation(operation string) bool {
 
 // workerMemoryHeapOperation captures consumer boundaries without forcing collection.
 func workerMemoryHeapOperation(operation string) bool {
-	return workerMemoryResolverOperation(operation) || operation == indexprogress.OperationParseFiles || operation == indexprogress.OperationEnrichGraph || operation == indexprogress.OperationResolverPipeline || operation == indexprogress.OperationPublishGraph || operation == indexprogress.OperationAuditGraph
+	return workerMemoryResolverOperation(operation) || operation == indexprogress.OperationParseFiles || operation == indexprogress.OperationEnrichGraph || operation == indexprogress.OperationResolverPipeline || operation == indexprogress.OperationPublishGraph || operation == indexprogress.OperationAuditGraph || operation == indexprogress.OperationCompactDiagnostics
 }
 
 // workerMemoryResolverOperation identifies passes that consume or replace intermediate facts.

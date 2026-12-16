@@ -5,9 +5,23 @@ import (
 	"log/slog"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexprogress"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// compactDiagnosticDetails records the final diagnostic-consumer boundary for
+// both complete and incremental builds without collecting the heap itself.
+func (idx *Indexer) compactDiagnosticDetails(ctx context.Context, repository scope.RepositoryScope) error {
+	operation := idx.progress.Start(indexprogress.PhaseResolve, indexprogress.OperationCompactDiagnostics, indexprogress.UnitOperations, 1, 0)
+	err := compactValueFlowDiagnosticDetails(ctx, idx.graph, repository, idx.logger)
+	completed := 0
+	if err == nil {
+		completed = 1
+	}
+	operation.Finish(err, completed)
+	return err
+}
 
 // traceExtractionDiagnostics streams detailed parser evidence through the caller's
 // independently configured log sinks without retaining an additional archive.

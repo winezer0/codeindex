@@ -13,7 +13,11 @@ import (
 
 // TestReplayWireRoundTrip preserves native metadata, raw text, empty containers and numeric widths.
 func TestReplayWireRoundTrip(t *testing.T) {
+	frozen, err := replayFreezeDiagnostics([]basetypes.StageDiagnostic{{Code: basetypes.GapValueDefinitionMissing, FilePath: string([]byte{0xff, 0xfe}), Line: 4, Count: 2}})
+	require.NoError(t, err)
+	sealedNode := &basetypes.Node{Meta: map[string]any{basetypes.MetaValueFlowDiagnostics: frozen.Interface()}}
 	values := []any{map[string]any{"raw": string([]byte{0xff, 0xfe}), "nil": nil, "nilStrings": []string(nil), "emptyStrings": []string{}, "nilMap": map[string]string(nil), "emptyMap": map[string]string{}, "nilPointer": (*basetypes.ArityRange)(nil), "range": basetypes.ArityPtr(basetypes.ExactArity(2)), "routes": []basetypes.RouteParticipant{}, "diagnostics": []basetypes.StageDiagnostic{}, "slots": []basetypes.TypeSlotFact{}, "width": int16(3), "float": math.Copysign(0, -1), "evidence": []basetypes.CandidateEvidence{{CandidateID: "target"}}, "nested": []any{map[string]any{"x": true}}}, []any(nil), []any{}, &basetypes.Node{Meta: map[string]any{"x": uint64(math.MaxUint64)}}}
+	values = append(values, sealedNode)
 	for _, value := range values {
 		wire, err := replayEncodeValue(reflect.ValueOf(value), 0)
 		require.NoError(t, err)

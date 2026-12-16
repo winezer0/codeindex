@@ -60,6 +60,26 @@ func readWorkerSamples(t *testing.T, payload []byte) []workerMemorySample {
 	}
 }
 
+// TestWorkerMemoryObserverDiagnosticCompaction samples both sides without rewriting output.
+func TestWorkerMemoryObserverDiagnosticCompaction(t *testing.T) {
+	observer, output, samples := newTestWorkerObserver(t)
+	var expected bytes.Buffer
+	for _, state := range []indexprogress.State{indexprogress.StateStarted, indexprogress.StateCompleted} {
+		frame := workerProgressFrame(t, indexprogress.Event{Operation: indexprogress.OperationCompactDiagnostics, Execution: 1, State: state})
+		expected.Write(frame)
+		if _, err := observer.Write(frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := readWorkerSamples(t, samples.Bytes())
+	if !bytes.Equal(output.Bytes(), expected.Bytes()) || len(got) != 2 || observer.sampleError != nil {
+		t.Fatalf("compaction samples=%d error=%v", len(got), observer.sampleError)
+	}
+	if got[0].HeapProfilePath != "" || got[1].HeapProfilePath == "" {
+		t.Fatal("expected start memory counters and completed heap profile")
+	}
+}
+
 // TestWorkerMemoryObserverRepeatedResolverPasses captures distinct consumer lifetimes.
 func TestWorkerMemoryObserverRepeatedResolverPasses(t *testing.T) {
 	observer, output, samples := newTestWorkerObserver(t)

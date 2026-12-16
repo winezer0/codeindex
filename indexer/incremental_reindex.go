@@ -95,10 +95,10 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
-	if err := compactValueFlowDiagnosticDetails(ctx, stage, scope.RepositoryScope{
+	if err := stageIdx.compactDiagnosticDetails(ctx, scope.RepositoryScope{
 		WorkspaceID: stageIdx.prectx.Repo.WorkspaceID,
 		RepoPrefix:  stageIdx.prectx.Repo.RepoPrefix,
-	}, stageIdx.logger); err != nil {
+	}); err != nil {
 		return nil, fmt.Errorf("compact incremental Value Flow diagnostic details: %w", err)
 	}
 	sidecars, err := stage.SidecarSnapshotContext(ctx)
