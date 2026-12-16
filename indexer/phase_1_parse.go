@@ -215,6 +215,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
 	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
+	// Synthesis is the final syntax-tree consumer. Release native storage before
+	// identity rewriting and graph insertion allocate their detached metadata.
+	releaseResultTree(result)
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	edgededup.Normalize(result)

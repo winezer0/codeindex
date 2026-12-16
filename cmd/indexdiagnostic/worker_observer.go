@@ -22,7 +22,7 @@ const (
 	workerMemoryPollInterval         = 250 * time.Millisecond
 	workerMemoryHeaderLimit          = 512
 	workerMemoryProgressLimit        = 64 << 10
-	workerMemoryPhaseLimit           = 64
+	workerMemoryPhaseLimit           = 192
 	workerMemorySubject              = "index_worker"
 	workerMemoryProgressFrame        = "progress"
 	workerMemoryStart                = "worker_start"
@@ -318,6 +318,9 @@ func (observer *workerMemoryObserver) observeFrame(payload []byte) {
 
 // workerMemorySelectedOperation excludes file-level events and repeated running heartbeats.
 func workerMemorySelectedOperation(operation string) bool {
+	if workerMemoryResolverOperation(operation) {
+		return true
+	}
 	switch operation {
 	case indexprogress.OperationParseFiles, indexprogress.OperationEnrichGraph,
 		indexprogress.OperationSemantic, indexprogress.OperationContracts,
@@ -330,9 +333,28 @@ func workerMemorySelectedOperation(operation string) bool {
 	}
 }
 
-// workerMemoryHeapOperation limits heap profile writes to three major phase completions.
+// workerMemoryHeapOperation captures consumer boundaries without forcing collection.
 func workerMemoryHeapOperation(operation string) bool {
-	return operation == indexprogress.OperationResolverPipeline || operation == indexprogress.OperationPublishGraph || operation == indexprogress.OperationAuditGraph
+	return workerMemoryResolverOperation(operation) || operation == indexprogress.OperationParseFiles || operation == indexprogress.OperationEnrichGraph || operation == indexprogress.OperationResolverPipeline || operation == indexprogress.OperationPublishGraph || operation == indexprogress.OperationAuditGraph
+}
+
+// workerMemoryResolverOperation identifies passes that consume or replace intermediate facts.
+func workerMemoryResolverOperation(operation string) bool {
+	switch operation {
+	case indexprogress.OperationResolveUnresolved, indexprogress.OperationMaterializeParams,
+		indexprogress.OperationInferImplements, indexprogress.OperationBindBareNames,
+		indexprogress.OperationRebindReceivers, indexprogress.OperationSynthesizeCalls,
+		indexprogress.OperationResolvePostExternal, indexprogress.OperationRebindReceiverCalls,
+		indexprogress.OperationNormalizeProvenance, indexprogress.OperationResolvePostRebind,
+		indexprogress.OperationResolveBuiltins, indexprogress.OperationResolveCrossRepo,
+		indexprogress.OperationResolveDynamicDispatch, indexprogress.OperationGuardCrossPackage,
+		indexprogress.OperationFinalizeParams, indexprogress.OperationResolvePendingDataflow,
+		indexprogress.OperationPostSemanticResolve, indexprogress.OperationNormalizePostSemantic,
+		indexprogress.OperationFinalizeFlow:
+		return true
+	default:
+		return false
+	}
 }
 
 // capture serializes startup and return observations with progress and Job polling.
