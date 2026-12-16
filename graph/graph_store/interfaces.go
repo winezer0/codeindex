@@ -29,6 +29,16 @@ type ContextSnapshotReader interface {
 	AllEdgesContext(context.Context) ([]*basetypes.Edge, error)
 }
 
+// ContextNodeValueFlowProjectionReader reads node fields needed by graph
+// projections without materializing the potentially large Value Flow diagnostic
+// sidecar. Full node reads remain available through ContextReader.
+type ContextNodeValueFlowProjectionReader interface {
+	AllNodesWithoutValueFlowDiagnosticsContext(context.Context) ([]*basetypes.Node, error)
+	NodesByKindWithoutValueFlowDiagnosticsContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
+	QueryNodesWithoutValueFlowDiagnosticsContext(context.Context, NodeQuery) ([]*basetypes.Node, error)
+	GetNodesByIDsWithoutValueFlowDiagnosticsContext(context.Context, []string) (map[string]*basetypes.Node, error)
+}
+
 // ContextStatsReader provides context-aware graph statistics.
 type ContextStatsReader interface {
 	StatsContext(context.Context) (GraphStats, error)
@@ -146,6 +156,13 @@ type MutationWriter interface {
 	RemoveNodesByIDContext(context.Context, []string) (nodesRemoved, edgesRemoved int, err error)
 	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
 	EvictRepoContext(context.Context, scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error)
+}
+
+// ValueFlowDiagnosticDetailCompactor removes verbose per-node Value Flow
+// diagnostic details after resolver passes have consumed them. Compact gap
+// codes remain persisted so queries continue to report incomplete evidence.
+type ValueFlowDiagnosticDetailCompactor interface {
+	CompactValueFlowDiagnosticDetailsContext(context.Context, scope.RepositoryScope) (int, error)
 }
 
 // FileInvalidationWriter removes generated data owned by repository files.

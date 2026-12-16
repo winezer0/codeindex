@@ -11,7 +11,7 @@ scanner := engine.New(engine.Resources{Session: session}, rules, config)
 findings, err := scanner.RunWithContext(ctx)
 ```
 
-`session` 为组合根创建的共享 `queryserv.Session`；引擎借用它，不打开数据库、不创建或关闭另一个 owner。纯文本规则可以不传 Session。需要增强时，组合根将原生 `enrichment.Coordinator` 注入 `Resources.Enhancement`，发布发生在读取租约释放后，最多重试一次。
+`session` 为组合根创建的共享 `queryserv.Session`；引擎借用它，不打开数据库、不创建或关闭另一个 owner。纯文本规则可以不传 Session。图查询始终读取索引构建时发布的不可变事实；运行期不创建增强协调器、不升级快照。索引能力不足时，查询保留明确的缺口与截断信息。
 
 ## 公开能力
 

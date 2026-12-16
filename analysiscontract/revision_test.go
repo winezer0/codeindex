@@ -119,6 +119,28 @@ func TestRuntimePolicyIdentity(t *testing.T) {
 	}
 }
 
+func TestRuntimeIndexContractDetectsFullValueFlowConfiguration(t *testing.T) {
+	base := ContractSnapshotWithIndexCapabilities(false, false)
+	full := ContractSnapshotWithIndexCapabilities(false, true)
+	if RuntimeIndexContractStale(base, false, false) || RuntimeIndexContractStale(full, false, true) {
+		t.Fatal("matching index capabilities must stay current")
+	}
+	if !RuntimeIndexContractStale(base, false, true) || !RuntimeIndexContractStale(full, false, false) {
+		t.Fatal("changing full value flow must require an index rebuild")
+	}
+	if !RuntimeIndexContractStale(ContractSnapshot(), false, false) {
+		t.Fatal("missing index capability metadata must require a rebuild")
+	}
+	partial := ContractSnapshotWithIndexCapabilitiesAndStatus(false, true, FullValueFlowStatusPartial)
+	if RuntimeIndexContractStale(partial, false, true) {
+		t.Fatal("a published partial full-value-flow build must retain its enabled capability")
+	}
+	unknown := ContractSnapshotWithIndexCapabilitiesAndStatus(false, true, "unknown")
+	if !RuntimeIndexContractStale(unknown, false, true) {
+		t.Fatal("an unknown full-value-flow completion state must require a rebuild")
+	}
+}
+
 // TestContractRejectsMalformedAndPreviousLexicalIdentity exercises rebuild boundaries.
 func TestContractRejectsMalformedAndPreviousLexicalIdentity(t *testing.T) {
 	for _, tc := range []struct{ name, stored string }{

@@ -23,16 +23,7 @@ export type FlowPath = {
   }>
 }
 
-export type FlowUpgradeStatus = {
-  candidate_key: string
-  revision?: string
-  state: 'upgraded' | 'budget_exhausted' | 'unsupported_mechanism' | 'upgrade_failed' | 'already_attempted' | string
-  origin?: string
-  capability?: string
-  budget?: Record<string, number>
-  error?: string
-  gap_codes?: string[]
-}
+export type FullValueFlowStatus = 'disabled' | 'complete' | 'partial' | 'unknown'
 
 export type AuditGraphPathNode = {
   id: string

@@ -106,7 +106,14 @@ func assertRestyQueries(t *testing.T, store graph_store.Store) map[string]any {
 					}
 				}
 				for _, gap := range result.Gaps {
-					if gap.Code == basetypes.GapOpaqueValueFlow && gap.Diagnostic != nil {
+					if gap.Code != basetypes.GapOpaqueValueFlow {
+						continue
+					}
+					if gap.Diagnostic == nil {
+						found = found || gap.BreakpointNodeID != ""
+						continue
+					}
+					if gap.Diagnostic != nil {
 						diagnostic := gap.Diagnostic
 						found = found || diagnostic.Symbol == owner && diagnostic.FilePath == source.FilePath && diagnostic.NodeID != "" && diagnostic.Line > 0 && diagnostic.Column > 0
 					}

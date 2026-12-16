@@ -2,17 +2,17 @@ package queryserv
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // TestSourceOperationsForwardedReturns preserves real forwarding and receiving slots through the production query.
 func TestSourceOperationsForwardedReturns(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/ast-binding")
+	root, err := testfixture.Path("others/ast-binding")
 	if err != nil {
 		t.Fatal(err)
 	}

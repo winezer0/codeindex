@@ -6,7 +6,7 @@ import { Badge, EmptyState, Modal } from './components'
 import { EdgeConfidence, ResolutionStateBadge, formatConfidence } from './edge_confidence'
 import { DiagnosticNatures, FlowProfiles, PathClassifications } from './graph_contract'
 import { useI18n } from './i18n'
-import type { CallPathCounts, FlowGapEvidence, FlowPairResult, FlowPath, FlowPathCounts, FlowQueryDiagnostics, FlowUpgradeStatus } from './features/flow/types'
+import type { CallPathCounts, FlowGapEvidence, FlowPairResult, FlowPath, FlowPathCounts, FlowQueryDiagnostics } from './features/flow/types'
 import type { GraphNode } from './features/graph/types'
 import { edgeEndpointLabel, nodeLabel } from './utils'
 import { SourceContext } from './source_context'
@@ -241,7 +241,7 @@ export function FlowPathList({
 
 // diagnosticModel shares category counting and content selection across query groups.
 function diagnosticModel(query: FlowQueryDiagnostics) {
-  const { gaps, gap_evidence: gapEvidence = [], upgrade_statuses: upgradeStatuses = [] } = query
+  const { gaps, gap_evidence: gapEvidence = [] } = query
   const uniqueGaps = [...new Set(gaps || [])]
   const simpleGapCodes = new Set(uniqueGaps)
   const detailedGaps = [...new Map(gapEvidence.map((gap) => [gap.id || JSON.stringify(gap), gap])).values()].filter((gap) => {
@@ -257,14 +257,14 @@ function diagnosticModel(query: FlowQueryDiagnostics) {
   const warningCodes = uniqueGaps.filter((code) => !gapEvidence.some((gap) => gap.code === code) || gapEvidence.some((gap) => gap.code === code && !isFilteredDiagnostic(gap)))
   const summaryCodes = warningCodes.filter((code) => !warningGaps.some((gap) => gap.code === code))
   const reasons = query.truncation.reasons || []
-  const diagnosticCount = new Set([...warningCodes, ...warningGaps.map((gap) => gap.code), ...(query.truncation.truncated ? reasons.length ? reasons : ['truncated'] : []), ...upgradeStatuses.map((status) => status.state)].filter((code) => code !== noPathGap)).size
+  const missingIndexCapability = query.profile === 'taint' && query.full_value_flow_status !== undefined && query.full_value_flow_status !== 'complete'
+  const diagnosticCount = new Set([...warningCodes, ...warningGaps.map((gap) => gap.code), ...(query.truncation.truncated ? reasons.length ? reasons : ['truncated'] : []), ...(missingIndexCapability ? [`full_value_flow_${query.full_value_flow_status}`] : [])].filter((code) => code !== noPathGap)).size
   return { warningGaps, summaryCodes, filteredGaps, diagnosticCount: diagnosticCount || (query.coverage_limited ? 1 : 0) }
 }
 
 // FlowDiagnosticDetails reuses the same evidence renderer for every query profile.
 function FlowDiagnosticDetails({ query }: { query: FlowQueryDiagnostics }) {
   const { t } = useI18n()
-  const upgradeStatuses = query.upgrade_statuses || []
   const reasonLabels: Record<string, string> = {
     max_depth: t('flowReasonMaxDepth'),
     path_budget: t('flowReasonPathBudget'),
@@ -295,28 +295,16 @@ function FlowDiagnosticDetails({ query }: { query: FlowQueryDiagnostics }) {
     candidate_scope_unresolved: t('flowGapCandidateScopeUnresolved'),
     candidate_discovery_incomplete: t('flowGapCandidateDiscoveryIncomplete'),
   }
-  const stateLabels: Record<string, string> = {
-    upgraded: t('flowUpgradePublished'),
-    budget_exhausted: t('flowUpgradeBudgetExhausted'),
-    unsupported_mechanism: t('flowUpgradeUnsupported'),
-    upgrade_failed: t('flowUpgradeFailed'),
-    already_attempted: t('flowUpgradeAlreadyAttempted'),
+  const valueFlowStatusLabels: Record<string, string> = {
+    disabled: t('flowValueFlowIndexDisabled'),
+    partial: t('flowValueFlowIndexPartial'),
+    unknown: t('flowValueFlowIndexUnknown'),
   }
   const { warningGaps, summaryCodes, filteredGaps } = diagnosticModel(query)
-  const groups = new Map<string, { label: string; statuses: FlowUpgradeStatus[] }>()
-  for (const status of upgradeStatuses) {
-    const codes = [...new Set(status.gap_codes || [])].sort()
-    const key = JSON.stringify([status.state, status.capability, codes])
-    const group = groups.get(key) || {
-      label: `${stateLabels[status.state] || status.state}${status.capability ? `/${status.capability}` : ''}${codes.length ? ` [${codes.map((gap) => reasonLabels[gap] || gap).join(', ')}]` : ''}`,
-      statuses: [],
-    }
-    if (!group.statuses.some((prior) => JSON.stringify(prior) === JSON.stringify(status))) group.statuses.push(status)
-    groups.set(key, group)
-  }
   return <div className="flow-diagnostics">
     {query.truncation.truncated && <p><strong>{t('flowSearchUnfinished')}</strong> · {t('flowSearchUnfinishedExplanation')}{query.truncation.reasons?.length ? ': ' + query.truncation.reasons.map((reason) => reasonLabels[reason] || reason).join(', ') : ''}{query.lower_bound ? ', ' + t('lowerBound', { value: query.lower_bound }) : ''}</p>}
     {query.coverage_limited && <p><strong>{t('flowCoverageLimited')}</strong> · {t('flowCoverageLimitedExplanation')}</p>}
+    {query.profile === 'taint' && query.full_value_flow_status && query.full_value_flow_status !== 'complete' && <p><strong>{t('flowValueFlowIndexStatus')}</strong> · {valueFlowStatusLabels[query.full_value_flow_status]}</p>}
       {summaryCodes.length > 0 && <span>{t('gaps', { value: summaryCodes.map((gap) => (gap === noPathGap ? t('pairNoPath') : reasonLabels[gap] || gap)).join(', ') })}</span>}
       <FlowGapDetails gaps={warningGaps} labels={reasonLabels} />
       {filteredGaps.length > 0 && <details className="flow-diagnostic-group">
@@ -324,11 +312,6 @@ function FlowDiagnosticDetails({ query }: { query: FlowQueryDiagnostics }) {
         <div className="flow-diagnostic-body">
         <p>{t('flowFilteredExplanation')}</p>
         <FlowGapDetails gaps={filteredGaps} labels={reasonLabels} />
-        </div>
-      </details>}
-      {groups.size > 0 && <details className="flow-diagnostic-group"><summary>{t('flowUpgradeStatus', { value: [...groups.values()].map((group) => `${group.label} ×${group.statuses.length}`).join('; ') })}</summary>
-        <div className="flow-diagnostic-body">
-        {[...groups.values()].flatMap((group) => group.statuses.map((status, index) => <div key={`${status.candidate_key}:${status.revision}:${index}`}>{status.candidate_key.split('\u0000').filter(Boolean).join(' · ')}: {group.label}{status.revision ? ` (${status.revision})` : ''}{status.error ? ` · ${status.error}` : ''}</div>))}
         </div>
       </details>}
   </div>

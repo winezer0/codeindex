@@ -119,8 +119,8 @@ func TestServicePrepare(t *testing.T) {
 			if prepared.Queries == nil {
 				t.Fatal("Prepare() did not return a public query owner")
 			}
-			if prepared.Enhancement != nil || provider.rawStatsCalls != 0 {
-				t.Fatalf("unconfigured enhancement=%v raw statistics calls=%d", prepared.Enhancement, provider.rawStatsCalls)
+			if prepared.FullValueFlowStatus != "disabled" || provider.rawStatsCalls != 0 {
+				t.Fatalf("full value-flow status=%q raw statistics calls=%d", prepared.FullValueFlowStatus, provider.rawStatsCalls)
 			}
 			if err := prepared.Close(nil); err != nil || !provider.closed {
 				t.Fatalf("Close() = %v; closed=%v", err, provider.closed)

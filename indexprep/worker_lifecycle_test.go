@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/indexprogress"
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
 // TestMain exercises the same worker dispatch used by production executables.
@@ -32,7 +33,9 @@ func lifecycleRequest(t *testing.T) Request {
 	t.Helper()
 	root := t.TempDir()
 	for _, name := range []string{"main.go", "go.mod"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "vulndemo", "others", "flow-closure", name))
+		fixturePath, err := testfixture.Path(filepath.ToSlash(filepath.Join("others", "flow-closure", name)))
+		require.NoError(t, err)
+		data, err := os.ReadFile(fixturePath)
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(root, name), data, 0600))
 	}

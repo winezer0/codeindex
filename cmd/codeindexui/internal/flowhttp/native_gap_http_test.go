@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/ruleengine/pathmatch"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/ruleengine/valueendpoint"
@@ -15,6 +14,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
+	"github.com/winezer0/codeindex/internal/testfixture"
+	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphadapter "github.com/winezer0/codeindex/projectindex/adapter"
 )
 
@@ -32,17 +33,18 @@ func TestNativeUnknownAddressGapHTTP(t *testing.T) {
 func checkNativeUnknownAddressGapHTTP(t *testing.T, language string) {
 	t.Helper()
 	root := t.TempDir()
-	fixture := filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "full-value-flow", "external-http", language, "gaps."+language)
+	fixtureRoot, err := testfixture.Path(filepath.Join("others", "full-value-flow", "external-http", language))
+	require.NoError(t, err)
+	fixture := filepath.Join(fixtureRoot, "gaps."+language)
 	source, err := os.ReadFile(fixture)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(root, "gaps."+language), source, 0o600))
 	preparer, err := graphadapter.NewLocalPreparer()
 	require.NoError(t, err)
-	prepared, err := preparer.Prepare(t.Context(), root, false)
+	prepared, err := preparer.(graphapp.PolicyPreparer).PrepareWithOptions(t.Context(), root, graphapp.PrepareOptions{FullValueFlowEnabled: true})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, prepared.Close(nil)) })
-	owner := nativeFlowHTTPNode(t, prepared.Queries, "unknown_native")
-	require.NoError(t, prepared.Enhancement.UpgradeFullValueFlow(t.Context(), []enrichment.FullValueFlowCandidate{{FilePath: owner.FilePath, FunctionID: owner.ID, Language: owner.Language}}))
+	require.True(t, prepared.FullValueFlowEnabled)
 	state := newWorkspaceState(workspace.Dependencies{})
 	state = testWorkspaceState(t, workspace.Connection{Root: root, Index: prepared})
 	from := nativeFlowHTTPNode(t, prepared.Queries, "unknownNativeInput")

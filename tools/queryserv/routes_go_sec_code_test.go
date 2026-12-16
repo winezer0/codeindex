@@ -3,11 +3,14 @@ package queryserv_test
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -18,7 +21,7 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 	if testing.Short() {
 		t.Skip("skipping full go-sec-code indexing integration")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "vulndemo", "others", "go-sec-code"))
+	root, err := testfixture.Path(filepath.Join("others", "go-sec-code"))
 	if err != nil {
 		t.Fatalf("resolve fixture: %v", err)
 	}
@@ -91,7 +94,7 @@ func TestQueryRoutesGoSecCodeCoalescesParserAndContractProjections(t *testing.T)
 		t.Fatalf("read edges: %v", err)
 	}
 	assertUnsafeDigTaintPath(t, service, nodes, edges, result.Routes)
-	assertGetQueryTaintPath(t, service, nodes)
+	assertGetQueryTaintPath(t, service, nodes, edges)
 	assertQueryTaintPreparation(t, root, cfg, service, nodes)
 }
 
@@ -190,15 +193,13 @@ func assertUnsafeDigTaintPath(t *testing.T, service *queryserv.Service, nodes []
 	}
 }
 
-func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*basetypes.Node) {
+func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*basetypes.Node, graphEdges []*basetypes.Edge) {
 	t.Helper()
 	var sourceID, sinkID string
-	nodesByID := make(map[string]*basetypes.Node, len(nodes))
 	for _, node := range nodes {
 		if node == nil {
 			continue
 		}
-		nodesByID[node.ID] = node
 		switch node.QualName {
 		case "github.com/gin-gonic/gin.Context.GetQuery":
 			sourceID = node.ID
@@ -208,6 +209,23 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 	}
 	if sourceID == "" || sinkID == "" {
 		t.Fatalf("GetQuery source=%q sink=%q", sourceID, sinkID)
+	}
+	requestSourceEdges := 0
+	for _, edge := range graphEdges {
+		if edge == nil || edge.From != sourceID || edge.Kind != basetypes.EdgeReturnsTo || edge.SourceFile != "pkg/handler/unsafe/exec.go" || edge.Line != 11 {
+			continue
+		}
+		if !analysiscontract.IsRequestSourceReturn(edge) {
+			t.Fatalf("GetQuery return edge lacks request-source identity: %+v", edge)
+		}
+		requestSourceEdges++
+		if edge.Meta[basetypes.MetaCandidate] == true || edge.Meta[basetypes.MetaValueProof] == basetypes.ValueProofCandidate ||
+			edge.Meta[basetypes.MetaValueAssumption] == basetypes.ValueAssumptionOpaqueCall {
+			t.Fatalf("known GetQuery return was downgraded by opaque fallback: %+v", edge)
+		}
+	}
+	if requestSourceEdges == 0 {
+		t.Fatal("GetQuery request-source return edge is missing")
 	}
 	result, err := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
 		SourceIDs: []string{sourceID},
@@ -226,31 +244,28 @@ func assertGetQueryTaintPath(t *testing.T, service *queryserv.Service, nodes []*
 	if len(result.Paths) != 1 {
 		t.Fatalf("GetQuery paths=%d gaps=%+v, want one slot-bound path", len(result.Paths), result.Gaps)
 	}
-	pathNodeIDs := make(map[string]struct{}, len(result.Paths[0].NodeIDs))
-	for _, nodeID := range result.Paths[0].NodeIDs {
-		pathNodeIDs[nodeID] = struct{}{}
-	}
-	for _, gap := range result.Gaps {
-		if gap.From == sourceID && gap.To == "" && gap.BreakpointNodeID != "" {
-			continue
+	for attempt := 0; attempt < 4; attempt++ {
+		repeated, queryErr := service.QueryFlowPaths(context.Background(), contract.FlowPathRequest{
+			SourceIDs: []string{sourceID},
+			TargetIDs: []string{sinkID},
+			FlowQueryOptions: contract.FlowQueryOptions{Profile: basetypes.FlowTaint,
+				SourceReturnIndexes: map[string][]int{sourceID: {0}},
+				TargetArgIndexes:    map[string][]int{sinkID: {3}},
+				MaxDepth:            8,
+				Limit:               8,
+				ScanBudget:          1000,
+			},
+		})
+		if queryErr != nil {
+			t.Fatalf("repeat GetQuery taint query %d: %v", attempt, queryErr)
 		}
-		boundary := gap.BoundaryEdge
-		if gap.Code != basetypes.GapOpaqueValueFlow || boundary == nil || boundary.Kind != basetypes.EdgeArgOf ||
-			gap.From != boundary.From || gap.To == "" || gap.BreakpointNodeID != boundary.To || gap.Diagnostic == nil {
-			t.Fatalf("GetQuery gap is not rooted at the source or a concrete unknown call on its path: %+v", gap)
-		}
-		for _, nodeID := range []string{gap.From, gap.To, gap.BreakpointNodeID} {
-			if _, onPath := pathNodeIDs[nodeID]; !onPath {
-				t.Fatalf("GetQuery gap references a node outside its candidate path: gap=%+v path=%v", gap, result.Paths[0].NodeIDs)
-			}
-		}
-		breakpoint := nodesByID[gap.BreakpointNodeID]
-		if breakpoint == nil || breakpoint.QualName != "fmt.Sprintf" || gap.Diagnostic.Message != "call argument-to-return propagation has no semantic evidence" {
-			t.Fatalf("GetQuery unknown call gap lost its concrete operation identity: gap=%+v breakpoint=%+v", gap, breakpoint)
+		if !reflect.DeepEqual(result.Paths, repeated.Paths) || !reflect.DeepEqual(result.Gaps, repeated.Gaps) {
+			t.Fatalf("read-only GetQuery results changed on repeat %d: first classification=%q gaps=%d, repeated classification=%q gaps=%d",
+				attempt, result.Paths[0].Classification, len(result.Gaps), repeated.Paths[0].Classification, len(repeated.Gaps))
 		}
 	}
 	if result.Paths[0].Classification != contract.FlowPathVerified {
-		t.Fatalf("GetQuery classification=%q, want verified", result.Paths[0].Classification)
+		t.Fatalf("GetQuery classification=%q, want verified in both index build modes", result.Paths[0].Classification)
 	}
 	edges := result.Paths[0].Edges
 	if len(edges) == 0 || edges[0].Kind != basetypes.EdgeReturnsTo || !edges[len(edges)-1].HasArgIndex || edges[len(edges)-1].ArgIndex != 3 {
@@ -297,7 +312,7 @@ func querySQLFlowRequest(t *testing.T, nodes []*basetypes.Node) contract.FlowPat
 	}
 }
 
-// assertQueryTaintPreparation verifies explicit candidate discovery and scoped full-flow preparation.
+// assertQueryTaintPreparation verifies a static index build can retain the full-flow path.
 func assertQueryTaintPreparation(t *testing.T, root string, cfg indexer.IndexConfig, base *queryserv.Service, nodes []*basetypes.Node) {
 	t.Helper()
 	request := querySQLFlowRequest(t, nodes)
@@ -305,19 +320,7 @@ func assertQueryTaintPreparation(t *testing.T, root string, cfg indexer.IndexCon
 	if err != nil || len(before.Paths) != 0 || len(before.Gaps) == 0 {
 		t.Fatalf("base complex expression must retain its gap: result=%+v error=%v", before, err)
 	}
-	endpoints := append(append([]string(nil), request.SourceIDs...), request.TargetIDs...)
-	discovered, err := base.DiscoverValueFlowCandidates(t.Context(), contract.ValueFlowDiscoveryRequest{EndpointIDs: endpoints})
-	if err != nil || len(discovered.MissingEndpointIDs) != 0 || discovered.Truncation.Truncated {
-		t.Fatalf("discover preparation owners: result=%+v error=%v", discovered, err)
-	}
-	ids := make([]string, 0, len(discovered.Candidates))
-	for _, candidate := range discovered.Candidates {
-		ids = append(ids, candidate.Node.ID)
-	}
-	if len(ids) == 0 {
-		t.Fatal("sink has no preparation owners")
-	}
-	cfg = indexer.ApplyFullValueFlowCandidates(cfg, ids)
+	cfg.ParserOptions = indexer.FullValueFlowBuildOptions()
 	registry := indexer.NewRegistryWithOptions(cfg.ParserOptions)
 	t.Cleanup(func() {
 		if err := registry.Close(); err != nil {
@@ -336,7 +339,7 @@ func assertQueryTaintPreparation(t *testing.T, root string, cfg indexer.IndexCon
 	})
 	indexed, err := idx.IndexCtx(t.Context(), root)
 	if err != nil || len(indexed.FailedFiles) != 0 {
-		t.Fatalf("prepare discovered owners: result=%+v error=%v", indexed, err)
+		t.Fatalf("prepare full-value-flow index: result=%+v error=%v", indexed, err)
 	}
 	service, err := queryserv.NewService(store)
 	if err != nil {
@@ -355,7 +358,7 @@ func assertQueryTaintPreparation(t *testing.T, root string, cfg indexer.IndexCon
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertGetQueryTaintPath(t, service, preparedNodes)
+	assertGetQueryTaintPath(t, service, preparedNodes, edges)
 	assertQueryTaintPath(t, service, preparedNodes, edges)
 }
 

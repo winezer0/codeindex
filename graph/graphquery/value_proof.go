@@ -1,6 +1,7 @@
 package graphquery
 
 import (
+	"github.com/winezer0/codeindex/analysiscontract"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -51,19 +52,12 @@ func IsValueFlowEdge(kind basetypes.EdgeKind) bool {
 
 // requestSourceReturn recognizes an owned request origin, not opaque call propagation.
 func requestSourceReturn(edge *basetypes.Edge) bool {
-	fact := basetypes.DataflowFactFromEdge(edge)
-	return IsRequestBindingCategory(fact.SemanticCategory) && fact.CallerCallable != "" && fact.HasReturnIndex &&
-		(fact.CallSiteID != "" || (fact.SourceFile != "" && fact.Line > 0))
+	return analysiscontract.IsRequestSourceReturn(edge)
 }
 
 // IsRequestBindingCategory shares request-origin semantics across traversal and projection.
 func IsRequestBindingCategory(category string) bool {
-	switch category {
-	case "query_get", "form_value", "path_value", "header_value", "body_value", "cookie_value", "request_binding":
-		return true
-	default:
-		return false
-	}
+	return analysiscontract.IsRequestBindingCategory(category)
 }
 
 // StructuralCallThrough is connectivity, not evidence that an argument contributes to a return.

@@ -8,10 +8,10 @@ import { SecurityAnalysisDiagnostics } from './security_analysis_diagnostics'
 afterEach(cleanup)
 
 describe('SecurityAnalysisDiagnostics', () => {
-  it('keeps zero-finding query gaps visible with pair and upgrade states', () => {
+  it('keeps zero-finding query gaps visible with pair and index capability state', () => {
     render(<SecurityAnalysisDiagnostics items={[{
       engine: 'rule', rule_id: 'rule-id', rule_name: 'boundary', code: GRAPH_QUERY_INCOMPLETE, revision: 'frozen',
-      evidence: { evidence: { gaps: [{ id: 'gap', code: 'value_definition_missing' }], truncation: { truncated: true, reasons: ['state_budget'] }, upgrade_statuses: [{ candidate_key: 'candidate', state: 'unsupported_mechanism' }] }, pairs: [{ source_id: 'source', target_id: 'sink', state: 'incomplete' }] },
+      evidence: { evidence: { gaps: [{ id: 'gap', code: 'value_definition_missing' }], truncation: { truncated: true, reasons: ['state_budget'] }, full_value_flow_status: 'partial' }, pairs: [{ source_id: 'source', target_id: 'sink', state: 'incomplete' }] },
     }]} />)
     expect(screen.getByText('Some queries are incomplete. Zero findings do not establish that the scanned code is safe.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'boundary' })).toBeTruthy()
@@ -45,7 +45,7 @@ describe('SecurityAnalysisDiagnostics', () => {
   it('renders unknown diagnostics and absent evidence without claiming completeness', () => {
     const { rerender, container } = render(<SecurityAnalysisDiagnostics />)
     expect(container.innerHTML).toBe('')
-    rerender(<SecurityAnalysisDiagnostics items={[{ engine: 'scanner', code: 'unknown' }, { engine: 'rule', rule_id: 'only-id', code: GRAPH_QUERY_INCOMPLETE, evidence: { evidence: { gaps: null, degraded_reasons: null, upgrade_statuses: null }, pairs: null } }]} />)
+    rerender(<SecurityAnalysisDiagnostics items={[{ engine: 'scanner', code: 'unknown' }, { engine: 'rule', rule_id: 'only-id', code: GRAPH_QUERY_INCOMPLETE, evidence: { evidence: { gaps: null, degraded_reasons: null, full_value_flow_status: null }, pairs: null } }]} />)
     expect(screen.getByRole('heading', { name: 'Rule analysis' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'only-id' })).toBeTruthy()
     expect(screen.getByText('Other analysis limitations ×1')).toBeTruthy()

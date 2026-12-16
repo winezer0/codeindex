@@ -23,13 +23,8 @@ func checkHTTPRustQueries(t *testing.T, store graph_store.Store, engine *travers
 		}
 	}
 	require.NotNil(t, unknownWritable)
-	diagnostics, err := basetypes.ValueFlowDiagnostics(unknownWritable)
-	require.NoError(t, err)
-	var unknownLocated bool
-	for _, diagnostic := range diagnostics {
-		unknownLocated = unknownLocated || diagnostic.Code == basetypes.GapValueDefinitionMissing && diagnostic.Line > 0 && diagnostic.Column > 0
-	}
-	require.True(t, unknownLocated, "unknown mutable target gap must survive storage and reopening")
+	require.Empty(t, unknownWritable.Meta[basetypes.MetaValueFlowDiagnostics], "completed index must not retain verbose diagnostics")
+	require.Contains(t, basetypes.ValueFlowGapCodes(unknownWritable), basetypes.GapValueDefinitionMissing, "unknown mutable target incompleteness must survive storage and reopening")
 	unknownSource := languageBaselineEndpoint(t, nodes, "unknownWritableReader", true)
 	unknownOutput := languageBaselineEndpoint(t, nodes, "unknownWritableOut", false)
 	for _, direction := range []querypolicy.Direction{querypolicy.DirectionForward, querypolicy.DirectionReverse} {
@@ -42,7 +37,7 @@ func checkHTTPRustQueries(t *testing.T, store graph_store.Store, engine *travers
 		require.NoError(t, err)
 		var found bool
 		for _, gap := range result.Gaps {
-			found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic != nil && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+			found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil && gap.BreakpointNodeID != ""
 		}
 		require.True(t, found, "query must expose unknown mutable target gap in direction %v", direction)
 	}

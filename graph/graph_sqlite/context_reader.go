@@ -62,6 +62,37 @@ func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 	return out, nil
 }
 
+// GetNodesByIDsWithoutValueFlowDiagnosticsContext reads referenced nodes
+// without joining their Value Flow diagnostic payloads.
+func (s *Store) GetNodesByIDsWithoutValueFlowDiagnosticsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	uniq := uniqueIDs(ids)
+	if len(uniq) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]*basetypes.Node, len(uniq))
+	for start := 0; start < len(uniq); start += lookupChunkSize {
+		end := start + lookupChunkSize
+		if end > len(uniq) {
+			end = len(uniq)
+		}
+		chunk := uniq[start:end]
+		query := `SELECT ` + storedNodeCols + ` FROM nodes WHERE id IN (` + placeholders(len(chunk)) + `)`
+		nodes, err := queryNodesRowsWithDecoder(ctx, s.readQueryer(ctx), query, scanNodeWithoutValueFlowDiagnostics, stringArgs(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range nodes {
+			if node != nil {
+				out[node.ID] = node
+			}
+		}
+	}
+	return out, contextErr(ctx)
+}
+
 // GetOutEdgesContext reads outgoing edges with a context-aware SQLite query.
 func (s *Store) GetOutEdgesContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	return s.queryEdgesContext(ctx, s.stmtOutEdges, nodeID)
@@ -223,6 +254,19 @@ func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 		return nil, backendErr("all_nodes_rows", err)
 	}
 	return out, contextErr(ctx)
+}
+
+// AllNodesWithoutValueFlowDiagnosticsContext reads graph projection inputs
+// without joining the potentially large Value Flow diagnostic sidecar.
+func (s *Store) AllNodesWithoutValueFlowDiagnosticsContext(ctx context.Context) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	nodes, err := queryNodesRowsWithDecoder(ctx, s.readQueryer(ctx), `SELECT `+storedNodeCols+` FROM nodes`, scanNodeWithoutValueFlowDiagnostics)
+	if err != nil {
+		return nil, err
+	}
+	return nodes, contextErr(ctx)
 }
 
 // AllEdgesContext scans all edges with a context-aware SQLite query.
@@ -389,6 +433,19 @@ func (s *Store) GetFileNodesContext(ctx context.Context, path string) ([]*basety
 func (s *Store) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
 }
+
+// NodesByKindWithoutValueFlowDiagnosticsContext reads one node kind without
+// joining the Value Flow diagnostic sidecar.
+func (s *Store) NodesByKindWithoutValueFlowDiagnosticsContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	nodes, err := queryNodesRowsWithDecoder(ctx, s.readQueryer(ctx), `SELECT `+storedNodeCols+` FROM nodes WHERE kind = ?`, scanNodeWithoutValueFlowDiagnostics, string(kind))
+	if err != nil {
+		return nil, err
+	}
+	return nodes, contextErr(ctx)
+}
 func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {
 	return queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 }
@@ -449,6 +506,14 @@ func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetyp
 func queryNodesRowsContext(ctx context.Context, queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, query string, args ...any) ([]*basetypes.Node, error) {
+	return queryNodesRowsWithDecoder(ctx, queryer, query, scanNode, args...)
+}
+
+func queryNodesRowsWithDecoder(ctx context.Context, queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, query string, decode func(interface {
+	Scan(...any) error
+}) (*basetypes.Node, error), args ...any) ([]*basetypes.Node, error) {
 	rows, err := queryer.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, backendErr("query_nodes", err)
@@ -456,7 +521,7 @@ func queryNodesRowsContext(ctx context.Context, queryer interface {
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Node
 	for rows.Next() {
-		node, scanErr := scanNode(rows)
+		node, scanErr := decode(rows)
 		if scanErr != nil {
 			return nil, backendErr("query_nodes_scan", scanErr)
 		}

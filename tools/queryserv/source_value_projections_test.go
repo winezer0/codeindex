@@ -1,17 +1,17 @@
 package queryserv
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // TestSourceOperationsValueProjections preserves container paths across the production query boundary.
 func TestSourceOperationsValueProjections(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/ast-binding")
+	root, err := testfixture.Path("others/ast-binding")
 	if err != nil {
 		t.Fatal(err)
 	}

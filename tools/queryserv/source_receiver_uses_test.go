@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestSourceOperationsReceiverUses keeps actual instance identities distinct from formal parameters.
 func TestSourceOperationsReceiverUses(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/ast-binding")
+	root, err := testfixture.Path("others/ast-binding")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestSourceOperationsReceiverUses(t *testing.T) {
 
 // TestSourceOperationsDecompositionGaps exposes missing executable relations through the existing query.
 func TestSourceOperationsDecompositionGaps(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/ast-binding")
+	root, err := testfixture.Path("others/ast-binding")
 	if err != nil {
 		t.Fatal(err)
 	}

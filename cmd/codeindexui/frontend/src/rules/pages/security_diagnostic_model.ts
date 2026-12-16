@@ -129,10 +129,9 @@ export function buildSecurityDiagnostics(items: IncompleteAnalysis[]): RuleDiagn
         if (!graph?.gaps?.some((gap) => gap.code === code)) addDiagnostic(rule, { code, stage: Stage.Graph, kind: Kind.Missing })
       }
     }
-    for (const status of graph?.upgrade_statuses || []) {
-      const kind = status.state === 'upgraded' || status.state === 'already_attempted' ? Kind.Normal
-        : status.state === 'budget_exhausted' ? Kind.Budget : status.state === 'upgrade_failed' ? Kind.Failed : Kind.Missing
-      addDiagnostic(rule, { code: status.state, stage: Stage.Graph, kind, gap: { id: status.candidate_key, code: status.state } })
+    const valueFlowStatus = graph?.full_value_flow_status
+    if (valueFlowStatus && valueFlowStatus !== 'complete') {
+      addDiagnostic(rule, { code: `full_value_flow_index_${valueFlowStatus}`, stage: Stage.Graph, kind: Kind.Missing })
     }
     // An unstructured failure still needs one translated entry, without rendering its raw message.
     if (!rule.groups.length) {

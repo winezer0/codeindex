@@ -20,13 +20,8 @@ func checkNativeUnknownWritableGap(t *testing.T, nodes []*basetypes.Node, engine
 		}
 	}
 	require.NotNil(t, owner)
-	diagnostics, err := basetypes.ValueFlowDiagnostics(owner)
-	require.NoError(t, err)
-	var located bool
-	for _, diagnostic := range diagnostics {
-		located = located || diagnostic.Code == basetypes.GapValueDefinitionMissing && diagnostic.Line > 0 && diagnostic.Column > 0
-	}
-	require.True(t, located)
+	require.Empty(t, owner.Meta[basetypes.MetaValueFlowDiagnostics], "completed index must not retain verbose diagnostics")
+	require.Contains(t, basetypes.ValueFlowGapCodes(owner), basetypes.GapValueDefinitionMissing)
 	source := languageBaselineEndpoint(t, nodes, "unknownNativeInput", true)
 	target := languageBaselineEndpoint(t, nodes, "unknownNativeOut", false)
 	for _, direction := range []querypolicy.Direction{querypolicy.DirectionForward, querypolicy.DirectionReverse} {
@@ -39,7 +34,7 @@ func checkNativeUnknownWritableGap(t *testing.T, nodes []*basetypes.Node, engine
 		require.NoError(t, err)
 		var found bool
 		for _, gap := range result.Gaps {
-			found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic != nil && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+			found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil && gap.BreakpointNodeID != ""
 		}
 		require.True(t, found, "query must expose unknown writable target in direction %v", direction)
 	}

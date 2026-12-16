@@ -36,9 +36,7 @@ func TestConservativeOriginalHTTPRead(t *testing.T) {
 				}
 				diagnostics, err := basetypes.ValueFlowDiagnostics(node)
 				require.NoError(t, err)
-				for _, diagnostic := range diagnostics {
-					require.False(t, diagnostic.Code == basetypes.GapValueDefinitionMissing && diagnostic.Line == 17 && diagnostic.Column == 30, "original diagnostic remained: %+v", diagnostic)
-				}
+				require.Empty(t, diagnostics, "completed index compacts detailed per-node diagnostics after resolver passes")
 				if node.StartLine == 17 && node.StartCol == 30 && node.Meta[basetypes.MetaValueAccess] == basetypes.ValueAccessRead {
 					reads = append(reads, node.ID)
 				}

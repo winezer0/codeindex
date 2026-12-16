@@ -24,6 +24,16 @@ func TestParserExtractOptions(t *testing.T) {
 		})
 	}
 }
+func TestParseFlagsFullValueFlow(t *testing.T) {
+	args, err := parseFlags([]string{"--repo", ".", "--enable-full-value-flow"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !parserExtractOptions(args).StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatal("full value flow must be enabled by the index flag")
+	}
+}
+
 func TestParseFlagsPerformanceMode(t *testing.T) {
 	args, err := parseFlags([]string{"--repo", ".", "--disable-value-flow"})
 	if err != nil {

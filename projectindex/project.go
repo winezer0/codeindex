@@ -54,6 +54,8 @@ type ProjectRequest struct {
 	InputPath        string
 	Mode             ProjectMode
 	IncludeTestFiles bool
+	// FullValueFlowEnabled selects an index-build capability. Changing it requires a replacement index.
+	FullValueFlowEnabled bool
 	// ExcludePatterns uses CodeIndex .gitignore-style patterns relative to InputPath.
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
@@ -67,19 +69,21 @@ type ProjectRequest struct {
 
 // ProjectResult identifies the prepared project index.
 type ProjectResult struct {
-	Root        string
-	Path        string
-	Mode        ProjectMode
-	Action      graphdomain.Action
-	Preparation *graphdomain.PreparationDiagnostics
+	Root                string
+	Path                string
+	Mode                ProjectMode
+	Action              graphdomain.Action
+	FullValueFlowStatus string
+	Preparation         *graphdomain.PreparationDiagnostics
 }
 
 // ProjectBuild contains inputs for generating or updating a staged index.
 type ProjectBuild struct {
-	Root             string
-	SourcePath       string
-	OutputPath       string
-	IncludeTestFiles bool
+	Root                 string
+	SourcePath           string
+	OutputPath           string
+	IncludeTestFiles     bool
+	FullValueFlowEnabled bool
 	// ExcludePatterns is applied while indexing the staged project database.
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
@@ -91,14 +95,19 @@ type ProjectBuild struct {
 
 // ProjectDependencies isolate generation and filesystem publication.
 type ProjectDependencies struct {
-	Stat           func(string) (os.FileInfo, error)
-	Validate       func(context.Context, string) error
-	ValidateReady  func(context.Context, string) error
-	StagedPath     func(string) (string, func(), error)
-	Generate       func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
-	Update         func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
-	Publish        func(string, string) error
-	PublishMissing func(string, string) error
+	Stat     func(string) (os.FileInfo, error)
+	Validate func(context.Context, string) error
+	// ValidateRequest checks a published index against the requested build-time capabilities.
+	ValidateRequest func(context.Context, string, ProjectRequest) error
+	ValidateReady   func(context.Context, string) error
+	// ValidateReadyRequest validates a staged artifact's structure and requested build-time capabilities.
+	ValidateReadyRequest    func(context.Context, string, ProjectRequest) error
+	ReadFullValueFlowStatus func(context.Context, string) (string, error)
+	StagedPath              func(string) (string, func(), error)
+	Generate                func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
+	Update                  func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
+	Publish                 func(string, string) error
+	PublishMissing          func(string, string) error
 	// MaxConcurrentIndexJobs bounds simultaneous generation and publication within this service instance.
 	MaxConcurrentIndexJobs int
 }
@@ -167,7 +176,13 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	update := false
 	if (request.Mode == ProjectModeAuto || request.Mode == ProjectModeEnsure) && statErr == nil {
 		validateOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationValidateIndex, indexprogress.UnitOperations, 1, 0)
-		if validateErr := service.dependencies.Validate(ctx, path); validateErr != nil {
+		validateErr := error(nil)
+		if service.dependencies.ValidateRequest != nil {
+			validateErr = service.dependencies.ValidateRequest(ctx, path, request)
+		} else {
+			validateErr = service.dependencies.Validate(ctx, path)
+		}
+		if validateErr != nil {
 			validateOperation.Finish(validateErr, 0)
 			rebuild = true
 		} else if request.Mode == ProjectModeAuto {
@@ -178,7 +193,10 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 		}
 	}
 	if !rebuild && !update {
-		return result, ctx.Err()
+		if err := ctx.Err(); err != nil {
+			return ProjectResult{}, err
+		}
+		return service.attachFullValueFlowStatus(ctx, result, request)
 	}
 	if request.BeforeMutation != nil {
 		if err := request.BeforeMutation(result.Path); err != nil {
@@ -194,7 +212,27 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 		diagnostics, buildErr := service.updateAndPublish(ctx, request, result, publisher)
 		result.Preparation, err = &diagnostics, buildErr
 	}
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	return service.attachFullValueFlowStatus(ctx, result, request)
+}
+
+func (service *ProjectService) attachFullValueFlowStatus(ctx context.Context, result ProjectResult, request ProjectRequest) (ProjectResult, error) {
+	if service.dependencies.ReadFullValueFlowStatus == nil {
+		if request.FullValueFlowEnabled {
+			result.FullValueFlowStatus = "unknown"
+		} else {
+			result.FullValueFlowStatus = "disabled"
+		}
+		return result, nil
+	}
+	status, err := service.dependencies.ReadFullValueFlowStatus(ctx, result.Path)
+	if err != nil {
+		return ProjectResult{}, err
+	}
+	result.FullValueFlowStatus = status
+	return result, nil
 }
 
 // acquireIndexSlot waits for the service-wide index allowance without creating staged output.
@@ -242,7 +280,10 @@ func (service *ProjectService) generateAndPublish(ctx context.Context, request P
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, ProgressPublisher: publisher, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles,
+		FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
+		OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig,
+		ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Generate(ctx, build)
 	if err != nil {
 		indexOperation.Finish(err, 0)
@@ -262,7 +303,10 @@ func (service *ProjectService) updateAndPublish(ctx context.Context, request Pro
 		return graphdomain.PreparationDiagnostics{}, err
 	}
 	defer cleanup()
-	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles, ExcludePatterns: append([]string(nil), request.ExcludePatterns...), OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig, ProgressPublisher: publisher, Progress: request.IndexProgress}
+	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles,
+		FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
+		OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig,
+		ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Update(ctx, build)
 	if err != nil {
 		indexOperation.Finish(err, 0)
@@ -286,8 +330,14 @@ func (service *ProjectService) publish(ctx context.Context, request ProjectReque
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := service.dependencies.ValidateReady(ctx, staged); err != nil {
-			return err
+		validateErr := error(nil)
+		if service.dependencies.ValidateReadyRequest != nil {
+			validateErr = service.dependencies.ValidateReadyRequest(ctx, staged, request)
+		} else {
+			validateErr = service.dependencies.ValidateReady(ctx, staged)
+		}
+		if validateErr != nil {
+			return validateErr
 		}
 		if request.Mode == ProjectModeCreateMissing {
 			if service.dependencies.PublishMissing == nil {

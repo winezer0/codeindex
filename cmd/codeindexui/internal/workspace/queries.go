@@ -11,7 +11,7 @@ import (
 type workspaceQueryKey struct{}
 
 // workspaceQueryLease borrows the current owner for one synchronous request.
-// The workspace read lock outlives all native read leases and enhancement publication.
+// The workspace read lock outlives all native read leases over the immutable published index.
 type workspaceQueryLease struct {
 	state *State
 	index *graphapp.PreparedIndex

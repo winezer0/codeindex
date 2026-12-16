@@ -7,7 +7,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/pkg/textsearch"
 	"github.com/winezer0/codeindex/ruleengine/codegraph"
 	"github.com/winezer0/codeindex/ruleengine/codematch"
@@ -34,7 +33,6 @@ type Request struct {
 	EndpointLimit int
 	Workers       int
 	Policy        *FlowPolicy
-	Enhancement   Enhancement
 	StopOnError   bool
 }
 
@@ -113,7 +111,6 @@ func Scan(ctx context.Context, request Request) Result {
 	}
 	if request.Workers > 1 {
 		executeConcurrent(ctx, request, &result, graphIndexes)
-		enhanceRules(ctx, request, &result, graphIndexes)
 		return result
 	}
 	err := request.Session.WithService(ctx, func(source *queryserv.Service) error {
@@ -128,13 +125,7 @@ func Scan(ctx context.Context, request Request) Result {
 	if err != nil {
 		failPending(&result, graphIndexes, err)
 	}
-	enhanceRules(ctx, request, &result, graphIndexes)
 	return result
-}
-
-// Enhancement supplies optional native owner discovery and bounded deterministic expansion.
-type Enhancement interface {
-	enrichment.BudgetedFullValueFlowUpgrader
 }
 
 // validateRule enforces the same format contract used by YAML and JSON consumers.

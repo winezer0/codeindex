@@ -98,6 +98,7 @@ type Store struct {
 
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
+var _ graph_store.ContextNodeValueFlowProjectionReader = (*Store)(nil)
 
 // BackendName identifies the SQLite graph backend.
 func (s *Store) BackendName() string { return "sqlite" }

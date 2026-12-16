@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
@@ -19,7 +22,7 @@ import (
 
 // TestConservativeCalls checks exact invocation, slot, scope, feature gating and serialized diagnostics.
 func TestConservativeCalls(t *testing.T) {
-	for _, name := range []string{"opaque", "base", "other call", "other owner", "other scope", "other callee", "local body", "local closure", "cancelled", "budget", "limit error"} {
+	for _, name := range []string{"opaque", "request source", "base", "other call", "other owner", "other scope", "other callee", "local body", "local closure", "cancelled", "budget", "limit error"} {
 		t.Run(name, func(t *testing.T) {
 			graph := graph_memory.New()
 			scopeID, err := scope.BuildScopeID("test", "app", ".")
@@ -76,6 +79,9 @@ func TestConservativeCalls(t *testing.T) {
 					result.From = ids["input"]
 				}
 				result.Meta[basetypes.MetaReturnPosition] = position
+				if name == "request source" && position == 0 {
+					result.Meta[basetypes.MetaSemanticCategory] = analysiscontract.SemanticCategoryQueryGet
+				}
 				require.NoError(t, graph.AddEdgeContext(t.Context(), result))
 			}
 			ctx := t.Context()
@@ -111,8 +117,27 @@ func TestConservativeCalls(t *testing.T) {
 			for edge := range sequence {
 				observed = append(observed, edge)
 			}
-			if name != "opaque" {
+			if name != "opaque" && name != "request source" {
 				require.Empty(t, observed)
+				return
+			}
+			if name == "request source" {
+				require.Len(t, observed, 1)
+				require.Equal(t, ids["error"], observed[0].To, "unrecognized return slots must retain opaque fallback")
+				returns, readErr := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeReturnsTo)
+				require.NoError(t, readErr)
+				var sourceReturn *basetypes.Edge
+				for edge := range returns {
+					if edge.To == ids["output"] {
+						sourceReturn = edge
+						break
+					}
+				}
+				require.NotNil(t, sourceReturn)
+				require.True(t, analysiscontract.IsRequestSourceReturn(sourceReturn))
+				require.NotContains(t, sourceReturn.Meta, basetypes.MetaCandidate)
+				require.NotContains(t, sourceReturn.Meta, basetypes.MetaValueProof)
+				require.NotContains(t, sourceReturn.Meta, basetypes.MetaValueAssumption)
 				return
 			}
 			require.Len(t, observed, 2)
@@ -228,7 +253,9 @@ func TestResolvedCallResultBindsExactOpaqueParserPlaceholder(t *testing.T) {
 }
 
 func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
-	source, err := os.ReadFile("../../../vulndemo/others/go-sec-code/pkg/handler/unsafe/sqli.go")
+	fixturePath, err := testfixture.Path(filepath.Join("others", "go-sec-code", "pkg", "handler", "unsafe", "sqli.go"))
+	require.NoError(t, err)
+	source, err := os.ReadFile(fixturePath)
 	require.NoError(t, err)
 	options := pipeline.FullValueFlowOptions()
 	options.DisabledStages = map[pipeline.StageID]bool{pipeline.StageBaseValueFlow: true}

@@ -11,6 +11,16 @@ import (
 // QueryNodesContext pushes structured node filtering, pagination, and
 // cancellation into SQLite.
 func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
+	return s.queryStructuredNodesContext(ctx, query, true)
+}
+
+// QueryNodesWithoutValueFlowDiagnosticsContext pushes the same filters and
+// pagination into SQLite while omitting the unused Value Flow diagnostic join.
+func (s *Store) QueryNodesWithoutValueFlowDiagnosticsContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
+	return s.queryStructuredNodesContext(ctx, query, false)
+}
+
+func (s *Store) queryStructuredNodesContext(ctx context.Context, query graph_store.NodeQuery, includeValueFlowDiagnostics bool) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
@@ -18,6 +28,8 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	columns := lookupNodeCols
 	if query.IdentityOnly {
 		columns = catalogIdentityCols
+	} else if !includeValueFlowDiagnostics {
+		columns = storedNodeCols
 	}
 	querySQL := `SELECT ` + columns + ` FROM nodes WHERE ` + where
 	if text := strings.ToLower(strings.TrimSpace(query.Text)); text != "" {
@@ -46,6 +58,9 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	}
 	if query.IdentityOnly {
 		return queryCatalogIdentities(ctx, s.readQueryer(ctx), querySQL, args...)
+	}
+	if !includeValueFlowDiagnostics {
+		return queryNodesRowsWithDecoder(ctx, s.readQueryer(ctx), querySQL, scanNodeWithoutValueFlowDiagnostics, args...)
 	}
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
 }

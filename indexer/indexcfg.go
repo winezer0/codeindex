@@ -47,8 +47,6 @@ type IndexConfig struct {
 	DisableValueFlow bool
 	// ParserOptions controls optional parser stages, including crash-isolated workers.
 	ParserOptions pipeline.ExtractOptions
-	// FullValueFlowCandidates enables full value flow for selected callable IDs.
-	FullValueFlowCandidates []string
 	// CrashIsolation controls whether to isolate tree-sparsing parsing into a subprocess.
 	CrashIsolation bool
 	// EnableLSP controls whether to enable LSP language server-assisted parsing.
@@ -75,6 +73,13 @@ type IndexConfig struct {
 	Progress          func(IndexProgress)
 	ProgressPublisher *indexprogress.Publisher
 }
+
+const (
+	defaultFullValueFlowMaxEdges      = 5000
+	defaultFullValueFlowMaxCandidates = 64
+	defaultFullValueFlowMaxComplexity = 50
+	defaultFullValueFlowMaxLoopDepth  = 8
+)
 
 // ExclusionSpec converts the legacy indexer exclusion fields into one policy specification.
 func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
@@ -116,19 +121,14 @@ func DefaultConfig() IndexConfig {
 	}
 }
 
-// ApplyFullValueFlowCandidates returns a configuration with candidate-scoped full value flow enabled.
-func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexConfig {
-	cfg.FullValueFlowCandidates = append([]string(nil), candidates...)
-	if len(candidates) > 0 {
-		options := cloneParserOptions(cfg.ParserOptions)
-		if options.EnabledStages == nil {
-			options.EnabledStages = make(map[pipeline.StageID]bool)
-		}
-		options.EnabledStages[pipeline.StageFullValueFlow] = true
-		options.FullValueFlowCandidates = normalizeParserCandidates(candidates)
-		cfg.ParserOptions = options
-	}
-	return cfg
+// FullValueFlowBuildOptions enables the optional index-build stage with bounded per-file work.
+func FullValueFlowBuildOptions() pipeline.ExtractOptions {
+	options := pipeline.FullValueFlowOptions()
+	options.MaxFullValueFlowEdges = defaultFullValueFlowMaxEdges
+	options.MaxFullValueFlowCandidates = defaultFullValueFlowMaxCandidates
+	options.MaxFullValueFlowComplexity = defaultFullValueFlowMaxComplexity
+	options.MaxFullValueFlowLoopDepth = defaultFullValueFlowMaxLoopDepth
+	return options
 }
 
 // cloneParserOptions copies parser stage maps and value-flow options.
@@ -142,7 +142,6 @@ func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions
 		MaxFullValueFlowLoopDepth:  options.MaxFullValueFlowLoopDepth,
 		ValueFlowLimits:            options.ValueFlowLimits,
 		MaxAsyncBindings:           options.MaxAsyncBindings,
-		FullValueFlowCandidates:    append([]string(nil), options.FullValueFlowCandidates...),
 	}
 	for stage, disabled := range options.DisabledStages {
 		cloned.DisabledStages[stage] = disabled
@@ -151,21 +150,4 @@ func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions
 		cloned.EnabledStages[stage] = enabled
 	}
 	return cloned
-}
-
-// normalizeParserCandidates removes empty and duplicate parser IDs.
-func normalizeParserCandidates(candidates []string) []string {
-	seen := make(map[string]struct{}, len(candidates))
-	result := make([]string, 0, len(candidates))
-	for _, candidate := range candidates {
-		if candidate == "" {
-			continue
-		}
-		if _, ok := seen[candidate]; ok {
-			continue
-		}
-		seen[candidate] = struct{}{}
-		result = append(result, candidate)
-	}
-	return result
 }

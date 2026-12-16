@@ -64,7 +64,7 @@ func (r *Resolver) Resolve(ctx context.Context, req toolscontract.FindEntrypoint
 			targetIDs = append(targetIDs, edge.To)
 		}
 	}
-	targetNodes, err := r.store.GetNodesByIDsContext(ctx, uniqueStrings(targetIDs))
+	targetNodes, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, r.store, uniqueStrings(targetIDs))
 	if err != nil {
 		return nil, 0, false, wrapBackendError("entrypoint_target_nodes", err)
 	}
@@ -189,7 +189,7 @@ func readScopedNodesLimited(ctx context.Context, store graph_store.ContextReader
 		for _, kind := range kinds {
 			query.Kinds = append(query.Kinds, string(kind))
 		}
-		nodes, err := reader.QueryNodesContext(ctx, query)
+		nodes, err := graph_store.ReadNodesByQueryWithoutValueFlowDiagnosticsStrict(ctx, reader, query)
 		if err != nil {
 			return nil, false, wrapBackendError("query_scoped_entrypoint_nodes", err)
 		}

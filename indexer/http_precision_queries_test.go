@@ -175,9 +175,8 @@ func checkHTTPFieldCandidate(t *testing.T, engine *traverse.Engine, source, targ
 				continue
 			}
 			found = true
-			require.NotNil(t, gap.Diagnostic)
-			require.Positive(t, gap.Diagnostic.Line)
-			require.Positive(t, gap.Diagnostic.Column)
+			require.Nil(t, gap.Diagnostic, "compact gaps do not fabricate per-operation source diagnostics")
+			require.NotEmpty(t, gap.BreakpointNodeID)
 		}
 		require.True(t, found, "decoded dynamic field must retain its own missing-definition diagnostic")
 	}
@@ -241,9 +240,13 @@ func checkHTTPStreamExternalSource(t *testing.T, store graph_store.Store, engine
 		}
 		located := false
 		for _, gap := range result.Gaps {
-			located = located || (gap.Code == basetypes.GapOpaqueValueFlow || gap.Code == basetypes.GapValueDefinitionMissing) && gap.Diagnostic != nil && gap.Diagnostic.FilePath == target.FilePath && gap.Diagnostic.Symbol == owner && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+			if gap.Code == basetypes.GapOpaqueValueFlow && gap.Diagnostic != nil {
+				located = located || gap.Diagnostic.FilePath == target.FilePath && gap.Diagnostic.Symbol == owner && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+				continue
+			}
+			located = located || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil && gap.BreakpointNodeID != ""
 		}
-		require.True(t, located, "stream uncertainty must have a located gap")
+		require.True(t, located, "stream uncertainty must retain a compact, anchored gap")
 	}
 }
 

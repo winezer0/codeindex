@@ -12,6 +12,7 @@ import (
 	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
 	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/scope"
 )
 
 // ReindexFilesContext stages the changed files and their exact dependents in
@@ -94,6 +95,12 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
+	if err := compactValueFlowDiagnosticDetails(ctx, stage, scope.RepositoryScope{
+		WorkspaceID: stageIdx.prectx.Repo.WorkspaceID,
+		RepoPrefix:  stageIdx.prectx.Repo.RepoPrefix,
+	}, stageIdx.logger); err != nil {
+		return nil, fmt.Errorf("compact incremental Value Flow diagnostic details: %w", err)
+	}
 	sidecars, err := stage.SidecarSnapshotContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot incremental sidecars: %w", err)

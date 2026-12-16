@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
 	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
@@ -22,8 +23,23 @@ func RunIndexWorkerMode(arguments []string, stdin io.Reader, stdout io.Writer) (
 // NewLocalProjectService creates the production project-index lifecycle service.
 func NewLocalProjectService() (*graphapp.ProjectService, error) {
 	return graphapp.NewProjectService(graphapp.ProjectDependencies{
-		Stat: os.Stat, Validate: indexprep.ValidateAnalysisContract, ValidateReady: indexprep.ValidateArtifactReady, StagedPath: stagedPath,
-		Generate: generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
+		Stat:     os.Stat,
+		Validate: indexprep.ValidateAnalysisContract,
+		ValidateRequest: func(ctx context.Context, path string, request graphapp.ProjectRequest) error {
+			return indexprep.ValidateAnalysisContractWithCapabilities(ctx, path,
+				request.SemanticConfig.EnableStdlibCallableFallback, request.FullValueFlowEnabled)
+		},
+		ValidateReady: indexprep.ValidateArtifactReady,
+		ValidateReadyRequest: func(ctx context.Context, path string, request graphapp.ProjectRequest) error {
+			if err := indexprep.ValidateArtifactReady(ctx, path); err != nil {
+				return err
+			}
+			return indexprep.ValidateAnalysisContractWithCapabilities(ctx, path,
+				request.SemanticConfig.EnableStdlibCallableFallback, request.FullValueFlowEnabled)
+		},
+		ReadFullValueFlowStatus: indexprep.ReadFullValueFlowStatus,
+		StagedPath:              stagedPath,
+		Generate:                generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
 		MaxConcurrentIndexJobs: 1,
 	})
 }
@@ -93,6 +109,9 @@ func generatorRequest(build graphapp.ProjectBuild) indexprep.Request {
 	request.IndexConfig.EnableTSTypes = build.SemanticConfig.EnableTSTypes
 	request.IndexConfig.EnableGoAnalysis = build.SemanticConfig.EnableGoAnalysis
 	request.IndexConfig.EnableStdlibCallableFallback = build.SemanticConfig.EnableStdlibCallableFallback
+	if build.FullValueFlowEnabled {
+		request.IndexConfig.ParserOptions = indexer.FullValueFlowBuildOptions()
+	}
 	request.IndexConfig.ProgressPublisher = build.ProgressPublisher
 	return request
 }

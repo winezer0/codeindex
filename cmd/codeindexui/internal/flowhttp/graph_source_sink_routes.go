@@ -130,7 +130,7 @@ func (s *handler) sourceSinkGraph(w http.ResponseWriter, r *http.Request) {
 			resolvedSinkIDs = append(resolvedSinkIDs, sink.ID)
 		}
 		pathRequest := newPairPathRequest(r, resolvedSourceIDs, resolvedSinkIDs, basetypes.FlowGraph, sourceSinkTraversalKinds(edgeKinds), flowDepth(r), budget.remaining(), flowConfidenceFilter{})
-		pathsResult, pathErr := queryFlowPairWithUpgrade(r.Context(), s.state, pathRequest)
+		pathsResult, pathErr := queryFlowPair(r.Context(), s.state, pathRequest)
 		if pathErr != nil {
 			httpapi.WriteError(w, http.StatusBadRequest, pathErr)
 			return

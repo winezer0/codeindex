@@ -26,10 +26,18 @@ func TestPersistedValueFlowGap(t *testing.T) {
 			require.NoError(t, err)
 			require.Empty(t, result.Paths)
 			var codes []string
+			var compactGap *QueryGap
 			for _, gap := range result.Gaps {
 				codes = append(codes, gap.Code)
+				if gap.Code == basetypes.GapValueBindingBudget {
+					copy := gap
+					compactGap = &copy
+				}
 			}
 			require.Contains(t, codes, basetypes.GapValueBindingBudget)
+			require.NotNil(t, compactGap)
+			require.Nil(t, compactGap.Diagnostic, "compact-only metadata must not fabricate detailed provenance")
+			require.NotEmpty(t, compactGap.BreakpointNodeID, "compact-only metadata must retain a useful gap anchor")
 		})
 	}
 }

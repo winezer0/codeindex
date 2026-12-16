@@ -1,4 +1,4 @@
-import type { AuditGraphPath, AuditGraphPathNode, FlowGapEvidence, FlowUpgradeStatus, FlowPairResult } from '../flow/types'
+import type { AuditGraphPath, AuditGraphPathNode, FlowGapEvidence, FullValueFlowStatus, FlowPairResult } from '../flow/types'
 
 export type Evidence = {
   role: string
@@ -88,7 +88,7 @@ export type IncompleteAnalysis = {
       gaps?: FlowGapEvidence[] | null
       truncation?: { truncated: boolean; reasons?: string[] }
       degraded_reasons?: string[] | null
-      upgrade_statuses?: FlowUpgradeStatus[] | null
+      full_value_flow_status?: FullValueFlowStatus
     }
     pairs?: FlowPairResult[] | null
   }

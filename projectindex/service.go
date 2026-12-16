@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/winezer0/codeindex/graph/enrichment"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
 	"github.com/winezer0/codeindex/projectindex/indexpath"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
@@ -20,8 +19,7 @@ const (
 
 // Dependencies are infrastructure ports required by graph-index preparation.
 type Dependencies struct {
-	Open     func(context.Context, string) (codequery.PublicationBackend, error)
-	Producer func(string, bool) enrichment.Producer
+	Open func(context.Context, string) (codequery.PublicationBackend, error)
 }
 
 // Preparer creates or reuses a validated graph index.
@@ -31,7 +29,7 @@ type Preparer interface {
 
 // PrepareOptions contains source-selection settings and request-scoped progress observers.
 type PrepareOptions struct {
-	ValueFlowBudget           enrichment.FullValueFlowBudget
+	FullValueFlowEnabled      bool
 	IncludeTestFiles          bool
 	ExcludePatterns           []string
 	OverrideBuiltinExclusions bool
@@ -49,14 +47,14 @@ type Loader interface {
 	Load(context.Context, string, bool) (*PreparedIndex, error)
 }
 
-// PreparedIndex exposes one native query owner and its optional enhancement coordinator.
+// PreparedIndex exposes one native read-only query owner and its published build capability.
 type PreparedIndex struct {
-	ValueFlowBudget enrichment.FullValueFlowBudget
-	Queries         *codequery.Session
-	Enhancement     *enrichment.Coordinator
-	Path            string
-	Action          graphdomain.Action
-	Preparation     *graphdomain.PreparationDiagnostics
+	FullValueFlowEnabled bool
+	FullValueFlowStatus  string
+	Queries              *codequery.Session
+	Path                 string
+	Action               graphdomain.Action
+	Preparation          *graphdomain.PreparationDiagnostics
 }
 
 // Close delegates parser and backend release to the public owner, preserving earlier failures.
@@ -119,7 +117,8 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 	}
 	project, err := service.projects.PrepareProject(ctx, ProjectRequest{
 		InputPath: codeRoot, Mode: mode, IncludeTestFiles: options.IncludeTestFiles,
-		Progress: options.Progress, IndexProgress: options.IndexProgress,
+		FullValueFlowEnabled: options.FullValueFlowEnabled,
+		Progress:             options.Progress, IndexProgress: options.IndexProgress,
 		ExcludePatterns: append([]string(nil), options.ExcludePatterns...), OverrideBuiltinExclusions: options.OverrideBuiltinExclusions,
 		// Go value-flow edges are produced by the analyzer/fallback providers.
 		// Keep them enabled for the production graph; an empty config would
@@ -149,24 +148,13 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 	if err != nil {
 		return nil, errors.Join(err, source.Close())
 	}
-	store, err := codequery.NewEnhancementStore(queries, source)
-	if err != nil {
-		return nil, errors.Join(err, queries.Close())
-	}
-	var coordinator *enrichment.Coordinator
-	if service.dependencies.Producer != nil {
-		coordinator, err = enrichment.NewCoordinator(store, service.dependencies.Producer(codeRoot, options.IncludeTestFiles))
-		if err != nil {
-			return nil, errors.Join(err, queries.Close())
-		}
-	}
 	prepared := &PreparedIndex{
-		ValueFlowBudget: enrichment.NormalizeFullValueFlowBudget(options.ValueFlowBudget),
-		Queries:         queries,
-		Enhancement:     coordinator,
-		Path:            path,
-		Action:          action,
-		Preparation:     project.Preparation,
+		FullValueFlowEnabled: options.FullValueFlowEnabled,
+		FullValueFlowStatus:  project.FullValueFlowStatus,
+		Queries:              queries,
+		Path:                 path,
+		Action:               action,
+		Preparation:          project.Preparation,
 	}
 	var nodes toolscontract.NodeCatalogResult
 	err = queries.WithService(ctx, func(service *codequery.Service) error {

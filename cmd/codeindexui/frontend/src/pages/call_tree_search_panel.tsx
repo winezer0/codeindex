@@ -243,7 +243,7 @@ export function CallTreeSearchPanel({
         className="flow-explorer-grid"
         main={
           <div>
-            {data && <FlowDiagnostics queries={[{ profile: FlowProfiles.Call, truncation: data.truncation, coverage_limited: data.coverage_limited, lower_bound: data.lower_bound, gaps: data.gaps, gap_evidence: data.gap_evidence, upgrade_statuses: data.upgrade_statuses }]} callPathCounts={data.call_path_counts} />}
+            {data && <FlowDiagnostics queries={[{ profile: FlowProfiles.Call, truncation: data.truncation, coverage_limited: data.coverage_limited, lower_bound: data.lower_bound, gaps: data.gaps, gap_evidence: data.gap_evidence, full_value_flow_status: data.full_value_flow_status }]} callPathCounts={data.call_path_counts} />}
             {data && (
               <FlowPathList
                 title={t('callPaths')}

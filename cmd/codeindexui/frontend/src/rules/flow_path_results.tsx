@@ -6,7 +6,7 @@ import { Badge, EmptyState } from './components'
 import { EdgeConfidence, ResolutionStateBadge, formatConfidence } from './edge_confidence'
 import { PathClassifications } from './graph_contract'
 import { useI18n } from './i18n'
-import type { FlowGapEvidence, FlowPairResult, FlowPath, FlowPathCounts, FlowUpgradeStatus } from './features/flow/types'
+import type { FlowGapEvidence, FlowPairResult, FlowPath, FlowPathCounts, FullValueFlowStatus } from './features/flow/types'
 import type { GraphNode } from './features/graph/types'
 import { nodeLabel } from './utils'
 
@@ -171,9 +171,9 @@ export function FlowPathList({
 }
 
 // FlowDiagnostics renders truncation and gap information from query evidence.
-export function FlowDiagnostics({ truncated, lowerBound, truncationReason, gaps, gapEvidence = [], upgradeStatuses = [], pathCounts }: { truncated: boolean; lowerBound?: number; truncationReason?: string; gaps?: string[]; gapEvidence?: FlowGapEvidence[]; upgradeStatuses?: FlowUpgradeStatus[]; pathCounts?: FlowPathCounts }) {
+export function FlowDiagnostics({ truncated, lowerBound, truncationReason, gaps, gapEvidence = [], fullValueFlowStatus, pathCounts }: { truncated: boolean; lowerBound?: number; truncationReason?: string; gaps?: string[]; gapEvidence?: FlowGapEvidence[]; fullValueFlowStatus?: FullValueFlowStatus; pathCounts?: FlowPathCounts }) {
   const { t } = useI18n()
-  if (!truncated && (!gaps || gaps.length === 0) && gapEvidence.length === 0 && upgradeStatuses.length === 0 && !pathCounts) return null
+  if (!truncated && (!gaps || gaps.length === 0) && gapEvidence.length === 0 && (!fullValueFlowStatus || fullValueFlowStatus === 'complete') && !pathCounts) return null
   const reasonLabels: Record<string, string> = {
     max_depth: t('flowReasonMaxDepth'),
     path_budget: t('flowReasonPathBudget'),
@@ -215,7 +215,7 @@ export function FlowDiagnostics({ truncated, lowerBound, truncationReason, gaps,
       )}
       {gaps && gaps.length > 0 && <span>{t('gaps', { value: gaps.map((gap) => (gap === 'no_path' ? t('pairNoPath') : reasonLabels[gap] || gap)).join(', ') })}</span>}
       {gapEvidence.map((gap) => <span key={gap.id}>{reasonLabels[gap.code] || gap.code} · {gap.scope ? ({ root: t('flowGapScopeRoot'), pair: t('flowGapScopePair'), query: t('flowGapScopeQuery') }[gap.scope]) : ''}{gap.boundary_edge ? ` · ${gap.boundary_edge.kind}: ${gap.boundary_edge.from} → ${gap.boundary_edge.to}${gap.boundary_edge.file_path ? ` (${gap.boundary_edge.file_path}:${gap.boundary_edge.line || 0})` : ''}` : ''}</span>)}
-      {upgradeStatuses.length > 0 && <span>{t('flowUpgradeStatus', { value: upgradeStatuses.map((status) => `${status.state}${status.capability ? `/${status.capability}` : ''}${status.gap_codes?.length ? ` [${status.gap_codes.map((gap) => reasonLabels[gap] || gap).join(', ')}]` : ''}`).join(', ') })}</span>}
+      {fullValueFlowStatus && fullValueFlowStatus !== 'complete' && <span>{t('flowValueFlowIndexStatus')}: {t(`flowValueFlowIndex${fullValueFlowStatus[0].toUpperCase()}${fullValueFlowStatus.slice(1)}`)}</span>}
       {pathCounts && <span>{t('flowPathClassifications', { verified: pathCounts.verified, candidate: pathCounts.candidate, executionOnly: pathCounts.execution_only })}</span>}
     </div>
   )
