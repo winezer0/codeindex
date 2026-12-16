@@ -238,6 +238,13 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	addBuildIdentityResolutionDiagnostics(&result.Quality, result.Nodes, identityIssues, relPath)
+	traceExtractionDiagnostics(ctx, idx.logger, relPath, result.Quality.Diagnostics)
+	// Scoped identities are final for this extraction. Share immutable diagnostic
+	// sequences before graph insertion creates detached snapshots.
+	if err := basetypes.FreezeValueFlowDiagnostics(result.Nodes); err != nil {
+		idx.recordParseFailure(res, relPath, lang, result, err)
+		return
+	}
 	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
 			res.ScopeRepairStats.Add(ScopeRepairStats{Nodes: repairs.Nodes, Edges: repairs.Edges, Targets: repairs.Targets, Paths: repairs.Paths})

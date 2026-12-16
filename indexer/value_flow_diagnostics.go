@@ -6,7 +6,19 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
+
+// traceExtractionDiagnostics streams detailed parser evidence through the caller's
+// independently configured log sinks without retaining an additional archive.
+func traceExtractionDiagnostics(ctx context.Context, logger *slog.Logger, file string, diagnostics []basetypes.StageDiagnostic) {
+	if logger == nil || !logger.Enabled(ctx, slog.LevelDebug) {
+		return
+	}
+	for _, diagnostic := range diagnostics {
+		logger.DebugContext(ctx, "indexer extraction diagnostic", slog.String("file", file), slog.Any("diagnostic", diagnostic))
+	}
+}
 
 func compactValueFlowDiagnosticDetails(ctx context.Context, graph graph_store.ContextGraphWriter, repository scope.RepositoryScope, logger *slog.Logger) error {
 	if graph == nil {
