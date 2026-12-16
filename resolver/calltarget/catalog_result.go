@@ -1,10 +1,26 @@
 package calltarget
 
 import (
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
+
+// lookupFunctionResultAPI reads declared return slots of non-factory catalog functions.
+func lookupFunctionResultAPI(language, packagePath, name string) (callresolution.FactorySpec, bool) {
+	if function, ok := stdlib.LookupFunction(language, packagePath, name); ok && len(function.ReturnTypes) > 0 {
+		return callresolution.FactorySpec{Language: function.Language, PackagePath: function.PackagePath,
+			ReturnTypes: append([]string(nil), function.ReturnTypes...), ArgCount: function.ArgCount,
+			ResultProjection: factoryResultProjection(function.ContentModel)}, true
+	}
+	if function, ok := externalapi.LookupFunction(language, packagePath, name); ok && len(function.ReturnTypes) > 0 {
+		return callresolution.FactorySpec{Language: function.Language, PackagePath: function.PackagePath,
+			ReturnTypes: append([]string(nil), function.ReturnTypes...), ArgCount: function.ArgCount,
+			ResultProjection: factoryResultProjection(function.ContentModel)}, true
+	}
+	return callresolution.FactorySpec{}, false
+}
 
 // factoryResultProjection preserves the catalog's required result-unwrapping evidence.
 func factoryResultProjection(model *basetypes.ContentModel) string {
