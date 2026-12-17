@@ -6426,3 +6426,23 @@ The final borrowed edge list now uses the same marker rules as the detached pass
 This is an ownership/correctness prerequisite, not an Enola memory improvement claim. Continue by measuring how many edges actually enter write paths during the highest-peak resolver pass before changing snapshot capture. Internal lookup aliases and pinned reader isolation must remain valid; do not reuse mutable edge or node metadata across graph revisions. The Go interface dispatch gap is deferred in the main repository TODO and is not part of this change.
 
 CallTarget non-short package passed with 82.8% statement coverage. Four indexer tests passed (full Value Flow SQLite reopen, incremental updates, failed publication preserving the index, and atomic SQLite publication). Three ownership regressions passed ten race repetitions; CallTarget vet and git diff checks passed.
+
+## 2026-12-17 - Phase 3 write census and sparse type candidate allocation
+
+Reused the existing Enola Full2 worker profiles (no rebuild): post-rebind completion sample `worker.phase-215.heap.pprof` attributed 698.63 MiB cumulative sampled in-use memory to `snapshotStructure` and 652.55 MiB flat to `cloneMetadataMap`; these overlap and are not the worker Job peak. The fourth pending-dataflow interval (`215` to `218` alloc-space difference) attributed 1686.86 MiB flat sampled allocations to `typecandidate.listCandidates`; its sampled in-use contribution fell from 81.04 to 30.07 MiB. The delta identifies transient allocation, not a verified reduction in retained heap.
+
+| NoSemantic probe | Old edges entering post-rebind | Backend attribute / reindex requests | Net old edges edited at post-rebind | Pending #4 added / removed / edited |
+| --- | ---: | ---: | ---: | ---: |
+| Crossfile Base | 218 | 3 / 0 | 0 | 0 / 0 / 0 |
+| Crossfile Full | 218 | 3 / 0 | 0 | 0 / 0 / 0 |
+| Java Full | 850 | 2 / 0 | 0 | 0 / 0 / 0 |
+| Go Full | 1185 | 2 / 0 | 0 | 0 / 0 / 0 |
+| TypeScript Full | 600 | 11 / 14 | 3 metadata-only reads edges | 0 / 0 / 0 |
+
+Counts are from a temporary Go overlay against 482c3a8b on the production resolver pipeline; exact edge-key maps compare all non-metadata fields and metadata independently before and after each pass. Adds/removes are separate from same-key changes, so retargets may appear in both add/remove columns. Request counts are from the resolver's explicit write paths and can include no-op work. Samples do not estimate Enola's write fraction. Borrowed live edges cannot replace detached snapshots just because few writes survive: backend attribute publication still mutates stored pointers, and resolver indexes can retain aliases. No ownership or sharing change was made.
+
+The single approved optimization scope here is candidate array allocation: listCandidates now allocates for qualifying relations only and skips the array on zero matches. Preserve value vs return filtering, candidate ordering, validation, errors and nil empty results; no caching or sharing of mutable state. Windows amd64 offline microbenchmark, 3 sequential samples per build (150 ms per sample): median B/op for 128 neighbors/0 candidates 65536 to 0; 256/1 131608 to 1048; 1024/4 527178 to 5192; 256/256 262728 to 262729 (rounding/noise); 4/2 4040 to 2888. Whole small memory-backed Go/Java/TypeScript builds (3 one-shot per build, one index worker) differ by +0.063%, +0.062%, and -0.053% in median total B/op respectively, within observed variation. Do not claim end-to-end savings or a peak reduction from these results.
+
+Baseline and optimized Go fixtures compared 8 complete node/edge digest rows and 352 full path and gap digest rows: zero differences, Base and Full, Memory and SQLite, both directions. In addition, typecandidate 88.8%, CallTarget 82.8%, and pipeline 80.3% statement coverage; pipeline's pre-existing worktree-relative contract fixture passed with a test-only overlay pointing at the actual fixture. Typecandidate three race runs and vet passed. Five focused indexer regressions passed (complete Go Memory/SQLite parity, SQLite reopen, incremental lifecycle, atomic publication, and preserving old state on failure). Independently, the mixed fixture's Kotlin removal-key error also reproduced without instrumentation on 482c3a8b; separate-language fixtures pass and the mixed failure was not addressed.
+
+Raw logs were kept under the local benchmark-results directory, run `phase3-write-sampler-20261217`. No saved Enola index, production settings, Semantic, hookInput, or branch integration changed. The overall-effect gate for re-running Enola was not met. Next peak-memory work should isolate ownership of the live snapshot metadata rather than infer it from net writes or from this allocation microbenchmark.
