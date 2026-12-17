@@ -66,16 +66,8 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 	return count, nil
 }
 func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter) (crossRepoInputs, error) {
-	var inputs crossRepoInputs
-	build := func(reader graph_store.ContextReader) error {
-		var err error
-		inputs.edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
-		return err
-	}
-	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
-		return inputs, provider.WithContextReadSession(ctx, build)
-	}
-	return inputs, build(g)
+	edges, err := graph_store.ReadUnresolvedCallSnapshot(ctx, g)
+	return crossRepoInputs{edges: edges}, err
 }
 func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (bool, error) {
 	target := extractCrossRepoName(e.To)
