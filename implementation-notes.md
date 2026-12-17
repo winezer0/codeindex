@@ -6458,3 +6458,8 @@ Measured Base separately using the same callback-fixed control binaries, frozen 
 Complete canonical persisted facts match: 92700 nodes, 266210 edges, 19216 constants, 2402 import bindings, 725 unit candidates and 9080 candidate-target bindings. Surrogate edge IDs and JSON key ordering are excluded from equality; all remaining columns are compared. Foreign-key/orphan checks are clean, quality and existing parser errors match, and source hashes remain unchanged. Reopened SQLite query replay: 128/128 exact, zero errors/differences, 58 paths and 77130 gaps retained. Aggregate query time 38561/38806 ms (median 4/5 ms), showing no query speedup in this sample.
 
 Artifacts: C:/Users/windows/AppData/Local/mgcodesec/benchmark-results/value-flow-base-20261217. Full-mode acceptance remains separate: roughly 45-52% peak reduction under its prior controls. Base and Full differ in capability, so paths/gaps must not be equated across modes. No new Provider requests were issued.
+
+
+## 2026-12-18 Remote main integration
+
+Integrated origin/main b5f0a349 with the existing call-identity, weak-candidate and catalog-return changes. ParserContractRevision 131 is retained from remote main. ResolverRuleRevision 129 identifies the combination of remote revision 126 and branch revision 128; neither input identity describes the merged semantics. Existing indexes require identity validation and rebuilding where stale. Both histories and implementation records are retained.
