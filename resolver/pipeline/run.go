@@ -123,9 +123,7 @@ func Run(input Input) (Result, error) {
 			return nil
 		}
 		return runPass(indexprogress.OperationResolvePendingDataflow, func() (int, error) {
-			return input.PendingDataflow.Process(ctx, 512, func(facts []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
-				return r.ResolvePendingDataflowFacts(ctx, facts)
-			})
+			return input.PendingDataflow.Process(ctx, 512, r.PendingDataflowBatchProcessor(ctx))
 		})
 	}
 	passesToRun := []struct {

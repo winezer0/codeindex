@@ -87,17 +87,21 @@ func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, 
 	if err != nil {
 		return nil, err
 	}
-	result := make([]Candidate, 0, len(edges))
-	for _, edge := range edges {
-		if edge == nil {
+	var result []Candidate
+	for i, edge := range edges {
+		if !matchesCandidateEdge(edge, returns) {
 			continue
 		}
-		candidateRole := basetypes.TypeCandidateRole(metaString(edge.Meta, basetypes.MetaTypeCandidateRole))
-		if returns && edge.Kind != basetypes.EdgeReturns && !(edge.Kind == basetypes.EdgeTypeCandidate && candidateRole == basetypes.TypeCandidateReturn) {
-			continue
-		}
-		if !returns && edge.Kind != basetypes.EdgeTypedAs && !(edge.Kind == basetypes.EdgeTypeCandidate && candidateRole != basetypes.TypeCandidateReturn) {
-			continue
+		if result == nil {
+			// Count only matching neighbors. Most outgoing relations of a
+			// callable describe the body, not its result types.
+			size := 1
+			for _, other := range edges[i+1:] {
+				if matchesCandidateEdge(other, returns) {
+					size++
+				}
+			}
+			result = make([]Candidate, 0, size)
 		}
 		role := basetypes.TypeCandidateValue
 		if returns {
@@ -121,6 +125,24 @@ func listCandidates(ctx context.Context, reader graph_store.ContextGraphReader, 
 		result = append(result, candidate)
 	}
 	return basetypes.SortTypeCandidates(result), nil
+}
+
+// matchesCandidateEdge excludes unrelated outgoing relations before allocation.
+func matchesCandidateEdge(edge *basetypes.Edge, returns bool) bool {
+	if edge == nil {
+		return false
+	}
+	switch edge.Kind {
+	case basetypes.EdgeReturns:
+		return returns
+	case basetypes.EdgeTypedAs:
+		return !returns
+	case basetypes.EdgeTypeCandidate:
+		isReturn := basetypes.TypeCandidateRole(metaString(edge.Meta, basetypes.MetaTypeCandidateRole)) == basetypes.TypeCandidateReturn
+		return isReturn == returns
+	default:
+		return false
+	}
 }
 
 // CandidateFromEdge adapts one persisted relation to the shared candidate contract.

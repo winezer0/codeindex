@@ -393,3 +393,55 @@ func TestListTypeCandidateCapacityFiltersResolutionSlot(t *testing.T) {
 		t.Fatalf("capacity = %#v", resolution.Capacity)
 	}
 }
+
+// TestCandidateListsIgnoreUnrelatedNeighbors guards sparse, mixed-role adjacency.
+func TestCandidateListsIgnoreUnrelatedNeighbors(t *testing.T) {
+	ctx := t.Context()
+	g := graph_memory.New()
+	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction}
+	target := &basetypes.Node{ID: "target", Kind: basetypes.KindType, Name: "Target"}
+	empty := &basetypes.Node{ID: "empty", Kind: basetypes.KindFunction}
+	var edges []*basetypes.Edge
+	for i := 1; i <= 256; i++ {
+		for _, id := range []string{source.ID, empty.ID} {
+			edges = append(edges, &basetypes.Edge{From: id, To: target.ID, Kind: basetypes.EdgeReferences, Line: i})
+		}
+	}
+	for _, fact := range []struct {
+		kind basetypes.EdgeKind
+		meta map[string]any
+	}{
+		{basetypes.EdgeReturns, map[string]any{basetypes.MetaReturnPosition: 2}},
+		{basetypes.EdgeTypedAs, map[string]any{}},
+		{basetypes.EdgeTypeCandidate, map[string]any{
+			basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateReturn),
+			basetypes.MetaReturnPosition:    1,
+		}},
+		{basetypes.EdgeTypeCandidate, map[string]any{
+			basetypes.MetaTypeCandidateRole: string(basetypes.TypeCandidateValue),
+		}},
+	} {
+		fact.meta[basetypes.MetaTypeEvidenceSource] = basetypes.TypeEvidenceSourceASTAnnotation
+		edges = append(edges, &basetypes.Edge{From: source.ID, To: target.ID, Kind: fact.kind, Meta: fact.meta})
+	}
+	if err := g.AddBatchContext(ctx, []*basetypes.Node{source, target, empty}, edges); err != nil {
+		t.Fatal(err)
+	}
+	returns, err := ListReturnTypeCandidates(ctx, g, source.ID)
+	if err != nil || len(returns) != 2 || returns[0].ReturnPosition != 1 || returns[1].ReturnPosition != 2 {
+		t.Fatalf("return candidates = %+v, err = %v", returns, err)
+	}
+	values, err := ListTypeCandidates(ctx, g, source.ID)
+	if err != nil || len(values) != 2 {
+		t.Fatalf("value candidates = %+v, err = %v", values, err)
+	}
+	for _, value := range values {
+		if value.Role != basetypes.TypeCandidateValue || value.Target.ID != target.ID {
+			t.Fatalf("unexpected value candidate: %+v", value)
+		}
+	}
+	got, err := ListReturnTypeCandidates(ctx, g, empty.ID)
+	if err != nil || got != nil {
+		t.Fatalf("unrelated neighbors yielded %+v, err = %v", got, err)
+	}
+}

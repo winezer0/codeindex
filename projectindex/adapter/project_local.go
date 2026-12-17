@@ -74,7 +74,7 @@ func projectPreparationDiagnostics(result indexprep.Result) graphdomain.Preparat
 	if result.Worker != nil {
 		diagnostics.Worker = &graphdomain.PreparationWorkerUsage{Isolated: result.Worker.Isolated,
 			CPUPercent: result.Worker.CPUPercent, MemoryCommitLimitBytes: result.Worker.MemoryCommitLimitBytes,
-			PeakJobCommitBytes: result.Worker.PeakJobCommitBytes}
+			GoMemorySoftLimitBytes: result.Worker.GoMemorySoftLimitBytes, PeakJobCommitBytes: result.Worker.PeakJobCommitBytes}
 	}
 	if result.Index == nil {
 		return diagnostics

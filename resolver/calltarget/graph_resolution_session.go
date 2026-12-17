@@ -32,20 +32,25 @@ func (r *Resolver) stabilizeCandidateCallTargets(runCtx context.Context, edges [
 			nodes[canonical.ID] = canonical
 			continue
 		}
-		oldKey := basetypes.EdgeKeyOf(edge)
 		targetRef := basetypes.ToNodeFromID(edge.To)
 		targetRef.IsResolved = false
 		targetRef.ID = ""
 		targetRef.FilePath = ""
 		targetRef.StartLine = 0
 		targetRef.StartCol = 0
-		edge.To = targetRef.ToNodeID()
-		edge.ResolutionState = basetypes.ResolutionUnresolved
-		edge.TargetModuleClass = basetypes.ModuleUnknown
-		edge.ResolutionEvidence = basetypes.EvidenceHeuristic
-		edge.Origin = basetypes.OriginTextMatched
-		annotateCandidateEvidence(nil, edge, []*basetypes.Node{target}, basetypes.CandidateMatchName, basetypes.ResolverReasonCandidateTargetRejected, "", "")
-		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
+		update, changed := graph_store.PrepareRetargetEdge(edge, targetRef.ToNodeID())
+		if !changed {
+			continue
+		}
+		// The final read may borrow live graph edges. Never write back to that pointer.
+		update.Original = nil
+		replacement := update.Edge
+		replacement.ResolutionState = basetypes.ResolutionUnresolved
+		replacement.TargetModuleClass = basetypes.ModuleUnknown
+		replacement.ResolutionEvidence = basetypes.EvidenceHeuristic
+		replacement.Origin = basetypes.OriginTextMatched
+		annotateCandidateEvidence(nil, replacement, []*basetypes.Node{target}, basetypes.CandidateMatchName, basetypes.ResolverReasonCandidateTargetRejected, "", "")
+		batch = append(batch, update)
 	}
 	return batch, nil
 }

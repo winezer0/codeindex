@@ -4,6 +4,7 @@ package calltarget
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -376,6 +377,8 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	} else {
 		r.filterStats.Merge(cleanupStats)
 	}
+	// The late passes only need the node lookup, not the detached resolver snapshot.
+	finalNodeByID := ctx.nodeByID
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
 		return count, err
 	}
@@ -383,12 +386,25 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	for _, edge := range clearResolvedParserMetaAll(finalEdges) {
-		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+	// Memory may return live edge pointers here. Publish only detached changes,
+	// then hand those replacements to the remaining stabilization pass.
+	privateFinalEdges := false
+	for i, edge := range finalEdges {
+		replacement, changed := cleanParserMarkers(edge, true)
+		if !changed {
+			continue
+		}
+		if err := r.graph.PersistEdgeAttributesContext(runCtx, replacement); err != nil {
 			return count, err
 		}
+		// The Memory backend can also share the slice backing array.
+		if !privateFinalEdges {
+			finalEdges = slices.Clone(finalEdges)
+			privateFinalEdges = true
+		}
+		finalEdges[i] = replacement
 	}
-	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, ctx.nodeByID)
+	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, finalNodeByID)
 	if err != nil {
 		return count, err
 	}

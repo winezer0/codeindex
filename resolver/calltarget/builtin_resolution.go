@@ -443,6 +443,10 @@ func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []base
 	if err != nil {
 		return facts, 0, err
 	}
+	return r.resolvePendingDataflowFactsInContext(ctx, facts, resolverCtx)
+}
+
+func (r *Resolver) resolvePendingDataflowFactsInContext(ctx context.Context, facts []basetypes.DataflowFact, resolverCtx *ResolverContext) ([]basetypes.DataflowFact, int, error) {
 	remaining := make([]basetypes.DataflowFact, 0, len(facts))
 	resolved := 0
 	for _, fact := range facts {

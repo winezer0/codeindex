@@ -192,10 +192,31 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		facts.callResultBindings = invocations[i].callResultBindings
 		invocations[i] = facts
 	}
-	sort.Slice(invocations, func(i, j int) bool {
-		return basetypes.StableEdgeSignature(invocations[i].call) < basetypes.StableEdgeSignature(invocations[j].call)
-	})
+	sortConservativeInvocations(invocations)
 	return invocations, nil
+}
+
+// sortConservativeInvocations builds each wire-order key once, rather than
+// re-encoding both edges on every sort comparison. Equal keys still use the
+// original comparison relation and sort algorithm.
+func sortConservativeInvocations(invocations []conservativeInvocation) {
+	if len(invocations) < 2 {
+		return
+	}
+	type keyedInvocation struct {
+		invocation conservativeInvocation
+		signature  string
+	}
+	keyed := make([]keyedInvocation, len(invocations))
+	for i, invocation := range invocations {
+		keyed[i] = keyedInvocation{invocation: invocation, signature: basetypes.StableEdgeSignature(invocation.call)}
+	}
+	sort.Slice(keyed, func(i, j int) bool {
+		return keyed[i].signature < keyed[j].signature
+	})
+	for i := range keyed {
+		invocations[i] = keyed[i].invocation
+	}
 }
 
 // callResultBindingsForInvocation binds parser placeholders to resolved or exactly typed external call targets.

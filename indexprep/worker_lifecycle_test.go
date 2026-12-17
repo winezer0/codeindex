@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -46,6 +47,29 @@ func lifecycleRequest(t *testing.T) Request {
 }
 
 // TestManagedWorkerDispatch validates real process IPC, cancellation and update ownership.
+func TestManagedWorkerTransportsGoSoftMemoryBudget(t *testing.T) {
+	before := debug.SetMemoryLimit(-1)
+	req := lifecycleRequest(t)
+	t.Setenv(WorkerGoMemorySoftBytesEnvironment, "4026531840")
+	t.Setenv(WorkerProcessEnvironment, "false")
+	t.Setenv(WorkerCPUPercentEnvironment, "")
+	t.Setenv(WorkerCommitBytesEnvironment, "")
+	opts, err := WorkerOptionsFromEnvironment()
+	require.NoError(t, err)
+	result, err := GenerateWithWorker(t.Context(), req, opts)
+	require.NoError(t, err)
+	require.True(t, result.Worker.Isolated)
+	require.EqualValues(t, testWorkerGoMemoryBudget, result.Worker.GoMemorySoftLimitBytes)
+	require.Zero(t, result.Worker.MemoryCommitLimitBytes)
+	require.NoError(t, ValidateAnalysisContract(t.Context(), result.Path))
+	update := req
+	update.OutputPath = filepath.Join(t.TempDir(), "updated.sqlite")
+	next, err := UpdateWithWorker(t.Context(), update, result.Path, opts)
+	require.NoError(t, err)
+	require.EqualValues(t, testWorkerGoMemoryBudget, next.Worker.GoMemorySoftLimitBytes)
+	require.NoError(t, ValidateAnalysisContract(t.Context(), next.Path))
+	require.Equal(t, before, debug.SetMemoryLimit(-1))
+}
 func TestManagedWorkerDispatch(t *testing.T) {
 	request := lifecycleRequest(t)
 	result, err := GenerateWithWorker(t.Context(), request, WorkerOptions{Enabled: true})

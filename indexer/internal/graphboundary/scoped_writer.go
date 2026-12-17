@@ -141,6 +141,11 @@ func (w *ScopedWriter) WithContextReadSession(ctx context.Context, fn func(graph
 	return w.sessions.WithContextReadSession(ctx, fn)
 }
 
+// SnapshotUnresolvedCallsContext forwards the detached call projection.
+func (w *ScopedWriter) SnapshotUnresolvedCallsContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	return graph_store.ReadUnresolvedCallSnapshot(ctx, w.ContextGraphWriter)
+}
+
 // WithContextFactSession forwards fact reads to the underlying backend snapshot.
 func (w *ScopedWriter) WithContextFactSession(ctx context.Context, fn func(graph_store.ContextFactReader) error) error {
 	return graph_store.WithContextFactSession(ctx, w.ContextGraphWriter, fn)

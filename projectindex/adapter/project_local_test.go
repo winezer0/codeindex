@@ -21,12 +21,12 @@ func TestProjectPreparationStatistics(t *testing.T) {
 	}
 	native := &indexer.IndexResult{FileCount: 7, NodeCount: 40, EdgeCount: 50, FailedFiles: []string{"broken.go"}, SkippedFiles: 2, QuarantinedFiles: 1}
 	result := indexprep.Result{Index: native, Worker: &indexprep.WorkerResourceUsage{Isolated: true, CPUPercent: 50,
-		MemoryCommitLimitBytes: 8 << 30, PeakJobCommitBytes: 4 << 30}}
+		MemoryCommitLimitBytes: 8 << 30, GoMemorySoftLimitBytes: 3 << 30, PeakJobCommitBytes: 4 << 30}}
 	got := projectPreparationDiagnostics(result)
 	if got.Files != 7 || got.Nodes != 40 || got.Edges != 50 || got.FailedFiles[0] != "broken.go" || got.SkippedFiles != 2 || got.QuarantinedFiles != 1 {
 		t.Fatalf("observations: %+v", got)
 	}
-	if got.Worker == nil || !got.Worker.Isolated || got.Worker.CPUPercent != 50 || got.Worker.MemoryCommitLimitBytes != 8<<30 || got.Worker.PeakJobCommitBytes != 4<<30 {
+	if got.Worker == nil || !got.Worker.Isolated || got.Worker.CPUPercent != 50 || got.Worker.MemoryCommitLimitBytes != 8<<30 || got.Worker.GoMemorySoftLimitBytes != 3<<30 || got.Worker.PeakJobCommitBytes != 4<<30 {
 		t.Fatalf("worker resource usage: %+v", got.Worker)
 	}
 	native.FailedFiles[0] = "changed"
