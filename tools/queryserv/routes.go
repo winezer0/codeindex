@@ -40,7 +40,7 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_revision", err)
 	}
-	nodes, err := graph_store.ReadAllNodesStrict(ctx, s.store)
+	nodes, err := graph_store.ReadAllNodesWithoutValueFlowDiagnosticsStrict(ctx, s.store)
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_nodes", err)
 	}

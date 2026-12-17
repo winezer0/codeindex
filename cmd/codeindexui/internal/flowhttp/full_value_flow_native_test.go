@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/enrichment"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -15,6 +14,8 @@ import (
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
+	"github.com/winezer0/codeindex/internal/testfixture"
+	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphadapter "github.com/winezer0/codeindex/projectindex/adapter"
 )
 
@@ -32,7 +33,8 @@ func TestFullValueFlowNativeHTTPMatrix(t *testing.T) {
 func runNativeFlowHTTP(t *testing.T, language string) {
 	t.Helper()
 	root := t.TempDir()
-	fixtures := filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "full-value-flow", language)
+	fixtures, err := testfixture.Path(filepath.Join("others", "full-value-flow", language))
+	require.NoError(t, err)
 	files, err := os.ReadDir(fixtures)
 	require.NoError(t, err)
 	for _, file := range files {
@@ -45,7 +47,7 @@ func runNativeFlowHTTP(t *testing.T, language string) {
 	}
 	preparer, err := graphadapter.NewLocalPreparer()
 	require.NoError(t, err)
-	prepared, err := preparer.Prepare(t.Context(), root, false)
+	prepared, err := preparer.(graphapp.PolicyPreparer).PrepareWithOptions(t.Context(), root, graphapp.PrepareOptions{FullValueFlowEnabled: true})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, prepared.Close(nil)) })
 	cases := []string{"field_same", "field_distinct", "callback_parameter", "callback_parameter_isolated",
@@ -74,12 +76,8 @@ func runNativeFlowHTTP(t *testing.T, language string) {
 	} else {
 		require.True(t, os.IsNotExist(err), "%v", err)
 	}
-	var candidates []enrichment.FullValueFlowCandidate
-	for _, name := range cases {
-		owner := nativeFlowHTTPNode(t, prepared.Queries, name)
-		candidates = append(candidates, enrichment.FullValueFlowCandidate{FilePath: owner.FilePath, FunctionID: owner.ID, Language: owner.Language})
-	}
-	require.NoError(t, prepared.Enhancement.UpgradeFullValueFlow(t.Context(), candidates))
+	require.True(t, prepared.FullValueFlowEnabled)
+	require.Contains(t, []string{"complete", "partial"}, prepared.FullValueFlowStatus)
 	state := newWorkspaceState(workspace.Dependencies{})
 	state = testWorkspaceState(t, workspace.Connection{Root: root, Index: prepared})
 	if language == "go" {

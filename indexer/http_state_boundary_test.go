@@ -87,10 +87,13 @@ func checkHTTPStateGaps(t *testing.T, gaps []graphquery.QueryGap) {
 			continue
 		}
 		found = true
-		require.NotNil(t, gap.Diagnostic)
+		if gap.Diagnostic == nil {
+			require.NotEmpty(t, gap.BreakpointNodeID, "compacted uncertainty retains its graph anchor")
+			continue
+		}
 		require.NotEmpty(t, gap.Diagnostic.Symbol)
 		require.Positive(t, gap.Diagnostic.Line)
 		require.Positive(t, gap.Diagnostic.Column)
 	}
-	require.True(t, found, "uncertain dependencies must retain operation diagnostics")
+	require.True(t, found, "query-time structural uncertainty must retain its call-site explanation")
 }

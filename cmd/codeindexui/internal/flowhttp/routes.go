@@ -11,7 +11,7 @@ import (
 	graphapp "github.com/winezer0/codeindex/projectindex"
 )
 
-// Workspace pins a project across endpoint resolution, queries, and enhancement publication.
+// Workspace pins one project index across endpoint resolution and read-only queries.
 type Workspace interface {
 	WithConnectionService(context.Context, func(*codequery.Service, workspace.ProjectView) error) error
 	WithPreparedIndex(context.Context, func(*graphapp.PreparedIndex) error) error

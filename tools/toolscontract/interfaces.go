@@ -56,7 +56,6 @@ type QueryService interface {
 	ProjectCatalogService
 	ImportCatalogService
 	StatisticsService
-	PreparationQueryService
 	SearchService
 	FileService
 	GraphQueryService

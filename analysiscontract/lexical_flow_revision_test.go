@@ -31,6 +31,9 @@ func TestCallSourceSpanRejectsStartOnlySnapshots(t *testing.T) {
 	previous := currentMetadata()
 	fallback := false
 	previous.StdlibCallableFallbackEnabled = &fallback
+	fullValueFlow := false
+	previous.FullValueFlowEnabled = &fullValueFlow
+	previous.FullValueFlowStatus = FullValueFlowStatusDisabled
 	wire, err := json.Marshal(previous)
 	if err != nil {
 		t.Fatal(err)

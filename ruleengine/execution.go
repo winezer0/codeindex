@@ -30,7 +30,6 @@ func executeUntilFailure(ctx context.Context, request Request, result *Result, i
 			if err != nil {
 				item.Error, item.Incomplete = errors.Join(item.Error, err), true
 			}
-			enhanceRules(ctx, request, result, []int{index})
 		}
 		if item.Error != nil || item.Incomplete {
 			var pending []int

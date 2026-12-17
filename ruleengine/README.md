@@ -39,7 +39,7 @@ for index, item := range result.Rules {
 
 `selectedRules` 使用 `rule.Rule.Validate` 的完整契约，可由 `rule.NewLoader(paths...).Load()` 提供；根入口不会绕过规则元数据、格式或模式校验。冻结输入清单通过 `Code.Files` 与 `Code.Frozen` 传入。`RuleResult.Text`、`Node`、`Code` 分别保存文本证据及两种定位模式的图执行结果，位置与输入规则一致。
 
-该入口不生成基础索引、不关闭调用方 Session，也不调用 Provider。传入可选的 `Enhancement` 时，在首轮扫描释放全部读租约后，按有界候选执行一次增强及重试；新快照重新准备端点。增强生产者及发布资源由组合根装配，不在读取回调中执行写入。未注入增强能力时，仅保留首次原生查询证据。Graphprov DTO 的剩余应用消费者仍在迁移，不能据此宣称 Graphprov 已移除。
+该入口不生成索引、不关闭调用方 Session，也不调用 Provider。查询只读取索引构建时发布的图事实；全值流增强能力由索引构建选项固定，切换能力需要重建索引。能力关闭或索引部分构建时，查询返回对应缺口，不在查询期间解析源码、写入图或升级快照。Graphprov DTO 的剩余应用消费者仍在迁移，不能据此宣称 Graphprov 已移除。
 
 模型复核、审计编排和最终报告继续属于调用方。匹配候选不表示漏洞已确认；未知、截断和查询失败必须保留。
 

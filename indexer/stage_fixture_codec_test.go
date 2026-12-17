@@ -13,16 +13,22 @@ import (
 
 // replayWireValue preserves native types, raw strings and nil versus empty containers.
 type replayWireValue struct {
-	Type     string
-	Nil      bool
-	Atom     string
-	Keys     []string
-	Children []replayWireValue
+	Type              string
+	FrozenDiagnostics bool
+	Nil               bool
+	Atom              string
+	Keys              []string
+	Children          []replayWireValue
 }
 
 // replayWireTypes builds a closed native-type registry without global gob registration.
 func replayWireTypes() map[string]reflect.Type {
 	types := make(map[string]reflect.Type)
+	frozen, err := replayFreezeDiagnostics([]basetypes.StageDiagnostic{{Code: basetypes.GapValueDefinitionMissing}})
+	if err != nil {
+		panic(err)
+	}
+	types[frozen.Type().String()] = frozen.Type()
 	for _, value := range []any{basetypes.Node{}, basetypes.Edge{}, basetypes.DataflowFact{}, basetypes.CandidateEvidence{}, []basetypes.TypeSlotFact{}, []basetypes.StageDiagnostic{}, []basetypes.RouteParticipant{}, map[string]any{}, map[string]string{}, []any{}, []string{}, []map[string]any{}, []basetypes.CandidateEvidence{}, json.RawMessage{}, json.Number(""), bool(false), string(""), int(0), int8(0), int16(0), int32(0), int64(0), uint(0), uint8(0), uint16(0), uint32(0), uint64(0), float32(0), float64(0)} {
 		replayRegisterType(types, reflect.TypeOf(value))
 	}
@@ -62,6 +68,15 @@ func replayEncodeValue(v reflect.Value, depth int) (replayWireValue, error) {
 		return w, nil
 	}
 	w.Type = v.Type().String()
+	if v.Kind() == reflect.Pointer && v.CanInterface() && basetypes.IsFrozenValueFlowDiagnostics(v.Interface()) {
+		items, err := basetypes.ValueFlowDiagnostics(&basetypes.Node{Meta: map[string]any{basetypes.MetaValueFlowDiagnostics: v.Interface()}})
+		if err != nil {
+			return w, err
+		}
+		child, err := replayEncodeValue(reflect.ValueOf(items), depth+1)
+		w.FrozenDiagnostics, w.Children = true, []replayWireValue{child}
+		return w, err
+	}
 	switch v.Kind() {
 	case reflect.Interface, reflect.Pointer:
 		w.Nil = v.IsNil()
@@ -136,6 +151,23 @@ func replayDecodeValue(w replayWireValue, t reflect.Type, types map[string]refle
 	}
 	if w.Type != t.String() {
 		return v, fmt.Errorf("fixture type mismatch: %q versus %s", w.Type, t)
+	}
+	if w.FrozenDiagnostics {
+		if w.Nil || len(w.Children) != 1 {
+			return v, fmt.Errorf("invalid frozen diagnostic fixture")
+		}
+		items, err := replayDecodeValue(w.Children[0], reflect.TypeOf([]basetypes.StageDiagnostic{}), types, depth+1)
+		if err != nil {
+			return v, err
+		}
+		frozen, err := replayFreezeDiagnostics(items.Interface().([]basetypes.StageDiagnostic))
+		if err != nil {
+			return v, err
+		}
+		if frozen.Type() != t {
+			return v, fmt.Errorf("frozen diagnostic fixture type mismatch")
+		}
+		return frozen, nil
 	}
 	if w.Nil {
 		switch t.Kind() {
@@ -222,6 +254,15 @@ func replayDecodeValue(w replayWireValue, t reflect.Type, types map[string]refle
 		}
 	}
 	return v, nil
+}
+
+// replayFreezeDiagnostics restores sealed metadata through its owning package.
+func replayFreezeDiagnostics(items []basetypes.StageDiagnostic) (reflect.Value, error) {
+	node := &basetypes.Node{Meta: map[string]any{basetypes.MetaValueFlowDiagnostics: items}}
+	if err := basetypes.FreezeValueFlowDiagnostics([]*basetypes.Node{node}); err != nil {
+		return reflect.Value{}, err
+	}
+	return reflect.ValueOf(node.Meta[basetypes.MetaValueFlowDiagnostics]), nil
 }
 
 // replayDecodeAtom rejects overflow and preserves IEEE floating-point bit patterns.

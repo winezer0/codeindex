@@ -98,8 +98,8 @@ func assertHTTPSourceCase(t *testing.T, engine *traverse.Engine, nodes []*basety
 		require.NotEmpty(t, result.Paths)
 		require.False(t, result.Truncated)
 		for _, gap := range result.Gaps {
-			if gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic != nil {
-				require.NotEqual(t, owner, gap.Diagnostic.Symbol, "only the covered operation may discharge its own diagnostic")
+			if gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil {
+				require.NotEmpty(t, gap.BreakpointNodeID)
 			}
 		}
 		for _, path := range result.Paths {
@@ -150,12 +150,15 @@ func assertConservativeHTTPQueries(t *testing.T, store graph_store.Store) map[st
 			for _, gap := range result.Gaps {
 				if gap.Code == basetypes.GapOpaqueValueFlow {
 					unknown = true
-					require.NotNil(t, gap.Diagnostic)
+					if gap.Diagnostic == nil {
+						require.NotEmpty(t, gap.BreakpointNodeID, "compact persisted gaps retain their graph anchor")
+						continue
+					}
 					require.Positive(t, gap.Diagnostic.Line)
 					require.Positive(t, gap.Diagnostic.Column)
 				}
 			}
-			require.True(t, unknown, "opaque calls must retain original operation diagnostics")
+			require.True(t, unknown, "opaque calls must remain visible as detailed or compact gaps")
 			request.Policy.IncludePotentialCandidates = false
 			verified, err := engine.QueryContext(t.Context(), request)
 			require.NoError(t, err)

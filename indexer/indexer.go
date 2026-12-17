@@ -23,6 +23,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/memstore"
@@ -100,7 +101,6 @@ func New(
 	if _, ok := g.(graph_store.ContextConstantValueWriter); !ok {
 		return nil, fmt.Errorf(errConstantValueCapability)
 	}
-	cfg = ApplyFullValueFlowCandidates(cfg, cfg.FullValueFlowCandidates)
 	if !basetypes.ValidRuntimeEnvironment(cfg.RuntimeEnvironment) {
 		return nil, fmt.Errorf("invalid runtime environment %q", cfg.RuntimeEnvironment)
 	}
@@ -370,7 +370,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 			resolveOperation.Finish(err, 0)
 			return nil, fmt.Errorf("phase3 resolve: %w", err)
 		}
-		resolveOperation.Finish(nil, 1)
 		res.ResolverPassCount = phase3Report.ResolverPassCount
 		res.ResolverRun = phase3Report.ResolverRun
 		res.ResolverPipelineDuration = phase3Report.ResolverPipelineDuration
@@ -378,11 +377,19 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
 		res.UnresolvedDataflowFacts = phase3Report.UnresolvedDataflowFacts
 		res.UnresolvedDataflowEvidence = phase3Report.UnresolvedDataflowEvidence
+		if err := idx.compactDiagnosticDetails(ctx, scope.RepositoryScope{
+			WorkspaceID: idx.prectx.Repo.WorkspaceID,
+			RepoPrefix:  idx.prectx.Repo.RepoPrefix,
+		}); err != nil {
+			resolveOperation.Finish(err, 1)
+			return nil, fmt.Errorf("compact Value Flow diagnostic details: %w", err)
+		}
+		resolveOperation.Finish(nil, 1)
 		idx.logPhase("index.phase3_resolver", phaseStart)
 	}
 	phaseStart = time.Now()
 	publishOperation := idx.progress.Start(indexprogress.PhasePublish, indexprogress.OperationPublishGraph, indexprogress.UnitOperations, 1, 0)
-	if err := idx.drainShadow(ctx, &swapRes, files); err != nil {
+	if err := idx.drainShadow(ctx, &swapRes, files, res); err != nil {
 		publishOperation.Finish(err, 0)
 		return nil, fmt.Errorf("drain shadow: %w", err)
 	}
@@ -405,7 +412,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	res.DurationMs = time.Since(start).Milliseconds()
 	if !swapRes.MetadataCommitted {
 		metadataOperation := idx.progress.Start(indexprogress.PhasePublish, indexprogress.OperationPersistMetadata, indexprogress.UnitOperations, 1, 0)
-		if err := idx.persistIndexMetadata(ctx, files); err != nil {
+		if err := idx.persistIndexMetadata(ctx, files, res); err != nil {
 			metadataOperation.Finish(err, 0)
 			return nil, err
 		}

@@ -215,13 +215,11 @@ describe('flow components', () => {
     expect(document.activeElement).toBe(button)
   })
 
-  it('groups repeated upgrade outcomes and retains candidate details', () => {
-    const statuses = ['a.go', 'b.go'].map((file) => ({ candidate_key: `${file}\u0000handler\u0000`, state: 'upgraded', gap_codes: ['caller_missing', 'candidate_scope_unresolved'] }))
-    const { container } = render(<FlowDiagnostics queries={[{ profile: 'call', upgrade_statuses: [...statuses, statuses[0]], truncation: { truncated: false }, coverage_limited: false }]}  />)
+  it('reports when the published index did not build full value-flow facts', () => {
+    const { container } = render(<FlowDiagnostics queries={[{ profile: 'taint', full_value_flow_status: 'disabled', truncation: { truncated: false }, coverage_limited: false }]}  />)
     fireEvent.click(screen.getByRole('button', { name: /Warnings and diagnostics/ }))
-    expect(container.querySelector('summary')?.textContent).toBe('Full-value upgrade: Enriched facts published [Caller context missing, Candidate scope unresolved] ×2')
-    expect(screen.getByText(/^a.go · handler:/)).toBeTruthy()
-    expect(screen.getByText(/^b.go · handler:/)).toBeTruthy()
+    expect(container.textContent).toContain('Full value-flow index capability')
+    expect(container.textContent).toContain('Not enabled when the index was built')
   })
 
   it('renders persisted value analysis losses explicitly', () => {

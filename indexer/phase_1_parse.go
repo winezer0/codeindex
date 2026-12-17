@@ -215,6 +215,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
 	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
+	// Synthesis is the final syntax-tree consumer. Release native storage before
+	// identity rewriting and graph insertion allocate their detached metadata.
+	releaseResultTree(result)
 	// Supplementary synthesis can append edges after the parser normalization
 	// pass; normalize again before scope rewriting.
 	edgededup.Normalize(result)
@@ -235,6 +238,13 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		return
 	}
 	addBuildIdentityResolutionDiagnostics(&result.Quality, result.Nodes, identityIssues, relPath)
+	traceExtractionDiagnostics(ctx, idx.logger, relPath, result.Quality.Diagnostics)
+	// Scoped identities are final for this extraction. Share immutable diagnostic
+	// sequences before graph insertion creates detached snapshots.
+	if err := basetypes.FreezeValueFlowDiagnostics(result.Nodes); err != nil {
+		idx.recordParseFailure(res, relPath, lang, result, err)
+		return
+	}
 	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
 			res.ScopeRepairStats.Add(ScopeRepairStats{Nodes: repairs.Nodes, Edges: repairs.Edges, Targets: repairs.Targets, Paths: repairs.Paths})

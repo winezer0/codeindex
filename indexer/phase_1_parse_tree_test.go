@@ -22,6 +22,8 @@ func TestReleaseResultTree(t *testing.T) {
 	parsedTree := &trackingTree{}
 	result := &basetypes.ExtractionResult{Tree: parsedTree}
 	releaseResultTree(result)
+	// Early release and deferred error-path cleanup must release native storage once.
+	releaseResultTree(result)
 	assert.Equal(t, 1, parsedTree.releases)
 	assert.Nil(t, result.Tree)
 }

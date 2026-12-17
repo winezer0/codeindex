@@ -70,6 +70,7 @@ const (
 	OperationSemantic               = "semantic_enrichment"
 	OperationContracts              = "resolve_contracts"
 	OperationFinalizeFlow           = "finalize_pending_dataflow"
+	OperationCompactDiagnostics     = "compact_value_flow_diagnostics"
 	OperationAuditGraph             = "audit_graph_integrity"
 	OperationPublishGraph           = "publish_graph_snapshot"
 	OperationPersistMetadata        = "persist_index_metadata"
@@ -134,7 +135,7 @@ func KnownOperation(operation string) bool {
 		OperationResolveCrossRepo, OperationResolveDynamicDispatch, OperationGuardCrossPackage,
 		OperationFinalizeParams, OperationResolvePendingDataflow, OperationResolverPipeline,
 		OperationPostSemanticResolve, OperationNormalizePostSemantic, OperationSemantic, OperationContracts,
-		OperationFinalizeFlow, OperationAuditGraph, OperationPublishGraph, OperationPersistMetadata,
+		OperationFinalizeFlow, OperationCompactDiagnostics, OperationAuditGraph, OperationPublishGraph, OperationPersistMetadata,
 		OperationCheckpoint:
 		return true
 	default:

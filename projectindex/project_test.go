@@ -120,7 +120,7 @@ func TestProjectServicePassesSemanticConfigToBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := SemanticConfig{EnableLSP: true, EnableSCIP: false, EnableTSTypes: true, EnableGoAnalysis: true}
-	if _, err := service.PrepareProject(context.Background(), ProjectRequest{InputPath: root, Mode: ProjectModeRebuild, SemanticConfig: want}); err != nil {
+	if _, err := service.PrepareProject(context.Background(), ProjectRequest{InputPath: root, Mode: ProjectModeRebuild, SemanticConfig: want, FullValueFlowEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got.SemanticConfig != want {
@@ -128,5 +128,48 @@ func TestProjectServicePassesSemanticConfigToBuild(t *testing.T) {
 	}
 	if got.OutputPath == path {
 		t.Fatal("build should use a staged output path")
+	}
+	if !got.FullValueFlowEnabled {
+		t.Fatal("build dropped the full-value-flow capability")
+	}
+}
+
+func TestProjectServiceRebuildsWhenIndexBuildCapabilityChanges(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "codeindex.sqlite")
+	if err := os.WriteFile(path, []byte("published index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var builds []ProjectBuild
+	service, err := NewProjectService(ProjectDependencies{
+		ValidateReady: func(context.Context, string) error { return nil },
+		Stat:          os.Stat,
+		Validate:      func(context.Context, string) error { return nil },
+		ValidateRequest: func(_ context.Context, _ string, request ProjectRequest) error {
+			if request.FullValueFlowEnabled {
+				return errors.New("published index lacks requested full value flow")
+			}
+			return nil
+		},
+		StagedPath: func(string) (string, func(), error) { return filepath.Join(root, "staged"), func() {}, nil },
+		Generate: func(_ context.Context, build ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
+			builds = append(builds, build)
+			return graphdomain.PreparationDiagnostics{}, nil
+		},
+		Update: func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
+			t.Fatal("capability change must replace, not incrementally update")
+			return graphdomain.PreparationDiagnostics{}, nil
+		},
+		Publish: func(string, string) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.PrepareProject(context.Background(), ProjectRequest{InputPath: root, Mode: ProjectModeEnsure, FullValueFlowEnabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Action != graphdomain.ActionGenerated || len(builds) != 1 || !builds[0].FullValueFlowEnabled {
+		t.Fatalf("capability change did not trigger a full build: result=%+v builds=%+v", result, builds)
 	}
 }

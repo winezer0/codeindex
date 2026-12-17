@@ -550,7 +550,7 @@ func checkHTTPProofPair(t *testing.T, engine *traverse.Engine, source, target *b
 					lines[gap.Diagnostic.Line] = true
 				}
 			}
-			require.True(t, lines[4] && lines[6], "both opaque calls must have located diagnostics: %v", lines)
+			require.True(t, lines[4] && lines[6], "query-time opaque call gaps must keep their call-site locations: %v", lines)
 		}
 		for _, path := range result.Paths {
 			require.Equal(t, expected.proof, path.ValueProof)

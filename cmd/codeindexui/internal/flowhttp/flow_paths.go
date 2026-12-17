@@ -5,7 +5,6 @@ import (
 	"strconv"
 
 	"github.com/winezer0/codeindex/analysiscontract"
-	"github.com/winezer0/codeindex/graph/enrichment"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -45,7 +44,7 @@ func queryFlowPaths(r *http.Request, state Workspace, sourceIDs, targetIDs []str
 	if len(origins) > 0 {
 		request.TargetOrigins = origins[0]
 	}
-	return queryFlowPairWithUpgrade(r.Context(), state, request)
+	return queryFlowPair(r.Context(), state, request)
 }
 
 func newPairPathRequest(r *http.Request, sourceIDs, targetIDs []string, semantics basetypes.FlowProfile, edgeKinds []string, maxDepth, maxPaths int, confidence flowConfidenceFilter) toolscontract.FlowPathRequest {
@@ -128,7 +127,7 @@ func traverseFlowRootsWithBindings(r *http.Request, state Workspace, roots []*gr
 	if len(origins) > 0 {
 		request.TargetOrigins = origins[0]
 	}
-	result, err := queryFlowNeighborhoodWithUpgrade(r.Context(), state, request)
+	result, err := queryFlowNeighborhood(r.Context(), state, request)
 	if err != nil {
 		return flowResult{}, err
 	}
@@ -145,25 +144,9 @@ func traverseFlowRootsWithBindings(r *http.Request, state Workspace, roots []*gr
 		}
 		paths[index].RootID = owners[result.Evidence.Paths[index].ID]
 	}
-	view := flowResult{Profile: nativeProfile, Roots: roots, Paths: paths, Truncation: result.Evidence.Truncation, LowerBound: evidenceLowerBound(result.Evidence.Paths), Gaps: evidenceGapCodes(result.Evidence.Gaps), GapEvidence: result.Evidence.Gaps, UpgradeStatuses: result.Evidence.UpgradeStatuses}
+	view := flowResult{Profile: nativeProfile, Roots: roots, Paths: paths, Truncation: result.Evidence.Truncation, LowerBound: evidenceLowerBound(result.Evidence.Paths), Gaps: evidenceGapCodes(result.Evidence.Gaps), GapEvidence: result.Evidence.Gaps, FullValueFlowStatus: result.Evidence.FullValueFlowStatus}
 	refreshFlowCounts(&view)
 	return view, nil
-}
-
-func appendUpgradeStatuses(base []enrichment.FullValueFlowUpgradeStatus, extra ...enrichment.FullValueFlowUpgradeStatus) []enrichment.FullValueFlowUpgradeStatus {
-	seen := make(map[string]struct{}, len(base)+len(extra))
-	result := make([]enrichment.FullValueFlowUpgradeStatus, 0, len(base)+len(extra))
-	for _, status := range append(append([]enrichment.FullValueFlowUpgradeStatus(nil), base...), extra...) {
-		if status.CandidateKey == "" {
-			continue
-		}
-		if _, ok := seen[status.CandidateKey]; ok {
-			continue
-		}
-		seen[status.CandidateKey] = struct{}{}
-		result = append(result, status)
-	}
-	return result
 }
 
 func flowSemantics(profile string) basetypes.FlowProfile {

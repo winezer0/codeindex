@@ -60,6 +60,48 @@ func readWorkerSamples(t *testing.T, payload []byte) []workerMemorySample {
 	}
 }
 
+// TestWorkerMemoryObserverDiagnosticCompaction samples both sides without rewriting output.
+func TestWorkerMemoryObserverDiagnosticCompaction(t *testing.T) {
+	observer, output, samples := newTestWorkerObserver(t)
+	var expected bytes.Buffer
+	for _, state := range []indexprogress.State{indexprogress.StateStarted, indexprogress.StateCompleted} {
+		frame := workerProgressFrame(t, indexprogress.Event{Operation: indexprogress.OperationCompactDiagnostics, Execution: 1, State: state})
+		expected.Write(frame)
+		if _, err := observer.Write(frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := readWorkerSamples(t, samples.Bytes())
+	if !bytes.Equal(output.Bytes(), expected.Bytes()) || len(got) != 2 || observer.sampleError != nil {
+		t.Fatalf("compaction samples=%d error=%v", len(got), observer.sampleError)
+	}
+	if got[0].HeapProfilePath != "" || got[1].HeapProfilePath == "" {
+		t.Fatal("expected start memory counters and completed heap profile")
+	}
+}
+
+// TestWorkerMemoryObserverRepeatedResolverPasses captures distinct consumer lifetimes.
+func TestWorkerMemoryObserverRepeatedResolverPasses(t *testing.T) {
+	observer, output, samples := newTestWorkerObserver(t)
+	var expected bytes.Buffer
+	for execution := 1; execution <= 2; execution++ {
+		frame := workerProgressFrame(t, indexprogress.Event{Operation: indexprogress.OperationResolvePendingDataflow, Execution: execution, State: indexprogress.StateCompleted})
+		expected.Write(frame)
+		if _, err := observer.Write(frame); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := readWorkerSamples(t, samples.Bytes())
+	if observer.sampleError != nil || !bytes.Equal(output.Bytes(), expected.Bytes()) || len(got) != 2 {
+		t.Fatalf("pass sampling changed worker output: samples=%d error=%v", len(got), observer.sampleError)
+	}
+	for index, sample := range got {
+		if sample.Execution != index+1 || sample.HeapProfilePath == "" || sample.MemStats.NumForcedGC != 7 {
+			t.Fatalf("missing natural-heap pass boundary: %+v", sample)
+		}
+	}
+}
+
 func TestWorkerMemoryObserverPreservesLargeAndFragmentedFrames(t *testing.T) {
 	progress := workerProgressFrame(t, indexprogress.Event{Operation: indexprogress.OperationParseFiles, Execution: 1, State: indexprogress.StateCompleted})
 	payload := append([]byte("{\"type\":\"result\",\"result\":{\"data\":\""+strings.Repeat("x", 1<<20)+"\"}}\n"), progress...)

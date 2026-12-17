@@ -93,6 +93,99 @@ func WithContextFactSession(ctx context.Context, reader ContextFactReader, fn fu
 func ReadAllNodesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
 }
+
+// ReadAllNodesWithoutValueFlowDiagnosticsStrict avoids loading the Value Flow
+// diagnostic sidecar when the consumer only needs graph projection fields.
+func ReadAllNodesWithoutValueFlowDiagnosticsStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Node, error) {
+	if reader, ok := r.(ContextNodeValueFlowProjectionReader); ok {
+		return reader.AllNodesWithoutValueFlowDiagnosticsContext(ctx)
+	}
+	nodes, err := r.AllNodesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return omitValueFlowDiagnostics(nodes), nil
+}
+
+// ReadNodesByKindWithoutValueFlowDiagnosticsStrict reads one node kind without
+// materializing its Value Flow diagnostic sidecar when the backend supports it.
+func ReadNodesByKindWithoutValueFlowDiagnosticsStrict(ctx context.Context, r interface {
+	NodesByKindContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
+}, kind basetypes.NodeKind) (iter.Seq[*basetypes.Node], error) {
+	var (
+		nodes []*basetypes.Node
+		err   error
+	)
+	if reader, ok := r.(ContextNodeValueFlowProjectionReader); ok {
+		nodes, err = reader.NodesByKindWithoutValueFlowDiagnosticsContext(ctx, kind)
+	} else {
+		nodes, err = r.NodesByKindContext(ctx, kind)
+		nodes = omitValueFlowDiagnostics(nodes)
+	}
+	return sliceNodes(nodes), err
+}
+
+// ReadNodesByQueryWithoutValueFlowDiagnosticsStrict uses a backend projection
+// when available and otherwise removes only the unused sidecar from detached
+// result nodes.
+func ReadNodesByQueryWithoutValueFlowDiagnosticsStrict(ctx context.Context, r ContextNodeQueryReader, query NodeQuery) ([]*basetypes.Node, error) {
+	if reader, ok := r.(ContextNodeValueFlowProjectionReader); ok {
+		return reader.QueryNodesWithoutValueFlowDiagnosticsContext(ctx, query)
+	}
+	nodes, err := r.QueryNodesContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return omitValueFlowDiagnostics(nodes), nil
+}
+
+// ReadNodesByIDsWithoutValueFlowDiagnosticsStrict reads referenced nodes
+// without loading their Value Flow diagnostic sidecars when supported.
+func ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx context.Context, r ContextNodeReader, ids []string) (map[string]*basetypes.Node, error) {
+	if reader, ok := r.(ContextNodeValueFlowProjectionReader); ok {
+		return reader.GetNodesByIDsWithoutValueFlowDiagnosticsContext(ctx, ids)
+	}
+	nodes, err := r.GetNodesByIDsContext(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	projected := make(map[string]*basetypes.Node, len(nodes))
+	for id, node := range nodes {
+		projected[id] = omitNodeValueFlowDiagnostics(node)
+	}
+	return projected, nil
+}
+
+func omitValueFlowDiagnostics(nodes []*basetypes.Node) []*basetypes.Node {
+	if nodes == nil {
+		return nil
+	}
+	projected := make([]*basetypes.Node, len(nodes))
+	for i, node := range nodes {
+		projected[i] = omitNodeValueFlowDiagnostics(node)
+	}
+	return projected
+}
+
+func omitNodeValueFlowDiagnostics(node *basetypes.Node) *basetypes.Node {
+	if node == nil {
+		return nil
+	}
+	copy := *node
+	if len(node.Meta) > 0 {
+		copy.Meta = make(map[string]any, len(node.Meta))
+		for key, value := range node.Meta {
+			if key != basetypes.MetaValueFlowDiagnostics {
+				copy.Meta[key] = value
+			}
+		}
+		if len(copy.Meta) == 0 {
+			copy.Meta = nil
+		}
+	}
+	return &copy
+}
+
 func ReadAllEdgesStrict(ctx context.Context, r ContextSnapshotReader) ([]*basetypes.Edge, error) {
 	values, err := r.AllEdgesContext(ctx)
 	return checkedEdges(values, err)

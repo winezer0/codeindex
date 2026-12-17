@@ -63,6 +63,7 @@ type cliArgs struct {
 	enableSCIP                    bool
 	enableCrash                   bool
 	disableValueFlow              bool
+	enableFullValueFlow           bool
 	disableStdlibCallableFallback bool
 	onlyPrecise                   bool
 	includeTestFiles              bool
@@ -86,6 +87,7 @@ type cliOptions struct {
 	EnableLSP                     bool   `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
 	EnableCrash                   bool   `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
 	DisableValueFlow              bool   `short:"v" long:"disable-value-flow" description:"Disable value-flow propagation while retaining call and API flow extraction"`
+	EnableFullValueFlow           bool   `long:"enable-full-value-flow" description:"Build enhanced value-flow facts into the index"`
 	DisableStdlibCallableFallback bool   `long:"disable-stdlib-callable-fallback" description:"Disable standard-library callable fallback resolution"`
 	OnlyPrecise                   bool   `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
 	IncludeTestFiles              bool   `long:"include-test-files" description:"Include test source files in the index"`
@@ -117,7 +119,10 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableGoAnalysis: options.EnableGoAnalysis, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, disableStdlibCallableFallback: options.DisableStdlibCallableFallback, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableGoAnalysis: options.EnableGoAnalysis, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, enableFullValueFlow: options.EnableFullValueFlow, disableStdlibCallableFallback: options.DisableStdlibCallableFallback, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	if args.disableValueFlow && args.enableFullValueFlow {
+		return cliArgs{}, fmt.Errorf("--enable-full-value-flow requires base value-flow extraction")
+	}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -356,6 +361,9 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Log
 }
 func parserExtractOptions(args cliArgs) pipeline.ExtractOptions {
 	if !args.disableValueFlow {
+		if args.enableFullValueFlow {
+			return indexer.FullValueFlowBuildOptions()
+		}
 		return pipeline.ExtractOptions{}
 	}
 	return pipeline.ExtractOptions{DisabledStages: map[pipeline.StageID]bool{

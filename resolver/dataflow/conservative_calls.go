@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/dataflow/externalflow"
 	"github.com/winezer0/parser/basetypes"
@@ -358,7 +359,8 @@ func (pass *conservativeCalls) materialize(ctx context.Context, invocation conse
 		return nil
 	}
 	for _, result := range invocation.results {
-		if pass.covered[basetypes.StableEdgeSignature(result)] || asyncLifecycleOwnsResult(invocation.call, result) {
+		if pass.covered[basetypes.StableEdgeSignature(result)] || asyncLifecycleOwnsResult(invocation.call, result) ||
+			analysiscontract.IsRequestSourceReturn(result) {
 			continue
 		}
 		for _, argument := range invocation.arguments {

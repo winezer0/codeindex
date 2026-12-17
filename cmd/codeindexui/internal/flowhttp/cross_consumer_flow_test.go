@@ -45,7 +45,7 @@ func assertConsumerPairParity(t *testing.T, state *workspace.State, request tool
 		return err
 	}))
 	require.Equal(t, baseline, matched.FlowPathResult, "Rule changed native evidence or effective budget")
-	web, err := queryFlowPairWithUpgrade(t.Context(), state, request)
+	web, err := queryFlowPair(t.Context(), state, request)
 	require.NoError(t, err)
 	require.Equal(t, baseline.FlowEvidence, web.Evidence.Native, "WebUI changed native evidence")
 	require.Equal(t, baseline.Pairs, consumerPairOutcomes(web.Pairs))
@@ -92,7 +92,7 @@ func assertConsumerNeighborhoodParity(t *testing.T, state *workspace.State, requ
 		require.Equal(t, baseline, matched.FlowNeighborhoodResult)
 		return err
 	}))
-	web, err := queryFlowNeighborhoodWithUpgrade(t.Context(), state, request)
+	web, err := queryFlowNeighborhood(t.Context(), state, request)
 	require.NoError(t, err)
 	require.Equal(t, baseline.FlowEvidence, web.Evidence.Native)
 	require.Equal(t, baseline.Roots, web.Roots)

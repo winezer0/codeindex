@@ -23,11 +23,14 @@ const (
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 11
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 128
+	ResolverRuleRevision = 129
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.
-	ThirdPartyPackageRevision = thirdparty.PackageRulesVersion
+	ThirdPartyPackageRevision   = thirdparty.PackageRulesVersion
+	FullValueFlowStatusDisabled = "disabled"
+	FullValueFlowStatusComplete = "complete"
+	FullValueFlowStatusPartial  = "partial"
 )
 
 var extractorRevisions = map[string]int{
@@ -83,6 +86,8 @@ type ContractMetadata struct {
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 	StdlibCallableFallbackEnabled *bool          `json:"stdlib_callable_fallback_enabled,omitempty"`
+	FullValueFlowEnabled          *bool          `json:"full_value_flow_enabled,omitempty"`
+	FullValueFlowStatus           string         `json:"full_value_flow_status,omitempty"`
 }
 
 // Current returns the analysis identity used by the current process.
@@ -122,8 +127,25 @@ func ContractSnapshot() string {
 
 // ContractSnapshotWithStdlibCallableFallback returns the persisted contract plus runtime indexing policy.
 func ContractSnapshotWithStdlibCallableFallback(enabled bool) string {
+	return ContractSnapshotWithIndexCapabilities(enabled, false)
+}
+
+// ContractSnapshotWithIndexCapabilities records build-time capabilities whose
+// changes require a replacement index.
+func ContractSnapshotWithIndexCapabilities(stdlibFallbackEnabled, fullValueFlowEnabled bool) string {
+	status := FullValueFlowStatusDisabled
+	if fullValueFlowEnabled {
+		status = FullValueFlowStatusComplete
+	}
+	return ContractSnapshotWithIndexCapabilitiesAndStatus(stdlibFallbackEnabled, fullValueFlowEnabled, status)
+}
+
+// ContractSnapshotWithIndexCapabilitiesAndStatus records requested capabilities and the build's completion state.
+func ContractSnapshotWithIndexCapabilitiesAndStatus(stdlibFallbackEnabled, fullValueFlowEnabled bool, fullValueFlowStatus string) string {
 	metadata := currentMetadata()
-	metadata.StdlibCallableFallbackEnabled = &enabled
+	metadata.StdlibCallableFallbackEnabled = &stdlibFallbackEnabled
+	metadata.FullValueFlowEnabled = &fullValueFlowEnabled
+	metadata.FullValueFlowStatus = fullValueFlowStatus
 	data, err := json.Marshal(metadata)
 	if err != nil {
 		return "{}"
@@ -147,11 +169,19 @@ func ContractStale(stored string) bool {
 		return true
 	}
 	metadata.StdlibCallableFallbackEnabled = nil
+	metadata.FullValueFlowEnabled = nil
+	metadata.FullValueFlowStatus = ""
 	return !reflect.DeepEqual(metadata, currentMetadata())
 }
 
 // RuntimeContractStale reports whether base contract or callable fallback policy changed.
 func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) bool {
+	return RuntimeIndexContractStale(stored, stdlibCallableFallbackEnabled, false)
+}
+
+// RuntimeIndexContractStale reports whether the persisted build capabilities
+// match the capabilities requested for the next index.
+func RuntimeIndexContractStale(stored string, stdlibCallableFallbackEnabled, fullValueFlowEnabled bool) bool {
 	if ContractStale(stored) {
 		return true
 	}
@@ -159,7 +189,16 @@ func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) boo
 	if json.Unmarshal([]byte(stored), &metadata) != nil || metadata.StdlibCallableFallbackEnabled == nil {
 		return true
 	}
-	return *metadata.StdlibCallableFallbackEnabled != stdlibCallableFallbackEnabled
+	if *metadata.StdlibCallableFallbackEnabled != stdlibCallableFallbackEnabled || metadata.FullValueFlowEnabled == nil {
+		return true
+	}
+	if *metadata.FullValueFlowEnabled != fullValueFlowEnabled {
+		return true
+	}
+	if !fullValueFlowEnabled {
+		return metadata.FullValueFlowStatus != FullValueFlowStatusDisabled
+	}
+	return metadata.FullValueFlowStatus != FullValueFlowStatusComplete && metadata.FullValueFlowStatus != FullValueFlowStatusPartial
 }
 
 // CacheKey returns one stable identity for all cache inputs.

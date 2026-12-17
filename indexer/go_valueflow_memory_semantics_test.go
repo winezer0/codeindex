@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 
@@ -156,7 +157,7 @@ func catalogGlobals(err error) {
 				edges = graph_testutil.AllEdges(t, t.Context(), store)
 			}
 
-			assertGoMemorySemantics(t, nodes, edges)
+			assertGoMemorySemantics(t, nodes, edges, indexed.Quality.DiagnosticSamples)
 			assertGoReviewedMemorySemantics(t, nodes, edges)
 			assertGoCatalogGlobalIdentities(t, nodes)
 			if baselineNodes == nil {
@@ -326,7 +327,7 @@ func canonicalGraphSignatures[T any](t *testing.T, values []T) []string {
 }
 
 // assertGoMemorySemantics checks strong and weak subtree updates plus shallow pointer copies.
-func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge) {
+func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*basetypes.Edge, diagnosticSamples []indexer.QualityDiagnosticSample) {
 	t.Helper()
 	var packageSeed, packageOutput, packageClosure, packageParameter *basetypes.Node
 	for _, node := range nodes {
@@ -357,15 +358,17 @@ func assertGoMemorySemantics(t *testing.T, nodes []*basetypes.Node, edges []*bas
 	require.True(t, packageResult, "package initializer result should survive persistence")
 	require.True(t, packageParameterOwner, "argument target should belong to the invoked closure")
 	missing := map[int]bool{}
-	for _, node := range nodes {
-		diagnostics, err := basetypes.ValueFlowDiagnostics(node)
-		require.NoError(t, err)
-		for _, diagnostic := range diagnostics {
-			if diagnostic.Code == basetypes.GapValueDefinitionMissing {
-				missing[diagnostic.Line] = true
-			}
+	for _, sample := range diagnosticSamples {
+		if sample.Detail.Code == basetypes.GapValueDefinitionMissing {
+			missing[sample.Detail.Line] = true
 		}
 	}
+	var compactMissingCode bool
+	for _, node := range nodes {
+		compactMissingCode = compactMissingCode || slices.Contains(basetypes.ValueFlowGapCodes(node), basetypes.GapValueDefinitionMissing)
+		require.Empty(t, node.Meta[basetypes.MetaValueFlowDiagnostics], "completed index must not persist verbose node diagnostics")
+	}
+	require.True(t, compactMissingCode, "compact gap code must survive verbose diagnostic compaction")
 	require.True(t, missing[10], "strong parent replacement must retain the missing child-field diagnostic")
 	require.True(t, missing[11], "strong parent replacement must retain the sibling child-field diagnostic")
 	for _, test := range []struct {

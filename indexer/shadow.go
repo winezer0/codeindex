@@ -4,13 +4,18 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/internal/shadow"
 	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
 	"github.com/winezer0/codeindex/internal/logging"
 )
 
 // shadowManager builds the internal shadow service from the current indexer context.
-func (idx *Indexer) shadowManager() *shadow.Manager {
+func (idx *Indexer) shadowManager(results ...*IndexResult) *shadow.Manager {
+	var result *IndexResult
+	if len(results) > 0 {
+		result = results[0]
+	}
 	logger := idx.logger
 	if logger == nil {
 		logger = logging.Nop()
@@ -24,7 +29,9 @@ func (idx *Indexer) shadowManager() *shadow.Manager {
 		Graph: idx.graph, IndexCount: &idx.indexCount, RepoPrefix: repoPrefix,
 		WorkspaceID: workspaceID, Logger: logger,
 		ContextContractRebuild: idx.contextContractRebuild,
-		BuildMetadata:          idx.buildIndexMetadata,
+		BuildMetadata: func(ctx context.Context, files []sourcewalk.WalkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
+			return idx.buildIndexMetadata(ctx, files, result, graph)
+		},
 	}
 }
 
@@ -33,7 +40,7 @@ func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadow.
 	if idx == nil || idx.prectx == nil {
 		return shadow.SwapResult{}, fmt.Errorf("shadow swap precontext is unavailable")
 	}
-	service := idx.shadowManager()
+	service := idx.shadowManager(nil)
 	result, err := service.Swap(ctx, fileCount)
 	if err != nil {
 		return shadow.SwapResult{}, err
@@ -59,11 +66,11 @@ func (idx *Indexer) restoreShadow(res shadow.SwapResult) {
 }
 
 // drainShadow publishes prepared facts and restores the indexer's graph ownership.
-func (idx *Indexer) drainShadow(ctx context.Context, res *shadow.SwapResult, files []sourcewalk.WalkedFile) error {
+func (idx *Indexer) drainShadow(ctx context.Context, res *shadow.SwapResult, files []sourcewalk.WalkedFile, results ...*IndexResult) error {
 	if res == nil || !res.Active {
 		return nil
 	}
-	if err := idx.shadowManager().Drain(ctx, res, files); err != nil {
+	if err := idx.shadowManager(results...).Drain(ctx, res, files); err != nil {
 		return err
 	}
 	idx.restoreShadow(*res)

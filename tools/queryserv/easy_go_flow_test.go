@@ -12,6 +12,7 @@ import (
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	queryserv "github.com/winezer0/codeindex/tools/queryserv"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -25,7 +26,7 @@ type easyGoStore struct {
 }
 
 func TestEasyGoRouteToCommandParity(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "vulndemo", "easy", "go"))
+	root, err := testfixture.Path("easy/go")
 	if err != nil {
 		t.Fatal(err)
 	}

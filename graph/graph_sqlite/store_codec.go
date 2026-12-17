@@ -144,6 +144,20 @@ func scanNode(scanner interface {
 func scanNodeWithDiagnosticCache(scanner interface {
 	Scan(...any) error
 }, cache *nodeDiagnosticReadCache) (*basetypes.Node, error) {
+	return scanNodeProjection(scanner, cache, true)
+}
+
+// scanNodeWithoutValueFlowDiagnostics decodes stored node fields while leaving
+// the diagnostic sidecar unread for graph consumers that do not use it.
+func scanNodeWithoutValueFlowDiagnostics(scanner interface {
+	Scan(...any) error
+}) (*basetypes.Node, error) {
+	return scanNodeProjection(scanner, nil, false)
+}
+
+func scanNodeProjection(scanner interface {
+	Scan(...any) error
+}, cache *nodeDiagnosticReadCache, includeValueFlowDiagnostics bool) (*basetypes.Node, error) {
 	var (
 		n                                   basetypes.Node
 		metaBlob                            []byte
@@ -153,14 +167,18 @@ func scanNodeWithDiagnosticCache(scanner interface {
 		boundaryState                       sql.NullString
 		diagnosticDigest, diagnosticPayload []byte
 	)
-	err := scanner.Scan(
+	columns := []any{
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
 		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.CallBoundaryKind,
 		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
-		&diagnosticDigest, &diagnosticPayload,
-	)
+		&diagnosticDigest,
+	}
+	if includeValueFlowDiagnostics {
+		columns = append(columns, &diagnosticPayload)
+	}
+	err := scanner.Scan(columns...)
 	if err != nil {
 		return nil, err
 	}
@@ -178,9 +196,16 @@ func scanNodeWithDiagnosticCache(scanner interface {
 		}
 		n.Meta = m
 	}
-	n.Meta, err = restoreNodeDiagnosticMetaWithCache(n.Meta, diagnosticDigest, diagnosticPayload, n.ScopeID, cache)
-	if err != nil {
-		return nil, err
+	if includeValueFlowDiagnostics {
+		n.Meta, err = restoreNodeDiagnosticMetaWithCache(n.Meta, diagnosticDigest, diagnosticPayload, n.ScopeID, cache)
+		if err != nil {
+			return nil, err
+		}
+	} else if len(n.Meta) > 0 {
+		delete(n.Meta, basetypes.MetaValueFlowDiagnostics)
+		if len(n.Meta) == 0 {
+			n.Meta = nil
+		}
 	}
 	if len(boundaryBlob) > 0 {
 		boundaries, derr := decodeAccessScopes(boundaryBlob)

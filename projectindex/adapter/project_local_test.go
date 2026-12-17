@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
 	graphapp "github.com/winezer0/codeindex/projectindex"
+	"github.com/winezer0/parser/pipeline"
 )
 
 // TestProjectPreparationStatistics detaches observed producer statistics and error paths.
@@ -47,6 +48,21 @@ func TestGeneratorRequestPassesExclusionPatterns(t *testing.T) {
 	}
 	if !request.IndexConfig.OverrideBuiltinExclusions {
 		t.Fatal("generator request dropped OverrideBuiltinExclusions")
+	}
+}
+
+func TestGeneratorRequestMakesFullValueFlowAnIndexBuildOption(t *testing.T) {
+	disabled := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir()})
+	if disabled.IndexConfig.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatal("default project build unexpectedly enabled full value flow")
+	}
+	enabled := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), FullValueFlowEnabled: true})
+	options := enabled.IndexConfig.ParserOptions
+	if !options.StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatal("requested project build did not enable full value flow")
+	}
+	if options.MaxFullValueFlowEdges <= 0 || options.MaxFullValueFlowCandidates <= 0 || options.MaxFullValueFlowComplexity <= 0 || options.MaxFullValueFlowLoopDepth <= 0 {
+		t.Fatalf("full value flow must use bounded build options: %+v", options)
 	}
 }
 

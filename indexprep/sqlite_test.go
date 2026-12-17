@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -128,7 +130,11 @@ func TestValidationAndUpdateNeverCreateOrRewriteInvalidIndexes(t *testing.T) {
 func TestSQLitePreparationLifecycle(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"main.go", "go.mod"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "vulndemo", "others", "flow-closure", name))
+		fixturePath, err := testfixture.Path(filepath.ToSlash(filepath.Join("others", "flow-closure", name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(fixturePath)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,6 +154,15 @@ func TestSQLitePreparationLifecycle(t *testing.T) {
 	if err := ValidateAnalysisContract(t.Context(), result.Path); err != nil {
 		t.Fatal(err)
 	}
+	if err := ValidateAnalysisContractWithCapabilities(t.Context(), result.Path, request.IndexConfig.EnableStdlibCallableFallback, false); err != nil {
+		t.Fatalf("disabled full-value-flow capability validation: %v", err)
+	}
+	if err := ValidateAnalysisContractWithCapabilities(t.Context(), result.Path, request.IndexConfig.EnableStdlibCallableFallback, true); err == nil {
+		t.Fatal("disabled index passed validation for an enabled full-value-flow request")
+	}
+	if status, err := ReadFullValueFlowStatus(t.Context(), result.Path); err != nil || status != analysiscontract.FullValueFlowStatusDisabled {
+		t.Fatalf("disabled full-value-flow status=%q error=%v", status, err)
+	}
 	before := preparationSourceLine(t, result.Path)
 	path := filepath.Join(root, "main.go")
 	data, err := os.ReadFile(path)
@@ -166,6 +181,23 @@ func TestSQLitePreparationLifecycle(t *testing.T) {
 	}
 	if err := ValidateAnalysisContract(t.Context(), result.Path); err != nil {
 		t.Fatal(err)
+	}
+
+	fullRequest := request
+	fullRequest.OutputPath = filepath.Join(root, "full-value-flow.sqlite")
+	fullRequest.IndexConfig.ParserOptions = indexer.FullValueFlowBuildOptions()
+	full, err := Generate(t.Context(), fullRequest)
+	if err != nil {
+		t.Fatalf("build full-value-flow index: %v", err)
+	}
+	if err := ValidateAnalysisContractWithCapabilities(t.Context(), full.Path, fullRequest.IndexConfig.EnableStdlibCallableFallback, true); err != nil {
+		t.Fatalf("enabled full-value-flow capability validation: %v", err)
+	}
+	if err := ValidateAnalysisContractWithCapabilities(t.Context(), full.Path, fullRequest.IndexConfig.EnableStdlibCallableFallback, false); err == nil {
+		t.Fatal("enabled index passed validation for a disabled full-value-flow request")
+	}
+	if status, err := ReadFullValueFlowStatus(t.Context(), full.Path); err != nil || status != analysiscontract.FullValueFlowStatusComplete && status != analysiscontract.FullValueFlowStatusPartial {
+		t.Fatalf("enabled full-value-flow status=%q error=%v", status, err)
 	}
 }
 

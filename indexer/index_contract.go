@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/pipeline"
 )
 
 // ContextContractStale reports whether persisted metadata requires a full rebuild.
@@ -14,7 +15,15 @@ func ContextContractStale(stored string) bool {
 	return analysiscontract.ContractStale(stored)
 }
 func contextContractSnapshot(stdlibCallableFallbackEnabled bool) string {
-	return analysiscontract.ContractSnapshotWithStdlibCallableFallback(stdlibCallableFallbackEnabled)
+	return contextContractSnapshotWithCapabilities(stdlibCallableFallbackEnabled, false)
+}
+
+func contextContractSnapshotWithCapabilities(stdlibCallableFallbackEnabled, fullValueFlowEnabled bool) string {
+	return analysiscontract.ContractSnapshotWithIndexCapabilities(stdlibCallableFallbackEnabled, fullValueFlowEnabled)
+}
+
+func configuredFullValueFlow(options pipeline.ExtractOptions) bool {
+	return options.StageEnabled(pipeline.StageFullValueFlow)
 }
 
 // prepareContextContract records that stale repository data needs a full
@@ -40,7 +49,11 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	}
 	stale := !found && nodeCount > 0
 	if found {
-		stale = analysiscontract.RuntimeContractStale(state.AnalysisContractSnapshot, idx.config.EnableStdlibCallableFallback)
+		stale = analysiscontract.RuntimeIndexContractStale(
+			state.AnalysisContractSnapshot,
+			idx.config.EnableStdlibCallableFallback,
+			configuredFullValueFlow(idx.config.ParserOptions),
+		)
 	}
 	if !stale {
 		return false, nil

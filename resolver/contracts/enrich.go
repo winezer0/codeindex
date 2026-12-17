@@ -4,6 +4,7 @@ package contracts
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -11,11 +12,11 @@ import (
 // Semantic category constants extracted from EdgeArgOf edges.
 const (
 	SemanticCategoryResponseEncode = "response_encode"
-	SemanticCategoryRequestBinding = "request_binding"
-	SemanticCategoryQueryGet       = "query_get"
-	SemanticCategoryFormValue      = "form_value"
-	SemanticCategoryPathValue      = "path_value"
-	SemanticCategoryHeaderValue    = "header_value"
+	SemanticCategoryRequestBinding = analysiscontract.SemanticCategoryRequestBinding
+	SemanticCategoryQueryGet       = analysiscontract.SemanticCategoryQueryGet
+	SemanticCategoryFormValue      = analysiscontract.SemanticCategoryFormValue
+	SemanticCategoryPathValue      = analysiscontract.SemanticCategoryPathValue
+	SemanticCategoryHeaderValue    = analysiscontract.SemanticCategoryHeaderValue
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.

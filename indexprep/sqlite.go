@@ -126,7 +126,7 @@ func prepare(ctx context.Context, request Request, update bool) (result Result, 
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	config := indexer.ApplyFullValueFlowCandidates(request.IndexConfig, request.IndexConfig.FullValueFlowCandidates)
+	config := request.IndexConfig
 	publisher := config.ProgressPublisher
 	if publisher == nil {
 		publisher = indexprogress.NewPublisher(config.Progress)

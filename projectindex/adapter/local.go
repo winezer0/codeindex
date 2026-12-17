@@ -4,9 +4,7 @@ package adapter
 import (
 	"context"
 
-	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/indexprep/valueflow"
 	graphapp "github.com/winezer0/codeindex/projectindex"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 )
@@ -30,7 +28,7 @@ func newLocalService() (*graphapp.Service, error) {
 	return graphapp.NewService(localDependencies(), projects)
 }
 
-// localDependencies supplies native query and in-memory enhancement ports.
+// localDependencies supplies the validated read-only index owner.
 func localDependencies() graphapp.Dependencies {
 	return graphapp.Dependencies{
 		Open: func(ctx context.Context, path string) (codequery.PublicationBackend, error) {
@@ -38,9 +36,6 @@ func localDependencies() graphapp.Dependencies {
 				return nil, err
 			}
 			return graph_sqlite.OpenReadOnlyValidated(path)
-		},
-		Producer: func(codeRoot string, includeTestFiles bool) enrichment.Producer {
-			return valueflow.Producer{Root: codeRoot, IncludeTestFiles: includeTestFiles}
 		},
 	}
 }

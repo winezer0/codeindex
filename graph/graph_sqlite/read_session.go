@@ -120,6 +120,13 @@ func (r *readSessionReader) GetNodesByIDsContext(ctx context.Context, ids []stri
 	}
 	return r.store.GetNodesByIDsContext(ctx, ids)
 }
+func (r *readSessionReader) GetNodesByIDsWithoutValueFlowDiagnosticsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetNodesByIDsWithoutValueFlowDiagnosticsContext(ctx, ids)
+}
 func (r *readSessionReader) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -154,6 +161,20 @@ func (r *readSessionReader) AllNodesContext(ctx context.Context) ([]*basetypes.N
 		return nil, err
 	}
 	return r.store.AllNodesContext(ctx)
+}
+func (r *readSessionReader) AllNodesWithoutValueFlowDiagnosticsContext(ctx context.Context) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.AllNodesWithoutValueFlowDiagnosticsContext(ctx)
+}
+func (r *readSessionReader) NodesByKindWithoutValueFlowDiagnosticsContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.NodesByKindWithoutValueFlowDiagnosticsContext(ctx, kind)
 }
 func (r *readSessionReader) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	ctx, err := r.bind(ctx)
@@ -245,7 +266,16 @@ func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_s
 	return r.store.QueryNodesContext(ctx, query)
 }
 
+func (r *readSessionReader) QueryNodesWithoutValueFlowDiagnosticsContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.QueryNodesWithoutValueFlowDiagnosticsContext(ctx, query)
+}
+
 var _ graph_store.ContextNodeQueryReader = (*readSessionReader)(nil)
+var _ graph_store.ContextNodeValueFlowProjectionReader = (*readSessionReader)(nil)
 
 // QueryEdgesContext executes a structured edge query within this read snapshot.
 func (r *readSessionReader) QueryEdgesContext(ctx context.Context, query graph_store.EdgeQuery) ([]*basetypes.Edge, error) {

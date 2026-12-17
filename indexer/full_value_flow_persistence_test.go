@@ -15,6 +15,7 @@ import (
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
@@ -25,7 +26,8 @@ func TestFullValueFlowSQLiteReopen(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real source index and SQLite reopen acceptance in short mode")
 	}
-	root := otherFixturePath("full-value-flow/go")
+	root, err := testfixture.Path("others/full-value-flow/go")
+	require.NoError(t, err)
 	data, err := os.ReadFile(filepath.Join(root, "cases.json"))
 	require.NoError(t, err)
 	var cases []fullValueBaselineCase
@@ -46,8 +48,15 @@ func TestFullValueFlowSQLiteReopen(t *testing.T) {
 	revision, err := graph_store.CurrentAnalysisRevision(t.Context(), store)
 	require.NoError(t, err)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
-	definitionDiagnostics := persistedDefinitionDiagnostics(t, nodes)
-	require.NotEmpty(t, definitionDiagnostics, "native unknown accesses must retain original diagnostics before reopen")
+	definitionGapCodes := persistedValueFlowGapCodes(t, nodes)
+	require.NotEmpty(t, definitionGapCodes, "native unknown accesses must retain compact incompleteness codes")
+	require.Empty(t, persistedValueFlowDiagnostics(t, nodes), "completed indexing must not retain verbose per-node diagnostic details")
+	require.Positive(t, indexed.Quality.DiagnosticCounts[basetypes.GapValueDefinitionMissing], "the bounded index result must retain diagnostic counts")
+	var locatedQualitySample bool
+	for _, sample := range indexed.Quality.DiagnosticSamples {
+		locatedQualitySample = locatedQualitySample || sample.Detail.Code == basetypes.GapValueDefinitionMissing && sample.Detail.Line > 0 && sample.Detail.Column > 0
+	}
+	require.True(t, locatedQualitySample, "bounded index diagnostics should keep a located example")
 	edges := graph_testutil.AllEdges(t, t.Context(), store)
 	require.NoError(t, idx.Close())
 	require.NoError(t, store.Close())
@@ -60,7 +69,9 @@ func TestFullValueFlowSQLiteReopen(t *testing.T) {
 	revision.ProjectionRevision = reopenedRevision.ProjectionRevision
 	require.Equal(t, revision, reopenedRevision)
 	require.ElementsMatch(t, nodes, graph_testutil.AllNodes(t, t.Context(), store))
-	require.Equal(t, definitionDiagnostics, persistedDefinitionDiagnostics(t, graph_testutil.AllNodes(t, t.Context(), store)))
+	reopenedNodes := graph_testutil.AllNodes(t, t.Context(), store)
+	require.Empty(t, persistedValueFlowDiagnostics(t, reopenedNodes))
+	require.Equal(t, definitionGapCodes, persistedValueFlowGapCodes(t, reopenedNodes))
 	require.ElementsMatch(t, edges, graph_testutil.AllEdges(t, t.Context(), store))
 	engine, err := traverse.NewEngine(t.Context(), store)
 	require.NoError(t, err)
@@ -78,8 +89,7 @@ func TestFullValueFlowSQLiteReopen(t *testing.T) {
 	}
 }
 
-// persistedDefinitionDiagnostics decodes immutable provenance independently of metadata's in-memory JSON representation.
-func persistedDefinitionDiagnostics(t *testing.T, nodes []*basetypes.Node) map[string][]basetypes.StageDiagnostic {
+func persistedValueFlowDiagnostics(t *testing.T, nodes []*basetypes.Node) map[string][]basetypes.StageDiagnostic {
 	t.Helper()
 	output := map[string][]basetypes.StageDiagnostic{}
 	for _, node := range nodes {
@@ -87,6 +97,18 @@ func persistedDefinitionDiagnostics(t *testing.T, nodes []*basetypes.Node) map[s
 		require.NoError(t, err)
 		if len(diagnostics) > 0 {
 			output[node.ID] = diagnostics
+		}
+	}
+	return output
+}
+
+func persistedValueFlowGapCodes(t *testing.T, nodes []*basetypes.Node) map[string][]string {
+	t.Helper()
+	output := map[string][]string{}
+	for _, node := range nodes {
+		codes := basetypes.ValueFlowGapCodes(node)
+		if len(codes) > 0 {
+			output[node.ID] = codes
 		}
 	}
 	return output

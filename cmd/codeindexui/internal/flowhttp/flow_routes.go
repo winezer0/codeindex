@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/winezer0/codeindex/graph/enrichment"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -137,18 +136,18 @@ func (path flowPath) MarshalJSON() ([]byte, error) {
 }
 
 type flowResult struct {
-	Profile         basetypes.FlowProfile                   `json:"-"`
-	CallPathCounts  *callPathCounts                         `json:"call_path_counts,omitempty"`
-	Roots           []*graphview.Node                       `json:"roots"`
-	Paths           []flowPath                              `json:"paths"`
-	Truncation      toolscontract.QueryTruncation           `json:"truncation"`
-	CoverageLimited bool                                    `json:"coverage_limited"`
-	LowerBound      int                                     `json:"lower_bound,omitempty"`
-	Gaps            []string                                `json:"gaps,omitempty"`
-	GapEvidence     []flowEvidenceGap                       `json:"gap_evidence,omitempty"`
-	UpgradeStatuses []enrichment.FullValueFlowUpgradeStatus `json:"upgrade_statuses,omitempty"`
-	PathCounts      *flowPathCounts                         `json:"path_counts,omitempty"`
-	PathCountsScope string                                  `json:"path_counts_scope,omitempty"`
+	Profile             basetypes.FlowProfile         `json:"-"`
+	CallPathCounts      *callPathCounts               `json:"call_path_counts,omitempty"`
+	Roots               []*graphview.Node             `json:"roots"`
+	Paths               []flowPath                    `json:"paths"`
+	Truncation          toolscontract.QueryTruncation `json:"truncation"`
+	CoverageLimited     bool                          `json:"coverage_limited"`
+	LowerBound          int                           `json:"lower_bound,omitempty"`
+	Gaps                []string                      `json:"gaps,omitempty"`
+	GapEvidence         []flowEvidenceGap             `json:"gap_evidence,omitempty"`
+	FullValueFlowStatus string                        `json:"full_value_flow_status,omitempty"`
+	PathCounts          *flowPathCounts               `json:"path_counts,omitempty"`
+	PathCountsScope     string                        `json:"path_counts_scope,omitempty"`
 }
 
 type flowSearchRequest struct {
@@ -355,7 +354,7 @@ func betweenFlows(r *http.Request, state Workspace, from, to []*graphview.Node, 
 		}
 		result.Paths = flowPathsFromEvidence(callResult.Evidence, "forward", maxPaths)
 		result.Truncation = callResult.Evidence.Truncation
-		result.Diagnostics = append(result.Diagnostics, queryDiagnostics(basetypes.FlowCall, flowResult{Truncation: callResult.Evidence.Truncation, Gaps: evidenceGapCodes(callResult.Evidence.Gaps), GapEvidence: callResult.Evidence.Gaps, UpgradeStatuses: callResult.Evidence.UpgradeStatuses}))
+		result.Diagnostics = append(result.Diagnostics, queryDiagnostics(basetypes.FlowCall, flowResult{Truncation: callResult.Evidence.Truncation, Gaps: evidenceGapCodes(callResult.Evidence.Gaps), GapEvidence: callResult.Evidence.Gaps, FullValueFlowStatus: callResult.Evidence.FullValueFlowStatus}))
 		result.Pairs = callResult.Pairs
 	}
 	if input.IncludeDataFlow {
@@ -365,7 +364,7 @@ func betweenFlows(r *http.Request, state Workspace, from, to []*graphview.Node, 
 		}
 		result.DataPaths = flowPathsFromEvidence(dataResult.Evidence, "forward", maxPaths)
 		result.DataPairs = dataResult.Pairs
-		result.Diagnostics = append(result.Diagnostics, queryDiagnostics(basetypes.FlowTaint, flowResult{Truncation: dataResult.Evidence.Truncation, Gaps: evidenceGapCodes(dataResult.Evidence.Gaps), GapEvidence: dataResult.Evidence.Gaps, UpgradeStatuses: dataResult.Evidence.UpgradeStatuses}))
+		result.Diagnostics = append(result.Diagnostics, queryDiagnostics(basetypes.FlowTaint, flowResult{Truncation: dataResult.Evidence.Truncation, Gaps: evidenceGapCodes(dataResult.Evidence.Gaps), GapEvidence: dataResult.Evidence.Gaps, FullValueFlowStatus: dataResult.Evidence.FullValueFlowStatus}))
 		result.Truncation = mergeTruncation(result.Truncation, dataResult.Evidence.Truncation)
 	}
 	result = filterFlowSearchScope(result, flowSearchScope(input))

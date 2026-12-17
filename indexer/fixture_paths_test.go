@@ -2,12 +2,16 @@ package indexer_test
 
 import (
 	"path/filepath"
-	"runtime"
+
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
 var vulnDemoRoot = func() string {
-	_, currentFile, _, _ := runtime.Caller(0)
-	return filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", "..", "vulndemo"))
+	root, err := testfixture.Path("")
+	if err != nil {
+		panic(err)
+	}
+	return filepath.Clean(root)
 }()
 
 func otherFixturePath(name string) string {

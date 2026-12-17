@@ -124,7 +124,6 @@ type workerIndexConfig struct {
 	EnablePubSub                 bool
 	DisableValueFlow             bool
 	ParserOptions                pipeline.ExtractOptions
-	FullValueFlowCandidates      []string
 	CrashIsolation               bool
 	EnableLSP                    bool
 	EnableTSTypes                bool
@@ -145,8 +144,8 @@ func workerConfigFromIndex(config indexer.IndexConfig) workerIndexConfig {
 		EnableFuncShape: config.EnableFuncShape, EnableTypeShape: config.EnableTypeShape,
 		EnableConstants: config.EnableConstants, EnableConcurrency: config.EnableConcurrency, EnablePubSub: config.EnablePubSub,
 		DisableValueFlow: config.DisableValueFlow, ParserOptions: config.ParserOptions,
-		FullValueFlowCandidates: config.FullValueFlowCandidates, CrashIsolation: config.CrashIsolation,
-		EnableLSP: config.EnableLSP, EnableTSTypes: config.EnableTSTypes, EnableGoAnalysis: config.EnableGoAnalysis,
+		CrashIsolation: config.CrashIsolation,
+		EnableLSP:      config.EnableLSP, EnableTSTypes: config.EnableTSTypes, EnableGoAnalysis: config.EnableGoAnalysis,
 		EnableStdlibCallableFallback: config.EnableStdlibCallableFallback, RouteMapMode: config.RouteMapMode,
 		EnableSemanticPhase: config.EnableSemanticPhase, EnableSCIP: config.EnableSCIP,
 		HTTPClientAliases: config.HTTPClientAliases, FriendProjects: config.FriendProjects}
@@ -160,8 +159,8 @@ func (config workerIndexConfig) indexConfig() indexer.IndexConfig {
 		EnableFuncShape: config.EnableFuncShape, EnableTypeShape: config.EnableTypeShape,
 		EnableConstants: config.EnableConstants, EnableConcurrency: config.EnableConcurrency, EnablePubSub: config.EnablePubSub,
 		DisableValueFlow: config.DisableValueFlow, ParserOptions: config.ParserOptions,
-		FullValueFlowCandidates: config.FullValueFlowCandidates, CrashIsolation: config.CrashIsolation,
-		EnableLSP: config.EnableLSP, EnableTSTypes: config.EnableTSTypes, EnableGoAnalysis: config.EnableGoAnalysis,
+		CrashIsolation: config.CrashIsolation,
+		EnableLSP:      config.EnableLSP, EnableTSTypes: config.EnableTSTypes, EnableGoAnalysis: config.EnableGoAnalysis,
 		EnableStdlibCallableFallback: config.EnableStdlibCallableFallback, RouteMapMode: config.RouteMapMode,
 		EnableSemanticPhase: config.EnableSemanticPhase, EnableSCIP: config.EnableSCIP,
 		HTTPClientAliases: config.HTTPClientAliases, FriendProjects: config.FriendProjects}

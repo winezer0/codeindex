@@ -2,7 +2,6 @@ package flowhttp
 
 import (
 	"github.com/winezer0/codeindex/analysiscontract"
-	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 
@@ -11,14 +10,14 @@ import (
 
 // flowEvidenceView retains native policy and diagnostics while exposing the fields used in HTTP rendering.
 type flowEvidenceView struct {
-	Native           toolscontract.FlowEvidence              `json:"-"`
-	Nodes            []*graphview.Node                       `json:"nodes,omitempty"`
-	Paths            []flowEvidencePath                      `json:"paths"`
-	Gaps             []flowEvidenceGap                       `json:"gaps,omitempty"`
-	Truncation       toolscontract.QueryTruncation           `json:"truncation"`
-	Revision         string                                  `json:"revision"`
-	SnapshotIdentity string                                  `json:"snapshot_identity,omitempty"`
-	UpgradeStatuses  []enrichment.FullValueFlowUpgradeStatus `json:"upgrade_statuses,omitempty"`
+	Native              toolscontract.FlowEvidence    `json:"-"`
+	Nodes               []*graphview.Node             `json:"nodes,omitempty"`
+	Paths               []flowEvidencePath            `json:"paths"`
+	Gaps                []flowEvidenceGap             `json:"gaps,omitempty"`
+	Truncation          toolscontract.QueryTruncation `json:"truncation"`
+	Revision            string                        `json:"revision"`
+	SnapshotIdentity    string                        `json:"snapshot_identity,omitempty"`
+	FullValueFlowStatus string                        `json:"full_value_flow_status"`
 }
 
 type flowEvidencePath struct {

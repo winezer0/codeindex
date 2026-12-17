@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/winezer0/codeindex/analysiscontract"
-	"github.com/winezer0/codeindex/graph/enrichment"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -12,19 +11,19 @@ import (
 
 // flowQueryDiagnostics keeps search work and evidence coverage independent per query profile.
 type flowQueryDiagnostics struct {
-	Profile         basetypes.FlowProfile                   `json:"profile"`
-	Truncation      toolscontract.QueryTruncation           `json:"truncation"`
-	CoverageLimited bool                                    `json:"coverage_limited"`
-	LowerBound      int                                     `json:"lower_bound,omitempty"`
-	Gaps            []string                                `json:"gaps,omitempty"`
-	GapEvidence     []flowEvidenceGap                       `json:"gap_evidence,omitempty"`
-	UpgradeStatuses []enrichment.FullValueFlowUpgradeStatus `json:"upgrade_statuses,omitempty"`
+	Profile             basetypes.FlowProfile         `json:"profile"`
+	Truncation          toolscontract.QueryTruncation `json:"truncation"`
+	CoverageLimited     bool                          `json:"coverage_limited"`
+	LowerBound          int                           `json:"lower_bound,omitempty"`
+	Gaps                []string                      `json:"gaps,omitempty"`
+	GapEvidence         []flowEvidenceGap             `json:"gap_evidence,omitempty"`
+	FullValueFlowStatus string                        `json:"full_value_flow_status,omitempty"`
 }
 
 // queryDiagnostics projects one native query without inferring coverage loss from candidates.
 func queryDiagnostics(profile basetypes.FlowProfile, part flowResult) flowQueryDiagnostics {
 	d := flowQueryDiagnostics{Profile: profile, Truncation: part.Truncation, LowerBound: part.LowerBound,
-		Gaps: part.Gaps, GapEvidence: part.GapEvidence, UpgradeStatuses: part.UpgradeStatuses}
+		Gaps: part.Gaps, GapEvidence: part.GapEvidence, FullValueFlowStatus: part.FullValueFlowStatus}
 	d.Truncation.Reasons = slices.Clone(d.Truncation.Reasons)
 	d.GapEvidence = slices.Clone(d.GapEvidence)
 	for i := range d.GapEvidence {
@@ -65,7 +64,11 @@ func mergeQueryDiagnostics(groups []flowQueryDiagnostics, additions ...flowQuery
 		group.LowerBound += addition.LowerBound
 		group.Gaps = appendUniqueStrings(group.Gaps, addition.Gaps...)
 		group.GapEvidence = append(group.GapEvidence, addition.GapEvidence...)
-		group.UpgradeStatuses = appendUpgradeStatuses(group.UpgradeStatuses, addition.UpgradeStatuses...)
+		if group.FullValueFlowStatus == "" {
+			group.FullValueFlowStatus = addition.FullValueFlowStatus
+		} else if addition.FullValueFlowStatus != "" && group.FullValueFlowStatus != addition.FullValueFlowStatus {
+			group.FullValueFlowStatus = "unknown"
+		}
 	}
 	return groups
 }

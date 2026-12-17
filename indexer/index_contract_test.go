@@ -43,6 +43,17 @@ func TestContextContractSnapshotIncludesAnalysisContract(t *testing.T) {
 		}
 	}
 }
+
+func TestContextContractSnapshotTracksFullValueFlow(t *testing.T) {
+	disabled := contextContractSnapshotWithCapabilities(false, false)
+	enabled := contextContractSnapshotWithCapabilities(false, true)
+	require.False(t, analysiscontract.RuntimeIndexContractStale(disabled, false, false))
+	require.False(t, analysiscontract.RuntimeIndexContractStale(enabled, false, true))
+	require.True(t, analysiscontract.RuntimeIndexContractStale(disabled, false, true))
+	require.True(t, analysiscontract.RuntimeIndexContractStale(enabled, false, false))
+	require.Contains(t, enabled, `"full_value_flow_status":"complete"`)
+	require.Contains(t, disabled, `"full_value_flow_status":"disabled"`)
+}
 func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\n"), 0o644))
