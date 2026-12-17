@@ -9,6 +9,13 @@ import (
 
 // ApplyGraphRewriteContext stages changes in isolation and publishes one complete snapshot.
 func (g *Graph) ApplyGraphRewriteContext(ctx context.Context, rewrite graph_store.GraphRewrite) error {
+	if handled, err := g.tryMetadataGraphRewrite(ctx, rewrite); handled || err != nil {
+		return err
+	}
+	return g.applyDetachedGraphRewrite(ctx, rewrite)
+}
+
+func (g *Graph) applyDetachedGraphRewrite(ctx context.Context, rewrite graph_store.GraphRewrite) error {
 	clone, err := g.CloneContext(ctx)
 	if err != nil {
 		return err
