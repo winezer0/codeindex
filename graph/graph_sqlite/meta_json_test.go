@@ -124,3 +124,29 @@ func assertType[T comparable](t *testing.T, m map[string]any, key string, want T
 		t.Errorf("%s: want %v, got %v", key, want, got)
 	}
 }
+
+// TestFrozenCandidateExclusionsWire retains the existing JSON and reopen type.
+func TestFrozenCandidateExclusionsWire(t *testing.T) {
+	values := []basetypes.CandidateExclusion{{CandidateID: "candidate", Evidence: basetypes.EvidenceTypeInference, Reason: basetypes.CandidateExclusionArityConflict}}
+	frozen, err := basetypes.FreezeCandidateExclusions(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := map[string]any{basetypes.MetaCandidateExclusions: frozen}
+	before, err := encodeMeta(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire := roundTrip(t, meta)
+	after, err := encodeMeta(wire)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatalf("wire changed: %s != %s", before, after)
+	}
+	got, err := basetypes.DecodeCandidateExclusions(wire[basetypes.MetaCandidateExclusions])
+	if err != nil || len(got) != 1 || got[0] != values[0] {
+		t.Fatalf("reopened exclusions = %+v, err=%v", got, err)
+	}
+}

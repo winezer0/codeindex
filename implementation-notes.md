@@ -6470,3 +6470,30 @@ Separate uninstrumented 16-file offline CLI builds match all eight canonical SQL
 ## 2026-12-17 - Shared catalog declaration gap attribution
 
 Parser-side attribution prevents source-local fallback gaps from leaking onto shared fileless declarations; graph replacement and SQLite compaction remain unchanged. ParserContractRevision 132 rejects indexes written under revision 131. A two-file regression exercises both file orders, one/two parser workers, and read-only SQLite reopening, preserving the unresolvable source-field read while isolating the builtin and the other file. Three repeated runs also covered the existing full-value-flow SQLite and incremental lifecycle, cancellation, and failed publication preservation. Ship with the matching Parser patch. The independent worker soft budget is not part of this correctness change.
+
+## 2026-12-17 - Enola candidate-exclusion freeze: heap benefit, Job peak not established
+
+Only normalized candidate-exclusion values use a private frozen representation. Snapshot capture and edge persistence still own their mutable maps and other mutable values. Decode returns detached slices; Marshaling emits the existing JSON array. No global cache, storage schema, candidate policy or coverage rule changed. CodeIndex consumes this Parser revision only alongside the matching CodeIndex task commit.
+
+Enola Full Value Flow A/B: CodeIndex baseline 83536727 and Parser baseline 728eafc1, 431 identical source hashes before/after (429 indexed files), same dependency checkouts and diagnostic build flags, NoSemantic, Windows Job 75% CPU / 12 GiB, three sequential runs each. A diagnostic smoke trial that did not explicitly select Full was stopped and excluded. Both formal binaries use the same external Full-selection overlay. An additional Go process was observed late in O1 after the final high-water was already recorded, and during B2. Thus the observed timing deltas are descriptive, not a clean speedup claim; no benchmark workers overlapped one another.
+
+| Measurement | Baseline median [min–max] | Frozen median [min–max] |
+| --- | ---: | ---: |
+| Worker Job peak commit (GiB) | 4.835 [4.716–4.863] | 4.807 [4.687–4.888] |
+| Sampled parent+worker working set (GiB) | 4.822 [4.713–4.860] | 4.800 [4.686–4.881] |
+| Worker max observed HeapAlloc (GiB, natural GC) | 4.044 [3.884–4.058] | 3.598 [3.568–3.971] |
+| Worker sampled cumulative TotalAlloc (GiB) | 136.493 [135.487–137.812] | 135.247 [135.011–136.224] |
+| Index duration (s) | 431.639 [414.201–465.840] | 417.565 [416.659–448.999] |
+| Parse (s) | 64.061 [63.051–67.702] | 62.666 [62.573–67.067] |
+| Resolver pipeline (s) | 194.088 [187.796–199.950] | 195.413 [192.320–200.965] |
+| Post-rebind full resolution (s) | 18.604 [18.060–18.663] | 19.423 [17.859–19.753] |
+| Pending-dataflow pass 4 (s) | 4.925 [4.539–5.373] | 4.834 [4.780–4.995] |
+| Diagnostic compaction (s) | 0.487 [0.473–0.555] | 0.500 [0.427–0.502] |
+| SQLite publication (s) | 125.506 [121.401–172.887] | 123.584 [122.004–141.626] |
+| SQLite size (bytes) | 2287460352 [2287263744–2287685632] | 2287509504 [2287140864–2287730688] |
+
+Job peak median -0.60% is below variation; sampled HeapAlloc median -11.0% is not the Job peak. The 4096-edge fact-session benchmark showed 6983847 to 2296424 B/op (3 trials each). Comparing B3/O3 in-use profile at the same post-rebind boundary, snapshotStructure 730.65→713.78 MiB cumulative and cloneMetadataMap 620.58→599.72 MiB cumulative inside that stack; attributions overlap and cannot be added. Storage census on O3 found 36440 exclusion-bearing edges, 607 distinct JSON arrays, 63909071 total payload bytes vs 2118203 distinct bytes (one array occurs 13880 times). This motivates a bounded resolver-pass experiment, not a global metadata cache or an estimate of actual remaining live heap.
+
+Six SQLite stores passed integrity and foreign-key checks. Canonical full comparisons of eight tables were identical: nodes 125235, edges 398791, constants 19261, import bindings 2402, import candidates 725, edge-candidate targets 9549, node diagnostics 0, mtimes 429. Build summaries (126466 nodes and 382763 edges) and SQLite counts answer different questions. All three readonly reopens matched 128/128 requests, each with 129 paths and 192380 gaps, no errors. The last pair's aggregate query time was 64.439/63.329 s; previous timing rows in the shared replay directory were overwritten by the harness, so no three-run timing claim. Quality, index counters and eight known parse-error files matched. Targeted Parser/Graph/CallTarget, indexing parity, SQLite reopen, incremental, failure/cancel, race and vet passed. BindingMatrix needed a test-only overlay to locate its physical fixture in a separate worktree. No Semantic, hookInput, main branch or saved query database changes.
+
+Raw artifact directory: %LOCALAPPDATA%/mgcodesec/benchmark-results/phase3-frozen-exclusions-full-20261217T053407Z (acceptance.json and query-pair logs).

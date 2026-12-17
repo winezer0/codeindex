@@ -62,11 +62,11 @@ func appendCandidateExclusions(meta map[string]any, incoming []basetypes.Candida
 		return
 	}
 	values, _ := basetypes.DecodeCandidateExclusions(meta[basetypes.MetaCandidateExclusions])
-	normalized, err := basetypes.NormalizeCandidateExclusions(append(values, incoming...))
-	if err != nil || len(normalized) == 0 {
+	frozen, err := basetypes.FreezeCandidateExclusions(append(values, incoming...))
+	if err != nil || frozen == nil {
 		return
 	}
-	meta[basetypes.MetaCandidateExclusions] = normalized
+	meta[basetypes.MetaCandidateExclusions] = frozen
 }
 
 // receiverCandidateDecision ranks receiver candidates and records explicit conflicts.
@@ -408,8 +408,8 @@ func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
 		if key == basetypes.MetaCandidateExclusions {
 			existingValues, _ := basetypes.DecodeCandidateExclusions(existing.Meta[key])
 			incomingValues, _ := basetypes.DecodeCandidateExclusions(value)
-			merged, err := basetypes.NormalizeCandidateExclusions(append(existingValues, incomingValues...))
-			if err == nil && len(merged) > 0 {
+			merged, err := basetypes.FreezeCandidateExclusions(append(existingValues, incomingValues...))
+			if err == nil && merged != nil {
 				existing.Meta[key] = merged
 			}
 			continue
