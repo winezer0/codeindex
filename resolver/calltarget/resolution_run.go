@@ -377,6 +377,8 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	} else {
 		r.filterStats.Merge(cleanupStats)
 	}
+	// The late passes only need the node lookup, not the detached resolver snapshot.
+	finalNodeByID := ctx.nodeByID
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
 		return count, err
 	}
@@ -402,7 +404,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		finalEdges[i] = replacement
 	}
-	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, ctx.nodeByID)
+	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, finalNodeByID)
 	if err != nil {
 		return count, err
 	}
