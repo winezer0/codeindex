@@ -127,34 +127,59 @@ func setPolicyReasons(meta map[string]any, key string, outcomes []candidatepipel
 	meta[key] = reasons
 }
 
-// clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
+// clearResolvedParserMeta clears stale parser resolver markers on an owned edge.
 func clearResolvedParserMeta(e *basetypes.Edge) bool {
+	_, changed := cleanParserMarkers(e, false)
+	return changed
+}
+
+// cleanParserMarkers detaches a borrowed edge only before a publishable mutation.
+func cleanParserMarkers(e *basetypes.Edge, borrowed bool) (*basetypes.Edge, bool) {
 	if e == nil {
-		return false
+		return nil, false
+	}
+	writable := func() {
+		if borrowed {
+			e = graph_store.CloneEdge(e)
+			borrowed = false
+		}
 	}
 	changed := false
 	if e.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(e.To) {
+		writable()
 		e.Origin = basetypes.OriginASTInferred
 		changed = true
 	}
-	if clearCompilerConfirmedMeta(e) {
-		changed = true
+	if basetypes.IsResolvedTarget(e.To) && (e.Origin == basetypes.OriginLSPResolved || e.Origin == basetypes.OriginLSPDispatch) {
+		_, hasReason := e.Meta[basetypes.MetaResolverReason]
+		if hasReason || basetypes.HasCandidateEvidence(e) {
+			writable()
+			changed = true
+		}
+		// An owned snapshot may discard empty provisional keys in place. Do
+		// not modify a live edge for a cleanup that will not be published.
+		if !borrowed {
+			basetypes.ClearCandidateEvidence(e)
+			delete(e.Meta, basetypes.MetaResolverReason)
+		}
 	}
 	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
-		return changed
+		return e, changed
 	}
 	if e.Origin == basetypes.OriginASTResolved && basetypes.IsResolvedTarget(e.To) && !basetypes.HasCandidateEvidence(e) {
 		if _, exists := e.Meta[basetypes.MetaSynthetic]; exists {
+			writable()
 			delete(e.Meta, basetypes.MetaSynthetic)
 			changed = true
 		}
 	}
 	if (e.Origin == basetypes.OriginASTResolved || e.Origin == basetypes.OriginLSPResolved) &&
 		e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonCrossFileOrDynamic {
+		writable()
 		delete(e.Meta, basetypes.MetaResolverReason)
 		changed = true
 	}
-	return changed
+	return e, changed
 }
 func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candidates []*basetypes.Node) {
 	if edge == nil {

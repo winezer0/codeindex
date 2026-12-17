@@ -190,3 +190,103 @@ func TestLateCandidateRetargetKeepsBorrowedEdge(t *testing.T) {
 		})
 	}
 }
+
+// lateParserMarkerWriter introduces a marked edge after the detached fact pass.
+type lateParserMarkerWriter struct {
+	*graph_memory.Graph
+	before  func([]*basetypes.Edge) error
+	persist func(context.Context, *basetypes.Edge) error
+}
+
+func (p *lateParserMarkerWriter) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	edges, err := p.Graph.AllEdgesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = p.before(edges); err != nil {
+		return nil, err
+	}
+	return edges, nil
+}
+func (p *lateParserMarkerWriter) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
+	return p.persist(ctx, e)
+}
+
+// TestLateParserMarkerCleanupPublication guards the last live attribute write.
+func TestLateParserMarkerCleanupPublication(t *testing.T) {
+	reject := errors.New("injected late attribute rejection")
+	for _, mode := range []string{"success", "reject", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			g := newTestStore()
+			caller := makeNode("caller", basetypes.KindFunction, "Caller", "pkg/caller.go", "pkg")
+			target := makeNode("target", basetypes.KindFunction, "Target", "pkg/target.go", "pkg")
+			edge := makeEdge(caller.ID, target.ID, basetypes.EdgeReferences)
+			edge.Origin = basetypes.OriginASTResolved
+			edge.Meta = map[string]any{"nested": map[string]any{"values": []string{"kept"}}}
+			require.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}))
+			current := func() *basetypes.Edge {
+				got, err := g.GetOutEdgesContext(t.Context(), caller.ID)
+				require.NoError(t, err)
+				require.Len(t, got, 1)
+				return got[0]
+			}
+			var old *basetypes.Edge
+			var sameIdentity func() bool
+			published := false
+			reads := 0
+			probe := &lateParserMarkerWriter{Graph: g, before: func(edges []*basetypes.Edge) error {
+				reads++
+				if old != nil {
+					return nil
+				}
+				require.Len(t, edges, 1)
+				marked := graph_store.CloneEdge(edges[0])
+				marked.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonCrossFileOrDynamic
+				require.NoError(t, g.PersistEdgeAttributesContext(t.Context(), marked))
+				old = graph_store.CloneEdge(current())
+				id, err := g.SnapshotIdentityContext(t.Context())
+				require.NoError(t, err)
+				sameIdentity = func() bool {
+					now, err := g.SnapshotIdentityContext(t.Context())
+					require.NoError(t, err)
+					return now == id
+				}
+				return nil
+			}, persist: func(ctx context.Context, replacement *basetypes.Edge) error {
+				require.NotNil(t, old)
+				require.GreaterOrEqual(t, reads, 2, "late write must follow provenance and live reread")
+				require.False(t, published)
+				published = true
+				require.Equal(t, basetypes.EdgeKeyOf(old), basetypes.EdgeKeyOf(replacement))
+				require.NotContains(t, replacement.Meta, basetypes.MetaResolverReason)
+				require.Equal(t, old, current(), "published edge changed before persistence")
+				switch mode {
+				case "reject":
+					replacement.Meta["nested"].(map[string]any)["values"].([]string)[0] = "replacement only"
+					require.Equal(t, old, current())
+					return reject
+				case "cancel":
+					cancel()
+				}
+				return g.PersistEdgeAttributesContext(ctx, replacement)
+			}}
+			_, err := New(probe).ResolveAllResult(ctx)
+			require.True(t, published)
+			switch mode {
+			case "reject":
+				require.ErrorIs(t, err, reject)
+			case "cancel":
+				require.ErrorIs(t, err, context.Canceled)
+			default:
+				require.NoError(t, err)
+				require.NotContains(t, current().Meta, basetypes.MetaResolverReason)
+				require.Equal(t, old.Meta["nested"], current().Meta["nested"])
+				return
+			}
+			require.Equal(t, old, current())
+			require.True(t, sameIdentity())
+		})
+	}
+}

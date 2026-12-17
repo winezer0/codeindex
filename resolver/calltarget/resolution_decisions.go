@@ -167,21 +167,6 @@ func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
 	return changed
 }
 
-// clearCompilerConfirmedMeta removes provisional state superseded by semantic proof.
-func clearCompilerConfirmedMeta(edge *basetypes.Edge) bool {
-	if edge == nil || !basetypes.IsResolvedTarget(edge.To) || (edge.Origin != basetypes.OriginLSPResolved && edge.Origin != basetypes.OriginLSPDispatch) {
-		return false
-	}
-	changed := basetypes.HasCandidateEvidence(edge)
-	basetypes.ClearCandidateEvidence(edge)
-	if edge.Meta != nil {
-		if _, exists := edge.Meta[basetypes.MetaResolverReason]; exists {
-			delete(edge.Meta, basetypes.MetaResolverReason)
-			changed = true
-		}
-	}
-	return changed
-}
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
 	if ctx == nil || e == nil {
 		return nil

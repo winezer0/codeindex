@@ -383,10 +383,17 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	for _, edge := range clearResolvedParserMetaAll(finalEdges) {
-		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+	// Memory may return live edge pointers here. Publish only detached changes,
+	// then hand those replacements to the remaining stabilization pass.
+	for i, edge := range finalEdges {
+		replacement, changed := cleanParserMarkers(edge, true)
+		if !changed {
+			continue
+		}
+		if err := r.graph.PersistEdgeAttributesContext(runCtx, replacement); err != nil {
 			return count, err
 		}
+		finalEdges[i] = replacement
 	}
 	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, ctx.nodeByID)
 	if err != nil {
