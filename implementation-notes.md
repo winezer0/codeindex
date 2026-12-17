@@ -6452,3 +6452,7 @@ Raw logs were kept under the local benchmark-results directory, run `phase3-writ
 The CodeIndex Memory backend can share both edge objects and the backing array of its all-edges cache. The late parser-marker writer already detached each changed edge, but replacing an element in the returned slice after successful publication changed an array still held by readers. The extended publication probe fails on 47b5ec48 in the success case by observing a substituted pointer in that original list. Failure and cancellation remain unchanged.
 
 Make a private pointer slice only after the first successful cleanup write; stabilization uses that list so backends with detached reads still see the cleaned edge. The backing array returned by the reader is never written, unchanged edge objects are not cloned here, and passes without late cleanup do not allocate a new list. This addresses the list ownership boundary, not general immutability of raw Memory edges after a successful publication.
+
+## 2026-12-17 - Conservative invocation ordering on the main baseline
+
+This isolated transplant of 4ccc69db computes the existing stable edge signature once per invocation, without changing the comparison or equal-key ordering. The earlier stacked-branch pilot supported lower allocation and phase cost, not a whole-index peak reduction. Main-baseline tests compare exact order and attached payload, including equal-key cases.
