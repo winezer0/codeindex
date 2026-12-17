@@ -233,12 +233,15 @@ func TestLateParserMarkerCleanupPublication(t *testing.T) {
 				return got[0]
 			}
 			var old *basetypes.Edge
+			var lastReadSlice, borrowedSlice []*basetypes.Edge
+			var borrowedElement *basetypes.Edge
 			var sameIdentity func() bool
 			published := false
 			reads := 0
 			probe := &lateParserMarkerWriter{Graph: g, before: func(edges []*basetypes.Edge) error {
 				reads++
 				if old != nil {
+					lastReadSlice = edges
 					return nil
 				}
 				require.Len(t, edges, 1)
@@ -259,6 +262,9 @@ func TestLateParserMarkerCleanupPublication(t *testing.T) {
 				require.GreaterOrEqual(t, reads, 2, "late write must follow provenance and live reread")
 				require.False(t, published)
 				published = true
+				borrowedSlice = lastReadSlice
+				require.Len(t, borrowedSlice, 1)
+				borrowedElement = borrowedSlice[0]
 				require.Equal(t, basetypes.EdgeKeyOf(old), basetypes.EdgeKeyOf(replacement))
 				require.NotContains(t, replacement.Meta, basetypes.MetaResolverReason)
 				require.Equal(t, old, current(), "published edge changed before persistence")
@@ -274,6 +280,8 @@ func TestLateParserMarkerCleanupPublication(t *testing.T) {
 			}}
 			_, err := New(probe).ResolveAllResult(ctx)
 			require.True(t, published)
+			require.NotNil(t, borrowedElement)
+			require.Same(t, borrowedElement, borrowedSlice[0], "late cleanup must not replace a cached slice element")
 			switch mode {
 			case "reject":
 				require.ErrorIs(t, err, reject)
