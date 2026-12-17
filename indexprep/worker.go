@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,25 +23,26 @@ import (
 )
 
 const (
-	WorkerModeArgument           = "--codeindex-index-worker"
-	WorkerProcessEnvironment     = "CODEINDEX_INDEX_WORKER_PROCESS"
-	WorkerCPUPercentEnvironment  = "CODEINDEX_INDEX_HARD_CPU_PERCENT"
-	WorkerCommitBytesEnvironment = "CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES"
-	workerGenerate               = "generate"
-	workerUpdate                 = "update"
-	workerProgress               = "progress"
-	workerResult                 = "result"
-	workerError                  = "error"
-	workerUnexpectedExit         = "indexprep: isolated index worker exited without a result"
-	workerInvalidFrame           = "indexprep: isolated index worker returned an invalid message"
-	workerUnsupportedConfig      = "indexprep: isolated worker cannot serialize the configured build identity provider"
-	workerConfigEncode           = "indexprep: encode worker request: %w"
-	workerConfigDecode           = "indexprep: decode worker request: %w"
-	workerProtocolWrite          = "indexprep: write worker protocol: %w"
-	workerProtocolRead           = "indexprep: read worker protocol: %w"
-	workerStart                  = "indexprep: start isolated worker: %w"
-	workerWait                   = "indexprep: wait for isolated worker: %w"
-	workerExit                   = "indexprep: isolated worker failed: %w"
+	WorkerModeArgument                 = "--codeindex-index-worker"
+	WorkerProcessEnvironment           = "CODEINDEX_INDEX_WORKER_PROCESS"
+	WorkerCPUPercentEnvironment        = "CODEINDEX_INDEX_HARD_CPU_PERCENT"
+	WorkerCommitBytesEnvironment       = "CODEINDEX_INDEX_HARD_MEMORY_COMMIT_BYTES"
+	WorkerGoMemorySoftBytesEnvironment = "CODEINDEX_INDEX_GO_MEMORY_SOFT_BYTES"
+	workerGenerate                     = "generate"
+	workerUpdate                       = "update"
+	workerProgress                     = "progress"
+	workerResult                       = "result"
+	workerError                        = "error"
+	workerUnexpectedExit               = "indexprep: isolated index worker exited without a result"
+	workerInvalidFrame                 = "indexprep: isolated index worker returned an invalid message"
+	workerUnsupportedConfig            = "indexprep: isolated worker cannot serialize the configured build identity provider"
+	workerConfigEncode                 = "indexprep: encode worker request: %w"
+	workerConfigDecode                 = "indexprep: decode worker request: %w"
+	workerProtocolWrite                = "indexprep: write worker protocol: %w"
+	workerProtocolRead                 = "indexprep: read worker protocol: %w"
+	workerStart                        = "indexprep: start isolated worker: %w"
+	workerWait                         = "indexprep: wait for isolated worker: %w"
+	workerExit                         = "indexprep: isolated worker failed: %w"
 )
 
 var (
@@ -50,11 +52,13 @@ var (
 	ErrWorkerProcessUnsupported      = errors.New("indexprep: isolated worker processes are unsupported on this platform")
 )
 
-// WorkerOptions selects isolated execution and optional operating-system hard limits.
+// WorkerOptions configures isolation, optional OS hard limits, and the worker-only Go soft memory budget.
 type WorkerOptions struct {
 	Enabled                bool
 	CPUPercent             uint32
 	MemoryCommitLimitBytes uint64
+	// GoMemorySoftLimitBytes controls Go runtime memory pacing only in the child. Zero leaves it unchanged.
+	GoMemorySoftLimitBytes int64
 }
 
 // WorkerResourceUsage reports job-wide committed memory observed by the operating system.
@@ -62,6 +66,7 @@ type WorkerResourceUsage struct {
 	Isolated               bool   `json:"isolated"`
 	CPUPercent             uint32 `json:"cpu_percent,omitempty"`
 	MemoryCommitLimitBytes uint64 `json:"memory_commit_limit_bytes,omitempty"`
+	GoMemorySoftLimitBytes int64  `json:"go_memory_soft_limit_bytes,omitempty"`
 	PeakJobCommitBytes     uint64 `json:"peak_job_commit_bytes,omitempty"`
 }
 
@@ -76,16 +81,17 @@ type workerReadCloser interface {
 }
 
 type workerRequest struct {
-	Action                string          `json:"action"`
-	Root                  string          `json:"root"`
-	OutputPath            string          `json:"output_path"`
-	Staging               StagingMode     `json:"staging,omitempty"`
-	SourcePath            string          `json:"source_path,omitempty"`
-	TimeoutNanoseconds    int64           `json:"timeout_nanoseconds"`
-	MaxSQLiteConnections  int             `json:"max_sqlite_connections"`
-	SQLitePageCacheBytes  int64           `json:"sqlite_page_cache_bytes"`
-	IndexConfig           json.RawMessage `json:"index_config"`
-	ManifestBuildIdentity bool            `json:"manifest_build_identity"`
+	Action                 string          `json:"action"`
+	Root                   string          `json:"root"`
+	OutputPath             string          `json:"output_path"`
+	Staging                StagingMode     `json:"staging,omitempty"`
+	SourcePath             string          `json:"source_path,omitempty"`
+	GoMemorySoftLimitBytes int64           `json:"go_memory_soft_limit_bytes,omitempty"`
+	TimeoutNanoseconds     int64           `json:"timeout_nanoseconds"`
+	MaxSQLiteConnections   int             `json:"max_sqlite_connections"`
+	SQLitePageCacheBytes   int64           `json:"sqlite_page_cache_bytes"`
+	IndexConfig            json.RawMessage `json:"index_config"`
+	ManifestBuildIdentity  bool            `json:"manifest_build_identity"`
 }
 
 type workerFrame struct {
@@ -166,9 +172,20 @@ func (config workerIndexConfig) indexConfig() indexer.IndexConfig {
 		HTTPClientAliases: config.HTTPClientAliases, FriendProjects: config.FriendProjects}
 }
 
-// WorkerOptionsFromEnvironment parses the explicit process and hard-limit settings.
+// WorkerOptionsFromEnvironment parses explicit process and resource settings.
 func WorkerOptionsFromEnvironment() (WorkerOptions, error) {
-	return parseWorkerOptions(os.Getenv(WorkerProcessEnvironment), os.Getenv(WorkerCPUPercentEnvironment), os.Getenv(WorkerCommitBytesEnvironment))
+	options, err := parseWorkerOptions(os.Getenv(WorkerProcessEnvironment), os.Getenv(WorkerCPUPercentEnvironment), os.Getenv(WorkerCommitBytesEnvironment))
+	if err != nil {
+		return WorkerOptions{}, err
+	}
+	if raw := strings.TrimSpace(os.Getenv(WorkerGoMemorySoftBytesEnvironment)); raw != "" {
+		value, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || value <= 0 {
+			return WorkerOptions{}, fmt.Errorf("%s must be a positive byte count", WorkerGoMemorySoftBytesEnvironment)
+		}
+		options.GoMemorySoftLimitBytes = value
+	}
+	return normalizeWorkerOptions(options)
 }
 
 func parseWorkerOptions(isolated, cpuPercent, commitBytes string) (WorkerOptions, error) {
@@ -203,7 +220,10 @@ func normalizeWorkerOptions(options WorkerOptions) (WorkerOptions, error) {
 	if options.CPUPercent > 100 {
 		return WorkerOptions{}, errors.New("indexprep: worker CPU hard cap must be between 1 and 100 percent")
 	}
-	if options.CPUPercent > 0 || options.MemoryCommitLimitBytes > 0 {
+	if options.GoMemorySoftLimitBytes < 0 || (options.GoMemorySoftLimitBytes > 0 && options.MemoryCommitLimitBytes > 0 && uint64(options.GoMemorySoftLimitBytes) >= options.MemoryCommitLimitBytes) {
+		return WorkerOptions{}, errors.New("indexprep: worker Go soft memory budget must be non-negative and below the OS hard memory limit when both are configured")
+	}
+	if options.CPUPercent > 0 || options.MemoryCommitLimitBytes > 0 || options.GoMemorySoftLimitBytes > 0 {
 		options.Enabled = true
 	}
 	return options, nil
@@ -343,6 +363,13 @@ func RunWorkerMode(arguments []string, stdin io.Reader, stdout io.Writer) (bool,
 		return true, nil
 	}
 	encoder := json.NewEncoder(stdout)
+	if input.GoMemorySoftLimitBytes < 0 {
+		return writeWorkerError(encoder, errors.New("indexprep: invalid worker Go soft memory budget"))
+	}
+	if input.GoMemorySoftLimitBytes > 0 {
+		previous := debug.SetMemoryLimit(input.GoMemorySoftLimitBytes)
+		defer debug.SetMemoryLimit(previous)
+	}
 	var encodeMu sync.Mutex
 	var encodeErr error
 	request.IndexConfig.Progress = func(event indexprogress.Event) {
@@ -391,6 +418,7 @@ func runWorker(ctx context.Context, request Request, options WorkerOptions, acti
 	if err != nil {
 		return Result{}, err
 	}
+	input.GoMemorySoftLimitBytes = options.GoMemorySoftLimitBytes
 	executable, err := os.Executable()
 	if err != nil {
 		return Result{}, fmt.Errorf("indexprep: locate worker executable: %w", err)
@@ -498,7 +526,7 @@ func runWorker(ctx context.Context, request Request, options WorkerOptions, acti
 
 func workerUsage(options WorkerOptions, handle *workerHandle) *WorkerResourceUsage {
 	return &WorkerResourceUsage{Isolated: true, CPUPercent: options.CPUPercent,
-		MemoryCommitLimitBytes: options.MemoryCommitLimitBytes, PeakJobCommitBytes: handle.peakCommitBytes()}
+		MemoryCommitLimitBytes: options.MemoryCommitLimitBytes, GoMemorySoftLimitBytes: options.GoMemorySoftLimitBytes, PeakJobCommitBytes: handle.peakCommitBytes()}
 }
 
 func encodeWorkerRequest(request Request, action, sourcePath string) (workerRequest, error) {

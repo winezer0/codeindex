@@ -38,6 +38,7 @@ type PreparationWorkerUsage struct {
 	Isolated               bool   `json:"isolated"`
 	CPUPercent             uint32 `json:"cpu_percent,omitempty"`
 	MemoryCommitLimitBytes uint64 `json:"memory_commit_limit_bytes,omitempty"`
+	GoMemorySoftLimitBytes int64  `json:"go_memory_soft_limit_bytes,omitempty"`
 	PeakJobCommitBytes     uint64 `json:"peak_job_commit_bytes,omitempty"`
 }
 
