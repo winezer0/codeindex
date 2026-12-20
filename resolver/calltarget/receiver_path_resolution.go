@@ -15,7 +15,11 @@ func (r *Resolver) inferReceiverPathType(ctx *ResolverContext, edge *basetypes.E
 	if r == nil || ctx == nil || edge == nil || edge.Meta == nil {
 		return ""
 	}
-	parts := splitReceiverPath(edge.Meta[basetypes.MetaReceiverPath])
+	pathFact := edge.Meta[basetypes.MetaReceiverPath]
+	parts := splitReceiverPath(pathFact)
+	if edgeLanguage(edge) == basetypes.LanguageRust && len(parts) < 2 {
+		parts = splitReceiverPath(edge.Meta[basetypes.MetaRustRecv])
+	}
 	if len(parts) < 2 {
 		return ""
 	}
@@ -51,11 +55,58 @@ func (r *Resolver) receiverPathRootType(ctx *ResolverContext, edge *basetypes.Ed
 	if root == "" {
 		return ""
 	}
+	if edgeLanguage(edge) == basetypes.LanguageRust && root == "self" {
+		if owner := rustMemberOwnerType(ctx, edge); owner != "" {
+			return owner
+		}
+	}
 	if imported, ok := receiverPathImport(ctx, edge, root); ok {
 		return imported.importPath
 	}
-	local := r.receiverLocalNode(ctx, edge, root)
+	local := r.receiverLocalByName(ctx, edge, root)
 	return r.receiverNodeType(ctx, local, map[string]bool{})
+}
+
+// rustMemberOwnerType derives a Rust self type from its owner or lexical Self binding.
+func rustMemberOwnerType(ctx *ResolverContext, edge *basetypes.Edge) string {
+	if ctx == nil || edge == nil || edge.From == "" {
+		return ""
+	}
+	for _, ownerEdge := range ctx.outEdgesByNode[edge.From] {
+		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		owner := ctx.nodeByID[ownerEdge.To]
+		if owner == nil {
+			continue
+		}
+		return qualifiedReceiverType(owner.PkgName, typeNameFromNode(owner), owner.Name)
+	}
+	selected := lexicalLookup(ctx, edge, "self")
+	if selected.State != basetypes.LexicalBound || selected.Binding.TypeName == "" {
+		return ""
+	}
+	typeName := selected.Binding.TypeName
+	if rustOuterReceiverType(typeName) == "Self" {
+		typeEdge := *edge
+		typeEdge.Meta = map[string]any{
+			basetypes.MetaLexicalName:      "Self",
+			basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceType,
+		}
+		ownerType := lexicalLookup(ctx, &typeEdge, "Self")
+		if ownerType.State != basetypes.LexicalBound || ownerType.Binding.TypeName == "" {
+			return ""
+		}
+		typeName = ownerType.Binding.TypeName
+	}
+	if strings.Contains(typeName, "::") {
+		return rustOuterReceiverType(typeName)
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil {
+		return ""
+	}
+	return qualifiedReceiverType(caller.PkgName, rustOuterReceiverType(typeName), typeName)
 }
 
 func receiverPathImport(ctx *ResolverContext, edge *basetypes.Edge, root string) (importedSymbol, bool) {
@@ -180,7 +231,7 @@ func (r *Resolver) receiverContextManagerType(ctx *ResolverContext, manager *bas
 		}
 		signature := langmeta.ReturnSignature{ReturnTypes: spec.returnTypes, AwaitedReturnType: spec.awaitedReturnType,
 			ReturnPackage: spec.returnPackage, ResultProjection: spec.resultProjection}
-			awaited := methodName == "__aenter__"
+		awaited := methodName == "__aenter__"
 		enteredPackage, enteredType := signature.ReceiverAt(manager.Language, packagePath, 0, awaited, false)
 		if enteredPackage == "" || enteredType == "" {
 			continue
@@ -340,8 +391,16 @@ func (r *Resolver) receiverPathFieldType(ctx *ResolverContext, current, member s
 func (r *Resolver) receiverPathFieldTypeForEdge(ctx *ResolverContext, edge *basetypes.Edge, current, member string) string {
 	current = strings.TrimLeft(strings.TrimSpace(current), "*")
 	packagePath, typeName := splitReceiverType(current)
-	if candidate := receiverPathFieldCandidate(ctx, edge, packagePath, typeName, member); candidate != nil {
+	candidate := receiverPathFieldCandidate(ctx, edge, packagePath, typeName, member)
+	if candidate != nil {
 		raw, _ := candidate.Meta[basetypes.MetaFieldType].(string)
+		if edgeLanguage(edge) == basetypes.LanguageRust {
+			qualified := qualifyRustReceiverFieldImport(ctx, candidate, raw)
+			if qualified != raw || strings.Contains(raw, "::") {
+				return qualified
+			}
+			return qualifiedReceiverFieldType(qualified, packagePath)
+		}
 		if edge != nil {
 			raw = qualifyReceiverFieldImport(ctx, candidate, raw)
 		}
@@ -390,7 +449,13 @@ func receiverPathScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, candid
 
 // qualifyReceiverFieldImport maps a source package's import alias to the imported type's canonical path.
 func qualifyReceiverFieldImport(ctx *ResolverContext, field *basetypes.Node, raw string) string {
-	if ctx == nil || field == nil || !strings.Contains(raw, ".") {
+	if ctx == nil || field == nil {
+		return raw
+	}
+	if field.Language == basetypes.LanguageRust {
+		return qualifyRustReceiverFieldImport(ctx, field, raw)
+	}
+	if !strings.Contains(raw, ".") {
 		return raw
 	}
 	qualifier, typeName := splitReceiverType(strings.TrimLeft(strings.TrimSpace(raw), "*"))
@@ -402,6 +467,57 @@ func qualifyReceiverFieldImport(ctx *ResolverContext, field *basetypes.Node, raw
 		return imported.importPath + "." + typeName
 	}
 	return raw
+}
+
+// qualifyRustReceiverFieldImport resolves an imported generic outer type using
+// the imports in the file that declares the field, preserving its type arguments.
+func qualifyRustReceiverFieldImport(ctx *ResolverContext, field *basetypes.Node, raw string) string {
+	base, suffix := rustOuterTypeSuffix(raw)
+	if base == "" || strings.Contains(base, "::") {
+		return raw
+	}
+	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
+	if imported, ok := ctx.importAliasesByFile[key][base]; ok && imported.importPath != "" {
+		name := imported.name
+		if name == "" || name == "*" {
+			name = base
+		}
+		return strings.TrimSuffix(imported.importPath, "::") + "::" + name + suffix
+	}
+	var selected string
+	for _, binding := range ctx.bindingsByFile[key] {
+		if binding.Language != basetypes.LanguageRust || binding.LocalName != base || binding.ImportPath == "" {
+			continue
+		}
+		name := binding.ImportedName
+		if name == "" || name == "*" {
+			name = base
+		}
+		qualified := strings.TrimSuffix(binding.ImportPath, "::") + "::" + name + suffix
+		if selected != "" && selected != qualified {
+			return raw
+		}
+		selected = qualified
+	}
+	if selected != "" {
+		return selected
+	}
+	return raw
+}
+
+// rustOuterTypeSuffix splits a Rust type's outer path from its generic arguments.
+func rustOuterTypeSuffix(raw string) (string, string) {
+	raw = strings.TrimSpace(raw)
+	for strings.HasPrefix(raw, "&") || strings.HasPrefix(raw, "*") {
+		raw = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(raw, "&"), "*"))
+		if strings.HasPrefix(raw, "mut ") {
+			raw = strings.TrimSpace(strings.TrimPrefix(raw, "mut "))
+		}
+	}
+	if index := strings.IndexByte(raw, '<'); index >= 0 && strings.HasSuffix(raw, ">") {
+		return strings.TrimSpace(raw[:index]), raw[index:]
+	}
+	return raw, ""
 }
 
 // goFieldCandidate resolves a Go field only from the exact value type carried by its receiver path.

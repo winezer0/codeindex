@@ -145,7 +145,7 @@ func rustReceiverImportScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, 
 	}
 	qualifier := qualifiedReceiverPackage(receiver)
 	for _, binding := range ctx.BindingsFor(caller) {
-		if binding.Language != basetypes.LanguageRust || binding.ImportPath != qualifier || binding.ImportedName != simpleTypeName(receiver) {
+		if binding.Language != basetypes.LanguageRust || binding.ImportPath != qualifier || binding.ImportedName != simpleTypeName(rustOuterReceiverType(receiver)) {
 			continue
 		}
 		for _, node := range ctx.NodesInUnit(binding.TargetUnitID, candidate.Name) {
@@ -155,6 +155,12 @@ func rustReceiverImportScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, 
 		}
 	}
 	return false, true
+}
+
+// rustOuterReceiverType removes type arguments when selecting methods on a generic receiver.
+func rustOuterReceiverType(receiver string) string {
+	base, _ := rustOuterTypeSuffix(receiver)
+	return base
 }
 
 // rustModuleFunction selects a qualified free function through its persisted module unit.

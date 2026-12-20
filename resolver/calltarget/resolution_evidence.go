@@ -362,7 +362,13 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 		}
 		return nil
 	}
-	if receiver == "" {
+	return r.receiverLocalByName(ctx, e, receiver)
+}
+
+// receiverLocalByName resolves a source identifier without applying receiver
+// value identities that may describe a larger selector expression.
+func (r *Resolver) receiverLocalByName(ctx *ResolverContext, e *basetypes.Edge, receiver string) *basetypes.Node {
+	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
 		return nil
 	}
 	if selected, applicable := lexicalReceiverLocal(ctx, e, receiver); applicable {

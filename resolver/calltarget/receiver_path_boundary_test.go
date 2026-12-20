@@ -156,6 +156,73 @@ func TestReceiverPathImportedRoots(t *testing.T) {
 	require.Empty(t, resolver.receiverPathFieldType(ctx, "p.Root", "missing"))
 }
 
+// TestRustGenericReceiverFieldUsesDeclarationFileImport preserves exact module identity across field paths.
+func TestRustGenericReceiverFieldUsesDeclarationFileImport(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, Name: "run", Language: basetypes.LanguageRust, ScopeID: "scope", FilePath: "error.rs"}
+	owner := &basetypes.Node{ID: "owner", Kind: basetypes.KindType, Name: "Error", Language: basetypes.LanguageRust, ScopeID: "scope", PkgName: "src", TypeName: "Error"}
+	field := &basetypes.Node{
+		ID: "inner-field", Kind: basetypes.KindField, Name: "inner", Language: basetypes.LanguageRust,
+		ScopeID: "scope", FilePath: "lib.rs", PkgName: "src", TypeName: "Error",
+		Meta: map[string]any{basetypes.MetaReceiver: "Error", basetypes.MetaFieldType: "Own<ErrorImpl>"},
+	}
+	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
+	ctx := &ResolverContext{
+		nodeByID: map[string]*basetypes.Node{caller.ID: caller, owner.ID: owner},
+		outEdgesByNode: map[string][]*basetypes.Edge{
+			caller.ID: {{From: caller.ID, To: owner.ID, Kind: basetypes.EdgeMemberOf}},
+		},
+		nodesByName: map[string][]*basetypes.Node{"inner": {field}},
+		importAliasesByFile: map[importBindingFileKey]map[string]importedSymbol{
+			key: {"Own": {importPath: "crate::ptr", name: "Own"}},
+		},
+	}
+	edge := &basetypes.Edge{
+		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaRustRecv: "self.inner"},
+	}
+
+	resolver := New(newTestStore())
+	require.Equal(t, basetypes.LanguageRust, edgeLanguage(edge))
+	require.Equal(t, []string{"self", "inner"}, splitReceiverPath(edge.Meta[basetypes.MetaRustRecv]))
+	require.Same(t, field, receiverPathFieldCandidate(ctx, edge, "src", "Error", "inner"))
+	require.Equal(t, "crate::ptr::Own<ErrorImpl>", qualifyRustReceiverFieldImport(ctx, field, "Own<ErrorImpl>"))
+	require.Equal(t, "Error", resolver.memberOwnerType(ctx, caller.ID))
+	require.Equal(t, "src.Error", rustMemberOwnerType(ctx, edge))
+	require.Equal(t, "crate::ptr::Own<ErrorImpl>", resolver.receiverPathFieldTypeForEdge(ctx, edge, "src.Error", "inner"))
+	got := resolver.inferReceiverPathType(ctx, edge)
+	require.Equal(t, "crate::ptr::Own<ErrorImpl>", got)
+	require.Equal(t, basetypes.ReceiverEvidenceTyped, edge.Meta[basetypes.MetaReceiverEvidence])
+}
+
+// TestRustSelfReceiverPathUsesScopedLexicalType resolves self fields without requiring a member edge.
+func TestRustSelfReceiverPathUsesScopedLexicalType(t *testing.T) {
+	store := newTestStore()
+	caller := builtinBoundaryNode(t, "run", "error.rs", basetypes.LanguageRust, basetypes.KindMethod)
+	caller.PkgName = "src"
+	caller.InitNodeID()
+	field := builtinBoundaryNode(t, "inner", "lib.rs", basetypes.LanguageRust, basetypes.KindField)
+	field.PkgName, field.TypeName = "src", "Error"
+	field.Meta = map[string]any{basetypes.MetaReceiver: "Error", basetypes.MetaFieldType: "Own<ErrorImpl>"}
+	field.InitNodeID()
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, field}, nil))
+	at := basetypes.LexicalPosition{Line: 2, Column: 5}
+	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{
+		{Name: "self", Kind: basetypes.LexicalParameter, TypeName: "Self", Declaration: at, VisibleFrom: at, InitializedAt: &at, Stable: true, Ordered: true},
+		{Name: "Self", Namespace: basetypes.LexicalNamespaceType, Kind: basetypes.LexicalType, TypeName: "Error", VisibleFrom: at, InitializedAt: &at, Stable: true, Implicit: true},
+	})
+	ctx := mustBuildResolverContext(t, t.Context(), store)
+	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
+	ctx.importAliasesByFile[key] = map[string]importedSymbol{"Own": {importPath: "crate::ptr", name: "Own"}}
+	edge := &basetypes.Edge{
+		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
+		Meta: map[string]any{basetypes.MetaRustRecv: "self.inner", basetypes.MetaLexicalName: "self"},
+	}
+
+	require.Equal(t, "src.Error", rustMemberOwnerType(ctx, edge))
+	require.Equal(t, "crate::ptr::Own<ErrorImpl>", New(store).inferReceiverPathType(ctx, edge))
+}
+
 // TestGoFieldResolutionUsesExactReturnAndImportIdentity follows a constructor result into its declared field type.
 func TestGoFieldResolutionUsesExactReturnAndImportIdentity(t *testing.T) {
 	store := newTestStore()

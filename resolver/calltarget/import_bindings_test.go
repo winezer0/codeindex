@@ -59,6 +59,15 @@ func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) 
 	}
 }
 
+func TestApplyReceiverImportBindingPreservesPythonTypeIdentity(t *testing.T) {
+	edge := &basetypes.Edge{
+		To:   basetypes.ToNode{Language: basetypes.LanguagePython, NodeKind: basetypes.KindMethod, Name: "save"}.ToNodeID(),
+		Meta: map[string]any{basetypes.MetaReceiverType: "UserRepository"},
+	}
+	applyReceiverImportBinding(edge, "UserRepository", "repository")
+	require.Equal(t, "UserRepository", edge.Meta[basetypes.MetaReceiverType])
+}
+
 func TestImportBindingAliasesUsesExplicitLocalAliasEvidence(t *testing.T) {
 	target := &basetypes.ToNode{PkgName: "WorkerAlias"}
 	for _, tc := range []struct {

@@ -278,6 +278,9 @@ func (facts receiverResolutionFacts) HasScopedAncestor(receiverType string, cand
 
 // receiverResolutionRequest adapts resolver indexes to the read-only decision boundary.
 func receiverResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge, receiverType string, candidates []*basetypes.Node) callresolution.ReceiverRequest {
+	if edgeLanguage(edge) == basetypes.LanguageRust {
+		receiverType, _ = rustOuterTypeSuffix(receiverType)
+	}
 	return callresolution.ReceiverRequest{
 		Candidates: candidates, ReceiverType: simpleTypeName(receiverType),
 		Facts: receiverResolutionFacts{ctx: ctx, edge: edge},
@@ -393,9 +396,9 @@ func applyReceiverImportBinding(edge *basetypes.Edge, localName, importPath stri
 	if edge == nil || edge.Meta == nil || localName == "" || importPath == "" {
 		return
 	}
-	// Rust imports identify modules separately from the type selected by the
-	// lexical adapter. Replacing that type with the module loses the receiver.
-	if edgeLanguage(edge) == basetypes.LanguageRust {
+	// Rust and Python imports identify modules separately from the type selected
+	// by the lexical adapter. Replacing that type with the module loses the receiver.
+	if edgeLanguage(edge) == basetypes.LanguageRust || edgeLanguage(edge) == basetypes.LanguagePython {
 		return
 	}
 	if strings.HasPrefix(strings.TrimSpace(importPath), ".") {
