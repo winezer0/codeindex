@@ -7,6 +7,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestQualifiedSemanticReceiverRejectsPriorGraphs invalidates graphs that split promoted calls from their argument bindings.
+func TestQualifiedSemanticReceiverRejectsPriorGraphs(t *testing.T) {
+	previous := currentMetadata()
+	previous.ResolverRuleRevision = 129
+	wire, err := json.Marshal(previous)
+	require.NoError(t, err)
+	require.True(t, ContractStale(string(wire)))
+	require.True(t, RuntimeContractStale(string(wire), false))
+	require.True(t, RuntimeContractStale(string(wire), true))
+}
+
 // TestReceiverAllocationBindingsRejectPriorGraphs invalidates graphs missing default-receiver allocation proof.
 func TestReceiverAllocationBindingsRejectPriorGraphs(t *testing.T) {
 	previous := currentMetadata()

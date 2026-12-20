@@ -19,7 +19,7 @@ import (
 	graphadapter "github.com/winezer0/codeindex/projectindex/adapter"
 )
 
-// TestNativeUnknownAddressGapHTTP verifies source diagnostics through the real SQLite overlay and HTTP route.
+// TestNativeUnknownAddressGapHTTP verifies compact gap evidence through the real SQLite overlay and HTTP route.
 func TestNativeUnknownAddressGapHTTP(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping native SQLite overlay and HTTP acceptance in short mode")
@@ -29,7 +29,7 @@ func TestNativeUnknownAddressGapHTTP(t *testing.T) {
 	}
 }
 
-// checkNativeUnknownAddressGapHTTP loads the native fixture and verifies located gap projection.
+// checkNativeUnknownAddressGapHTTP verifies compact evidence without recreating removed diagnostic provenance.
 func checkNativeUnknownAddressGapHTTP(t *testing.T, language string) {
 	t.Helper()
 	root := t.TempDir()
@@ -52,9 +52,10 @@ func checkNativeUnknownAddressGapHTTP(t *testing.T, language string) {
 	response := productionFlowHTTP(t, state, flowSearchRequest{FromIDs: []string{from.ID}, ToIDs: []string{to.ID}, Depth: 16, MaxPaths: 8, IncludeDataFlow: true})
 	var found bool
 	for _, gap := range response.diagnosticsFor(basetypes.FlowTaint).GapEvidence {
-		found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic != nil && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+		found = found || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil && gap.BreakpointNodeID == from.ID
 	}
-	require.True(t, found, "HTTP response must retain the located unknown-address diagnostic: %+v", response)
+	require.True(t, found, "HTTP response must retain the compact unknown-address gap on the actual source: %+v", response)
+	require.True(t, response.diagnosticsFor(basetypes.FlowTaint).CoverageLimited)
 	isolated := nativeFlowHTTPNode(t, prepared.Queries, "unknownNativeIsolated")
 	response = productionFlowHTTP(t, state, flowSearchRequest{FromIDs: []string{from.ID}, ToIDs: []string{isolated.ID}, Depth: 16, MaxPaths: 8, IncludeDataFlow: true})
 	require.Empty(t, response.DataPaths)
@@ -79,7 +80,7 @@ func checkNativeUnknownAddressGapHTTP(t *testing.T, language string) {
 	require.Equal(t, toolscontract.FlowPairIncomplete, result.Pairs[0].State)
 	var ruleGap bool
 	for _, gap := range result.Gaps {
-		ruleGap = ruleGap || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic != nil && gap.Diagnostic.Line > 0 && gap.Diagnostic.Column > 0
+		ruleGap = ruleGap || gap.Code == basetypes.GapValueDefinitionMissing && gap.Diagnostic == nil && gap.BreakpointNodeID == from.ID
 	}
-	require.True(t, ruleGap, "rule query must retain the located diagnostic: %+v", result)
+	require.True(t, ruleGap, "rule query must retain the same compact source gap: %+v", result)
 }
