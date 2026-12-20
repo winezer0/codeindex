@@ -384,16 +384,8 @@ func receiverEvidenceSource(e *basetypes.Edge) string {
 // inferReceiverVariableType infers explicit receiver type through local variable definitions in the same function.
 func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge, methodName string) string {
 	facts := &receiverVariableFacts{resolver: r, ctx: ctx, edge: e, methodName: methodName, receiver: edgeReceiverName(e)}
-	if local := facts.receiverLocal(); local != nil {
-		if typed := r.receiverNodeType(ctx, local, map[string]bool{}); typed != "" {
-			if e.Meta == nil {
-				e.Meta = make(map[string]any)
-			}
-			e.Meta[basetypes.MetaReceiverType], e.Meta[basetypes.MetaReceiverEvidence] = typed, basetypes.ReceiverEvidenceTyped
-			return typed
-		}
-	}
-	return callresolution.InferReceiverType(facts).TypeName
+	result := callresolution.InferReceiverType(facts)
+	return result.TypeName
 }
 
 type receiverVariableFacts struct {
@@ -423,7 +415,7 @@ func (facts *receiverVariableFacts) Factory() string {
 func (facts *receiverVariableFacts) receiverLocal() *basetypes.Node {
 	if !facts.localRead {
 		facts.localRead = true
-		if facts.receiver != "" {
+		if facts.receiver != "" || len(basetypes.CallReceiverValues(facts.edge.Meta)) > 0 {
 			facts.local = facts.resolver.receiverLocalNode(facts.ctx, facts.edge, facts.receiver)
 		}
 	}

@@ -177,31 +177,46 @@ func (r *Resolver) factoryReceiverRequest(ctx *ResolverContext, call *basetypes.
 	}
 	receiver := edgeReceiverName(call)
 	bindings := make(map[*basetypes.Edge]struct{})
-	for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
-		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
-			continue
-		}
-		local := ctx.nodeByID[ownerEdge.From]
-		if !receiverLocalInCall(local, call) || !receiverNameMatches(local, receiver) {
-			continue
-		}
-		for _, binding := range ctx.inEdgesByNode[local.ID] {
-			if !isPriorReturnsTo(binding, call) {
-				continue
-			}
-			bindings[binding] = struct{}{}
-		}
+	receiverValues := basetypes.CallReceiverValues(call.Meta)
+	if len(receiverValues) > 1 {
+		return callresolution.FactoryReceiverRequest{MethodName: methodName, CallArity: receiverCallArgCount(call), Catalog: factoryCatalogAdapter{}}
 	}
-	if len(bindings) == 0 {
-		candidates := ctx.edges
-		if ctx.returnsToByFile != nil {
-			candidates = ctx.returnsToByFile[call.SourceFile]
+	if len(receiverValues) == 1 {
+		local := ctx.nodeByID[receiverValues[0]]
+		if receiverLocalInCall(local, call) && sameScopeTarget(ctx, local.ID, caller.ID) {
+			for _, binding := range ctx.inEdgesByNode[local.ID] {
+				if isPriorReturnsTo(binding, call) {
+					bindings[binding] = struct{}{}
+				}
+			}
 		}
-		for _, binding := range candidates {
-			if !isFactoryBindingForReceiver(ctx, binding, call, receiver) {
+	} else {
+		for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
+			if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
 				continue
 			}
-			bindings[binding] = struct{}{}
+			local := ctx.nodeByID[ownerEdge.From]
+			if !receiverLocalInCall(local, call) || !receiverNameMatches(local, receiver) {
+				continue
+			}
+			for _, binding := range ctx.inEdgesByNode[local.ID] {
+				if !isPriorReturnsTo(binding, call) {
+					continue
+				}
+				bindings[binding] = struct{}{}
+			}
+		}
+		if len(bindings) == 0 {
+			candidates := ctx.edges
+			if ctx.returnsToByFile != nil {
+				candidates = ctx.returnsToByFile[call.SourceFile]
+			}
+			for _, binding := range candidates {
+				if !isFactoryBindingForReceiver(ctx, binding, call, receiver) {
+					continue
+				}
+				bindings[binding] = struct{}{}
+			}
 		}
 	}
 	field := ""

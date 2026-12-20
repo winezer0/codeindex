@@ -5,6 +5,9 @@ import (
 
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta"
+	"github.com/winezer0/parser/langmeta/externalapi"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // inferReceiverPathType resolves a bounded selector chain from existing graph facts.
@@ -84,13 +87,54 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 			}
 		}
 	}
+	// A call result's exact catalog signature establishes its static receiver
+	// type independently of candidate content-flow edges into the same value.
+	// Resolve this type fact before considering those weaker flow edges.
+	returnType := ""
+	for _, incoming := range ctx.inEdgesByNode[node.ID] {
+		if incoming == nil || incoming.Kind != basetypes.EdgeReturnsTo {
+			continue
+		}
+		source := ctx.nodeByID[incoming.From]
+		if incoming.Meta[basetypes.MetaReturnsToCall] == true {
+			source = receiverCurrentReturnSource(ctx, incoming)
+		}
+		if basetypes.IsCandidateNode(source) {
+			return ""
+		}
+		typed, declared := receiverDeclaredReturnType(ctx, source, incoming)
+		if !declared {
+			typed, declared = receiverCatalogReturnType(source, incoming)
+			if !declared {
+				typed = receiverCallableReturnType(source, incoming)
+			}
+		}
+		if typed == "" {
+			continue
+		}
+		if returnType != "" && returnType != typed {
+			return ""
+		}
+		returnType = typed
+	}
+	if returnType != "" {
+		return returnType
+	}
 	selected := ""
 	for _, incoming := range ctx.inEdgesByNode[node.ID] {
 		if incoming == nil || (incoming.Kind != basetypes.EdgeValueFlow && incoming.Kind != basetypes.EdgeReturnsTo) {
 			continue
 		}
 		if basetypes.IsCandidateValueEdge(incoming) {
-			return ""
+			if incoming.Kind != basetypes.EdgeValueFlow {
+				return ""
+			}
+			typed := r.receiverContextManagerType(ctx, ctx.nodeByID[incoming.From], seen)
+			if typed == "" || (selected != "" && selected != typed) {
+				return ""
+			}
+			selected = typed
+			continue
 		}
 		source := ctx.nodeByID[incoming.From]
 		if incoming.Kind == basetypes.EdgeReturnsTo {
@@ -118,6 +162,56 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 		selected = typed
 	}
 	return selected
+}
+
+// receiverContextManagerType infers an entered value only when an exact manager
+// type declares a unique enter-method result in the existing API catalog.
+func (r *Resolver) receiverContextManagerType(ctx *ResolverContext, manager *basetypes.Node, seen map[string]bool) string {
+	managerType := r.receiverNodeType(ctx, manager, seen)
+	packagePath, receiverType := splitReceiverType(strings.TrimLeft(strings.TrimSpace(managerType), "*"))
+	if packagePath == "" || receiverType == "" || manager == nil {
+		return ""
+	}
+	selected := ""
+	for _, methodName := range []string{"__enter__", "__aenter__"} {
+		spec, ok := lookupMethodResultAPI(manager.Language, packagePath, receiverType, methodName)
+		if !ok {
+			continue
+		}
+		signature := langmeta.ReturnSignature{ReturnTypes: spec.returnTypes, AwaitedReturnType: spec.awaitedReturnType,
+			ReturnPackage: spec.returnPackage, ResultProjection: spec.resultProjection}
+			awaited := methodName == "__aenter__"
+		enteredPackage, enteredType := signature.ReceiverAt(manager.Language, packagePath, 0, awaited, false)
+		if enteredPackage == "" || enteredType == "" {
+			continue
+		}
+		_, standard := stdlib.LookupType(manager.Language, enteredPackage, enteredType)
+		_, external := externalapi.LookupType(manager.Language, enteredPackage, enteredType)
+		if !standard && !external {
+			continue
+		}
+		typed := qualifiedReceiverType(enteredPackage, enteredType, enteredType)
+		if selected != "" && selected != typed {
+			return ""
+		}
+		selected = typed
+	}
+	return selected
+}
+
+// receiverDeclaredNodeType returns only a type declared on the value itself.
+// Propagated identity-flow is considered later so downstream call arguments or
+// outputs cannot outrank a direct constructor for the current receiver.
+func (r *Resolver) receiverDeclaredNodeType(ctx *ResolverContext, node *basetypes.Node) string {
+	if r == nil || ctx == nil || node == nil || basetypes.IsCandidateNode(node) {
+		return ""
+	}
+	for _, edge := range ctx.outEdgesByNode[node.ID] {
+		if edge != nil && (edge.Kind == basetypes.EdgeTypedAs || edge.Kind == basetypes.EdgeTypeCandidate) {
+			return r.receiverTypedType(ctx, node.ID)
+		}
+	}
+	return ""
 }
 
 // receiverCurrentReturnSource follows the current callsite target while return bindings await reconciliation.

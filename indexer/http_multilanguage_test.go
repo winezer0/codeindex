@@ -173,7 +173,7 @@ func checkHTTPLanguageQueries(t *testing.T, store graph_store.Store, fixture htt
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "urllibContextCustomInput", true), languageBaselineEndpoint(t, nodes, "urllibContextCustomOut", false), true)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "urllibContextInput", true), languageBaselineEndpoint(t, nodes, "urllibContextOtherOut", false), false)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "urllibPartialInput", true), languageBaselineEndpoint(t, nodes, "urllibOtherOut", false), false)
-		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "hookInput", true), languageBaselineEndpoint(t, nodes, "hookOut", false), true)
+		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "hookInput", true), languageBaselineEndpoint(t, nodes, "hookOut", false), false)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "jsonInput", true), languageBaselineEndpoint(t, nodes, "jsonOut", false), false)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "httpxJsonInput", true), languageBaselineEndpoint(t, nodes, "httpxJsonOut", false), false)
 		checkHTTPFieldCandidate(t, engine, languageBaselineEndpoint(t, nodes, "decodedRequest", false), languageBaselineEndpoint(t, nodes, "jsonOut", false))

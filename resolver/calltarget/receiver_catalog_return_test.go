@@ -65,6 +65,21 @@ func TestReceiverCatalogReturnAuthority(t *testing.T) {
 	}
 }
 
+func TestReceiverCatalogReturnTypeSeparatesTypeFromCandidateContentFlow(t *testing.T) {
+	callee := &basetypes.Node{Kind: basetypes.KindFunction, Language: basetypes.LanguagePython, PkgName: "httpx", Name: "Client",
+		ModuleClass: basetypes.ModuleDependency, DeclarationOrigin: basetypes.DeclarationSynthetic, ResolutionState: basetypes.ResolutionExternal}
+	callee.InitNodeID()
+	binding := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: callee.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate, basetypes.MetaReturnsToCall: true}}
+	if got, found := receiverCatalogReturnType(callee, binding); !found || got != "httpx.Client" {
+		t.Fatalf("candidate call return type = (%q, %v), want (httpx.Client, true)", got, found)
+	}
+	delete(binding.Meta, basetypes.MetaReturnsToCall)
+	if got, found := receiverCatalogReturnType(callee, binding); found || got != "" {
+		t.Fatalf("candidate content binding without call identity acquired type (%q, %v)", got, found)
+	}
+}
+
 // TestReceiverNodeTypeUsesCatalogReturnSlots exercises the production receiver path rather than only the signature adapter.
 func TestReceiverNodeTypeUsesCatalogReturnSlots(t *testing.T) {
 	callee := &basetypes.Node{Kind: basetypes.KindFunction, Name: "NewRequest", PkgName: "net/http", Language: basetypes.LanguageGo,
@@ -88,5 +103,54 @@ func TestReceiverNodeTypeUsesCatalogReturnSlots(t *testing.T) {
 	binding.Meta[basetypes.MetaCandidate] = true
 	if got := resolver.receiverNodeType(ctx, local, map[string]bool{}); got != "" {
 		t.Fatalf("candidate slot became authoritative: %q", got)
+	}
+}
+
+func TestReceiverNodeTypeUsesExactCallTypeBeforeCandidateContentFlow(t *testing.T) {
+	callee := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Client", PkgName: "httpx", Language: basetypes.LanguagePython,
+		ModuleClass: basetypes.ModuleDependency, DeclarationOrigin: basetypes.DeclarationSynthetic, ResolutionState: basetypes.ResolutionExternal}
+	callee.InitNodeID()
+	local := &basetypes.Node{Kind: basetypes.KindVariable, Name: "client", PkgName: "app", Language: basetypes.LanguagePython, ScopeID: "httpx-return-scope"}
+	local.InitNodeID()
+	unknown := &basetypes.Node{Kind: basetypes.KindVariable, Name: "hooks", PkgName: "app", Language: basetypes.LanguagePython, ScopeID: local.ScopeID}
+	unknown.InitNodeID()
+	flow := &basetypes.Edge{Kind: basetypes.EdgeValueFlow, From: unknown.ID, To: local.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate}}
+	binding := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: callee.ID, To: local.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate, basetypes.MetaReturnsToCall: true, basetypes.MetaReturnPosition: 0}}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{callee.ID: callee, local.ID: local, unknown.ID: unknown},
+		inEdgesByNode: map[string][]*basetypes.Edge{local.ID: {flow, binding}}}
+	if got := (&Resolver{}).receiverNodeType(ctx, local, map[string]bool{}); got != "httpx.Client" {
+		t.Fatalf("exact external call type = %q", got)
+	}
+	ctx.inEdgesByNode[local.ID] = []*basetypes.Edge{flow}
+	if got := (&Resolver{}).receiverNodeType(ctx, local, map[string]bool{}); got != "" {
+		t.Fatalf("candidate content flow alone acquired receiver type %q", got)
+	}
+}
+
+func TestReceiverNodeTypeUsesCatalogContextManagerReturnType(t *testing.T) {
+	callee := &basetypes.Node{Kind: basetypes.KindFunction, Name: "AsyncClient", PkgName: "httpx", Language: basetypes.LanguagePython,
+		ModuleClass: basetypes.ModuleDependency, DeclarationOrigin: basetypes.DeclarationSynthetic, ResolutionState: basetypes.ResolutionExternal}
+	callee.InitNodeID()
+	manager := &basetypes.Node{Kind: basetypes.KindLocal, Name: "manager", FilePath: "main.py", Language: basetypes.LanguagePython, ScopeID: "context-manager-scope", StartLine: 4}
+	manager.InitNodeID()
+	client := &basetypes.Node{Kind: basetypes.KindLocal, Name: "client", FilePath: "main.py", Language: basetypes.LanguagePython, ScopeID: manager.ScopeID, StartLine: 4}
+	client.InitNodeID()
+	hooks := &basetypes.Node{Kind: basetypes.KindParam, Name: "hooks", FilePath: "main.py", Language: basetypes.LanguagePython, ScopeID: manager.ScopeID, StartLine: 3}
+	hooks.InitNodeID()
+	callResult := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: callee.ID, To: manager.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate, basetypes.MetaReturnsToCall: true, basetypes.MetaReturnPosition: 0}}
+	hookFlow := &basetypes.Edge{Kind: basetypes.EdgeValueFlow, From: hooks.ID, To: manager.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate}}
+	contextBinding := &basetypes.Edge{Kind: basetypes.EdgeValueFlow, From: manager.ID, To: client.ID,
+		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate}}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{callee.ID: callee, manager.ID: manager, client.ID: client, hooks.ID: hooks},
+		inEdgesByNode: map[string][]*basetypes.Edge{manager.ID: {hookFlow, callResult}, client.ID: {contextBinding}}}
+	if got := (&Resolver{}).receiverNodeType(ctx, client, map[string]bool{}); got != "httpx.AsyncClient" {
+		t.Fatalf("entered context manager receiver type = %q", got)
+	}
+	if !basetypes.IsCandidateValueEdge(contextBinding) {
+		t.Fatal("context-manager inference upgraded candidate content flow")
 	}
 }

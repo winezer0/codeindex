@@ -123,7 +123,7 @@ func TestLocalTypedAsTypeRejectsTruncatedValueFlow(t *testing.T) {
 	}
 	call := &basetypes.Edge{From: "caller", To: "unresolved", Kind: basetypes.EdgeCalls}
 	facts := &receiverVariableFacts{resolver: resolver, ctx: resolverContext, edge: call, local: &basetypes.Node{ID: "value-0", Kind: basetypes.KindLocal}, localRead: true}
-	if got := facts.TypedAs(); got != "" || call.Meta[basetypes.MetaTypeDecisionReason] != string(basetypes.TypeDecisionValueFlowLimit) {
+	if got := facts.ValueFlow(); got != "" || call.Meta[basetypes.MetaTypeDecisionReason] != string(basetypes.TypeDecisionValueFlowLimit) {
 		t.Fatalf("truncated receiver facts = %q, metadata=%v", got, call.Meta)
 	}
 }
@@ -440,6 +440,22 @@ func TestReceiverLocalNodeSelectsLatestVisibleBinding(t *testing.T) {
 		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Send", Language: basetypes.LanguageGo, IsResolved: false}.ToNodeID()}
 	if got := New(graph_memory.New()).receiverLocalNode(ctx, call, "client"); got != second {
 		t.Fatalf("receiverLocalNode() = %#v", got)
+	}
+}
+
+func TestReceiverLocalNodeUsesUniqueParserValueIdentity(t *testing.T) {
+	owner := &basetypes.Node{ID: "owner", Kind: basetypes.KindFunction, ScopeID: "scope"}
+	client := &basetypes.Node{ID: "client", Kind: basetypes.KindLocal, Name: "client", FilePath: "main.py", ScopeID: "scope", StartLine: 4}
+	other := &basetypes.Node{ID: "other", Kind: basetypes.KindLocal, Name: "other", FilePath: "main.py", ScopeID: "scope", StartLine: 5}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{owner.ID: owner, client.ID: client, other.ID: other}}
+	call := &basetypes.Edge{From: owner.ID, SourceFile: "main.py", Line: 8, Kind: basetypes.EdgeCalls,
+		Meta: map[string]any{basetypes.MetaCallReceiverValues: []string{client.ID}}}
+	if got := New(graph_memory.New()).receiverLocalNode(ctx, call, ""); got != client {
+		t.Fatalf("exact receiver value = %#v, want client", got)
+	}
+	call.Meta[basetypes.MetaCallReceiverValues] = []string{client.ID, other.ID}
+	if got := New(graph_memory.New()).receiverLocalNode(ctx, call, "client"); got != nil {
+		t.Fatalf("ambiguous receiver values selected %#v", got)
 	}
 }
 

@@ -9,7 +9,13 @@ import (
 
 // receiverCatalogReturnType projects a proven external call's exact catalog signature.
 func receiverCatalogReturnType(node *basetypes.Node, binding *basetypes.Edge) (string, bool) {
-	if node == nil || binding == nil || basetypes.IsCandidateNode(node) || basetypes.IsCandidateValueEdge(binding) {
+	if node == nil || binding == nil || basetypes.IsCandidateNode(node) {
+		return "", false
+	}
+	// A candidate return binding cannot establish content flow, but an exact
+	// external call target still declares the static return type. The caller
+	// validates the callsite target before reaching this type projection.
+	if basetypes.IsCandidateValueEdge(binding) && binding.Meta[basetypes.MetaReturnsToCall] != true {
 		return "", false
 	}
 	if node.DeclarationOrigin != basetypes.DeclarationSynthetic || node.ResolutionState != basetypes.ResolutionExternal {

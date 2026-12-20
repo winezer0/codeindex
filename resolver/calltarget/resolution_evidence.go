@@ -346,7 +346,23 @@ func receiverHasScopedAncestor(ctx *ResolverContext, edge *basetypes.Edge, recei
 
 // receiverLocalNode finds the local variable with the same name as the receiver within the call source function.
 func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, receiver string) *basetypes.Node {
-	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
+	if r == nil || r.graph == nil || ctx == nil || e == nil {
+		return nil
+	}
+	// Prefer parser-proven receiver value identities over a lexical name lookup.
+	// Multiple receiver values are ambiguous and must not collapse to one local.
+	values := basetypes.CallReceiverValues(e.Meta)
+	if len(values) > 0 {
+		if len(values) != 1 {
+			return nil
+		}
+		local := ctx.nodeByID[values[0]]
+		if receiverLocalInCall(local, e) && sameScopeTarget(ctx, local.ID, e.From) {
+			return local
+		}
+		return nil
+	}
+	if receiver == "" {
 		return nil
 	}
 	if selected, applicable := lexicalReceiverLocal(ctx, e, receiver); applicable {

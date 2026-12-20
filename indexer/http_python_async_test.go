@@ -24,9 +24,8 @@ func TestHTTPPythonAsyncStreamCandidate(t *testing.T) {
 				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "asyncInput", true), languageBaselineEndpoint(t, nodes, "asyncOut", false), true)
 				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "asyncOtherInput", true), languageBaselineEndpoint(t, nodes, "asyncOtherOut", false), true)
 				checkHTTPNoVerifiedPath(t, engine, languageBaselineEndpoint(t, nodes, "asyncInput", true), languageBaselineEndpoint(t, nodes, "asyncOtherOut", false))
-				for _, source := range []string{"asyncHookInput", "asyncHooks"} {
-					checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, source, true), languageBaselineEndpoint(t, nodes, "asyncHookOut", false), true)
-				}
+				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "asyncHookInput", true), languageBaselineEndpoint(t, nodes, "asyncHookOut", false), false)
+				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "asyncHooks", true), languageBaselineEndpoint(t, nodes, "asyncHookOut", false), true)
 			}
 			check()
 			require.NoError(t, idx.Close())

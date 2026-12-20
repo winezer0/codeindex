@@ -33,9 +33,8 @@ func TestHTTPPythonCustomAndStreamCandidates(t *testing.T) {
 				require.True(t, aliasGap, "context-manager alias must retain its own located gap")
 				engine, err := traverse.NewEngine(t.Context(), store)
 				require.NoError(t, err)
-				for _, prefix := range []string{"httpxHook", "httpxStream"} {
-					checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, prefix+"Input", true), languageBaselineEndpoint(t, nodes, prefix+"Out", false), true)
-				}
+				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "httpxHookInput", true), languageBaselineEndpoint(t, nodes, "httpxHookOut", false), false)
+				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "httpxStreamInput", true), languageBaselineEndpoint(t, nodes, "httpxStreamOut", false), true)
 				checkHTTPNoVerifiedPath(t, engine, languageBaselineEndpoint(t, nodes, "httpxClosedInput", true), languageBaselineEndpoint(t, nodes, "httpxClosedOut", false))
 				checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "hooks", true), languageBaselineEndpoint(t, nodes, "httpxHookOut", false), true)
 				for _, target := range []string{"tupleFirstOut", "tupleSecondOut"} {

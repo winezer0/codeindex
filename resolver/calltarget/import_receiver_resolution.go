@@ -102,6 +102,27 @@ func (facts *receiverVariableFacts) TypedAs() string {
 	if local == nil {
 		return ""
 	}
+	typeName := facts.resolver.receiverDeclaredNodeType(facts.ctx, local)
+	if typeName == "" {
+		return ""
+	}
+	if facts.edge.Meta == nil {
+		facts.edge.Meta = make(map[string]any)
+	}
+	facts.edge.Meta[basetypes.MetaReceiverType] = typeName
+	facts.edge.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
+	if importPath := facts.resolver.inferReceiverImportPath(facts.ctx, facts.edge, typeName, facts.methodName); importPath != "" {
+		markResolvedImportPath(facts.edge, importPath)
+	}
+	return typeName
+}
+
+// ValueFlow supplies propagated type evidence after direct types and constructors.
+func (facts *receiverVariableFacts) ValueFlow() string {
+	local := facts.receiverLocal()
+	if local == nil {
+		return ""
+	}
 	typeName, truncated := facts.resolver.localReceiverFlowType(facts.ctx, local.ID)
 	if truncated {
 		if facts.edge.Meta == nil {
@@ -109,6 +130,16 @@ func (facts *receiverVariableFacts) TypedAs() string {
 		}
 		facts.edge.Meta[basetypes.MetaTypeDecisionReason] = string(basetypes.TypeDecisionValueFlowLimit)
 		return ""
+	}
+	if typeName == "" {
+		typeName = facts.resolver.receiverNodeType(facts.ctx, local, map[string]bool{})
+	}
+	if typeName != "" {
+		if facts.edge.Meta == nil {
+			facts.edge.Meta = make(map[string]any)
+		}
+		facts.edge.Meta[basetypes.MetaReceiverType] = typeName
+		facts.edge.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
 	}
 	if importPath := facts.resolver.inferReceiverImportPath(facts.ctx, facts.edge, typeName, facts.methodName); importPath != "" {
 		markResolvedImportPath(facts.edge, importPath)

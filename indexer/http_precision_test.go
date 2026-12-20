@@ -40,6 +40,12 @@ func TestFasthttpOutputModel(t *testing.T) {
 				if edge.Kind == basetypes.EdgeCalls && basetypes.ToNodeFromID(edge.To).Name == "Do" {
 					require.Equal(t, "github.com/valyala/fasthttp", basetypes.ToNodeFromID(edge.To).PkgName, "%s:%d %v", edge.SourceFile, edge.Line, edge.Meta)
 				}
+				caller, callee := basetypes.ToNodeFromID(edge.From), basetypes.ToNodeFromID(edge.To)
+				if edge.Kind == basetypes.EdgeCalls && caller.Name == "BoundReassignedGet" && callee.Name == "Get" {
+					require.Equal(t, "github.com/valyala/fasthttp", callee.PkgName)
+					require.Equal(t, "Client", callee.TypeName)
+					require.True(t, callee.IsResolved)
+				}
 				if edge.Kind == basetypes.EdgeReturnsTo && edge.Meta[basetypes.MetaContentModel] == "go.fasthttp.client-body" {
 					if basetypes.ToNodeFromID(edge.To).Name == "zeroBody" {
 						clientBody = edge

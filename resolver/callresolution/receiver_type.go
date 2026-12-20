@@ -14,6 +14,8 @@ const (
 	ReceiverTypeConstructor ReceiverTypeSource = "constructor"
 	// ReceiverTypeFactory means a catalog-confirmed factory return was selected.
 	ReceiverTypeFactory ReceiverTypeSource = "factory"
+	// ReceiverTypeValueFlow means only bounded receiver-identity flow supplied a type.
+	ReceiverTypeValueFlow ReceiverTypeSource = "value_flow"
 )
 
 // ReceiverTypeFacts lazily supplies receiver type evidence in precedence order.
@@ -21,6 +23,7 @@ type ReceiverTypeFacts interface {
 	TypedAs() string
 	Constructor() string
 	Factory() string
+	ValueFlow() string
 }
 
 // ReceiverTypeResult describes the selected receiver type and evidence source.
@@ -29,7 +32,7 @@ type ReceiverTypeResult struct {
 	Source   ReceiverTypeSource
 }
 
-// InferReceiverType selects explicit, constructor, then factory evidence.
+// InferReceiverType prefers direct type and construction evidence over propagated value-flow types.
 func InferReceiverType(facts ReceiverTypeFacts) ReceiverTypeResult {
 	if facts == nil {
 		return ReceiverTypeResult{}
@@ -42,6 +45,9 @@ func InferReceiverType(facts ReceiverTypeFacts) ReceiverTypeResult {
 	}
 	if typeName := facts.Factory(); typeName != "" {
 		return ReceiverTypeResult{TypeName: typeName, Source: ReceiverTypeFactory}
+	}
+	if typeName := facts.ValueFlow(); typeName != "" {
+		return ReceiverTypeResult{TypeName: typeName, Source: ReceiverTypeValueFlow}
 	}
 	return ReceiverTypeResult{}
 }

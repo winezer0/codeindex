@@ -7,8 +7,8 @@ import (
 )
 
 type receiverTypeFacts struct {
-	typedAs, constructor, factory string
-	calls                         *[]ReceiverTypeSource
+	typedAs, constructor, factory, valueFlow string
+	calls                                    *[]ReceiverTypeSource
 }
 
 func (facts receiverTypeFacts) TypedAs() string {
@@ -26,24 +26,30 @@ func (facts receiverTypeFacts) Factory() string {
 	return facts.factory
 }
 
+func (facts receiverTypeFacts) ValueFlow() string {
+	*facts.calls = append(*facts.calls, ReceiverTypeValueFlow)
+	return facts.valueFlow
+}
+
 // TestInferReceiverType verifies lazy evidence precedence.
 func TestInferReceiverType(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name                          string
-		typedAs, constructor, factory string
-		want                          ReceiverTypeResult
-		wantCalls                     []ReceiverTypeSource
+		name                                     string
+		typedAs, constructor, factory, valueFlow string
+		want                                     ReceiverTypeResult
+		wantCalls                                []ReceiverTypeSource
 	}{
-		{name: "typed as", typedAs: "Declared", constructor: "Built", factory: "Factory", want: ReceiverTypeResult{TypeName: "Declared", Source: ReceiverTypeTypedAs}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs}},
-		{name: "constructor", constructor: "Built", factory: "Factory", want: ReceiverTypeResult{TypeName: "Built", Source: ReceiverTypeConstructor}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor}},
-		{name: "factory", factory: "Factory", want: ReceiverTypeResult{TypeName: "Factory", Source: ReceiverTypeFactory}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor, ReceiverTypeFactory}},
-		{name: "missing", wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor, ReceiverTypeFactory}},
+		{name: "typed as", typedAs: "Declared", constructor: "Built", factory: "Factory", valueFlow: "Flow", want: ReceiverTypeResult{TypeName: "Declared", Source: ReceiverTypeTypedAs}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs}},
+		{name: "constructor", constructor: "Built", factory: "Factory", valueFlow: "Flow", want: ReceiverTypeResult{TypeName: "Built", Source: ReceiverTypeConstructor}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor}},
+		{name: "factory", factory: "Factory", valueFlow: "Flow", want: ReceiverTypeResult{TypeName: "Factory", Source: ReceiverTypeFactory}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor, ReceiverTypeFactory}},
+		{name: "bounded value flow", valueFlow: "Flow", want: ReceiverTypeResult{TypeName: "Flow", Source: ReceiverTypeValueFlow}, wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor, ReceiverTypeFactory, ReceiverTypeValueFlow}},
+		{name: "missing", wantCalls: []ReceiverTypeSource{ReceiverTypeTypedAs, ReceiverTypeConstructor, ReceiverTypeFactory, ReceiverTypeValueFlow}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			calls := []ReceiverTypeSource{}
-			got := InferReceiverType(receiverTypeFacts{typedAs: test.typedAs, constructor: test.constructor, factory: test.factory, calls: &calls})
+			got := InferReceiverType(receiverTypeFacts{typedAs: test.typedAs, constructor: test.constructor, factory: test.factory, valueFlow: test.valueFlow, calls: &calls})
 			if got != test.want || !equalReceiverSources(calls, test.wantCalls) {
 				t.Fatalf("InferReceiverType() = %#v calls %v, want %#v calls %v", got, calls, test.want, test.wantCalls)
 			}
