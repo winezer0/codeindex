@@ -51,18 +51,26 @@ func TestGeneratorRequestPassesExclusionPatterns(t *testing.T) {
 	}
 }
 
-func TestGeneratorRequestMakesFullValueFlowAnIndexBuildOption(t *testing.T) {
-	disabled := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir()})
-	if disabled.IndexConfig.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
-		t.Fatal("default project build unexpectedly enabled full value flow")
+func TestGeneratorRequestMapsUnifiedDataflowModesToIndexCapabilities(t *testing.T) {
+	basic := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), DataflowMode: graphapp.DataflowModeBasic})
+	if basic.IndexConfig.DisableValueFlow || basic.IndexConfig.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatalf("basic mode did not retain only the default value-flow stages: %+v", basic.IndexConfig)
 	}
-	enabled := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), FullValueFlowEnabled: true})
-	options := enabled.IndexConfig.ParserOptions
+	off := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), DataflowMode: graphapp.DataflowModeOff})
+	if !off.IndexConfig.DisableValueFlow {
+		t.Fatalf("off mode did not disable both value-flow stages: %+v", off.IndexConfig)
+	}
+	full := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), DataflowMode: graphapp.DataflowModeFull})
+	options := full.IndexConfig.ParserOptions
 	if !options.StageEnabled(pipeline.StageFullValueFlow) {
 		t.Fatal("requested project build did not enable full value flow")
 	}
 	if options.MaxFullValueFlowEdges <= 0 || options.MaxFullValueFlowCandidates <= 0 || options.MaxFullValueFlowComplexity <= 0 || options.MaxFullValueFlowLoopDepth <= 0 {
 		t.Fatalf("full value flow must use bounded build options: %+v", options)
+	}
+	legacy := generatorRequest(graphapp.ProjectBuild{Root: t.TempDir(), FullValueFlowEnabled: true})
+	if !legacy.IndexConfig.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatal("legacy full-value-flow option did not map to full mode")
 	}
 }
 

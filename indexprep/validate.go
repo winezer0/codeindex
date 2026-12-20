@@ -41,53 +41,75 @@ func ValidateAnalysisContract(ctx context.Context, path string) (err error) {
 // Mixed scope states are reported as partial so callers never treat an incomplete
 // index as an authoritative negative result.
 func ReadFullValueFlowStatus(ctx context.Context, path string) (status string, err error) {
+	capabilities, err := ReadDataflowCapabilities(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	return capabilities.FullValueFlowStatus, nil
+}
+
+// ReadDataflowCapabilities reads the published base/full value-flow capabilities from root scopes.
+func ReadDataflowCapabilities(ctx context.Context, path string) (capabilities analysiscontract.DataflowCapabilities, err error) {
 	if ctx == nil {
-		return "", graph_store.ErrNilContext
+		return analysiscontract.DataflowCapabilities{}, graph_store.ErrNilContext
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return analysiscontract.DataflowCapabilities{}, err
 	}
 	store, err := graph_sqlite.OpenReadOnly(path)
 	if err != nil {
-		return "", fmt.Errorf(openStoreError, err)
+		return analysiscontract.DataflowCapabilities{}, fmt.Errorf(openStoreError, err)
 	}
 	defer func() { err = joinCloseError(err, store.Close(), closeStoreError) }()
 	scopes, err := store.ListScopesContext(ctx, scope.ScopeFilter{ProjectID: "."})
 	if err != nil {
-		return "", fmt.Errorf("indexprep: list full value-flow scopes: %w", err)
+		return analysiscontract.DataflowCapabilities{}, fmt.Errorf("indexprep: list dataflow capability scopes: %w", err)
 	}
 	if len(scopes) == 0 {
-		return "", fmt.Errorf(capabilityStateMissing)
+		return analysiscontract.DataflowCapabilities{}, fmt.Errorf(capabilityStateMissing)
 	}
-	status = ""
+	initialized := false
 	for _, codeScope := range scopes {
 		state, found, err := store.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
 		if err != nil {
-			return "", fmt.Errorf("indexprep: read full value-flow state for %q: %w", codeScope.ScopeID, err)
+			return analysiscontract.DataflowCapabilities{}, fmt.Errorf("indexprep: read dataflow capability state for %q: %w", codeScope.ScopeID, err)
 		}
 		if !found {
-			return "", fmt.Errorf("%s: %q", capabilityStateMissing, codeScope.ScopeID)
+			return analysiscontract.DataflowCapabilities{}, fmt.Errorf("%s: %q", capabilityStateMissing, codeScope.ScopeID)
 		}
 		var metadata analysiscontract.ContractMetadata
 		if err := json.Unmarshal([]byte(state.AnalysisContractSnapshot), &metadata); err != nil {
-			return "", fmt.Errorf("indexprep: decode full value-flow state for %q: %w", codeScope.ScopeID, err)
+			return analysiscontract.DataflowCapabilities{}, fmt.Errorf("indexprep: decode dataflow capability state for %q: %w", codeScope.ScopeID, err)
 		}
-		current := metadata.FullValueFlowStatus
-		if metadata.FullValueFlowEnabled == nil || current != analysiscontract.FullValueFlowStatusDisabled &&
-			current != analysiscontract.FullValueFlowStatusComplete && current != analysiscontract.FullValueFlowStatusPartial {
-			return "", fmt.Errorf("indexprep: full value-flow state is unknown for %q", codeScope.ScopeID)
+		current := analysiscontract.DataflowCapabilities{FullValueFlowStatus: metadata.FullValueFlowStatus}
+		if metadata.FullValueFlowEnabled == nil || current.FullValueFlowStatus != analysiscontract.FullValueFlowStatusDisabled &&
+			current.FullValueFlowStatus != analysiscontract.FullValueFlowStatusComplete && current.FullValueFlowStatus != analysiscontract.FullValueFlowStatusPartial {
+			return analysiscontract.DataflowCapabilities{}, fmt.Errorf("indexprep: dataflow capability state is unknown for %q", codeScope.ScopeID)
 		}
-		if status == "" {
-			status = current
-		} else if status != current {
-			status = analysiscontract.FullValueFlowStatusPartial
+		// Legacy project indexes always used the default parser pipeline, whose base value-flow stage was enabled.
+		current.BaseValueFlowEnabled = metadata.BaseValueFlowEnabled == nil || *metadata.BaseValueFlowEnabled
+		current.FullValueFlowEnabled = *metadata.FullValueFlowEnabled
+		if !initialized {
+			capabilities, initialized = current, true
+			continue
+		}
+		if capabilities.BaseValueFlowEnabled != current.BaseValueFlowEnabled || capabilities.FullValueFlowEnabled != current.FullValueFlowEnabled {
+			return analysiscontract.DataflowCapabilities{}, fmt.Errorf("indexprep: dataflow capabilities differ across scopes")
+		}
+		if capabilities.FullValueFlowStatus != current.FullValueFlowStatus {
+			capabilities.FullValueFlowStatus = analysiscontract.FullValueFlowStatusPartial
 		}
 	}
-	return status, nil
+	return capabilities, nil
 }
 
 // ValidateAnalysisContractWithCapabilities validates the index and requires every indexed scope to match build-time capabilities.
 func ValidateAnalysisContractWithCapabilities(ctx context.Context, path string, stdlibCallableFallbackEnabled, fullValueFlowEnabled bool) (err error) {
+	return ValidateAnalysisContractWithDataflowCapabilities(ctx, path, stdlibCallableFallbackEnabled, true, fullValueFlowEnabled)
+}
+
+// ValidateAnalysisContractWithDataflowCapabilities validates requested base and full flow build capabilities.
+func ValidateAnalysisContractWithDataflowCapabilities(ctx context.Context, path string, stdlibCallableFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled bool) (err error) {
 	if ctx == nil {
 		return graph_store.ErrNilContext
 	}
@@ -117,8 +139,8 @@ func ValidateAnalysisContractWithCapabilities(ctx context.Context, path string, 
 		if !found {
 			return fmt.Errorf("%s: %q", capabilityStateMissing, codeScope.ScopeID)
 		}
-		if analysiscontract.RuntimeIndexContractStale(state.AnalysisContractSnapshot,
-			stdlibCallableFallbackEnabled, fullValueFlowEnabled) {
+		if analysiscontract.RuntimeDataflowContractStale(state.AnalysisContractSnapshot,
+			stdlibCallableFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled) {
 			return fmt.Errorf("%s: %q", capabilityStateStale, codeScope.ScopeID)
 		}
 	}

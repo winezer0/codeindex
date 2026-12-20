@@ -54,7 +54,9 @@ type ProjectRequest struct {
 	InputPath        string
 	Mode             ProjectMode
 	IncludeTestFiles bool
+	DataflowMode     DataflowMode
 	// FullValueFlowEnabled selects an index-build capability. Changing it requires a replacement index.
+	// It remains for compatibility with existing callers; new callers should set DataflowMode.
 	FullValueFlowEnabled bool
 	// ExcludePatterns uses CodeIndex .gitignore-style patterns relative to InputPath.
 	ExcludePatterns           []string
@@ -69,12 +71,15 @@ type ProjectRequest struct {
 
 // ProjectResult identifies the prepared project index.
 type ProjectResult struct {
-	Root                string
-	Path                string
-	Mode                ProjectMode
-	Action              graphdomain.Action
-	FullValueFlowStatus string
-	Preparation         *graphdomain.PreparationDiagnostics
+	Root                 string
+	Path                 string
+	Mode                 ProjectMode
+	Action               graphdomain.Action
+	DataflowMode         DataflowMode
+	BaseValueFlowEnabled bool
+	FullValueFlowEnabled bool
+	FullValueFlowStatus  string
+	Preparation          *graphdomain.PreparationDiagnostics
 }
 
 // ProjectBuild contains inputs for generating or updating a staged index.
@@ -83,6 +88,7 @@ type ProjectBuild struct {
 	SourcePath           string
 	OutputPath           string
 	IncludeTestFiles     bool
+	DataflowMode         DataflowMode
 	FullValueFlowEnabled bool
 	// ExcludePatterns is applied while indexing the staged project database.
 	ExcludePatterns           []string
@@ -101,13 +107,14 @@ type ProjectDependencies struct {
 	ValidateRequest func(context.Context, string, ProjectRequest) error
 	ValidateReady   func(context.Context, string) error
 	// ValidateReadyRequest validates a staged artifact's structure and requested build-time capabilities.
-	ValidateReadyRequest    func(context.Context, string, ProjectRequest) error
-	ReadFullValueFlowStatus func(context.Context, string) (string, error)
-	StagedPath              func(string) (string, func(), error)
-	Generate                func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
-	Update                  func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
-	Publish                 func(string, string) error
-	PublishMissing          func(string, string) error
+	ValidateReadyRequest     func(context.Context, string, ProjectRequest) error
+	ReadFullValueFlowStatus  func(context.Context, string) (string, error)
+	ReadDataflowCapabilities func(context.Context, string) (DataflowCapabilities, error)
+	StagedPath               func(string) (string, func(), error)
+	Generate                 func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
+	Update                   func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
+	Publish                  func(string, string) error
+	PublishMissing           func(string, string) error
 	// MaxConcurrentIndexJobs bounds simultaneous generation and publication within this service instance.
 	MaxConcurrentIndexJobs int
 }
@@ -139,6 +146,12 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 	if request.Mode != ProjectModeLoad && request.Mode != ProjectModeAuto && request.Mode != ProjectModeRebuild && request.Mode != ProjectModeEnsure && request.Mode != ProjectModeCreateMissing {
 		return ProjectResult{}, fmt.Errorf("graphindex: unsupported project mode %q", request.Mode)
 	}
+	dataflowMode, err := ResolveDataflowMode(request.DataflowMode, request.FullValueFlowEnabled)
+	if err != nil {
+		return ProjectResult{}, err
+	}
+	request.DataflowMode = dataflowMode
+	request.FullValueFlowEnabled = dataflowMode == DataflowModeFull
 	service.progress(request, ProgressResolving)
 	publisher := indexprogress.NewPublisher(request.IndexProgress)
 	resolveOperation := publisher.Start(indexprogress.PhasePreparation, indexprogress.OperationResolveIndexPath, indexprogress.UnitOperations, 1, 0)
@@ -164,7 +177,7 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 		}
 		defer releaseIndexSlot()
 	}
-	result := ProjectResult{Root: root, Path: path, Mode: request.Mode, Action: graphdomain.ActionReused}
+	result := ProjectResult{Root: root, Path: path, Mode: request.Mode, Action: graphdomain.ActionReused, DataflowMode: request.DataflowMode}
 	_, statErr := service.dependencies.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) && request.Mode == ProjectModeLoad {
 		return ProjectResult{}, fmt.Errorf("graphindex: index does not exist; use auto or rebuild")
@@ -219,6 +232,19 @@ func (service *ProjectService) PrepareProject(ctx context.Context, request Proje
 }
 
 func (service *ProjectService) attachFullValueFlowStatus(ctx context.Context, result ProjectResult, request ProjectRequest) (ProjectResult, error) {
+	if service.dependencies.ReadDataflowCapabilities != nil {
+		capabilities, err := service.dependencies.ReadDataflowCapabilities(ctx, result.Path)
+		if err != nil {
+			return ProjectResult{}, err
+		}
+		result.BaseValueFlowEnabled = capabilities.BaseValueFlowEnabled
+		result.FullValueFlowEnabled = capabilities.FullValueFlowEnabled
+		result.FullValueFlowStatus = capabilities.FullValueFlowStatus
+		result.DataflowMode = DataflowModeForCapabilities(capabilities.BaseValueFlowEnabled, capabilities.FullValueFlowEnabled)
+		return result, nil
+	}
+	result.BaseValueFlowEnabled = request.DataflowMode != DataflowModeOff
+	result.FullValueFlowEnabled = request.DataflowMode == DataflowModeFull
 	if service.dependencies.ReadFullValueFlowStatus == nil {
 		if request.FullValueFlowEnabled {
 			result.FullValueFlowStatus = "unknown"
@@ -281,7 +307,7 @@ func (service *ProjectService) generateAndPublish(ctx context.Context, request P
 	}
 	defer cleanup()
 	build := ProjectBuild{Root: result.Root, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles,
-		FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
+		DataflowMode: request.DataflowMode, FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
 		OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig,
 		ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Generate(ctx, build)
@@ -304,7 +330,7 @@ func (service *ProjectService) updateAndPublish(ctx context.Context, request Pro
 	}
 	defer cleanup()
 	build := ProjectBuild{Root: result.Root, SourcePath: result.Path, OutputPath: staged, IncludeTestFiles: request.IncludeTestFiles,
-		FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
+		DataflowMode: request.DataflowMode, FullValueFlowEnabled: request.FullValueFlowEnabled, ExcludePatterns: append([]string(nil), request.ExcludePatterns...),
 		OverrideBuiltinExclusions: request.OverrideBuiltinExclusions, SemanticConfig: request.SemanticConfig,
 		ProgressPublisher: publisher, Progress: request.IndexProgress}
 	diagnostics, err := service.dependencies.Update(ctx, build)

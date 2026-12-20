@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	graphapp "github.com/winezer0/codeindex/projectindex"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
 	"github.com/winezer0/codeindex/projectindex/indexpath"
 	"github.com/winezer0/codeindex/tools/queryserv"
@@ -95,6 +96,40 @@ func TestAuditPreparerCreatesOnlyMissingIndexes(t *testing.T) {
 				t.Fatalf("existing index bytes changed: %v", err)
 			}
 		})
+	}
+}
+
+func TestAuditPreparerUsesExistingPublishedDataflowCapability(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc source() string { return \"value\" }\nfunc main() { _ = source() }\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	preparer, err := NewLocalAuditPreparer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := preparer.(graphapp.PolicyPreparer).PrepareWithOptions(t.Context(), root, graphapp.PrepareOptions{DataflowMode: graphapp.DataflowModeBasic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !built.BaseValueFlowEnabled || built.DataflowMode != graphapp.DataflowModeBasic {
+		t.Fatalf("basic index did not publish its capability: %+v", built)
+	}
+	if err := built.Close(nil); err != nil {
+		t.Fatal(err)
+	}
+
+	requestedOff, err := preparer.(graphapp.PolicyPreparer).PrepareWithOptions(t.Context(), root, graphapp.PrepareOptions{DataflowMode: graphapp.DataflowModeOff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := requestedOff.Close(nil); err != nil {
+			t.Error(err)
+		}
+	}()
+	if requestedOff.Action != graphdomain.ActionReused || !requestedOff.BaseValueFlowEnabled || requestedOff.DataflowMode != graphapp.DataflowModeBasic {
+		t.Fatalf("audit preparation did not follow the existing published capability: %+v", requestedOff)
 	}
 }
 

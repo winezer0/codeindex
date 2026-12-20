@@ -22,6 +22,10 @@ func contextContractSnapshotWithCapabilities(stdlibCallableFallbackEnabled, full
 	return analysiscontract.ContractSnapshotWithIndexCapabilities(stdlibCallableFallbackEnabled, fullValueFlowEnabled)
 }
 
+func contextContractSnapshotWithDataflowCapabilities(stdlibCallableFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled bool) string {
+	return analysiscontract.ContractSnapshotWithDataflowCapabilities(stdlibCallableFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled)
+}
+
 func configuredFullValueFlow(options pipeline.ExtractOptions) bool {
 	return options.StageEnabled(pipeline.StageFullValueFlow)
 }
@@ -49,9 +53,10 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	}
 	stale := !found && nodeCount > 0
 	if found {
-		stale = analysiscontract.RuntimeIndexContractStale(
+		stale = analysiscontract.RuntimeDataflowContractStale(
 			state.AnalysisContractSnapshot,
 			idx.config.EnableStdlibCallableFallback,
+			idx.config.ParserOptions.StageEnabled(pipeline.StageBaseValueFlow),
 			configuredFullValueFlow(idx.config.ParserOptions),
 		)
 	}

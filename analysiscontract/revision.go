@@ -86,8 +86,16 @@ type ContractMetadata struct {
 	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
 	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
 	StdlibCallableFallbackEnabled *bool          `json:"stdlib_callable_fallback_enabled,omitempty"`
+	BaseValueFlowEnabled          *bool          `json:"base_value_flow_enabled,omitempty"`
 	FullValueFlowEnabled          *bool          `json:"full_value_flow_enabled,omitempty"`
 	FullValueFlowStatus           string         `json:"full_value_flow_status,omitempty"`
+}
+
+// DataflowCapabilities is the validated build-time flow capability persisted with an index.
+type DataflowCapabilities struct {
+	BaseValueFlowEnabled bool
+	FullValueFlowEnabled bool
+	FullValueFlowStatus  string
 }
 
 // Current returns the analysis identity used by the current process.
@@ -133,17 +141,28 @@ func ContractSnapshotWithStdlibCallableFallback(enabled bool) string {
 // ContractSnapshotWithIndexCapabilities records build-time capabilities whose
 // changes require a replacement index.
 func ContractSnapshotWithIndexCapabilities(stdlibFallbackEnabled, fullValueFlowEnabled bool) string {
+	return ContractSnapshotWithDataflowCapabilities(stdlibFallbackEnabled, true, fullValueFlowEnabled)
+}
+
+// ContractSnapshotWithDataflowCapabilities records base and full value-flow build capabilities.
+func ContractSnapshotWithDataflowCapabilities(stdlibFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled bool) string {
 	status := FullValueFlowStatusDisabled
 	if fullValueFlowEnabled {
 		status = FullValueFlowStatusComplete
 	}
-	return ContractSnapshotWithIndexCapabilitiesAndStatus(stdlibFallbackEnabled, fullValueFlowEnabled, status)
+	return ContractSnapshotWithDataflowCapabilitiesAndStatus(stdlibFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled, status)
 }
 
 // ContractSnapshotWithIndexCapabilitiesAndStatus records requested capabilities and the build's completion state.
 func ContractSnapshotWithIndexCapabilitiesAndStatus(stdlibFallbackEnabled, fullValueFlowEnabled bool, fullValueFlowStatus string) string {
+	return ContractSnapshotWithDataflowCapabilitiesAndStatus(stdlibFallbackEnabled, true, fullValueFlowEnabled, fullValueFlowStatus)
+}
+
+// ContractSnapshotWithDataflowCapabilitiesAndStatus records requested flow capabilities and build completion.
+func ContractSnapshotWithDataflowCapabilitiesAndStatus(stdlibFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled bool, fullValueFlowStatus string) string {
 	metadata := currentMetadata()
 	metadata.StdlibCallableFallbackEnabled = &stdlibFallbackEnabled
+	metadata.BaseValueFlowEnabled = &baseValueFlowEnabled
 	metadata.FullValueFlowEnabled = &fullValueFlowEnabled
 	metadata.FullValueFlowStatus = fullValueFlowStatus
 	data, err := json.Marshal(metadata)
@@ -169,6 +188,7 @@ func ContractStale(stored string) bool {
 		return true
 	}
 	metadata.StdlibCallableFallbackEnabled = nil
+	metadata.BaseValueFlowEnabled = nil
 	metadata.FullValueFlowEnabled = nil
 	metadata.FullValueFlowStatus = ""
 	return !reflect.DeepEqual(metadata, currentMetadata())
@@ -182,6 +202,11 @@ func RuntimeContractStale(stored string, stdlibCallableFallbackEnabled bool) boo
 // RuntimeIndexContractStale reports whether the persisted build capabilities
 // match the capabilities requested for the next index.
 func RuntimeIndexContractStale(stored string, stdlibCallableFallbackEnabled, fullValueFlowEnabled bool) bool {
+	return RuntimeDataflowContractStale(stored, stdlibCallableFallbackEnabled, true, fullValueFlowEnabled)
+}
+
+// RuntimeDataflowContractStale reports whether persisted base/full flow capabilities match the next build.
+func RuntimeDataflowContractStale(stored string, stdlibCallableFallbackEnabled, baseValueFlowEnabled, fullValueFlowEnabled bool) bool {
 	if ContractStale(stored) {
 		return true
 	}
@@ -189,7 +214,8 @@ func RuntimeIndexContractStale(stored string, stdlibCallableFallbackEnabled, ful
 	if json.Unmarshal([]byte(stored), &metadata) != nil || metadata.StdlibCallableFallbackEnabled == nil {
 		return true
 	}
-	if *metadata.StdlibCallableFallbackEnabled != stdlibCallableFallbackEnabled || metadata.FullValueFlowEnabled == nil {
+	if *metadata.StdlibCallableFallbackEnabled != stdlibCallableFallbackEnabled || metadata.BaseValueFlowEnabled == nil ||
+		*metadata.BaseValueFlowEnabled != baseValueFlowEnabled || metadata.FullValueFlowEnabled == nil {
 		return true
 	}
 	if *metadata.FullValueFlowEnabled != fullValueFlowEnabled {

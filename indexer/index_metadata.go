@@ -40,8 +40,9 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []sourcewalk.W
 		IndexedAt:   time.Now().UTC().Unix(),
 		NodeCount:   stats.TotalNodes,
 		EdgeCount:   stats.TotalEdges,
-		AnalysisContractSnapshot: analysiscontract.ContractSnapshotWithIndexCapabilitiesAndStatus(
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshotWithDataflowCapabilitiesAndStatus(
 			idx.config.EnableStdlibCallableFallback,
+			idx.config.ParserOptions.StageEnabled(pipeline.StageBaseValueFlow),
 			idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow),
 			fullValueFlowCompletionStatus(result, idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow)),
 		),

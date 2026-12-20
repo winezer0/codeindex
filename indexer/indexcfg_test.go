@@ -31,3 +31,16 @@ func TestFullValueFlowBuildOptionsEnableBoundedStage(t *testing.T) {
 		t.Fatalf("full value flow build options must be bounded: %+v", options)
 	}
 }
+
+func TestDisableValueFlowOverridesParserStageOptions(t *testing.T) {
+	config := DefaultConfig()
+	config.DisableValueFlow = true
+	config.ParserOptions = FullValueFlowBuildOptions()
+	options := effectiveParserOptions(config)
+	if options.StageEnabled(pipeline.StageBaseValueFlow) || options.StageEnabled(pipeline.StageFullValueFlow) {
+		t.Fatalf("DisableValueFlow did not disable both stages: %+v", options)
+	}
+	if config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) == false {
+		t.Fatal("normalization unexpectedly changed caller-owned parser options")
+	}
+}

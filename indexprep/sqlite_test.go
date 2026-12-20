@@ -163,6 +163,13 @@ func TestSQLitePreparationLifecycle(t *testing.T) {
 	if status, err := ReadFullValueFlowStatus(t.Context(), result.Path); err != nil || status != analysiscontract.FullValueFlowStatusDisabled {
 		t.Fatalf("disabled full-value-flow status=%q error=%v", status, err)
 	}
+	capabilities, err := ReadDataflowCapabilities(t.Context(), result.Path)
+	if err != nil || !capabilities.BaseValueFlowEnabled || capabilities.FullValueFlowEnabled {
+		t.Fatalf("basic dataflow capabilities=%+v error=%v", capabilities, err)
+	}
+	if err := ValidateAnalysisContractWithDataflowCapabilities(t.Context(), result.Path, request.IndexConfig.EnableStdlibCallableFallback, true, false); err != nil {
+		t.Fatalf("basic dataflow capability validation: %v", err)
+	}
 	before := preparationSourceLine(t, result.Path)
 	path := filepath.Join(root, "main.go")
 	data, err := os.ReadFile(path)
@@ -198,6 +205,28 @@ func TestSQLitePreparationLifecycle(t *testing.T) {
 	}
 	if status, err := ReadFullValueFlowStatus(t.Context(), full.Path); err != nil || status != analysiscontract.FullValueFlowStatusComplete && status != analysiscontract.FullValueFlowStatusPartial {
 		t.Fatalf("enabled full-value-flow status=%q error=%v", status, err)
+	}
+	fullCapabilities, err := ReadDataflowCapabilities(t.Context(), full.Path)
+	if err != nil || !fullCapabilities.BaseValueFlowEnabled || !fullCapabilities.FullValueFlowEnabled {
+		t.Fatalf("full dataflow capabilities=%+v error=%v", fullCapabilities, err)
+	}
+
+	offRequest := request
+	offRequest.OutputPath = filepath.Join(root, "off-dataflow.sqlite")
+	offRequest.IndexConfig.DisableValueFlow = true
+	off, err := Generate(t.Context(), offRequest)
+	if err != nil {
+		t.Fatalf("build dataflow-off index: %v", err)
+	}
+	offCapabilities, err := ReadDataflowCapabilities(t.Context(), off.Path)
+	if err != nil || offCapabilities.BaseValueFlowEnabled || offCapabilities.FullValueFlowEnabled || offCapabilities.FullValueFlowStatus != analysiscontract.FullValueFlowStatusDisabled {
+		t.Fatalf("off dataflow capabilities=%+v error=%v", offCapabilities, err)
+	}
+	if err := ValidateAnalysisContractWithDataflowCapabilities(t.Context(), off.Path, offRequest.IndexConfig.EnableStdlibCallableFallback, false, false); err != nil {
+		t.Fatalf("off dataflow capability validation: %v", err)
+	}
+	if err := ValidateAnalysisContractWithDataflowCapabilities(t.Context(), off.Path, offRequest.IndexConfig.EnableStdlibCallableFallback, true, false); err == nil {
+		t.Fatal("off dataflow index passed validation for a basic dataflow request")
 	}
 }
 

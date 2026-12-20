@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	graphdomain "github.com/winezer0/codeindex/projectindex/domain"
 	"github.com/winezer0/codeindex/projectindex/indexpath"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
@@ -29,6 +30,8 @@ type Preparer interface {
 
 // PrepareOptions contains source-selection settings and request-scoped progress observers.
 type PrepareOptions struct {
+	DataflowMode DataflowMode
+	// FullValueFlowEnabled is retained for callers using the former two-state API.
 	FullValueFlowEnabled      bool
 	IncludeTestFiles          bool
 	ExcludePatterns           []string
@@ -49,6 +52,8 @@ type Loader interface {
 
 // PreparedIndex exposes one native read-only query owner and its published build capability.
 type PreparedIndex struct {
+	DataflowMode         DataflowMode
+	BaseValueFlowEnabled bool
 	FullValueFlowEnabled bool
 	FullValueFlowStatus  string
 	Queries              *codequery.Session
@@ -56,6 +61,9 @@ type PreparedIndex struct {
 	Action               graphdomain.Action
 	Preparation          *graphdomain.PreparationDiagnostics
 }
+
+// DataflowCapabilities is the validated CodeIndex build capability contract.
+type DataflowCapabilities = analysiscontract.DataflowCapabilities
 
 // Close delegates parser and backend release to the public owner, preserving earlier failures.
 func (index *PreparedIndex) Close(cause error) error {
@@ -117,8 +125,8 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 	}
 	project, err := service.projects.PrepareProject(ctx, ProjectRequest{
 		InputPath: codeRoot, Mode: mode, IncludeTestFiles: options.IncludeTestFiles,
-		FullValueFlowEnabled: options.FullValueFlowEnabled,
-		Progress:             options.Progress, IndexProgress: options.IndexProgress,
+		DataflowMode: options.DataflowMode, FullValueFlowEnabled: options.FullValueFlowEnabled,
+		Progress: options.Progress, IndexProgress: options.IndexProgress,
 		ExcludePatterns: append([]string(nil), options.ExcludePatterns...), OverrideBuiltinExclusions: options.OverrideBuiltinExclusions,
 		// Go value-flow edges are produced by the analyzer/fallback providers.
 		// Keep them enabled for the production graph; an empty config would
@@ -149,7 +157,9 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 		return nil, errors.Join(err, source.Close())
 	}
 	prepared := &PreparedIndex{
-		FullValueFlowEnabled: options.FullValueFlowEnabled,
+		DataflowMode:         project.DataflowMode,
+		BaseValueFlowEnabled: project.BaseValueFlowEnabled,
+		FullValueFlowEnabled: project.FullValueFlowEnabled,
 		FullValueFlowStatus:  project.FullValueFlowStatus,
 		Queries:              queries,
 		Path:                 path,

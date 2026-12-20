@@ -104,6 +104,7 @@ func New(
 	if !basetypes.ValidRuntimeEnvironment(cfg.RuntimeEnvironment) {
 		return nil, fmt.Errorf("invalid runtime environment %q", cfg.RuntimeEnvironment)
 	}
+	cfg.ParserOptions = effectiveParserOptions(cfg)
 	if logger == nil {
 		logger = logging.Nop()
 	}
@@ -146,6 +147,17 @@ func New(
 	}
 	idx.logPhase("new.semantic_manager", phaseStart)
 	return idx, nil
+}
+
+func effectiveParserOptions(config IndexConfig) pipeline.ExtractOptions {
+	options := cloneParserOptions(config.ParserOptions)
+	if config.DisableValueFlow {
+		delete(options.EnabledStages, pipeline.StageBaseValueFlow)
+		delete(options.EnabledStages, pipeline.StageFullValueFlow)
+		options.DisabledStages[pipeline.StageBaseValueFlow] = true
+		options.DisabledStages[pipeline.StageFullValueFlow] = true
+	}
+	return options
 }
 
 // IndexCtx performs a full index of the absRoot repository, orchestrated as a Phase 0→1→2→3 pipeline.

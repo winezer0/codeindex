@@ -141,6 +141,18 @@ func TestRuntimeIndexContractDetectsFullValueFlowConfiguration(t *testing.T) {
 	}
 }
 
+func TestRuntimeDataflowContractDetectsBaseAndFullCapabilities(t *testing.T) {
+	off := ContractSnapshotWithDataflowCapabilities(false, false, false)
+	basic := ContractSnapshotWithDataflowCapabilities(false, true, false)
+	full := ContractSnapshotWithDataflowCapabilities(false, true, true)
+	if RuntimeDataflowContractStale(off, false, false, false) || RuntimeDataflowContractStale(basic, false, true, false) || RuntimeDataflowContractStale(full, false, true, true) {
+		t.Fatal("matching dataflow capabilities must stay current")
+	}
+	if !RuntimeDataflowContractStale(off, false, true, false) || !RuntimeDataflowContractStale(basic, false, false, false) || !RuntimeDataflowContractStale(basic, false, true, true) {
+		t.Fatal("changing base or full dataflow capability must require an index rebuild")
+	}
+}
+
 // TestContractRejectsMalformedAndPreviousLexicalIdentity exercises rebuild boundaries.
 func TestContractRejectsMalformedAndPreviousLexicalIdentity(t *testing.T) {
 	for _, tc := range []struct{ name, stored string }{

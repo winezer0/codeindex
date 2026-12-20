@@ -173,3 +173,31 @@ func TestProjectServiceRebuildsWhenIndexBuildCapabilityChanges(t *testing.T) {
 		t.Fatalf("capability change did not trigger a full build: result=%+v builds=%+v", result, builds)
 	}
 }
+
+func TestProjectServiceBuildsAndReportsDataflowOff(t *testing.T) {
+	root := t.TempDir()
+	var got ProjectBuild
+	service, err := NewProjectService(ProjectDependencies{
+		Stat: os.Stat, Validate: func(context.Context, string) error { return nil },
+		ValidateReady: func(context.Context, string) error { return nil },
+		StagedPath:    func(string) (string, func(), error) { return filepath.Join(root, "staged"), func() {}, nil },
+		Generate: func(_ context.Context, build ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
+			got = build
+			return graphdomain.PreparationDiagnostics{}, nil
+		},
+		Update: func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
+			return graphdomain.PreparationDiagnostics{}, nil
+		},
+		Publish: func(string, string) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := service.PrepareProject(t.Context(), ProjectRequest{InputPath: root, Mode: ProjectModeRebuild, DataflowMode: DataflowModeOff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DataflowMode != DataflowModeOff || got.FullValueFlowEnabled || result.DataflowMode != DataflowModeOff || result.BaseValueFlowEnabled || result.FullValueFlowEnabled {
+		t.Fatalf("off capability leaked through preparation: build=%+v result=%+v", got, result)
+	}
+}

@@ -26,20 +26,25 @@ func NewLocalProjectService() (*graphapp.ProjectService, error) {
 		Stat:     os.Stat,
 		Validate: indexprep.ValidateAnalysisContract,
 		ValidateRequest: func(ctx context.Context, path string, request graphapp.ProjectRequest) error {
-			return indexprep.ValidateAnalysisContractWithCapabilities(ctx, path,
-				request.SemanticConfig.EnableStdlibCallableFallback, request.FullValueFlowEnabled)
+			return indexprep.ValidateAnalysisContractWithDataflowCapabilities(ctx, path,
+				request.SemanticConfig.EnableStdlibCallableFallback,
+				request.DataflowMode != graphapp.DataflowModeOff,
+				request.DataflowMode == graphapp.DataflowModeFull)
 		},
 		ValidateReady: indexprep.ValidateArtifactReady,
 		ValidateReadyRequest: func(ctx context.Context, path string, request graphapp.ProjectRequest) error {
 			if err := indexprep.ValidateArtifactReady(ctx, path); err != nil {
 				return err
 			}
-			return indexprep.ValidateAnalysisContractWithCapabilities(ctx, path,
-				request.SemanticConfig.EnableStdlibCallableFallback, request.FullValueFlowEnabled)
+			return indexprep.ValidateAnalysisContractWithDataflowCapabilities(ctx, path,
+				request.SemanticConfig.EnableStdlibCallableFallback,
+				request.DataflowMode != graphapp.DataflowModeOff,
+				request.DataflowMode == graphapp.DataflowModeFull)
 		},
-		ReadFullValueFlowStatus: indexprep.ReadFullValueFlowStatus,
-		StagedPath:              stagedPath,
-		Generate:                generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
+		ReadFullValueFlowStatus:  indexprep.ReadFullValueFlowStatus,
+		ReadDataflowCapabilities: indexprep.ReadDataflowCapabilities,
+		StagedPath:               stagedPath,
+		Generate:                 generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
 		MaxConcurrentIndexJobs: 1,
 	})
 }
@@ -109,7 +114,18 @@ func generatorRequest(build graphapp.ProjectBuild) indexprep.Request {
 	request.IndexConfig.EnableTSTypes = build.SemanticConfig.EnableTSTypes
 	request.IndexConfig.EnableGoAnalysis = build.SemanticConfig.EnableGoAnalysis
 	request.IndexConfig.EnableStdlibCallableFallback = build.SemanticConfig.EnableStdlibCallableFallback
-	if build.FullValueFlowEnabled {
+	mode := build.DataflowMode
+	if mode == "" {
+		if build.FullValueFlowEnabled {
+			mode = graphapp.DataflowModeFull
+		} else {
+			mode = graphapp.DataflowModeBasic
+		}
+	}
+	switch mode {
+	case graphapp.DataflowModeOff:
+		request.IndexConfig.DisableValueFlow = true
+	case graphapp.DataflowModeFull:
 		request.IndexConfig.ParserOptions = indexer.FullValueFlowBuildOptions()
 	}
 	request.IndexConfig.ProgressPublisher = build.ProgressPublisher
