@@ -13,13 +13,14 @@ const MetaResolverReasons = "query_resolver_reasons"
 // annotationField identifies the small contract of query explanation fields.
 func annotationField(key string) bool {
 	return key == basetypes.MetaResolverReason || key == basetypes.MetaSemanticSource ||
+		key == basetypes.MetaModuleRoot || key == basetypes.MetaWorkspaceRoot ||
 		key == basetypes.MetaSemanticSources || key == MetaResolverReasons
 }
 
 // annotation recognizes only well-formed explanation values, never arbitrary unknown metadata.
 func annotation(key string, value any) bool {
 	switch key {
-	case basetypes.MetaResolverReason, basetypes.MetaSemanticSource:
+	case basetypes.MetaResolverReason, basetypes.MetaSemanticSource, basetypes.MetaModuleRoot, basetypes.MetaWorkspaceRoot:
 		_, ok := value.(string)
 		return ok
 	case MetaResolverReasons, basetypes.MetaSemanticSources:

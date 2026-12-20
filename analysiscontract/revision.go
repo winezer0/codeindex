@@ -19,7 +19,7 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity,
 	// persisted source-coordinate or diagnostic semantics, or shared source-admission policy change.
-	ParserContractRevision = 132
+	ParserContractRevision = 133
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 11
 	// ResolverRuleRevision changes when resolver candidate decisions change.

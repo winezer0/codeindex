@@ -10,6 +10,32 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// TestEnvironmentRootsDoNotChangeEvidenceIdentity preserves all other metadata.
+func TestEnvironmentRootsDoNotChangeEvidenceIdentity(t *testing.T) {
+	a := map[string]any{basetypes.MetaWorkspaceRoot: "/sessions/one", basetypes.MetaModuleRoot: "/sessions/one/module", "call_line": 12, "slot": 0, "unknown_fact": "retain"}
+	b := map[string]any{basetypes.MetaWorkspaceRoot: "/sessions/two", basetypes.MetaModuleRoot: "/sessions/two/module", "call_line": 12, "slot": 0, "unknown_fact": "retain"}
+	first, err := Metadata(a, false)
+	require.NoError(t, err)
+	second, err := Metadata(b, false)
+	require.NoError(t, err)
+	require.Equal(t, first, second)
+	raw, err := json.Marshal(b)
+	require.NoError(t, err)
+	var restored map[string]any
+	require.NoError(t, json.Unmarshal(raw, &restored))
+	third, err := Metadata(restored, false)
+	require.NoError(t, err)
+	require.Equal(t, first, third)
+	b["slot"] = 1
+	changed, err := Metadata(b, false)
+	require.NoError(t, err)
+	require.NotEqual(t, first, changed)
+	b[basetypes.MetaWorkspaceRoot] = 42
+	_, err = Metadata(b, false)
+	require.Error(t, err)
+	require.Equal(t, "/sessions/one", a[basetypes.MetaWorkspaceRoot])
+}
+
 // TestMetadataContract separates diagnostics, invocation coverage, and unknown semantic facts.
 func TestMetadataContract(t *testing.T) {
 	for _, tt := range []struct {
