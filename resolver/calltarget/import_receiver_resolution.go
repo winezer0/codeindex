@@ -123,16 +123,19 @@ func (facts *receiverVariableFacts) ValueFlow() string {
 	if local == nil {
 		return ""
 	}
-	typeName, truncated := facts.resolver.localReceiverFlowType(facts.ctx, local.ID)
+	// Exact receiver facts, including a call's catalog return type, must be
+	// checked before broad value-flow candidates can contribute a type.
+	typeName := facts.resolver.receiverNodeType(facts.ctx, local, map[string]bool{})
+	truncated := false
+	if typeName == "" {
+		typeName, truncated = facts.resolver.localReceiverFlowType(facts.ctx, local.ID)
+	}
 	if truncated {
 		if facts.edge.Meta == nil {
 			facts.edge.Meta = make(map[string]any)
 		}
 		facts.edge.Meta[basetypes.MetaTypeDecisionReason] = string(basetypes.TypeDecisionValueFlowLimit)
 		return ""
-	}
-	if typeName == "" {
-		typeName = facts.resolver.receiverNodeType(facts.ctx, local, map[string]bool{})
 	}
 	if typeName != "" {
 		if facts.edge.Meta == nil {
@@ -247,12 +250,37 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		return false, nil
 	}
 	receiverType := request.Receiver.TypeName
+	exactReceiverType := false
 	if inferred := r.inferReceiverPathType(ctx, e); inferred != "" {
 		// Return and field facts retain package identity when the parser's receiver type is only a short name.
 		receiverType = inferred
-	} else if len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 && receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
-		if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
+		exactReceiverType = true
+	} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
+		if inferred := r.receiverCallValueType(ctx, e); inferred != "" {
 			receiverType = inferred
+			exactReceiverType = true
+			if e.Meta == nil {
+				e.Meta = make(map[string]any)
+			}
+			// Keep later candidate checks bound to the same exact receiver value.
+			e.Meta[basetypes.MetaReceiverType] = inferred
+			e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
+		} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit && len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 {
+			if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
+				receiverType = inferred
+			}
+		}
+	}
+	if !exactReceiverType && receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
+		// A proved field-factory binding is stronger than a parser's guessed
+		// carrier type (for example Task instead of an awaited HttpContent field).
+		if inferred := r.inferFieldFactoryReceiverType(ctx, e, methodName); inferred != "" {
+			receiverType = inferred
+			if e.Meta == nil {
+				e.Meta = make(map[string]any)
+			}
+			e.Meta[basetypes.MetaReceiverType] = inferred
+			e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
 		}
 	}
 	if packagePath, qualifiedType := splitReceiverType(strings.TrimLeft(strings.TrimSpace(receiverType), "*")); packagePath != "" {
@@ -263,11 +291,6 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		}
 	}
 	mode := receiverConstraintModeFor(ctx, e)
-	if mode != receiverConstraintHard {
-		if inferred := r.inferFieldFactoryReceiverType(ctx, e, methodName); inferred != "" {
-			receiverType, mode = inferred, receiverConstraintHard
-		}
-	}
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
 			applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonInterfaceReceiver)
@@ -321,6 +344,19 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	return false, nil
+}
+
+// receiverCallValueType reads only the single parser-bound receiver value's
+// exact declared or catalog return type. Candidate content flow is considered later.
+func (r *Resolver) receiverCallValueType(ctx *ResolverContext, edge *basetypes.Edge) string {
+	if r == nil || ctx == nil || edge == nil || edgeLanguage(edge) == basetypes.LanguageRust || len(basetypes.CallReceiverValues(edge.Meta)) != 1 {
+		return ""
+	}
+	local := r.receiverLocalNode(ctx, edge, edgeReceiverName(edge))
+	if local == nil {
+		return ""
+	}
+	return r.receiverNodeType(ctx, local, map[string]bool{})
 }
 
 // promotedMethodDepth returns the shortest valid Go embedding path.
