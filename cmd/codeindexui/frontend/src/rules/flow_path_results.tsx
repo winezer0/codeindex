@@ -215,7 +215,7 @@ export function FlowDiagnostics({ truncated, lowerBound, truncationReason, gaps,
       )}
       {gaps && gaps.length > 0 && <span>{t('gaps', { value: gaps.map((gap) => (gap === 'no_path' ? t('pairNoPath') : reasonLabels[gap] || gap)).join(', ') })}</span>}
       {gapEvidence.map((gap) => <span key={gap.id}>{reasonLabels[gap.code] || gap.code} · {gap.scope ? ({ root: t('flowGapScopeRoot'), pair: t('flowGapScopePair'), query: t('flowGapScopeQuery') }[gap.scope]) : ''}{gap.boundary_edge ? ` · ${gap.boundary_edge.kind}: ${gap.boundary_edge.from} → ${gap.boundary_edge.to}${gap.boundary_edge.file_path ? ` (${gap.boundary_edge.file_path}:${gap.boundary_edge.line || 0})` : ''}` : ''}</span>)}
-      {fullValueFlowStatus && fullValueFlowStatus !== 'complete' && <span>{t('flowValueFlowIndexStatus')}: {t(`flowValueFlowIndex${fullValueFlowStatus[0].toUpperCase()}${fullValueFlowStatus.slice(1)}`)}</span>}
+      {fullValueFlowStatus && fullValueFlowStatus !== 'complete' && <span>{t('flowValueFlowIndexStatus')}: {t(({ disabled: 'flowValueFlowIndexDisabled', partial: 'flowValueFlowIndexPartial', unknown: 'flowValueFlowIndexUnknown' } as const)[fullValueFlowStatus])}</span>}
       {pathCounts && <span>{t('flowPathClassifications', { verified: pathCounts.verified, candidate: pathCounts.candidate, executionOnly: pathCounts.execution_only })}</span>}
     </div>
   )

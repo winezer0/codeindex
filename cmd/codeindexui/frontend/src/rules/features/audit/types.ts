@@ -88,7 +88,7 @@ export type IncompleteAnalysis = {
       gaps?: FlowGapEvidence[] | null
       truncation?: { truncated: boolean; reasons?: string[] }
       degraded_reasons?: string[] | null
-      full_value_flow_status?: FullValueFlowStatus
+      full_value_flow_status?: FullValueFlowStatus | null
     }
     pairs?: FlowPairResult[] | null
   }
