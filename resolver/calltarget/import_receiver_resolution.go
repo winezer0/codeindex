@@ -255,7 +255,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		// Return and field facts retain package identity when the parser's receiver type is only a short name.
 		receiverType = inferred
 		exactReceiverType = true
-	} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
+	} else if receiverEvidenceSource(e) == basetypes.ReceiverEvidenceNone {
 		if inferred := r.receiverCallValueType(ctx, e); inferred != "" {
 			receiverType = inferred
 			exactReceiverType = true
@@ -265,7 +265,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 			// Keep later candidate checks bound to the same exact receiver value.
 			e.Meta[basetypes.MetaReceiverType] = inferred
 			e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
-		} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit && len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 {
+		} else if len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 {
 			if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
 				receiverType = inferred
 			}

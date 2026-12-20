@@ -37,7 +37,7 @@ func (pass *materializer) originHorizonUnchanged(ctx context.Context, final, ext
 			}
 		}
 		clean = false
-		if err := pass.noteReceiverMutation(final, invocation, object); err != nil {
+		if err := pass.noteReceiverMutation(final, invocation, object, invocationSources(invocation)); err != nil {
 			return false, err
 		}
 	}

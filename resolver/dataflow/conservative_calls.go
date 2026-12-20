@@ -70,7 +70,7 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	if graph == nil {
 		return nil
 	}
-	invocations, err := conservativeInvocations(ctx, graph)
+	invocations, execution, err := conservativeInvocations(ctx, graph)
 	if err != nil {
 		return err
 	}
@@ -85,6 +85,7 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	}
 	covered, err := externalflow.Materialize(ctx, graph, calls, externalflow.Policy{Limits: policy.LocationLimits, Admit: pass.admit,
 		CallbackLimit: func(owner string) (int, error) { return asyncCallerLimit(owner, policy.AsyncLimits) },
+		Execution:     execution,
 		BindCapture: func(ctx context.Context, edge *basetypes.Edge) error {
 			return materializeLocalCaptureInvocation(ctx, graph, edge)
 		},
@@ -144,20 +145,22 @@ func materializeCallResultBindings(ctx context.Context, graph graph_store.Contex
 }
 
 // conservativeInvocations groups actual call-site facts without using shared callable nodes as value identities.
-func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraphWriter) ([]conservativeInvocation, error) {
+func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraphWriter) ([]conservativeInvocation, *externalflow.ExecutionFacts, error) {
 	returns, err := conservativeBindingIndex(ctx, graph, basetypes.EdgeReturnsTo)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	calls, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeCalls)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var invocations []conservativeInvocation
+	var callEdges []*basetypes.Edge
 	for call := range calls {
+		callEdges = append(callEdges, call)
 		owner, err := graph_store.ReadNodeStrict(ctx, graph, call.From)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if owner == nil || call.SourceCol <= 0 {
 			continue
@@ -170,7 +173,7 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		}
 		target, err := graph_store.ReadNodeStrict(ctx, graph, call.To)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if conservativeLocalBody(call, owner, target) {
 			continue
@@ -179,11 +182,15 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 			allowOpaqueFallback: allowOpaqueFallback})
 	}
 	if len(invocations) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	arguments, err := conservativeBindingIndex(ctx, graph, basetypes.EdgeArgOf)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	argumentEdges := make([]*basetypes.Edge, 0)
+	for _, edges := range arguments {
+		argumentEdges = append(argumentEdges, edges...)
 	}
 	for i := range invocations {
 		call := invocations[i].call
@@ -193,7 +200,23 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		invocations[i] = facts
 	}
 	sortConservativeInvocations(invocations)
-	return invocations, nil
+	captures, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeCaptures)
+	if err != nil {
+		return nil, nil, err
+	}
+	var captureEdges []*basetypes.Edge
+	for edge := range captures {
+		captureEdges = append(captureEdges, edge)
+	}
+	spawns, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeSpawns)
+	if err != nil {
+		return nil, nil, err
+	}
+	var spawnEdges []*basetypes.Edge
+	for edge := range spawns {
+		spawnEdges = append(spawnEdges, edge)
+	}
+	return invocations, &externalflow.ExecutionFacts{Calls: callEdges, Arguments: argumentEdges, Captures: captureEdges, Spawns: spawnEdges}, nil
 }
 
 // sortConservativeInvocations builds each wire-order key once, rather than

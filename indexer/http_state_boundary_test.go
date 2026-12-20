@@ -38,12 +38,35 @@ func checkHTTPStateBackend(t *testing.T, backend string) {
 	require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
 	edges := graph_testutil.AllEdges(t, t.Context(), store)
+	checkHTTPStateRestyReceiverIdentity(t, edges)
 	checkHTTPStateQueries(t, store)
 	require.NoError(t, idx.Close())
 	store = reopen()
 	require.ElementsMatch(t, nodes, graph_testutil.AllNodes(t, t.Context(), store))
 	require.ElementsMatch(t, edges, graph_testutil.AllEdges(t, t.Context(), store))
 	checkHTTPStateQueries(t, store)
+}
+
+// checkHTTPStateRestyReceiverIdentity keeps opaque state writes from replacing the typed Client receiver.
+func checkHTTPStateRestyReceiverIdentity(t *testing.T, edges []*basetypes.Edge) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.SourceFile != "state.go" {
+			continue
+		}
+		target := basetypes.ToNodeFromID(edge.To)
+		if target.SymbolName() != "R" {
+			continue
+		}
+		receiverType, _ := edge.Meta[basetypes.MetaReceiverType].(string)
+		require.True(t, receiverType == "Client" || receiverType == "github.com/go-resty/resty/v2.Client", "R receiver at line %d = %q", edge.Line, receiverType)
+		require.Equal(t, "github.com/go-resty/resty/v2", edge.Meta[basetypes.MetaImportPath], "R import at line %d", edge.Line)
+		require.True(t, target.IsResolved, "R target at line %d: %+v", edge.Line, target)
+		require.Equal(t, "Client", target.TypeName, "R target receiver at line %d", edge.Line)
+		seen[edge.From] = true
+	}
+	require.Len(t, seen, 8, "each go-state function should retain its exact Resty Client.R target")
 }
 
 func checkHTTPStateQueries(t *testing.T, store graph_store.Store) {

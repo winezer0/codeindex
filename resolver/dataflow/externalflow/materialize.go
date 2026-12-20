@@ -83,6 +83,12 @@ type Policy struct {
 	Admit            func(string) error
 	CallbackLimit    func(string) (int, error)
 	BindCapture      func(context.Context, *basetypes.Edge) error
+	Execution        *ExecutionFacts
+}
+
+// ExecutionFacts retains actual calls and their caller-owned bindings for interprocedural state dependencies.
+type ExecutionFacts struct {
+	Calls, Arguments, Captures, Spawns []*basetypes.Edge
 }
 
 // Coverage records precisely which actual return facts have complete content dependencies.
@@ -101,6 +107,8 @@ type materializer struct {
 	stateSites        map[outputSite]Invocation
 	stateDependencies map[string]map[string]bool
 	receiverBindings  map[string]*receiverBindingIndex
+	stateInvocations  []Invocation
+	receiverExecution *receiverExecutionIndex
 }
 
 // Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.
@@ -121,6 +129,22 @@ func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, call
 		invocation = compatibleInvocation(invocation)
 		model := modelForCall(invocation.Call)
 		if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
+			continue
+		}
+		if !basetypes.IsResolvedTarget(invocation.Call.To) {
+			if model.RequiresDefaultReceiver {
+				known, err := pass.defaultReceiver(ctx, invocation)
+				if err != nil {
+					return nil, err
+				}
+				if !known {
+					if err := pass.bindStateDependencies(ctx, invocation); err != nil {
+						return nil, err
+					}
+				}
+			}
+			// A catalog match from typed receiver evidence can retain candidate state,
+			// but it cannot turn an unresolved call target into verified content flow.
 			continue
 		}
 		available, err := pass.modelInputsAvailable(ctx, invocation, model)
@@ -197,7 +221,10 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 		return nil
 	}
 	target := basetypes.ToNodeFromID(call.To)
-	if !target.IsResolved || target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
+	if !target.IsResolved {
+		return typedUnresolvedReceiverModel(call, target)
+	}
+	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return nil
 	}
 	standard := target.SystemLayer == basetypes.SystemLayerStdlib || call.TargetModuleClass == basetypes.ModuleStandardLibrary
@@ -239,6 +266,29 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 		return nil
 	}
 	return model
+}
+
+// typedUnresolvedReceiverModel recognizes only imported API methods with exact typed receiver evidence.
+func typedUnresolvedReceiverModel(call *basetypes.Edge, target basetypes.ToNode) *basetypes.ContentModel {
+	if call == nil || target.NodeKind != basetypes.KindMethod || call.TargetModuleClass != basetypes.ModuleDependency ||
+		call.Meta[basetypes.MetaCandidate] == true || call.Meta[basetypes.MetaReceiverEvidence] != basetypes.ReceiverEvidenceTyped {
+		return nil
+	}
+	packagePath, _ := call.Meta[basetypes.MetaImportPath].(string)
+	receiverType, _ := call.Meta[basetypes.MetaReceiverType].(string)
+	methodName := target.SymbolName()
+	if packagePath == "" || receiverType == "" || methodName == "" {
+		return nil
+	}
+	language := target.Language
+	if language == "" {
+		language, _ = call.Meta[basetypes.MetaModuleLanguage].(string)
+	}
+	method, ok := externalapi.LookupReceiverMethod(language, packagePath, receiverType, methodName)
+	if !ok || call.ArgCount == nil || !call.ArgCount.IsExact() || method.ArgCount == nil || !method.ArgCount.Contains(call.ArgCount.Min) {
+		return nil
+	}
+	return method.ContentModel
 }
 
 // HasCallContentModel reports whether a call has an exact catalog identity and arity.

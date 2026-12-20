@@ -11,21 +11,26 @@ import (
 // receiverCallsPreserveState includes void calls that have no parser-generated mutable output node.
 func (pass *materializer) receiverCallsPreserveState(ctx context.Context, use *basetypes.Edge, object string) (bool, error) {
 	clean := true
-	calls, err := pass.receiverObjectCalls(ctx, use, object)
+	calls, err := pass.receiverStateMutations(ctx, use, object)
 	if err != nil {
 		return false, err
 	}
-	for _, invocation := range calls {
+	for _, mutation := range calls {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		call := invocation.Call
-		if call.From != use.From || call.SourceFile != "" && call.SourceFile != use.SourceFile {
+		call := mutation.invocation.Call
+		if call == nil || !mutation.crossOwner && call.SourceFile != "" && call.SourceFile != use.SourceFile {
 			continue
 		}
 		known := call.SourceFile != "" && call.Line > 0 && call.SourceCol > 0 && use.Line > 0 && use.SourceCol > 0
-		if known && !beforePosition(call.Line, call.SourceCol, use.Line, use.SourceCol) && call.Meta[basetypes.MetaLoopDepth] == nil {
-			continue
+		if !mutation.crossOwner {
+			if call.From != use.From {
+				continue
+			}
+			if known && !beforePosition(call.Line, call.SourceCol, use.Line, use.SourceCol) && call.Meta[basetypes.MetaLoopDepth] == nil {
+				continue
+			}
 		}
 		if err := pass.admit(use.From); err != nil {
 			return false, err
@@ -35,7 +40,7 @@ func (pass *materializer) receiverCallsPreserveState(ctx context.Context, use *b
 			continue
 		}
 		clean = false
-		if err := pass.noteReceiverMutation(use, invocation, object); err != nil {
+		if err := pass.noteReceiverMutation(use, mutation.invocation, object, mutation.sources); err != nil {
 			return false, err
 		}
 	}
@@ -43,12 +48,12 @@ func (pass *materializer) receiverCallsPreserveState(ctx context.Context, use *b
 }
 
 // noteReceiverMutation retains actual replacement arguments as well as the affected object.
-func (pass *materializer) noteReceiverMutation(use *basetypes.Edge, mutation Invocation, object string) error {
+func (pass *materializer) noteReceiverMutation(use *basetypes.Edge, mutation Invocation, object string, sources []string) error {
 	if err := pass.noteStateDependency(use, object); err != nil {
 		return err
 	}
-	for _, argument := range mutation.Arguments {
-		if err := pass.noteStateDependency(use, argument.From); err != nil {
+	for _, source := range sources {
+		if err := pass.noteStateDependency(use, source); err != nil {
 			return err
 		}
 	}
