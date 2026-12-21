@@ -6654,3 +6654,13 @@ Receiver resolution now checks the type of a uniquely parser-bound receiver valu
 An exploratory change to return-source selection used callsite target metadata and synthesized external nodes. It changed more receiver chains than the targeted Resty case and widened unrelated Resty path results, so it was removed. No global external return-source behavior was retained.
 
 Validation: `TestGoCallConstraintsPreserveActualTargets` passed for Memory, SQLite, incremental reindex and reopen (3 subtests); `TestHTTPMultiLanguageCandidates` passed (25 cases). `TestHTTPStateBoundaries` still fails for capture, nested and async configuration paths on both backends; `TestRestyContent` still fails on the expected content path set. These are remaining regressions, not acceptance of the current resolver work as fully complete.
+
+# Implementation Notes
+
+## 外部调用返回边的嵌套调用身份
+
+- 根因：`findCallTarget` 按同一源码列搜调用。嵌套的 `R().Get(...)` 起始列相同；当外层 `Get` 未解析而内层 `R` 已解析时，唯一候选快捷路径会把 `Get` 的返回边错误绑定到 `R`。
+- 未能解决根因的尝试：内容模型过滤能排除 URL 参数到独立响应的误链，receiver 状态与返回别名传播能保留配置状态候选，但都无法修复已经被返回边重写逻辑错绑的结果。
+- 修复：完整返回 occurrence 身份优先与调用 occurrence 精确匹配；若该 occurrence 没有已解析调用目标，则不回退到同位置的兄弟调用。缺少完整身份的旧边保留既有位置兼容路径。
+- 影响：嵌套外部调用不再继承内层方法的返回对象；未知入口、动态客户端及状态依赖仍保持 candidate/gap，不升级为 verified。
+- 验收：嵌套调用身份单测、`TestRestyContent`、`TestHTTPStateBoundaries`、`resolver/dataflow/...` 定向测试已通过；完整 workspace 验收结果待本轮重跑。

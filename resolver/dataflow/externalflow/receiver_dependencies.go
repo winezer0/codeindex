@@ -76,15 +76,21 @@ func (pass *materializer) noteStateDependency(call *basetypes.Edge, source strin
 	return nil
 }
 
-// bindStateDependencies preserves live parent configuration without declaring a library execution order.
+// bindStateDependencies preserves the actual receiver and known parent configuration
+// without declaring a library execution order or upgrading candidate state.
 func (pass *materializer) bindStateDependencies(ctx context.Context, invocation Invocation) error {
 	var sources []string
 	for source := range pass.stateDependencies[basetypes.StableEdgeSignature(invocation.Call)] {
 		sources = append(sources, source)
 	}
+	sources = append(sources, basetypes.CallReceiverValues(invocation.Call.Meta)...)
+	sources = uniqueReceiverValues(sources)
 	sort.Strings(sources)
 	for _, source := range sources {
 		for _, result := range invocation.Results {
+			if source == result.To {
+				continue
+			}
 			valid, err := pass.validValues(ctx, invocation.Call.From, source, result.To)
 			if err != nil {
 				return err

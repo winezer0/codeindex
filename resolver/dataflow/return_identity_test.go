@@ -75,6 +75,35 @@ func TestReturnIdentityUsesOriginalCaller(t *testing.T) {
 	}
 }
 
+// TestNestedReturnIdentityDoesNotBindToASiblingCall keeps same-column nested
+// calls separate when only the inner call has a resolved target.
+func TestNestedReturnIdentityDoesNotBindToASiblingCall(t *testing.T) {
+	for _, outerResolved := range []bool{false, true} {
+		t.Run(map[bool]string{false: "outer unresolved", true: "outer resolved"}[outerResolved], func(t *testing.T) {
+			graph := graph_memory.New()
+			inner := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "R", IsResolved: true}.ToNodeID()
+			outer := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", IsResolved: outerResolved}.ToNodeID()
+			makeCall := func(target, site, occurrence string) *basetypes.Edge {
+				return &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, SourceFile: "nested.go", Line: 9, SourceCol: 17,
+					Meta: map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence}}
+			}
+			innerCall, outerCall := makeCall(inner, "inner", "inner-occurrence"), makeCall(outer, "outer", "outer-occurrence")
+			meta := map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaCalleeTarget: outer,
+				basetypes.MetaCallSiteID: "outer", basetypes.MetaOccurrenceID: "outer-occurrence", basetypes.MetaReturnsToCall: true}
+			result := &basetypes.Edge{From: "owner", To: "output", Kind: basetypes.EdgeReturnsTo, SourceFile: "nested.go", Line: 9, SourceCol: 17, Meta: meta}
+			require.NoError(t, graph.AddBatchContext(t.Context(), nil, []*basetypes.Edge{innerCall, outerCall}))
+
+			got, err := findCallTarget(t.Context(), graph, "owner", result, outer)
+			require.NoError(t, err)
+			if outerResolved {
+				require.Equal(t, outer, got)
+			} else {
+				require.Empty(t, got, "the resolved inner call cannot claim the unresolved outer return")
+			}
+		})
+	}
+}
+
 // TestLegacyReturnCandidatesRejectConflicts keeps unknown-column fallback conservative.
 func TestLegacyReturnCandidatesRejectConflicts(t *testing.T) {
 	first := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindMethod, TypeName: "A", IsResolved: true}).ToNodeID()
@@ -93,7 +122,10 @@ func TestLegacyReturnCandidatesRejectConflicts(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			// Exercise candidate matching without graph deduplication.
-			calls := []*basetypes.Edge{{To: test.targets[0]}, {To: test.targets[1]}}
+			calls := make([]*basetypes.Edge, 0, len(test.targets))
+			for _, target := range test.targets {
+				calls = append(calls, &basetypes.Edge{To: target})
+			}
 			require.Equal(t, test.want, uniqueCallTarget(calls, text))
 		})
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/resolver/dataflow/externalflow"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/valueflow"
 )
@@ -366,7 +367,8 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 	if err != nil {
 		return "", err
 	}
-	var exact, legacy []*basetypes.Edge
+	var invocationMatches, exact, legacy []*basetypes.Edge
+	identityComplete := returnHasInvocationIdentity(returns, callerID)
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls || isCallbackInvocation(e) {
 			continue
@@ -380,16 +382,38 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 		if repoutils.IsUnresolvedTarget(e.To) {
 			continue
 		}
+		if externalflow.SameInvocation(e, returns) {
+			invocationMatches = append(invocationMatches, e)
+			continue
+		}
+		if identityComplete {
+			continue
+		}
 		if returns.SourceCol > 0 && e.SourceCol == returns.SourceCol {
 			exact = append(exact, e)
 		} else if e.SourceCol == 0 {
 			legacy = append(legacy, e)
 		}
 	}
+	if identityComplete {
+		return uniqueCallTarget(invocationMatches, calleeText), nil
+	}
 	if len(exact) > 0 {
 		return uniqueCallTarget(exact, calleeText), nil
 	}
 	return uniqueCallTarget(legacy, calleeText), nil
+}
+
+// returnHasInvocationIdentity prevents a nearby nested call from standing in
+// for a call whose source occurrence is already known exactly.
+func returnHasInvocationIdentity(returns *basetypes.Edge, callerID string) bool {
+	if returns == nil || callerID == "" || returns.SourceFile == "" || returns.Line <= 0 || returns.SourceCol <= 0 {
+		return false
+	}
+	caller, _ := returns.Meta[basetypes.MetaCallerCallable].(string)
+	callSite, _ := returns.Meta[basetypes.MetaCallSiteID].(string)
+	occurrence, _ := returns.Meta[basetypes.MetaOccurrenceID].(string)
+	return caller == callerID && callSite != "" && occurrence != ""
 }
 
 // isCallbackInvocation distinguishes projected callback execution from its registering source call.

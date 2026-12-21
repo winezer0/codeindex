@@ -107,6 +107,13 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 			return err
 		}
 	}
+	for _, invocation := range invocations {
+		for _, result := range invocation.results {
+			if _, err := externalflow.ConstrainOpaqueReturn(ctx, graph, invocation.call, result); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -216,7 +223,29 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 	for edge := range spawns {
 		spawnEdges = append(spawnEdges, edge)
 	}
-	return invocations, &externalflow.ExecutionFacts{Calls: callEdges, Arguments: argumentEdges, Captures: captureEdges, Spawns: spawnEdges}, nil
+	var returnEdges []*basetypes.Edge
+	for _, edges := range returns {
+		returnEdges = append(returnEdges, edges...)
+	}
+	sort.Slice(returnEdges, func(i, j int) bool {
+		return basetypes.StableEdgeSignature(returnEdges[i]) < basetypes.StableEdgeSignature(returnEdges[j])
+	})
+	flows, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeValueFlow)
+	if err != nil {
+		return nil, nil, err
+	}
+	var returnAliases []*basetypes.Edge
+	for edge := range flows {
+		fact := basetypes.DataflowFactFromEdge(edge)
+		if fact.HasReturnIndex && basetypes.ToNodeFromID(edge.From).NodeKind == basetypes.KindParam && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(edge.To).NodeKind) {
+			returnAliases = append(returnAliases, edge)
+		}
+	}
+	sort.Slice(returnAliases, func(i, j int) bool {
+		return basetypes.StableEdgeSignature(returnAliases[i]) < basetypes.StableEdgeSignature(returnAliases[j])
+	})
+	return invocations, &externalflow.ExecutionFacts{Calls: callEdges, Arguments: argumentEdges, Captures: captureEdges,
+		Spawns: spawnEdges, Returns: returnEdges, ReturnAliases: returnAliases}, nil
 }
 
 // sortConservativeInvocations builds each wire-order key once, rather than
@@ -408,6 +437,9 @@ func (pass *conservativeCalls) materialize(ctx context.Context, invocation conse
 			continue
 		}
 		for _, argument := range invocation.arguments {
+			if !externalflow.OpaqueArgumentMayFlowToReturn(invocation.call, argument, result) {
+				continue
+			}
 			if err := pass.add(ctx, invocation.call, argument.From, result); err != nil {
 				return err
 			}

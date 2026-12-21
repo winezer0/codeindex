@@ -89,6 +89,7 @@ type Policy struct {
 // ExecutionFacts retains actual calls and their caller-owned bindings for interprocedural state dependencies.
 type ExecutionFacts struct {
 	Calls, Arguments, Captures, Spawns []*basetypes.Edge
+	Returns, ReturnAliases             []*basetypes.Edge
 }
 
 // Coverage records precisely which actual return facts have complete content dependencies.

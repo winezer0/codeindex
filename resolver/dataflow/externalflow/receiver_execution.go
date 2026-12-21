@@ -29,9 +29,11 @@ type receiverExecutionSite struct {
 }
 
 type receiverExecutionIndex struct {
-	callers   map[string][]receiverExecutionSite
-	arguments map[receiverExecutionKey][]*basetypes.Edge
-	captures  map[string]map[string]bool
+	callers        map[string][]receiverExecutionSite
+	arguments      map[receiverExecutionKey][]*basetypes.Edge
+	returnsByValue map[string][]*basetypes.Edge
+	returnAliases  map[string]map[int][]string
+	captures       map[string]map[string]bool
 }
 
 type receiverExecutionContext struct {
@@ -257,8 +259,62 @@ func (pass *materializer) receiverContextMatchesObject(ctx context.Context, use 
 	if receiver == object {
 		return true, nil
 	}
+	aliases, err := pass.returnedReceiverAliases(ctx, use, object)
+	if err != nil {
+		return false, err
+	}
+	for _, alias := range aliases {
+		if alias == receiver {
+			return true, nil
+		}
+	}
 	bound, found, exact, err := pass.receiverObject(ctx, use, receiver)
 	return found && exact && bound == object, err
+}
+
+// returnedReceiverAliases follows one exact call result to a parameter that the
+// callee returns in the same slot, then maps that parameter to the actual input.
+func (pass *materializer) returnedReceiverAliases(ctx context.Context, use *basetypes.Edge, value string) ([]string, error) {
+	if use == nil || value == "" || pass.policy.Execution == nil || pass.policy.ValuesMatchOwner == nil {
+		return nil, nil
+	}
+	if pass.receiverExecution == nil {
+		pass.receiverExecution = newReceiverExecutionIndex(pass.policy.Execution)
+	}
+	index := pass.receiverExecution
+	var aliases []string
+	for _, binding := range index.returnsByValue[value] {
+		fact := basetypes.DataflowFactFromEdge(binding)
+		if binding.From == "" || fact.CallerCallable != use.From || !fact.HasReturnIndex || !receiverReturnBindingValid(binding) {
+			continue
+		}
+		var site *basetypes.Edge
+		for _, candidate := range index.callers[binding.From] {
+			if candidate.call.From == use.From && candidate.call.To == binding.From && SameInvocation(candidate.call, binding) &&
+				receiverExecutionCanAffectUse(candidate, use) {
+				site = candidate.call
+				break
+			}
+		}
+		if site == nil {
+			continue
+		}
+		for _, parameter := range index.returnAliases[binding.From][fact.ReturnIndex] {
+			if err := pass.admit(use.From); err != nil {
+				return nil, err
+			}
+			aliases = append(aliases, receiverArgumentSources(site, parameter, index)...)
+		}
+	}
+	return uniqueReceiverValues(aliases), nil
+}
+
+// receiverReturnBindingValid accepts only a complete actual return occurrence.
+func receiverReturnBindingValid(edge *basetypes.Edge) bool {
+	fact := basetypes.DataflowFactFromEdge(edge)
+	return edge != nil && edge.Kind == basetypes.EdgeReturnsTo && edge.From != "" && edge.To != "" &&
+		fact.CallerCallable != "" && fact.CallSiteID != "" && fact.OccurrenceID != "" &&
+		edge.SourceFile != "" && edge.Line > 0 && edge.SourceCol > 0 && fact.HasReturnIndex && fact.ReturnIndex >= 0
 }
 
 // receiverExecutionCanAffectUse excludes only a known later synchronous invocation.
@@ -278,7 +334,8 @@ func receiverExecutionCanAffectUse(site receiverExecutionSite, use *basetypes.Ed
 
 // newReceiverExecutionIndex indexes exact call occurrences, parameter bindings and captures once per materialization.
 func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
-	index := &receiverExecutionIndex{callers: map[string][]receiverExecutionSite{}, arguments: map[receiverExecutionKey][]*basetypes.Edge{}, captures: map[string]map[string]bool{}}
+	index := &receiverExecutionIndex{callers: map[string][]receiverExecutionSite{}, arguments: map[receiverExecutionKey][]*basetypes.Edge{},
+		returnsByValue: map[string][]*basetypes.Edge{}, returnAliases: map[string]map[int][]string{}, captures: map[string]map[string]bool{}}
 	if facts == nil {
 		return index
 	}
@@ -314,6 +371,32 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 			continue
 		}
 		index.arguments[key] = append(index.arguments[key], argument)
+	}
+	for _, binding := range facts.Returns {
+		if binding == nil || binding.Kind != basetypes.EdgeReturnsTo || binding.To == "" || binding.From == "" ||
+			binding.Meta[basetypes.MetaReturnsToCall] != true || !receiverReturnBindingValid(binding) {
+			continue
+		}
+		index.returnsByValue[binding.To] = append(index.returnsByValue[binding.To], binding)
+	}
+	for _, alias := range facts.ReturnAliases {
+		if alias == nil || alias.Kind != basetypes.EdgeValueFlow || alias.From == "" || !basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(alias.To).NodeKind) ||
+			basetypes.ToNodeFromID(alias.From).NodeKind != basetypes.KindParam {
+			continue
+		}
+		fact := basetypes.DataflowFactFromEdge(alias)
+		if !fact.HasReturnIndex {
+			continue
+		}
+		if index.returnAliases[alias.To] == nil {
+			index.returnAliases[alias.To] = map[int][]string{}
+		}
+		index.returnAliases[alias.To][fact.ReturnIndex] = append(index.returnAliases[alias.To][fact.ReturnIndex], alias.From)
+	}
+	for owner, slots := range index.returnAliases {
+		for slot, values := range slots {
+			index.returnAliases[owner][slot] = uniqueReceiverValues(values)
+		}
 	}
 	for _, capture := range facts.Captures {
 		if capture == nil || capture.Kind != basetypes.EdgeCaptures || capture.From == "" || capture.To == "" {
