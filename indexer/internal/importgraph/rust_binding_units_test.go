@@ -69,3 +69,42 @@ func TestRustNamedImportUsesScopedExactPathWhenModuleIDIsMissing(t *testing.T) {
 		}
 	})
 }
+
+// TestRustModDeclarationUsesCallerRelativePathWhenHintUsesLocalName resolves
+// `mod service;` within its crate without collapsing duplicate crate modules.
+func TestRustModDeclarationUsesCallerRelativePathWhenHintUsesLocalName(t *testing.T) {
+	module := func(id, crateID string) *basetypes.Node {
+		return &basetypes.Node{
+			ID: id, Name: "run", Kind: basetypes.KindFunction, Language: basetypes.LanguageRust,
+			ScopeID: "scope", ProjectID: "project", UnitKind: basetypes.CodeUnitKindModule,
+			UnitID:   "scope\x00project\x00rust\x00module\x00" + crateID + "\x00src/service",
+			FilePath: "src/service.rs", PkgName: "src", Meta: map[string]any{basetypes.MetaModuleName: crateID},
+		}
+	}
+	binding := graph_store.ImportBinding{
+		ScopeID: "scope", ProjectID: "project", Language: basetypes.LanguageRust,
+		FilePath: "src/main.rs", ImportPath: "service", LocalName: "service",
+		BindingKind: basetypes.ImportBindingKindNamespace, ModuleClass: basetypes.ModuleLocalProject,
+		UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, ModuleID: "service", LogicalPath: "service"},
+	}
+
+	t.Run("unique module within the same crate", func(t *testing.T) {
+		want := module("service.run", "crate-a")
+		target, candidates, state := BindingTargetUnit(binding, []*basetypes.Node{want})
+		if target != want.UnitID || state != basetypes.ResolutionResolved || !reflect.DeepEqual(candidates, []string{want.UnitID}) {
+			t.Fatalf("target = %q, candidates = %v, state = %v", target, candidates, state)
+		}
+	})
+
+	t.Run("same module path across crates remains ambiguous", func(t *testing.T) {
+		left, right := module("service.run.a", "crate-a"), module("service.run.b", "crate-b")
+		target, candidates, state := BindingTargetUnit(binding, []*basetypes.Node{left, right})
+		want := []string{left.UnitID, right.UnitID}
+		if want[0] > want[1] {
+			want[0], want[1] = want[1], want[0]
+		}
+		if target != "" || state != basetypes.ResolutionAmbiguous || !reflect.DeepEqual(candidates, want) {
+			t.Fatalf("target = %q, candidates = %v, state = %v; want ambiguous %v", target, candidates, state, want)
+		}
+	})
+}

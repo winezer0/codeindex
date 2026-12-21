@@ -41,3 +41,18 @@ func TestCatalogReceiverImportIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestImportedNestedJVMReceiverUsesUniqueCatalogMethod(t *testing.T) {
+	for _, language := range []string{basetypes.LanguageJava, basetypes.LanguageKotlin} {
+		spec, ok := lookupReceiverAPIByPath(language, "okhttp3", "Builder", "url")
+		if !ok {
+			t.Fatalf("nested receiver API not found for %s", language)
+		}
+		if spec.packagePath != "okhttp3.Request" || spec.receiverType != "Builder" || spec.name != "url" {
+			t.Fatalf("unexpected nested receiver spec for %s: %+v", language, spec)
+		}
+	}
+	if _, ok := lookupReceiverAPIByPath(basetypes.LanguageJava, "unrelated", "Builder", "url"); ok {
+		t.Fatal("an unrelated imported namespace must not resolve a nested receiver")
+	}
+}

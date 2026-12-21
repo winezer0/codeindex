@@ -164,5 +164,12 @@ func requireCallTarget(t *testing.T, edges []*basetypes.Edge, targetID string, w
 			matched = true
 		}
 	}
-	require.Equal(t, want, matched, "call target presence")
+	if want && !matched {
+		for _, edge := range edges {
+			if edge != nil && edge.Kind == basetypes.EdgeCalls {
+				t.Logf("observed call edge: from=%s to=%s location=%s:%d:%d resolution=%v evidence=%v meta=%v", edge.From, edge.To, edge.SourceFile, edge.Line, edge.SourceCol, edge.ResolutionState, edge.ResolutionEvidence, edge.Meta)
+			}
+		}
+	}
+	require.Equal(t, want, matched, "call target presence; target=%s; outgoing edges=%+v", targetID, edges)
 }

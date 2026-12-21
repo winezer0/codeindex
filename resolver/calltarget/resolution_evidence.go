@@ -413,7 +413,39 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 			origin: basetypes.OriginASTInferred,
 		}, true
 	}
+	if method, ok := lookupImportedNestedReceiverAPI(language, packagePath, receiverType, methodName); ok {
+		return resolverMethodSpec{
+			language: method.Language, packagePath: method.PackagePath,
+			receiverType: method.ReceiverType, name: method.Name,
+			argCount: method.ArgCount, paramTypes: method.ParamTypes, moduleClass: basetypes.ModuleDependency,
+			origin: basetypes.OriginASTInferred,
+		}, true
+	}
 	return resolverMethodSpec{}, false
+}
+
+// lookupImportedNestedReceiverAPI resolves a nested JVM type only when the
+// imported namespace and receiver/name pair identify one catalog method.
+// For example, importing okhttp3 exposes the catalog declaration
+// okhttp3.Request.Builder.url without widening the match beyond that namespace.
+func lookupImportedNestedReceiverAPI(language, packagePath, receiverType, methodName string) (externalapi.Method, bool) {
+	if (language != basetypes.LanguageJava && language != basetypes.LanguageKotlin) ||
+		packagePath == "" || receiverType == "" || methodName == "" {
+		return externalapi.Method{}, false
+	}
+	var selected externalapi.Method
+	for _, candidate := range externalapi.FindReceiverMethodCandidatesByName(language, methodName) {
+		method := candidate.Method
+		if method.Language != language || method.ReceiverType != receiverType || method.Name != methodName ||
+			(method.PackagePath != packagePath && !strings.HasPrefix(method.PackagePath, packagePath+".")) {
+			continue
+		}
+		if selected.Name != "" {
+			return externalapi.Method{}, false
+		}
+		selected = method
+	}
+	return selected, selected.Name != ""
 }
 func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
 	if existing == nil || incoming == nil {

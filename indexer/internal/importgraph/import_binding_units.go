@@ -183,10 +183,12 @@ func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string
 		key = bindingUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, "", logicalPath, symbol)
 		units = index.local[key]
 	}
-	if len(units) == 0 && strings.TrimSpace(binding.UnitHint.ModuleID) == "" {
-		// Parser hints can omit a module ID even when the import path identifies
-		// one exact code unit. Resolve against the scope-local index first; it
-		// retains ambiguity when multiple module identities share the path.
+	if len(units) == 0 && (strings.TrimSpace(binding.UnitHint.ModuleID) == "" ||
+		(strings.EqualFold(binding.Language, basetypes.LanguageRust) && binding.BindingKind == basetypes.ImportBindingKindNamespace)) {
+		// Parser hints can omit a module ID. Rust `mod name;` hints can also use
+		// the local module name while indexed units carry the crate identity.
+		// Resolve those bindings against the scope-local path index; it retains
+		// ambiguity when multiple crate identities share the same module path.
 		paths := append([]string{logicalPath}, bindingLogicalPathAlternatives(binding, logicalPath)...)
 		for _, candidatePath := range paths {
 			key = bindingScopeUnitKey(binding.ScopeID, binding.ProjectID, binding.Language, binding.UnitHint.UnitKind, candidatePath, symbol)

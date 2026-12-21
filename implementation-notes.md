@@ -6655,6 +6655,10 @@ An exploratory change to return-source selection used callsite target metadata a
 
 Validation: `TestGoCallConstraintsPreserveActualTargets` passed for Memory, SQLite, incremental reindex and reopen (3 subtests); `TestHTTPMultiLanguageCandidates` passed (25 cases). `TestHTTPStateBoundaries` still fails for capture, nested and async configuration paths on both backends; `TestRestyContent` still fails on the expected content path set. These are remaining regressions, not acceptance of the current resolver work as fully complete.
 
+## 2026-12-21 - HTTP receiver and scoped module resolution checkpoint
+
+Rust namespace bindings with a local `mod` name now retry exact scope-local logical paths when crate identity is absent or differs from the parser hint; duplicate crate modules remain ambiguous. JVM receiver API lookup can resolve a nested catalog method only under the imported namespace and only when the receiver/name pair is unique. Receiver type inference also retries a concrete call-result type when parser evidence is non-explicit, while preserving explicit source types. Tests cover the Rust path boundary and nested Java/Kotlin catalog lookup. The selected CodeIndex HTTP regression is still failing in TypeScript chained callbacks and some Java/Kotlin/Fasthttp cases; this commit is a checkpoint, not a green-suite claim.
+
 # Implementation Notes
 
 ## 外部调用返回边的嵌套调用身份
