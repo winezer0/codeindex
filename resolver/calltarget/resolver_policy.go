@@ -194,13 +194,15 @@ func typeNameFromNode(node *basetypes.Node) string {
 }
 
 type unresolvedCallsiteKey struct {
-	from     string
-	file     string
-	line     int
-	col      int
-	method   string
-	receiver string
-	argCount string
+	from       string
+	file       string
+	line       int
+	col        int
+	site       string
+	occurrence string
+	method     string
+	receiver   string
+	argCount   string
 }
 
 // callsiteCalls returns calls emitted at the same location as edge.
@@ -209,7 +211,37 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 		return nil
 	}
 	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
-	return filterCallsiteCallsByColumn(ctx.callsBySite[key], edge.SourceCol)
+	calls := filterCallsiteCallsByColumn(ctx.callsBySite[key], edge.SourceCol)
+	caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
+	callSite, _ := edge.Meta[basetypes.MetaCallSiteID].(string)
+	occurrence, _ := edge.Meta[basetypes.MetaOccurrenceID].(string)
+	if occurrence != "" {
+		matched := make([]*basetypes.Edge, 0, 1)
+		for _, call := range calls {
+			if call == nil || caller != "" && call.From != caller || call.Meta[basetypes.MetaOccurrenceID] != occurrence {
+				continue
+			}
+			if callSite != "" && call.Meta[basetypes.MetaCallSiteID] != callSite {
+				continue
+			}
+			matched = append(matched, call)
+		}
+		return matched
+	}
+	if callSite == "" && caller == "" {
+		return calls
+	}
+	matched := make([]*basetypes.Edge, 0, len(calls))
+	for _, call := range calls {
+		if call == nil || caller != "" && call.From != caller {
+			continue
+		}
+		if callSite != "" && call.Meta[basetypes.MetaCallSiteID] != callSite {
+			continue
+		}
+		matched = append(matched, call)
+	}
+	return matched
 }
 func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
 	if ctx == nil || method == nil {

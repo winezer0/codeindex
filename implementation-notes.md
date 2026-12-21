@@ -6668,3 +6668,11 @@ Rust namespace bindings with a local `mod` name now retry exact scope-local logi
 - 修复：完整返回 occurrence 身份优先与调用 occurrence 精确匹配；若该 occurrence 没有已解析调用目标，则不回退到同位置的兄弟调用。缺少完整身份的旧边保留既有位置兼容路径。
 - 影响：嵌套外部调用不再继承内层方法的返回对象；未知入口、动态客户端及状态依赖仍保持 candidate/gap，不升级为 verified。
 - 验收：嵌套调用身份单测、`TestRestyContent`、`TestHTTPStateBoundaries`、`resolver/dataflow/...` 定向测试已通过；完整 workspace 验收结果待本轮重跑。
+
+## 2026-12-21 - 全量 CodeIndex 失败项核对
+
+- Rust resolver mutation key：未解析调用去重已按 occurrence 区分，但已解析调用去重仍只使用 caller、目标和行列。Rust 链式表达式中同一行列可有多个独立调用；它们先被分别改写，后续又按旧键去重，提交阶段可能删除已经不在图中的临时键。已将解析后去重键与持久化调用边身份对齐，加入 occurrence；回归验证同位置不同 occurrence 保留、同 occurrence 仍幂等。
+- Go asserted chain：索引结果将 receiver 写成 `sample.AssertedChild`，目标是 `sample.AssertedChild.Run`，此前测试只接受未限定名 `AssertedChild`。没有修改解析行为；测试现在核对 receiver 的规范化类型与最终目标声明一致。
+- Resty：初次审计期望未知 receiver 和非完整返回槽没有候选路径，但现有证据显示这些路径由 `opaque_call_result` / `opaque_value_flow` 产生，且保留 `candidate` 与 `opaque_value_flow` gap。因为 receiver 状态未知或调用返回槽不在完整模型覆盖范围，不能用精确 API 名称推导负依赖。测试现在明确要求候选及 gap 保留，并确认不升级为 verified。
+- 处理外部调用参数到返回值的负依赖时，原先只检查模型和参数/返回槽，缺少绑定到同一调用 occurrence 的要求；之后尝试用返回边上的模型元数据作为总门禁，又把完整模型的参数依赖契约与 receiver 状态整体准入混在一起。最终实现要求调用、参数、返回边具备相同 invocation 身份且无已知冲突，再用完整模型判断该参数槽是否会影响该返回槽。其它 occurrence、缺少调用身份和未覆盖返回槽均保留候选。
+- 本轮定向验证：`TestAPIHandlerCommandExecCallPersistsAcrossGraphBackends/rust` 3 项通过；`TestGoAssertedCallChainSurvivesIndexing` 通过；`TestRestyContent` 3 项通过；`resolver/dataflow/externalflow` 289 项通过；调用 occurrence 和 fallback 定向测试 5 项通过。全量 workspace 验收仍待执行。

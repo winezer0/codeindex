@@ -491,11 +491,12 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 }
 
 type resolvedCallsiteKey struct {
-	from     string
-	to       string
-	kind     basetypes.EdgeKind
-	file     string
-	line     int
-	col      int
-	argCount string
+	from       string
+	to         string
+	kind       basetypes.EdgeKind
+	file       string
+	line       int
+	col        int
+	occurrence string
+	argCount   string
 }

@@ -327,14 +327,19 @@ func callResultTarget(call *basetypes.Edge, owner *basetypes.Node) (string, base
 }
 
 // resolvedCallResultBinding converts one opaque parser placeholder into a call-result binding.
+// Parser adapters may anchor the placeholder at its caller or candidate callee;
+// exact callsite ownership and callee metadata must still agree.
 func resolvedCallResultBinding(call, result *basetypes.Edge, target string, resolution basetypes.ResolutionState) (*basetypes.Edge, bool) {
-	if call == nil || result == nil || call.Kind != basetypes.EdgeCalls || result.Kind != basetypes.EdgeReturnsTo ||
-		result.From != call.From || target == "" || !sameCandidateCall(call, result) ||
+	if call == nil || result == nil {
+		return nil, false
+	}
+	callee, _ := result.Meta[basetypes.MetaCalleeTarget].(string)
+	if call.Kind != basetypes.EdgeCalls || result.Kind != basetypes.EdgeReturnsTo ||
+		callee == "" || (result.From != call.From && result.From != callee) || target == "" || !sameCandidateCall(call, result) ||
 		result.Meta[basetypes.MetaReturnsToCall] != true {
 		return nil, false
 	}
 	fact := basetypes.DataflowFactFromEdge(result)
-	callee, _ := result.Meta[basetypes.MetaCalleeTarget].(string)
 	assumption, _ := result.Meta[basetypes.MetaValueAssumption].(string)
 	proof, _ := result.Meta[basetypes.MetaValueProof].(string)
 	candidate, _ := result.Meta[basetypes.MetaCandidate].(bool)
@@ -343,7 +348,7 @@ func resolvedCallResultBinding(call, result *basetypes.Edge, target string, reso
 	}
 	if resolution == basetypes.ResolutionResolved {
 		if !basetypes.IsResolvedEdge(call) || basetypes.IsUnresolvedTarget(call.To) || target != call.To ||
-			!basetypes.UnresolvedCallTargetMatches(callee, call.To) {
+			!exactCallResultTargetMatches(callee, call.To) {
 			return nil, false
 		}
 	} else if resolution != basetypes.ResolutionUnresolved || basetypes.IsResolvedEdge(call) ||
@@ -364,6 +369,34 @@ func resolvedCallResultBinding(call, result *basetypes.Edge, target string, reso
 	basetypes.ClearCandidateEvidence(binding)
 	binding.ResolutionState = resolution
 	return binding, true
+}
+
+// exactCallResultTargetMatches permits explicit wildcard placeholders only after
+// the caller, callsite and AST occurrence have already matched exactly.
+func exactCallResultTargetMatches(unresolvedID, resolvedID string) bool {
+	if unresolvedID != "" && unresolvedID == resolvedID {
+		return true
+	}
+	if basetypes.UnresolvedCallTargetMatches(unresolvedID, resolvedID) {
+		return true
+	}
+	if !basetypes.IsUnresolvedTarget(unresolvedID) || basetypes.IsUnresolvedTarget(resolvedID) {
+		return false
+	}
+	unresolved, resolved := basetypes.ToNodeFromID(unresolvedID), basetypes.ToNodeFromID(resolvedID)
+	if unresolved.NodeKind == "" || unresolved.NodeKind != resolved.NodeKind || unresolved.SymbolName() == "" || unresolved.SymbolName() != resolved.SymbolName() {
+		return false
+	}
+	for _, fields := range [][2]string{
+		{unresolved.PkgName, resolved.PkgName}, {unresolved.Language, resolved.Language},
+		{unresolved.TypeName, resolved.TypeName}, {unresolved.ScopeID, resolved.ScopeID},
+		{unresolved.QualName, resolved.QualName}, {unresolved.FilePath, resolved.FilePath},
+	} {
+		if fields[0] != "" && fields[0] != "*" && fields[1] != "" && fields[0] != fields[1] {
+			return false
+		}
+	}
+	return true
 }
 
 func compatibleUnresolvedCallTargets(first, second string) bool {

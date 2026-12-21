@@ -17,8 +17,11 @@ func TestGoAssertedCallChainSurvivesIndexing(t *testing.T) {
 		if edge == nil || filepath.Base(edge.SourceFile) != "AssertedChain.go" || edge.Kind != basetypes.EdgeCalls || !strings.Contains(edge.To, "Run") {
 			continue
 		}
-		if edge.Line != 8 || edge.Meta[basetypes.MetaReceiverType] != "AssertedChild" {
-			t.Fatalf("Run call line=%d receiver=%v", edge.Line, edge.Meta[basetypes.MetaReceiverType])
+		target := basetypes.ToNodeFromID(edge.To)
+		receiver, _ := edge.Meta[basetypes.MetaReceiverType].(string)
+		if edge.Line != 8 || target.Name != "Run" || target.TypeName != "AssertedChild" ||
+			strings.TrimPrefix(receiver, target.PkgName+".") != target.TypeName {
+			t.Fatalf("Run call line=%d receiver=%v target=%s.%s", edge.Line, receiver, target.TypeName, target.Name)
 		}
 		count++
 	}

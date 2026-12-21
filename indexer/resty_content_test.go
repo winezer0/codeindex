@@ -74,11 +74,12 @@ func assertRestyQueries(t *testing.T, store graph_store.Store) map[string]any {
 		{"hookInput", "hookOut", true, true},
 		{"transportInput", "transportOut", true, true}, {"dynamicInput", "dynamicOut", true, true},
 		{"returnInput", "returnOut", true, true}, {"retryInput", "retryOut", true, true},
-		{"failureInput", "failureOut", true, false}, {"orderInput", "beforeOut", true, false},
+		// Incomplete receiver state and uncovered return slots retain opaque candidates with gaps.
+		{"failureInput", "failureOut", true, true}, {"orderInput", "beforeOut", true, false},
 		{"orderInput", "afterOut", true, true}, {"isolationInput", "cleanOut", true, false},
-		{"unknownURL", "unknownClientOut", true, false}, {"overwriteInput", "overwriteOut", true, true},
+		{"unknownURL", "unknownClientOut", true, true}, {"overwriteInput", "overwriteOut", true, true},
 		{"beforeInput", "beforeHookOut", true, true}, {"requestInput", "requestOut", true, true},
-		{"failureInput", "readError", true, false}, {"localInput", "localOut", true, true},
+		{"failureInput", "readError", true, true}, {"localInput", "localOut", true, true},
 		{"branchInput", "branchOut", true, true},
 	} {
 		source := languageBaselineEndpoint(t, nodes, test.source, test.parameter)

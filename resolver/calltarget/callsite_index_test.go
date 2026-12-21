@@ -56,6 +56,22 @@ func TestCallsiteCallsUsesSourceColumn(t *testing.T) {
 	require.Equal(t, []*basetypes.Edge{legacy}, ctx.callsiteCalls(&basetypes.Edge{SourceFile: "pkg/main.go", Line: 12, SourceCol: 22}))
 }
 
+// TestCallsiteCallsPrefersExactInvocationOccurrence binds shared-position facts to one actual call.
+func TestCallsiteCallsPrefersExactInvocationOccurrence(t *testing.T) {
+	first := &basetypes.Edge{From: "owner", To: "then", Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.ts", Line: 12, SourceCol: 2,
+		Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "site:first"}}
+	second := &basetypes.Edge{From: "owner", To: "then", Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.ts", Line: 12, SourceCol: 2,
+		Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "site:second"}}
+	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{first, second})}
+
+	binding := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, SourceFile: "pkg/main.ts", Line: 12, SourceCol: 2,
+		Meta: map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "site:second"}}
+	require.Equal(t, []*basetypes.Edge{second}, ctx.callsiteCalls(binding))
+
+	binding.Meta[basetypes.MetaOccurrenceID] = "site:missing"
+	require.Empty(t, ctx.callsiteCalls(binding), "an exact but missing occurrence must not fall back to a sibling call")
+}
+
 func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testing.T) {
 	target := basetypes.ToNode{
 		Name: "Box", Language: basetypes.LanguageTypeScript, NodeKind: basetypes.KindType,
@@ -69,6 +85,36 @@ func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testi
 	require.Len(t, active, 2)
 	require.Empty(t, duplicates)
 	require.NotEqual(t, resolvedCallsiteOf(edges[0]), resolvedCallsiteOf(edges[1]))
+}
+
+// TestDeduplicateUnresolvedCallsitesPreservesNestedOccurrences protects chained calls sharing one source column.
+func TestDeduplicateUnresolvedCallsitesPreservesNestedOccurrences(t *testing.T) {
+	target := basetypes.ToNode{Name: "then", Language: basetypes.LanguageTypeScript, NodeKind: basetypes.KindMethod,
+		IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}.ToNodeID()
+	makeCall := func(occurrence string) *basetypes.Edge {
+		return &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.ts", Line: 12, SourceCol: 2,
+			ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1)), Meta: map[string]any{
+				basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: occurrence,
+				basetypes.MetaReceiverType: "Promise",
+			}}
+	}
+	first, second := makeCall("site:first"), makeCall("site:second")
+	active, duplicates := deduplicateUnresolvedCallsites([]*basetypes.Edge{first, second, makeCall("site:first")})
+	require.Equal(t, []*basetypes.Edge{first, second}, active)
+	require.Equal(t, []basetypes.EdgeKey{basetypes.EdgeKeyOf(makeCall("site:first"))}, duplicates)
+}
+
+// TestResolvedCallsiteIdentityPreservesNestedOccurrences matches persisted call-edge identity.
+func TestResolvedCallsiteIdentityPreservesNestedOccurrences(t *testing.T) {
+	makeCall := func(occurrence string) *basetypes.Edge {
+		return &basetypes.Edge{From: "owner", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.rs", Line: 12, SourceCol: 2,
+			Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: occurrence}}
+	}
+
+	first, second := makeCall("site:first"), makeCall("site:second")
+	require.NotEqual(t, basetypes.EdgeKeyOf(first), basetypes.EdgeKeyOf(second))
+	require.NotEqual(t, resolvedCallsiteOf(first), resolvedCallsiteOf(second), "different AST calls are not duplicate relations")
+	require.Equal(t, resolvedCallsiteOf(first), resolvedCallsiteOf(makeCall("site:first")), "the same AST occurrence remains idempotent")
 }
 
 // TestIsResolvedCallEdgeRejectsConflictingReceiver verifies stale parser targets are re-resolved.

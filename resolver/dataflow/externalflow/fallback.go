@@ -11,11 +11,13 @@ import (
 // OpaqueArgumentMayFlowToReturn reports whether conservative call fallback must
 // retain one actual argument as a possible dependency of one actual result.
 // A complete exact catalog model can rule out dependencies that its effects do
-// not declare; an incomplete identity or return slot keeps the conservative
-// candidate intact.
+// not declare, but only for argument and result facts bound to that invocation.
 func OpaqueArgumentMayFlowToReturn(call, argument, result *basetypes.Edge) bool {
 	model := modelForCall(call)
-	if model == nil || !supportedModel(model) || argument == nil || result == nil {
+	if model == nil || !supportedModel(model) || argument == nil || result == nil ||
+		argument.Kind != basetypes.EdgeArgOf || result.Kind != basetypes.EdgeReturnsTo ||
+		!SameInvocation(call, argument) || !SameInvocation(call, result) ||
+		bindingConflicts(call, argument) || bindingConflicts(call, result) {
 		return true
 	}
 	argumentFact := basetypes.DataflowFactFromEdge(argument)
@@ -60,7 +62,7 @@ func ConstrainOpaqueReturn(ctx context.Context, graph graph_store.ContextGraphWr
 	if graph == nil || model == nil || !supportedModel(model) || len(model.RequiredOrigins) != 0 ||
 		result == nil || result.Kind != basetypes.EdgeReturnsTo ||
 		result.Meta[basetypes.MetaValueAssumption] != basetypes.ValueAssumptionOpaqueCall ||
-		result.Meta[basetypes.MetaCandidate] != true || !SameInvocation(call, result) {
+		result.Meta[basetypes.MetaCandidate] != true || !SameInvocation(call, result) || !returnHasAdmittedModel(result, model) {
 		return false, nil
 	}
 	fact := basetypes.DataflowFactFromEdge(result)
@@ -84,6 +86,13 @@ func ConstrainOpaqueReturn(ctx context.Context, graph graph_store.ContextGraphWr
 		return false, err
 	}
 	return true, nil
+}
+
+// returnHasAdmittedModel distinguishes an exact catalog identity from a model
+// whose invocation-specific preconditions have actually been proved.
+func returnHasAdmittedModel(result *basetypes.Edge, model *basetypes.ContentModel) bool {
+	return result != nil && model != nil && result.Meta[basetypes.MetaContentModel] == model.ID &&
+		result.Meta[basetypes.MetaContentModelVersion] == model.Version && result.Meta[basetypes.MetaIndependentReturn] == true
 }
 
 // contentPortMayOverlap handles whole-value and field-qualified ports while

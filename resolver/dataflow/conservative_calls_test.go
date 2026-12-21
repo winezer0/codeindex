@@ -366,6 +366,49 @@ func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
 	require.Equal(t, unresolved, bound.Meta[basetypes.MetaCalleeTarget], "binding must retain the parser's unresolved target evidence")
 }
 
+func TestResolvedCallResultBindingAcceptsWildcardOnlyForExactOccurrence(t *testing.T) {
+	owner := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "handle", FilePath: "main.go", StartLine: 4,
+		StartCol: 1, ScopeID: "scope", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID()
+	resolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", TypeName: "Builder", PkgName: "net/http",
+		Language: basetypes.LanguageGo, ScopeID: "scope", IsResolved: true}).ToNodeID()
+	site, occurrence := "site", "site\x00span:20:35"
+	call := &basetypes.Edge{From: owner, To: resolved, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8, SourceCol: 5,
+		ResolutionState: basetypes.ResolutionResolved, Meta: map[string]any{basetypes.MetaCallerCallable: owner,
+			basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence}}
+	wildcardTarget := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", TypeName: "*",
+		PkgName: "*", Language: basetypes.LanguageGo, ScopeID: "scope"}).ToNodeID()
+	placeholder := &basetypes.Edge{From: owner, To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 8, SourceCol: 5,
+		Meta: map[string]any{basetypes.MetaCallerCallable: owner, basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence,
+			basetypes.MetaCalleeTarget:  wildcardTarget,
+			basetypes.MetaReturnsToCall: true, basetypes.MetaReturnPosition: 0, basetypes.MetaCandidate: true,
+			basetypes.MetaValueProof: basetypes.ValueProofCandidate, basetypes.MetaValueAssumption: basetypes.ValueAssumptionOpaqueCall}}
+
+	placeholder.From = resolved
+	placeholder.Meta[basetypes.MetaCalleeTarget] = resolved
+	if _, ok := resolvedCallResultBinding(call, placeholder, resolved, basetypes.ResolutionResolved); !ok {
+		t.Fatal("exact concrete parser call target was not bound to its invocation")
+	}
+
+	placeholder.From = wildcardTarget
+	placeholder.Meta[basetypes.MetaCalleeTarget] = wildcardTarget
+	if _, ok := resolvedCallResultBinding(call, placeholder, resolved, basetypes.ResolutionResolved); !ok {
+		t.Fatal("exact wildcard parser placeholder was not bound to its resolved invocation")
+	}
+	conflictingTarget := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", PkgName: "example.org/other",
+		Language: basetypes.LanguageGo, ScopeID: "scope"}).ToNodeID()
+	placeholder.From = conflictingTarget
+	placeholder.Meta[basetypes.MetaCalleeTarget] = conflictingTarget
+	if _, ok := resolvedCallResultBinding(call, placeholder, resolved, basetypes.ResolutionResolved); ok {
+		t.Fatal("a known conflicting package acquired this call result")
+	}
+	placeholder.From = wildcardTarget
+	placeholder.Meta[basetypes.MetaCalleeTarget] = wildcardTarget
+	placeholder.Meta[basetypes.MetaOccurrenceID] = "site\x00span:36:48"
+	if _, ok := resolvedCallResultBinding(call, placeholder, resolved, basetypes.ResolutionResolved); ok {
+		t.Fatal("a different occurrence acquired this call result")
+	}
+}
+
 func TestExactContentModelAppliesOutsideConservativeCandidateSet(t *testing.T) {
 	graph := graph_memory.New()
 	scopeID, err := scope.BuildScopeID("test", "app", ".")

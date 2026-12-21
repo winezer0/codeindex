@@ -243,17 +243,18 @@ func sameTypeRelationScope(child, parent *basetypes.Node) bool {
 func resolvedCallsiteOf(edge *basetypes.Edge) resolvedCallsiteKey {
 	argCount := ""
 	col := 0
+	occurrence := ""
 	if edge != nil && edge.ArgCount != nil {
 		argCount = edge.ArgCount.String()
 	}
 	if edge != nil {
 		col = edge.SourceCol
+		occurrence, _ = edge.Meta[basetypes.MetaOccurrenceID].(string)
 	}
 	return resolvedCallsiteKey{
 		from: edge.From, to: edge.To, kind: edge.Kind,
 		file: canonicalGraphPath(edge.SourceFile), line: edge.Line,
-		col:      col,
-		argCount: argCount,
+		col: col, occurrence: occurrence, argCount: argCount,
 	}
 }
 func applyReceiverImportPath(edge *basetypes.Edge, importPath string) {

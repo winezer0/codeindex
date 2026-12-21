@@ -57,10 +57,12 @@ func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge,
 		if edge.ArgCount != nil {
 			argCount = edge.ArgCount.String()
 		}
+		site, _ := edge.Meta[basetypes.MetaCallSiteID].(string)
+		occurrence, _ := edge.Meta[basetypes.MetaOccurrenceID].(string)
 		col := edge.SourceCol
 		key := unresolvedCallsiteKey{
 			from: edge.From, file: canonicalGraphPath(edge.SourceFile), line: edge.Line, col: col,
-			method: method, receiver: simpleTypeName(receiver), argCount: argCount,
+			site: site, occurrence: occurrence, method: method, receiver: simpleTypeName(receiver), argCount: argCount,
 		}
 		if winner, exists := seen[key]; exists {
 			mergeResolverEdgeEvidence(winner, edge)
