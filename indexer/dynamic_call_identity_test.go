@@ -94,7 +94,7 @@ func assertDynamicCallIdentities(t *testing.T, store graph_store.ContextGraphWri
 					continue
 				}
 				target := basetypes.ToNodeFromID(edge.To)
-				if target.Name != name && target.Method != name {
+				if target.Name != name && target.Method != name && !(name == "systemText" && target.NodeKind == basetypes.KindClosure) {
 					continue
 				}
 				selected = append(selected, edge)
@@ -106,9 +106,16 @@ func assertDynamicCallIdentities(t *testing.T, store graph_store.ContextGraphWri
 					require.NotNil(t, node)
 					require.Equal(t, language, node.Language)
 				}
-				if name == "side_effect" || name == "sideEffect" || name == "systemText" || name == "factory" {
+				if name == "side_effect" || name == "sideEffect" || name == "factory" {
 					require.True(t, target.IsResolved, "directly declared functions require exact source binding")
 					require.Equal(t, file, filepath.Base(target.FilePath))
+				}
+				if name == "systemText" {
+					require.Equal(t, basetypes.KindClosure, target.NodeKind)
+					require.Equal(t, file, filepath.Base(target.FilePath))
+					if !target.IsResolved {
+						require.NotEmpty(t, candidates, "the actual local closure must survive conservative candidate handling")
+					}
 				}
 				if name == "perform" {
 					require.False(t, target.IsResolved, "unknown and branch-dependent receivers cannot select an arbitrary concrete method")

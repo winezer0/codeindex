@@ -179,6 +179,13 @@ func resolvedSupports(edge *basetypes.Edge, decision Decision) []basetypes.Candi
 }
 func applyCandidateDecision(edge *basetypes.Edge, decision Decision) {
 	ensureEdgeMeta(edge)
+	identityExclusions, err := currentIdentityExclusions(edge, decision.Candidates)
+	if err != nil {
+		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusConflict
+		setResolverReason(edge, err.Error())
+		return
+	}
+	decision.Exclusions = append(decision.Exclusions, identityExclusions...)
 	delete(edge.Meta, basetypes.MetaResolutionSupports)
 	edge.ResolutionEvidence |= decision.Evidence
 	applyCandidateOrigin(edge, decision.Origin)

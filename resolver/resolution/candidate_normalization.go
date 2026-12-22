@@ -3,8 +3,39 @@ package resolution
 import (
 	"sort"
 
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// currentIdentityExclusions reevaluates incoming and retained canonical identities at the shared writer boundary.
+func currentIdentityExclusions(edge *basetypes.Edge, candidates []Candidate) ([]basetypes.CandidateExclusion, error) {
+	var exclusions []basetypes.CandidateExclusion
+	for _, candidate := range candidates {
+		if conflict, found := callresolution.CandidateIdentityConflict(edge, nil, candidate.Node); found {
+			exclusions = append(exclusions, conflict)
+		}
+	}
+	for _, id := range ExistingCandidateIDs(edge) {
+		target := basetypes.ToNodeFromID(id)
+		node := &basetypes.Node{ID: id, Kind: target.NodeKind, Language: target.Language}
+		if conflict, found := callresolution.CandidateIdentityConflict(edge, nil, node); found {
+			exclusions = append(exclusions, conflict)
+		}
+	}
+	if len(exclusions) == 0 {
+		return nil, nil
+	}
+	previous, err := basetypes.DecodeCandidateExclusions(edge.Meta[basetypes.MetaCandidateExclusions])
+	if err != nil {
+		return nil, err
+	}
+	frozen, err := basetypes.FreezeCandidateExclusions(append(previous, exclusions...))
+	if err != nil {
+		return nil, err
+	}
+	edge.Meta[basetypes.MetaCandidateExclusions] = frozen
+	return exclusions, nil
+}
 
 // excludeProvenCandidateConflicts removes only conflicts established for the current decision.
 func excludeProvenCandidateConflicts(edge *basetypes.Edge, candidates []Candidate, exclusions []basetypes.CandidateExclusion) ([]Candidate, []string) {

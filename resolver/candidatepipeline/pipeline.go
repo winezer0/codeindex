@@ -4,11 +4,13 @@ package candidatepipeline
 import (
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/resolver/callablepolicy"
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // Input contains normalized call facts and candidate-specific adapters.
 type Input struct {
+	Edge             *basetypes.Edge
 	Candidates       []*basetypes.Node
 	CallArity        basetypes.ArityRange
 	HasCallArity     bool
@@ -51,6 +53,10 @@ func Filter(input Input) Evaluation {
 	result := Evaluation{Retained: make([]*basetypes.Node, 0, len(input.Candidates)), Limit: input.Limit}
 	for _, candidate := range input.Candidates {
 		if candidate == nil {
+			continue
+		}
+		if conflict, found := callresolution.CandidateIdentityConflict(input.Edge, nil, candidate); found {
+			result.Rejected = append(result.Rejected, Outcome{Candidate: candidate, Reason: conflict.Reason, ExclusionReason: conflict.Reason, Evidence: conflict.Evidence})
 			continue
 		}
 		if input.IsCallable != nil && !input.IsCallable(candidate) {

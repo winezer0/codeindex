@@ -70,6 +70,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 		}
 	}
 	result := candidatepipeline.Filter(candidatepipeline.Input{
+		Edge:       e,
 		Candidates: candidates, CallArity: callArity, HasCallArity: ok,
 		ArgumentTypes: argumentcompat.EdgeTypes(e),
 		IsCallable:    func(candidate *basetypes.Node) bool { return isCallableCandidate(candidate) },
