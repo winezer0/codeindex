@@ -48,7 +48,7 @@ func callCandidateConflict(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if conflict, found := callresolution.CandidateIdentityConflict(edge, callerForPolicy(ctx, edge), candidate); found {
 		return conflict, true
 	}
-	if edge == nil || edge.Kind != basetypes.EdgeCalls {
+	if edge == nil || candidate == nil || edge.Kind != basetypes.EdgeCalls {
 		return basetypes.CandidateExclusion{}, false
 	}
 	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID}

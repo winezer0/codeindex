@@ -5,7 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
-	"github.com/winezer0/codeindex/resolver/callresolution"
+	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -94,6 +94,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 		return nil, err
 	}
 	materialized := 0
+	constraints := calltarget.NewCandidateConstraintView(reader)
 	for nodeID, edges := range edgesByNode {
 		out := append([]*basetypes.Edge(nil), edges...)
 		for _, edge := range edges {
@@ -111,7 +112,11 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 				if id == "" || nodes[id] == nil {
 					continue
 				}
-				if _, conflict := callresolution.CandidateIdentityConflict(edge, nil, nodes[id]); conflict {
+				conflict, err := constraints.Conflict(ctx, edge, nodes[id])
+				if err != nil {
+					return nil, err
+				}
+				if conflict {
 					continue
 				}
 				clone := *edge

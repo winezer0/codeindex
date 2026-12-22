@@ -1,6 +1,7 @@
 package callresolution
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -39,4 +40,17 @@ func TestCandidateIdentityConflict(t *testing.T) {
 	}
 	_, rejected := CandidateIdentityConflict(nil, nil, nil)
 	require.False(t, rejected)
+}
+
+// TestCandidateIdentityExplicitBoundary preserves declared cross-runtime relations without confirming them.
+func TestCandidateIdentityExplicitBoundary(t *testing.T) {
+	for _, boundary := range []basetypes.CallBoundaryKind{basetypes.CallBoundaryNative, basetypes.CallBoundaryRPC, basetypes.CallBoundaryHTTP} {
+		t.Run(strconv.Itoa(int(boundary)), func(t *testing.T) {
+			edge := &basetypes.Edge{From: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguagePython}).ToNodeID(), Kind: basetypes.EdgeCalls, CallBoundaryKind: boundary}
+			candidate := &basetypes.Node{Kind: basetypes.KindFunction, Language: basetypes.LanguageGo}
+			_, rejected := CandidateIdentityConflict(edge, nil, candidate)
+			require.False(t, rejected)
+			require.Empty(t, edge.To)
+		})
+	}
 }

@@ -6686,3 +6686,11 @@ Rust namespace bindings with a local `mod` name now retry exact scope-local logi
 - ParserContract 134、Go extractor 109、ResolverRuleRevision 131、QueryContract v58；旧索引须重建，原 Session/报告未改写。没有声称原始 Enola 全项目复扫或付费审计已经通过。
 - 完整相关包测试和 vet 通过：Go 90.4%、callresolution 96.8%、calltarget 82.3%、resolution 87.1%、traverse 85.1%、builtin 83.3%、endpoint 98.5%、graphmatch 99.6%、analysiscontract 92.0%。MGSAST operation/sink-group/verification-work 定向 90 项、原生引擎 40 项及索引后端生命周期回归通过。测试修正了缺失 candidate support 的图 fixture，并保持有效同伴和原 UNRS 不变的断言；未放宽生产候选准入。
 - 本轮无 workspace 全量、race 或模型请求。callresolution 为 12 个手写生产文件、calltarget 为既有 54 个，职责仍为纯裁决与 resolver 适配；修改的生产文件未超过 500 行，不为文件数导出内部上下文或引入新包。
+
+## 2026-12-22 - 候选约束在只读查询中的完整复用
+
+- 前一修复只把语言与关系种类检查共享给查询，导入包路径与确定接收者约束仍只在 Resolver 生效。通过 test-only Go overlay 回放旧 view/candidate 文件，新回归在 Memory/SQLite 均复现错误导入和错误同语言方法分支；生产文件没有临时回退。
+- 正反向投影现在调用 calltarget.CandidateConstraintView，最终复用同一 callCandidateConflict。该只读适配器按需加载 caller、导入和有界类型祖先，不构建全图 ResolverContext、不遍历项目值流，不把历史 exclusions 当永久黑名单。缓存仅在当前投影批次；缺失类型、外部无源码父类、祖先预算不足或不支持名字索引时保留未知，后端读错误与取消直接传播。
+- 现有 explicit Native/RPC/HTTP 执行边界不适用同语言代码调用假设，避免语言冲突检查误删跨运行时关系；普通代码边仍排除已知不兼容语言。边界保留不表示目标被确认。ParserContract 135、Go extractor 110、ResolverRuleRevision 132、Query v59 使旧索引/查询缓存失效。
+- 新增集中 fixture dynamic-call-identity：真实 Python pathlib.Path、JS systemText 与 Go 同名函数并存；包含无返回类型标注、无返回值函数、分支工厂和未知接收者。精确本地函数仍绑定实际源码，perform 的分支或未知 receiver 保持 unresolved。Go Drift 字面量只指向 Type，不投影到同名方法。Memory/SQLite、增量和 SQLite 只读重开通过；原 Once/map receiver 集成回归保留。
+- 相关完整包测试与 vet 通过：Go 90.4%、callresolution 96.8%、calltarget 82.1%、traverse 85.1%、analysiscontract 92.0%。新增生产文件属于既有 calltarget 的只读约束适配职责；该包既有文件数已高，本次不为数字拆出依赖整个 ResolverContext 的新包。未放宽覆盖、确认或数据流证明门槛。Enola 重建及模型成本对照仍在本轮验收中，另记实际结果。

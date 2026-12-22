@@ -16,7 +16,7 @@ func CandidateIdentityConflict(edge *basetypes.Edge, caller, candidate *basetype
 		language = caller.Language
 	}
 	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID, Evidence: basetypes.EvidenceTypeInference}
-	if language != "" && candidate.Language != "" && callableLanguageFamily(language) != callableLanguageFamily(candidate.Language) {
+	if edge.CallBoundaryKind == basetypes.CallBoundaryCode && language != "" && candidate.Language != "" && callableLanguageFamily(language) != callableLanguageFamily(candidate.Language) {
 		conflict.Reason = basetypes.CandidateExclusionLanguageConflict
 		return conflict, true
 	}
