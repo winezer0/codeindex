@@ -2,6 +2,7 @@ package traverse
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"testing"
 
@@ -9,6 +10,42 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestJavaDispatchSignaturesFollowMethodBindings preserves unknown parameters and conservative invalid signatures.
+func TestJavaDispatchSignaturesFollowMethodBindings(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		language  string
+		kind      basetypes.NodeKind
+		meta      map[string]any
+		duplicate bool
+		want      javaMethodDispatchSignature
+	}{
+		{name: "unknown language", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: float64(1), basetypes.MetaType: "String"}, want: javaMethodDispatchSignature{[]string{"String"}, true}},
+		{name: "unsupported numeric representation", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: json.Number("1"), basetypes.MetaType: "String"}},
+		{name: "other language", language: basetypes.LanguageGo, kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "String", basetypes.MetaVariadic: true}, want: javaMethodDispatchSignature{[]string{"String[]"}, true}},
+		{name: "unknown type", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: 1}},
+		{name: "unknown position", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaType: "String"}},
+		{name: "invalid type", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "List<String"}},
+		{name: "duplicate position", kind: basetypes.KindParam, meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "String"}, duplicate: true},
+		{name: "wrong node kind", kind: basetypes.KindFunction, meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "String"}},
+		{name: "generic is not a value parameter", kind: basetypes.KindGenericParam},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			nodes := map[string]*basetypes.Node{
+				"java":      {ID: "java", Kind: basetypes.KindMethod, Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))},
+				"other":     {ID: "other", Kind: basetypes.KindMethod, Language: basetypes.LanguageGo},
+				"parameter": {ID: "parameter", Kind: test.kind, Language: test.language, Meta: test.meta},
+			}
+			edge := &basetypes.Edge{From: "parameter", To: "java", Kind: basetypes.EdgeParamOf}
+			edges := []*basetypes.Edge{edge, {From: "parameter", To: "other", Kind: basetypes.EdgeParamOf}, {From: "missing", To: "missing-method", Kind: basetypes.EdgeParamOf}}
+			if test.duplicate {
+				edges = append(edges, edge)
+			}
+			require.Equal(t, map[string]javaMethodDispatchSignature{"java": test.want}, javaMethodDispatchSignatures(nodes, edges))
+		})
+	}
+}
 
 func TestMethodDispatchProjectorMatchesJavaParameterSignature(t *testing.T) {
 	graph := newQueryGraph()

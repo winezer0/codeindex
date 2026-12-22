@@ -19,24 +19,8 @@ type javaMethodDispatchSignature struct {
 	valid          bool
 }
 
+// javaMethodDispatchSignatures derives signatures from actual Java method parameter bindings.
 func javaMethodDispatchSignatures(nodesByID map[string]*basetypes.Node, edges []*basetypes.Edge) map[string]javaMethodDispatchSignature {
-	parameters := make(map[string]javaMethodDispatchParameter)
-	for _, node := range nodesByID {
-		if node == nil || node.Kind != basetypes.KindParam {
-			continue
-		}
-		position, positionOK := javaDispatchMetadataPosition(node.Meta[basetypes.MetaPosition])
-		rawType, typeOK := node.Meta[basetypes.MetaType].(string)
-		variadic, _ := node.Meta[basetypes.MetaVariadic].(bool)
-		typeName := normalizeJavaDispatchParameterType(rawType, variadic)
-		parameters[node.ID] = javaMethodDispatchParameter{
-			position: position,
-			typeName: typeName,
-			variadic: variadic,
-			valid:    positionOK && typeOK && typeName != "",
-		}
-	}
-
 	positionsByMethod := make(map[string]map[int]javaMethodDispatchParameter)
 	invalidMethods := make(map[string]bool)
 	for _, edge := range edges {
@@ -51,7 +35,9 @@ func javaMethodDispatchSignatures(nodesByID map[string]*basetypes.Node, edges []
 		if parameterNode != nil && parameterNode.Kind == basetypes.KindGenericParam {
 			continue
 		}
-		parameter, ok := parameters[edge.From]
+		// Resolve only parameters actually bound to Java methods. The parameter's
+		// own language may be unknown and must not determine applicability.
+		parameter, ok := javaDispatchParameter(parameterNode)
 		if !ok || !parameter.valid {
 			invalidMethods[method.ID] = true
 			continue
@@ -98,6 +84,21 @@ func javaMethodDispatchSignatures(nodesByID map[string]*basetypes.Node, edges []
 		}
 	}
 	return signatures
+}
+
+// javaDispatchParameter reads the same typed facts for an admitted Java parameter binding.
+func javaDispatchParameter(node *basetypes.Node) (javaMethodDispatchParameter, bool) {
+	if node == nil || node.Kind != basetypes.KindParam {
+		return javaMethodDispatchParameter{}, false
+	}
+	position, positionOK := javaDispatchMetadataPosition(node.Meta[basetypes.MetaPosition])
+	rawType, typeOK := node.Meta[basetypes.MetaType].(string)
+	variadic, _ := node.Meta[basetypes.MetaVariadic].(bool)
+	typeName := normalizeJavaDispatchParameterType(rawType, variadic)
+	return javaMethodDispatchParameter{
+		position: position, typeName: typeName, variadic: variadic,
+		valid: positionOK && typeOK && typeName != "",
+	}, true
 }
 
 func compatibleJavaMethodDispatchSignature(left, right *basetypes.Node, signatures map[string]javaMethodDispatchSignature) bool {

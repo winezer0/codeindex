@@ -18,6 +18,50 @@ import (
 
 type fullDispatchInputs struct{ *graph_sqlite.Store }
 
+// TestCompactDispatchKeepsConsumedFactsAndFullEvidence checks projection-only pruning in each language mode.
+func TestCompactDispatchKeepsConsumedFactsAndFullEvidence(t *testing.T) {
+	for _, language := range []string{basetypes.LanguageJava, basetypes.LanguageGo, ""} {
+		t.Run("method-language="+language, func(t *testing.T) {
+			db, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "dispatch.sqlite"))
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, db.Close()) })
+			scopeID, err := scope.BuildScopeID("test", "repo", ".")
+			require.NoError(t, err)
+			require.NoError(t, db.SetRepoIndexStateContext(t.Context(), graph_store.RepoIndexState{ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "repo", ProjectID: ".", AnalysisContractSnapshot: analysiscontract.ContractSnapshot()}))
+			method := &basetypes.Node{Kind: basetypes.KindMethod, Name: "run", TypeName: "Worker", Language: language, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+			parameter := &basetypes.Node{Kind: basetypes.KindParam, Name: "input", Meta: map[string]any{basetypes.MetaPosition: 1, basetypes.MetaType: "String"}}
+			for _, node := range []*basetypes.Node{method, parameter} {
+				node.ScopeID, node.WorkspaceID, node.RepoPrefix, node.ProjectID = scopeID, "test", "repo", "."
+				node.PkgName, node.FilePath, node.StartLine, node.StartCol, node.EndLine, node.EndCol = "sample", "main.source", 2, 3, 4, 5
+				node.InitNodeID()
+			}
+			require.NoError(t, db.AddBatchContext(t.Context(), []*basetypes.Node{method, parameter}, []*basetypes.Edge{{From: parameter.ID, To: method.ID, Kind: basetypes.EdgeParamOf}}))
+			before, err := db.AllNodesContext(t.Context())
+			require.NoError(t, err)
+			nodes, edges, err := db.MethodDispatchInputsContext(t.Context())
+			require.NoError(t, err)
+			want := make(map[string]*basetypes.Node)
+			for _, node := range before {
+				projected := &basetypes.Node{ID: node.ID, Kind: node.Kind, Name: node.Name, Language: node.Language, RepoPrefix: node.RepoPrefix, PkgName: node.PkgName, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID, TypeName: node.TypeName, ArgCount: node.ArgCount}
+				if language == basetypes.LanguageJava && node.Kind == basetypes.KindParam {
+					projected.Meta = node.Meta
+				}
+				want[node.ID] = projected
+			}
+			got := make(map[string]*basetypes.Node)
+			for _, node := range nodes {
+				got[node.ID] = node
+			}
+			require.Equal(t, want, got)
+			require.Equal(t, []*basetypes.Edge{{From: parameter.ID, To: method.ID, Kind: basetypes.EdgeParamOf}}, edges)
+			after, err := db.AllNodesContext(t.Context())
+			require.NoError(t, err)
+			require.Equal(t, before, after)
+			require.NotEmpty(t, after[0].FilePath)
+		})
+	}
+}
+
 // MethodDispatchInputsContext reconstructs the original complete-row projection inputs for comparison.
 func (reader fullDispatchInputs) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	nodes, edges, err := reader.ProjectionInputsContext(ctx)
@@ -43,6 +87,15 @@ func (reader fullDispatchInputs) MethodDispatchInputsContext(ctx context.Context
 
 // TestCompactDispatchMatchesFullJavaProjection retains overloads, parameter types and complete path evidence.
 func TestCompactDispatchMatchesFullJavaProjection(t *testing.T) {
+	for _, language := range []string{basetypes.LanguageJava, "", basetypes.LanguageGo} {
+		t.Run("parameter-language="+language, func(t *testing.T) {
+			testCompactJavaDispatchProjection(t, language)
+		})
+	}
+}
+
+// testCompactJavaDispatchProjection compares complete query results for explicitly bound parameter languages.
+func testCompactJavaDispatchProjection(t *testing.T, parameterLanguage string) {
 	db, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "dispatch.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
@@ -66,6 +119,12 @@ func TestCompactDispatchMatchesFullJavaProjection(t *testing.T) {
 	for index, node := range nodes {
 		node.Language, node.FilePath, node.StartLine, node.EndLine = basetypes.LanguageJava, "Main.java", index+1, index+1
 		node.ScopeID, node.WorkspaceID, node.RepoPrefix, node.ProjectID = scopeID, "test", "repo", "."
+		node.InitNodeID()
+	}
+	// Signature applicability belongs to the Java method, including parameters
+	// whose own language is absent or differs in the persisted facts.
+	for _, node := range []*basetypes.Node{parentParam, exactParam, otherParam} {
+		node.Language = parameterLanguage
 		node.InitNodeID()
 	}
 	edge := func(from, to *basetypes.Node, kind basetypes.EdgeKind) *basetypes.Edge {

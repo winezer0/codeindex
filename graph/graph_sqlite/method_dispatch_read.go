@@ -14,13 +14,16 @@ type dispatchQueryer interface {
 const (
 	dispatchNodesOperation = "method_dispatch_nodes"
 	dispatchEdgesOperation = "method_dispatch_edges"
+	dispatchNodeColumns    = `id, kind, name, language, repo_prefix, pkg_name, workspace_id, project_id, scope_id, type_name`
 )
 
 // readMethodDispatchNodes reads only identity, arity and parameter facts consumed by dispatch matching.
 // Full node/evidence reads retain their metadata, access facts and Value Flow diagnostics.
 func readMethodDispatchNodes(ctx context.Context, reader dispatchQueryer) ([]*basetypes.Node, error) {
-	rows, err := reader.QueryContext(ctx, `SELECT `+catalogIdentityCols+`, arg_count, CASE WHEN kind=? THEN meta ELSE NULL END FROM nodes WHERE kind IN (?, ?, ?, ?, ?)`,
-		string(basetypes.KindParam), string(basetypes.KindMethod), string(basetypes.KindType), string(basetypes.KindInterface), string(basetypes.KindParam), string(basetypes.KindGenericParam))
+	// Parameter metadata is consumed only by Java dispatch signature matching.
+	// The uncorrelated existence test runs once; all identity rows remain present.
+	rows, err := reader.QueryContext(ctx, `SELECT `+dispatchNodeColumns+`, arg_count, CASE WHEN kind=? AND EXISTS(SELECT 1 FROM nodes m WHERE m.kind=? AND m.language=?) THEN meta ELSE NULL END FROM nodes WHERE kind IN (?, ?, ?, ?, ?)`,
+		string(basetypes.KindParam), string(basetypes.KindMethod), basetypes.LanguageJava, string(basetypes.KindMethod), string(basetypes.KindType), string(basetypes.KindInterface), string(basetypes.KindParam), string(basetypes.KindGenericParam))
 	if err != nil {
 		return nil, backendErr(dispatchNodesOperation, err)
 	}
@@ -41,7 +44,8 @@ func scanMethodDispatchNode(row interface{ Scan(...any) error }) (*basetypes.Nod
 	var node basetypes.Node
 	var arity sql.NullString
 	var meta []byte
-	if err := row.Scan(append(catalogIdentityDestinations(&node), &arity, &meta)...); err != nil {
+	if err := row.Scan(&node.ID, &node.Kind, &node.Name, &node.Language, &node.RepoPrefix,
+		&node.PkgName, &node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &arity, &meta); err != nil {
 		return nil, err
 	}
 	if arity.Valid && arity.String != "" {
