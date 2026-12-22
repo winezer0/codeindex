@@ -1,6 +1,9 @@
 package calltarget
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // resolveMyBatisReference applies mapper namespace identity before any generic name fallback.
 func resolveMyBatisReference(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) bool {
@@ -22,8 +25,8 @@ func resolveMyBatisReference(ctx *ResolverContext, edge *basetypes.Edge, target 
 		return rewriteResolvedTarget(ctx, edge, candidates[0])
 	}
 	if len(candidates) > 1 {
-		return annotateRelationCandidateEvidence(edge, candidates, basetypes.CandidateMatchImportPath,
-			basetypes.ResolverReasonAmbiguousFallback, target.PkgName, target.Name)
+		return annotateRelationCandidateEvidence(ctx, edge, candidates, resolution.Support(basetypes.CandidateMatchImportPath,
+			basetypes.ResolverReasonAmbiguousFallback, edge.Origin, basetypes.EvidenceExplicitImport, target.PkgName, target.Name))
 	}
 	return false
 }

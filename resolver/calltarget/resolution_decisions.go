@@ -143,7 +143,7 @@ func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *b
 	if basetypes.IsCandidateNode(target) {
 		return false
 	}
-	if edge.Kind == basetypes.EdgeCalls {
+	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeInstantiates || edge.Kind == basetypes.EdgeSpawns {
 		if conflict, found := callCandidateConflict(ctx, edge, target); found {
 			if edge.Meta == nil {
 				edge.Meta = make(map[string]any)

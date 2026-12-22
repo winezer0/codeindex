@@ -16,6 +16,10 @@ func TestImportExclusionRequiresExplicitProof(t *testing.T) {
 		{"proven package conflict", basetypes.CandidateExclusionPackagePathConflict, basetypes.EvidenceExplicitImport, true},
 		{"unproven package diagnostic", basetypes.CandidateExclusionPackagePathConflict, basetypes.EvidenceHeuristic, false},
 		{"source callable diagnostic", basetypes.CandidateExclusionNameConflict, 0, false},
+		{"proven language conflict", basetypes.CandidateExclusionLanguageConflict, basetypes.EvidenceTypeInference, true},
+		{"unproven language diagnostic", basetypes.CandidateExclusionLanguageConflict, basetypes.EvidenceHeuristic, false},
+		{"proven relation kind conflict", basetypes.CandidateExclusionRelationKindConflict, basetypes.EvidenceTypeInference, true},
+		{"unproven relation kind diagnostic", basetypes.CandidateExclusionRelationKindConflict, 0, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			node := &basetypes.Node{ID: "target", Kind: basetypes.KindMethod}

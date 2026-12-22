@@ -1,6 +1,7 @@
 package calltarget
 
 import (
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -44,6 +45,12 @@ func constrainCallCandidates(ctx *ResolverContext, edge *basetypes.Edge, inputs 
 
 // callCandidateConflict distinguishes a current contradiction from missing target identity.
 func callCandidateConflict(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) (basetypes.CandidateExclusion, bool) {
+	if conflict, found := callresolution.CandidateIdentityConflict(edge, callerForPolicy(ctx, edge), candidate); found {
+		return conflict, true
+	}
+	if edge == nil || edge.Kind != basetypes.EdgeCalls {
+		return basetypes.CandidateExclusion{}, false
+	}
 	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID}
 	importPath := exactImportPath(edge)
 	if edgeLanguage(edge) == basetypes.LanguageGo && basetypes.ToNodeFromID(edge.To).NodeKind == basetypes.KindFunction && importPath != "" && stdlib.IsStdLib(basetypes.LanguageGo, importPath) && candidate.PkgName != "" && candidate.PkgName != importPath {

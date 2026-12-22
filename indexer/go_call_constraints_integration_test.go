@@ -79,6 +79,7 @@ func TestGoCallConstraintsPreserveActualTargets(t *testing.T) {
 						require.Equal(t, "store.go", filepath.Base(target.FilePath))
 					}
 					badPackages := map[string][]string{
+						"HelperTokens:Do": {"net/http"}, "LinesOf:Do": {"net/http"},
 						"Close:Do": {"net/http"}, "ByteReader:NewReader": {"archive/tar", "compress/gzip"},
 						"TextJoin:Join": {"factpath"}, "QueryNodes:Next": {"archive/tar", "database/sql"},
 						"StoreQuery:Query":         {"database/sql"},
@@ -129,7 +130,7 @@ func TestGoCallConstraintsPreserveActualTargets(t *testing.T) {
 						require.Equal(t, pkg, target.PkgName, key)
 					}
 				}
-				for _, key := range []string{"Close:Do", "ByteReader:NewReader", "TextJoin:Join", "QueryNodes:Next", "StoreQuery:Query", "CapturedQuery:Query", "CapturedCrossQuery:Query", "ArchiveNext:Next", "DatabaseQuery:Query", "HttpDo:Do", "WrapperDo:Do"} {
+				for _, key := range []string{"HelperTokens:Do", "LinesOf:Do", "Close:Do", "ByteReader:NewReader", "TextJoin:Join", "QueryNodes:Next", "StoreQuery:Query", "CapturedQuery:Query", "CapturedCrossQuery:Query", "ArchiveNext:Next", "DatabaseQuery:Query", "HttpDo:Do", "WrapperDo:Do"} {
 					require.True(t, seen[key], "missing call %s", key)
 				}
 			}

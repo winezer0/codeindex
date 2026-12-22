@@ -5,6 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
+	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -74,6 +75,9 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 			continue
 		}
 		for _, projection := range projections[nodeID] {
+			if _, conflict := callresolution.CandidateIdentityConflict(projection.edge, nil, nodes[nodeID]); conflict {
+				continue
+			}
 			clone := *projection.edge
 			clone.To = projection.id
 			clone.Meta = CloneQueryMeta(projection.edge.Meta)

@@ -115,7 +115,7 @@ func annotateCandidateEvidence(ctx *ResolverContext, e *basetypes.Edge, candidat
 		return false
 	}
 	if e.Kind != basetypes.EdgeCalls {
-		return annotateRelationCandidateEvidence(e, candidates, matchType, reason, importPath, importedName)
+		return annotateRelationCandidateEvidence(ctx, e, candidates, resolution.Support(matchType, reason, e.Origin, candidateMatchEvidence(matchType), importPath, importedName))
 	}
 	inputs := make([]resolution.Candidate, 0, len(candidates))
 	evidence := candidateMatchEvidence(matchType)

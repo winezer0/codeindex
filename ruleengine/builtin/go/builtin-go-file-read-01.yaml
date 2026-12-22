@@ -7,7 +7,7 @@ rules:
       languages:
         - go
       sinks:
-        - os.Open
+        - '^os\.Open$'
       max_depth: 24
       match: call
       locate: NODE

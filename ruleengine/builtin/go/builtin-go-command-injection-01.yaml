@@ -7,7 +7,7 @@ rules:
       languages:
         - go
       sinks:
-        - os/exec.Command
+        - '^os/exec\.Command$'
       max_depth: 24
       match: call
       locate: NODE

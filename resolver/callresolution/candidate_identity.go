@@ -1,0 +1,45 @@
+package callresolution
+
+import "github.com/winezer0/parser/basetypes"
+
+// CandidateIdentityConflict rejects proven language and relation-kind contradictions.
+// Missing identities remain unknown; this check never confirms a call target.
+func CandidateIdentityConflict(edge *basetypes.Edge, caller, candidate *basetypes.Node) (basetypes.CandidateExclusion, bool) {
+	if edge == nil || candidate == nil || (edge.Kind != basetypes.EdgeCalls && edge.Kind != basetypes.EdgeInstantiates && edge.Kind != basetypes.EdgeSpawns) {
+		return basetypes.CandidateExclusion{}, false
+	}
+	language := basetypes.ToNodeFromID(edge.To).Language
+	if fromLanguage := basetypes.ToNodeFromID(edge.From).Language; fromLanguage != "" {
+		language = fromLanguage
+	}
+	if caller != nil && caller.Language != "" {
+		language = caller.Language
+	}
+	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID, Evidence: basetypes.EvidenceTypeInference}
+	if language != "" && candidate.Language != "" && callableLanguageFamily(language) != callableLanguageFamily(candidate.Language) {
+		conflict.Reason = basetypes.CandidateExclusionLanguageConflict
+		return conflict, true
+	}
+	if language == basetypes.LanguageGo && edge.Kind == basetypes.EdgeInstantiates {
+		switch candidate.Kind {
+		case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure:
+			conflict.Reason = basetypes.CandidateExclusionRelationKindConflict
+			return conflict, true
+		}
+	}
+	return basetypes.CandidateExclusion{}, false
+}
+
+// callableLanguageFamily preserves native source interoperability without inventing FFI edges.
+func callableLanguageFamily(language string) string {
+	switch language {
+	case basetypes.LanguageJavaScript, basetypes.LanguageTypeScript:
+		return basetypes.LanguageJavaScript
+	case basetypes.LanguageC, basetypes.LanguageCpp:
+		return basetypes.LanguageC
+	case basetypes.LanguageJava, basetypes.LanguageKotlin:
+		return basetypes.LanguageJava
+	default:
+		return language
+	}
+}

@@ -6676,3 +6676,13 @@ Rust namespace bindings with a local `mod` name now retry exact scope-local logi
 - Resty：初次审计期望未知 receiver 和非完整返回槽没有候选路径，但现有证据显示这些路径由 `opaque_call_result` / `opaque_value_flow` 产生，且保留 `candidate` 与 `opaque_value_flow` gap。因为 receiver 状态未知或调用返回槽不在完整模型覆盖范围，不能用精确 API 名称推导负依赖。测试现在明确要求候选及 gap 保留，并确认不升级为 verified。
 - 处理外部调用参数到返回值的负依赖时，原先只检查模型和参数/返回槽，缺少绑定到同一调用 occurrence 的要求；之后尝试用返回边上的模型元数据作为总门禁，又把完整模型的参数依赖契约与 receiver 状态整体准入混在一起。最终实现要求调用、参数、返回边具备相同 invocation 身份且无已知冲突，再用完整模型判断该参数槽是否会影响该返回槽。其它 occurrence、缺少调用身份和未覆盖返回槽均保留候选。
 - 本轮定向验证：`TestAPIHandlerCommandExecCallPersistsAcrossGraphBackends/rust` 3 项通过；`TestGoAssertedCallChainSurvivesIndexing` 通过；`TestRestyContent` 3 项通过；`resolver/dataflow/externalflow` 289 项通过；调用 occurrence 和 fallback 定向测试 5 项通过。全量 workspace 验收仍待执行。
+
+## 2026-12-22 - 调用候选身份与精确内置 API
+
+- 原始 Enola 归档有 Python `pathlib.Path`→Go `hookstate.Path`、JS `systemText`→Go closure、Go struct 初始化→同名方法的错误 potential 分支。Calls 专用约束未覆盖 Instantiates，查询投影又仅要求候选节点存在；外部导入/同名支持标签不能独立证明目标身份。
+- 复用只读 `resolver/callresolution`，新增一个共享 CandidateIdentityConflict。Resolver 的新候选、保留候选、已解析目标入口和双向查询投影复用该裁决。已知语言/关系种类冲突带明确类型证据，当前 Decision 可清理旧候选；历史排除诊断不成为永久黑名单。未知身份继续保留，JS/TS、C/C++ 和 Java/Kotlin 原生互操作不被误删。MyBatis 的非调用关系仍走原契约，没有新建解析管线。
+- 单独做身份校验不能补齐 Once receiver。配套 Parser inline owner/索引声明类型修复后，新增 HelperTokens、LinesOf 真实 fixture 在 Memory、SQLite、增量及只读重开均通过；真实 HTTP 方法、嵌入 receiver 和未知依赖候选继续保留。
+- 59 组同完整路径、同风险重复均有 FlowIdentity；其中 47 组审计描述不同，12 组相同。发现阶段对内置 API 的未锚定表达式使 Command/CommandContext、Open/OpenFile、path.Join/path/filepath.Join 发生交叉命中。六条内置 selector 改为锚定且转义的规范完整符号；沿用用户规则的现有表达式语义。没有忽略审计要求或合并不同风险来降低数量。MGSAST 已有操作公共分析及安全恢复复用，保持其准入条件并做回归，不增加第二套复用机制。
+- ParserContract 134、Go extractor 109、ResolverRuleRevision 131、QueryContract v58；旧索引须重建，原 Session/报告未改写。没有声称原始 Enola 全项目复扫或付费审计已经通过。
+- 完整相关包测试和 vet 通过：Go 90.4%、callresolution 96.8%、calltarget 82.3%、resolution 87.1%、traverse 85.1%、builtin 83.3%、endpoint 98.5%、graphmatch 99.6%、analysiscontract 92.0%。MGSAST operation/sink-group/verification-work 定向 90 项、原生引擎 40 项及索引后端生命周期回归通过。测试修正了缺失 candidate support 的图 fixture，并保持有效同伴和原 UNRS 不变的断言；未放宽生产候选准入。
+- 本轮无 workspace 全量、race 或模型请求。callresolution 为 12 个手写生产文件、calltarget 为既有 54 个，职责仍为纯裁决与 resolver 适配；修改的生产文件未超过 500 行，不为文件数导出内部上下文或引入新包。

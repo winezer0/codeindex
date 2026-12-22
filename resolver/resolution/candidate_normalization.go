@@ -12,7 +12,8 @@ func excludeProvenCandidateConflicts(edge *basetypes.Edge, candidates []Candidat
 	for _, exclusion := range exclusions {
 		packageConflict := exclusion.Reason == basetypes.CandidateExclusionPackagePathConflict && exclusion.Evidence&basetypes.EvidenceExplicitImport != 0
 		receiverConflict := exclusion.Reason == basetypes.CandidateExclusionReceiverTypeConflict && exclusion.Evidence&basetypes.EvidenceReceiverType != 0
-		if packageConflict || receiverConflict {
+		identityConflict := (exclusion.Reason == basetypes.CandidateExclusionLanguageConflict || exclusion.Reason == basetypes.CandidateExclusionRelationKindConflict) && exclusion.Evidence&basetypes.EvidenceTypeInference != 0
+		if packageConflict || receiverConflict || identityConflict {
 			rejected[exclusion.CandidateID] = true
 		}
 	}

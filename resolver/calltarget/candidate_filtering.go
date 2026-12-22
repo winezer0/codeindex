@@ -129,17 +129,17 @@ func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	return strings.Join(parts, "\x00")
 }
 
-// annotateRelationCandidateEvidence preserves non-call relation candidates outside call-target adjudication.
-func annotateRelationCandidateEvidence(edge *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
+// annotateRelationCandidateEvidence preserves non-call candidates after shared endpoint identity checks.
+func annotateRelationCandidateEvidence(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node, support basetypes.CandidateSupport) bool {
 	inputs := make([]resolution.Candidate, 0, len(candidates))
-	evidence := candidateMatchEvidence(matchType)
+	evidence := support.ResolutionEvidence
 	for _, candidate := range candidates {
-		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{
-			resolution.Support(matchType, reason, edge.Origin, evidence, importPath, importedName),
-		}})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, Supports: []basetypes.CandidateSupport{support}})
 	}
+	inputs, exclusions := constrainCallCandidates(ctx, edge, inputs)
 	decision := resolution.DiscoveryDecision(inputs, basetypes.DefaultPersistedCandidateLimit, evidence, edge.Origin, basetypes.ResolverReasonAmbiguousFallback)
-	decision.Source = reason
+	decision.Exclusions = exclusions
+	decision.Source = support.Reason
 	return decision.Apply(edge).Changed
 }
 
