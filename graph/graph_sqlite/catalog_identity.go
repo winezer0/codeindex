@@ -26,15 +26,20 @@ func queryCatalogIdentities(ctx context.Context, reader interface {
 	var nodes []*basetypes.Node
 	for rows.Next() {
 		var node basetypes.Node
-		err := rows.Scan(&node.ID, &node.Kind, &node.Name, &node.QualName, &node.FilePath,
-			&node.StartLine, &node.StartCol, &node.EndLine, &node.EndCol, &node.Language,
-			&node.ModuleClass, &node.ResolutionState, &node.DeclarationOrigin, &node.CallBoundaryKind,
-			&node.RepoPrefix, &node.PkgName, &node.UnitID, &node.UnitKind,
-			&node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &node.Ecosys)
+		err := rows.Scan(catalogIdentityDestinations(&node)...)
 		if err != nil {
 			return nil, backendErr(catalogIdentityScanOperation, err)
 		}
 		nodes = append(nodes, &node)
 	}
 	return nodes, backendErr(catalogIdentityRowsOperation, rows.Err())
+}
+
+// catalogIdentityDestinations keeps compact projection column order authoritative in one place.
+func catalogIdentityDestinations(node *basetypes.Node) []any {
+	return []any{&node.ID, &node.Kind, &node.Name, &node.QualName, &node.FilePath,
+		&node.StartLine, &node.StartCol, &node.EndLine, &node.EndCol, &node.Language,
+		&node.ModuleClass, &node.ResolutionState, &node.DeclarationOrigin, &node.CallBoundaryKind,
+		&node.RepoPrefix, &node.PkgName, &node.UnitID, &node.UnitKind,
+		&node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &node.Ecosys}
 }

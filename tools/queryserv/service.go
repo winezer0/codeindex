@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querycompose "github.com/winezer0/codeindex/graph/graphquery/compose"
+	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/tools/entrypoint"
 	"github.com/winezer0/codeindex/tools/fileops"
 	"github.com/winezer0/codeindex/tools/grepcode"
@@ -39,6 +40,9 @@ type Service struct {
 	queryEngine        *graphquery.QueryEngine
 	queryRevision      analysiscontract.Revision
 	queryReady         bool
+	queries            *sessionQueries
+	cacheStatsMu       sync.Mutex
+	cacheStats         map[string]QueryCacheStats
 }
 
 // NewService creates the protocol-neutral query service.
@@ -101,7 +105,11 @@ func (s *Service) graphQueryEngine(ctx context.Context) (*graphquery.QueryEngine
 		return nil, wrapBackendError("analysis_revision", err)
 	}
 	if !s.queryReady || !s.queryRevision.Equal(revision) {
-		engine, buildErr := querycompose.NewEngine(ctx, s.store)
+		var options []traverse.EngineOption
+		if s.queries != nil {
+			options = append(options, traverse.WithMethodDispatchCache(s.queries.dispatch))
+		}
+		engine, buildErr := querycompose.NewEngine(ctx, s.store, options...)
 		if buildErr != nil {
 			return nil, buildErr
 		}

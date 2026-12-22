@@ -16,7 +16,7 @@ import (
 const candidateBudgetMessage = "query candidate budget was exhausted"
 
 // NewEngine builds the complete default query engine under ctx.
-func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*Engine, error) {
+func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader, options ...EngineOption) (*Engine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
@@ -33,6 +33,11 @@ func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*Eng
 	}
 	route := newContextRouteHandlerProjector(contextReader)
 	dispatch := newLazyMethodDispatchProjector(contextReader, revision)
+	var resources engineOptions
+	for _, option := range options {
+		option(&resources)
+	}
+	dispatch.cache = resources.dispatch
 	return newEngine(contextReader, route, dispatch, newContextDerivedProjector(contextReader)), nil
 }
 
@@ -249,6 +254,7 @@ type lazyMethodDispatchProjector struct {
 	revision  analysiscontract.Revision
 	mu        sync.Mutex
 	projector *MethodDispatchProjector
+	cache     *MethodDispatchCache
 }
 
 func newLazyMethodDispatchProjector(reader graph_store.ContextQueryReader, revision analysiscontract.Revision) *lazyMethodDispatchProjector {
@@ -265,7 +271,13 @@ func (p *lazyMethodDispatchProjector) ensure(ctx context.Context) (*MethodDispat
 	if p.projector != nil {
 		return p.projector, nil
 	}
-	projector, err := newContextMethodDispatchProjector(ctx, p.reader)
+	var projector *MethodDispatchProjector
+	var err error
+	if p.cache != nil {
+		projector, err = p.cache.load(ctx, p.reader)
+	} else {
+		projector, err = newContextMethodDispatchProjector(ctx, p.reader)
+	}
 	if err != nil {
 		return nil, err
 	}

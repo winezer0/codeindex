@@ -10,6 +10,12 @@ import (
 
 // QueryFlowPaths is the canonical profile-driven path-query entry point.
 func (s *Service) QueryFlowPaths(ctx context.Context, req toolscontract.FlowPathRequest) (toolscontract.FlowPathResult, error) {
+	result, _, err := CachedQuery(ctx, s, toolscontract.QueryFlowPathsName, req, func() (toolscontract.FlowPathResult, error) { return s.queryFlowPaths(ctx, req) })
+	return result, err
+}
+
+// queryFlowPaths executes a cache miss through the canonical flow service.
+func (s *Service) queryFlowPaths(ctx context.Context, req toolscontract.FlowPathRequest) (toolscontract.FlowPathResult, error) {
 	service, err := s.flowQueryService()
 	if err != nil {
 		return toolscontract.FlowPathResult{}, err
@@ -19,6 +25,12 @@ func (s *Service) QueryFlowPaths(ctx context.Context, req toolscontract.FlowPath
 
 // QueryFlowNeighborhood exposes the same flow executor used by pair queries.
 func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.FlowNeighborhoodRequest) (toolscontract.FlowNeighborhoodResult, error) {
+	result, _, err := CachedQuery(ctx, s, toolscontract.QueryFlowNeighborhoodName, req, func() (toolscontract.FlowNeighborhoodResult, error) { return s.queryFlowNeighborhood(ctx, req) })
+	return result, err
+}
+
+// queryFlowNeighborhood executes a cache miss through the canonical neighborhood service.
+func (s *Service) queryFlowNeighborhood(ctx context.Context, req toolscontract.FlowNeighborhoodRequest) (toolscontract.FlowNeighborhoodResult, error) {
 	service, err := s.flowQueryService()
 	if err != nil {
 		return toolscontract.FlowNeighborhoodResult{}, err

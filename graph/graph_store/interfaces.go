@@ -120,6 +120,8 @@ type ContextProjectionSnapshotReader interface {
 
 // ContextMethodDispatchReader reads the minimal atomic snapshot required to
 // derive interface and virtual-method dispatch edges.
+// Only node identity, arity, parameter facts and relation endpoints/kinds are inputs;
+// callers must use full node/edge readers when materializing evidence.
 type ContextMethodDispatchReader interface {
 	MethodDispatchInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
 }

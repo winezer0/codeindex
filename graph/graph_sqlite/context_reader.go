@@ -190,15 +190,11 @@ func (s *Store) MethodDispatchInputsContext(ctx context.Context) ([]*basetypes.N
 func methodDispatchInputsContext(ctx context.Context, queryer interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }) ([]*basetypes.Node, []*basetypes.Edge, error) {
-	nodes, err := queryNodesRowsContext(ctx, queryer,
-		`SELECT `+lookupNodeCols+` FROM nodes WHERE kind IN (?, ?, ?, ?, ?)`,
-		string(basetypes.KindMethod), string(basetypes.KindType), string(basetypes.KindInterface), string(basetypes.KindParam), string(basetypes.KindGenericParam))
+	nodes, err := readMethodDispatchNodes(ctx, queryer)
 	if err != nil {
 		return nil, nil, err
 	}
-	edges, err := queryEdgesRowsContext(ctx, queryer,
-		`SELECT `+lookupEdgeCols+` FROM edges WHERE kind IN (?, ?, ?, ?)`,
-		string(basetypes.EdgeMemberOf), string(basetypes.EdgeImplements), string(basetypes.EdgeExtends), string(basetypes.EdgeParamOf))
+	edges, err := readMethodDispatchEdges(ctx, queryer)
 	return nodes, edges, err
 }
 

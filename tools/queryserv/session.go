@@ -40,6 +40,7 @@ type Session struct {
 	source   graph_store.ContextReadSessionProvider
 	closer   io.Closer
 	runtime  *SourceOperationRuntime
+	queries  *sessionQueries
 	closed   bool
 	closeErr error
 }
@@ -49,7 +50,7 @@ func NewSession(config SessionConfig) (*Session, error) {
 	if config.Source == nil {
 		return nil, toolscontract.ErrNilStore
 	}
-	return &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime()}, nil
+	return &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime(), queries: newSessionQueries()}, nil
 }
 
 // WithService executes related queries on one leased graph and one lazily built projection engine.
@@ -84,6 +85,10 @@ func (s *Session) withSnapshot(ctx context.Context, reader graph_store.ContextRe
 	if err != nil {
 		return err
 	}
+	// Revision-only custom readers cannot prove backend ownership, including under an overlay.
+	if _, complete := reader.(graph_store.ContextSnapshotIdentityReader); complete {
+		service.queries = s.queries
+	}
 	return fn(service)
 }
 
@@ -98,6 +103,7 @@ func (s *Session) Close() error {
 		return s.closeErr
 	}
 	s.closed = true
+	s.queries.close()
 	s.closeErr = s.runtime.CloseSourceOperations()
 	if s.closer != nil {
 		s.closeErr = errors.Join(s.closeErr, s.closer.Close())

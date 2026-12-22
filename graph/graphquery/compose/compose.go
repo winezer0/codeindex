@@ -11,8 +11,8 @@ import (
 )
 
 // NewEngine assembles the default traversal, call-path, and seed capabilities.
-func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*graphquery.QueryEngine, error) {
-	traversal, err := traverse.NewEngine(ctx, reader)
+func NewEngine(ctx context.Context, reader graph_store.ContextQueryReader, options ...traverse.EngineOption) (*graphquery.QueryEngine, error) {
+	traversal, err := traverse.NewEngine(ctx, reader, options...)
 	if err != nil {
 		return nil, err
 	}

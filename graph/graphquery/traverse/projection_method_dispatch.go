@@ -16,7 +16,6 @@ type MethodDispatchProjector struct {
 	backwardSeen     map[string]map[string]struct{}
 	analysisRevision analysiscontract.Revision
 	inputCount       int
-	contextReader    graph_store.ContextProjectionReader
 }
 
 func (p *MethodDispatchProjector) Applies(policy Policy) bool {
@@ -33,7 +32,6 @@ type methodDispatchTypeTarget struct {
 // context-aware reader contract.
 func newContextMethodDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*MethodDispatchProjector, error) {
 	p := &MethodDispatchProjector{
-		contextReader:    reader,
 		forward:          make(map[string][]string),
 		backward:         make(map[string][]string),
 		forwardSeen:      make(map[string]map[string]struct{}),
@@ -53,6 +51,8 @@ func newContextMethodDispatchProjector(ctx context.Context, reader graph_store.C
 	if err := buildMethodDispatchIndexContext(ctx, p, reader); err != nil {
 		return nil, err
 	}
+	// Construction-only sets must not become another retained copy of the relations.
+	p.forwardSeen, p.backwardSeen = nil, nil
 	return p, nil
 }
 

@@ -24,11 +24,13 @@ func TestReadOnlyQueryReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests []struct {
-		Name       string                            `json:"name"`
-		WantDigest string                            `json:"want_digest,omitempty"`
-		Path       *toolscontract.PathContextRequest `json:"path,omitempty"`
-		Routes     *toolscontract.RouteQueryRequest  `json:"routes,omitempty"`
-		Flow       *toolscontract.FlowPathRequest    `json:"flow,omitempty"`
+		Name             string                            `json:"name"`
+		WantDigest       string                            `json:"want_digest,omitempty"`
+		WantStableDigest string                            `json:"want_stable_digest,omitempty"`
+		ReadEdgesBelow   *int                              `json:"read_edges_below,omitempty"`
+		Path             *toolscontract.PathContextRequest `json:"path,omitempty"`
+		Routes           *toolscontract.RouteQueryRequest  `json:"routes,omitempty"`
+		Flow             *toolscontract.FlowPathRequest    `json:"flow,omitempty"`
 	}
 	if err := json.Unmarshal(data, &requests); err != nil {
 		t.Fatal(err)
@@ -82,6 +84,24 @@ func TestReadOnlyQueryReplay(t *testing.T) {
 				t.Fatalf("result digest=%s, want %s", digest, request.WantDigest)
 			}
 			t.Logf("elapsed=%s sha256=%s result_bytes=%d", time.Since(start), digest, len(encoded))
+			if flow, ok := result.(toolscontract.FlowPathResult); ok {
+				readEdges := flow.Stats.ReadEdges
+				// Reusing a projection changes actual read work, not path evidence.
+				// Compare every other field, including all remaining work counters.
+				flow.Stats.ReadEdges = 0
+				stable, err := json.Marshal(flow)
+				if err != nil {
+					t.Fatal(err)
+				}
+				stableDigest := fmt.Sprintf("%x", sha256.Sum256(stable))
+				if request.WantStableDigest != "" && request.WantStableDigest != stableDigest {
+					t.Fatalf("stable result=%s, want %s", stableDigest, request.WantStableDigest)
+				}
+				if request.ReadEdgesBelow != nil && readEdges >= *request.ReadEdgesBelow {
+					t.Fatalf("read_edges=%d, must be below %d", readEdges, *request.ReadEdgesBelow)
+				}
+				t.Logf("read_edges=%d stable_sha256=%s", readEdges, stableDigest)
+			}
 		})
 	}
 }
