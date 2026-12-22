@@ -205,6 +205,18 @@ func (s *Service) resolveNodeSearch(ctx context.Context, query string, filter to
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
 	}
+	// A canonical identity cannot be a qualified-name search. Preserve exact
+	// endpoint semantics without scanning the symbol catalog for the ID text.
+	if basetypes.IsResolvedTarget(query) {
+		node, err := readNode(ctx, s.store, query)
+		if err != nil {
+			return nil, err
+		}
+		if node == nil || !nodeMatchesScopeFilter(node, filter) {
+			return nil, toolscontract.ErrNodeNotFound
+		}
+		return node, nil
+	}
 	resolution, err := s.ResolveSymbolCandidates(ctx, toolscontract.ResolveSymbolCandidatesRequest{
 		Query: query, Scope: filter, Limit: toolscontract.DefaultSymbolCandidateLimit,
 	})

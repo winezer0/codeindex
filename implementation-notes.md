@@ -6704,3 +6704,11 @@ Rust namespace bindings with a local `mod` name now retry exact scope-local logi
 - 真实 fixture 增补 JS const arrow 与 Go 同行闭包，覆盖 Memory/SQLite、增量和只读重开；另有直接决策 incoming/retained/重复写入、当前边界变化与容量截断前过滤回归。完整包 resolution86.6%、candidatepipeline93.9%；相关 vet 通过。先前仅测命名 JS 函数未覆盖原闭包输入，已记录并纠正。
 - 最终与原始源码清单 digest 相等。候选1548→1537；含 GraphPath 的候选1484→1473；完整路径集合（仅去除路径id）唯一集合1155→1223，额外重复出现329→250、重复集合221→158。不同规则/问题的共用路径保留，没有按文本或节点序列删除独立审计义务。
 - 两轮均保留同一组57项 endpoint preparation is incomplete；最终原生规则阶段3m24.805s，原始4m48.237s。单次观测不能证明稳定提速、覆盖完整或三引擎验收通过。
+
+## 2026-12-22 - 大项目查询读取成本优化
+
+- 对 Resolver133 / Query v59 的冻结 Enola SQLite 做只读回放。性能采样表明，65 个 callable 的上下文查询把完整 canonical ID 再当 QualName 搜索；当前数据库没有 QualName 索引，反复全表扫描占该查询约35秒。queryserv 的统一符号入口现在对合法 resolved ID 使用主键和原 scope 校验，普通文本仍走原有候选解析及歧义判定；没有增加符号回退或修改解析事实。
+- 路由查询从读取全图所有节点改为读取 event、contract、file 和三类实际 callable，再按 Provides 端点、中间件的 ID/名称/全名、参与者 TargetID、诊断 CandidateIDs 补齐其它种类。保留全部 lexical/package/export 权威事实和原过滤、冲突、缺口、预算及截断语义；不限制作用域或丢弃未知。复用 ContextNodeQueryReader；没有该能力的 reader 沿用完整读取契约。新增 route_snapshot.go 只负责查询快照的数据装载，不另建路由裁决或缓存。queryserv 仍是既有的大型组合包，本次不为文件数拆出与其私有路由契约耦合的新包。
+- 尝试省略方法分派输入中的 Value Flow 诊断后，调用流仍为6.1–6.7秒，没有可靠改善，因此撤回该实验及测试，没有保留无测量收益的存储层改动。首次方法分派成本仍存在；重复查询的复用由 MGSAST 现有完整快照缓存承担，另见其记录。
+- 基线两次上下文36.681/36.219秒、路由7.476/7.615秒、调用流6.303/6.231秒。优化后三轮上下文21.518/14.498/14.498毫秒、路由2.191/1.877/1.913秒。三个回放请求的完整结果 digest 均匹配基线，包含缺口、截断、预算和工作统计；只排除重新打开必然变化的 backend snapshot owner 标识。没有重建或改写索引，没有修改 Query v59、分析契约或历史审计结果。输入和 CPU profile 保留于私有 enola-callflow-followup-20261222 目录。
+- 定向相关包测试通过：queryserv 最终82.2%，未修改的 pathcontext74.6%（既有覆盖率不足，未宣称达标）；MGSAST tools86.6%。新增回归覆盖精确 ID 禁止目录扫描、缺失/作用域/后端错误、文本歧义、Memory/SQLite 与旧完整路由读取的完整结果一致、非 callable 引用及各读取错误边界。中间件名称每批5000项只控制 SQL 参数量，处理全部批次；SQLite 5001项回归保留末批两个同全名声明，不能用返回单项的全名映射代替完整候选查询。验收发现既有稳定值测试仍断言 v57，按之前已经实施的 v59 修正精确期望，没有放宽断言。相关 vet、统一查询架构检查通过；未运行全 workspace、race 或 Provider 审计。

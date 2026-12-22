@@ -40,15 +40,15 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_revision", err)
 	}
-	nodes, err := graph_store.ReadAllNodesWithoutValueFlowDiagnosticsStrict(ctx, s.store)
-	if err != nil {
-		return toolscontract.RouteQueryResult{}, wrapBackendError("route_nodes", err)
-	}
 	edgeSeq, err := graph_store.ReadEdgesByKindStrict(ctx, s.store, basetypes.EdgeProvides)
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_edges", err)
 	}
 	edges := slices.Collect(edgeSeq)
+	nodes, err := readRouteNodes(ctx, s.store, edges)
+	if err != nil {
+		return toolscontract.RouteQueryResult{}, wrapBackendError("route_nodes", err)
+	}
 	result := routeQueryResult(revision)
 	result.Routes, result.Gaps, result.Conflicts, result.Diagnostics, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
 	if err := s.bindRouteReferences(ctx, nodes, paths, result.Routes); err != nil {
