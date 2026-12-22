@@ -15,6 +15,19 @@ const catalogInvalidKind = "%w: unsupported kind %q"
 
 // QueryNodes pushes structured filtering and pagination into the leased backend.
 func (s *Service) QueryNodes(ctx context.Context, request toolscontract.NodeCatalogRequest) (toolscontract.NodeCatalogResult, error) {
+	// Identity pages are immutable typed graph facts shared by native rule selectors.
+	// Full metadata/source projections keep their existing direct-read contract.
+	if !request.IdentityOnly {
+		return s.queryNodes(ctx, request)
+	}
+	result, _, err := CachedQuery(ctx, s, toolscontract.QueryNodesName, request, func() (toolscontract.NodeCatalogResult, error) {
+		return s.queryNodes(ctx, request)
+	})
+	return result, err
+}
+
+// queryNodes returns one complete page, including its pinned identity and continuation receipt.
+func (s *Service) queryNodes(ctx context.Context, request toolscontract.NodeCatalogRequest) (toolscontract.NodeCatalogResult, error) {
 	identity, err := s.querySnapshotIdentity(ctx, request.ExpectedSnapshotIdentity)
 	if err != nil {
 		return toolscontract.NodeCatalogResult{}, err

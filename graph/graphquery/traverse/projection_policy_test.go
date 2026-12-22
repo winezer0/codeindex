@@ -7,6 +7,7 @@ import (
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/parser/basetypes"
@@ -21,6 +22,17 @@ type countingQueryReader struct {
 	outSingle, inSingle int
 	outBatch, inBatch   int
 	outBatchSizes       []int
+}
+
+// QueryAdjacencyContext accounts for the indexed selector as one physical endpoint batch.
+func (r *countingQueryReader) QueryAdjacencyContext(ctx context.Context, query graph_store.AdjacencyQuery) (map[string][]*basetypes.Edge, error) {
+	if query.Incoming {
+		r.inBatch++
+	} else {
+		r.outBatch++
+		r.outBatchSizes = append(r.outBatchSizes, len(query.NodeIDs))
+	}
+	return r.Graph.QueryAdjacencyContext(ctx, query)
 }
 
 func (r *countingQueryReader) CandidateEdgesByTargetIDsContext(ctx context.Context, ids []string) ([]*basetypes.Edge, error) {

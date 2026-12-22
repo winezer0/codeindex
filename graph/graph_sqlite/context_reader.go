@@ -106,13 +106,13 @@ func (s *Store) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	return s.queryEdgesByNodeIDsContext(ctx, ids, "from_id", func(edge *basetypes.Edge) string { return edge.From })
+	return s.QueryAdjacencyContext(ctx, graph_store.AdjacencyQuery{NodeIDs: ids})
 }
 func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	return s.queryEdgesByNodeIDsContext(ctx, ids, "to_id", func(edge *basetypes.Edge) string { return edge.To })
+	return s.QueryAdjacencyContext(ctx, graph_store.AdjacencyQuery{NodeIDs: ids, Incoming: true})
 }
 
 // ProjectionInputsContext reads all nodes and edges in one SQLite read
@@ -548,34 +548,6 @@ func queryEdgesRowsContext(ctx context.Context, queryer interface {
 		return nil, backendErr("query_edges_rows", err)
 	}
 	return out, nil
-}
-func (s *Store) queryEdgesByNodeIDsContext(ctx context.Context, ids []string, column string, key func(*basetypes.Edge) string) (map[string][]*basetypes.Edge, error) {
-	uniq := uniqueIDs(ids)
-	if len(uniq) == 0 {
-		return nil, nil
-	}
-	out := make(map[string][]*basetypes.Edge, len(uniq))
-	for _, id := range uniq {
-		out[id] = nil
-	}
-	for start := 0; start < len(uniq); start += lookupChunkSize {
-		end := start + lookupChunkSize
-		if end > len(uniq) {
-			end = len(uniq)
-		}
-		chunk := uniq[start:end]
-		query := `SELECT ` + lookupEdgeCols + ` FROM edges WHERE ` + column + ` IN (` + strings.Repeat("?,", len(chunk)-1) + `?)`
-		edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), query, stringArgs(chunk)...)
-		if err != nil {
-			return nil, err
-		}
-		for _, edge := range edges {
-			if edge != nil {
-				out[key(edge)] = append(out[key(edge)], edge)
-			}
-		}
-	}
-	return out, contextErr(ctx)
 }
 func (s *Store) queryEdgesContext(ctx context.Context, stmt *sql.Stmt, id string) ([]*basetypes.Edge, error) {
 	rows, err := s.readStmt(ctx, stmt).QueryContext(ctx, id)

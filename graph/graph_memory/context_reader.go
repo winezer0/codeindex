@@ -72,37 +72,15 @@ func (g *Graph) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basety
 	}
 	return edges, nil
 }
+
+// GetOutEdgesByNodeIDsContext reads each unique endpoint once through the canonical adjacency selector.
 func (g *Graph) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	out := make(map[string][]*basetypes.Edge, len(ids))
-	for _, id := range ids {
-		if err := contextErr(ctx); err != nil {
-			return nil, err
-		}
-		if id == "" {
-			continue
-		}
-		out[id] = g.getOutEdges(id)
-	}
-	return out, nil
+	return g.QueryAdjacencyContext(ctx, graph_store.AdjacencyQuery{NodeIDs: ids})
 }
+
+// GetInEdgesByNodeIDsContext reads each unique incoming endpoint once through the same selector.
 func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	out := make(map[string][]*basetypes.Edge, len(ids))
-	for _, id := range ids {
-		if err := contextErr(ctx); err != nil {
-			return nil, err
-		}
-		if id == "" {
-			continue
-		}
-		out[id] = g.getInEdges(id)
-	}
-	return out, nil
+	return g.QueryAdjacencyContext(ctx, graph_store.AdjacencyQuery{NodeIDs: ids, Incoming: true})
 }
 
 // AllNodesContext returns a graph snapshot while honoring cancellation.

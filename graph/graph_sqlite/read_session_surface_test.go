@@ -27,6 +27,8 @@ func sessionArguments(method reflect.Method, codeScope scope.CodeScope, node *ba
 			value = codeScope
 		case reflect.TypeOf(graph_store.ImportBindingPageQuery{}):
 			value = graph_store.ImportBindingPageQuery{Limit: 10}
+		case reflect.TypeOf(graph_store.AdjacencyQuery{}):
+			value = graph_store.AdjacencyQuery{NodeIDs: []string{node.ID}, Kinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
 		case reflect.TypeOf(basetypes.KindFunction):
 			value = basetypes.KindFunction
 		case reflect.TypeOf(basetypes.EdgeCalls):

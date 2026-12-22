@@ -254,22 +254,14 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 		edges map[string][]*basetypes.Edge
 		err   error
 	)
-	if reverse {
-		edges, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
-	} else {
-		edges, err = graph_store.ReadOutEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
-	}
+	edges, err = v.profileAdjacency(ctx, nodeIDs, policy.Profile, reverse, false)
 	if err != nil {
 		return nil, err
 	}
 	recordQueryWork(ctx, edgeMapSize(edges), 0, 0)
 	if policy.Profile != "" {
 		var opposite map[string][]*basetypes.Edge
-		if reverse {
-			opposite, err = graph_store.ReadOutEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
-		} else {
-			opposite, err = graph_store.ReadInEdgesByNodeIDsStrict(ctx, v.contextReader, nodeIDs)
-		}
+		opposite, err = v.profileAdjacency(ctx, nodeIDs, policy.Profile, reverse, true)
 		if err != nil {
 			return nil, err
 		}
