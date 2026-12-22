@@ -24,6 +24,31 @@ func TestApplyCodeUnitIdentitySeparatesPackageNameFromDirectory(t *testing.T) {
 	require.Equal(t, basetypes.CodeUnitKindPackage, first.UnitKind)
 }
 
+func TestApplyCodeUnitIdentitySeparatesCargoTargets(t *testing.T) {
+	makeNode := func(filePath, crateName, targetID string) *basetypes.Node {
+		return &basetypes.Node{
+			Language: basetypes.LanguageRust, FilePath: filePath, PkgName: crateName, ScopeID: "scope", ProjectID: "project",
+			AccessScopes: []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeCrate}}, AccessScopeState: basetypes.AccessScopeStateParsed,
+			Meta: map[string]any{
+				basetypes.MetaModuleName: "sample-app", basetypes.MetaRustCrateName: crateName,
+				basetypes.MetaRustTargetID: targetID, basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetResolved),
+			},
+		}
+	}
+	lib := makeNode("src/lib.rs", "sample_app", "lib\x00sample_app\x00src/lib.rs")
+	bin := makeNode("src/main.rs", "sample_app", "bin\x00sample_app\x00src/main.rs")
+	identity.ApplyCodeUnitIdentity(lib)
+	identity.ApplyCodeUnitIdentity(bin)
+	require.NotEqual(t, lib.UnitID, bin.UnitID)
+	require.NotEqual(t, callable.AccessScopes(lib)[0].Identity, callable.AccessScopes(bin)[0].Identity)
+
+	unknown := makeNode("src/shared.rs", "src", "")
+	unknown.Meta[basetypes.MetaRustTargetState] = string(basetypes.RustCrateTargetAmbiguous)
+	unknown.AccessScopeState = basetypes.AccessScopeStateParsed
+	identity.ApplyCodeUnitIdentity(unknown)
+	require.Equal(t, basetypes.AccessScopeState(basetypes.AccessScopeStateIncomplete), unknown.AccessScopeState)
+}
+
 func TestIndexContextAppliesCanonicalScope(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageGo, FilePath: "service/run.go", AccessScopeState: basetypes.AccessScopeStateParsed}
 	context := testIndexContext(t, "project")

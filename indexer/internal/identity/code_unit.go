@@ -136,8 +136,29 @@ func CodeUnitModuleID(node *basetypes.Node) string {
 	if node == nil || node.Meta == nil {
 		return ""
 	}
+	if node.Language == basetypes.LanguageRust && rustTargetState(node) == basetypes.RustCrateTargetResolved {
+		if targetID := rustTargetID(node); targetID != "" {
+			return targetID
+		}
+	}
 	moduleID, _ := node.Meta[basetypes.MetaModuleName].(string)
 	return strings.TrimSpace(moduleID)
+}
+
+func rustTargetID(node *basetypes.Node) string {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	targetID, _ := node.Meta[basetypes.MetaRustTargetID].(string)
+	return strings.TrimSpace(targetID)
+}
+
+func rustTargetState(node *basetypes.Node) basetypes.RustCrateTargetState {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	state, _ := node.Meta[basetypes.MetaRustTargetState].(string)
+	return basetypes.RustCrateTargetState(strings.TrimSpace(state))
 }
 
 // CodeUnitCoordinates returns the language-specific unit kind and logical path.

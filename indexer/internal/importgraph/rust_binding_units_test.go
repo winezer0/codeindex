@@ -70,6 +70,30 @@ func TestRustNamedImportUsesScopedExactPathWhenModuleIDIsMissing(t *testing.T) {
 	})
 }
 
+func TestRustImportBindingModuleIDSelectsCargoTarget(t *testing.T) {
+	targetNode := func(id, targetID string) *basetypes.Node {
+		return &basetypes.Node{
+			ID: id, Name: "Own", Kind: basetypes.KindType, Language: basetypes.LanguageRust,
+			ScopeID: "scope", ProjectID: "project", UnitKind: basetypes.CodeUnitKindModule,
+			UnitID: "unit-" + targetID, FilePath: "src/ptr.rs", PkgName: "sample_api",
+			Meta: map[string]any{
+				basetypes.MetaModuleName: "sample-app", basetypes.MetaRustTargetID: targetID,
+				basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetResolved),
+			},
+		}
+	}
+	first, second := targetNode("first", "lib-target"), targetNode("second", "bin-target")
+	binding := graph_store.ImportBinding{
+		ScopeID: "scope", ProjectID: "project", Language: basetypes.LanguageRust,
+		FilePath: "src/main.rs", ImportPath: "crate::ptr", BindingKind: basetypes.ImportBindingKindNamed, ImportedName: "Own",
+		UnitHint: basetypes.CodeUnitHint{UnitKind: basetypes.CodeUnitKindModule, ModuleID: "bin-target", LogicalPath: "crate/ptr"},
+	}
+	target, candidates, state := BindingTargetUnit(binding, []*basetypes.Node{first, second})
+	if target != second.UnitID || state != basetypes.ResolutionResolved || !reflect.DeepEqual(candidates, []string{second.UnitID}) {
+		t.Fatalf("target = %q, candidates = %v, state = %q", target, candidates, state)
+	}
+}
+
 // TestRustModDeclarationUsesCallerRelativePathWhenHintUsesLocalName resolves
 // `mod service;` within its crate without collapsing duplicate crate modules.
 func TestRustModDeclarationUsesCallerRelativePathWhenHintUsesLocalName(t *testing.T) {

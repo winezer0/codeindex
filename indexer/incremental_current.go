@@ -23,6 +23,23 @@ func (idx *Indexer) PrepareIncrementalContextContext(ctx context.Context, absRoo
 	if idx == nil || idx.graph == nil {
 		return fmt.Errorf("incremental indexer is not initialized")
 	}
+	loaded, err := idx.loadIncrementalContext(ctx, absRoot)
+	if err != nil {
+		return err
+	}
+	idx.applyIncrementalContext(loaded)
+	return nil
+}
+
+type loadedIncrementalContext struct {
+	precontext *precontext.Context
+	imports    importconfig.Overrides
+}
+
+func (idx *Indexer) loadIncrementalContext(ctx context.Context, absRoot string) (*loadedIncrementalContext, error) {
+	if idx == nil || idx.graph == nil {
+		return nil, fmt.Errorf("incremental indexer is not initialized")
+	}
 	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRoot,
@@ -31,27 +48,33 @@ func (idx *Indexer) PrepareIncrementalContextContext(ctx context.Context, absRoo
 		Exclusions:  &exclusionSpec,
 	})
 	if len(layout.Errors) > 0 {
-		return fmt.Errorf("scan incremental precontext: %v", layout.Errors)
+		return nil, fmt.Errorf("scan incremental precontext: %v", layout.Errors)
 	}
 	if len(layout.Repos) != 1 {
-		return fmt.Errorf("incremental update requires exactly one repository, found %d", len(layout.Repos))
+		return nil, fmt.Errorf("incremental update requires exactly one repository, found %d", len(layout.Repos))
 	}
 	pc := layout.Repos[0]
 	if err := validateParserPrecontext(pc); err != nil {
-		return err
+		return nil, err
 	}
 	imports, err := importconfig.Load(pc.Repo.RootPath)
 	if err != nil {
-		return fmt.Errorf("load incremental import names: %w", err)
+		return nil, fmt.Errorf("load incremental import names: %w", err)
 	}
-	idx.prectx = pc
-	idx.rootPath = pc.Repo.RootPath
-	idx.repoPrefix = pc.Repo.RepoPrefix
-	idx.workspaceID = pc.Repo.WorkspaceID
+	return &loadedIncrementalContext{precontext: pc, imports: imports}, nil
+}
+
+func (idx *Indexer) applyIncrementalContext(loaded *loadedIncrementalContext) {
+	if idx == nil || loaded == nil || loaded.precontext == nil {
+		return
+	}
+	idx.prectx = loaded.precontext
+	idx.rootPath = loaded.precontext.Repo.RootPath
+	idx.repoPrefix = loaded.precontext.Repo.RepoPrefix
+	idx.workspaceID = loaded.precontext.Repo.WorkspaceID
 	idx.config.RepoPrefix = idx.repoPrefix
 	idx.config.WorkspaceID = idx.workspaceID
-	idx.importNames = imports
-	return nil
+	idx.importNames = loaded.imports
 }
 
 // ReindexCurrentFilesContext updates only files whose persisted modification
@@ -60,14 +83,16 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
-	if err := idx.PrepareIncrementalContextContext(ctx, absRoot); err != nil {
+	loaded, err := idx.loadIncrementalContext(ctx, absRoot)
+	if err != nil {
 		return nil, err
 	}
 	reader, ok := idx.graph.(graph_store.ContextFileMtimeReader)
 	if !ok {
 		return nil, fmt.Errorf("incremental update requires persisted file mtimes")
 	}
-	scopeID, err := scope.BuildScopeID(idx.workspaceID, idx.repoPrefix, ".")
+	pc := loaded.precontext
+	scopeID, err := scope.BuildScopeID(pc.Repo.WorkspaceID, pc.Repo.RepoPrefix, ".")
 	if err != nil {
 		return nil, fmt.Errorf("build incremental freshness scope: %w", err)
 	}
@@ -76,15 +101,24 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 		return nil, fmt.Errorf("read incremental file mtimes: %w", err)
 	}
 	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
-		RootPath: idx.rootPath, MaxFileSize: idx.config.MaxFileSize,
-		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
+		RootPath: pc.Repo.RootPath, MaxFileSize: idx.config.MaxFileSize,
+		ExclusionPolicy: pc.ExclusionPolicy, Detector: idx.transforms,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
 	}
-	paths, err := incremental.ChangedFiles(idx.rootPath, stored, walked.Files)
+	manifests, err := rustCargoManifestFiles(pc.Repo.RootPath, pc)
+	if err != nil {
+		return nil, fmt.Errorf("read Cargo manifest freshness: %w", err)
+	}
+	currentFiles := append(append([]sourcewalk.WalkedFile(nil), walked.Files...), manifests...)
+	paths, err := incremental.ChangedFiles(pc.Repo.RootPath, stored, currentFiles)
 	if err != nil {
 		return nil, fmt.Errorf("normalize incremental file path: %w", err)
 	}
-	return idx.ReindexFilesContext(ctx, idx.rootPath, paths)
+	if len(paths) == 0 {
+		idx.applyIncrementalContext(loaded)
+		return &IndexResult{RepoPrefix: idx.repoPrefix}, nil
+	}
+	return idx.reindexFilesContext(ctx, pc.Repo.RootPath, paths, loaded, &walked)
 }

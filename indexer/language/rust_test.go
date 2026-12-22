@@ -51,6 +51,35 @@ func TestResolveRustCrateIdentityUsesScopeAndModule(t *testing.T) {
 	}
 }
 
+func TestResolveRustCrateIdentityIncludesCargoTarget(t *testing.T) {
+	base := &basetypes.Node{
+		Language: basetypes.LanguageRust, ScopeID: "scope", ProjectID: "project", FilePath: "src/lib.rs",
+		Meta: map[string]any{basetypes.MetaModuleName: "sample-app", basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetResolved)},
+	}
+	lib := *base
+	lib.Meta = map[string]any{
+		basetypes.MetaModuleName: "sample-app", basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetResolved),
+		basetypes.MetaRustTargetID: "lib\x00sample_api\x00src/lib.rs",
+	}
+	bin := *base
+	bin.FilePath = "src/main.rs"
+	bin.Meta = map[string]any{
+		basetypes.MetaModuleName: "sample-app", basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetResolved),
+		basetypes.MetaRustTargetID: "bin\x00sample_app\x00src/main.rs",
+	}
+	libIdentity := ResolveRustCrateIdentity(&lib)
+	binIdentity := ResolveRustCrateIdentity(&bin)
+	require.Equal(t, "scope\x00project\x00rust\x00crate\x00lib\x00sample_api\x00src/lib.rs\x00src", libIdentity)
+	require.Equal(t, "scope\x00project\x00rust\x00crate\x00bin\x00sample_app\x00src/main.rs\x00src", binIdentity)
+	require.NotEqual(t, libIdentity, binIdentity)
+
+	ambiguous := *base
+	ambiguous.Meta = map[string]any{
+		basetypes.MetaModuleName: "sample-app", basetypes.MetaRustTargetState: string(basetypes.RustCrateTargetAmbiguous),
+	}
+	require.Empty(t, ResolveRustCrateIdentity(&ambiguous))
+}
+
 func TestResolveRustAccessRootSupportsMarkers(t *testing.T) {
 	node := &basetypes.Node{Language: basetypes.LanguageRust, FilePath: "src/api/service.rs"}
 	tests := map[string]string{

@@ -21,14 +21,19 @@ import (
 
 // Module describes build metadata owned by one physical project.
 type Module struct {
-	ProjectID    string
-	Ecosystem    string
-	Root         string
-	ManifestPath string
-	Name         string
-	Dependencies []manifest.Spec
-	Aliases      map[string]string
-	Runtime      basetypes.RuntimeEnvironment
+	ProjectID            string
+	Ecosystem            string
+	RelRoot              string
+	Root                 string
+	ManifestPath         string
+	Name                 string
+	Dependencies         []manifest.Spec
+	Aliases              map[string]string
+	Runtime              basetypes.RuntimeEnvironment
+	RustCrateTargets     []basetypes.RustCrateTarget
+	RustLibraryCrateName string
+	RustLibraryTargetID  string
+	rustTargetIndex      *rustCrateTargetIndex
 }
 
 // Index stores project-scoped module metadata and resolves it by source path.
@@ -150,10 +155,20 @@ func scanProject(project projectindex.Project) (map[string]Module, error) {
 		}
 		dependencies := candidate.dependencies(data)
 		module := Module{
-			ProjectID: project.ID, Ecosystem: candidate.ecosystem, Root: project.Root,
+			ProjectID: project.ID, Ecosystem: candidate.ecosystem, RelRoot: normalizeRel(project.RelRoot), Root: project.Root,
 			ManifestPath: candidate.file,
 			Name:         strings.TrimSpace(candidate.read(data)), Dependencies: dependencies,
 			Aliases: dependencyAliases(dependencies),
+		}
+		if candidate.ecosystem == EcosystemCargo {
+			targets, libraryName, libraryID, targetErr := scanRustCrateTargets(project.Root, data)
+			if targetErr != nil {
+				return nil, fmt.Errorf("scan Cargo targets: %w", targetErr)
+			}
+			module.RustCrateTargets = targets
+			module.RustLibraryCrateName = libraryName
+			module.RustLibraryTargetID = libraryID
+			module.rustTargetIndex = newRustCrateTargetIndex(module.RelRoot, targets)
 		}
 		if candidate.ecosystem == "npm" {
 			module.Runtime = detectNPMRuntime(project.Root, data)
@@ -195,7 +210,7 @@ const ecosystemPyPI = "pypi"
 var moduleCandidates = map[string]moduleCandidate{
 	"go.mod":           {"go.mod", "go", parseLineValue("module "), manifest.ParseGoMod, validateGoMod},
 	"package.json":     {"package.json", "npm", parseJSONName, manifest.ParsePackageJSON, validateJSON},
-	"Cargo.toml":       {"Cargo.toml", "cargo", parseTOMLValue("name"), manifest.ParseCargoToml, validateTOML},
+	"Cargo.toml":       {"Cargo.toml", EcosystemCargo, parseTOMLValue("name"), manifest.ParseCargoToml, validateTOML},
 	"pyproject.toml":   {"pyproject.toml", ecosystemPyPI, parsePythonProjectName, manifest.ParsePyProject, validateTOML},
 	"setup.py":         {"setup.py", ecosystemPyPI, parseSetupName, noDependencies, validateNonEmpty},
 	"pom.xml":          {"pom.xml", "java", parseXMLValue("artifactId"), manifest.ParsePomXML, validateXML},

@@ -42,6 +42,9 @@ func TestSameMethodSetNamespace(t *testing.T) {
 		{name: "legacy workspace", left: &basetypes.Node{WorkspaceID: "a", RepoPrefix: "repo", PkgName: "api"}, right: &basetypes.Node{WorkspaceID: "a", RepoPrefix: "repo", PkgName: "api"}, want: true},
 		{name: "repository mismatch", left: &basetypes.Node{RepoPrefix: "a"}, right: &basetypes.Node{RepoPrefix: "b"}},
 		{name: "package", left: &basetypes.Node{PkgName: "api"}, right: &basetypes.Node{PkgName: "api"}, want: true},
+		{name: "rust same Cargo target", left: rustTargetNode("lib\x00api\x00src/lib.rs", basetypes.RustCrateTargetResolved), right: rustTargetNode("lib\x00api\x00src/lib.rs", basetypes.RustCrateTargetResolved), want: true},
+		{name: "rust separate Cargo targets", left: rustTargetNode("lib\x00api\x00src/lib.rs", basetypes.RustCrateTargetResolved), right: rustTargetNode("bin\x00api\x00src/main.rs", basetypes.RustCrateTargetResolved)},
+		{name: "rust ambiguous target remains separate", left: rustTargetNode("", basetypes.RustCrateTargetAmbiguous), right: rustTargetNode("", basetypes.RustCrateTargetAmbiguous)},
 		{name: "directory", left: &basetypes.Node{FilePath: `src\api\a.go`}, right: &basetypes.Node{FilePath: "src/api/b.go"}, want: true},
 	}
 	for _, test := range tests {
@@ -50,5 +53,12 @@ func TestSameMethodSetNamespace(t *testing.T) {
 				t.Fatalf("SameMethodSetNamespace() = %t, want %t", got, test.want)
 			}
 		})
+	}
+}
+
+func rustTargetNode(targetID string, state basetypes.RustCrateTargetState) *basetypes.Node {
+	return &basetypes.Node{
+		Language: basetypes.LanguageRust, ScopeID: "scope", PkgName: "api",
+		Meta: map[string]any{basetypes.MetaRustTargetID: targetID, basetypes.MetaRustTargetState: string(state)},
 	}
 }

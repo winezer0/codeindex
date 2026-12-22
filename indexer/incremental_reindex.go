@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/indexer/internal/incremental"
 	routeengine "github.com/winezer0/codeindex/indexer/internal/routemap"
 	"github.com/winezer0/codeindex/indexer/internal/sourcewalk"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/scope"
 )
@@ -20,6 +21,10 @@ import (
 // completed repository snapshot atomically. A parse or resolver failure leaves
 // the published graph untouched.
 func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, files []string) (_ *IndexResult, retErr error) {
+	return idx.reindexFilesContext(ctx, absRoot, files, nil, nil)
+}
+
+func (idx *Indexer) reindexFilesContext(ctx context.Context, absRoot string, files []string, currentContext *loadedIncrementalContext, currentWalk *sourcewalk.Result) (_ *IndexResult, retErr error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -40,12 +45,45 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if len(paths) == 0 {
 		return &IndexResult{RepoPrefix: idx.repoPrefix}, nil
 	}
+	manifests := cargoManifestPaths(paths)
+	var refreshed *loadedIncrementalContext
+	walkContext := idx.prectx
+	if len(manifests) > 0 {
+		refreshed = currentContext
+		if refreshed == nil {
+			refreshed, err = idx.loadIncrementalContext(ctx, absRoot)
+			if err != nil {
+				return nil, err
+			}
+		}
+		walkContext = refreshed.precontext
+	}
+	var walked sourcewalk.Result
+	if currentWalk != nil {
+		walked = *currentWalk
+	} else {
+		walked, err = sourcewalk.Walk(ctx, sourcewalk.Options{
+			RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
+			ExclusionPolicy: walkContext.ExclusionPolicy, Detector: idx.transforms,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("walk incremental repository: %w", err)
+		}
+	}
+	affectedInputs := append([]string(nil), paths...)
+	if refreshed != nil {
+		packageSources, err := rustCargoPackageSources(absRoot, manifests, []*precontext.Context{idx.prectx, refreshed.precontext}, walked.Files)
+		if err != nil {
+			return nil, fmt.Errorf("expand changed Cargo package sources: %w", err)
+		}
+		affectedInputs = append(affectedInputs, packageSources...)
+	}
 	if validator, ok := idx.graph.(graph_store.ContextAnalysisContractValidator); ok {
 		if err := validator.ValidateAnalysisContractContext(ctx); err != nil {
 			return nil, fmt.Errorf("incremental reindex requires a full rebuild because the analysis contract is unavailable or stale: %w", err)
 		}
 	}
-	affected, err := idx.ExpandIncrementalDependentsContext(ctx, absRoot, paths)
+	affected, err := idx.ExpandIncrementalDependentsContext(ctx, absRoot, affectedInputs)
 	if err != nil {
 		return nil, fmt.Errorf("expand incremental dependents: %w", err)
 	}
@@ -58,12 +96,8 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if _, err := stageIdx.InvalidateFilesContext(ctx, absRoot, affected); err != nil {
 		return nil, fmt.Errorf("stage file invalidation: %w", err)
 	}
-	walked, err := sourcewalk.Walk(ctx, sourcewalk.Options{
-		RootPath: absRoot, MaxFileSize: idx.config.MaxFileSize,
-		ExclusionPolicy: idx.prectx.ExclusionPolicy, Detector: idx.transforms,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("walk incremental repository: %w", err)
+	if refreshed != nil {
+		stageIdx.applyIncrementalContext(refreshed)
 	}
 	parsePaths, err := indexableAffectedPaths(absRoot, affected, walked.Files)
 	if err != nil {
@@ -110,7 +144,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 		if err != nil {
 			return nil, fmt.Errorf("snapshot original sidecars: %w", err)
 		}
-		sidecars, err = incremental.MergeSidecars(ctx, stage, sidecars, original, paths)
+		sidecars, err = incremental.MergeSidecars(ctx, stage, sidecars, original, affected)
 		if err != nil {
 			return nil, fmt.Errorf("merge incremental sidecars: %w", err)
 		}
@@ -124,8 +158,17 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if err != nil {
 		return nil, fmt.Errorf("build incremental resolution report: %w", err)
 	}
-	if err := idx.shadowManager().PublishGraph(ctx, stage, walked.Files, sidecars); err != nil {
+	publication := idx.shadowManager()
+	publication.RepoPrefix = stageIdx.repoPrefix
+	publication.WorkspaceID = stageIdx.workspaceID
+	publication.BuildMetadata = func(buildCtx context.Context, files []sourcewalk.WalkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
+		return stageIdx.buildIndexMetadata(buildCtx, files, result, graph)
+	}
+	if err := publication.PublishGraph(ctx, stage, walked.Files, sidecars); err != nil {
 		return nil, fmt.Errorf("publish incremental graph: %w", err)
+	}
+	if refreshed != nil {
+		idx.applyIncrementalContext(refreshed)
 	}
 	idx.resolver = stageIdx.resolver
 	idx.resolver.SetGraph(idx.graph)

@@ -48,6 +48,9 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 	moduleLanguage := input.Language
 	moduleDeps := input.ModuleSpecs
 	runtimeEnvironment := input.RuntimeEnvironment
+	rustCrateName, rustTargetID := "", ""
+	rustTargetState := basetypes.RustCrateTargetState("")
+	rustLibraryName, rustLibraryTargetID := "", ""
 	if input.ModuleIndex != nil {
 		moduleName = ""
 		moduleDeps = nil
@@ -58,6 +61,16 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			projectRoot = module.Root
 			if module.Name != "" {
 				moduleName = module.Name
+			}
+			if strings.EqualFold(input.Language, basetypes.LanguageRust) && module.Ecosystem == moduleindex.EcosystemCargo {
+				target, state := module.RustTargetForPath(input.RelPath)
+				rustTargetState = state
+				if state == basetypes.RustCrateTargetResolved {
+					rustCrateName = target.CrateName
+					rustTargetID = target.Identity
+				}
+				rustLibraryName = module.RustLibraryCrateName
+				rustLibraryTargetID = module.RustLibraryTargetID
 			}
 			moduleDeps = append(moduleDeps, module.Dependencies...)
 			if runtimeEnvironment == "" {
@@ -81,15 +94,20 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			ScopeID:     scopeID,
 		},
 		Module: &basetypes.ModuleContext{
-			ModuleClass:        basetypes.ModuleLocalProject,
-			Root:               projectRoot,
-			Language:           moduleLanguage,
-			ModuleName:         moduleName,
-			RuntimeEnvironment: runtimeEnvironment,
-			Dependencies:       dependencies(moduleDeps),
-			WorkspacePkgs:      workspacePkgs(input.PackageIndex),
-			PathAliases:        pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
-			ImportNames:        input.ImportNames,
+			ModuleClass:          basetypes.ModuleLocalProject,
+			Root:                 projectRoot,
+			Language:             moduleLanguage,
+			ModuleName:           moduleName,
+			RustCrateName:        rustCrateName,
+			RustCrateTargetID:    rustTargetID,
+			RustCrateTargetState: rustTargetState,
+			RustLibraryCrateName: rustLibraryName,
+			RustLibraryTargetID:  rustLibraryTargetID,
+			RuntimeEnvironment:   runtimeEnvironment,
+			Dependencies:         dependencies(moduleDeps),
+			WorkspacePkgs:        workspacePkgs(input.PackageIndex),
+			PathAliases:          pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
+			ImportNames:          input.ImportNames,
 		},
 	}, nil
 }

@@ -43,6 +43,9 @@ func SameMethodSetNamespace(left, right *basetypes.Node) bool {
 	if left == nil || right == nil {
 		return false
 	}
+	if left.Language == basetypes.LanguageRust || right.Language == basetypes.LanguageRust {
+		return sameRustTargetNamespace(left, right)
+	}
 	if !sameOptionalIdentity(left.ScopeID, right.ScopeID) ||
 		!sameOptionalIdentity(left.WorkspaceID, right.WorkspaceID) ||
 		!sameOptionalIdentity(left.RepoPrefix, right.RepoPrefix) {
@@ -52,6 +55,37 @@ func SameMethodSetNamespace(left, right *basetypes.Node) bool {
 		return left.PkgName != "" && right.PkgName != "" && left.PkgName == right.PkgName
 	}
 	return path.Dir(normalizeSelectionPath(left.FilePath)) == path.Dir(normalizeSelectionPath(right.FilePath))
+}
+
+func sameRustTargetNamespace(left, right *basetypes.Node) bool {
+	if left.Language != basetypes.LanguageRust || right.Language != basetypes.LanguageRust ||
+		!sameOptionalIdentity(left.ScopeID, right.ScopeID) ||
+		!sameOptionalIdentity(left.WorkspaceID, right.WorkspaceID) ||
+		!sameOptionalIdentity(left.RepoPrefix, right.RepoPrefix) {
+		return false
+	}
+	leftID, leftState := rustTargetIdentity(left)
+	rightID, rightState := rustTargetIdentity(right)
+	if leftState == basetypes.RustCrateTargetAmbiguous || leftState == basetypes.RustCrateTargetUnknown ||
+		rightState == basetypes.RustCrateTargetAmbiguous || rightState == basetypes.RustCrateTargetUnknown {
+		return false
+	}
+	if leftID != "" || rightID != "" {
+		return leftID != "" && leftID == rightID
+	}
+	if left.PkgName != "" || right.PkgName != "" {
+		return left.PkgName != "" && right.PkgName != "" && left.PkgName == right.PkgName
+	}
+	return path.Dir(normalizeSelectionPath(left.FilePath)) == path.Dir(normalizeSelectionPath(right.FilePath))
+}
+
+func rustTargetIdentity(node *basetypes.Node) (string, basetypes.RustCrateTargetState) {
+	if node == nil || node.Meta == nil {
+		return "", ""
+	}
+	targetID, _ := node.Meta[basetypes.MetaRustTargetID].(string)
+	state, _ := node.Meta[basetypes.MetaRustTargetState].(string)
+	return targetID, basetypes.RustCrateTargetState(state)
 }
 
 // isCallableKind identifies declaration kinds that can receive a call edge.

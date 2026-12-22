@@ -90,6 +90,50 @@ func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
 	require.Equal(t, basetypes.LanguageTypeScript, pc.Module.Language)
 }
 
+func TestBuildCarriesCargoTargetIdentityIntoRustContext(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "Cargo.toml", "[package]\nname = \"sample-app\"\n\n[lib]\nname = \"sample-api\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"sample-app\"\npath = \"src/main.rs\"\n")
+	for name, source := range map[string]string{
+		"src/lib.rs":           "pub fn library() {}\n",
+		"src/main.rs":          "fn main() {}\n",
+		"src/shared.rs":        "pub fn shared() {}\n",
+		"src/bin/tool.rs":      "fn main() {}\n",
+		"src/bin/tool/util.rs": "pub fn utility() {}\n",
+	} {
+		writeTestFile(t, root, name, source)
+	}
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	build := func(relPath string) *basetypes.ParserContext {
+		t.Helper()
+		pc, buildErr := Build(Input{AbsRoot: root, RelPath: relPath, Language: basetypes.LanguageRust,
+			RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
+		require.NoError(t, buildErr)
+		return pc
+	}
+	lib := build("src/lib.rs")
+	bin := build("src/main.rs")
+	shared := build("src/shared.rs")
+	tool := build("src/bin/tool.rs")
+	toolModule := build("src/bin/tool/util.rs")
+
+	require.Equal(t, "sample_api", lib.Module.RustCrateName)
+	require.Equal(t, "sample_app", bin.Module.RustCrateName)
+	require.NotEqual(t, lib.Module.RustCrateTargetID, bin.Module.RustCrateTargetID)
+	require.Equal(t, basetypes.RustCrateTargetResolved, lib.Module.RustCrateTargetState)
+	require.Equal(t, basetypes.RustCrateTargetResolved, bin.Module.RustCrateTargetState)
+	require.Equal(t, basetypes.RustCrateTargetAmbiguous, shared.Module.RustCrateTargetState)
+	require.Equal(t, "sample_api", bin.Module.RustLibraryCrateName)
+	require.Equal(t, lib.Module.RustCrateTargetID, bin.Module.RustLibraryTargetID)
+	require.Equal(t, lib.Module.RustCrateTargetID, bin.ImportModuleID("sample_api::service"))
+	require.Equal(t, bin.Module.RustCrateTargetID, bin.ImportModuleID("crate::service"))
+	require.Equal(t, tool.Module.RustCrateTargetID, toolModule.Module.RustCrateTargetID)
+	require.Empty(t, shared.ImportModuleID("crate::service"))
+}
+
 func TestBuildUsesDetectedModuleRuntime(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "package.json", `{"name":"example/web","browser":"dist/app.js"}`)

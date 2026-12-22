@@ -160,6 +160,17 @@ func (index bindingUnitIndex) add(node *basetypes.Node, coordinate, symbol strin
 		index.workspace[workspaceKey] = make(map[string]struct{})
 	}
 	index.workspace[workspaceKey][node.UnitID] = struct{}{}
+	if langimports.CodeUnitLanguageFamily(node.Language) == langimports.CodeUnitLanguageFamily(basetypes.LanguageRust) && node.Meta != nil {
+		packageID, _ := node.Meta[basetypes.MetaModuleName].(string)
+		packageID = strings.TrimSpace(packageID)
+		if packageID != "" && packageID != moduleID {
+			workspaceKey = bindingWorkspaceUnitKey(node.WorkspaceID, node.Language, node.UnitKind, path.Join(packageID, coordinate), symbol)
+			if index.workspace[workspaceKey] == nil {
+				index.workspace[workspaceKey] = make(map[string]struct{})
+			}
+			index.workspace[workspaceKey][node.UnitID] = struct{}{}
+		}
+	}
 }
 
 func (index bindingUnitIndex) resolve(binding graph_store.ImportBinding) (string, []string, basetypes.ResolutionState) {

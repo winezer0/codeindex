@@ -34,7 +34,34 @@ func ResolveRustCrateIdentity(node *basetypes.Node) string {
 	if crateRoot == "" {
 		return ""
 	}
-	return strings.Join([]string{node.ScopeID, node.ProjectID, langimports.CodeUnitLanguageFamily(node.Language), basetypes.CodeUnitKindCrate, rustModuleID(node), crateRoot}, "\x00")
+	targetID := rustTargetIdentity(node)
+	if state := rustTargetIdentityState(node); state != "" {
+		if state != basetypes.RustCrateTargetResolved || targetID == "" {
+			return ""
+		}
+	}
+	moduleID := rustModuleID(node)
+	if targetID != "" {
+		moduleID = targetID
+	}
+	parts := []string{node.ScopeID, node.ProjectID, langimports.CodeUnitLanguageFamily(node.Language), basetypes.CodeUnitKindCrate, moduleID, crateRoot}
+	return strings.Join(parts, "\x00")
+}
+
+func rustTargetIdentity(node *basetypes.Node) string {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	identity, _ := node.Meta[basetypes.MetaRustTargetID].(string)
+	return strings.TrimSpace(identity)
+}
+
+func rustTargetIdentityState(node *basetypes.Node) basetypes.RustCrateTargetState {
+	if node == nil || node.Meta == nil {
+		return ""
+	}
+	state, _ := node.Meta[basetypes.MetaRustTargetState].(string)
+	return basetypes.RustCrateTargetState(strings.TrimSpace(state))
 }
 
 // RustCrateRoot returns the workspace-relative source root for a Rust crate.

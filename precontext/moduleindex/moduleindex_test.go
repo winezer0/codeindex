@@ -1,6 +1,7 @@
 package moduleindex
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -219,6 +220,178 @@ func TestScanDetectsSupportedLanguageModuleContexts(t *testing.T) {
 				t.Fatalf("module = %#v, found = %v", module, ok)
 			}
 		})
+	}
+}
+
+func TestScanBuildsCargoTargetIdentityIndex(t *testing.T) {
+	root := t.TempDir()
+	for name, content := range map[string]string{
+		"Cargo.toml":               "[package]\nname = \"sample-app\"\nedition = \"2021\"\n\n[lib]\nname = \"sample-api\"\npath = \"src/lib.rs\"\n\n[[bin]]\nname = \"sample-app\"\npath = \"src/main.rs\"\n",
+		"src/lib.rs":               "pub fn library() {}\n",
+		"src/main.rs":              "fn main() {}\n",
+		"src/shared.rs":            "pub fn shared() {}\n",
+		"src/bin/worker.rs":        "fn main() {}\n",
+		"src/bin/worker/helper.rs": "pub fn helper() {}\n",
+		"examples/demo.rs":         "fn main() {}\n",
+		"examples/auto.rs":         "fn main() {}\n",
+		"build.rs":                 "fn main() {}\n",
+	} {
+		writeModuleFile(t, root, name, content)
+	}
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("src/lib.rs", basetypes.LanguageRust)
+	if !ok {
+		t.Fatal("Cargo module not found")
+	}
+	if module.RustLibraryCrateName != "sample_api" || module.RustLibraryTargetID == "" {
+		t.Fatalf("library identity = %q / %q", module.RustLibraryCrateName, module.RustLibraryTargetID)
+	}
+	for _, test := range []struct {
+		path, name, kind string
+		state            basetypes.RustCrateTargetState
+	}{
+		{path: "src/lib.rs", name: "sample_api", kind: "lib", state: basetypes.RustCrateTargetResolved},
+		{path: "src/main.rs", name: "sample_app", kind: "bin", state: basetypes.RustCrateTargetResolved},
+		{path: "src/shared.rs", state: basetypes.RustCrateTargetAmbiguous},
+		{path: "src/bin/worker.rs", name: "worker", kind: "bin", state: basetypes.RustCrateTargetResolved},
+		{path: "src/bin/worker/helper.rs", name: "worker", kind: "bin", state: basetypes.RustCrateTargetResolved},
+		{path: "examples/demo.rs", name: "demo", kind: "example", state: basetypes.RustCrateTargetResolved},
+		{path: "examples/auto.rs", name: "auto", kind: "example", state: basetypes.RustCrateTargetResolved},
+		{path: "build.rs", name: "build_script", kind: "build-script", state: basetypes.RustCrateTargetResolved},
+		{path: "generated/entry.rs", state: basetypes.RustCrateTargetUnknown},
+	} {
+		t.Run(test.path, func(t *testing.T) {
+			target, state := module.RustTargetForPath(test.path)
+			if state != test.state || target.CrateName != test.name || target.Kind != test.kind {
+				t.Fatalf("target = %#v, state = %q; want name=%q kind=%q state=%q", target, state, test.name, test.kind, test.state)
+			}
+		})
+	}
+}
+
+func TestScanHonorsCargoTargetDiscoverySettings(t *testing.T) {
+	tests := []struct {
+		name      string
+		manifest  string
+		files     []string
+		path      string
+		wantState basetypes.RustCrateTargetState
+		wantKind  string
+		wantRoot  string
+	}{
+		{
+			name:     "default edition 2015 with manual target disables implicit targets",
+			manifest: "[package]\nname = \"sample-app\"\n\n[lib]\npath = \"src/lib.rs\"\n",
+			files:    []string{"src/lib.rs", "src/main.rs", "examples/demo.rs", "tests/check.rs", "benches/speed.rs", "build.rs"},
+			path:     "examples/demo.rs", wantState: basetypes.RustCrateTargetUnknown,
+		},
+		{
+			name:     "edition 2015 explicit opt-in enables automatic target",
+			manifest: "[package]\nname = \"sample-app\"\nedition = \"2015\"\nautobins = true\n\n[lib]\npath = \"src/lib.rs\"\n",
+			files:    []string{"src/lib.rs", "src/main.rs"},
+			path:     "src/main.rs", wantState: basetypes.RustCrateTargetResolved, wantKind: "bin", wantRoot: "src/main.rs",
+		},
+		{
+			name:     "autolib false disables inferred library",
+			manifest: "[package]\nname = \"sample-app\"\nedition = \"2021\"\nautolib = false\n",
+			files:    []string{"src/lib.rs"},
+			path:     "src/lib.rs", wantState: basetypes.RustCrateTargetUnknown,
+		},
+		{
+			name:     "custom build path",
+			manifest: "[package]\nname = \"sample-app\"\nedition = \"2021\"\nbuild = \"scripts/build.rs\"\n",
+			files:    []string{"build.rs", "scripts/build.rs"},
+			path:     "scripts/build.rs", wantState: basetypes.RustCrateTargetResolved, wantKind: "build-script", wantRoot: "scripts/build.rs",
+		},
+		{
+			name:     "build false disables implicit script",
+			manifest: "[package]\nname = \"sample-app\"\nedition = \"2021\"\nbuild = false\n",
+			files:    []string{"build.rs"},
+			path:     "build.rs", wantState: basetypes.RustCrateTargetUnknown,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeModuleFile(t, root, "Cargo.toml", test.manifest)
+			for _, file := range test.files {
+				writeModuleFile(t, root, file, "fn main() {}\n")
+			}
+			projects := projectindex.New()
+			if err := projects.ScanRepo(root); err != nil {
+				t.Fatal(err)
+			}
+			modules, err := Scan(projects)
+			if err != nil {
+				t.Fatal(err)
+			}
+			module, ok := modules.LookupRelPath(test.path, basetypes.LanguageRust)
+			if !ok {
+				t.Fatal("Cargo module not found")
+			}
+			target, state := module.RustTargetForPath(test.path)
+			if state != test.wantState || target.Kind != test.wantKind || target.RootPath != test.wantRoot {
+				t.Fatalf("target = %#v, state = %q; want kind=%q root=%q state=%q", target, state, test.wantKind, test.wantRoot, test.wantState)
+			}
+		})
+	}
+}
+
+func TestScanBuildsCargoTargetsForWorkspaceMembers(t *testing.T) {
+	root := t.TempDir()
+	for name, content := range map[string]string{
+		"Cargo.toml":             "[workspace]\nmembers = [\"crates/api\", \"crates/cli\"]\n",
+		"crates/api/Cargo.toml":  "[package]\nname = \"api-package\"\n\n[lib]\nname = \"api-crate\"\n",
+		"crates/api/src/lib.rs":  "pub fn api() {}\n",
+		"crates/cli/Cargo.toml":  "[package]\nname = \"cli-package\"\n\n[[bin]]\nname = \"cli-tool\"\npath = \"src/main.rs\"\n",
+		"crates/cli/src/main.rs": "fn main() {}\n",
+	} {
+		writeModuleFile(t, root, name, content)
+	}
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, ok := modules.LookupRelPath("crates/api/src/lib.rs", basetypes.LanguageRust)
+	if !ok {
+		t.Fatal("workspace API Cargo module not found")
+	}
+	cli, ok := modules.LookupRelPath("crates/cli/src/main.rs", basetypes.LanguageRust)
+	if !ok {
+		t.Fatal("workspace CLI Cargo module not found")
+	}
+	apiTarget, apiState := api.RustTargetForPath("crates/api/src/lib.rs")
+	cliTarget, cliState := cli.RustTargetForPath("crates/cli/src/main.rs")
+	if api.ProjectID != "crates/api" || apiTarget.CrateName != "api_crate" || apiState != basetypes.RustCrateTargetResolved {
+		t.Fatalf("API target = %#v, module = %#v, state = %q", apiTarget, api, apiState)
+	}
+	if cli.ProjectID != "crates/cli" || cliTarget.CrateName != "cli_tool" || cliState != basetypes.RustCrateTargetResolved {
+		t.Fatalf("CLI target = %#v, module = %#v, state = %q", cliTarget, cli, cliState)
+	}
+}
+
+func BenchmarkRustTargetForPath(b *testing.B) {
+	targets := make([]basetypes.RustCrateTarget, 512)
+	for index := range targets {
+		rootPath := filepath.ToSlash(filepath.Join("src", "bin", fmt.Sprintf("worker-%03d.rs", index)))
+		targets[index] = basetypes.RustCrateTarget{Identity: fmt.Sprintf("bin\x00worker_%03d\x00%s", index, rootPath), CrateName: fmt.Sprintf("worker_%03d", index), Kind: "bin", RootPath: rootPath}
+	}
+	module := Module{Ecosystem: EcosystemCargo, RelRoot: ".", rustTargetIndex: newRustCrateTargetIndex(".", targets)}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_, _ = module.RustTargetForPath("src/bin/worker-511.rs")
 	}
 }
 func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
