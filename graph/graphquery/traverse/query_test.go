@@ -49,6 +49,102 @@ func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	require.NotEmpty(t, result.Paths)
 	require.Equal(t, []string{"route", "handler", "sink"}, result.Paths[0].Nodes)
 }
+
+func TestQueryReverseOmitsUncalledInterfaceDispatchRoots(t *testing.T) {
+	graph := newQueryGraph()
+	addQueryNode(graph, &basetypes.Node{ID: "runner-interface", Kind: basetypes.KindInterface, Name: "Runner"})
+	addQueryNode(graph, &basetypes.Node{ID: "runner-type", Kind: basetypes.KindType, Name: "ConcreteRunner"})
+	addQueryNode(graph, &basetypes.Node{ID: "interface-run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"})
+	addQueryNode(graph, &basetypes.Node{ID: "concrete-run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"})
+	addQueryNode(graph, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
+	addQueryEdge(graph, "runner-type", "runner-interface", basetypes.EdgeImplements)
+	addQueryEdge(graph, "interface-run", "runner-interface", basetypes.EdgeMemberOf)
+	addQueryEdge(graph, "concrete-run", "runner-type", basetypes.EdgeMemberOf)
+	addQueryEdge(graph, "concrete-run", "sink", basetypes.EdgeCalls)
+
+	result := mustQueryContext(t, mustEngine(t, graph), context.Background(), QueryRequest{
+		Starts: []string{"sink"}, Direction: querypolicy.DirectionReverse,
+		Policy: Policy{Profile: basetypes.FlowCall, AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution}, IncludeMethodDispatch: true},
+	})
+	require.Len(t, result.Paths, 1)
+	require.Equal(t, []string{"concrete-run", "sink"}, result.Paths[0].Nodes)
+}
+
+func TestQueryInterfaceDispatchDefersToExactReceiverCallAtSameSourceSite(t *testing.T) {
+	for _, direction := range []querypolicy.Direction{querypolicy.DirectionForward, querypolicy.DirectionReverse} {
+		for _, sameColumn := range []bool{true, false} {
+			name := "different source column"
+			if sameColumn {
+				name = "same source column"
+			}
+			t.Run(string(direction)+"/"+name, func(t *testing.T) {
+				graph := newQueryGraph()
+				for _, node := range []*basetypes.Node{
+					{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"},
+					{ID: "runner-interface", Kind: basetypes.KindInterface, Name: "Runner"},
+					{ID: "runner-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
+					{ID: "interface-run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+					{ID: "concrete-run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"},
+					{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"},
+				} {
+					addQueryNode(graph, node)
+				}
+				addQueryEdge(graph, "runner-type", "runner-interface", basetypes.EdgeImplements)
+				addQueryEdge(graph, "interface-run", "runner-interface", basetypes.EdgeMemberOf)
+				addQueryEdge(graph, "concrete-run", "runner-type", basetypes.EdgeMemberOf)
+				addQueryEdge(graph, "concrete-run", "sink", basetypes.EdgeCalls)
+				abstractColumn, concreteColumn := 9, 9
+				if !sameColumn {
+					concreteColumn = 10
+				}
+				require.NoError(t, graph.AddEdgeContext(context.Background(), &basetypes.Edge{
+					From: "caller", To: "interface-run", Kind: basetypes.EdgeCalls,
+					SourceFile: "main.go", Line: 12, SourceCol: abstractColumn,
+					Origin: basetypes.OriginLSPResolved, ResolutionState: basetypes.ResolutionResolved,
+				}))
+				require.NoError(t, graph.AddEdgeContext(context.Background(), &basetypes.Edge{
+					From: "caller", To: "concrete-run", Kind: basetypes.EdgeCalls,
+					SourceFile: "main.go", Line: 12, SourceCol: concreteColumn,
+					Origin: basetypes.OriginASTResolved, ResolutionState: basetypes.ResolutionResolved,
+					Meta: map[string]any{
+						basetypes.MetaCallSiteID:         "typed-call-site",
+						basetypes.MetaResolverReason:     basetypes.ResolverReasonTypedReceiver,
+						basetypes.MetaCallReceiverValues: []string{"runner-local"},
+						basetypes.MetaReceiverEvidence:   basetypes.ReceiverEvidenceTyped,
+						basetypes.MetaReceiverType:       "ConcreteRunner",
+					},
+				}))
+
+				projector := mustMethodDispatchProjector(t, graph)
+				starts := []string{"caller"}
+				targets := []string{"sink"}
+				if direction == querypolicy.DirectionReverse {
+					starts, targets = targets, nil
+				}
+				result := mustQueryContext(t, newEngine(graph, projector), context.Background(), QueryRequest{
+					Starts: starts, Targets: targets, Direction: direction,
+					Policy: Policy{
+						Profile:               basetypes.FlowCall,
+						AllowedKinds:          []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeMethodDispatchTo},
+						IncludeMethodDispatch: true,
+						ReturnMode:            querypolicy.ReturnTopPaths,
+					},
+				})
+				if sameColumn {
+					require.Len(t, result.Paths, 1)
+					require.Equal(t, []string{"caller", "concrete-run", "sink"}, result.Paths[0].Nodes)
+					return
+				}
+				require.Len(t, result.Paths, 2)
+				require.Contains(t, [][]string{
+					result.Paths[0].Nodes,
+					result.Paths[1].Nodes,
+				}, []string{"caller", "interface-run", "concrete-run", "sink"})
+			})
+		}
+	}
+}
+
 func TestQueryBidirectionalFindsCallPath(t *testing.T) {
 	graph := newQueryGraph()
 	for _, id := range []string{"source", "middle", "sink"} {

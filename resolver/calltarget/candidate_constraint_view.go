@@ -130,7 +130,7 @@ func (view *CandidateConstraintView) loadTypeClosure(ctx context.Context, facts 
 			return false, nil
 		}
 		seen[node.ID] = true
-		edges, err := view.reader.GetOutEdgesContext(ctx, node.ID)
+		edges, err := graph_store.ReadOutEdgesStrict(ctx, view.reader, node.ID)
 		if err != nil {
 			return false, err
 		}

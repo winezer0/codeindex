@@ -45,7 +45,9 @@ type Service struct {
 	cacheStats         map[string]QueryCacheStats
 }
 
-// NewService creates the protocol-neutral query service.
+// NewService creates the protocol-neutral query service over the supplied reader.
+// It does not acquire a backend read lease; callers needing an atomic multi-query snapshot must
+// provide a leased reader or execute through Session.WithService.
 func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")
 }

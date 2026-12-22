@@ -120,5 +120,11 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 		idx.applyIncrementalContext(loaded)
 		return &IndexResult{RepoPrefix: idx.repoPrefix}, nil
 	}
+	// A reopened graph has no live precontext yet. Seed it from the same
+	// snapshot used for freshness detection; initialized indexers retain the
+	// old context so manifest changes can invalidate former package owners.
+	if idx.prectx == nil {
+		idx.applyIncrementalContext(loaded)
+	}
 	return idx.reindexFilesContext(ctx, pc.Repo.RootPath, paths, loaded, &walked)
 }

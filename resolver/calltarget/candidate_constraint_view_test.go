@@ -38,7 +38,7 @@ func (reader failingConstraintReader) GetOutEdgesContext(_ context.Context, _ st
 	if reader.stage == "adjacency" {
 		return nil, reader.failure
 	}
-	return []*basetypes.Edge{{From: reader.root.ID, To: "parent", Kind: basetypes.EdgeExtends}}, nil
+	return []*basetypes.Edge{{From: reader.root.ID, To: "parent", Kind: basetypes.EdgeExtends, Origin: basetypes.OriginASTInferred}}, nil
 }
 
 // TestCandidateConstraintViewReadFailures prevents unavailable facts from turning into a negative call decision.

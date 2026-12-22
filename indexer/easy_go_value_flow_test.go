@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
 )
 
 // TestEasyGoReturnCallArgumentsReachCommand verifies cross-file return-call
@@ -30,12 +32,66 @@ func TestEasyGoReturnCallArgumentsReachCommand(t *testing.T) {
 	implementation := exactGoNode(t, nodes, basetypes.KindParam, "cmd_exec.cmd", "cmd_exec/interface_impl.go", 9)
 	parent := exactGoNode(t, nodes, basetypes.KindParam, "common.cmd", "common/vuln_parent.go", 9)
 	command := exactGoNode(t, nodes, basetypes.KindFunction, "os/exec.Command", "", 0)
+	wrapper := exactGoNode(t, nodes, basetypes.KindFunction, "main.RunByInterface", "func_call.go", 14)
+	implementationMethod := exactGoNode(t, nodes, basetypes.KindMethod, "cmd_exec.InterfaceImpl.Run", "cmd_exec/interface_impl.go", 9)
+	interfaceMethod := exactGoNode(t, nodes, basetypes.KindMethod, "iface.VulnRunner.Run", "iface/vuln_runner.go", 4)
 
 	assertArgumentBinding(t, graph, mainChild.ID, child.ID, 1)
 	assertArgumentBinding(t, graph, child.ID, parent.ID, 1)
 	assertArgumentBinding(t, graph, mainInterface.ID, implementation.ID, 1)
 	assertArgumentBinding(t, graph, implementation.ID, parent.ID, 1)
 	assertArgumentBinding(t, graph, parent.ID, command.ID, 3)
+	concreteCall, abstractCall := false, false
+	for _, edge := range graph_testutil.OutEdges(t, context.Background(), graph, wrapper.ID) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.SourceFile != "func_call.go" || edge.Line != 16 || edge.SourceCol != 9 {
+			continue
+		}
+		concreteCall = concreteCall || edge.To == implementationMethod.ID
+		abstractCall = abstractCall || edge.To == interfaceMethod.ID
+	}
+	if !concreteCall || abstractCall {
+		t.Fatalf("exact receiver call should retain only its concrete dispatch target: concrete=%t abstract=%t", concreteCall, abstractCall)
+	}
+}
+
+// TestEasyGoSemanticIndexRemovesStaleInterfaceDispatch verifies the complete
+// index pipeline removes an abstract call edge added during semantic enrichment.
+func TestEasyGoSemanticIndexRemovesStaleInterfaceDispatch(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping semantic easy/go indexing in short mode")
+	}
+	config := indexer.DefaultConfig()
+	config.EnableLSP = false
+	config.EnableSCIP = false
+	config.CrashIsolation = false
+	graph := graph_memory.New()
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAllWithOptions(config.ParserOptions)
+	idx, err := indexer.New(graph, registry, config, nil)
+	if err != nil {
+		t.Fatalf("create semantic indexer: %v", err)
+	}
+	t.Cleanup(func() { _ = idx.Close() })
+	fixture := filepath.Join(vulnDemoRoot, "easy", "go")
+	if _, err := idx.IndexCtx(t.Context(), fixture); err != nil {
+		t.Fatalf("IndexCtx failed: %v", err)
+	}
+
+	nodes := graph_testutil.AllNodes(t, context.Background(), graph)
+	wrapper := exactGoNode(t, nodes, basetypes.KindFunction, "main.RunByInterface", "func_call.go", 14)
+	implementationMethod := exactGoNode(t, nodes, basetypes.KindMethod, "cmd_exec.InterfaceImpl.Run", "cmd_exec/interface_impl.go", 9)
+	interfaceMethod := exactGoNode(t, nodes, basetypes.KindMethod, "iface.VulnRunner.Run", "iface/vuln_runner.go", 4)
+	concreteCall, abstractCall := false, false
+	for _, edge := range graph_testutil.OutEdges(t, context.Background(), graph, wrapper.ID) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.SourceFile != "func_call.go" || edge.Line != 16 || edge.SourceCol != 9 {
+			continue
+		}
+		concreteCall = concreteCall || edge.To == implementationMethod.ID
+		abstractCall = abstractCall || edge.To == interfaceMethod.ID
+	}
+	if !concreteCall || abstractCall {
+		t.Fatalf("semantic-enriched exact receiver call should retain only its concrete target: concrete=%t abstract=%t", concreteCall, abstractCall)
+	}
 }
 
 func exactGoNode(t *testing.T, nodes []*basetypes.Node, kind basetypes.NodeKind, qualName, filePath string, line int) *basetypes.Node {

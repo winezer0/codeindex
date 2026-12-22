@@ -30,6 +30,67 @@ func TestInterfaceReceiverCandidateHandlesUniqueAndAmbiguousMethods(t *testing.T
 	}
 }
 
+// TestInferConcreteInterfaceReceiverTypeRequiresOneStableLocalInitializer checks dynamic receiver narrowing.
+func TestInferConcreteInterfaceReceiverTypeRequiresOneStableLocalInitializer(t *testing.T) {
+	tests := []struct {
+		name          string
+		receiverVary  bool
+		receiverProof string
+		implementors  []*basetypes.Node
+		want          string
+	}{
+		{
+			name: "unique concrete initializer", receiverProof: basetypes.ReceiverEvidenceTyped,
+			implementors: []*basetypes.Node{{ID: "impl", Kind: basetypes.KindType, Name: "InterfaceImpl", PkgName: "cmd_exec"}},
+			want:         "cmd_exec.InterfaceImpl",
+		},
+		{
+			name: "ambiguous initializers", receiverProof: basetypes.ReceiverEvidenceTyped,
+			implementors: []*basetypes.Node{
+				{ID: "impl-a", Kind: basetypes.KindType, Name: "InterfaceImpl", PkgName: "cmd_exec"},
+				{ID: "impl-b", Kind: basetypes.KindType, Name: "OtherImpl", PkgName: "cmd_exec"},
+			},
+		},
+		{
+			name: "mutable receiver", receiverVary: true, receiverProof: basetypes.ReceiverEvidenceTyped,
+			implementors: []*basetypes.Node{{ID: "impl", Kind: basetypes.KindType, Name: "InterfaceImpl", PkgName: "cmd_exec"}},
+		},
+		{
+			name: "explicit receiver annotation", receiverProof: basetypes.ReceiverEvidenceExplicit,
+			implementors: []*basetypes.Node{{ID: "impl", Kind: basetypes.KindType, Name: "InterfaceImpl", PkgName: "cmd_exec"}},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, FilePath: "main.go", ScopeID: "scope"}
+			local := &basetypes.Node{ID: "local", Kind: basetypes.KindLocal, Name: "runner", FilePath: "main.go", StartLine: 4, ScopeID: "scope"}
+			call := &basetypes.Edge{From: caller.ID, SourceFile: "main.go", Line: 10, Meta: map[string]any{
+				basetypes.MetaReceiver: "runner", basetypes.MetaReceiverType: "iface.VulnRunner",
+				basetypes.MetaReceiverEvidence: test.receiverProof, basetypes.MetaCallReceiverValues: []string{local.ID},
+			}}
+			if test.receiverVary {
+				call.Meta[basetypes.MetaReceiverMayVary] = true
+			}
+			nodesByID := map[string]*basetypes.Node{caller.ID: caller, local.ID: local}
+			instantiations := make([]*basetypes.Edge, 0, len(test.implementors))
+			for _, implementor := range test.implementors {
+				nodesByID[implementor.ID] = implementor
+				instantiations = append(instantiations, &basetypes.Edge{
+					From: caller.ID, To: implementor.ID, Kind: basetypes.EdgeInstantiates,
+					SourceFile: "main.go", Line: local.StartLine,
+				})
+			}
+			ctx := &ResolverContext{
+				nodeByID: nodesByID, outEdgesByNode: map[string][]*basetypes.Edge{caller.ID: instantiations},
+			}
+			got := inferConcreteInterfaceReceiverType(ctx, call)
+			if got != test.want {
+				t.Fatalf("inferConcreteInterfaceReceiverType() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 // TestValueAndTypeAdaptersUseResolverIndexes verifies local value and typed-as reads.
 func TestValueAndTypeAdaptersUseResolverIndexes(t *testing.T) {
 	localEarly := &basetypes.Node{ID: "early", Kind: basetypes.KindLocal, Name: "value", FilePath: "main.go", StartLine: 2}

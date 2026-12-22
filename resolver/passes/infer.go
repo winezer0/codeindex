@@ -47,26 +47,30 @@ func InferImplements(ctx context.Context, g graph_store.ContextGraphWriter) (int
 			if len(ifaceM) == 0 {
 				continue
 			}
-			if implementsAll(methods, ifaceM) {
-				from := impl.ID
-				to := iface.ID
-				if from != "" && to != "" {
-					key := basetypes.EdgeKey{From: from, To: to, Kind: basetypes.EdgeImplements}
-					nameKey := edgeNameKey{from: impl.Name, to: iface.Name}
-					if existing[key] || existingByNames[nameKey] {
-						continue
-					}
-					if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-						From: from, To: to, Kind: basetypes.EdgeImplements,
-						Origin: basetypes.OriginASTInferred,
-						Meta:   basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet),
-					}); err != nil {
-						return count, err
-					}
-					existing[key] = true
-					existingByNames[nameKey] = true
-					count++
+			if !implementsAll(methods, ifaceM) {
+				continue
+			}
+			if impl.Language == basetypes.LanguageGo && iface.Language == basetypes.LanguageGo && !goMethodSetMatches(&index, impl.ID, iface.ID, ifaceM) {
+				continue
+			}
+			from := impl.ID
+			to := iface.ID
+			if from != "" && to != "" {
+				key := basetypes.EdgeKey{From: from, To: to, Kind: basetypes.EdgeImplements}
+				nameKey := edgeNameKey{from: impl.Name, to: iface.Name}
+				if existing[key] || existingByNames[nameKey] {
+					continue
 				}
+				if err := g.AddEdgeContext(ctx, &basetypes.Edge{
+					From: from, To: to, Kind: basetypes.EdgeImplements,
+					Origin: basetypes.OriginASTInferred,
+					Meta:   basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet),
+				}); err != nil {
+					return count, err
+				}
+				existing[key] = true
+				existingByNames[nameKey] = true
+				count++
 			}
 		}
 	}
@@ -116,19 +120,21 @@ func trailingPackageName(pkg string) string {
 }
 
 type relationshipIndex struct {
-	edges          []*basetypes.Edge
-	types          []*basetypes.Node
-	interfaces     []*basetypes.Node
-	methods        []*basetypes.Node
-	nodesByID      map[string]*basetypes.Node
-	methodOwners   map[string]string
-	methodsByOwner map[string]map[string]*basetypes.Node
-	parents        map[string][]string
+	edges              []*basetypes.Edge
+	types              []*basetypes.Node
+	interfaces         []*basetypes.Node
+	methods            []*basetypes.Node
+	nodesByID          map[string]*basetypes.Node
+	methodOwners       map[string]string
+	methodsByOwner     map[string]map[string]*basetypes.Node
+	goMethodShapes     map[string]goMethodShape
+	goMethodShapeKnown map[string]bool
+	parents            map[string][]string
 }
 
 // newRelationshipIndex snapshots graph facts required by type relationship passes.
 func newRelationshipIndex(ctx context.Context, g graph_store.ContextReader) (relationshipIndex, error) {
-	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
+	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, goMethodShapes: map[string]goMethodShape{}, goMethodShapeKnown: map[string]bool{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
 	byName := map[string][]*basetypes.Node{}
 	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)
 	if err != nil {

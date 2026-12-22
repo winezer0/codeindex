@@ -11,13 +11,16 @@ import (
 
 // pathRecorder retains the immutable selection policy for one enumeration.
 type pathRecorder struct {
-	ctx            context.Context
-	targets        map[string]struct{}
-	reverse        bool
-	policy         Policy
-	boundaries     map[string]struct{}
-	unknown        []pathState
-	omittedUnknown int
+	ctx                     context.Context
+	view                    *GraphView
+	targets                 map[string]struct{}
+	reverse                 bool
+	policy                  Policy
+	boundaries              map[string]struct{}
+	unknown                 []pathState
+	omittedUnknown          int
+	dispatchCallSiteProofs  map[dispatchCallSiteKey]dispatchCallSiteProof
+	suppressedDispatchNodes map[string]struct{}
 }
 
 // record validates a path before admitting it to the bounded result.
@@ -75,6 +78,12 @@ func (recorder *pathRecorder) record(result *QueryResult, state pathState, leaf 
 		appendEnumeratedPath(recorder.ctx, result, path, policy, len(targets) > 0)
 		return len(targets) == 1 && policy.ReturnMode != querypolicy.ReturnTopPaths
 	}
+	if leaf && recorder.reverse && policy.Profile == basetypes.FlowCall && recorder.view.isDispatchDeclaration(state.node, policy) {
+		if recorder.dispatchRootSuppressed(state.node) {
+			return false
+		}
+		return recorder.recordDispatchBoundaryFallback(result, state)
+	}
 	_, boundary := recorder.boundaries[state.node]
 	if state.depth == 0 || (!leaf && !boundary) {
 		return false
@@ -102,6 +111,32 @@ func (recorder *pathRecorder) record(result *QueryResult, state pathState, leaf 
 	appendEnumeratedPath(recorder.ctx, result, path, policy, len(targets) > 0)
 	recorder.recordStopGap(result, state)
 	return boundary
+}
+
+// recordDispatchBoundaryFallback retains the concrete method path when an abstract interface has no caller.
+func (recorder *pathRecorder) recordDispatchBoundaryFallback(result *QueryResult, state pathState) bool {
+	if len(state.path.Edges) == 0 || state.path.Edges[len(state.path.Edges)-1] == nil ||
+		state.path.Edges[len(state.path.Edges)-1].Kind != basetypes.EdgeMethodDispatchTo || len(state.path.Nodes) < 2 {
+		return false
+	}
+	path := state.path
+	path.Nodes = path.Nodes[:len(path.Nodes)-1]
+	path.Edges = path.Edges[:len(path.Edges)-1]
+	if len(path.RelationContexts) > 0 {
+		path.RelationContexts = path.RelationContexts[:len(path.RelationContexts)-1]
+	}
+	fallback := state
+	fallback.path = path
+	fallback.node = path.Nodes[len(path.Nodes)-1]
+	fallback.root = fallback.node
+	fallback.depth--
+	return recorder.record(result, fallback, true)
+}
+
+// dispatchRootSuppressed prevents an exact concrete call from reappearing as an abstract-only root.
+func (recorder *pathRecorder) dispatchRootSuppressed(nodeID string) bool {
+	_, exists := recorder.suppressedDispatchNodes[nodeID]
+	return exists
 }
 
 // finish retains bounded unknown-source paths after known entries, preserving loss diagnostics.

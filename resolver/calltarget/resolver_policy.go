@@ -374,7 +374,11 @@ func (ctx *ResolverContext) isFilteredCall(edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
 		return false
 	}
-	_, ok := ctx.filteredKeys[basetypes.EdgeKeyOf(edge)]
+	key := basetypes.EdgeKeyOf(edge)
+	if _, ok := ctx.filteredKeys[key]; ok {
+		return true
+	}
+	_, ok := ctx.supersededInterfaceCallKeys[key]
 	return ok
 }
 func embeddedPointer(edge *basetypes.Edge) bool {

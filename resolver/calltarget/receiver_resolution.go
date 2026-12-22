@@ -182,6 +182,9 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
+	if node != nil && node.Kind == basetypes.KindMethod && hasReceiverHint(edge) && receiverTypeIsInterface(ctx, edge) && inferConcreteInterfaceReceiverType(ctx, edge) != "" {
+		return true
+	}
 	if node != nil && node.Kind == basetypes.KindMethod && hasReceiverHint(edge) && basetypes.OriginScore(edge.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) && receiverHasReturnBinding(ctx, edge) {
 		return true
 	}
@@ -288,37 +291,38 @@ func receiverResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge, recei
 }
 
 type ResolverContext struct {
-	lexical              *lexicalContext
-	context              context.Context
-	reader               graph_store.ContextGraphReader
-	edges                []*basetypes.Edge
-	nodeByID             map[string]*basetypes.Node
-	nodesByName          map[string][]*basetypes.Node
-	fileByPath           map[string]*basetypes.Node
-	dirIndex             map[string][]*basetypes.Node
-	depModuleIndex       map[string][]depModuleEntry
-	reachableDirsByFile  map[string]map[string]struct{}
-	importAliasesByFile  map[importBindingFileKey]map[string]importedSymbol
-	bindingsByFile       map[importBindingFileKey][]graph_store.ImportBinding
-	bindingsByLocal      map[importBindingFileKey]map[string][]graph_store.ImportBinding
-	nodesByUnitAndName   map[string][]*basetypes.Node
-	filesByUnit          map[string][]*basetypes.Node
-	persistedImportFiles map[importBindingFileKey]struct{}
-	workspaceRepos       map[string]map[string]struct{}
-	repoWorkspaces       map[string]string
-	typeParents          map[string]map[string]struct{}
-	scopedTypeParents    map[string]map[string]struct{}
-	methodSetParents     map[string][]methodSetRelation
-	callsBySite          map[callsiteKey][]*basetypes.Edge
-	returnsToByFile      map[string][]*basetypes.Edge
-	outEdgesByNode       map[string][]*basetypes.Edge
-	inEdgesByNode        map[string][]*basetypes.Edge
-	referencesByObject   map[string][]*basetypes.Node
-	filteredCalls        []passes.FilteredCall
-	filteredKeys         map[basetypes.EdgeKey]struct{}
-	pendingReindexes     []graph_store.EdgeReindex
-	retargetedEdges      map[*basetypes.Edge]struct{}
-	callCandidateCache   map[string]candidatepipeline.Evaluation
+	lexical                     *lexicalContext
+	context                     context.Context
+	reader                      graph_store.ContextGraphReader
+	edges                       []*basetypes.Edge
+	nodeByID                    map[string]*basetypes.Node
+	nodesByName                 map[string][]*basetypes.Node
+	fileByPath                  map[string]*basetypes.Node
+	dirIndex                    map[string][]*basetypes.Node
+	depModuleIndex              map[string][]depModuleEntry
+	reachableDirsByFile         map[string]map[string]struct{}
+	importAliasesByFile         map[importBindingFileKey]map[string]importedSymbol
+	bindingsByFile              map[importBindingFileKey][]graph_store.ImportBinding
+	bindingsByLocal             map[importBindingFileKey]map[string][]graph_store.ImportBinding
+	nodesByUnitAndName          map[string][]*basetypes.Node
+	filesByUnit                 map[string][]*basetypes.Node
+	persistedImportFiles        map[importBindingFileKey]struct{}
+	workspaceRepos              map[string]map[string]struct{}
+	repoWorkspaces              map[string]string
+	typeParents                 map[string]map[string]struct{}
+	scopedTypeParents           map[string]map[string]struct{}
+	methodSetParents            map[string][]methodSetRelation
+	callsBySite                 map[callsiteKey][]*basetypes.Edge
+	returnsToByFile             map[string][]*basetypes.Edge
+	outEdgesByNode              map[string][]*basetypes.Edge
+	inEdgesByNode               map[string][]*basetypes.Edge
+	referencesByObject          map[string][]*basetypes.Node
+	filteredCalls               []passes.FilteredCall
+	filteredKeys                map[basetypes.EdgeKey]struct{}
+	supersededInterfaceCallKeys map[basetypes.EdgeKey]struct{}
+	pendingReindexes            []graph_store.EdgeReindex
+	retargetedEdges             map[*basetypes.Edge]struct{}
+	callCandidateCache          map[string]candidatepipeline.Evaluation
 }
 
 func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {

@@ -389,6 +389,72 @@ func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.
 	return result.TypeName
 }
 
+// inferConcreteInterfaceReceiverType selects a unique concrete initializer for a local interface receiver.
+func inferConcreteInterfaceReceiverType(ctx *ResolverContext, edge *basetypes.Edge) string {
+	if ctx == nil || edge == nil || edge.Meta == nil || edge.Meta[basetypes.MetaReceiverMayVary] == true {
+		return ""
+	}
+	values := basetypes.CallReceiverValues(edge.Meta)
+	if receiverEvidenceSource(edge) != basetypes.ReceiverEvidenceTyped || len(values) != 1 {
+		values = nil
+		for _, sibling := range ctx.callsiteCalls(edge) {
+			if sibling == nil || sibling.Meta == nil || sibling.Meta[basetypes.MetaReceiverMayVary] == true ||
+				receiverEvidenceSource(sibling) != basetypes.ReceiverEvidenceTyped {
+				continue
+			}
+			candidateValues := basetypes.CallReceiverValues(sibling.Meta)
+			if len(candidateValues) != 1 {
+				continue
+			}
+			if len(values) > 0 && values[0] != candidateValues[0] {
+				return ""
+			}
+			values = candidateValues
+		}
+	}
+	if len(values) != 1 {
+		return ""
+	}
+	local := ctx.nodeByID[values[0]]
+	if !receiverLocalInCall(local, edge) || !sameScopeTarget(ctx, local.ID, edge.From) {
+		return ""
+	}
+	selected := ""
+	for _, candidate := range ctx.outEdgesByNode[edge.From] {
+		if candidate == nil || candidate.Kind != basetypes.EdgeInstantiates || candidate.Line != local.StartLine {
+			continue
+		}
+		if local.FilePath != "" && candidate.SourceFile != "" && canonicalGraphPath(local.FilePath) != canonicalGraphPath(candidate.SourceFile) {
+			continue
+		}
+		target := ctx.nodeByID[candidate.To]
+		if target == nil {
+			targetRef := basetypes.ToNodeFromID(candidate.To)
+			if targetRef.NodeKind != basetypes.KindType {
+				continue
+			}
+			candidateType := qualifiedReceiverType(targetRef.PkgName, targetRef.TypeName, targetRef.Name)
+			if selected != "" && selected != candidateType {
+				return ""
+			}
+			selected = candidateType
+			continue
+		}
+		if target.Kind != basetypes.KindType {
+			continue
+		}
+		candidateType := qualifiedReceiverType(target.PkgName, target.TypeName, target.Name)
+		if selected != "" && selected != candidateType {
+			return ""
+		}
+		selected = candidateType
+	}
+	if selected == "" || simpleTypeName(selected) == simpleTypeName(edgeReceiverType(edge)) {
+		return ""
+	}
+	return selected
+}
+
 type receiverVariableFacts struct {
 	resolver   *Resolver
 	ctx        *ResolverContext

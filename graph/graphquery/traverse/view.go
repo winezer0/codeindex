@@ -42,6 +42,26 @@ func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...Co
 	return view
 }
 
+// isDispatchDeclaration reports whether a projected interface method is a virtual boundary.
+func (v *GraphView) isDispatchDeclaration(nodeID string, policy Policy) bool {
+	if v == nil || nodeID == "" || !policy.IncludeMethodDispatch {
+		return false
+	}
+	for _, projector := range v.projectors {
+		switch dispatch := projector.(type) {
+		case *MethodDispatchProjector:
+			if dispatch.isDispatchDeclaration(nodeID) {
+				return true
+			}
+		case *lazyMethodDispatchProjector:
+			if dispatch.isDispatchDeclaration(nodeID) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // OutgoingContext returns outgoing edges and preserves backend query errors.
 func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	result, err := v.OutgoingContextBatch(ctx, []string{nodeID}, policy)

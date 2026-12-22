@@ -62,6 +62,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		// Dedup removes only Calls, so the return-binding buckets retain every original entry.
 		ctx.callsBySite = buildCallsiteIndex(edges)
 	}
+	ctx.supersedeResolvedInterfaceCalls()
 	count := 0
 	var batch []graph_store.EdgeReindex
 	var duplicateKeys []basetypes.EdgeKey
@@ -349,6 +350,26 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if alignLexicalCallResult(ctx, edge) {
 			recordMutation(edge, oldKey)
 			count++
+		}
+	}
+	if len(ctx.supersededInterfaceCallKeys) > 0 {
+		removedKeys := make(map[basetypes.EdgeKey]struct{}, len(duplicateKeys)+len(ctx.supersededInterfaceCallKeys))
+		for _, key := range duplicateKeys {
+			removedKeys[key] = struct{}{}
+		}
+		for _, edge := range edges {
+			if edge == nil {
+				continue
+			}
+			key := basetypes.EdgeKeyOf(edge)
+			if _, pending := ctx.supersededInterfaceCallKeys[key]; !pending {
+				continue
+			}
+			if _, alreadyQueued := removedKeys[key]; alreadyQueued {
+				continue
+			}
+			duplicateKeys = append(duplicateKeys, key)
+			removedKeys[key] = struct{}{}
 		}
 	}
 	if len(duplicateKeys) > 0 {

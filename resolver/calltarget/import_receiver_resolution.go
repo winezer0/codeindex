@@ -251,23 +251,38 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	receiverType := request.Receiver.TypeName
 	exactReceiverType := false
-	if inferred := r.inferReceiverPathType(ctx, e); inferred != "" {
-		// Return and field facts retain package identity when the parser's receiver type is only a short name.
-		receiverType = inferred
-		exactReceiverType = true
-	} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
-		if inferred := r.receiverCallValueType(ctx, e); inferred != "" {
+	if receiverTypeIsInterface(ctx, e) {
+		interfaceMethod := interfaceReceiverCandidate(ctx, e, methodName)
+		if inferred := inferConcreteInterfaceReceiverType(ctx, e); inferred != "" {
+			ctx.supersedeInterfaceCallAtSite(interfaceMethod, e)
 			receiverType = inferred
 			exactReceiverType = true
 			if e.Meta == nil {
 				e.Meta = make(map[string]any)
 			}
-			// Keep later candidate checks bound to the same exact receiver value.
 			e.Meta[basetypes.MetaReceiverType] = inferred
 			e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
-		} else if receiverEvidenceSource(e) == basetypes.ReceiverEvidenceNone && len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 {
-			if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
+		}
+	}
+	if !exactReceiverType {
+		if inferred := r.inferReceiverPathType(ctx, e); inferred != "" {
+			// Return and field facts retain package identity when the parser's receiver type is only a short name.
+			receiverType = inferred
+			exactReceiverType = true
+		} else if receiverEvidenceSource(e) != basetypes.ReceiverEvidenceExplicit {
+			if inferred := r.receiverCallValueType(ctx, e); inferred != "" {
 				receiverType = inferred
+				exactReceiverType = true
+				if e.Meta == nil {
+					e.Meta = make(map[string]any)
+				}
+				// Keep later candidate checks bound to the same exact receiver value.
+				e.Meta[basetypes.MetaReceiverType] = inferred
+				e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
+			} else if receiverEvidenceSource(e) == basetypes.ReceiverEvidenceNone && len(splitReceiverPath(e.Meta[basetypes.MetaReceiverPath])) == 1 {
+				if inferred := r.inferReceiverVariableType(ctx, e, methodName); inferred != "" {
+					receiverType = inferred
+				}
 			}
 		}
 	}
@@ -290,13 +305,22 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 			receiverType = qualifiedType
 		}
 	}
-	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
-		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
+		interfaceMethod := interfaceReceiverCandidate(ctx, e, methodName)
+		if inferred := inferConcreteInterfaceReceiverType(ctx, e); inferred != "" {
+			ctx.supersedeInterfaceCallAtSite(interfaceMethod, e)
+			receiverType = inferred
+			if e.Meta == nil {
+				e.Meta = make(map[string]any)
+			}
+			e.Meta[basetypes.MetaReceiverType] = inferred
+			e.Meta[basetypes.MetaReceiverEvidence] = basetypes.ReceiverEvidenceTyped
+		} else if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
 			applyResolvedDecision(ctx, e, candidate, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTResolved, basetypes.ResolverReasonInterfaceReceiver)
 			return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 		}
 	}
+	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && mode != receiverConstraintHard {
 		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 			return r.resolveExternalMethod(ctx, e, spec)

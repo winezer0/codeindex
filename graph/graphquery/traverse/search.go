@@ -304,6 +304,16 @@ func (p *lazyMethodDispatchProjector) refresh(ctx context.Context) error {
 	return nil
 }
 
+// isDispatchDeclaration checks only the already-loaded immutable projection.
+func (p *lazyMethodDispatchProjector) isDispatchDeclaration(nodeID string) bool {
+	if p == nil || nodeID == "" {
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.projector != nil && p.projector.isDispatchDeclaration(nodeID)
+}
+
 func (p *lazyMethodDispatchProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	result, err := p.OutgoingContextBatch(ctx, []string{nodeID}, policy)
 	return result[nodeID], err

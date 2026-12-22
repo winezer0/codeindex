@@ -752,6 +752,39 @@ func TestInferImplements_Basic(t *testing.T) {
 		t.Fatalf("InferImplements should not return negative, got %d", count)
 	}
 }
+
+// TestInferImplements_GoRequiresMatchingMethodSignatures rejects name-only matches and accepts no-result methods.
+func TestInferImplements_GoRequiresMatchingMethodSignatures(t *testing.T) {
+	store := newPassStore()
+	nodes := []*basetypes.Node{
+		{ID: "shell", Kind: basetypes.KindType, Name: "Shell", FilePath: "shell.go", Language: basetypes.LanguageGo},
+		{ID: "shell::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Shell", FilePath: "shell.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSignature: "func (Shell) Run(value string) error"}},
+		{ID: "shell::Close", Kind: basetypes.KindMethod, Name: "Close", TypeName: "Shell", FilePath: "shell.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSignature: "func (Shell) Close()"}},
+		{ID: "closer", Kind: basetypes.KindInterface, Name: "Closer", FilePath: "closer.go", Language: basetypes.LanguageGo},
+		{ID: "closer::Close", Kind: basetypes.KindMethod, Name: "Close", TypeName: "Closer", FilePath: "closer.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSignature: "func (Closer) Close()"}},
+		{ID: "runner", Kind: basetypes.KindInterface, Name: "Runner", FilePath: "runner.go", Language: basetypes.LanguageGo},
+		{ID: "runner::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", FilePath: "runner.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSignature: "func (Runner) Run(input string) error"}},
+		{ID: "context-runner", Kind: basetypes.KindInterface, Name: "ContextRunner", FilePath: "context_runner.go", Language: basetypes.LanguageGo},
+		{ID: "context-runner::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ContextRunner", FilePath: "context_runner.go", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSignature: "func (ContextRunner) Run(context.Context) error"}},
+	}
+	for _, node := range nodes {
+		if err := store.AddNodeContext(t.Context(), node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := mustInferImplements(t, t.Context(), store); got != 2 {
+		t.Fatalf("InferImplements count = %d, want matching result and no-result signatures only", got)
+	}
+	edges := graph_testutil.OutEdges(t, t.Context(), store, "shell")
+	gotTargets := make(map[string]bool, len(edges))
+	for _, edge := range edges {
+		gotTargets[edge.To] = true
+	}
+	if len(edges) != 2 || !gotTargets["runner"] || !gotTargets["closer"] {
+		t.Fatalf("Go implements targets = %#v, want runner and closer", edges)
+	}
+}
+
 func TestInferImplements_EmptyGraph(t *testing.T) {
 	g := newPassStore()
 	count := mustInferImplements(t, context.Background(), g)

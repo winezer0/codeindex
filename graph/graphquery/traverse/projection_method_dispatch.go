@@ -14,6 +14,7 @@ type MethodDispatchProjector struct {
 	backward         map[string][]string
 	forwardSeen      map[string]map[string]struct{}
 	backwardSeen     map[string]map[string]struct{}
+	dispatchDecls    map[string]struct{}
 	analysisRevision analysiscontract.Revision
 	inputCount       int
 }
@@ -36,6 +37,7 @@ func newContextMethodDispatchProjector(ctx context.Context, reader graph_store.C
 		backward:         make(map[string][]string),
 		forwardSeen:      make(map[string]map[string]struct{}),
 		backwardSeen:     make(map[string]map[string]struct{}),
+		dispatchDecls:    make(map[string]struct{}),
 		analysisRevision: analysiscontract.Current(0),
 	}
 	if reader == nil {
@@ -83,6 +85,15 @@ func (p *MethodDispatchProjector) InputCount() int {
 		return 0
 	}
 	return p.inputCount
+}
+
+// isDispatchDeclaration reports whether a method participates as an interface dispatch boundary.
+func (p *MethodDispatchProjector) isDispatchDeclaration(nodeID string) bool {
+	if p == nil || nodeID == "" {
+		return false
+	}
+	_, exists := p.dispatchDecls[nodeID]
+	return exists
 }
 
 // OutgoingContext returns abstract-method-to-target edges.
@@ -280,6 +291,9 @@ func buildMethodDispatchIndexFrom(p *MethodDispatchProjector, nodes []*basetypes
 				for _, candidate := range candidates {
 					if sameMethod(method, candidate) && compatibleMethodScope(method, candidate) && compatibleJavaMethodDispatchSignature(method, candidate, javaSignatures) {
 						p.addRelation(method.ID, candidate.ID)
+						if parent := nodesByID[target.id]; parent != nil && parent.Kind == basetypes.KindInterface {
+							p.dispatchDecls[candidate.ID] = struct{}{}
+						}
 					}
 				}
 			}

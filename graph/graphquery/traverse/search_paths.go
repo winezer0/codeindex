@@ -68,7 +68,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	var bindingGaps queryGapCollection
 	consistency := newCallConsistency(e.view, policy)
 	adjacency := newTraversalAdjacency()
-	recorder := pathRecorder{ctx: ctx, targets: targets, reverse: reverse, policy: policy, boundaries: stringSet(policy.BoundaryNodeIDs)}
+	recorder := pathRecorder{ctx: ctx, view: e.view, targets: targets, reverse: reverse, policy: policy, boundaries: stringSet(policy.BoundaryNodeIDs)}
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			recordQueryBound(&result, graphquery.TruncationCancelled, 0)
@@ -129,6 +129,17 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				result.Truncation.Depth = state.depth
 			}
 			edges := edgesByNode[state.node]
+			if len(edges) > 0 {
+				// Projected dispatch edges follow persisted facts, so a forward projection-only frontier needs no callsite check.
+				projectionOnly := edges[0] != nil && edges[0].Kind == basetypes.EdgeMethodDispatchTo
+				if !projectionOnly || reverse && e.view.isDispatchDeclaration(state.node, policy) {
+					edges, err = recorder.filterSupersededDispatchCalls(ctx, state, edges, reverse)
+					if err != nil {
+						result.Error = err
+						return result
+					}
+				}
+			}
 			if policy.Profile == basetypes.FlowTaint {
 				var gaps []bindingGap
 				var err error
