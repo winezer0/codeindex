@@ -1,5 +1,4 @@
-// Package entrydedup merges equivalent runtime-entry path projections.
-package entrydedup
+package chaindedup
 
 import (
 	"slices"
@@ -9,8 +8,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Candidate describes the entry-sensitive identity of one graph path.
-type Candidate struct {
+// EntryCandidate describes the entry-sensitive identity of one graph path.
+type EntryCandidate struct {
 	RootID     string
 	RootKind   basetypes.NodeKind
 	FilePath   string
@@ -29,30 +28,30 @@ type Candidate struct {
 	Incomplete bool
 }
 
-// Selection identifies one displayed path and equivalent entry alternatives.
-type Selection struct {
+// EntrySelection identifies one displayed path and equivalent entry alternatives.
+type EntrySelection struct {
 	Primary      int
 	Alternatives []int
 }
 
-// Retain prefers explicit API entries, then longer equivalent paths, then confidence.
+// RetainEntries prefers explicit API entries, then longer equivalent paths, then confidence.
 // Only a proven route prefix may cover a callable-rooted execution suffix.
-func Retain(candidates []Candidate) []Selection {
+func RetainEntries(candidates []EntryCandidate) []EntrySelection {
 	order := make([]int, len(candidates))
 	for index := range candidates {
 		order[index] = index
 	}
 	sort.SliceStable(order, func(i, j int) bool {
-		return preferred(candidates[order[i]], candidates[order[j]])
+		return preferredEntry(candidates[order[i]], candidates[order[j]])
 	})
-	groups := make([]Selection, 0, len(candidates))
+	groups := make([]EntrySelection, 0, len(candidates))
 	consumed := make(map[int]bool, len(candidates))
 	for _, index := range order {
 		candidate := candidates[index]
 		if consumed[index] {
 			continue
 		}
-		selection := Selection{Primary: index}
+		selection := EntrySelection{Primary: index}
 		for otherIndex, other := range candidates {
 			if otherIndex == index || consumed[otherIndex] || !equivalentRouteEntry(candidate, other) {
 				continue
@@ -63,7 +62,7 @@ func Retain(candidates []Candidate) []Selection {
 		groups = append(groups, selection)
 		consumed[index] = true
 	}
-	groups = retainCallableSuffixes(candidates, groups)
+	groups = retainEntryCallableSuffixes(candidates, groups)
 	sort.SliceStable(groups, func(i, j int) bool {
 		left, right := candidates[groups[i].Primary], candidates[groups[j].Primary]
 		if left.StableKey != right.StableKey {
@@ -75,9 +74,9 @@ func Retain(candidates []Candidate) []Selection {
 }
 
 // equivalentRouteEntry verifies a shared registration and execution suffix.
-func equivalentRouteEntry(contract, event Candidate) bool {
-	if !apiEntry(contract) || contract.RootKind != basetypes.KindContract || !contract.Canonical || event.RootKind != basetypes.KindEvent ||
-		!apiEntry(event) || contract.GroupKey != event.GroupKey || contract.Incomplete || event.Incomplete ||
+func equivalentRouteEntry(contract, event EntryCandidate) bool {
+	if !isAPIEntry(contract) || contract.RootKind != basetypes.KindContract || !contract.Canonical || event.RootKind != basetypes.KindEvent ||
+		!isAPIEntry(event) || contract.GroupKey != event.GroupKey || contract.Incomplete || event.Incomplete ||
 		contract.FilePath == "" || event.FilePath == "" || contract.Line <= 0 || event.Line <= 0 ||
 		!strings.EqualFold(contract.FilePath, event.FilePath) || contract.Line != event.Line ||
 		contract.BindingKey == "" || contract.BindingKey != event.BindingKey ||
@@ -87,17 +86,17 @@ func equivalentRouteEntry(contract, event Candidate) bool {
 	}
 	if len(contract.Occurrences) > 0 || len(event.Occurrences) > 0 {
 		if len(contract.Occurrences) != len(contract.Edges) || len(event.Occurrences) != len(event.Edges) ||
-			!equalStrings(contract.Occurrences[1:], event.Occurrences[1:]) {
+			!equalEntryStrings(contract.Occurrences[1:], event.Occurrences[1:]) {
 			return false
 		}
 	}
-	return equalStrings(contract.Nodes[1:], event.Nodes[1:]) && equalStrings(contract.Edges, event.Edges)
+	return equalEntryStrings(contract.Nodes[1:], event.Nodes[1:]) && equalEntryStrings(contract.Edges, event.Edges)
 }
 
-// preferred ranks representatives without making unrelated paths equivalent.
-func preferred(left, right Candidate) bool {
-	if apiEntry(left) != apiEntry(right) {
-		return apiEntry(left)
+// preferredEntry ranks representatives without making unrelated paths equivalent.
+func preferredEntry(left, right EntryCandidate) bool {
+	if isAPIEntry(left) != isAPIEntry(right) {
+		return isAPIEntry(left)
 	}
 	if len(left.Edges) != len(right.Edges) {
 		return len(left.Edges) > len(right.Edges)
@@ -111,22 +110,22 @@ func preferred(left, right Candidate) bool {
 	return left.StableKey < right.StableKey
 }
 
-// apiEntry requires an authoritative route projection rather than a display name.
-func apiEntry(candidate Candidate) bool {
+// isAPIEntry requires an authoritative route projection rather than a display name.
+func isAPIEntry(candidate EntryCandidate) bool {
 	return !candidate.Incomplete && candidate.BindingKey != "" && len(candidate.Nodes) >= 2 &&
 		len(candidate.Edges) == len(candidate.Nodes)-1 &&
 		(candidate.RootKind == basetypes.KindContract || candidate.RootKind == basetypes.KindEvent) &&
 		candidate.Edges[0] == string(basetypes.EdgeRouteToHandler)
 }
 
-// retainCallableSuffixes attaches only suffixes with one unambiguous API owner.
+// retainEntryCallableSuffixes attaches only suffixes with one unambiguous API owner.
 // Two registered routes sharing a handler remain separate; their bare suffix also survives.
-func retainCallableSuffixes(candidates []Candidate, groups []Selection) []Selection {
+func retainEntryCallableSuffixes(candidates []EntryCandidate, groups []EntrySelection) []EntrySelection {
 	removed := make(map[int]bool)
 	for index, group := range groups {
 		owner := -1
 		for otherIndex, other := range groups {
-			if !coversCallable(candidates[other.Primary], candidates[group.Primary]) {
+			if !entryCoversCallable(candidates[other.Primary], candidates[group.Primary]) {
 				continue
 			}
 			if owner >= 0 {
@@ -141,7 +140,7 @@ func retainCallableSuffixes(candidates []Candidate, groups []Selection) []Select
 			removed[index] = true
 		}
 	}
-	retained := make([]Selection, 0, len(groups))
+	retained := make([]EntrySelection, 0, len(groups))
 	for index, group := range groups {
 		if !removed[index] {
 			sort.Ints(group.Alternatives)
@@ -151,9 +150,9 @@ func retainCallableSuffixes(candidates []Candidate, groups []Selection) []Select
 	return retained
 }
 
-// coversCallable compares complete occurrence-sensitive execution suffixes.
-func coversCallable(route, callable Candidate) bool {
-	if !apiEntry(route) || !route.Canonical || callable.Incomplete ||
+// entryCoversCallable compares complete occurrence-sensitive execution suffixes.
+func entryCoversCallable(route, callable EntryCandidate) bool {
+	if !isAPIEntry(route) || !route.Canonical || callable.Incomplete ||
 		route.GroupKey == "" || route.GroupKey != callable.GroupKey ||
 		len(callable.Nodes) < 2 || len(callable.Edges) != len(callable.Nodes)-1 ||
 		len(route.Occurrences) != len(route.Edges) || len(callable.Occurrences) != len(callable.Edges) {
@@ -174,12 +173,12 @@ func coversCallable(route, callable Candidate) bool {
 			return false
 		}
 	}
-	return equalStrings(route.Nodes[1:], callable.Nodes) && equalStrings(route.Edges[1:], callable.Edges) &&
-		equalStrings(route.Occurrences[1:], callable.Occurrences)
+	return equalEntryStrings(route.Nodes[1:], callable.Nodes) && equalEntryStrings(route.Edges[1:], callable.Edges) &&
+		equalEntryStrings(route.Occurrences[1:], callable.Occurrences)
 }
 
-// equalStrings compares ordered semantic path components.
-func equalStrings(left, right []string) bool {
+// equalEntryStrings compares ordered semantic path components.
+func equalEntryStrings(left, right []string) bool {
 	if len(left) != len(right) {
 		return false
 	}

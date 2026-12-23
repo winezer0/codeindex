@@ -1,4 +1,4 @@
-// Package chaindedup provides deterministic semantic path retention.
+// Package chaindedup provides deterministic chain deduplication and representative selection.
 package chaindedup
 
 import (
@@ -13,13 +13,15 @@ import (
 	"github.com/winezer0/parser/contenthash"
 )
 
-// RetentionPolicy controls how semantic paths are retained.
+// RetentionPolicy selects one chain identity or endpoint compression policy per call.
+// Entry representation selection is an explicit stage provided by RetainEntries.
 type RetentionPolicy string
 
 const (
 	// RetentionSemanticDedup keeps one representative for each group and semantic path.
 	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
 	// RetentionHighestConfidence keeps the best path for each group and endpoint pair.
+	// This lossy compression can discard different intermediate branches, not only duplicates.
 	RetentionHighestConfidence RetentionPolicy = "highest_confidence"
 	// RetentionCoveredPathDedup removes covered paths within the same semantic group.
 	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"

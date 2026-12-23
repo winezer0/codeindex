@@ -3,7 +3,7 @@ package flowhttp
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery/entrydedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/parser/basetypes"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
@@ -14,9 +14,9 @@ func mergeEquivalentFlowEntries(paths []flowPath) []flowPath {
 	if len(paths) < 2 {
 		return paths
 	}
-	candidates := make([]entrydedup.Candidate, len(paths))
+	candidates := make([]chaindedup.EntryCandidate, len(paths))
 	for index, path := range paths {
-		candidate := entrydedup.Candidate{Nodes: flowPathNodeIDs(path), Edges: flowPathEdgeKinds(path), Confidence: path.Confidence, StableKey: flowPathStableKey(path)}
+		candidate := chaindedup.EntryCandidate{Nodes: flowPathNodeIDs(path), Edges: flowPathEdgeKinds(path), Confidence: path.Confidence, StableKey: flowPathStableKey(path)}
 		if len(path.Nodes) > 0 && path.Nodes[0] != nil {
 			root := path.Nodes[0]
 			candidate.RootID = root.ID
@@ -28,7 +28,7 @@ func mergeEquivalentFlowEntries(paths []flowPath) []flowPath {
 		}
 		candidates[index] = candidate
 	}
-	selections := entrydedup.Retain(candidates)
+	selections := chaindedup.RetainEntries(candidates)
 	result := make([]flowPath, 0, len(selections))
 	for _, selection := range selections {
 		path := paths[selection.Primary]
