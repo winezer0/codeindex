@@ -4,7 +4,7 @@
 
 - `Project`：把连续的函数体内数据节点折叠为所属函数；显式调用、返回、自递归和再次进入函数保留为独立出现。
 - `Flow.Key(true)`：具体函数调用流＋端点 API，供单次查询去重。
-- `Flow.Key(false)`：具体函数调用流，不包含端点 API，供后续跨查询消费者显式选择。
+- `Flow.Key(false)`：具体函数调用流，不包含端点 API，供跨查询消费者显式选择。
 - `ExactKey`：原始有序节点、完整关系出现身份、来源与终点位置、端点 API；不进行相邻节点归一化。
 - `Description`：原链路的 `文件:行:函数或字段名 → ...` 展示文本，不作为身份键。
 
@@ -12,4 +12,4 @@
 
 调用方必须明确标注边为 `local`、`call` 或 `return`，并提供完整的出现级证据身份。未知归属、缺失身份、边与节点不对齐或跨函数的 `local` 关系不能生成函数流身份。没有端点 API 时只能生成忽略端点的函数流键，不能进行查询级函数流去重。
 
-本包不做入口别名判断；权威 Event／Contract 等价入口继续由 `entrydedup` 处理。查询事实由 `tools/queryserv.QueryChainFacts` 在原 Session 快照内读取。跨规则消费者留待后续独立接入，本轮不提供该业务层。Agent 默认查询策略保持原值。
+本包不做入口别名判断；权威 Event／Contract 等价入口继续由 `entrydedup` 处理。查询事实由 `tools/queryserv.QueryChainFacts` 在原 Session 快照内读取。跨规则消费者 `ruleengine/resultdedup` 显式使用不含端点 API 的函数流，基础工具不依赖该业务层。Agent 默认查询策略保持原值。

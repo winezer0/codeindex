@@ -17,7 +17,7 @@
 
 `Candidate.Nodes/Edges/Relations` 为前四种策略的原始输入；`Candidate.Chain` 为新策略的显式事实输入，不能通过节点名字猜测函数归属。函数调用流投影由同层 `chainfuncsflow` 提供，数据只在一次调用内使用，不改写图、缓存或原始结果。
 
-入口标准化仍复用 `entrydedup`。跨规则结果归并、主规则与 `matched_rules`、sink／函数分组属于后续独立业务流程，本轮不接入。每次调用只选择一种保留策略；需要多阶段处理时由调用方明确排序并保存原结果。
+入口标准化仍复用 `entrydedup`。跨规则结果归并由独立的 `ruleengine/resultdedup` 消费本包；主规则与 `matched_rules` 由业务适配器处理，sink／函数分组属于独立审计流程。每次调用只选择一种保留策略；需要多阶段处理时由调用方明确排序并保存原结果。
 
 去重发生在查询完成后。它既不参与遍历，也不改变 `max_node_occurrences`、深度、统计、pair 状态、gap、截断原因或快照身份。`SemanticDedup` 的既有相邻节点规范化不等于递归预算控制；`ExactChainDedup` 和 `FunctionFlowDedup` 均保留显式递归的函数出现次数。
 

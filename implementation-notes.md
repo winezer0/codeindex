@@ -1,3 +1,9 @@
+## 2026-12-23 Cross-rule result reconciliation closeout
+- Migrated only the pending resultdedup prototype onto main 77077f40. Retained the mainline scope, ambiguous-transition, recursion and fixture fixes; no old utility implementation was copied back.
+- Keep ruleengine/resultdedup as a pure consumer of chaindedup and chainfuncsflow. Merge exact chains first, then API-independent explicit concrete function flows within caller-validated category, contract and query boundaries. Return unchanged representative indexes, compact descriptions and match provenance; no evidence transfer, graph reads or sink proximity grouping.
+- Targeted complete package tests pass: resultdedup 95.8%, chaindedup 90.6%, chainfuncsflow 100.0%. Shared query budgets and incompleteness are not changed. The MGSAST real easy/go index consumer retains separate concrete branches; live model verification is recorded by that consumer.
+- Old independent worktree drafts were preserved as local commits before creating fresh main-based worktrees. No mainline merge or remote push is performed without user confirmation.
+
 ## 2026-12-23 General query chain deduplication closeout
 
 - Isolated this change from the older dirty chain-dedup worktree on top of `7e95a4c2`. Only general query utilities, the four existing retention adapters and their required consumer renames are included. `ruleengine/resultdedup`, matched_rules, RuleScan reconciliation, sink/function grouping and verification/submission changes are not included; the older worktrees remain untouched.
