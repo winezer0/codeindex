@@ -32,6 +32,9 @@ type EntryCandidate struct {
 type EntrySelection struct {
 	Primary      int
 	Alternatives []int
+	// SinkLineMin/Max preserve compact nearby-line bounds across repeated reconciliation.
+	SinkLineMin int
+	SinkLineMax int
 }
 
 // RetainEntries prefers explicit API entries, then longer equivalent paths, then confidence.

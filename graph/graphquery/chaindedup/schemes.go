@@ -11,18 +11,21 @@ const (
 	QueryCovered      QueryScheme = "covered"
 	QueryFunctionFlow QueryScheme = "function_flow"
 	QueryCompact      QueryScheme = "compact"
+	QueryNearbyLine   QueryScheme = "nearby_line"
 )
 
 // Valid reports supported explicit result views; an empty scheme means no additional view.
 func (scheme QueryScheme) Valid() bool {
-	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryCompact
+	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryCompact || scheme == QueryNearbyLine
 }
 
 // QueryCandidate carries chain and entry facts from the same original observation.
 type QueryCandidate struct {
-	Candidate  Candidate
-	Entry      EntryCandidate
-	Incomplete bool
+	Candidate   Candidate
+	Entry       EntryCandidate
+	Incomplete  bool
+	SinkLineMin int
+	SinkLineMax int
 }
 
 // SelectQuery returns transient original indexes for provenance assembly.
@@ -31,6 +34,10 @@ type QueryCandidate struct {
 func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelection, error) {
 	if !scheme.Valid() {
 		return nil, fmt.Errorf("%w: %q", ErrUnsupportedPolicy, scheme)
+	}
+	nearby := scheme == QueryNearbyLine
+	if nearby {
+		scheme = QueryEntries
 	}
 	entries := make([]EntryCandidate, len(candidates))
 	groups := make([]EntrySelection, len(candidates))
@@ -87,6 +94,9 @@ func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelect
 		}
 		result[owner].Alternatives = append(result[owner].Alternatives, group.Primary)
 		result[owner].Alternatives = append(result[owner].Alternatives, group.Alternatives...)
+	}
+	if nearby {
+		return retainNearbyLines(candidates, result), nil
 	}
 	return result, nil
 }

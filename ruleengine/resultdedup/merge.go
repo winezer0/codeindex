@@ -19,8 +19,10 @@ type Match struct {
 // Candidate supplies caller-validated audit compatibility and immutable query facts.
 // Rule IDs never enter chain identities; Category, Contract and Context are explicit boundaries.
 type Candidate struct {
-	Entry      chaindedup.EntryCandidate
-	Incomplete bool
+	SinkLineMin int
+	SinkLineMax int
+	Entry       chaindedup.EntryCandidate
+	Incomplete  bool
 	// OperationID is an exact parser-validated operation identity, never a line-only key.
 	OperationID     string
 	DirectOperation bool
@@ -35,6 +37,8 @@ type Candidate struct {
 
 // Selection refers to one unchanged input record; alternatives retain only descriptions and rules.
 type Selection struct {
+	SinkLineMin     int
+	SinkLineMax     int
 	Index           int
 	Identity        string
 	DuplicateChains []string

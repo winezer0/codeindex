@@ -9,6 +9,8 @@ import (
 
 // SelectedFlowPath is a display selection referencing unchanged original query evidence.
 type SelectedFlowPath struct {
+	SinkLineMin     int      `json:"sink_line_min,omitempty"`
+	SinkLineMax     int      `json:"sink_line_max,omitempty"`
 	PathID          string   `json:"path_id"`
 	DuplicateChains []string `json:"duplicate_chains,omitempty"`
 }

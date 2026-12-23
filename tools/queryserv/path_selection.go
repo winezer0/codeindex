@@ -28,7 +28,7 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		if err != nil {
 			return err
 		}
-		if scheme == chaindedup.QueryFunctionFlow {
+		if scheme == chaindedup.QueryFunctionFlow || scheme == chaindedup.QueryNearbyLine {
 			facts, err := s.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path, ExpectedSnapshotIdentity: evidence.SnapshotIdentity})
 			if err != nil {
 				return err
@@ -53,6 +53,7 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 	evidence.PathSelection = make([]toolscontract.SelectedFlowPath, len(groups))
 	for index, group := range groups {
 		selected := toolscontract.SelectedFlowPath{PathID: evidence.Paths[group.Primary].ID}
+		selected.SinkLineMin, selected.SinkLineMax = group.SinkLineMin, group.SinkLineMax
 		seen := map[string]bool{chainfuncsflow.Description(inputs[group.Primary].Candidate.Chain): true}
 		for _, alternative := range group.Alternatives {
 			description := chainfuncsflow.Description(inputs[alternative].Candidate.Chain)

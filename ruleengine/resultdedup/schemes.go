@@ -17,11 +17,12 @@ const (
 	SchemeCovered      Scheme = "covered"
 	SchemeFunctionFlow Scheme = "function_flow"
 	SchemeOperation    Scheme = "operation"
+	SchemeNearbyLine   Scheme = "nearby_line"
 )
 
 // Valid accepts explicit schemes and the unchanged default.
 func (scheme Scheme) Valid() bool {
-	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeOperation
+	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeOperation || scheme == SchemeNearbyLine
 }
 
 // Merge reconciles compatible observations and aggregates provenance only.
@@ -49,7 +50,7 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 		chain := candidate.Chain
 		chain.GroupKey = boundary(candidate, index)
 		// Anchor ranges describe rule matches, not query-chain identity.
-		inputs[index] = chaindedup.QueryCandidate{Candidate: chain, Entry: candidate.Entry, Incomplete: candidate.Incomplete}
+		inputs[index] = chaindedup.QueryCandidate{Candidate: chain, Entry: candidate.Entry, Incomplete: candidate.Incomplete, SinkLineMin: candidate.SinkLineMin, SinkLineMax: candidate.SinkLineMax}
 	}
 	groups, err := chaindedup.SelectQuery(inputs, queryScheme)
 	if err != nil {
@@ -68,6 +69,7 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 	for index, group := range groups {
 		main := candidates[group.Primary]
 		selection := Selection{Index: group.Primary, Identity: chainfuncsflow.ExactKey(main.Chain.Chain)}
+		selection.SinkLineMin, selection.SinkLineMax = group.SinkLineMin, group.SinkLineMax
 		if scheme == SchemeFunctionFlow {
 			if flow, valid := chainfuncsflow.Project(main.Chain.Chain); valid {
 				selection.Identity = flow.Key(false)

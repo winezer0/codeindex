@@ -117,7 +117,8 @@ func appendTransition(flow *Flow, edge Edge, owner Function) bool {
 }
 
 // Key identifies ordered concrete function flow, optionally including its target API.
-// Query deduplication must set includeEndpoint to true; cross-query consumers choose explicitly.
+// Function-flow query deduplication includes the API; explicit nearby-line reconciliation
+// may omit it while separately requiring the same source and a bounded concrete sink function.
 func (flow Flow) Key(includeEndpoint bool) string {
 	if len(flow.Functions) == 0 || len(flow.Transitions) != len(flow.Functions)-1 {
 		return ""

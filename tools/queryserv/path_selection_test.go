@@ -12,7 +12,7 @@ import (
 // TestFlowSelectionPreservesEvidenceAndOutcomes checks the public cached pair and root contracts.
 func TestFlowSelectionPreservesEvidenceAndOutcomes(t *testing.T) {
 	service := newNeighborhoodService(t)
-	for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact} {
+	for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact, chaindedup.QueryNearbyLine} {
 		t.Run(string(scheme), func(t *testing.T) {
 			options := toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall, MaxDepth: 1024, MaxNodeOccurrences: 2, Limit: 8}
 			request := toolscontract.FlowPathRequest{SourceIDs: []string{"source"}, TargetIDs: []string{"sink", "missing"}, FlowQueryOptions: options}
@@ -56,7 +56,7 @@ func TestSelectionDoesNotRewriteStatistics(t *testing.T) {
 	original.Truncated = true
 	original.TruncationReason = "budget-test"
 	original.TruncationReasons = []string{"budget-test"}
-	for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact} {
+	for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact, chaindedup.QueryNearbyLine} {
 		selected := original
 		require.NoError(t, service.selectFlowPaths(t.Context(), &selected.FlowEvidence, scheme))
 		require.NotEmpty(t, selected.PathSelection)
