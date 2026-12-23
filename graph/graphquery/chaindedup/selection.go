@@ -53,25 +53,20 @@ func candidateIdentity(candidate Candidate, policy RetentionPolicy) (selectionId
 			key.path = flow.Key(true)
 		}
 	default:
-		return legacyIdentity(candidate, policy)
+		return semanticIdentity(candidate)
 	}
 	return key, key.path != ""
 }
 
-// legacyIdentity preserves the remaining original policies and their normalization contracts.
-func legacyIdentity(candidate Candidate, policy RetentionPolicy) (selectionIdentity, bool) {
+// semanticIdentity compares normalized nodes and supplied relation identities.
+func semanticIdentity(candidate Candidate) (selectionIdentity, bool) {
 	nodes := NormalizeNodes(candidate.Nodes)
 	key := selectionIdentity{group: candidate.GroupKey, path: PathID(nodes)}
 	if len(nodes) == 0 {
 		return key, false
 	}
-	switch policy {
-	case RetentionSemanticDedup:
-		if len(candidate.Relations) > 0 {
-			key.path = semanticRelationID(nodes, candidate.Relations)
-		}
-	case RetentionNodeEdgeDedup:
-		key.path = StrictPathID(nodes, candidate.Edges)
+	if len(candidate.Relations) > 0 {
+		key.path = semanticRelationID(nodes, candidate.Relations)
 	}
 	return key, key.path != ""
 }

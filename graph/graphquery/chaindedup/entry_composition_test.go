@@ -44,7 +44,6 @@ func TestEntryAndChainStagesPreserveBranches(t *testing.T) {
 		originals []int
 	}{
 		{RetentionSemanticDedup, []int{0, 1}, []int{2, 3}},
-		{RetentionNodeEdgeDedup, []int{0, 1}, []int{2, 3}},
 		{RetentionCoveredPathDedup, []int{0, 1}, []int{2, 3}},
 	} {
 		t.Run(string(test.policy), func(t *testing.T) {

@@ -22,8 +22,6 @@ const (
 	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
 	// RetentionCoveredPathDedup covers contiguous paths and uniquely owned direct operations.
 	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"
-	// RetentionNodeEdgeDedup deduplicates within each group by nodes and ordered edge kinds.
-	RetentionNodeEdgeDedup RetentionPolicy = "node_edge_dedup"
 	// RetentionExactChainDedup compares complete, occurrence-sensitive query chains.
 	RetentionExactChainDedup RetentionPolicy = "exact_chain_dedup"
 	// RetentionFunctionFlowDedup compares concrete function flow and endpoint API.
@@ -63,7 +61,7 @@ var ErrUnsupportedPolicy = errors.New("chaindedup: unsupported retention policy"
 
 // Valid reports whether the retention policy is supported.
 func (p RetentionPolicy) Valid() bool {
-	return p == RetentionSemanticDedup || p == RetentionCoveredPathDedup || p == RetentionNodeEdgeDedup ||
+	return p == RetentionSemanticDedup || p == RetentionCoveredPathDedup ||
 		p == RetentionExactChainDedup || p == RetentionFunctionFlowDedup
 }
 
@@ -215,18 +213,6 @@ func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
 		}
 		if candidateLength(candidate) != candidateLength(current) {
 			return candidateLength(candidate) < candidateLength(current)
-		}
-		return stableKey(candidate) < stableKey(current)
-	}
-	if policy == RetentionNodeEdgeDedup {
-		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
-			return confidence > 0
-		}
-		if state := stateRank(candidate.State) - stateRank(current.State); state != 0 {
-			return state > 0
-		}
-		if candidate.Priority != current.Priority {
-			return candidate.Priority < current.Priority
 		}
 		return stableKey(candidate) < stableKey(current)
 	}

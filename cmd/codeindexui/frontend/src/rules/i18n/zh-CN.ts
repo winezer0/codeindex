@@ -915,8 +915,6 @@ unpinDetailPanel: '取消固定详情栏',
   deduplication: '去重配置',
   deduplicationSemanticDedupShort: '语义',
   deduplicationCoveredPathDedupShort: '覆盖',
-  deduplicationNodeEdgeDedupShort: '节点边',
   deduplicationSemanticDedup: '语义去重（同规则、同语义链路）',
   deduplicationCoveredPathDedup: '覆盖路径去重（同规则、连续子路径覆盖）',
-  deduplicationNodeEdgeDedup: '节点边去重（节点顺序和边类型相同）',
 } as const

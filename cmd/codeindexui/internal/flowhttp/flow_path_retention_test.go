@@ -12,12 +12,12 @@ import (
 )
 
 func TestNormalizeFlowPathRetention(t *testing.T) {
-	for _, value := range []string{"", flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup} {
+	for _, value := range []string{"", flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup} {
 		if _, err := normalizeFlowPathRetention(value); err != nil {
 			t.Fatalf("normalizeFlowPathRetention(%q): %v", value, err)
 		}
 	}
-	for _, value := range []string{"highest_confidence", "unknown", "all", "best", "conservative", "strict", "exact_chain_dedup", "function_flow_dedup"} {
+	for _, value := range []string{"node_edge_dedup", "highest_confidence", "unknown", "all", "best", "conservative", "strict", "exact_chain_dedup", "function_flow_dedup"} {
 		if _, err := normalizeFlowPathRetention(value); err == nil {
 			t.Fatalf("unsupported HTTP retention policy accepted: %s", value)
 		}
@@ -66,13 +66,13 @@ func TestFlowCoveragePreservesQueryAndRelationBoundaries(t *testing.T) {
 func TestRetainFlowPathsUsesSharedPolicies(t *testing.T) {
 	short := testFlowRetentionPath([]string{"a", "b"}, []string{"calls"}, 0.8)
 	long := testFlowRetentionPath([]string{"a", "b", "c"}, []string{"calls", "calls"}, 0.8)
-	strictVariant := testFlowRetentionPath([]string{"a", "b"}, []string{"route_to_handler"}, 0.9)
+	relationVariant := testFlowRetentionPath([]string{"a", "b"}, []string{"route_to_handler"}, 0.9)
 
 	if got := retainFlowPaths([]flowPath{short, long}, flowPathRetentionCoveredPathDedup); len(got) != 1 || len(got[0].Nodes) != 3 {
 		t.Fatalf("conservative paths = %+v, want only the longer path", got)
 	}
-	if got := retainFlowPaths([]flowPath{short, strictVariant}, flowPathRetentionNodeEdgeDedup); len(got) != 2 {
-		t.Fatalf("strict paths = %d, want two edge-distinct paths", len(got))
+	if got := retainFlowPaths([]flowPath{short, relationVariant}, flowPathRetentionSemanticDedup); len(got) != 2 {
+		t.Fatalf("semantic paths = %d, want two edge-distinct paths", len(got))
 	}
 }
 

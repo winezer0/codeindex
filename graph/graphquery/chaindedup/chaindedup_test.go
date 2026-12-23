@@ -102,13 +102,13 @@ func TestStrictPathIDIncludesEdgeKinds(t *testing.T) {
 	}
 }
 
-func TestRetainStrictUsesEdgeKindsAndConfidence(t *testing.T) {
+func TestRetainSemanticUsesRelationIdentitiesAndConfidence(t *testing.T) {
 	candidates := []Candidate{
-		{Nodes: []string{"a", "b"}, Edges: []string{"calls"}, Confidence: 0.7, StableKey: "weak"},
-		{Nodes: []string{"a", "b"}, Edges: []string{"calls"}, Confidence: 0.9, StableKey: "strong"},
-		{Nodes: []string{"a", "b"}, Edges: []string{"spawns"}, Confidence: 0.99, StableKey: "different-edge"},
+		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "calls"}}, Confidence: 0.7, StableKey: "weak"},
+		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "calls"}}, Confidence: 0.9, StableKey: "strong"},
+		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "spawns"}}, Confidence: 0.99, StableKey: "different-edge"},
 	}
-	indexes, err := Retain(candidates, RetentionNodeEdgeDedup)
+	indexes, err := Retain(candidates, RetentionSemanticDedup)
 	if err != nil {
 		t.Fatalf("Retain() error = %v", err)
 	}
@@ -124,14 +124,14 @@ func TestRetainStrictUsesEdgeKindsAndConfidence(t *testing.T) {
 	}
 }
 
-func TestRetainStrictOrderingIsIndependentOfInputOrder(t *testing.T) {
+func TestRetainSemanticOrderingIsIndependentOfInputOrder(t *testing.T) {
 	first := []Candidate{
-		{Nodes: []string{"a", "b"}, Edges: []string{"calls"}, StableKey: "z"},
-		{Nodes: []string{"a", "b"}, Edges: []string{"spawns"}, StableKey: "a"},
+		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "calls"}}, StableKey: "z"},
+		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "spawns"}}, StableKey: "a"},
 	}
 	second := []Candidate{first[1], first[0]}
-	firstIndexes, firstErr := Retain(first, RetentionNodeEdgeDedup)
-	secondIndexes, secondErr := Retain(second, RetentionNodeEdgeDedup)
+	firstIndexes, firstErr := Retain(first, RetentionSemanticDedup)
+	secondIndexes, secondErr := Retain(second, RetentionSemanticDedup)
 	if firstErr != nil || secondErr != nil {
 		t.Fatalf("Retain() errors = %v, %v", firstErr, secondErr)
 	}

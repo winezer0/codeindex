@@ -23,7 +23,7 @@ import { SecurityExportDialog } from './security_export_dialog'
 const severityOptions = ['critical', 'high', 'medium', 'low', 'info']
 const ruleTypeOptions = ['call/NODE', 'call/CODE', 'taint/NODE', 'taint/CODE', 'direct/CODE']
 const EMPTY_CANDIDATES: Candidate[] = []
-const pathRetentionOptions: PathRetention[] = ['semantic_dedup', 'covered_path_dedup', 'node_edge_dedup']
+const pathRetentionOptions: PathRetention[] = ['semantic_dedup', 'covered_path_dedup']
 const defaultPathRetention: PathRetention = 'covered_path_dedup'
 
 export function SecurityPage({ status, onReport, initialRuleID = '', onManageRules }: { status: Status; onReport: (report: AuditReport) => void; initialRuleID?: string; onManageRules?: () => void }) {
@@ -431,14 +431,12 @@ function matchesRuleMetadata(rule: SecurityRule, modes: string[], locates: strin
   return matches(rule.match.trim(), modes) && matches((rule.locate || '').trim(), locates) && (languages.length === 0 || ruleLanguages.some((value) => matches(value, languages)))
 }
 
-function pathRetentionLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedup' | 'deduplicationCoveredPathDedup' | 'deduplicationNodeEdgeDedup') => string): string {
-  if (value === 'node_edge_dedup') return translate('deduplicationNodeEdgeDedup')
+function pathRetentionLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedup' | 'deduplicationCoveredPathDedup') => string): string {
   if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedup')
   return translate('deduplicationSemanticDedup')
 }
 
-function pathRetentionShortLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedupShort' | 'deduplicationCoveredPathDedupShort' | 'deduplicationNodeEdgeDedupShort') => string): string {
-  if (value === 'node_edge_dedup') return translate('deduplicationNodeEdgeDedupShort')
+function pathRetentionShortLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedupShort' | 'deduplicationCoveredPathDedupShort') => string): string {
   if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedupShort')
   return translate('deduplicationSemanticDedupShort')
 }

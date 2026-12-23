@@ -15,7 +15,6 @@ import (
 const (
 	flowPathRetentionSemanticDedup    = string(chaindedup.RetentionSemanticDedup)
 	flowPathRetentionCoveredPathDedup = string(chaindedup.RetentionCoveredPathDedup)
-	flowPathRetentionNodeEdgeDedup    = string(chaindedup.RetentionNodeEdgeDedup)
 	flowPathCandidateMultiplier       = 4
 	flowPathCandidateLimit            = 500
 )
@@ -27,7 +26,7 @@ func normalizeFlowPathRetention(value string) (string, error) {
 		return flowPathRetentionSemanticDedup, nil
 	}
 	switch value {
-	case flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup:
+	case flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup:
 		return value, nil
 	default:
 		return "", errors.New("invalid path_retention")
@@ -112,7 +111,7 @@ func flowPathNodeIDs(path flowPath) []string {
 	return result
 }
 
-// flowPathEdgeKinds returns the ordered edge semantics used by strict retention.
+// flowPathEdgeKinds returns the ordered edge semantics used by coverage and stable ordering.
 func flowPathEdgeKinds(path flowPath) []string {
 	result := make([]string, 0, len(path.Edges))
 	for _, edge := range path.Edges {

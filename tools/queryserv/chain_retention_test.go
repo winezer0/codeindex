@@ -98,7 +98,7 @@ func assertRetainedQuery(t *testing.T, service *queryserv.Service, test retentio
 		candidates[index] = retentionCandidate(t, service, result.SnapshotIdentity, path)
 	}
 	for _, policy := range []chaindedup.RetentionPolicy{
-		chaindedup.RetentionSemanticDedup, chaindedup.RetentionNodeEdgeDedup,
+		chaindedup.RetentionSemanticDedup,
 		chaindedup.RetentionCoveredPathDedup,
 		chaindedup.RetentionExactChainDedup, chaindedup.RetentionFunctionFlowDedup,
 	} {

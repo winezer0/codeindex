@@ -184,7 +184,6 @@ export function CallTreeSearchPanel({
             <select value={pathRetention} onChange={(event) => setPathRetention(event.target.value as FlowPathRetention)}>
               <option value="semantic_dedup">{t('retentionSemanticDedup')}</option>
               <option value="covered_path_dedup">{t('retentionCoveredPathDedup')}</option>
-              <option value="node_edge_dedup">{t('retentionNodeEdgeDedup')}</option>
             </select>
           </label>
           <label className="flow-result-sort flow-result-sort-separated">

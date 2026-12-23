@@ -125,7 +125,7 @@ func TestRepresentativeRankingAndInputOrder(t *testing.T) {
 
 // TestDetailedSelectionReusesOriginalPolicies checks metadata ownership for legacy algorithms.
 func TestDetailedSelectionReusesOriginalPolicies(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionNodeEdgeDedup, RetentionCoveredPathDedup} {
+	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionCoveredPathDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			a, b := queryCandidate(9, "exec.Run"), queryCandidate(14, "exec.Run")
 			a.Nodes, b.Nodes = []string{"a", "b"}, []string{"a", "b"}

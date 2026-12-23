@@ -285,12 +285,9 @@ describe('SecurityPage', () => {
     expect(filter.open).toBe(false)
   })
 
-  it('submits the node and edge deduplication policy', async () => {
-    vi.mocked(runSecurityScan).mockResolvedValue({ report })
+  it('offers only semantic and covered-path deduplication', () => {
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
-    fireEvent.click(screen.getByRole('radio', { name: /Node\/edge deduplication/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(undefined, 'node_edge_dedup'))
+    expect(screen.getAllByRole('radio').map((option) => option.getAttribute('value'))).toEqual(['semantic_dedup', 'covered_path_dedup'])
   })
 
   it('filters rule options by mode, locate and language', async () => {

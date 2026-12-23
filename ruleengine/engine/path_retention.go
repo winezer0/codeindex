@@ -16,13 +16,12 @@ type PathRetentionPolicy string
 const (
 	PathRetentionSemanticDedup    PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionSemanticDedup)
 	PathRetentionCoveredPathDedup PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionCoveredPathDedup)
-	PathRetentionNodeEdgeDedup    PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionNodeEdgeDedup)
 )
 
 // Valid reports whether the retention policy is supported.
 func (p PathRetentionPolicy) Valid() bool {
 	switch p {
-	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
+	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
 		return true
 	default:
 		return false
@@ -73,7 +72,7 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	writeIdentityPart(&context, string(finding.QueryShape))
 	contextKey := context.String()
 	switch policy {
-	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
+	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
 		var builder strings.Builder
 		for _, part := range []string{contextKey, finding.RuleID, string(finding.RuleType), string(finding.Locate), string(finding.ConfirmationKind)} {
 			writeIdentityPart(&builder, part)

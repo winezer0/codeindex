@@ -65,7 +65,7 @@ func TestPathRetentionPolicyValidation(t *testing.T) {
 	if DefaultEngineConfig().PathRetention != PathRetentionCoveredPathDedup {
 		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
 	}
-	for _, value := range []PathRetentionPolicy{"unknown", "highest_confidence"} {
+	for _, value := range []PathRetentionPolicy{"unknown", "highest_confidence", "node_edge_dedup"} {
 		config := NewEngineConfig()
 		config.PathRetention = value
 		engine := New(Resources{}, &rule.RuleSet{}, config)
@@ -152,12 +152,12 @@ func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
 	}
 }
 
-// TestRetainPathsStrictDeduplicatesWithinRule checks representative selection inside one rule.
-func TestRetainPathsStrictDeduplicatesWithinRule(t *testing.T) {
+// TestRetainPathsSemanticPreservesRelationKinds checks representative selection inside one rule.
+func TestRetainPathsSemanticPreservesRelationKinds(t *testing.T) {
 	weak := nodeSequenceFindingWithEdgeKind("rule-a", 0.7, "weak", "calls", "source", "sink")
 	strong := nodeSequenceFindingWithEdgeKind("rule-a", 0.9, "strong", "calls", "source", "sink")
 	differentEdge := nodeSequenceFindingWithEdgeKind("rule-a", 0.99, "different-edge", "spawns", "source", "sink")
-	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionNodeEdgeDedup)
+	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionSemanticDedup)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want 2", len(result))
 	}
@@ -176,9 +176,6 @@ func TestPathRetentionPolicyValidationRejectsShortest(t *testing.T) {
 	}
 	if !PathRetentionCoveredPathDedup.Valid() {
 		t.Fatal("covered_path_dedup policy must be supported")
-	}
-	if !PathRetentionNodeEdgeDedup.Valid() {
-		t.Fatal("node_edge_dedup policy must be supported")
 	}
 }
 
