@@ -279,6 +279,9 @@ type FlowQueryOptions struct {
 	ExpectedRevision           string                  `json:"expected_revision,omitempty"`
 	ExpectedSnapshotIdentity   string                  `json:"expected_snapshot_identity,omitempty"`
 	TraversalBoundary          TraversalBoundaryFilter `json:"traversal_boundary,omitempty"`
+
+	// MaxNodeOccurrences limits exact node visits per path; non-positive values use the default of two.
+	MaxNodeOccurrences int `json:"max_node_occurrences,omitempty"`
 }
 
 // FlowPairState describes one requested source-target pair without treating a
@@ -307,13 +310,14 @@ type FlowPairResult struct {
 
 // FlowQueryBudget is the effective bounded-query policy returned to callers.
 type FlowQueryBudget struct {
-	MaxNodes      int `json:"max_nodes"`
-	MaxEdges      int `json:"max_edges"`
-	MaxDepth      int `json:"max_depth"`
-	MaxPaths      int `json:"max_paths"`
-	MaxStates     int `json:"max_states"`
-	MaxFanout     int `json:"max_fanout"`
-	MaxCandidates int `json:"max_candidates"`
+	MaxNodes           int `json:"max_nodes"`
+	MaxEdges           int `json:"max_edges"`
+	MaxDepth           int `json:"max_depth"`
+	MaxPaths           int `json:"max_paths"`
+	MaxStates          int `json:"max_states"`
+	MaxNodeOccurrences int `json:"max_node_occurrences"`
+	MaxFanout          int `json:"max_fanout"`
+	MaxCandidates      int `json:"max_candidates"`
 }
 
 // FlowQueryStats reports traversal and query-time projection work.

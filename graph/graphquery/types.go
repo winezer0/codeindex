@@ -230,17 +230,18 @@ type Truncation struct {
 
 // Reason constants provide stable truncation diagnostics across query types.
 const (
-	TruncationMaxNodes      = "max_nodes"
-	TruncationMaxEdges      = "max_edges"
-	TruncationMaxDepth      = "max_depth"
-	TruncationPathBudget    = "path_budget"
-	TruncationStateBudget   = "state_budget"
-	TruncationFanoutBudget  = "fanout_budget"
-	TruncationCancelled     = "cancelled"
-	TruncationGeneric       = "truncated"
-	GapNoPath               = analysiscontract.GapNoPath
-	TruncationMaxFanout     = "max_fanout"
-	TruncationMaxPaths      = "max_paths"
-	TruncationMaxStates     = "max_states"
-	TruncationMaxCandidates = "max_candidates"
+	TruncationMaxNodes           = "max_nodes"
+	TruncationMaxEdges           = "max_edges"
+	TruncationMaxDepth           = "max_depth"
+	TruncationMaxNodeOccurrences = "max_node_occurrences"
+	TruncationPathBudget         = "path_budget"
+	TruncationStateBudget        = "state_budget"
+	TruncationFanoutBudget       = "fanout_budget"
+	TruncationCancelled          = "cancelled"
+	TruncationGeneric            = "truncated"
+	GapNoPath                    = analysiscontract.GapNoPath
+	TruncationMaxFanout          = "max_fanout"
+	TruncationMaxPaths           = "max_paths"
+	TruncationMaxStates          = "max_states"
+	TruncationMaxCandidates      = "max_candidates"
 )

@@ -69,7 +69,7 @@ func (e *Engine) scanRequest(rules []*rule.Rule) ruleengine.Request {
 		Code:    codematch.Request{Root: e.config.SourceRoot, Rules: rules, Budget: e.TextSearchBudget()},
 		Session: e.resources.Session, Workers: e.config.RuleWorkers,
 		Options: toolscontract.FlowQueryOptions{MaxDepth: budget.MaxDepth, MaxNodes: budget.MaxNodes, ScanBudget: budget.MaxEdges,
-			Limit: budget.MaxPaths, MaxStates: budget.MaxStates, MaxFanout: budget.MaxFanout, MaxCandidateBranches: budget.MaxCandidates},
+			Limit: budget.MaxPaths, MaxStates: budget.MaxStates, MaxFanout: budget.MaxFanout, MaxCandidateBranches: budget.MaxCandidates, MaxNodeOccurrences: budget.MaxNodeOccurrences},
 		Policy: &ruleengine.FlowPolicy{
 			CallDepth: e.config.MaxCallFlowDepth, TaintDepth: e.config.MaxTaintDepth,
 		},

@@ -198,7 +198,7 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 					}
 				}
 				if !recorder.record(&result, state, len(edges) == 0) {
-					next := nextPathStates(state, edges, reverse, policy)
+					next := nextPathStates(state, edges, reverse, policy, &result)
 					recorder.recordCycle(&result, state, len(edges), len(next))
 					frontier = append(frontier, next...)
 				}

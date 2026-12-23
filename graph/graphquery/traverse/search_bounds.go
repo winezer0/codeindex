@@ -9,13 +9,14 @@ import (
 )
 
 const (
-	queryCancelledMessage    = "query context was cancelled"
-	queryDepthBudgetMessage  = "query depth budget was exhausted"
-	queryEdgeBudgetMessage   = "query edge budget was exhausted"
-	queryStateBudgetMessage  = "query state budget was exhausted"
-	queryPathBudgetMessage   = "query path budget was exhausted"
-	queryFanoutBudgetMessage = "query fan-out budget was exhausted"
-	queryBoundedMessage      = "query traversal was bounded"
+	queryCancelledMessage            = "query context was cancelled"
+	queryDepthBudgetMessage          = "query depth budget was exhausted"
+	queryNodeOccurrenceBudgetMessage = "query per-path node occurrence budget was exhausted"
+	queryEdgeBudgetMessage           = "query edge budget was exhausted"
+	queryStateBudgetMessage          = "query state budget was exhausted"
+	queryPathBudgetMessage           = "query path budget was exhausted"
+	queryFanoutBudgetMessage         = "query fan-out budget was exhausted"
+	queryBoundedMessage              = "query traversal was bounded"
 )
 
 // recordQueryBound records each encountered bound once, without inferring it from totals.
@@ -40,6 +41,8 @@ func queryBoundMessage(code string) string {
 		return candidateBudgetMessage
 	case graphquery.TruncationMaxDepth:
 		return queryDepthBudgetMessage
+	case graphquery.TruncationMaxNodeOccurrences:
+		return queryNodeOccurrenceBudgetMessage
 	case graphquery.TruncationMaxEdges:
 		return queryEdgeBudgetMessage
 	case graphquery.TruncationStateBudget:

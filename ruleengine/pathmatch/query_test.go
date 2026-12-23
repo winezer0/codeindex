@@ -59,7 +59,7 @@ func testEndpoint(id string, returns, args []int) Endpoint {
 func TestCompilePairPreservesIdentityAndSlots(t *testing.T) {
 	current := &rule.Rule{Mode: rule.ModeTF, MaxDepth: 7, EdgeFilters: &rule.EdgeFilters{Kinds: []string{string(basetypes.EdgeArgOf)}, Origins: []string{basetypes.OriginASTResolved}}}
 	request := PairRequest{Rule: current, Sources: []Endpoint{testEndpoint("source", []int{1, 0}, nil), testEndpoint("source", []int{2, 1}, nil), testEndpoint("", []int{3}, nil)}, Sinks: []Endpoint{testEndpoint("sink", nil, []int{2, 1}), testEndpoint("sink", nil, []int{3}), testEndpoint(" ", nil, []int{9})}, Options: toolscontract.FlowQueryOptions{
-		Profile: basetypes.FlowCall, MaxDepth: 20, Limit: 5, MaxNodes: 42, ScanBudget: 43, MaxStates: 44, MaxFanout: 45, MaxCandidateBranches: 46,
+		Profile: basetypes.FlowCall, MaxDepth: 20, Limit: 5, MaxNodes: 42, ScanBudget: 43, MaxStates: 44, MaxFanout: 45, MaxCandidateBranches: 46, MaxNodeOccurrences: 3,
 		WorkspaceID: "w", RepoPrefix: "r", ProjectID: "p", ScopeID: "s", Package: "pkg", Language: basetypes.LanguageGo, Packages: []string{"a"}, Languages: []string{basetypes.LanguageGo}, NodeKinds: []basetypes.NodeKind{basetypes.KindFunction},
 		ExpectedRevision: "revision", ExpectedSnapshotIdentity: "snapshot", IncludeEvidenceEdges: true, RouteHandlersProjection: string(querypolicy.ProjectionEnabled), MethodDispatchProjection: string(querypolicy.ProjectionDisabled),
 		TraversalBoundary:   toolscontract.TraversalBoundaryFilter{ExternalModules: string(querypolicy.BoundaryDeny)},

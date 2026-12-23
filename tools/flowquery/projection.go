@@ -283,7 +283,7 @@ func gapScopeIDs(gap flowresult.Gap) []string {
 }
 
 func projectBudget(value querypolicy.Budget) toolscontract.FlowQueryBudget {
-	return toolscontract.FlowQueryBudget{MaxNodes: value.MaxNodes, MaxEdges: value.MaxEdges, MaxDepth: value.MaxDepth, MaxPaths: value.MaxPaths, MaxStates: value.MaxStates, MaxFanout: value.MaxFanout, MaxCandidates: value.MaxCandidates}
+	return toolscontract.FlowQueryBudget{MaxNodes: value.MaxNodes, MaxEdges: value.MaxEdges, MaxDepth: value.MaxDepth, MaxPaths: value.MaxPaths, MaxStates: value.MaxStates, MaxFanout: value.MaxFanout, MaxCandidates: value.MaxCandidates, MaxNodeOccurrences: value.MaxNodeOccurrences}
 }
 
 func projectStats(value graphquery.QueryStats) toolscontract.FlowQueryStats {

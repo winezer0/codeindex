@@ -114,6 +114,7 @@ func effectiveOptions(options toolscontract.FlowQueryOptions, policy querypolicy
 	options.Profile = policy.Profile
 	options.MaxDepth, options.Limit, options.ScanBudget = policy.Budget.MaxDepth, policy.Budget.MaxPaths, policy.Budget.MaxEdges
 	options.MaxNodes, options.MaxStates = policy.Budget.MaxNodes, policy.Budget.MaxStates
+	options.MaxNodeOccurrences = policy.Budget.MaxNodeOccurrences
 	options.MaxFanout, options.MaxCandidateBranches = policy.Budget.MaxFanout, policy.Budget.MaxCandidates
 	options.RouteHandlersProjection = string(querypolicy.ProjectionDisabled)
 	if policy.IncludeRouteHandlers {

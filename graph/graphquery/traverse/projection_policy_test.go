@@ -652,7 +652,7 @@ func TestTaintCallContextPushesAndPopsNestedCallSites(t *testing.T) {
 		return &basetypes.Edge{From: from, To: to, Kind: kind, SourceFile: "main.go", Line: line, SourceCol: 4, Meta: map[string]any{basetypes.MetaCalleeTarget: to}}
 	}
 	step := func(current pathState, relation *basetypes.Edge) pathState {
-		next := nextPathStates(current, []*basetypes.Edge{relation}, false, Policy{Profile: basetypes.FlowTaint})
+		next := nextPathStates(current, []*basetypes.Edge{relation}, false, Policy{Profile: basetypes.FlowTaint}, &QueryResult{})
 		if len(next) != 1 {
 			t.Fatalf("transition %+v produced %d states", relation, len(next))
 		}

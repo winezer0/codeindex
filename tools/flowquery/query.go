@@ -153,7 +153,8 @@ func CompilePolicy(req toolscontract.FlowPathRequest) querypolicy.Policy {
 		Budget: querypolicy.Budget{
 			MaxNodes: req.MaxNodes, MaxDepth: maxDepth, MaxPaths: req.Limit, MaxEdges: req.ScanBudget,
 			MaxStates: req.MaxStates, MaxFanout: req.MaxFanout,
-			MaxCandidates: req.MaxCandidateBranches,
+			MaxNodeOccurrences: req.MaxNodeOccurrences,
+			MaxCandidates:      req.MaxCandidateBranches,
 		},
 		AllowedKinds:               req.EdgeKinds,
 		SourceReturnIndexes:        req.SourceReturnIndexes,

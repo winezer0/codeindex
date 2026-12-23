@@ -78,7 +78,7 @@ func endpointPairKey(path Path) string {
 	return path.Nodes[0] + "\x00" + path.Nodes[len(path.Nodes)-1]
 }
 
-func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) []pathState {
+func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy, queryResult *QueryResult) []pathState {
 	result := make([]pathState, 0, len(edges))
 	for _, edge := range edges {
 		if !taintTransitionAllowed(state, edge, reverse, policy) {
@@ -135,6 +135,10 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 		if _, exists := state.seen[identity]; exists {
 			continue
 		}
+		if exceedsNodeOccurrenceBudget(state.path.Nodes, next, policy.Budget.MaxNodeOccurrences) {
+			recordQueryBound(queryResult, graphquery.TruncationMaxNodeOccurrences, 0)
+			continue
+		}
 		seen := cloneStringSet(state.seen)
 		seen[identity] = struct{}{}
 		stopReason := ""
@@ -148,6 +152,23 @@ func nextPathStates(state pathState, edges []*basetypes.Edge, reverse bool, poli
 		})
 	}
 	return result
+}
+
+// exceedsNodeOccurrenceBudget counts exact IDs without allocating another per-branch map.
+func exceedsNodeOccurrenceBudget(nodes []string, next string, limit int) bool {
+	if limit <= 0 {
+		limit = querypolicy.DefaultMaxNodeOccurrences
+	}
+	count := 0
+	for index := len(nodes) - 1; index >= 0; index-- {
+		if nodes[index] == next {
+			count++
+			if count >= limit {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 const independentReturnIdentity = "\x00independent-return"

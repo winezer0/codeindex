@@ -50,6 +50,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 			Limit:                      req.Budget.MaxPaths,
 			MaxNodes:                   req.Budget.MaxNodes,
 			MaxStates:                  req.Budget.MaxStates,
+			MaxNodeOccurrences:         req.Budget.MaxNodeOccurrences,
 			MaxFanout:                  req.Budget.MaxFanout,
 			MaxCandidateBranches:       positiveOrDefault(req.Budget.MaxCandidates, basetypes.DefaultPersistedCandidateLimit),
 			Confidence:                 req.Confidence,

@@ -26,7 +26,7 @@ func (e *Engine) ValidateModes(modes ...rule.RuleMode) error {
 	}
 	budget := e.config.FlowBudget
 	if budget.MaxDepth < 0 || budget.MaxNodes < 0 || budget.MaxEdges < 0 || budget.MaxPaths < 0 ||
-		budget.MaxStates < 0 || budget.MaxFanout < 0 || budget.MaxCandidates < 0 {
+		budget.MaxStates < 0 || budget.MaxFanout < 0 || budget.MaxCandidates < 0 || budget.MaxNodeOccurrences < 0 {
 		return fmt.Errorf(invalidOptionsMessage)
 	}
 	if err := validateUniqueRuleIDs(e.rules); err != nil {

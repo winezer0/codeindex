@@ -127,6 +127,7 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 				ScanBudget:           req.Budget.MaxEdges,
 				MaxNodes:             req.Budget.MaxNodes,
 				MaxStates:            req.Budget.MaxStates,
+				MaxNodeOccurrences:   req.Budget.MaxNodeOccurrences,
 				MaxFanout:            req.Budget.MaxFanout,
 				MaxCandidateBranches: req.Budget.MaxCandidates,
 				Confidence:           req.Confidence,
