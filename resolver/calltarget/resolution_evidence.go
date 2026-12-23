@@ -233,7 +233,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 	}
 	var edges []*basetypes.Edge
 	for _, e := range ctx.edges {
-		if !needsFromResolution(e) {
+		if ctx.isFilteredCall(e) || !needsFromResolution(e) {
 			continue
 		}
 		edges = append(edges, e)
@@ -254,6 +254,9 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 // queueResolverRetarget applies a canonical target and defers one atomic index update for the resolver batch.
 func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo string) bool {
 	if ctx == nil || edge == nil {
+		return false
+	}
+	if _, discarded := ctx.discardedEdges[edge]; discarded {
 		return false
 	}
 	if basetypes.IsCandidateNode(ctx.nodeByID[newTo]) {

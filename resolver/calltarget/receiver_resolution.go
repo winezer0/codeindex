@@ -322,6 +322,7 @@ type ResolverContext struct {
 	supersededInterfaceCallKeys map[basetypes.EdgeKey]struct{}
 	pendingReindexes            []graph_store.EdgeReindex
 	retargetedEdges             map[*basetypes.Edge]struct{}
+	discardedEdges              map[*basetypes.Edge]basetypes.EdgeKey
 	callCandidateCache          map[string]candidatepipeline.Evaluation
 }
 

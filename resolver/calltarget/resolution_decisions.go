@@ -165,17 +165,6 @@ func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *b
 	return resolution.AuthoritativeDecision(target, evidence, origin, reason).Apply(edge).Changed || retargeted
 }
 
-// clearResolvedParserMetaAll clears stale parser markers and returns the changed edges.
-func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
-	changed := make([]*basetypes.Edge, 0)
-	for _, edge := range edges {
-		if clearResolvedParserMeta(edge) {
-			changed = append(changed, edge)
-		}
-	}
-	return changed
-}
-
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
 	if ctx == nil || e == nil {
 		return nil

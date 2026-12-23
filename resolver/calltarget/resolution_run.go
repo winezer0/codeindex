@@ -64,7 +64,6 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	}
 	ctx.supersedeResolvedInterfaceCalls()
 	count := 0
-	var batch []graph_store.EdgeReindex
 	var duplicateKeys []basetypes.EdgeKey
 	resolvedCallsites := make(map[resolvedCallsiteKey]*basetypes.Edge)
 	for _, edge := range edges {
@@ -74,12 +73,20 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	}
 	attributeChanges := make(map[*basetypes.Edge]struct{})
 	recordMutation := func(edge *basetypes.Edge, oldKey basetypes.EdgeKey) {
+		if _, discarded := ctx.discardedEdges[edge]; discarded {
+			return
+		}
 		if isResolvedCallEdge(ctx, edge) {
 			callsite := resolvedCallsiteOf(edge)
 			if existing, exists := resolvedCallsites[callsite]; exists && existing != edge {
 				mergeResolverEdgeEvidence(existing, edge)
 				attributeChanges[existing] = struct{}{}
-				duplicateKeys = append(duplicateKeys, oldKey)
+				if ctx.discardedEdges == nil {
+					ctx.discardedEdges = make(map[*basetypes.Edge]basetypes.EdgeKey)
+				}
+				// Resolve persisted keys once from the chronological queue at publication.
+				ctx.discardedEdges[edge] = oldKey
+				delete(attributeChanges, edge)
 				return
 			}
 			resolvedCallsites[callsite] = edge
@@ -91,7 +98,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if _, queued := ctx.retargetedEdges[edge]; queued {
 			return
 		}
-		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
+		ctx.pendingReindexes = append(ctx.pendingReindexes, graph_store.NewEdgeReindex(edge, oldKey))
 	}
 	for _, e := range edges {
 		if err := runCtx.Err(); err != nil {
@@ -112,6 +119,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		previousKey := basetypes.EdgeKeyOf(e)
 		if invalidateLexicalSourceTarget(ctx, e) {
 			recordMutation(e, previousKey)
+		}
+		if _, discarded := ctx.discardedEdges[e]; discarded {
+			continue
 		}
 		if canonical := canonicalCallableTarget(ctx, e); canonical != nil {
 			oldKey := basetypes.EdgeKeyOf(e)
@@ -346,6 +356,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	}
 	count += fromCount
 	for _, edge := range edges {
+		if _, discarded := ctx.discardedEdges[edge]; discarded {
+			continue
+		}
 		oldKey := basetypes.EdgeKeyOf(edge)
 		if alignLexicalCallResult(ctx, edge) {
 			recordMutation(edge, oldKey)
@@ -372,23 +385,16 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			removedKeys[key] = struct{}{}
 		}
 	}
-	if len(duplicateKeys) > 0 {
-		if _, err := r.graph.RemoveEdgesByKeyContext(runCtx, duplicateKeys); err != nil {
-			return count, err
-		}
+	if err := r.publishResolverMutations(ctx, duplicateKeys, attributeChanges); err != nil {
+		return count, err
 	}
-	batch = append(batch, ctx.pendingReindexes...)
-	if len(batch) > 0 {
-		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
-			return count, err
+	for _, edge := range edges {
+		if _, discarded := ctx.discardedEdges[edge]; discarded {
+			continue
 		}
-	}
-	for edge := range attributeChanges {
-		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
-			return count, err
+		if !clearResolvedParserMeta(edge) {
+			continue
 		}
-	}
-	for _, edge := range clearResolvedParserMetaAll(edges) {
 		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
 			return count, err
 		}
@@ -425,7 +431,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		finalEdges[i] = replacement
 	}
-	batch, err = r.stabilizeCandidateCallTargets(runCtx, finalEdges, finalNodeByID)
+	batch, err := r.stabilizeCandidateCallTargets(runCtx, finalEdges, finalNodeByID)
 	if err != nil {
 		return count, err
 	}

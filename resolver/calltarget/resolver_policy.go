@@ -212,6 +212,15 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 	}
 	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
 	calls := filterCallsiteCallsByColumn(ctx.callsBySite[key], edge.SourceCol)
+	if len(ctx.discardedEdges) > 0 {
+		active := make([]*basetypes.Edge, 0, len(calls))
+		for _, call := range calls {
+			if _, discarded := ctx.discardedEdges[call]; !discarded {
+				active = append(active, call)
+			}
+		}
+		calls = active
+	}
 	caller, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
 	callSite, _ := edge.Meta[basetypes.MetaCallSiteID].(string)
 	occurrence, _ := edge.Meta[basetypes.MetaOccurrenceID].(string)
@@ -373,6 +382,10 @@ func extractModulePath(id string) string {
 func (ctx *ResolverContext) isFilteredCall(edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {
 		return false
+	}
+	// Merged duplicate objects must not re-enter later resolution passes.
+	if _, discarded := ctx.discardedEdges[edge]; discarded {
+		return true
 	}
 	key := basetypes.EdgeKeyOf(edge)
 	if _, ok := ctx.filteredKeys[key]; ok {

@@ -16,6 +16,7 @@ func TestCallIdentityRevisionRejectsPreviousGraphs(t *testing.T) {
 		{"anonymous owner", func(m *ContractMetadata) { m.ParserContractRevision = 133 }},
 		{"static element type", func(m *ContractMetadata) { m.ExtractorRevisions["go"] = 108 }},
 		{"candidate identity", func(m *ContractMetadata) { m.ResolverRuleRevision = 130 }},
+		{"promoted call mutation", func(m *ContractMetadata) { m.ResolverRuleRevision = 135 }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			old := currentMetadata()

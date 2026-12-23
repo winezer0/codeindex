@@ -188,6 +188,21 @@ func TestResolveMethodCall_DeduplicatesSameCallsiteAfterPromotion(t *testing.T) 
 	resolvedEdge := findEdge(store, caller.ID, run.ID, basetypes.EdgeCalls)
 	require.ElementsMatch(t, []string{"parser.call", "resolver.call"}, resolvedEdge.Vias)
 }
+
+// TestResolveMethodCall_DropsQueuedReindexWhenDeduplicatingPromotedCallsite rejects stale queued rewrites.
+func TestResolveMethodCall_DropsQueuedReindexWhenDeduplicatingPromotedCallsite(t *testing.T) {
+	store := newTestStore()
+	nodes, calls := promotedMutationFixture(t)
+	require.NoError(t, store.AddBatchContext(t.Context(), nodes, calls))
+	mustResolveAll(t, New(store))
+	remaining := readMutationEdges(t, store)
+	require.Len(t, remaining, 1, "both the unresolved edge and its queued rewrite must disappear")
+	require.Equal(t, nodes[0].ID, remaining[0].From)
+	require.Equal(t, nodes[2].ID, remaining[0].To)
+	require.Equal(t, []string{"test.existing", "test.promoted"}, remaining[0].Vias)
+	require.NoError(t, store.VerifyEdgeIdentitiesContext(t.Context()))
+}
+
 func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
