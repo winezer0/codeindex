@@ -12,12 +12,12 @@ import (
 )
 
 func TestNormalizeFlowPathRetention(t *testing.T) {
-	for _, value := range []string{"", flowPathRetentionSemanticDedup, flowPathRetentionHighestConfidence, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup} {
+	for _, value := range []string{"", flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup} {
 		if _, err := normalizeFlowPathRetention(value); err != nil {
 			t.Fatalf("normalizeFlowPathRetention(%q): %v", value, err)
 		}
 	}
-	for _, value := range []string{"unknown", "all", "best", "conservative", "strict", "exact_chain_dedup", "function_flow_dedup"} {
+	for _, value := range []string{"highest_confidence", "unknown", "all", "best", "conservative", "strict", "exact_chain_dedup", "function_flow_dedup"} {
 		if _, err := normalizeFlowPathRetention(value); err == nil {
 			t.Fatalf("unsupported HTTP retention policy accepted: %s", value)
 		}
@@ -73,9 +73,6 @@ func TestRetainFlowPathsUsesSharedPolicies(t *testing.T) {
 	}
 	if got := retainFlowPaths([]flowPath{short, strictVariant}, flowPathRetentionNodeEdgeDedup); len(got) != 2 {
 		t.Fatalf("strict paths = %d, want two edge-distinct paths", len(got))
-	}
-	if got := retainFlowPaths([]flowPath{long, testFlowRetentionPath([]string{"a", "c"}, []string{"calls"}, 0.8)}, flowPathRetentionHighestConfidence); len(got) != 1 || len(got[0].Nodes) != 2 {
-		t.Fatalf("best paths = %+v, want the shorter endpoint path", got)
 	}
 }
 

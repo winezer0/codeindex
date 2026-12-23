@@ -11,7 +11,7 @@ import (
 
 // TestSelectFindingsPreservesRulePathOwnership keeps each rule's private and shared paths independent.
 func TestSelectFindingsPreservesRulePathOwnership(t *testing.T) {
-	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
+	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			first := nodeSequenceFinding("rule-a", 0.9, "a-private", "a", "b")
 			sharedA := nodeSequenceFinding("rule-a", 0.7, "a-shared", "b", "c")
@@ -51,7 +51,7 @@ func TestNativeScanPreservesSharedPathRules(t *testing.T) {
 	second := first
 	second.ID = "call-second"
 	second.Name, second.Description = "call-second", "independent check on the shared path"
-	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
+	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			config := NewEngineConfig()
 			config.SourceRoot, config.PathRetention = owner.SourceRoot(), policy

@@ -32,7 +32,7 @@ func TestHTTPRecursiveRetentionKeepsIncomplete(t *testing.T) {
 		require.NotEmpty(t, ids[name])
 	}
 	var original *SearchResponse
-	for _, policy := range []string{flowPathRetentionSemanticDedup, flowPathRetentionHighestConfidence, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup} {
+	for _, policy := range []string{flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup} {
 		t.Run(policy, func(t *testing.T) {
 			body, err := json.Marshal(flowSearchRequest{FromIDs: []string{ids["DirectEntry"]}, ToIDs: []string{ids["Sink"], ids["Unreachable"]},
 				Depth: 32, MaxPaths: 100, IncludeCallFlow: true, PathRetention: policy})
@@ -44,9 +44,6 @@ func TestHTTPRecursiveRetentionKeepsIncomplete(t *testing.T) {
 			require.True(t, result.Truncation.Truncated)
 			require.Contains(t, result.Truncation.Reasons, graphquery.TruncationMaxNodeOccurrences)
 			wantCount := 2
-			if policy == flowPathRetentionHighestConfidence {
-				wantCount = 1
-			}
 			require.Len(t, result.Paths, wantCount)
 			foundIncomplete := false
 			for _, pair := range result.Pairs {

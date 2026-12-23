@@ -216,7 +216,6 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
             <span>{t('pathFilter')}:</span>
             <select value={pathRetention} onChange={(event) => setPathRetention(event.target.value as FlowPathRetention)}>
               <option value="semantic_dedup">{t('retentionSemanticDedup')}</option>
-              <option value="highest_confidence">{t('retentionHighestConfidence')}</option>
               <option value="covered_path_dedup">{t('retentionCoveredPathDedup')}</option>
               <option value="node_edge_dedup">{t('retentionNodeEdgeDedup')}</option>
             </select>

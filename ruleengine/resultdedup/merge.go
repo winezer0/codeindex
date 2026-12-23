@@ -89,11 +89,49 @@ func mergeLegacy(candidates []Candidate) ([]Selection, error) {
 			stages[index].DuplicateChains = append(stages[index].DuplicateChains, candidates[stage.Index].DuplicateChains...)
 		}
 	}
-	selected, err := chaindedup.Deduplicate(flowInputs, chaindedup.RetentionHighestConfidence)
-	if err != nil {
-		return nil, err
-	}
+	selected := selectFunctionRepresentatives(flowInputs)
 	return mergeSelections(selected, stages, flowInputs), nil
+}
+
+// selectFunctionRepresentatives ranks only candidates with the same proven flow identity.
+func selectFunctionRepresentatives(inputs []chaindedup.Candidate) []chaindedup.Selection {
+	owners := make(map[string]int)
+	for index, candidate := range inputs {
+		key := groupIdentity(candidate.GroupKey, candidate.Nodes[0])
+		previous, exists := owners[key]
+		if !exists || chaindedup.PreferRepresentative(candidate, inputs[previous]) {
+			owners[key] = index
+		}
+	}
+	indexes := make([]int, 0, len(owners))
+	for _, index := range owners {
+		indexes = append(indexes, index)
+	}
+	sort.Slice(indexes, func(i, j int) bool {
+		left, right := inputs[indexes[i]], inputs[indexes[j]]
+		if left.StableKey != right.StableKey {
+			return left.StableKey < right.StableKey
+		}
+		leftIdentity := groupIdentity(left.GroupKey, left.Nodes[0])
+		rightIdentity := groupIdentity(right.GroupKey, right.Nodes[0])
+		if leftIdentity != rightIdentity {
+			return leftIdentity < rightIdentity
+		}
+		return indexes[i] < indexes[j]
+	})
+	selected := make([]chaindedup.Selection, len(indexes))
+	positions := make(map[string]int, len(indexes))
+	for index, original := range indexes {
+		selected[index].Index = original
+		positions[groupIdentity(inputs[original].GroupKey, inputs[original].Nodes[0])] = index
+	}
+	for original, candidate := range inputs {
+		index := positions[groupIdentity(candidate.GroupKey, candidate.Nodes[0])]
+		if original != selected[index].Index {
+			selected[index].DuplicateChains = append(selected[index].DuplicateChains, chainfuncsflow.Description(candidate.Chain))
+		}
+	}
+	return selected
 }
 
 // mergeSelections preserves original representative indexes and merges display provenance only.

@@ -25,32 +25,8 @@ func TestRetainPaths(t *testing.T) {
 			wantLabels: []string{"short", "weak", "strong"},
 		},
 		{
-			name:       "best prefers confidence then tier",
-			policy:     PathRetentionHighestConfidence,
-			findings:   equivalentPaths(),
-			wantLabels: []string{"strong"},
-		},
-		{
-			name:   "best prefers shorter path for equal confidence",
-			policy: PathRetentionHighestConfidence,
-			findings: []*types.Finding{
-				pathFinding("heuristic", 0.9, basetypes.OriginTextMatched, 1, "a"),
-				pathFinding("ast", 0.9, basetypes.OriginASTResolved, 2, "b"),
-			},
-			wantLabels: []string{"heuristic"},
-		},
-		{
-			name:   "best uses path fingerprint as deterministic final tie break",
-			policy: PathRetentionHighestConfidence,
-			findings: []*types.Finding{
-				pathFinding("z-path", 0.9, basetypes.OriginASTResolved, 1, "z"),
-				pathFinding("a-path", 0.9, basetypes.OriginASTResolved, 1, "a"),
-			},
-			wantLabels: []string{"a-path"},
-		},
-		{
 			name:   "pathless findings remain distinct",
-			policy: PathRetentionHighestConfidence,
+			policy: PathRetentionSemanticDedup,
 			findings: []*types.Finding{
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "first", FilePath: "a.go", StartLine: 1},
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "second", FilePath: "a.go", StartLine: 2},
@@ -89,11 +65,11 @@ func TestPathRetentionPolicyValidation(t *testing.T) {
 	if DefaultEngineConfig().PathRetention != PathRetentionCoveredPathDedup {
 		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
 	}
-	config := NewEngineConfig()
-	config.PathRetention = "unknown"
-	engine := New(Resources{}, &rule.RuleSet{}, config)
-	if err := engine.ValidateModes(); err == nil {
-		t.Fatal("ValidateModes() error = nil")
+	for _, value := range []PathRetentionPolicy{"unknown", "highest_confidence"} {
+		config := NewEngineConfig()
+		config.PathRetention = value
+		engine := New(Resources{}, &rule.RuleSet{}, config)
+		require.Error(t, engine.ValidateModes())
 	}
 }
 

@@ -99,7 +99,7 @@ func assertRetainedQuery(t *testing.T, service *queryserv.Service, test retentio
 	}
 	for _, policy := range []chaindedup.RetentionPolicy{
 		chaindedup.RetentionSemanticDedup, chaindedup.RetentionNodeEdgeDedup,
-		chaindedup.RetentionCoveredPathDedup, chaindedup.RetentionHighestConfidence,
+		chaindedup.RetentionCoveredPathDedup,
 		chaindedup.RetentionExactChainDedup, chaindedup.RetentionFunctionFlowDedup,
 	} {
 		selected, err := chaindedup.Deduplicate(candidates, policy)
@@ -112,9 +112,6 @@ func assertRetainedQuery(t *testing.T, service *queryserv.Service, test retentio
 		}
 		if request.Profile == basetypes.FlowCall && (policy == chaindedup.RetentionExactChainDedup || policy == chaindedup.RetentionFunctionFlowDedup) {
 			require.Len(t, selected, len(result.Paths), "explicit recursive function occurrences must stay distinct")
-		}
-		if policy == chaindedup.RetentionHighestConfidence {
-			require.Len(t, selected, 1)
 		}
 	}
 	after, err := json.Marshal(result)

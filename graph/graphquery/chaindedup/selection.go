@@ -61,7 +61,7 @@ func candidateIdentity(candidate Candidate, policy RetentionPolicy) (selectionId
 	return key, key.path != ""
 }
 
-// legacyIdentity preserves the original four policies and their normalization contracts.
+// legacyIdentity preserves the remaining original policies and their normalization contracts.
 func legacyIdentity(candidate Candidate, policy RetentionPolicy) (selectionIdentity, bool) {
 	nodes := NormalizeNodes(candidate.Nodes)
 	key := selectionIdentity{group: candidate.GroupKey, path: PathID(nodes)}
@@ -73,8 +73,6 @@ func legacyIdentity(candidate Candidate, policy RetentionPolicy) (selectionIdent
 		if len(candidate.Relations) > 0 {
 			key.path = semanticRelationID(nodes, candidate.Relations)
 		}
-	case RetentionHighestConfidence:
-		key.group, key.path = bestGroup(candidate, nodes), endpointKey(nodes)
 	case RetentionNodeEdgeDedup:
 		key.path = StrictPathID(nodes, candidate.Edges)
 	}

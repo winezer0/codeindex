@@ -81,7 +81,7 @@ func TestRecursiveSourceAcceptance(t *testing.T) {
 					require.Contains(t, result.TruncationReasons, graphquery.TruncationMaxNodeOccurrences)
 					require.Equal(t, toolscontract.FlowPairFound, result.Pairs[0].State)
 					require.Equal(t, toolscontract.FlowPairIncomplete, result.Pairs[1].State)
-					for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact, chaindedup.QueryNearbyLine} {
+					for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryNearbyLine} {
 						selected, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID, unreachableID}, FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: profile, MaxDepth: 1024, Limit: 200, MaxNodeOccurrences: limit, ResultDedup: scheme}})
 						require.NoError(t, err)
 						require.NotEmpty(t, selected.PathSelection)

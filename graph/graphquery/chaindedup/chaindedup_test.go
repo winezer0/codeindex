@@ -55,16 +55,6 @@ func TestRetainConservativeHandlesContainmentAndConfidence(t *testing.T) {
 	}
 }
 
-func TestRetainBestPrefersShorterPathOnEqualConfidence(t *testing.T) {
-	indexes, err := Retain([]Candidate{
-		{Nodes: []string{"a", "b", "c"}, GroupKey: "source\x00sink", Confidence: 0.9, StableKey: "long"},
-		{Nodes: []string{"a", "c"}, GroupKey: "source\x00sink", Confidence: 0.9, StableKey: "short"},
-	}, RetentionHighestConfidence)
-	if err != nil || len(indexes) != 1 || indexes[0] != 1 {
-		t.Fatalf("Retain() = %v, %v; want the shorter path", indexes, err)
-	}
-}
-
 func TestRetainOrderingIsIndependentOfInputOrder(t *testing.T) {
 	first := []Candidate{
 		{Nodes: []string{"a", "b"}, Confidence: 0.8, StableKey: "short"},

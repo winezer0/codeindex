@@ -14,16 +14,15 @@ import (
 type PathRetentionPolicy string
 
 const (
-	PathRetentionSemanticDedup     PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionSemanticDedup)
-	PathRetentionHighestConfidence PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionHighestConfidence)
-	PathRetentionCoveredPathDedup  PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionCoveredPathDedup)
-	PathRetentionNodeEdgeDedup     PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionNodeEdgeDedup)
+	PathRetentionSemanticDedup    PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionSemanticDedup)
+	PathRetentionCoveredPathDedup PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionCoveredPathDedup)
+	PathRetentionNodeEdgeDedup    PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionNodeEdgeDedup)
 )
 
 // Valid reports whether the retention policy is supported.
 func (p PathRetentionPolicy) Valid() bool {
 	switch p {
-	case PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
+	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
 		return true
 	default:
 		return false
@@ -80,11 +79,6 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 			writeIdentityPart(&builder, part)
 		}
 		return builder.String()
-	case PathRetentionHighestConfidence:
-		if identity, ok := pathRetentionIdentity(finding); ok {
-			return contextKey + identity
-		}
-		return contextKey + "unique:" + findingStableIdentity(finding)
 	default:
 		return contextKey
 	}
@@ -153,24 +147,6 @@ func compareResolutionState(left, right basetypes.QueryResolutionState) int {
 		return -1
 	}
 	return 0
-}
-
-// pathRetentionIdentity returns the group identity for a graph path finding.
-func pathRetentionIdentity(finding *types.Finding) (string, bool) {
-	if finding == nil || len(finding.Path) == 0 || finding.Subject == nil || finding.Target == nil ||
-		finding.Subject.ID == "" || finding.Target.ID == "" {
-		return "", false
-	}
-	var builder strings.Builder
-	for _, part := range []string{
-		finding.RuleID,
-		string(finding.RuleType),
-		finding.Subject.ID,
-		finding.Target.ID,
-	} {
-		writeIdentityPart(&builder, part)
-	}
-	return builder.String(), true
 }
 
 // compareConfidence compares finite confidence values in descending order.

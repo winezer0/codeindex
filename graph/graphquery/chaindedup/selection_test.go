@@ -111,6 +111,8 @@ func TestRepresentativeRankingAndInputOrder(t *testing.T) {
 			a, b := queryCandidate(9, "exec.Run"), queryCandidate(20, "exec.Run")
 			a.PathLength, a.StableKey = 2, "b"
 			b.Confidence, b.PathLength, b.StableKey = test.confidence, test.length, test.stable
+			require.Equal(t, test.want == 1, PreferRepresentative(b, a))
+			require.False(t, PreferRepresentative(a, a))
 			got, err := Retain([]Candidate{a, b}, RetentionFunctionFlowDedup)
 			require.NoError(t, err)
 			require.Equal(t, []int{test.want}, got)
@@ -123,7 +125,7 @@ func TestRepresentativeRankingAndInputOrder(t *testing.T) {
 
 // TestDetailedSelectionReusesOriginalPolicies checks metadata ownership for legacy algorithms.
 func TestDetailedSelectionReusesOriginalPolicies(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionNodeEdgeDedup, RetentionCoveredPathDedup, RetentionHighestConfidence} {
+	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionNodeEdgeDedup, RetentionCoveredPathDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			a, b := queryCandidate(9, "exec.Run"), queryCandidate(14, "exec.Run")
 			a.Nodes, b.Nodes = []string{"a", "b"}, []string{"a", "b"}

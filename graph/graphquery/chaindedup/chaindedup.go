@@ -13,16 +13,13 @@ import (
 	"github.com/winezer0/parser/contenthash"
 )
 
-// RetentionPolicy selects one chain identity or endpoint compression policy per call.
+// RetentionPolicy selects one chain identity policy per call.
 // Entry representation selection is an explicit stage provided by RetainEntries.
 type RetentionPolicy string
 
 const (
 	// RetentionSemanticDedup keeps one representative for each group and semantic path.
 	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
-	// RetentionHighestConfidence keeps the best path for each group and endpoint pair.
-	// This lossy compression can discard different intermediate branches, not only duplicates.
-	RetentionHighestConfidence RetentionPolicy = "highest_confidence"
 	// RetentionCoveredPathDedup removes covered paths within the same semantic group.
 	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"
 	// RetentionNodeEdgeDedup deduplicates within each group by nodes and ordered edge kinds.
@@ -62,7 +59,7 @@ var ErrUnsupportedPolicy = errors.New("chaindedup: unsupported retention policy"
 
 // Valid reports whether the retention policy is supported.
 func (p RetentionPolicy) Valid() bool {
-	return p == RetentionSemanticDedup || p == RetentionHighestConfidence || p == RetentionCoveredPathDedup || p == RetentionNodeEdgeDedup ||
+	return p == RetentionSemanticDedup || p == RetentionCoveredPathDedup || p == RetentionNodeEdgeDedup ||
 		p == RetentionExactChainDedup || p == RetentionFunctionFlowDedup
 }
 
@@ -185,9 +182,15 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 	return result
 }
 
+// PreferRepresentative ranks members of an already-proven equivalent group.
+// It does not determine equivalence or discard independent chains.
+func PreferRepresentative(candidate, current Candidate) bool {
+	return preferred(candidate, current, RetentionExactChainDedup)
+}
+
 // preferred applies the selected policy's evidence and deterministic tie-breaking order.
 func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
-	if policy == RetentionHighestConfidence || policy == RetentionExactChainDedup || policy == RetentionFunctionFlowDedup {
+	if policy == RetentionExactChainDedup || policy == RetentionFunctionFlowDedup {
 		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
 			return confidence > 0
 		}
@@ -237,22 +240,6 @@ func candidatePathID(candidate Candidate) string {
 		return StrictPathID(candidate.Nodes, candidate.Edges)
 	}
 	return PathID(candidate.Nodes)
-}
-
-// bestGroup respects an explicit caller boundary before using the endpoint pair.
-func bestGroup(candidate Candidate, nodes []string) string {
-	if candidate.GroupKey != "" {
-		return candidate.GroupKey
-	}
-	return endpointKey(nodes)
-}
-
-// endpointKey identifies the start and target independently of intermediate nodes.
-func endpointKey(nodes []string) string {
-	if len(nodes) == 0 {
-		return ""
-	}
-	return nodes[0] + "\x00" + nodes[len(nodes)-1]
 }
 
 // candidateLength prefers caller-supplied lengths and otherwise counts the supplied facts.

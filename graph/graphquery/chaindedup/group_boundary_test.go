@@ -9,7 +9,7 @@ import (
 
 // TestRetentionPoliciesRespectGroups verifies ownership independently of path equality and ranking.
 func TestRetentionPoliciesRespectGroups(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionHighestConfidence, RetentionCoveredPathDedup, RetentionNodeEdgeDedup} {
+	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionCoveredPathDedup, RetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			candidates := []Candidate{
 				{Nodes: []string{"a", "b"}, GroupKey: "one", Edges: []string{string(basetypes.EdgeCalls)}, Confidence: 0.7, StableKey: "one-weak"},

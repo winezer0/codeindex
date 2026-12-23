@@ -36,7 +36,6 @@ func TestQuerySchemesComposeEntrySelection(t *testing.T) {
 		{QueryEntries, []EntrySelection{{Primary: 1, Alternatives: []int{0}}}},
 		{QueryCovered, []EntrySelection{{Primary: 1, Alternatives: []int{0}}}},
 		{QueryFunctionFlow, []EntrySelection{{Primary: 1, Alternatives: []int{0}}}},
-		{QueryCompact, []EntrySelection{{Primary: 0}, {Primary: 1}}},
 	} {
 		t.Run(string(test.scheme), func(t *testing.T) {
 			inputs := []QueryCandidate{schemeCandidate(handler), schemeCandidate(route)}
@@ -55,7 +54,7 @@ func TestQuerySchemesComposeEntrySelection(t *testing.T) {
 // TestQuerySchemesKeepIncompleteAndUnknownFacts prevents cosmetic selection hiding uncertainty.
 func TestQuerySchemesKeepIncompleteAndUnknownFacts(t *testing.T) {
 	route, _ := entryPrefixCandidates()
-	for _, scheme := range []QueryScheme{QueryExact, QueryEntries, QueryCovered, QueryFunctionFlow, QueryCompact} {
+	for _, scheme := range []QueryScheme{QueryExact, QueryEntries, QueryCovered, QueryFunctionFlow} {
 		t.Run(string(scheme), func(t *testing.T) {
 			a, b := schemeCandidate(route), schemeCandidate(route)
 			a.Incomplete, b.Incomplete = true, true
@@ -69,11 +68,13 @@ func TestQuerySchemesKeepIncompleteAndUnknownFacts(t *testing.T) {
 	got, err := SelectQuery([]QueryCandidate{a, b}, QueryExact)
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
-	_, err = SelectQuery(nil, "unknown")
-	require.ErrorIs(t, err, ErrUnsupportedPolicy)
+	for _, scheme := range []QueryScheme{"unknown", "compact"} {
+		_, err = SelectQuery(nil, scheme)
+		require.ErrorIs(t, err, ErrUnsupportedPolicy)
+	}
 }
 
-// TestQuerySchemesDistinguishOccurrencesAndBranches checks explicit function and lossy modes.
+// TestQuerySchemesDistinguishOccurrencesAndBranches checks explicit function modes.
 func TestQuerySchemesDistinguishOccurrencesAndBranches(t *testing.T) {
 	route, _ := entryPrefixCandidates()
 	a, b := schemeCandidate(route), schemeCandidate(route)
@@ -90,7 +91,4 @@ func TestQuerySchemesDistinguishOccurrencesAndBranches(t *testing.T) {
 	got, err = SelectQuery([]QueryCandidate{a, b}, QueryFunctionFlow)
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
-	got, err = SelectQuery([]QueryCandidate{a, b}, QueryCompact)
-	require.NoError(t, err)
-	require.Equal(t, []EntrySelection{{Primary: 0, Alternatives: []int{1}}}, got)
 }

@@ -13,12 +13,11 @@ import (
 )
 
 const (
-	flowPathRetentionSemanticDedup     = string(chaindedup.RetentionSemanticDedup)
-	flowPathRetentionHighestConfidence = string(chaindedup.RetentionHighestConfidence)
-	flowPathRetentionCoveredPathDedup  = string(chaindedup.RetentionCoveredPathDedup)
-	flowPathRetentionNodeEdgeDedup     = string(chaindedup.RetentionNodeEdgeDedup)
-	flowPathCandidateMultiplier        = 4
-	flowPathCandidateLimit             = 500
+	flowPathRetentionSemanticDedup    = string(chaindedup.RetentionSemanticDedup)
+	flowPathRetentionCoveredPathDedup = string(chaindedup.RetentionCoveredPathDedup)
+	flowPathRetentionNodeEdgeDedup    = string(chaindedup.RetentionNodeEdgeDedup)
+	flowPathCandidateMultiplier       = 4
+	flowPathCandidateLimit            = 500
 )
 
 // normalizeFlowPathRetention validates the public WebUI retention option.
@@ -28,7 +27,7 @@ func normalizeFlowPathRetention(value string) (string, error) {
 		return flowPathRetentionSemanticDedup, nil
 	}
 	switch value {
-	case flowPathRetentionSemanticDedup, flowPathRetentionHighestConfidence, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup:
+	case flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup:
 		return value, nil
 	default:
 		return "", errors.New("invalid path_retention")

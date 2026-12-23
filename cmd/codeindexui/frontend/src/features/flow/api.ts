@@ -19,7 +19,7 @@ export function resolveFlowAnchors(input: { source_patterns?: string[]; sink_pat
 // loadCallTree retrieves bounded caller or callee paths for one node.
 export type FlowPathSort = 'confidence' | 'shortest' | 'longest' | 'original'
 
-export type FlowPathRetention = 'semantic_dedup' | 'highest_confidence' | 'covered_path_dedup' | 'node_edge_dedup'
+export type FlowPathRetention = 'semantic_dedup' | 'covered_path_dedup' | 'node_edge_dedup'
 
 export function loadCallTree(direction: 'callers' | 'callees', roots: string[], depth = 4, maxNodes = 500, signal?: AbortSignal, confidence?: { origins?: string[]; states?: string[] }, packageFilter = '', pathSort: FlowPathSort = 'confidence', pathRetention: FlowPathRetention = 'semantic_dedup'): Promise<FlowResult> {
   const params = new URLSearchParams({ depth: String(depth), maxNodes: String(maxNodes) })

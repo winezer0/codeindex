@@ -2,7 +2,7 @@
 
 `resultdedup.Merge` 接收调用方校验后的结果，不读取图、规则库或审计状态。依赖方向为业务适配器 → 本包 → `chaindedup`／`chainfuncsflow`，基础链路工具不认识规则。
 
-省略方案时仍执行原有顺序：精确链路去重 → 不含端点 API 的具体函数调用流归并。前者复用 `RetentionExactChainDedup`；后者复用纯函数流投影及 `HighestConfidence` 代表选择，保持置信度、长度、稳定身份排序。两阶段均返回原始输入中的代表，不拼接证据。
+省略方案时仍执行原有顺序：精确链路去重 → 不含端点 API 的具体函数调用流归并。前者复用 `RetentionExactChainDedup`；后者复用纯函数流投影及 `PreferRepresentative` 组内代表排序，保持置信度、长度、稳定身份排序。两阶段均返回原始输入中的代表，不拼接证据。
 
 `Merge(candidates, scheme)` 新增显式方案：
 

@@ -9,12 +9,12 @@ import (
 // TestRenamedPolicyContract checks public values without keeping aliases for old names.
 func TestRenamedPolicyContract(t *testing.T) {
 	for _, policy := range []RetentionPolicy{
-		RetentionSemanticDedup, RetentionHighestConfidence, RetentionCoveredPathDedup,
+		RetentionSemanticDedup, RetentionCoveredPathDedup,
 		RetentionNodeEdgeDedup, RetentionExactChainDedup, RetentionFunctionFlowDedup,
 	} {
 		t.Run(string(policy), func(t *testing.T) { require.True(t, policy.Valid()) })
 	}
-	for _, policy := range []RetentionPolicy{"", "all", "best", "strict", "conservative", "unknown"} {
+	for _, policy := range []RetentionPolicy{"", "all", "best", "strict", "conservative", "unknown", "highest_confidence"} {
 		t.Run("reject/"+string(policy), func(t *testing.T) {
 			require.False(t, policy.Valid())
 			_, err := Retain(nil, policy)

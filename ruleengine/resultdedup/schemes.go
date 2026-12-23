@@ -57,10 +57,7 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 		return nil, err
 	}
 	if scheme == SchemeFunctionFlow {
-		groups, err = reconcileFunctions(groups, candidates)
-		if err != nil {
-			return nil, err
-		}
+		groups = reconcileFunctions(groups, candidates)
 	}
 	if scheme == SchemeOperation {
 		groups = reconcileOperations(groups, candidates)
@@ -90,7 +87,7 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 }
 
 // reconcileFunctions reuses native retention within identical API-independent concrete flows.
-func reconcileFunctions(groups []chaindedup.EntrySelection, candidates []Candidate) ([]chaindedup.EntrySelection, error) {
+func reconcileFunctions(groups []chaindedup.EntrySelection, candidates []Candidate) []chaindedup.EntrySelection {
 	owners := make(map[string]int)
 	result := make([]chaindedup.EntrySelection, 0, len(groups))
 	for _, group := range groups {
@@ -108,23 +105,14 @@ func reconcileFunctions(groups []chaindedup.EntrySelection, candidates []Candida
 			continue
 		}
 		previous := result[owner]
-		choices := []chaindedup.Candidate{candidates[previous.Primary].Chain, candidate.Chain}
-		for index := range choices {
-			choices[index].Nodes = []string{key}
-			choices[index].GroupKey = key
-		}
-		retained, err := chaindedup.Retain(choices, chaindedup.RetentionHighestConfidence)
-		if err != nil {
-			return nil, err
-		}
-		if retained[0] == 1 {
+		if chaindedup.PreferRepresentative(candidate.Chain, candidates[previous.Primary].Chain) {
 			previous, group = group, previous
 		}
 		previous.Alternatives = append(previous.Alternatives, group.Primary)
 		previous.Alternatives = append(previous.Alternatives, group.Alternatives...)
 		result[owner] = previous
 	}
-	return result, nil
+	return result
 }
 
 // reconcileOperations covers direct syntax only when exactly one retained chain owns the operation.

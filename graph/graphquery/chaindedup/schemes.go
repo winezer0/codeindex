@@ -10,13 +10,12 @@ const (
 	QueryEntries      QueryScheme = "entries"
 	QueryCovered      QueryScheme = "covered"
 	QueryFunctionFlow QueryScheme = "function_flow"
-	QueryCompact      QueryScheme = "compact"
 	QueryNearbyLine   QueryScheme = "nearby_line"
 )
 
 // Valid reports supported explicit result views; an empty scheme means no additional view.
 func (scheme QueryScheme) Valid() bool {
-	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryCompact || scheme == QueryNearbyLine
+	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryNearbyLine
 }
 
 // QueryCandidate carries chain and entry facts from the same original observation.
@@ -50,7 +49,7 @@ func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelect
 			entries[index].GroupKey = ""
 		}
 	}
-	if scheme != "" && scheme != QueryExact && scheme != QueryCompact {
+	if scheme != "" && scheme != QueryExact {
 		groups = RetainEntries(entries)
 	}
 	if scheme == "" {
@@ -62,8 +61,6 @@ func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelect
 		policy = RetentionCoveredPathDedup
 	case QueryFunctionFlow:
 		policy = RetentionFunctionFlowDedup
-	case QueryCompact:
-		policy = RetentionHighestConfidence
 	}
 	inputs := make([]Candidate, len(groups))
 	for index, group := range groups {
