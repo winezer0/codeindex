@@ -23,8 +23,8 @@ import { SecurityExportDialog } from './security_export_dialog'
 const severityOptions = ['critical', 'high', 'medium', 'low', 'info']
 const ruleTypeOptions = ['call/NODE', 'call/CODE', 'taint/NODE', 'taint/CODE', 'direct/CODE']
 const EMPTY_CANDIDATES: Candidate[] = []
-const pathRetentionOptions: PathRetention[] = ['all', 'best', 'conservative', 'strict']
-const defaultPathRetention: PathRetention = 'conservative'
+const pathRetentionOptions: PathRetention[] = ['semantic_dedup', 'highest_confidence', 'covered_path_dedup', 'node_edge_dedup']
+const defaultPathRetention: PathRetention = 'covered_path_dedup'
 
 export function SecurityPage({ status, onReport, initialRuleID = '', onManageRules }: { status: Status; onReport: (report: AuditReport) => void; initialRuleID?: string; onManageRules?: () => void }) {
   const { t, labelSeverity } = useI18n()
@@ -431,18 +431,18 @@ function matchesRuleMetadata(rule: SecurityRule, modes: string[], locates: strin
   return matches(rule.match.trim(), modes) && matches((rule.locate || '').trim(), locates) && (languages.length === 0 || ruleLanguages.some((value) => matches(value, languages)))
 }
 
-function pathRetentionLabel(value: PathRetention, translate: (key: 'deduplicationAll' | 'deduplicationBest' | 'deduplicationConservative' | 'deduplicationStrict') => string): string {
-  if (value === 'strict') return translate('deduplicationStrict')
-  if (value === 'best') return translate('deduplicationBest')
-  if (value === 'conservative') return translate('deduplicationConservative')
-  return translate('deduplicationAll')
+function pathRetentionLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedup' | 'deduplicationHighestConfidence' | 'deduplicationCoveredPathDedup' | 'deduplicationNodeEdgeDedup') => string): string {
+  if (value === 'node_edge_dedup') return translate('deduplicationNodeEdgeDedup')
+  if (value === 'highest_confidence') return translate('deduplicationHighestConfidence')
+  if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedup')
+  return translate('deduplicationSemanticDedup')
 }
 
-function pathRetentionShortLabel(value: PathRetention, translate: (key: 'deduplicationAllShort' | 'deduplicationBestShort' | 'deduplicationConservativeShort' | 'deduplicationStrictShort') => string): string {
-  if (value === 'strict') return translate('deduplicationStrictShort')
-  if (value === 'best') return translate('deduplicationBestShort')
-  if (value === 'conservative') return translate('deduplicationConservativeShort')
-  return translate('deduplicationAllShort')
+function pathRetentionShortLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedupShort' | 'deduplicationHighestConfidenceShort' | 'deduplicationCoveredPathDedupShort' | 'deduplicationNodeEdgeDedupShort') => string): string {
+  if (value === 'node_edge_dedup') return translate('deduplicationNodeEdgeDedupShort')
+  if (value === 'highest_confidence') return translate('deduplicationHighestConfidenceShort')
+  if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedupShort')
+  return translate('deduplicationSemanticDedupShort')
 }
 
 function securityRuleType(rule: SecurityRule): string {

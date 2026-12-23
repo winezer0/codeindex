@@ -28,7 +28,7 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
   const [states, setStates] = useState<ResolutionState[]>(() => storedFlowList('states') as ResolutionState[])
   const [classifications, setClassifications] = useState<PathClassification[]>([])
   const [pathSort, setPathSort] = useState<FlowPathSort>('confidence')
-  const [pathRetention, setPathRetention] = useState<FlowPathRetention>('all')
+  const [pathRetention, setPathRetention] = useState<FlowPathRetention>('semantic_dedup')
   const [nodeKinds, setNodeKinds] = useState<string[]>(() => {
     const values = new URLSearchParams(location.search).getAll('flow_node_kind')
     return values.length > 0 ? values : storedFlowNodeKinds()
@@ -215,10 +215,10 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
           <label className="flow-result-sort flow-result-sort-separated">
             <span>{t('pathFilter')}:</span>
             <select value={pathRetention} onChange={(event) => setPathRetention(event.target.value as FlowPathRetention)}>
-              <option value="all">{t('retentionAll')}</option>
-              <option value="best">{t('retentionBest')}</option>
-              <option value="conservative">{t('retentionConservative')}</option>
-              <option value="strict">{t('retentionStrict')}</option>
+              <option value="semantic_dedup">{t('retentionSemanticDedup')}</option>
+              <option value="highest_confidence">{t('retentionHighestConfidence')}</option>
+              <option value="covered_path_dedup">{t('retentionCoveredPathDedup')}</option>
+              <option value="node_edge_dedup">{t('retentionNodeEdgeDedup')}</option>
             </select>
           </label>
           <label className="flow-result-sort flow-result-sort-separated">

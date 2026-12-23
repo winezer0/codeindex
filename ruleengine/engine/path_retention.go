@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery/pathdedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/parser/basetypes"
@@ -14,16 +14,16 @@ import (
 type PathRetentionPolicy string
 
 const (
-	PathRetentionAll          PathRetentionPolicy = "all"
-	PathRetentionBest         PathRetentionPolicy = "best"
-	PathRetentionConservative PathRetentionPolicy = "conservative"
-	PathRetentionStrict       PathRetentionPolicy = "strict"
+	PathRetentionSemanticDedup     PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionSemanticDedup)
+	PathRetentionHighestConfidence PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionHighestConfidence)
+	PathRetentionCoveredPathDedup  PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionCoveredPathDedup)
+	PathRetentionNodeEdgeDedup     PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionNodeEdgeDedup)
 )
 
 // Valid reports whether the retention policy is supported.
 func (p PathRetentionPolicy) Valid() bool {
 	switch p {
-	case PathRetentionAll, PathRetentionBest, PathRetentionConservative, PathRetentionStrict:
+	case PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
 		return true
 	default:
 		return false
@@ -35,12 +35,12 @@ func retainPaths(findings []*types.Finding, policy PathRetentionPolicy) []*types
 	if len(findings) < 2 {
 		return findings
 	}
-	candidates := make([]pathdedup.Candidate, len(findings))
+	candidates := make([]chaindedup.Candidate, len(findings))
 	for index, finding := range findings {
 		if finding == nil {
 			continue
 		}
-		candidates[index] = pathdedup.Candidate{
+		candidates[index] = chaindedup.Candidate{
 			Nodes:      types.SemanticPathNodeIdentities(finding.Path),
 			Edges:      types.SemanticPathEdgeKinds(finding.Path),
 			GroupKey:   retentionGroupKey(finding, policy),
@@ -52,7 +52,7 @@ func retainPaths(findings []*types.Finding, policy PathRetentionPolicy) []*types
 			Relations:  findingCoverageRelations(finding),
 		}
 	}
-	indexes, err := pathdedup.Retain(candidates, pathdedup.RetentionPolicy(policy))
+	indexes, err := chaindedup.Retain(candidates, chaindedup.RetentionPolicy(policy))
 	if err != nil {
 		return findings
 	}
@@ -74,13 +74,13 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	writeIdentityPart(&context, string(finding.QueryShape))
 	contextKey := context.String()
 	switch policy {
-	case PathRetentionAll, PathRetentionConservative, PathRetentionStrict:
+	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup:
 		var builder strings.Builder
 		for _, part := range []string{contextKey, finding.RuleID, string(finding.RuleType), string(finding.Locate), string(finding.ConfirmationKind)} {
 			writeIdentityPart(&builder, part)
 		}
 		return builder.String()
-	case PathRetentionBest:
+	case PathRetentionHighestConfidence:
 		if identity, ok := pathRetentionIdentity(finding); ok {
 			return contextKey + identity
 		}
@@ -91,11 +91,11 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 }
 
 // findingCoverageRelations retains semantic constraints and per-edge provenance.
-func findingCoverageRelations(finding *types.Finding) []pathdedup.Relation {
-	result := make([]pathdedup.Relation, len(finding.Path))
+func findingCoverageRelations(finding *types.Finding) []chaindedup.Relation {
+	result := make([]chaindedup.Relation, len(finding.Path))
 	for index, hop := range finding.Path {
 		if hop.Edge != nil {
-			result[index] = pathdedup.Relation{Identity: hop.Edge.CoverageIdentity(), Origin: hop.Edge.Origin, State: hop.Edge.ResolutionState}
+			result[index] = chaindedup.Relation{Identity: hop.Edge.CoverageIdentity(), Origin: hop.Edge.Origin, State: hop.Edge.ResolutionState}
 		}
 	}
 	return result

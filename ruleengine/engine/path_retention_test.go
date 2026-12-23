@@ -20,19 +20,19 @@ func TestRetainPaths(t *testing.T) {
 	}{
 		{
 			name:       "all retains every path",
-			policy:     PathRetentionAll,
+			policy:     PathRetentionSemanticDedup,
 			findings:   equivalentPaths(),
 			wantLabels: []string{"short", "weak", "strong"},
 		},
 		{
 			name:       "best prefers confidence then tier",
-			policy:     PathRetentionBest,
+			policy:     PathRetentionHighestConfidence,
 			findings:   equivalentPaths(),
 			wantLabels: []string{"strong"},
 		},
 		{
 			name:   "best prefers shorter path for equal confidence",
-			policy: PathRetentionBest,
+			policy: PathRetentionHighestConfidence,
 			findings: []*types.Finding{
 				pathFinding("heuristic", 0.9, basetypes.OriginTextMatched, 1, "a"),
 				pathFinding("ast", 0.9, basetypes.OriginASTResolved, 2, "b"),
@@ -41,7 +41,7 @@ func TestRetainPaths(t *testing.T) {
 		},
 		{
 			name:   "best uses path fingerprint as deterministic final tie break",
-			policy: PathRetentionBest,
+			policy: PathRetentionHighestConfidence,
 			findings: []*types.Finding{
 				pathFinding("z-path", 0.9, basetypes.OriginASTResolved, 1, "z"),
 				pathFinding("a-path", 0.9, basetypes.OriginASTResolved, 1, "a"),
@@ -50,7 +50,7 @@ func TestRetainPaths(t *testing.T) {
 		},
 		{
 			name:   "pathless findings remain distinct",
-			policy: PathRetentionBest,
+			policy: PathRetentionHighestConfidence,
 			findings: []*types.Finding{
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "first", FilePath: "a.go", StartLine: 1},
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "second", FilePath: "a.go", StartLine: 2},
@@ -64,7 +64,7 @@ func TestRetainPaths(t *testing.T) {
 			if len(result) != len(test.wantLabels) {
 				t.Fatalf("retainPaths() length = %d, want %d", len(result), len(test.wantLabels))
 			}
-			if test.policy == PathRetentionAll {
+			if test.policy == PathRetentionSemanticDedup {
 				got := make(map[string]bool, len(result))
 				for _, finding := range result {
 					got[finding.Message] = true
@@ -86,7 +86,7 @@ func TestRetainPaths(t *testing.T) {
 }
 
 func TestPathRetentionPolicyValidation(t *testing.T) {
-	if DefaultEngineConfig().PathRetention != PathRetentionConservative {
+	if DefaultEngineConfig().PathRetention != PathRetentionCoveredPathDedup {
 		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
 	}
 	config := NewEngineConfig()
@@ -103,7 +103,7 @@ func TestEngineDefaultPathCoverage(t *testing.T) {
 	short := nodeSequenceFinding("rule", 0.9, "contained", "b", "c")
 	branch := nodeSequenceFinding("rule", 0.9, "branch", "a", "c", "d")
 	all := NewEngineConfig()
-	all.PathRetention = PathRetentionAll
+	all.PathRetention = PathRetentionSemanticDedup
 	for _, tt := range []struct {
 		name    string
 		configs []EngineConfig
@@ -130,7 +130,7 @@ func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testi
 	resolved := equivalentNodePathFinding("resolved", 0.9, "calls", "resolved")
 	potential := equivalentNodePathFinding("potential", 0.9, "calls", "potential")
 	for _, findings := range [][]*types.Finding{{potential, resolved}, {resolved, potential}} {
-		result := retainPaths(findings, PathRetentionAll)
+		result := retainPaths(findings, PathRetentionSemanticDedup)
 		if len(result) != 1 {
 			t.Fatalf("retainPaths() = %d findings, want 1", len(result))
 		}
@@ -143,7 +143,7 @@ func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testi
 func TestRetainPathsConservativePreservesDifferentRules(t *testing.T) {
 	first := nodeSequenceFinding("rule-a", 0.8, "first", "source", "sink")
 	second := nodeSequenceFinding("rule-b", 0.9, "second", "source", "sink")
-	result := retainPaths([]*types.Finding{first, second}, PathRetentionConservative)
+	result := retainPaths([]*types.Finding{first, second}, PathRetentionCoveredPathDedup)
 	if len(result) != 2 {
 		t.Fatalf("result = %#v, want both rule associations", result)
 	}
@@ -152,7 +152,7 @@ func TestRetainPathsConservativePreservesDifferentRules(t *testing.T) {
 func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "middle")
 	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
 	if len(result) != 1 || result[0].Message != "long" {
 		t.Fatalf("result = %#v, want only long path", result)
 	}
@@ -161,7 +161,7 @@ func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
 func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.9, "short", "source", "middle")
 	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))
 	}
@@ -170,7 +170,7 @@ func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
 func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "sink")
 	long := nodeSequenceFinding("same-rule", 0.9, "long", "source", "middle", "other", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionConservative)
+	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))
 	}
@@ -181,7 +181,7 @@ func TestRetainPathsStrictDeduplicatesWithinRule(t *testing.T) {
 	weak := nodeSequenceFindingWithEdgeKind("rule-a", 0.7, "weak", "calls", "source", "sink")
 	strong := nodeSequenceFindingWithEdgeKind("rule-a", 0.9, "strong", "calls", "source", "sink")
 	differentEdge := nodeSequenceFindingWithEdgeKind("rule-a", 0.99, "different-edge", "spawns", "source", "sink")
-	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionStrict)
+	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionNodeEdgeDedup)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want 2", len(result))
 	}
@@ -198,11 +198,11 @@ func TestPathRetentionPolicyValidationRejectsShortest(t *testing.T) {
 	if PathRetentionPolicy("shortest").Valid() {
 		t.Fatal("shortest policy must be removed")
 	}
-	if !PathRetentionConservative.Valid() {
-		t.Fatal("conservative policy must be supported")
+	if !PathRetentionCoveredPathDedup.Valid() {
+		t.Fatal("covered_path_dedup policy must be supported")
 	}
-	if !PathRetentionStrict.Valid() {
-		t.Fatal("strict policy must be supported")
+	if !PathRetentionNodeEdgeDedup.Valid() {
+		t.Fatal("node_edge_dedup policy must be supported")
 	}
 }
 

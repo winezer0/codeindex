@@ -1,4 +1,4 @@
-package pathdedup
+package chaindedup
 
 import "testing"
 
@@ -25,7 +25,7 @@ func TestRetainAllUsesGroupAndPathIdentity(t *testing.T) {
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-a", Confidence: 0.8, StableKey: "z"},
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-a", Confidence: 0.9, StableKey: "a"},
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-b", Confidence: 0.9, StableKey: "b"},
-	}, RetentionAll)
+	}, RetentionSemanticDedup)
 	if err != nil || len(indexes) != 2 || indexes[0] != 1 || indexes[1] != 2 {
 		t.Fatalf("Retain() = %v, %v", indexes, err)
 	}
@@ -36,7 +36,7 @@ func TestRetainConservativeHandlesContainmentAndConfidence(t *testing.T) {
 		{Nodes: []string{"a", "b"}, Confidence: 0.8, StableKey: "short"},
 		{Nodes: []string{"a", "b", "c"}, Confidence: 0.8, StableKey: "long"},
 		{Nodes: []string{"x", "b"}, Confidence: 0.9, StableKey: "other"},
-	}, RetentionConservative)
+	}, RetentionCoveredPathDedup)
 	if err != nil || len(indexes) != 2 {
 		t.Fatalf("Retain() = %v, %v", indexes, err)
 	}
@@ -49,7 +49,7 @@ func TestRetainConservativeHandlesContainmentAndConfidence(t *testing.T) {
 	indexes, err = Retain([]Candidate{
 		{Nodes: []string{"a", "b"}, Confidence: 0.9, StableKey: "short"},
 		{Nodes: []string{"a", "b", "c"}, Confidence: 0.8, StableKey: "long"},
-	}, RetentionConservative)
+	}, RetentionCoveredPathDedup)
 	if err != nil || len(indexes) != 2 {
 		t.Fatalf("higher-confidence short path result = %v, %v", indexes, err)
 	}
@@ -59,7 +59,7 @@ func TestRetainBestPrefersShorterPathOnEqualConfidence(t *testing.T) {
 	indexes, err := Retain([]Candidate{
 		{Nodes: []string{"a", "b", "c"}, GroupKey: "source\x00sink", Confidence: 0.9, StableKey: "long"},
 		{Nodes: []string{"a", "c"}, GroupKey: "source\x00sink", Confidence: 0.9, StableKey: "short"},
-	}, RetentionBest)
+	}, RetentionHighestConfidence)
 	if err != nil || len(indexes) != 1 || indexes[0] != 1 {
 		t.Fatalf("Retain() = %v, %v; want the shorter path", indexes, err)
 	}
@@ -72,8 +72,8 @@ func TestRetainOrderingIsIndependentOfInputOrder(t *testing.T) {
 		{Nodes: []string{"x", "y"}, Confidence: 0.9, StableKey: "other"},
 	}
 	second := []Candidate{first[2], first[0], first[1]}
-	firstIndexes, firstErr := Retain(first, RetentionConservative)
-	secondIndexes, secondErr := Retain(second, RetentionConservative)
+	firstIndexes, firstErr := Retain(first, RetentionCoveredPathDedup)
+	secondIndexes, secondErr := Retain(second, RetentionCoveredPathDedup)
 	if firstErr != nil || secondErr != nil {
 		t.Fatalf("Retain() errors = %v, %v", firstErr, secondErr)
 	}
@@ -118,7 +118,7 @@ func TestRetainStrictUsesEdgeKindsAndConfidence(t *testing.T) {
 		{Nodes: []string{"a", "b"}, Edges: []string{"calls"}, Confidence: 0.9, StableKey: "strong"},
 		{Nodes: []string{"a", "b"}, Edges: []string{"spawns"}, Confidence: 0.99, StableKey: "different-edge"},
 	}
-	indexes, err := Retain(candidates, RetentionStrict)
+	indexes, err := Retain(candidates, RetentionNodeEdgeDedup)
 	if err != nil {
 		t.Fatalf("Retain() error = %v", err)
 	}
@@ -140,8 +140,8 @@ func TestRetainStrictOrderingIsIndependentOfInputOrder(t *testing.T) {
 		{Nodes: []string{"a", "b"}, Edges: []string{"spawns"}, StableKey: "a"},
 	}
 	second := []Candidate{first[1], first[0]}
-	firstIndexes, firstErr := Retain(first, RetentionStrict)
-	secondIndexes, secondErr := Retain(second, RetentionStrict)
+	firstIndexes, firstErr := Retain(first, RetentionNodeEdgeDedup)
+	secondIndexes, secondErr := Retain(second, RetentionNodeEdgeDedup)
 	if firstErr != nil || secondErr != nil {
 		t.Fatalf("Retain() errors = %v, %v", firstErr, secondErr)
 	}

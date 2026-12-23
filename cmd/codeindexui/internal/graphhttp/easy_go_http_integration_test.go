@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/tsmgr"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
@@ -18,7 +19,7 @@ func TestHTTPStatsShowsThirdPartyPackages(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real go-sec-code indexing and HTTP integration in short mode")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "go-sec-code"))
+	root, err := testfixture.Path("others/go-sec-code")
 	if err != nil {
 		t.Fatal(err)
 	}

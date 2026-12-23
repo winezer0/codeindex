@@ -18,7 +18,7 @@ func TestInvalidIdentityCannotRemoveFindings(t *testing.T) {
 		require.Empty(t, findingIdentity(finding))
 	}
 	require.Len(t, dedupFindings([]*types.Finding{first, second}), 2)
-	for _, policy := range []PathRetentionPolicy{PathRetentionAll, PathRetentionConservative} {
+	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup} {
 		require.Len(t, retainPaths([]*types.Finding{first, second}, policy), 2)
 	}
 }

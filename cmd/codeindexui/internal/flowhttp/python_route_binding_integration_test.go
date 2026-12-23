@@ -11,6 +11,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
@@ -19,7 +20,7 @@ import (
 
 // TestPythonRouteBindingSQLite verifies non-Go route bindings through a real SQLite index.
 func TestPythonRouteBindingSQLite(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "simple", "pythonvulnweb"))
+	root, err := testfixture.Path("simple/pythonvulnweb")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestPythonRouteBindingSQLite(t *testing.T) {
 	}
 
 	handlerID := pythonRouteHandlerID(t, provider)
-	body := fmt.Sprintf(`{"to_ids":[%q],"depth":8,"max_paths":100,"include_call_flow":true,"include_data_flow":false,"path_retention":"all"}`, handlerID)
+	body := fmt.Sprintf(`{"to_ids":[%q],"depth":8,"max_paths":100,"include_call_flow":true,"include_data_flow":false,"path_retention":"semantic_dedup"}`, handlerID)
 	response := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", body)
 	if response.Code != http.StatusOK {
 		t.Fatalf("flow response = %d %s", response.Code, response.Body.String())

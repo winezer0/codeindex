@@ -107,7 +107,7 @@ export type ScanResponse = {
   partial_error?: string
 }
 
-export type PathRetention = 'all' | 'best' | 'conservative' | 'strict'
+export type PathRetention = 'semantic_dedup' | 'highest_confidence' | 'covered_path_dedup' | 'node_edge_dedup'
 
 export type SecurityRule = {
   id?: string

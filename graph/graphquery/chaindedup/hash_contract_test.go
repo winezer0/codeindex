@@ -1,4 +1,4 @@
-package pathdedup
+package chaindedup
 
 import "testing"
 

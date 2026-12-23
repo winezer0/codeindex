@@ -1,4 +1,4 @@
-package pathdedup
+package chaindedup
 
 import (
 	"fmt"
@@ -59,7 +59,7 @@ func TestConservativeCoverage(t *testing.T) {
 						paths[i], paths[j] = paths[j], paths[i]
 					}
 				}
-				indexes, err := Retain(paths, RetentionConservative)
+				indexes, err := Retain(paths, RetentionCoveredPathDedup)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -89,7 +89,7 @@ func TestCoverageMalformedInputRetainsUncertainEvidence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Retain([]Candidate{tt.path, tt.path}, RetentionConservative)
+			got, err := Retain([]Candidate{tt.path, tt.path}, RetentionCoveredPathDedup)
 			if err != nil || !reflect.DeepEqual(got, []int{0, 1}) {
 				t.Fatalf("Retain() = %v, %v", got, err)
 			}
@@ -102,7 +102,7 @@ func TestCoverageMalformedInputRetainsUncertainEvidence(t *testing.T) {
 		got, err := Retain([]Candidate{
 			{Nodes: []string{"a", "b"}, Confidence: invalid, StableKey: "invalid"},
 			{Nodes: []string{"a", "b"}, Confidence: .8, StableKey: "valid"},
-		}, RetentionConservative)
+		}, RetentionCoveredPathDedup)
 		if err != nil || !reflect.DeepEqual(got, []int{1}) {
 			t.Fatalf("invalid confidence = %v, %v", got, err)
 		}
@@ -117,7 +117,7 @@ func BenchmarkCoverageBoundedPaths(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := Retain(paths, RetentionConservative); err != nil {
+		if _, err := Retain(paths, RetentionCoveredPathDedup); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -146,7 +146,7 @@ func TestCoverageComparesEveryRelation(t *testing.T) {
 				{Identity: tt.longIdentity, Origin: tt.longOrigin},
 			}}
 			short := Candidate{Nodes: []string{"b", "c"}, StableKey: "short", Relations: []Relation{{Identity: tt.shortIdentity, Origin: tt.shortOrigin}}}
-			got, err := Retain([]Candidate{long, short}, RetentionConservative)
+			got, err := Retain([]Candidate{long, short}, RetentionCoveredPathDedup)
 			if err != nil || !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("Retain() = %v, %v, want %v", got, err, tt.want)
 			}

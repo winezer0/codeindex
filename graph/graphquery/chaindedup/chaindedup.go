@@ -1,5 +1,5 @@
-// Package pathdedup provides deterministic semantic path retention.
-package pathdedup
+// Package chaindedup provides deterministic semantic path retention.
+package chaindedup
 
 import (
 	"encoding/hex"
@@ -8,8 +8,8 @@ import (
 	"math"
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 	"github.com/winezer0/parser/basetypes"
-
 	"github.com/winezer0/parser/contenthash"
 )
 
@@ -17,14 +17,18 @@ import (
 type RetentionPolicy string
 
 const (
-	// RetentionAll keeps one representative for each group and semantic path.
-	RetentionAll RetentionPolicy = "all"
-	// RetentionBest keeps the best path for each group and endpoint pair.
-	RetentionBest RetentionPolicy = "best"
-	// RetentionConservative removes covered paths within the same semantic group.
-	RetentionConservative RetentionPolicy = "conservative"
-	// RetentionStrict deduplicates within each group by nodes and ordered edge kinds.
-	RetentionStrict RetentionPolicy = "strict"
+	// RetentionSemanticDedup keeps one representative for each group and semantic path.
+	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
+	// RetentionHighestConfidence keeps the best path for each group and endpoint pair.
+	RetentionHighestConfidence RetentionPolicy = "highest_confidence"
+	// RetentionCoveredPathDedup removes covered paths within the same semantic group.
+	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"
+	// RetentionNodeEdgeDedup deduplicates within each group by nodes and ordered edge kinds.
+	RetentionNodeEdgeDedup RetentionPolicy = "node_edge_dedup"
+	// RetentionExactChainDedup compares complete, occurrence-sensitive query chains.
+	RetentionExactChainDedup RetentionPolicy = "exact_chain_dedup"
+	// RetentionFunctionFlowDedup compares concrete function flow and endpoint API.
+	RetentionFunctionFlowDedup RetentionPolicy = "function_flow_dedup"
 )
 
 // Candidate is the policy-neutral input to path retention. Nodes are canonical
@@ -41,6 +45,8 @@ type Candidate struct {
 	StableKey  string
 	Edges      []string
 	Relations  []Relation
+	// Chain supplies authoritative facts for exact-chain and function-flow policies.
+	Chain chainfuncsflow.Chain
 }
 
 // selectionIdentity keeps the ownership group separate from the selected path identity.
@@ -50,11 +56,12 @@ type selectionIdentity struct {
 }
 
 // ErrUnsupportedPolicy reports an unknown retention policy.
-var ErrUnsupportedPolicy = errors.New("pathdedup: unsupported retention policy")
+var ErrUnsupportedPolicy = errors.New("chaindedup: unsupported retention policy")
 
 // Valid reports whether the retention policy is supported.
 func (p RetentionPolicy) Valid() bool {
-	return p == RetentionAll || p == RetentionBest || p == RetentionConservative || p == RetentionStrict
+	return p == RetentionSemanticDedup || p == RetentionHighestConfidence || p == RetentionCoveredPathDedup || p == RetentionNodeEdgeDedup ||
+		p == RetentionExactChainDedup || p == RetentionFunctionFlowDedup
 }
 
 // CandidateBudget expands a display limit for retention while respecting a hard maximum.
@@ -94,6 +101,7 @@ func StrictPathID(nodes, edges []string) string {
 	return "S:" + encoded[:16]
 }
 
+// writeSequence encodes boundaries independently of delimiters inside caller identities.
 func writeSequence(digest interface{ Write([]byte) (int, error) }, name string, values []string) {
 	fmt.Fprintf(digest, "%d:%s:%d:", len(name), name, len(values))
 	for _, value := range values {
@@ -144,7 +152,7 @@ func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
 		return nil, ErrUnsupportedPolicy
 	}
 	var selected []int
-	if policy == RetentionConservative {
+	if policy == RetentionCoveredPathDedup {
 		selected = retainCoverage(candidates)
 	} else {
 		selected = selectExact(candidates, policy)
@@ -155,35 +163,15 @@ func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
 	return selected, nil
 }
 
+// selectExact chooses representatives while retaining inputs whose identity is unknown.
 func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 	selected := make(map[selectionIdentity]int, len(candidates))
 	result := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
-		nodes := NormalizeNodes(candidate.Nodes)
-		if len(nodes) == 0 {
+		key, valid := candidateIdentity(candidate, policy)
+		if !valid {
 			result = append(result, index)
 			continue
-		}
-		key := selectionIdentity{group: candidate.GroupKey, path: PathID(nodes)}
-		switch policy {
-		case RetentionAll:
-			if len(candidate.Relations) > 0 {
-				identities := make([]string, len(candidate.Relations))
-				valid := len(candidate.Relations) == len(nodes)-1
-				for index, relation := range candidate.Relations {
-					identities[index] = relation.Identity
-					valid = valid && relation.Identity != ""
-				}
-				if !valid {
-					result = append(result, index)
-					continue
-				}
-				key.path = StrictPathID(nodes, identities)
-			}
-		case RetentionBest:
-			key.group, key.path = bestGroup(candidate, nodes), endpointKey(nodes)
-		case RetentionStrict:
-			key.path = StrictPathID(nodes, candidate.Edges)
 		}
 		if existing, ok := selected[key]; !ok || preferred(candidate, candidates[existing], policy) {
 			selected[key] = index
@@ -195,8 +183,9 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 	return result
 }
 
+// preferred applies the selected policy's evidence and deterministic tie-breaking order.
 func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
-	if policy == RetentionBest {
+	if policy == RetentionHighestConfidence || policy == RetentionExactChainDedup || policy == RetentionFunctionFlowDedup {
 		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
 			return confidence > 0
 		}
@@ -205,7 +194,7 @@ func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
 		}
 		return stableKey(candidate) < stableKey(current)
 	}
-	if policy == RetentionStrict {
+	if policy == RetentionNodeEdgeDedup {
 		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
 			return confidence > 0
 		}
@@ -229,6 +218,7 @@ func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
 	return stableKey(candidate) < stableKey(current)
 }
 
+// candidateOrder returns retained indexes in a stable caller-independent presentation order.
 func candidateOrder(left Candidate, leftIndex int, right Candidate, rightIndex int) bool {
 	if stableKey(left) != stableKey(right) {
 		return stableKey(left) < stableKey(right)
@@ -239,6 +229,7 @@ func candidateOrder(left Candidate, leftIndex int, right Candidate, rightIndex i
 	return leftIndex < rightIndex
 }
 
+// candidatePathID preserves the original policies' node and edge ordering for sorting.
 func candidatePathID(candidate Candidate) string {
 	if len(candidate.Edges) > 0 {
 		return StrictPathID(candidate.Nodes, candidate.Edges)
@@ -246,6 +237,7 @@ func candidatePathID(candidate Candidate) string {
 	return PathID(candidate.Nodes)
 }
 
+// bestGroup respects an explicit caller boundary before using the endpoint pair.
 func bestGroup(candidate Candidate, nodes []string) string {
 	if candidate.GroupKey != "" {
 		return candidate.GroupKey
@@ -253,6 +245,7 @@ func bestGroup(candidate Candidate, nodes []string) string {
 	return endpointKey(nodes)
 }
 
+// endpointKey identifies the start and target independently of intermediate nodes.
 func endpointKey(nodes []string) string {
 	if len(nodes) == 0 {
 		return ""
@@ -260,20 +253,29 @@ func endpointKey(nodes []string) string {
 	return nodes[0] + "\x00" + nodes[len(nodes)-1]
 }
 
+// candidateLength prefers caller-supplied lengths and otherwise counts the supplied facts.
 func candidateLength(candidate Candidate) int {
 	if candidate.PathLength > 0 {
 		return candidate.PathLength
 	}
+	if len(candidate.Chain.Nodes) > 0 {
+		return len(candidate.Chain.Nodes)
+	}
 	return len(NormalizeNodes(candidate.Nodes))
 }
 
+// stableKey uses authoritative chain facts when no caller ordering identity is supplied.
 func stableKey(candidate Candidate) string {
 	if candidate.StableKey != "" {
 		return candidate.StableKey
 	}
+	if identity := chainfuncsflow.ExactKey(candidate.Chain); identity != "" {
+		return candidate.GroupKey + "\x00" + identity
+	}
 	return candidate.GroupKey + "\x00" + PathID(candidate.Nodes)
 }
 
+// stateRank preserves known resolution strength without upgrading unknown states.
 func stateRank(state string) int {
 	switch state {
 	case string(basetypes.QueryStateResolved):
@@ -287,6 +289,7 @@ func stateRank(state string) int {
 	}
 }
 
+// compareConfidence treats non-finite values as weaker than valid confidence scores.
 func compareConfidence(left, right float64) int {
 	if math.IsNaN(left) || math.IsInf(left, 0) {
 		left = -1

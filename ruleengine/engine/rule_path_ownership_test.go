@@ -11,7 +11,7 @@ import (
 
 // TestSelectFindingsPreservesRulePathOwnership keeps each rule's private and shared paths independent.
 func TestSelectFindingsPreservesRulePathOwnership(t *testing.T) {
-	for _, policy := range []PathRetentionPolicy{PathRetentionAll, PathRetentionBest, PathRetentionConservative, PathRetentionStrict} {
+	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			first := nodeSequenceFinding("rule-a", 0.9, "a-private", "a", "b")
 			sharedA := nodeSequenceFinding("rule-a", 0.7, "a-shared", "b", "c")
@@ -51,7 +51,7 @@ func TestNativeScanPreservesSharedPathRules(t *testing.T) {
 	second := first
 	second.ID = "call-second"
 	second.Name, second.Description = "call-second", "independent check on the shared path"
-	for _, policy := range []PathRetentionPolicy{PathRetentionAll, PathRetentionBest, PathRetentionConservative, PathRetentionStrict} {
+	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionHighestConfidence, PathRetentionCoveredPathDedup, PathRetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			config := NewEngineConfig()
 			config.SourceRoot, config.PathRetention = owner.SourceRoot(), policy
@@ -80,7 +80,7 @@ func TestStrictRetainsRuleQueryContexts(t *testing.T) {
 	second.RootID, second.QueryShape = "root-b", types.QueryShapePair
 	third.RootID, third.QueryShape = "root-a", types.QueryShapeSourceOnly
 	config := NewEngineConfig()
-	config.PathRetention = PathRetentionStrict
+	config.PathRetention = PathRetentionNodeEdgeDedup
 	scanner := New(Resources{}, &rule.RuleSet{}, config)
 	require.ElementsMatch(t, []*types.Finding{first, second, third}, scanner.selectFindings([]*types.Finding{third, second, first}))
 }

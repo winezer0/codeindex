@@ -1,4 +1,4 @@
-package pathdedup
+package chaindedup
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 
 // TestRetentionPoliciesRespectGroups verifies ownership independently of path equality and ranking.
 func TestRetentionPoliciesRespectGroups(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionAll, RetentionBest, RetentionConservative, RetentionStrict} {
+	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionHighestConfidence, RetentionCoveredPathDedup, RetentionNodeEdgeDedup} {
 		t.Run(string(policy), func(t *testing.T) {
 			candidates := []Candidate{
 				{Nodes: []string{"a", "b"}, GroupKey: "one", Edges: []string{string(basetypes.EdgeCalls)}, Confidence: 0.7, StableKey: "one-weak"},

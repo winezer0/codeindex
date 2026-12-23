@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"testing"
 
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/flowhttp"
@@ -19,7 +19,7 @@ func TestHTTPFlowSearchPreservesRealCLIEntry(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real CLI indexing and HTTP integration in short mode")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "go-cli-flow"))
+	root, err := testfixture.Path("others/go-cli-flow")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestHTTPFlowSearchPreservesRealCLIEntry(t *testing.T) {
 	if sinkID == "" {
 		t.Fatal("os/exec.Command node not found")
 	}
-	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{"to_ids":["`+sinkID+`"],"depth":16,"max_paths":50,"include_call_flow":true,"include_data_flow":false,"path_retention":"all"}`)
+	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{"to_ids":["`+sinkID+`"],"depth":16,"max_paths":50,"include_call_flow":true,"include_data_flow":false,"path_retention":"semantic_dedup"}`)
 	if flowResponse.Code != http.StatusOK {
 		t.Fatalf("flow response = %d %s", flowResponse.Code, flowResponse.Body.String())
 	}

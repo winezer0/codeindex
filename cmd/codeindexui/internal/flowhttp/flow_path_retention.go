@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery/pathdedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 
@@ -13,25 +13,26 @@ import (
 )
 
 const (
-	flowPathRetentionAll          = "all"
-	flowPathRetentionBest         = "best"
-	flowPathRetentionConservative = "conservative"
-	flowPathRetentionStrict       = "strict"
-	flowPathCandidateMultiplier   = 4
-	flowPathCandidateLimit        = 500
+	flowPathRetentionSemanticDedup     = string(chaindedup.RetentionSemanticDedup)
+	flowPathRetentionHighestConfidence = string(chaindedup.RetentionHighestConfidence)
+	flowPathRetentionCoveredPathDedup  = string(chaindedup.RetentionCoveredPathDedup)
+	flowPathRetentionNodeEdgeDedup     = string(chaindedup.RetentionNodeEdgeDedup)
+	flowPathCandidateMultiplier        = 4
+	flowPathCandidateLimit             = 500
 )
 
 // normalizeFlowPathRetention validates the public WebUI retention option.
 func normalizeFlowPathRetention(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return flowPathRetentionAll, nil
+		return flowPathRetentionSemanticDedup, nil
 	}
-	policy := pathdedup.RetentionPolicy(value)
-	if !policy.Valid() {
+	switch value {
+	case flowPathRetentionSemanticDedup, flowPathRetentionHighestConfidence, flowPathRetentionCoveredPathDedup, flowPathRetentionNodeEdgeDedup:
+		return value, nil
+	default:
 		return "", errors.New("invalid path_retention")
 	}
-	return value, nil
 }
 
 // retainFlowPaths delegates WebUI path retention to the shared CodeIndex policy.
@@ -39,9 +40,9 @@ func retainFlowPaths(paths []flowPath, policy string) []flowPath {
 	if len(paths) < 2 {
 		return paths
 	}
-	candidates := make([]pathdedup.Candidate, len(paths))
+	candidates := make([]chaindedup.Candidate, len(paths))
 	for index, path := range paths {
-		candidates[index] = pathdedup.Candidate{
+		candidates[index] = chaindedup.Candidate{
 			Nodes:      flowPathNodeIDs(path),
 			Edges:      flowPathEdgeKinds(path),
 			Confidence: path.Confidence,
@@ -53,7 +54,7 @@ func retainFlowPaths(paths []flowPath, policy string) []flowPath {
 			Relations:  flowCoverageRelations(path),
 		}
 	}
-	indexes, err := pathdedup.Retain(candidates, pathdedup.RetentionPolicy(policy))
+	indexes, err := chaindedup.Retain(candidates, chaindedup.RetentionPolicy(policy))
 	if err != nil {
 		return paths
 	}
@@ -65,8 +66,8 @@ func retainFlowPaths(paths []flowPath, policy string) []flowPath {
 }
 
 // flowCoverageRelations maps HTTP relation fields to the shared semantic contract.
-func flowCoverageRelations(path flowPath) []pathdedup.Relation {
-	result := make([]pathdedup.Relation, len(path.Edges))
+func flowCoverageRelations(path flowPath) []chaindedup.Relation {
+	result := make([]chaindedup.Relation, len(path.Edges))
 	for index, edge := range path.Edges {
 		if edge == nil {
 			continue
@@ -83,14 +84,14 @@ func flowCoverageRelations(path flowPath) []pathdedup.Relation {
 		if binding, ok := graphview.FrameworkBindingOf(edge); ok {
 			native.SetFrameworkBinding(binding)
 		}
-		result[index] = pathdedup.Relation{Identity: native.CoverageIdentity(), Origin: edge.Origin, State: string(edge.State)}
+		result[index] = chaindedup.Relation{Identity: native.CoverageIdentity(), Origin: edge.Origin, State: string(edge.State)}
 	}
 	return result
 }
 
 // flowPathCandidateBudget leaves room for semantic deduplication before display truncation.
 func flowPathCandidateBudget(displayLimit int) int {
-	return pathdedup.CandidateBudget(displayLimit, flowPathCandidateMultiplier, flowPathCandidateLimit)
+	return chaindedup.CandidateBudget(displayLimit, flowPathCandidateMultiplier, flowPathCandidateLimit)
 }
 
 // limitFlowPaths applies the requested display limit after path retention.

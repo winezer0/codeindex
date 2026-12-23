@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery/pathdedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -46,7 +46,7 @@ func SemanticPathIdentity(hops []PathHop) string {
 
 // SemanticPathID returns the shared codeindex hash for an ordered semantic node path.
 func SemanticPathID(hops []PathHop) string {
-	return pathdedup.PathID(SemanticPathNodeIdentities(hops))
+	return chaindedup.PathID(SemanticPathNodeIdentities(hops))
 }
 
 // SemanticPathEdgeKinds returns the ordered edge kinds in a path.
@@ -67,7 +67,7 @@ func SemanticPathEdgeKinds(hops []PathHop) []string {
 
 // SemanticStrictPathID returns the shared ID for ordered nodes and edge kinds.
 func SemanticStrictPathID(hops []PathHop) string {
-	return pathdedup.StrictPathID(SemanticPathNodeIdentities(hops), SemanticPathEdgeKinds(hops))
+	return chaindedup.StrictPathID(SemanticPathNodeIdentities(hops), SemanticPathEdgeKinds(hops))
 }
 
 // NodeIdentity returns the canonical source location and symbol identity of a graph node.

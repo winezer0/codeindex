@@ -48,7 +48,7 @@ func DefaultEngineConfig() EngineConfig {
 		MaxCallFlowDepth:         defaultMaxCallFlowDepth,
 		MaxTaintDepth:            defaultMaxTaintDepth,
 		ContextLines:             defaultContextLines,
-		PathRetention:            PathRetentionConservative,
+		PathRetention:            PathRetentionCoveredPathDedup,
 		RegexFileWorkers:         defaultRegexFileWorkers,
 		TextMaxFileBytes:         defaultTextMaxFileBytes,
 		TextMaxTotalBytes:        defaultTextMaxTotalBytes,

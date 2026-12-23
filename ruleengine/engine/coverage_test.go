@@ -27,7 +27,7 @@ func TestSelectFindingsCoverageBoundaries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, policy := range []PathRetentionPolicy{PathRetentionAll, PathRetentionConservative} {
+			for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup} {
 				first := nodeSequenceFinding("rule", .9, "first", "a", "b")
 				second := nodeSequenceFinding("rule", .9, "second", "a", "b")
 				first.Path[0].Edge = &toolscontract.EdgeInfo{Kind: "calls"}

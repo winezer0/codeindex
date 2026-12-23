@@ -3,7 +3,7 @@ package toolscontract
 import (
 	"errors"
 
-	"github.com/winezer0/codeindex/graph/graphquery/pathdedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 )
 
 var errInvalidEvidencePath = errors.New("graph path: nodes and edges are not contiguous")
@@ -14,7 +14,7 @@ func EvidencePathID(path GraphPath) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return pathdedup.StrictPathID(path.NodeIDs, identities), nil
+	return chaindedup.StrictPathID(path.NodeIDs, identities), nil
 }
 
 // ContainsEvidencePath proves contiguous containment without discarding call positions or slots.

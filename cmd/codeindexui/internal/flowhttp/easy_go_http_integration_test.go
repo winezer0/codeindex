@@ -16,6 +16,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 
@@ -32,7 +33,7 @@ func TestHTTPGoSecCodeRejectsSharedFormatterCallers(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real go-sec-code indexing and HTTP integration in short mode")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "go-sec-code"))
+	root, err := testfixture.Path("others/go-sec-code")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +217,7 @@ func TestHTTPGoSecCodeRejectsSharedFormatterCallers(t *testing.T) {
 func querySinkSearch(t *testing.T, handler http.Handler, label string, ids []string) SearchResponse {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{"to_ids": ids, "depth": 48, "max_paths": 100,
-		"include_call_flow": true, "include_data_flow": true, "path_retention": "all"})
+		"include_call_flow": true, "include_data_flow": true, "path_retention": "semantic_dedup"})
 	require.NoError(t, err)
 	var first SearchResponse
 	for pass := range 2 {
@@ -243,7 +244,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping real easy/go indexing and HTTP integration in short mode")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "easy", "go"))
+	root, err := testfixture.Path("easy/go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +309,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 		"max_paths":100,
 		"include_call_flow":true,
 		"include_data_flow":false,
-		"path_retention":"all"
+		"path_retention":"semantic_dedup"
 	}`)
 	if callResponse.Code != http.StatusOK {
 		t.Fatalf("sink-only call response = %d %s", callResponse.Code, callResponse.Body.String())
@@ -399,7 +400,7 @@ func TestHTTPFlowSearchCodeLocationMetadataSQLite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping SQLite code-anchor integration in short mode")
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "easy", "go"))
+	root, err := testfixture.Path("easy/go")
 	if err != nil {
 		t.Fatal(err)
 	}
