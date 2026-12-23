@@ -59,7 +59,7 @@ func TestOperationCoverageRequiresUniqueCompatibleOwner(t *testing.T) {
 		{"unknown operation", func(_ *Candidate, d *Candidate) { d.Chain.OperationID = "" }, false, []int{0, 1}},
 		{"different category", func(_ *Candidate, d *Candidate) { d.Category = "sql" }, false, []int{0, 1}},
 		{"incomplete owner", func(c *Candidate, _ *Candidate) { c.Incomplete = true }, false, []int{0, 1}},
-		{"two real branches", func(*Candidate, *Candidate) {}, true, []int{0, 1, 2}},
+		{"two real branches", func(*Candidate, *Candidate) {}, true, []int{0, 2}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			chain := observation("a", "Command", 10)
@@ -81,6 +81,10 @@ func TestOperationCoverageRequiresUniqueCompatibleOwner(t *testing.T) {
 				indexes = append(indexes, item.Index)
 			}
 			require.Equal(t, test.want, indexes)
+			if test.duplicateOwner {
+				require.Equal(t, []Match{chain.Matches[0], direct.Matches[0]}, got[0].Matches)
+				require.Equal(t, []Match{inputs[2].Matches[0], direct.Matches[0]}, got[1].Matches)
+			}
 			if len(test.want) == 1 {
 				require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "syntax", RecordID: "direct"}}, got[0].Matches)
 			}

@@ -2,6 +2,7 @@ package resultdedup
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
@@ -50,7 +51,7 @@ func DeduplicateRuleResults(candidates []Candidate, options Options) ([]Selectio
 		return nil, err
 	}
 	result := make([]Selection, len(groups))
-	flowIdentity := len(plan.Steps) > 0 && plan.Steps[len(plan.Steps)-1] == chaindedup.StepFunctionFlow
+	flowIdentity := slices.Contains(plan.Steps, chaindedup.StepFunctionFlow)
 	for index, group := range groups {
 		main := candidates[group.Primary]
 		selection := Selection{Index: group.Primary, Identity: chainfuncsflow.ExactKey(main.Chain.Chain),
@@ -85,11 +86,11 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	plan := chaindedup.Options{Scheme: chaindedup.QueryScheme(options.Scheme),
 		Steps: options.Steps, IgnoreEndpointAPI: true}
 	if options.Scheme == "" && options.Steps == nil {
-		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow}
+		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow, chaindedup.StepCovered}
 	}
 	if options.Scheme == SchemeFunctionFlow {
 		plan.Scheme = ""
-		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow}
+		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow, chaindedup.StepCovered}
 	}
 	return plan, nil
 }

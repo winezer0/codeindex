@@ -2,6 +2,7 @@ package chaindedup
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -121,6 +122,9 @@ func selectChainStep(candidates []QueryCandidate, groups []EntrySelection, step 
 		}
 		result[owner].Alternatives = append(result[owner].Alternatives, index)
 	}
+	if step == StepCovered {
+		result = coverOperationSelections(inputs, result)
+	}
 	return result, nil
 }
 
@@ -139,6 +143,7 @@ func composeSelections(previous, selected []EntrySelection) []EntrySelection {
 			result[index].SinkLineMax = max(result[index].SinkLineMax, other.SinkLineMax)
 		}
 		sort.Ints(result[index].Alternatives)
+		result[index].Alternatives = slices.Compact(result[index].Alternatives)
 	}
 	return result
 }
@@ -190,4 +195,35 @@ func protectAmbiguousEntries(candidates []QueryCandidate, groups []EntrySelectio
 	for index := range inputs {
 		inputs[index].blockAPICoverage = blocked[index]
 	}
+}
+
+// coverOperationSelections shares direct-hit provenance with every precise surviving operation owner.
+// Only transient alternative indexes are shared; independent paths and their evidence stay separate.
+func coverOperationSelections(inputs []Candidate, groups []EntrySelection) []EntrySelection {
+	owners := make(map[selectionIdentity][]int)
+	for index, group := range groups {
+		owner := inputs[group.Primary]
+		if !owner.DirectOperation && owner.OperationID != "" && exactChainKey(owner) != "" {
+			owners[operationKey(owner)] = append(owners[operationKey(owner)], index)
+		}
+	}
+	removed := make([]bool, len(groups))
+	for index, group := range groups {
+		direct := inputs[group.Primary]
+		if !directHit(direct) {
+			continue
+		}
+		for _, owner := range owners[operationKey(direct)] {
+			groups[owner].Alternatives = append(groups[owner].Alternatives, group.Primary)
+			groups[owner].Alternatives = append(groups[owner].Alternatives, group.Alternatives...)
+			removed[index] = true
+		}
+	}
+	result := make([]EntrySelection, 0, len(groups))
+	for index, group := range groups {
+		if !removed[index] {
+			result = append(result, group)
+		}
+	}
+	return result
 }

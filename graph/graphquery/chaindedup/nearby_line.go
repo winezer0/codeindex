@@ -74,6 +74,10 @@ func nearbyGroup(candidates []QueryCandidate, group EntrySelection) nearbyItem {
 	item := nearbyFacts(primary)
 	item.group = group
 	for _, original := range group.Alternatives {
+		// A covered direct hit contributes provenance, not an additional source or sink interval.
+		if directHit(candidates[original].Candidate) {
+			continue
+		}
 		other := nearbyFacts(candidates[original])
 		// Earlier steps selected the representative. Alternatives contribute interval history only.
 		if item.key == "" || other.key == "" {
