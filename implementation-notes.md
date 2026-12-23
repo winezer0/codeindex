@@ -1,3 +1,10 @@
+## 2026-12-23 Callable source-coordinate revisions
+
+- Go function/method definitions now retain their real source columns; PHP methods and Python closure forms retain exclusive end columns. C# Minimal API routes reuse concrete AST closures, including same-line and multi-line bodies.
+- Advance extractor revisions to Go 112, C# 66, PHP 72 and Python 73. Existing indexed graphs must rebuild instead of reusing incomplete positions or old handler identities.
+- Dedicated regression tests reject each preceding extractor revision through both stored and runtime contract checks. The analysiscontract package passes with 92.0% statement coverage; vet passes.
+- This merge contains only callable position repairs and contract invalidation. Chain deduplication, query fact projection, RuleScan integration and their acceptance tests remain in separate worktrees.
+
 ## 2026-12-23 Promoted callsite mutation closeout
 
 - Root cause: target promotion queues a reindex before resolved-callsite deduplication. Removing the duplicate and subsequently publishing its queued replacement produces a missing-old-key failure. Recovering keys by scanning two independent queues also assumes their concatenation reflects mutation order and can scan the whole batch for every duplicate.
