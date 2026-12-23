@@ -2,11 +2,11 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/graphcopy"
@@ -17,13 +17,15 @@ type factoryReadContext struct {
 	reads              map[string]*basetypes.Node
 	writes, references map[string][]*basetypes.Node
 	limits             LocationLimitResolver
+	recordBudget       func(*resolver.ValueBindingBudgetError) error
 }
 
 type factoryResultContext struct {
-	arguments  []*basetypes.Edge
-	references []*basetypes.Node
-	limits     LocationLimitResolver
-	states     map[string]*valueflow.State
+	arguments    []*basetypes.Edge
+	references   []*basetypes.Node
+	limits       LocationLimitResolver
+	recordBudget func(*resolver.ValueBindingBudgetError) error
+	states       map[string]*valueflow.State
 }
 
 type factoryStorageKey struct{ owner, object string }
@@ -60,11 +62,27 @@ func materializeFactoryReads(ctx context.Context, graph graph_store.ContextGraph
 			return err
 		}
 		if state.Truncated() {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("factory_read_state", locationBudgetDiagnostic(call, location.OwnerID, read.ID, "factory read state exceeded one or more configured bounds"), "local_value_flow_state", 0, 0)
+			handled, recordErr := handleValueBindingBudget(facts.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			continue
 		}
 		definitions := state.Read(location)
 		if state.Truncated() {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("factory_read_values", locationBudgetDiagnostic(call, location.OwnerID, read.ID, "factory read exceeded the configured value bound"), "max_values", 0, 0)
+			handled, recordErr := handleValueBindingBudget(facts.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			continue
 		}
 		for _, value := range definitions {
 			assumption, _ := read.Meta[basetypes.MetaValueAssumption].(string)
@@ -99,7 +117,7 @@ const (
 )
 
 // materializeContainerFactories interprets exact catalog contracts at actual owned return bindings.
-func materializeContainerFactories(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, limits LocationLimitResolver) error {
+func materializeContainerFactories(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, limits LocationLimitResolver, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
 	bindings, err := graph_store.ReadNodesByKindStrict(ctx, graph, basetypes.KindLocal)
 	if err != nil {
 		return err
@@ -110,7 +128,7 @@ func materializeContainerFactories(ctx context.Context, graph graph_store.Contex
 			references = append(references, node)
 		}
 	}
-	facts := factoryResultContext{arguments: arguments, references: references, limits: limits, states: map[string]*valueflow.State{}}
+	facts := factoryResultContext{arguments: arguments, references: references, limits: limits, recordBudget: recordBudget, states: map[string]*valueflow.State{}}
 	for _, result := range returns {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -137,6 +155,18 @@ func materializeFactoryResult(ctx context.Context, graph graph_store.ContextGrap
 	if err != nil {
 		return err
 	}
+	if state.Truncated() {
+		budget := valueBindingBudgetError("factory_result_state", locationBudgetDiagnostic(result, caller, result.To,
+			"factory result state exceeded one or more configured bounds"), "local_value_flow_state", 0, 0)
+		handled, recordErr := handleValueBindingBudget(facts.recordBudget, budget)
+		if recordErr != nil {
+			return recordErr
+		}
+		if !handled {
+			return budget
+		}
+		return nil
+	}
 	call := *result
 	call.From = caller
 	for _, reference := range facts.references {
@@ -147,7 +177,10 @@ func materializeFactoryResult(ctx context.Context, graph graph_store.ContextGrap
 			if argument.To != result.From || !sameCandidateCall(&call, argument) {
 				continue
 			}
-			if err := addFactoryElement(ctx, graph, reference, argument, state); err != nil {
+			if state.Truncated() {
+				break
+			}
+			if err := addFactoryElement(ctx, graph, reference, argument, state, facts.recordBudget); err != nil {
 				return err
 			}
 		}
@@ -184,7 +217,7 @@ func factoryReferenceMatches(reference *basetypes.Node, result *basetypes.Edge, 
 }
 
 // addFactoryElement records one positional argument as a detached candidate element write.
-func addFactoryElement(ctx context.Context, graph graph_store.ContextGraphWriter, reference *basetypes.Node, argument *basetypes.Edge, state *valueflow.State) error {
+func addFactoryElement(ctx context.Context, graph graph_store.ContextGraphWriter, reference *basetypes.Node, argument *basetypes.Edge, state *valueflow.State, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
 	position, ok := argPositionFromMeta(argument.Meta)
 	if !ok || !basetypes.IsKnownParameterIndex(position) {
 		return nil
@@ -194,7 +227,15 @@ func addFactoryElement(ctx context.Context, graph graph_store.ContextGraphWriter
 	location.Key = valueflow.DecimalIndex(strconv.Itoa(index))
 	state.Write(location, []valueflow.Value{{ID: argument.From, Candidate: true}}, true)
 	if state.Truncated() {
-		return errors.New(basetypes.GapValueBindingBudget)
+		budget := valueBindingBudgetError("factory_element_state", locationBudgetDiagnostic(argument, location.OwnerID, argument.From, "factory element state exceeded one or more configured bounds"), "local_value_flow_state", 0, 0)
+		handled, recordErr := handleValueBindingBudget(recordBudget, budget)
+		if recordErr != nil {
+			return recordErr
+		}
+		if !handled {
+			return budget
+		}
+		return nil
 	}
 	node := graph_store.CloneNode(reference)
 	node.Name = factoryElementName

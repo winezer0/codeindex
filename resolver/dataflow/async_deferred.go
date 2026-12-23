@@ -2,7 +2,6 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/calltarget"
@@ -78,7 +77,15 @@ func registerAsyncDeferred(ctx context.Context, graph graph_store.ContextGraphWr
 			return err
 		}
 		if bindings.policy.counts[caller] >= limit {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("async_deferred_callback_binding", locationBudgetDiagnostic(result, caller, target, "async deferred callback binding exceeded the caller limit"), "async_bindings_per_callable", bindings.policy.counts[caller], limit)
+			handled, recordErr := handleValueBindingBudget(bindings.policy.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			break
 		}
 		edge := graph_store.CloneEdge(result)
 		edge.Meta[basetypes.MetaAsyncCallbackTarget] = target
@@ -138,7 +145,15 @@ func consumeAsyncDeferredReceiver(ctx context.Context, graph graph_store.Context
 		}
 		seen[target] = true
 		if binding.policy.counts[binding.caller] >= binding.limit {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("async_deferred_receiver_binding", locationBudgetDiagnostic(result, binding.caller, target, "async deferred receiver binding exceeded the caller limit"), "async_bindings_per_callable", binding.policy.counts[binding.caller], binding.limit)
+			handled, recordErr := handleValueBindingBudget(binding.policy.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			break
 		}
 		admitted, err := addAsyncCallbackInvocation(ctx, graph, result, target)
 		if err != nil {

@@ -6800,3 +6800,10 @@ Rust namespace bindings with a local `mod` name now retry exact scope-local logi
 - Root cause: freshness detection loaded precontext for a reopened SQLite graph but installed it only for unchanged repositories. Changed repositories reached incremental staging without initialized context.
 - Seed only missing live context from the already loaded snapshot; keep existing context for old/new Cargo ownership invalidation. No extra repository scan or full rebuild is introduced.
 - Full indexprep and WebUI workspace package tests pass, including both original failing lifecycle tests.
+
+## 2026-12-23 FullValueFlow value-binding budget recovery
+
+- Root cause: resolver-side value-binding limits were returned as the same untyped `value_binding_budget` error as a fatal pass failure. The Phase 3 pipeline had no local budget diagnostic callback, so one truncated callable or invocation stopped the complete `materialize_params` stage and hid the operation and limit that fired.
+- Added `ValueBindingBudgetError` with operation, affected symbol/node and source position, limit dimension, observed count and configured limit. The pipeline now logs that context and persists the existing `value_flow_gaps`/diagnostic contract on the affected owner or local read. A recorded budget error skips only its current binding, factory read, async binding, external call or callable; independent work continues. Return coverage is recorded only when the invocation finishes its model work.
+- Low-level callers without a diagnostic recorder retain fail-fast behavior. When a budget is reached after earlier edges were written for the same unit, those edges remain candidate evidence and the unit is marked incomplete; the partial result is never treated as complete coverage.
+- Targeted validation: `go test ./resolver/dataflow ./resolver/dataflow/externalflow ./resolver/pipeline` passed (520 tests across 3 packages), using the fixed workspace GOCACHE/GOMODCACHE. No live Enola reindex was run in this change, so the earlier paused Session is not retroactively repaired or relabeled.

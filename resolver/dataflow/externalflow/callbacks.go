@@ -2,9 +2,9 @@ package externalflow
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
@@ -27,6 +27,7 @@ func (pass *materializer) opaqueCallbacks(ctx context.Context, calls []Invocatio
 		return err
 	}
 	for _, invocation := range calls {
+		pass.activeCall = invocation.Call
 		if invocation.Call.Meta[basetypes.MetaOpaqueCallbackInvocation] == true {
 			continue
 		}
@@ -36,6 +37,9 @@ func (pass *materializer) opaqueCallbacks(ctx context.Context, calls []Invocatio
 				continue
 			}
 			if err := pass.callbackInvocation(ctx, invocation, argument, target); err != nil {
+				if isRecordedBudget(err) {
+					continue
+				}
 				return err
 			}
 		}
@@ -57,7 +61,15 @@ func (pass *materializer) callbackInvocation(ctx context.Context, invocation Inv
 		return err
 	}
 	if pass.callbacks[invocation.Call.From] >= limit {
-		return errors.New(basetypes.GapValueBindingBudget)
+		call := invocation.Call
+		budget := &resolver.ValueBindingBudgetError{
+			Operation: "opaque_callback_binding",
+			Diagnostic: basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, FilePath: call.SourceFile,
+				Symbol: call.From, NodeID: call.From, Line: call.Line, Column: call.SourceCol,
+				Message: "opaque callback binding exceeded the caller limit", Count: 1},
+			LimitName: "async_bindings_per_callable", Observed: pass.callbacks[call.From] + 1, Limit: limit,
+		}
+		return pass.budgetError(budget)
 	}
 	pass.callbacks[invocation.Call.From]++
 	call := graphcopy.CloneEdge(invocation.Call)

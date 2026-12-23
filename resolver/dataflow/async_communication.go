@@ -86,7 +86,15 @@ func materializeAsyncCommunicationCall(ctx context.Context, graph graph_store.Co
 		return err
 	}
 	if bindings.policy.counts[call.From] >= limit {
-		return errors.New(basetypes.GapValueBindingBudget)
+		budget := valueBindingBudgetError("async_communication_binding", locationBudgetDiagnostic(call, call.From, handle.From, "async communication binding exceeded the caller limit"), "async_bindings_per_callable", bindings.policy.counts[call.From], limit)
+		handled, recordErr := handleValueBindingBudget(bindings.policy.recordBudget, budget)
+		if recordErr != nil {
+			return recordErr
+		}
+		if !handled {
+			return budget
+		}
+		return nil
 	}
 	result := graph_store.CloneEdge(call)
 	result.Kind, result.From, result.To = basetypes.EdgeReturnsTo, call.To, handle.From

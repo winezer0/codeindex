@@ -3,10 +3,12 @@ package dataflow
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/dataflow/externalflow"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/valueflow"
@@ -22,6 +24,40 @@ type AsyncLimitResolver func(ownerID string) (int, error)
 type MaterializationPolicy struct {
 	LocationLimits LocationLimitResolver
 	AsyncLimits    AsyncLimitResolver
+	RecordBudget   func(*resolver.ValueBindingBudgetError) error
+}
+
+// handleValueBindingBudget records a local truncation while preserving fail-fast behavior without a recorder.
+func handleValueBindingBudget(record func(*resolver.ValueBindingBudgetError) error, budget *resolver.ValueBindingBudgetError) (bool, error) {
+	if record == nil {
+		return false, budget
+	}
+	if budget.Diagnostic.Code == "" {
+		budget.Diagnostic.Code = basetypes.GapValueBindingBudget
+	}
+	if budget.Diagnostic.Count <= 0 {
+		budget.Diagnostic.Count = 1
+	}
+	if err := record(budget); err != nil {
+		return false, err
+	}
+	budget.Recorded = true
+	return true, nil
+}
+
+// valueBindingBudgetError creates a typed budget error with the existing graph gap code.
+func valueBindingBudgetError(operation string, diagnostic basetypes.StageDiagnostic, limitName string, observed, limit int) *resolver.ValueBindingBudgetError {
+	diagnostic.Code = basetypes.GapValueBindingBudget
+	if diagnostic.Count <= 0 {
+		diagnostic.Count = 1
+	}
+	return &resolver.ValueBindingBudgetError{Operation: operation, Diagnostic: diagnostic, LimitName: limitName, Observed: observed, Limit: limit}
+}
+
+// isRecordedValueBindingBudget reports whether the affected local unit already has a persisted gap marker.
+func isRecordedValueBindingBudget(err error) bool {
+	var budget *resolver.ValueBindingBudgetError
+	return errors.As(err, &budget) && budget.Recorded
 }
 
 // MaterializeParams runs after the normal call resolver pass,
@@ -103,13 +139,13 @@ func MaterializeBindingsWithPolicy(ctx context.Context, g graph_store.ContextGra
 			return err
 		}
 	}
-	if err := materializeContainerFactories(ctx, g, retEdges, argEdges, policy.LocationLimits); err != nil {
+	if err := materializeContainerFactories(ctx, g, retEdges, argEdges, policy.LocationLimits, policy.RecordBudget); err != nil {
 		return err
 	}
-	if err := materializeAsyncPayloads(ctx, g, retEdges, argEdges, policy.AsyncLimits); err != nil {
+	if err := materializeAsyncPayloads(ctx, g, retEdges, argEdges, policy.AsyncLimits, policy.RecordBudget); err != nil {
 		return err
 	}
-	if err := materializeLocationArguments(ctx, g, policy.LocationLimits); err != nil {
+	if err := materializeLocationArguments(ctx, g, policy.LocationLimits, policy.RecordBudget); err != nil {
 		return err
 	}
 	return nil

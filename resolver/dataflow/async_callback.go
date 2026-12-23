@@ -2,7 +2,6 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/calltarget"
@@ -71,7 +70,15 @@ func materializeAsyncCallbackResult(ctx context.Context, graph graph_store.Conte
 			continue
 		}
 		if bindings.policy.counts[caller] >= limit {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("async_callback_binding", locationBudgetDiagnostic(result, caller, argument.From, "async callback binding exceeded the caller limit"), "async_bindings_per_callable", bindings.policy.counts[caller], limit)
+			handled, recordErr := handleValueBindingBudget(bindings.policy.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			break
 		}
 		admitted, err := addAsyncCallbackInvocation(ctx, graph, result, target)
 		if err != nil {

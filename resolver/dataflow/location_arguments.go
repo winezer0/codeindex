@@ -2,17 +2,17 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
 	"github.com/winezer0/parser/modelutils/valueflow"
 )
 
 // materializeLocationArguments binds caller reaching values to actual callee location reads.
-func materializeLocationArguments(ctx context.Context, graph graph_store.ContextGraphWriter, limits LocationLimitResolver) error {
+func materializeLocationArguments(ctx context.Context, graph graph_store.ContextGraphWriter, limits LocationLimitResolver, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
 	nodes, err := graph_store.ReadNodesByKindStrict(ctx, graph, basetypes.KindLocal)
 	if err != nil {
 		return err
@@ -58,7 +58,7 @@ func materializeLocationArguments(ctx context.Context, graph graph_store.Context
 	for argument := range arguments {
 		argumentEdges = append(argumentEdges, argument)
 	}
-	if err := expandForwardedLocationReads(ctx, graph, reads, argumentEdges, limits); err != nil {
+	if err := expandForwardedLocationReads(ctx, graph, reads, argumentEdges, limits, recordBudget); err != nil {
 		return err
 	}
 	var additions []*basetypes.Edge
@@ -82,8 +82,18 @@ func materializeLocationArguments(ctx context.Context, graph graph_store.Context
 			return err
 		}
 		if state.Truncated() {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("parameter_location_state", locationBudgetDiagnostic(argument, fact.CallerCallable, argument.From, "parameter location state exceeded one or more configured bounds"), "local_value_flow_state", 0, 0)
+			handled, recordErr := handleValueBindingBudget(recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			continue
 		}
+		var callAdditions []*basetypes.Edge
+		truncated := false
 		for _, read := range reads[argument.To] {
 			location := locationFromNode(read)
 			location.ObjectID, location.OwnerID = objectAtLocationCall(bindings[argument.From], argument), fact.CallerCallable
@@ -94,14 +104,26 @@ func materializeLocationArguments(ctx context.Context, graph graph_store.Context
 				edge.Meta[basetypes.MetaValueProof] = basetypes.ValueProofCandidate
 				edge.Meta[basetypes.MetaCandidate] = true
 				edge.Meta[basetypes.MetaMemoryLocation] = location.ObjectID
-				additions = append(additions, edge)
+				callAdditions = append(callAdditions, edge)
 			}
 			if state.Truncated() {
-				return errors.New(basetypes.GapValueBindingBudget)
+				budget := valueBindingBudgetError("parameter_location_read", locationBudgetDiagnostic(argument, fact.CallerCallable, argument.From, "parameter location read exceeded the configured value bound"), "max_values", 0, 0)
+				handled, recordErr := handleValueBindingBudget(recordBudget, budget)
+				if recordErr != nil {
+					return recordErr
+				}
+				if !handled {
+					return budget
+				}
+				truncated = true
+				break
 			}
 		}
+		if !truncated {
+			additions = append(additions, callAdditions...)
+		}
 	}
-	if err := materializeFactoryReads(ctx, graph, factoryReadContext{reads: readNodes, writes: writes, references: references, limits: limits}); err != nil {
+	if err := materializeFactoryReads(ctx, graph, factoryReadContext{reads: readNodes, writes: writes, references: references, limits: limits, recordBudget: recordBudget}); err != nil {
 		return err
 	}
 	for _, edge := range additions {
@@ -110,6 +132,14 @@ func materializeLocationArguments(ctx context.Context, graph graph_store.Context
 		}
 	}
 	return nil
+}
+
+func locationBudgetDiagnostic(argument *basetypes.Edge, owner, nodeID, message string) basetypes.StageDiagnostic {
+	if argument == nil {
+		return basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, Symbol: owner, NodeID: nodeID, Message: message, Count: 1}
+	}
+	return basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, FilePath: argument.SourceFile, Symbol: owner, NodeID: nodeID,
+		Line: argument.Line, Column: argument.SourceCol, Message: message, Count: 1}
 }
 
 // objectAtLocationCall selects the latest actual reference binding before this invocation.

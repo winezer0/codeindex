@@ -2,10 +2,10 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
 	"github.com/winezer0/parser/modelutils/valueflow"
@@ -17,12 +17,13 @@ const (
 )
 
 type locationForwarding struct {
-	graph  graph_store.ContextGraphWriter
-	reads  map[string][]*basetypes.Node
-	limits LocationLimitResolver
-	seen   map[basetypes.EdgeKey]bool
-	nodes  map[string]bool
-	states map[string]*forwardedLocationState
+	graph        graph_store.ContextGraphWriter
+	reads        map[string][]*basetypes.Node
+	limits       LocationLimitResolver
+	recordBudget func(*resolver.ValueBindingBudgetError) error
+	seen         map[basetypes.EdgeKey]bool
+	nodes        map[string]bool
+	states       map[string]*forwardedLocationState
 }
 
 type forwardedLocationState struct {
@@ -31,8 +32,8 @@ type forwardedLocationState struct {
 }
 
 // expandForwardedLocationReads carries native read requirements through actual parameter bindings.
-func expandForwardedLocationReads(ctx context.Context, graph graph_store.ContextGraphWriter, reads map[string][]*basetypes.Node, arguments []*basetypes.Edge, limits LocationLimitResolver) error {
-	forwarding := locationForwarding{graph: graph, reads: reads, limits: limits, seen: map[basetypes.EdgeKey]bool{}, nodes: map[string]bool{}, states: map[string]*forwardedLocationState{}}
+func expandForwardedLocationReads(ctx context.Context, graph graph_store.ContextGraphWriter, reads map[string][]*basetypes.Node, arguments []*basetypes.Edge, limits LocationLimitResolver, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
+	forwarding := locationForwarding{graph: graph, reads: reads, limits: limits, recordBudget: recordBudget, seen: map[basetypes.EdgeKey]bool{}, nodes: map[string]bool{}, states: map[string]*forwardedLocationState{}}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -88,8 +89,12 @@ func (f *locationForwarding) expandRead(ctx context.Context, parameter *basetype
 	if f.seen[key] {
 		return false, nil
 	}
-	if err := f.admitRead(forwarded, owner); err != nil {
+	admitted, err := f.admitRead(forwarded, owner)
+	if err != nil {
 		return false, err
+	}
+	if !admitted {
+		return false, nil
 	}
 	f.seen[key] = true
 	added := !f.nodes[forwarded.ID]
@@ -124,17 +129,30 @@ func (f *locationForwarding) stateFor(owner string) (*forwardedLocationState, er
 }
 
 // admitRead bounds symbolic work and delegates location, selector-depth and value limits.
-func (f *locationForwarding) admitRead(read *basetypes.Node, owner string) error {
+func (f *locationForwarding) admitRead(read *basetypes.Node, owner string) (bool, error) {
 	state, err := f.stateFor(owner)
 	if err != nil {
-		return err
+		return false, err
+	}
+	if state.values.Truncated() {
+		return false, nil
 	}
 	state.values.Write(locationFromNode(read), []valueflow.Value{{ID: read.ID, Candidate: true}}, true)
 	if state.values.Truncated() || state.work >= state.limit {
-		return errors.New(basetypes.GapValueBindingBudget)
+		diagnostic := basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, FilePath: read.FilePath, Symbol: owner, NodeID: read.ID,
+			Line: read.StartLine, Column: read.StartCol, Message: "forwarded location read exceeded the caller state budget", Count: 1}
+		budget := valueBindingBudgetError("forwarded_location_read", diagnostic, "local_value_flow_state", state.work+1, state.limit)
+		handled, recordErr := handleValueBindingBudget(f.recordBudget, budget)
+		if recordErr != nil {
+			return false, recordErr
+		}
+		if handled {
+			return false, nil
+		}
+		return false, budget
 	}
 	state.work++
-	return nil
+	return true, nil
 }
 
 // addRead publishes one source-position fact and its caller-local parameter read.

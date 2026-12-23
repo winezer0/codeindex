@@ -91,7 +91,7 @@ func TestAsyncPayloadMaterialization(t *testing.T) {
 				ctx, cancel = context.WithCancel(ctx)
 				cancel()
 			}
-			err := materializeAsyncPayloads(ctx, graph, results, arguments, limits)
+			err := materializeAsyncPayloads(ctx, graph, results, arguments, limits, nil)
 			switch name {
 			case "budget":
 				require.EqualError(t, err, basetypes.GapValueBindingBudget)

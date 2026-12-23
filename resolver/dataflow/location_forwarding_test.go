@@ -22,7 +22,7 @@ func TestForwardedLocationsTerminatesCycles(t *testing.T) {
 		{From: "a", To: "b", Kind: basetypes.EdgeArgOf, SourceFile: "flow.go", Line: 3, SourceCol: 5, Meta: map[string]any{basetypes.MetaCallerCallable: "caller"}},
 		{From: "b", To: "a", Kind: basetypes.EdgeArgOf, SourceFile: "flow.go", Line: 7, SourceCol: 5, Meta: map[string]any{basetypes.MetaCallerCallable: "callee"}},
 	}
-	require.NoError(t, expandForwardedLocationReads(t.Context(), graph, reads, arguments, nil))
+	require.NoError(t, expandForwardedLocationReads(t.Context(), graph, reads, arguments, nil, nil))
 	require.Len(t, reads["a"], 1)
 	require.Len(t, reads["b"], 2)
 	require.Equal(t, "a", reads["a"][0].Meta[basetypes.MetaMemoryLocation])
@@ -53,7 +53,7 @@ func TestForwardedLocationPolicies(t *testing.T) {
 			err := expandForwardedLocationReads(t.Context(), graph, reads, arguments, func(owner string) (valueflow.Limits, error) {
 				require.Equal(t, "caller", owner)
 				return tc.limits, tc.err
-			})
+			}, nil)
 			require.Error(t, err)
 			if tc.err != nil {
 				require.ErrorIs(t, err, tc.err)
@@ -62,5 +62,5 @@ func TestForwardedLocationPolicies(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	require.ErrorIs(t, expandForwardedLocationReads(ctx, graph_memory.New(), nil, nil, nil), context.Canceled)
+	require.ErrorIs(t, expandForwardedLocationReads(ctx, graph_memory.New(), nil, nil, nil, nil), context.Canceled)
 }

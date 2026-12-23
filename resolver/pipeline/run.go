@@ -3,6 +3,7 @@ package pipeline
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -126,13 +127,20 @@ func Run(input Input) (Result, error) {
 			return input.PendingDataflow.Process(ctx, 512, r.PendingDataflowBatchProcessor(ctx))
 		})
 	}
+	recordBudget := func(budget *resolver.ValueBindingBudgetError) error {
+		return recordValueBindingBudget(ctx, input.Graph, input.Logger, budget)
+	}
 	passesToRun := []struct {
 		name string
 		pass func() (int, error)
 	}{
 		{indexprogress.OperationResolveUnresolved, runResolver},
 		{indexprogress.OperationMaterializeParams, func() (int, error) {
-			policy := dataflow.MaterializationPolicy{LocationLimits: input.LocationLimits, AsyncLimits: input.AsyncLimits}
+			policy := dataflow.MaterializationPolicy{
+				LocationLimits: input.LocationLimits,
+				AsyncLimits:    input.AsyncLimits,
+				RecordBudget:   recordBudget,
+			}
 			if err := dataflow.MaterializeBindingsWithPolicy(ctx, input.Graph, policy); err != nil {
 				return 0, err
 			}
@@ -190,7 +198,9 @@ func Run(input Input) (Result, error) {
 	}
 	// Late receiver and pending-fact resolution can expose parameters after the first binding pass.
 	if err := runPass(indexprogress.OperationFinalizeParams, func() (int, error) {
-		return 0, dataflow.MaterializeParamsWithPolicy(ctx, input.Graph, dataflow.MaterializationPolicy{LocationLimits: input.LocationLimits, AsyncLimits: input.AsyncLimits})
+		return 0, dataflow.MaterializeParamsWithPolicy(ctx, input.Graph, dataflow.MaterializationPolicy{
+			LocationLimits: input.LocationLimits, AsyncLimits: input.AsyncLimits, RecordBudget: recordBudget,
+		})
 	}); err != nil {
 		return result, err
 	}
@@ -212,6 +222,52 @@ func Run(input Input) (Result, error) {
 		}
 	}
 	return result, nil
+}
+
+// recordValueBindingBudget logs a budget's cause and persists incompleteness on its affected graph nodes.
+func recordValueBindingBudget(ctx context.Context, graph graph_store.ContextGraphWriter, logger *slog.Logger, budget *resolver.ValueBindingBudgetError) error {
+	if budget == nil {
+		return nil
+	}
+	diagnostic := budget.Diagnostic
+	diagnostic.Code = basetypes.GapValueBindingBudget
+	if diagnostic.Count <= 0 {
+		diagnostic.Count = 1
+	}
+	detail := fmt.Sprintf("operation=%s, limit=%s", budget.Operation, budget.LimitName)
+	if budget.Limit > 0 {
+		detail = fmt.Sprintf("%s, observed=%d, limit=%d", detail, budget.Observed, budget.Limit)
+	}
+	if diagnostic.Message == "" {
+		diagnostic.Message = "value-flow work was truncated"
+	}
+	diagnostic.Message = fmt.Sprintf("%s (%s)", diagnostic.Message, detail)
+	if logger != nil {
+		logger.WarnContext(ctx, "Resolver value-flow budget exhausted; affected facts are incomplete",
+			slog.Any("operation", budget.Operation), slog.String("limit_name", budget.LimitName),
+			slog.Int("observed", budget.Observed), slog.Int("limit", budget.Limit), slog.Any("diagnostic", diagnostic))
+	}
+	seen := map[string]bool{}
+	for _, id := range []string{diagnostic.Symbol, diagnostic.NodeID} {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		node, err := graph_store.ReadNodeStrict(ctx, graph, id)
+		if err != nil {
+			return err
+		}
+		if node == nil {
+			continue
+		}
+		if err := basetypes.AddValueFlowDiagnostic(node, diagnostic); err != nil {
+			return err
+		}
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // normalizeFinalEdgeQuality closes the pipeline after late speculative passes.

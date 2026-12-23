@@ -2,17 +2,18 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 type asyncReceiverContext struct {
-	limits AsyncLimitResolver
-	counts map[string]int
+	limits       AsyncLimitResolver
+	counts       map[string]int
+	recordBudget func(*resolver.ValueBindingBudgetError) error
 }
 
 // asyncReceiverPayload requires an exact resolved standard-library consumption protocol.
@@ -37,7 +38,15 @@ func materializeAsyncReceiver(ctx context.Context, graph graph_store.ContextGrap
 	}
 	for _, source := range basetypes.CallReceiverValues(result.Meta) {
 		if policy.counts[caller] >= limit {
-			return errors.New(basetypes.GapValueBindingBudget)
+			budget := valueBindingBudgetError("async_receiver_binding", locationBudgetDiagnostic(result, caller, source, "async receiver binding exceeded the caller limit"), "async_bindings_per_callable", policy.counts[caller], limit)
+			handled, recordErr := handleValueBindingBudget(policy.recordBudget, budget)
+			if recordErr != nil {
+				return recordErr
+			}
+			if !handled {
+				return budget
+			}
+			break
 		}
 		admitted, err := addAsyncPayload(ctx, graph, &basetypes.Edge{From: source}, result)
 		if err != nil {

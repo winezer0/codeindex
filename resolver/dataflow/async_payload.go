@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -36,7 +37,7 @@ func asyncPayloadArgument(target basetypes.ToNode) int {
 }
 
 // materializeAsyncPayloads binds actual payload arguments to their own saved task result under caller limits.
-func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, limits AsyncLimitResolver) error {
+func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, limits AsyncLimitResolver, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
 	counts := map[string]int{}
 	for _, result := range returns {
 		if err := ctx.Err(); err != nil {
@@ -44,7 +45,7 @@ func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGrap
 		}
 		position := asyncPayloadArgument(basetypes.ToNodeFromID(result.From))
 		if asyncReceiverPayload(basetypes.ToNodeFromID(result.From)) {
-			if err := materializeAsyncReceiver(ctx, graph, result, asyncReceiverContext{limits: limits, counts: counts}); err != nil {
+			if err := materializeAsyncReceiver(ctx, graph, result, asyncReceiverContext{limits: limits, counts: counts, recordBudget: recordBudget}); err != nil {
 				return err
 			}
 			continue
@@ -64,7 +65,15 @@ func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGrap
 				continue
 			}
 			if counts[caller] >= limit {
-				return errors.New(basetypes.GapValueBindingBudget)
+				budget := valueBindingBudgetError("async_payload_binding", locationBudgetDiagnostic(result, caller, argument.From, "async payload binding exceeded the caller limit"), "async_bindings_per_callable", counts[caller], limit)
+				handled, recordErr := handleValueBindingBudget(recordBudget, budget)
+				if recordErr != nil {
+					return recordErr
+				}
+				if !handled {
+					return budget
+				}
+				break
 			}
 			admitted, err := addAsyncPayload(ctx, graph, argument, result)
 			if err != nil {
@@ -82,7 +91,7 @@ func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGrap
 			}
 		}
 	}
-	policy := asyncReceiverContext{limits: limits, counts: counts}
+	policy := asyncReceiverContext{limits: limits, counts: counts, recordBudget: recordBudget}
 	if err := materializeAsyncCallbacks(ctx, graph, returns, arguments, policy); err != nil {
 		return err
 	}

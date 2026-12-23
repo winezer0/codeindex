@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -81,6 +82,7 @@ type Policy struct {
 	Limits           func(string) (valueflow.Limits, error)
 	ValuesMatchOwner func(context.Context, string, []string) (bool, error)
 	Admit            func(string) error
+	RecordBudget     func(*resolver.ValueBindingBudgetError) error
 	CallbackLimit    func(string) (int, error)
 	BindCapture      func(context.Context, *basetypes.Edge) error
 	Execution        *ExecutionFacts
@@ -98,6 +100,7 @@ type Coverage map[string]bool
 type materializer struct {
 	graph             graph_store.ContextGraphWriter
 	policy            Policy
+	activeCall        *basetypes.Edge
 	used              map[string]int
 	fields            map[string][]*basetypes.Edge
 	files             map[string][]*basetypes.Node
@@ -127,77 +130,91 @@ func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, call
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		invocation = compatibleInvocation(invocation)
-		model := modelForCall(invocation.Call)
-		if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
-			continue
-		}
-		if !basetypes.IsResolvedTarget(invocation.Call.To) {
-			if model.RequiresDefaultReceiver {
-				known, err := pass.defaultReceiver(ctx, invocation)
-				if err != nil {
-					return nil, err
-				}
-				if !known {
-					if err := pass.bindStateDependencies(ctx, invocation); err != nil {
-						return nil, err
-					}
-				}
-			}
-			// A catalog match from typed receiver evidence can retain candidate state,
-			// but it cannot turn an unresolved call target into verified content flow.
-			continue
-		}
-		available, err := pass.modelInputsAvailable(ctx, invocation, model)
-		if err != nil {
-			return nil, err
-		}
-		if !available {
-			continue
-		}
-		valid, err := pass.invocationValuesValid(ctx, invocation)
-		if err != nil {
-			return nil, err
-		}
-		if !valid {
-			continue
-		}
-		knownOrigins, err := pass.requiredOrigins(ctx, invocation, model.RequiredOrigins, 1)
-		if err != nil {
-			return nil, err
-		}
-		if !knownOrigins {
-			if err := pass.bindStateDependencies(ctx, invocation); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if model.RequiresDefaultReceiver {
-			known, err := pass.defaultReceiver(ctx, invocation)
-			if err != nil {
-				return nil, err
-			}
-			if !known {
-				if err := pass.bindStateDependencies(ctx, invocation); err != nil {
-					return nil, err
-				}
+		pass.activeCall = invocation.Call
+		if err := pass.materializeInvocation(ctx, compatibleInvocation(invocation), covered); err != nil {
+			if isRecordedBudget(err) {
 				continue
 			}
-		}
-		if err := pass.apply(ctx, invocation, model); err != nil {
 			return nil, err
-		}
-		for _, result := range invocation.Results {
-			fact := basetypes.DataflowFactFromEdge(result)
-			if fact.HasReturnIndex && containsSlot(model.CompleteReturns, fact.ReturnIndex) {
-				covered[basetypes.StableEdgeSignature(result)] = true
-				if err := pass.coverReturn(ctx, result, model); err != nil {
-					return nil, err
-				}
-			}
 		}
 	}
 	return covered, nil
+}
+
+// materializeInvocation applies one call site's model and records coverage only after all of its work succeeds.
+func (pass *materializer) materializeInvocation(ctx context.Context, invocation Invocation, covered Coverage) error {
+	model := modelForCall(invocation.Call)
+	if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
+		return nil
+	}
+	if !basetypes.IsResolvedTarget(invocation.Call.To) {
+		if model.RequiresDefaultReceiver {
+			known, err := pass.defaultReceiver(ctx, invocation)
+			if err != nil {
+				return err
+			}
+			if !known {
+				return pass.bindStateDependencies(ctx, invocation)
+			}
+		}
+		return nil
+	}
+	available, err := pass.modelInputsAvailable(ctx, invocation, model)
+	if err != nil || !available {
+		return err
+	}
+	valid, err := pass.invocationValuesValid(ctx, invocation)
+	if err != nil || !valid {
+		return err
+	}
+	knownOrigins, err := pass.requiredOrigins(ctx, invocation, model.RequiredOrigins, 1)
+	if err != nil {
+		return err
+	}
+	if !knownOrigins {
+		return pass.bindStateDependencies(ctx, invocation)
+	}
+	if model.RequiresDefaultReceiver {
+		known, err := pass.defaultReceiver(ctx, invocation)
+		if err != nil {
+			return err
+		}
+		if !known {
+			return pass.bindStateDependencies(ctx, invocation)
+		}
+	}
+	if err := pass.apply(ctx, invocation, model); err != nil {
+		return err
+	}
+	for _, result := range invocation.Results {
+		fact := basetypes.DataflowFactFromEdge(result)
+		if !fact.HasReturnIndex || !containsSlot(model.CompleteReturns, fact.ReturnIndex) {
+			continue
+		}
+		if err := pass.coverReturn(ctx, result, model); err != nil {
+			return err
+		}
+		covered[basetypes.StableEdgeSignature(result)] = true
+	}
+	return nil
+}
+
+// isRecordedBudget distinguishes a locally incomplete unit from fatal backend and context errors.
+func isRecordedBudget(err error) bool {
+	var budget *resolver.ValueBindingBudgetError
+	return errors.As(err, &budget) && budget.Recorded
+}
+
+// budgetError persists one local truncation before exposing it to the invocation boundary.
+func (pass *materializer) budgetError(budget *resolver.ValueBindingBudgetError) error {
+	if pass.policy.RecordBudget == nil {
+		return budget
+	}
+	if err := pass.policy.RecordBudget(budget); err != nil {
+		return err
+	}
+	budget.Recorded = true
+	return budget
 }
 
 // invocationValuesValid prevents incomplete or foreign scope facts from suppressing conservative fallback.
@@ -347,7 +364,14 @@ func (pass *materializer) admit(owner string) error {
 		return err
 	}
 	if pass.used[owner] >= limits.MaxStates {
-		return errors.New(basetypes.GapValueBindingBudget)
+		diagnostic := basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, Symbol: owner, NodeID: owner,
+			Message: "external call materialization exceeded the caller value-flow state bound", Count: 1}
+		if call := pass.activeCall; call != nil && call.From == owner {
+			diagnostic.FilePath, diagnostic.Line, diagnostic.Column = call.SourceFile, call.Line, call.SourceCol
+		}
+		budget := &resolver.ValueBindingBudgetError{Operation: "external_call_materialization", Diagnostic: diagnostic,
+			LimitName: "local_value_flow_state", Observed: pass.used[owner] + 1, Limit: limits.MaxStates}
+		return pass.budgetError(budget)
 	}
 	pass.used[owner]++
 	return nil

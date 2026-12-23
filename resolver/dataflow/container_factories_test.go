@@ -120,7 +120,7 @@ func TestContainerFactoryBindings(t *testing.T) {
 				result.From = "source-function"
 			}
 			require.NoError(t, graph.AddNodeContext(t.Context(), reference))
-			err := materializeContainerFactories(ctx, graph, []*basetypes.Edge{result}, arguments, limits)
+			err := materializeContainerFactories(ctx, graph, []*basetypes.Edge{result}, arguments, limits, nil)
 			switch name {
 			case "budget":
 				require.EqualError(t, err, basetypes.GapValueBindingBudget)

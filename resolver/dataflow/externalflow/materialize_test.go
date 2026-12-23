@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/valueflow"
 )
@@ -39,6 +41,58 @@ func TestModelSelectionRequiresExactSignature(t *testing.T) {
 	}
 	if modelForCall(nil) != nil {
 		t.Fatal("nil invocation admitted")
+	}
+}
+
+// TestMaterializeRecordsBudgetAndContinuesIndependentCallers ensures one exhausted caller does not block peers.
+func TestMaterializeRecordsBudgetAndContinuesIndependentCallers(t *testing.T) {
+	graph := graph_memory.New()
+	arity := basetypes.ExactArity(2)
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf",
+		PkgName: "fmt", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib,
+		ArgCount: &arity, IsResolved: true}.ToNodeID()
+	newInvocation := func(owner, source, output, site string) Invocation {
+		call := &basetypes.Edge{From: owner, To: target, Kind: basetypes.EdgeCalls,
+			TargetModuleClass: basetypes.ModuleStandardLibrary, ArgCount: &arity,
+			SourceFile: "flow.go", Line: 10, SourceCol: 4,
+			Meta: map[string]any{basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: site}}
+		argument := graph_store.CloneEdge(call)
+		argument.From, argument.Kind = source, basetypes.EdgeArgOf
+		argument.Meta[basetypes.MetaArgIndex] = 2
+		result := graph_store.CloneEdge(call)
+		result.From, result.To, result.Kind = target, output, basetypes.EdgeReturnsTo
+		result.Meta[basetypes.MetaReturnPosition] = 0
+		return Invocation{Call: call, Arguments: []*basetypes.Edge{argument}, Results: []*basetypes.Edge{result}}
+	}
+	var diagnostics []*resolver.ValueBindingBudgetError
+	_, err := Materialize(t.Context(), graph, []Invocation{
+		newInvocation("owner-a", "input-a1", "output-a1", "a1"),
+		newInvocation("owner-a", "input-a2", "output-a2", "a2"),
+		newInvocation("owner-b", "input-b", "output-b", "b1"),
+	}, Policy{
+		Limits:           func(string) (valueflow.Limits, error) { return valueflow.Limits{MaxStates: 1}, nil },
+		ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil },
+		RecordBudget: func(budget *resolver.ValueBindingBudgetError) error {
+			diagnostics = append(diagnostics, budget)
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diagnostics) != 1 || !diagnostics[0].Recorded || diagnostics[0].Diagnostic.Symbol != "owner-a" {
+		t.Fatalf("budget diagnostics = %#v", diagnostics)
+	}
+	sequence, err := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeValueFlow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for edge := range sequence {
+		got[edge.To] = true
+	}
+	if !got["output-a1"] || got["output-a2"] || !got["output-b"] {
+		t.Fatalf("independent invocation outputs after local budget = %#v", got)
 	}
 }
 

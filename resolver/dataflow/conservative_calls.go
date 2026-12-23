@@ -2,11 +2,11 @@ package dataflow
 
 import (
 	"context"
-	"errors"
 	"sort"
 
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/dataflow/externalflow"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
@@ -21,12 +21,13 @@ type conservativeInvocation struct {
 }
 
 type conservativeCalls struct {
-	graph     graph_store.ContextGraphWriter
-	limits    LocationLimitResolver
-	used      map[string]int
-	seen      map[string]bool
-	covered   externalflow.Coverage
-	receivers map[conservativeReceiver][]conservativeInvocation
+	graph        graph_store.ContextGraphWriter
+	limits       LocationLimitResolver
+	recordBudget func(*resolver.ValueBindingBudgetError) error
+	used         map[string]int
+	seen         map[string]bool
+	covered      externalflow.Coverage
+	receivers    map[conservativeReceiver][]conservativeInvocation
 }
 
 type conservativeCallKey struct {
@@ -77,13 +78,14 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	if err := materializeCallResultBindings(ctx, graph, invocations); err != nil {
 		return err
 	}
-	pass := conservativeCalls{graph: graph, limits: policy.LocationLimits, used: map[string]int{}, seen: map[string]bool{}}
+	pass := conservativeCalls{graph: graph, limits: policy.LocationLimits, recordBudget: policy.RecordBudget, used: map[string]int{}, seen: map[string]bool{}}
 	pass.receivers = indexConservativeReceivers(invocations)
 	calls := make([]externalflow.Invocation, 0, len(invocations))
 	for _, invocation := range invocations {
 		calls = append(calls, externalflow.Invocation{Call: invocation.call, Arguments: invocation.arguments, Results: invocation.results})
 	}
-	covered, err := externalflow.Materialize(ctx, graph, calls, externalflow.Policy{Limits: policy.LocationLimits, Admit: pass.admit,
+	covered, err := externalflow.Materialize(ctx, graph, calls, externalflow.Policy{Limits: policy.LocationLimits,
+		Admit: func(owner string) error { return pass.admit(ctx, owner) }, RecordBudget: policy.RecordBudget,
 		CallbackLimit: func(owner string) (int, error) { return asyncCallerLimit(owner, policy.AsyncLimits) },
 		Execution:     execution,
 		BindCapture: func(ctx context.Context, edge *basetypes.Edge) error {
@@ -104,6 +106,9 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 			return err
 		}
 		if err := pass.materialize(ctx, invocation); err != nil {
+			if isRecordedValueBindingBudget(err) {
+				continue
+			}
 			return err
 		}
 	}
@@ -533,7 +538,7 @@ func (pass *conservativeCalls) add(ctx context.Context, call *basetypes.Edge, so
 	if pass.seen[identity] {
 		return nil
 	}
-	if err := pass.admit(call.From); err != nil {
+	if err := pass.admit(ctx, call.From); err != nil {
 		return err
 	}
 	pass.seen[identity] = true
@@ -553,7 +558,7 @@ func (pass *conservativeCalls) add(ctx context.Context, call *basetypes.Edge, so
 }
 
 // admit shares the caller's existing state budget across all opaque result pairs.
-func (pass *conservativeCalls) admit(owner string) error {
+func (pass *conservativeCalls) admit(ctx context.Context, owner string) error {
 	limits := valueflow.DefaultLimits()
 	var err error
 	if pass.limits != nil {
@@ -567,7 +572,23 @@ func (pass *conservativeCalls) admit(owner string) error {
 		return err
 	}
 	if pass.used[owner] >= limits.MaxStates {
-		return errors.New(basetypes.GapValueBindingBudget)
+		diagnostic := basetypes.StageDiagnostic{Code: basetypes.GapValueBindingBudget, Symbol: owner, NodeID: owner,
+			Message: "conservative external-call flow exceeded the caller value-flow state bound", Count: 1}
+		if node, readErr := graph_store.ReadNodeStrict(ctx, pass.graph, owner); readErr != nil {
+			return readErr
+		} else if node != nil {
+			diagnostic.FilePath, diagnostic.Line, diagnostic.Column = node.FilePath, node.StartLine, node.StartCol
+		}
+		budget := &resolver.ValueBindingBudgetError{Operation: "conservative_external_call_flow", Diagnostic: diagnostic,
+			LimitName: "local_value_flow_state", Observed: pass.used[owner] + 1, Limit: limits.MaxStates}
+		if pass.recordBudget == nil {
+			return budget
+		}
+		if err := pass.recordBudget(budget); err != nil {
+			return err
+		}
+		budget.Recorded = true
+		return budget
 	}
 	pass.used[owner]++
 	return nil

@@ -41,7 +41,11 @@ func (pass *materializer) opaqueOutputCalls(ctx context.Context) error {
 		return err
 	}
 	for _, call := range phpCalls {
+		pass.activeCall = call
 		if err := pass.bindOpaqueOutputCall(ctx, index, call); err != nil {
+			if isRecordedBudget(err) {
+				continue
+			}
 			return err
 		}
 	}
