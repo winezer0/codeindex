@@ -18,90 +18,42 @@ func (scheme QueryScheme) Valid() bool {
 	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryNearbyLine
 }
 
-// QueryCandidate carries chain and entry facts from the same original observation.
-type QueryCandidate struct {
-	Candidate   Candidate
-	Entry       EntryCandidate
-	Incomplete  bool
-	SinkLineMin int
-	SinkLineMax int
+// Options selects a preset or explicitly ordered primitive steps.
+// A non-nil Steps slice, including an empty slice, overrides the empty preset.
+type Options struct {
+	Scheme QueryScheme
+	Steps  []Step
+	// IgnoreEndpointAPI applies only to function-flow steps.
+	IgnoreEndpointAPI bool
 }
 
-// SelectQuery returns transient original indexes for provenance assembly.
-// Alternatives must not be persisted as evidence; consumers store compact descriptions only.
-// Incomplete observations never absorb or get absorbed by another observation.
-func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelection, error) {
-	if !scheme.Valid() {
-		return nil, fmt.Errorf("%w: %q", ErrUnsupportedPolicy, scheme)
+// steps validates the whole plan before selecting any records.
+func (options Options) steps() ([]Step, error) {
+	if !options.Scheme.Valid() {
+		return nil, fmt.Errorf("%w: %q", ErrUnsupportedPolicy, options.Scheme)
 	}
-	nearby := scheme == QueryNearbyLine
-	if nearby {
-		scheme = QueryEntries
+	if options.Scheme != "" && options.Steps != nil {
+		return nil, fmt.Errorf("chaindedup: choose either scheme or steps")
 	}
-	entries := make([]EntryCandidate, len(candidates))
-	groups := make([]EntrySelection, len(candidates))
-	for index, candidate := range candidates {
-		groups[index].Primary = index
-		entries[index] = candidate.Entry
-		entries[index].Incomplete = entries[index].Incomplete || candidate.Incomplete
-		entries[index].GroupKey = queryBoundary(candidate, index)
-		if candidate.Candidate.GroupKey == "" {
-			entries[index].GroupKey = ""
+	steps := options.Steps
+	if steps == nil {
+		switch options.Scheme {
+		case QueryExact:
+			steps = []Step{StepExact}
+		case QueryEntries:
+			steps = []Step{StepEntries, StepExact}
+		case QueryCovered:
+			steps = []Step{StepEntries, StepCovered}
+		case QueryFunctionFlow:
+			steps = []Step{StepEntries, StepFunctionFlow}
+		case QueryNearbyLine:
+			steps = []Step{StepEntries, StepExact, StepNearbyLine}
 		}
 	}
-	if scheme != "" && scheme != QueryExact {
-		groups = RetainEntries(entries)
-	}
-	if scheme == "" {
-		return groups, nil
-	}
-	policy := RetentionExactChainDedup
-	switch scheme {
-	case QueryCovered:
-		policy = RetentionCoveredPathDedup
-	case QueryFunctionFlow:
-		policy = RetentionFunctionFlowDedup
-	}
-	inputs := make([]Candidate, len(groups))
-	for index, group := range groups {
-		inputs[index] = candidates[group.Primary].Candidate
-		if inputs[index].GroupKey == "" {
-			inputs[index].OperationID = ""
+	for index, step := range steps {
+		if !step.Valid() {
+			return nil, fmt.Errorf("%w at step %d: %q", ErrUnsupportedPolicy, index, step)
 		}
-		inputs[index].GroupKey = queryBoundary(candidates[group.Primary], group.Primary)
 	}
-	owners := make(map[selectionIdentity]int)
-	retained, err := retain(inputs, policy, owners)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]EntrySelection, len(retained))
-	kept := make(map[int]bool, len(retained))
-	for index, original := range retained {
-		result[index] = groups[original]
-		kept[original] = true
-	}
-	for index, group := range groups {
-		if kept[index] {
-			continue
-		}
-		owner, found := selectionOwner(inputs, inputs[index], policy, owners, retained)
-		if !found {
-			return nil, fmt.Errorf("chaindedup: missing retained owner for index %d", group.Primary)
-		}
-		result[owner].Alternatives = append(result[owner].Alternatives, group.Primary)
-		result[owner].Alternatives = append(result[owner].Alternatives, group.Alternatives...)
-	}
-	if nearby {
-		return retainNearbyLines(candidates, result), nil
-	}
-	return result, nil
-}
-
-// queryBoundary prevents complete and incomplete observations sharing a selection bucket.
-func queryBoundary(candidate QueryCandidate, index int) string {
-	if candidate.Incomplete || candidate.Entry.Incomplete {
-		return fmt.Sprintf("incomplete:%d:%q", index, candidate.Candidate.GroupKey)
-	}
-	return fmt.Sprintf("complete:%q", candidate.Candidate.GroupKey)
+	return steps, nil
 }

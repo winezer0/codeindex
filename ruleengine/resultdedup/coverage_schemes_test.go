@@ -33,7 +33,7 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 			long.Chain.Chain.Nodes = append([]chainfuncsflow.Node{prefix}, long.Chain.Chain.Nodes...)
 			long.Chain.Chain.Edges = append([]chainfuncsflow.Edge{{Identity: "prefix-call", Transition: chainfuncsflow.TransitionCall}}, long.Chain.Chain.Edges...)
 			test.change(&long, &short)
-			got, err := Merge([]Candidate{long, short}, SchemeCovered)
+			got, err := DeduplicateRuleResults([]Candidate{long, short}, Options{Scheme: SchemeCovered})
 			require.NoError(t, err)
 			var indexes []int
 			for _, selection := range got {
@@ -46,7 +46,7 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 				direct := Candidate{Category: long.Category, Contract: long.Contract, Context: long.Context,
 					Chain:   chaindedup.Candidate{DirectOperation: true, OperationID: "exact-call", StableKey: "0"},
 					Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
-				combined, err := Merge([]Candidate{direct, short, long}, SchemeCovered)
+				combined, err := DeduplicateRuleResults([]Candidate{direct, short, long}, Options{Scheme: SchemeCovered})
 				require.NoError(t, err)
 				require.Len(t, combined, 1)
 				require.Equal(t, 2, combined[0].Index)

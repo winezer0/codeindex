@@ -24,7 +24,7 @@ func TestNearbyLineRuleResults(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			a, b := observation("a", "Command", 10), observation("z", "Output", 11)
 			test.change(&b)
-			got, err := Merge([]Candidate{a, b}, SchemeNearbyLine)
+			got, err := DeduplicateRuleResults([]Candidate{a, b}, Options{Scheme: SchemeNearbyLine})
 			require.NoError(t, err)
 			if test.merge {
 				require.Len(t, got, 1)

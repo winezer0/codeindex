@@ -47,7 +47,9 @@ type Candidate struct {
 	// OperationID is an optional caller-verified call occurrence, never an API or line alone.
 	OperationID string
 	// DirectOperation marks a syntax observation without a traversed path.
-	DirectOperation bool
+	DirectOperation   bool
+	identities        *chainIdentities
+	ignoreEndpointAPI bool
 }
 
 // selectionIdentity keeps the ownership group separate from the selected path identity.
@@ -263,7 +265,7 @@ func stableKey(candidate Candidate) string {
 	if candidate.StableKey != "" {
 		return candidate.StableKey
 	}
-	if identity := chainfuncsflow.ExactKey(candidate.Chain); identity != "" {
+	if identity := exactChainKey(candidate); identity != "" {
 		return candidate.GroupKey + "\x00" + identity
 	}
 	return candidate.GroupKey + "\x00" + PathID(candidate.Nodes)

@@ -173,7 +173,7 @@ func TestCoveredDirectOperations(t *testing.T) {
 				want = []int{1}
 			}
 			require.Equal(t, want, raw)
-			views, err := SelectQuery([]QueryCandidate{{Candidate: hit}, {Candidate: owner}}, QueryCovered)
+			views, err := DeduplicateChains([]QueryCandidate{{Candidate: hit}, {Candidate: owner}}, Options{Scheme: QueryCovered})
 			require.NoError(t, err)
 			if tc.merged {
 				require.Equal(t, []EntrySelection{{Primary: 1, Alternatives: []int{0}}}, views)

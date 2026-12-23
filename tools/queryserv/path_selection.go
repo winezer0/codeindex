@@ -46,7 +46,7 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		}
 		inputs[index] = chaindedup.QueryCandidate{Candidate: candidate, Entry: toolscontract.EntryFromPath(path, root, group, path.ID), Incomplete: path.Truncated}
 	}
-	groups, err := chaindedup.SelectQuery(inputs, scheme)
+	groups, err := chaindedup.DeduplicateChains(inputs, chaindedup.Options{Scheme: scheme})
 	if err != nil {
 		return err
 	}

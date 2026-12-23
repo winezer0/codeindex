@@ -27,7 +27,7 @@ func TestMergeExactThenFunctionFlow(t *testing.T) {
 	a, alias, alternative := observation("a", "Command", 10), observation("z", "Command", 10), observation("b", "Output", 12)
 	inputs := []Candidate{alternative, alias, a}
 	original := []Candidate{observation("b", "Output", 12), observation("z", "Command", 10), observation("a", "Command", 10)}
-	got, err := Merge(inputs)
+	got, err := DeduplicateRuleResults(inputs, Options{})
 	require.NoError(t, err)
 	flow, valid := chainfuncsflow.Project(a.Chain.Chain)
 	require.True(t, valid)
@@ -38,7 +38,7 @@ func TestMergeExactThenFunctionFlow(t *testing.T) {
 	for _, candidate := range []*Candidate{&a, &alias, &alternative} {
 		candidate.Chain.Chain.Nodes[0].Owner = chainfuncsflow.Function{}
 	}
-	got, err = Merge([]Candidate{a, alias, alternative})
+	got, err = DeduplicateRuleResults([]Candidate{a, alias, alternative}, Options{})
 	require.NoError(t, err)
 	require.Equal(t, []int{0, 2}, []int{got[0].Index, got[1].Index})
 	require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "z", RuleName: "z", RecordID: "z-record"}}, got[0].Matches)
@@ -67,7 +67,7 @@ func TestMergeCompatibilityKeepsIndependentObservations(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			a, b := observation("a", "Command", 10), observation("b", "Output", 12)
 			test.change(&b)
-			got, err := Merge([]Candidate{b, a})
+			got, err := DeduplicateRuleResults([]Candidate{b, a}, Options{})
 			require.NoError(t, err)
 			require.Equal(t, []int{1, 0}, []int{got[0].Index, got[1].Index})
 		})
@@ -79,15 +79,15 @@ func TestMergeMetadataAndRanking(t *testing.T) {
 	a, b, c := observation("a", "Command", 10), observation("b", "Output", 12), observation("c", "Output", 12)
 	b.Chain.Confidence = 1
 	c.Matches = append(c.Matches, a.Matches...)
-	got, err := Merge([]Candidate{a, b, c})
+	got, err := DeduplicateRuleResults([]Candidate{a, b, c}, Options{})
 	require.NoError(t, err)
 	require.Equal(t, 1, got[0].Index)
 	require.Equal(t, []string{"main.go:1:main → main.go:10:Command"}, got[0].DuplicateChains)
 	require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "b", RuleName: "b", RecordID: "b-record"}, {RuleID: "c", RuleName: "c", RecordID: "c-record"}}, got[0].Matches)
-	reversed, err := Merge([]Candidate{c, b, a})
+	reversed, err := DeduplicateRuleResults([]Candidate{c, b, a}, Options{})
 	require.NoError(t, err)
 	require.True(t, reflect.DeepEqual(got, reversed))
-	got, err = Merge(nil)
+	got, err = DeduplicateRuleResults(nil, Options{})
 	require.NoError(t, err)
 	require.Empty(t, got)
 }
@@ -96,11 +96,11 @@ func TestMergeMetadataAndRanking(t *testing.T) {
 func TestExactContextDoesNotBlockExplicitFunctionReconciliation(t *testing.T) {
 	a, b := observation("a", "Command", 10), observation("b", "Command", 10)
 	b.ExactContext = "different-range"
-	got, err := Merge([]Candidate{a, b})
+	got, err := DeduplicateRuleResults([]Candidate{a, b}, Options{})
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	a.Chain.Chain.Nodes[0].Owner.ID, b.Chain.Chain.Nodes[0].Owner.ID = "", ""
-	got, err = Merge([]Candidate{a, b})
+	got, err = DeduplicateRuleResults([]Candidate{a, b}, Options{})
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 }
@@ -110,7 +110,7 @@ func TestMergeRetainsPriorDescriptions(t *testing.T) {
 	a, b := observation("a", "Command", 10), observation("b", "Output", 12)
 	a.DuplicateChains = []string{"old.go:3:Read → old.go:9:Run", "main.go:1:main → main.go:12:Output"}
 	b.Chain.Confidence = 1
-	got, err := Merge([]Candidate{a, b})
+	got, err := DeduplicateRuleResults([]Candidate{a, b}, Options{})
 	require.NoError(t, err)
 	require.Equal(t, []string{"main.go:1:main → main.go:10:Command", "old.go:3:Read → old.go:9:Run"}, got[0].DuplicateChains)
 	require.Equal(t, []string{"old.go:3:Read → old.go:9:Run", "main.go:1:main → main.go:12:Output"}, a.DuplicateChains)

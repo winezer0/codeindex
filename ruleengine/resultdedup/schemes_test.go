@@ -25,7 +25,7 @@ func TestExplicitSchemesSeparateExactAndAPIFreeFlow(t *testing.T) {
 			}
 			before, err := json.Marshal(inputs)
 			require.NoError(t, err)
-			got, err := Merge(inputs, test.scheme)
+			got, err := DeduplicateRuleResults(inputs, Options{Scheme: test.scheme})
 			require.NoError(t, err)
 			var indexes []int
 			for _, selection := range got {
@@ -38,12 +38,12 @@ func TestExplicitSchemesSeparateExactAndAPIFreeFlow(t *testing.T) {
 			require.Equal(t, Match{RuleID: "z", RuleName: "z", RecordID: "z-record"}, got[0].Matches[len(got[0].Matches)-1])
 		})
 	}
-	_, err := Merge(nil, "unknown")
+	_, err := DeduplicateRuleResults(nil, Options{Scheme: "unknown"})
 	require.EqualError(t, err, "resultdedup: unsupported scheme \"unknown\"")
-	_, err = Merge(nil, "operation")
+	_, err = DeduplicateRuleResults(nil, Options{Scheme: "operation"})
 	require.EqualError(t, err, "resultdedup: unsupported scheme \"operation\"")
-	_, err = Merge(nil, SchemeExact, SchemeEntries)
-	require.EqualError(t, err, "resultdedup: at most one scheme is allowed")
+	_, err = DeduplicateRuleResults(nil, Options{Scheme: SchemeExact, Steps: []chaindedup.Step{chaindedup.StepEntries}})
+	require.EqualError(t, err, "resultdedup: choose either scheme or steps")
 }
 
 // TestOperationCoverageRequiresUniqueCompatibleOwner preserves branches and unknown operations.
@@ -74,7 +74,7 @@ func TestOperationCoverageRequiresUniqueCompatibleOwner(t *testing.T) {
 				other.Chain.OperationID = chain.Chain.OperationID
 				inputs = append(inputs, other)
 			}
-			got, err := Merge(inputs, SchemeCovered)
+			got, err := DeduplicateRuleResults(inputs, Options{Scheme: SchemeCovered})
 			require.NoError(t, err)
 			var indexes []int
 			for _, item := range got {

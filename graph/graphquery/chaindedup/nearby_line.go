@@ -3,8 +3,6 @@ package chaindedup
 import (
 	"fmt"
 	"sort"
-
-	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 )
 
 // NearbyLineMaxSpan limits the full sink-line interval, not adjacent links in a cluster.
@@ -23,12 +21,6 @@ func retainNearbyLines(candidates []QueryCandidate, groups []EntrySelection) []E
 	items := make([]nearbyItem, 0, len(groups))
 	for _, group := range groups {
 		item := nearbyGroup(candidates, group)
-		if item.key == "" && len(group.Alternatives) > 0 && groupHasSavedRange(candidates, group) {
-			for _, original := range append([]int{group.Primary}, group.Alternatives...) {
-				items = append(items, nearbyGroup(candidates, EntrySelection{Primary: original}))
-			}
-			continue
-		}
 		items = append(items, item)
 	}
 	sort.SliceStable(items, func(i, j int) bool {
@@ -62,9 +54,7 @@ func retainNearbyLines(candidates []QueryCandidate, groups []EntrySelection) []E
 	result := make([]EntrySelection, len(clusters))
 	for index, cluster := range clusters {
 		result[index] = cluster.group
-		primary := candidates[cluster.group.Primary]
-		result[index].SinkLineMin, result[index].SinkLineMax = primary.SinkLineMin, primary.SinkLineMax
-		if cluster.key != "" {
+		if cluster.minimum > 0 && cluster.maximum >= cluster.minimum {
 			result[index].SinkLineMin, result[index].SinkLineMax = cluster.minimum, cluster.maximum
 		}
 		sort.Ints(result[index].Alternatives)
@@ -75,23 +65,17 @@ func retainNearbyLines(candidates []QueryCandidate, groups []EntrySelection) []E
 	return result
 }
 
-// groupHasSavedRange identifies prior compact history that must not be discarded by exact selection.
-func groupHasSavedRange(candidates []QueryCandidate, group EntrySelection) bool {
-	for _, index := range append([]int{group.Primary}, group.Alternatives...) {
-		if candidates[index].SinkLineMin != 0 || candidates[index].SinkLineMax != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// nearbyGroup includes prior interval bounds from every exact entry alternative.
+// nearbyGroup preserves interval history without changing a prior stage's representative.
 func nearbyGroup(candidates []QueryCandidate, group EntrySelection) nearbyItem {
-	item := nearbyFacts(candidates[group.Primary])
+	primary := candidates[group.Primary]
+	if group.SinkLineMin != 0 || group.SinkLineMax != 0 {
+		primary.SinkLineMin, primary.SinkLineMax = group.SinkLineMin, group.SinkLineMax
+	}
+	item := nearbyFacts(primary)
 	item.group = group
 	for _, original := range group.Alternatives {
 		other := nearbyFacts(candidates[original])
-		// The preceding entry/exact stage has already proved representation equivalence.
+		// Earlier steps selected the representative. Alternatives contribute interval history only.
 		if item.key == "" || other.key == "" {
 			item.key = ""
 			return item
@@ -108,10 +92,10 @@ func nearbyGroup(candidates []QueryCandidate, group EntrySelection) nearbyItem {
 func nearbyFacts(candidate QueryCandidate) nearbyItem {
 	result := nearbyItem{}
 	chain := candidate.Candidate.Chain
-	if candidate.Incomplete || candidate.Entry.Incomplete || candidate.Candidate.GroupKey == "" || len(chain.Edges) == 0 || chainfuncsflow.ExactKey(chain) == "" {
+	if candidate.Incomplete || candidate.Entry.Incomplete || candidate.Candidate.GroupKey == "" || len(chain.Edges) == 0 || exactChainKey(candidate.Candidate) == "" {
 		return result
 	}
-	flow, valid := chainfuncsflow.Project(chain)
+	flow, valid := projectFunctionFlow(candidate.Candidate)
 	if !valid {
 		return result
 	}

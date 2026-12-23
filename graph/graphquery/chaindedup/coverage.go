@@ -1,7 +1,6 @@
 package chaindedup
 
 import (
-	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -155,7 +154,7 @@ func coverDirectOperations(candidates []Candidate, retained []int, owners map[se
 		if !wanted || previous.ambiguous || c.DirectOperation || len(c.Chain.Edges) == 0 {
 			continue
 		}
-		if previous.index >= 0 || chainfuncsflow.ExactKey(c.Chain) == "" {
+		if previous.index >= 0 || exactChainKey(c) == "" {
 			matches[key] = match{ambiguous: true}
 			continue
 		}

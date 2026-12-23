@@ -41,7 +41,7 @@ func TestQuerySchemesComposeEntrySelection(t *testing.T) {
 			inputs := []QueryCandidate{schemeCandidate(handler), schemeCandidate(route)}
 			before, err := json.Marshal(inputs)
 			require.NoError(t, err)
-			got, err := SelectQuery(inputs, test.scheme)
+			got, err := DeduplicateChains(inputs, Options{Scheme: test.scheme})
 			require.NoError(t, err)
 			require.Equal(t, test.want, got)
 			after, err := json.Marshal(inputs)
@@ -58,18 +58,18 @@ func TestQuerySchemesKeepIncompleteAndUnknownFacts(t *testing.T) {
 		t.Run(string(scheme), func(t *testing.T) {
 			a, b := schemeCandidate(route), schemeCandidate(route)
 			a.Incomplete, b.Incomplete = true, true
-			got, err := SelectQuery([]QueryCandidate{a, b}, scheme)
+			got, err := DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: scheme})
 			require.NoError(t, err)
 			require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
 		})
 	}
 	a, b := schemeCandidate(route), schemeCandidate(route)
 	a.Candidate.Chain.Edges[0].Identity, b.Candidate.Chain.Edges[0].Identity = "", ""
-	got, err := SelectQuery([]QueryCandidate{a, b}, QueryExact)
+	got, err := DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: QueryExact})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
 	for _, scheme := range []QueryScheme{"unknown", "compact"} {
-		_, err = SelectQuery(nil, scheme)
+		_, err = DeduplicateChains(nil, Options{Scheme: scheme})
 		require.ErrorIs(t, err, ErrUnsupportedPolicy)
 	}
 }
@@ -80,15 +80,15 @@ func TestQuerySchemesDistinguishOccurrencesAndBranches(t *testing.T) {
 	a, b := schemeCandidate(route), schemeCandidate(route)
 	b.Candidate.StableKey = "z"
 	b.Candidate.Chain.Edges[1].Identity = "another invocation"
-	got, err := SelectQuery([]QueryCandidate{a, b}, QueryExact)
+	got, err := DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: QueryExact})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
-	got, err = SelectQuery([]QueryCandidate{a, b}, QueryFunctionFlow)
+	got, err = DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: QueryFunctionFlow})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0, Alternatives: []int{1}}}, got)
 	b.Candidate.Nodes = []string{"route", "handler", "interface", "sink"}
 	b.Candidate.Chain.Nodes[2].Owner.ID = "interface"
-	got, err = SelectQuery([]QueryCandidate{a, b}, QueryFunctionFlow)
+	got, err = DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: QueryFunctionFlow})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
 }

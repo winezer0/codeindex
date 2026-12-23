@@ -47,10 +47,10 @@ func candidateIdentity(candidate Candidate, policy RetentionPolicy) (selectionId
 	key := selectionIdentity{group: candidate.GroupKey}
 	switch policy {
 	case RetentionExactChainDedup:
-		key.path = chainfuncsflow.ExactKey(candidate.Chain)
+		key.path = exactChainKey(candidate)
 	case RetentionFunctionFlowDedup:
-		if flow, valid := chainfuncsflow.Project(candidate.Chain); valid {
-			key.path = flow.Key(true)
+		if flow, valid := projectFunctionFlow(candidate); valid {
+			key.path = flow.Key(!candidate.ignoreEndpointAPI)
 		}
 	default:
 		return semanticIdentity(candidate)
@@ -119,4 +119,39 @@ func appendDescription(selection *Selection, main, duplicate Candidate) {
 		}
 	}
 	selection.DuplicateChains = append(selection.DuplicateChains, description)
+}
+
+// chainIdentities caches only immutable chain projections within one invocation.
+type chainIdentities struct {
+	exactLoaded bool
+	exact       string
+	flowLoaded  bool
+	flow        chainfuncsflow.Flow
+	flowValid   bool
+}
+
+// exactChainKey reuses occurrence identity when a pipeline supplied a local cache.
+func exactChainKey(candidate Candidate) string {
+	if candidate.identities == nil {
+		return chainfuncsflow.ExactKey(candidate.Chain)
+	}
+	cache := candidate.identities
+	if !cache.exactLoaded {
+		cache.exact = chainfuncsflow.ExactKey(candidate.Chain)
+		cache.exactLoaded = true
+	}
+	return cache.exact
+}
+
+// projectFunctionFlow reuses a concrete function projection across ordered steps.
+func projectFunctionFlow(candidate Candidate) (chainfuncsflow.Flow, bool) {
+	if candidate.identities == nil {
+		return chainfuncsflow.Project(candidate.Chain)
+	}
+	cache := candidate.identities
+	if !cache.flowLoaded {
+		cache.flow, cache.flowValid = chainfuncsflow.Project(candidate.Chain)
+		cache.flowLoaded = true
+	}
+	return cache.flow, cache.flowValid
 }

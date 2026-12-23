@@ -24,46 +24,41 @@ func (scheme Scheme) Valid() bool {
 	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
 }
 
-// Merge reconciles compatible observations and aggregates provenance only.
-// At most one explicit scheme may be supplied; omission preserves existing callers' default.
-func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
-	var scheme Scheme
-	if len(schemes) > 1 {
-		return nil, fmt.Errorf("resultdedup: at most one scheme is allowed")
-	}
-	if len(schemes) == 1 {
-		scheme = schemes[0]
-	}
-	if !scheme.Valid() {
-		return nil, fmt.Errorf("resultdedup: unsupported scheme %q", scheme)
-	}
-	if scheme == "" {
-		return mergeLegacy(candidates)
-	}
-	queryScheme := chaindedup.QueryScheme(scheme)
-	if scheme == SchemeFunctionFlow {
-		queryScheme = chaindedup.QueryEntries
+// Options selects the historical default, one preset, or explicit primitive steps.
+// Non-nil empty Steps deliberately retains every record.
+type Options struct {
+	Scheme Scheme
+	Steps  []chaindedup.Step
+}
+
+// DeduplicateRuleResults reconciles compatible records in the requested step order.
+// It delegates every chain decision to chaindedup and aggregates discovery metadata only.
+func DeduplicateRuleResults(candidates []Candidate, options Options) ([]Selection, error) {
+	plan, err := options.chainPlan()
+	if err != nil {
+		return nil, err
 	}
 	inputs := make([]chaindedup.QueryCandidate, len(candidates))
 	for index, candidate := range candidates {
 		chain := candidate.Chain
 		chain.GroupKey = boundary(candidate, index)
-		// Anchor ranges describe rule matches, not query-chain identity.
-		inputs[index] = chaindedup.QueryCandidate{Candidate: chain, Entry: candidate.Entry, Incomplete: candidate.Incomplete, SinkLineMin: candidate.SinkLineMin, SinkLineMax: candidate.SinkLineMax}
+		inputs[index] = chaindedup.QueryCandidate{Candidate: chain, Entry: candidate.Entry,
+			Incomplete: candidate.Incomplete, SinkLineMin: candidate.SinkLineMin, SinkLineMax: candidate.SinkLineMax}
+		if options.Scheme == "" && options.Steps == nil {
+			inputs[index].ExactContext = candidate.ExactContext
+		}
 	}
-	groups, err := chaindedup.SelectQuery(inputs, queryScheme)
+	groups, err := chaindedup.DeduplicateChains(inputs, plan)
 	if err != nil {
 		return nil, err
 	}
-	if scheme == SchemeFunctionFlow {
-		groups = reconcileFunctions(groups, candidates)
-	}
 	result := make([]Selection, len(groups))
+	flowIdentity := len(plan.Steps) > 0 && plan.Steps[len(plan.Steps)-1] == chaindedup.StepFunctionFlow
 	for index, group := range groups {
 		main := candidates[group.Primary]
-		selection := Selection{Index: group.Primary, Identity: chainfuncsflow.ExactKey(main.Chain.Chain)}
-		selection.SinkLineMin, selection.SinkLineMax = group.SinkLineMin, group.SinkLineMax
-		if scheme == SchemeFunctionFlow {
+		selection := Selection{Index: group.Primary, Identity: chainfuncsflow.ExactKey(main.Chain.Chain),
+			SinkLineMin: group.SinkLineMin, SinkLineMax: group.SinkLineMax}
+		if flowIdentity {
 			if flow, valid := chainfuncsflow.Project(main.Chain.Chain); valid {
 				selection.Identity = flow.Key(false)
 			}
@@ -82,31 +77,22 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 	return result, nil
 }
 
-// reconcileFunctions reuses native retention within identical API-independent concrete flows.
-func reconcileFunctions(groups []chaindedup.EntrySelection, candidates []Candidate) []chaindedup.EntrySelection {
-	owners := make(map[string]int)
-	result := make([]chaindedup.EntrySelection, 0, len(groups))
-	for _, group := range groups {
-		candidate := candidates[group.Primary]
-		flow, valid := chainfuncsflow.Project(candidate.Chain.Chain)
-		if !valid || candidate.Incomplete || candidate.Entry.Incomplete || candidate.Category == "" || candidate.Contract == "" {
-			result = append(result, group)
-			continue
-		}
-		key := groupIdentity(boundary(candidate, group.Primary), flow.Key(false))
-		owner, exists := owners[key]
-		if !exists {
-			owners[key] = len(result)
-			result = append(result, group)
-			continue
-		}
-		previous := result[owner]
-		if chaindedup.PreferRepresentative(candidate.Chain, candidates[previous.Primary].Chain) {
-			previous, group = group, previous
-		}
-		previous.Alternatives = append(previous.Alternatives, group.Primary)
-		previous.Alternatives = append(previous.Alternatives, group.Alternatives...)
-		result[owner] = previous
+// chainPlan preserves preset ordering while using the same primitive executor.
+func (options Options) chainPlan() (chaindedup.Options, error) {
+	if !options.Scheme.Valid() {
+		return chaindedup.Options{}, fmt.Errorf("resultdedup: unsupported scheme %q", options.Scheme)
 	}
-	return result
+	if options.Scheme != "" && options.Steps != nil {
+		return chaindedup.Options{}, fmt.Errorf("resultdedup: choose either scheme or steps")
+	}
+	plan := chaindedup.Options{Scheme: chaindedup.QueryScheme(options.Scheme),
+		Steps: options.Steps, IgnoreEndpointAPI: true}
+	if options.Scheme == "" && options.Steps == nil {
+		plan.Steps = []chaindedup.Step{chaindedup.StepExact, chaindedup.StepFunctionFlow}
+	}
+	if options.Scheme == SchemeFunctionFlow {
+		plan.Scheme = ""
+		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow}
+	}
+	return plan, nil
 }

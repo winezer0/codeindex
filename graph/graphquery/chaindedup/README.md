@@ -19,7 +19,7 @@
 
 ## 常用查询方案
 
-`SelectQuery([]QueryCandidate, QueryScheme)` 复用现有算法，返回原始索引及临时替代索引，供调用方汇总短描述；不保存重复链路副本。
+`DeduplicateChains([]QueryCandidate, Options)` 复用现有算法，返回原始索引及临时替代索引，供调用方汇总短描述；不保存重复链路副本。
 
 | 方案 | 处理顺序 | 用途 |
 | --- | --- | --- |
@@ -39,6 +39,25 @@
 `toolscontract.FlowQueryOptions.ResultDedup` 为 pair 和 neighborhood 查询提供上述显式方案。`FlowEvidence.PathSelection` 只引用保留的原路径 ID，附带短链描述。原 `Paths`、pair/root 引用、gaps、统计和完整性全部保留；消费者展示时读取选择视图，取证时仍使用原路径。该视图本身不减少完整证据响应的传输体积，不据此宣称 Token 节省。
 
 不完整记录不吸收其他记录，也不被其他记录吸收。未知位置、函数归属或入口绑定不能通过排序补足。公共 DTO 的入口投影统一使用 `toolscontract.EntryFromPath`，以结构化框架绑定为准。
+
+## 按顺序执行步骤
+
+统一入口 DeduplicateChains 接收候选和 Options。Options.Steps 按传入顺序执行，包括重复步骤，不自动排序或增加预处理。
+
+| 步骤 | 基础能力 |
+| --- | --- |
+| StepEntries | 入口别名及入口前缀整理 |
+| StepSemantic | 语义链路去重 |
+| StepExact | 精确链路去重 |
+| StepCovered | 连续子链与唯一操作覆盖 |
+| StepFunctionFlow | 具体函数流归并 |
+| StepNearbyLine | 附近行归并 |
+
+例如可以传入 []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepCovered}。现有查询方案通过 Options.Scheme 展开为基础步骤，复用同一个执行器。Scheme 与非 nil 的 Steps 同时提供时报错，未知步骤在执行前拒绝。
+
+查询入口的零值 Options 保留全部输入。非 nil 的空 Steps 明确表示不执行任何步骤。函数流默认比较端点 API，显式设置 IgnoreEndpointAPI 可忽略该身份。统一入口返回原始索引供来源汇总使用，不持久化重复映射。
+
+后续步骤处理前一步保留的代表，不恢复已归并的记录。先附近行后函数流与反向顺序可能选中不同代表。附近行跨度跨阶段保留，多个附近行步骤不能持续扩大区间。不完整记录在所有步骤中独立保留。精确键和函数流投影仅在单次调用内缓存，原始输入不被修改。
 
 ## 输入、输出与组合
 
@@ -62,7 +81,7 @@
 → 调用方整理来源元数据
 ```
 
-各阶段索引均相对于该阶段的输入，调用方负责映射回原始记录。排序与代表偏好不建立等价关系；入口的 API／长链优先也不替换其他链路策略的选择顺序。RuleScan 与 UI 继续按各自已提供的事实调用；UI 当前只提供入口别名事实，不因包合并自动开启入口前缀覆盖。
+单阶段工具的索引相对于该阶段输入，统一入口负责映射回最初记录。排序与代表偏好不建立等价关系；入口的 API／长链优先也不替换其他链路策略的选择顺序。RuleScan 与 UI 继续按各自已提供的事实调用；UI 当前只提供入口别名事实，不因包合并自动开启入口前缀覆盖。
 
 `ruleengine/resultdedup` 消费通用能力，负责跨规则处理顺序和来源整理；主规则、`matched_rules`、分类和确认合同由业务适配器管理。sink／函数分组服务二阶段审计，独立于链路去重。
 
@@ -73,3 +92,13 @@
 所有选择都发生在查询之后，不改变遍历次数、`max_node_occurrences`、深度、pair 状态、gap、截断原因、统计或快照身份。调用方保留原始 `FlowEvidence` 及执行完整性；不能用保留数量重建完整性，也不能把执行可达升级成污点传播证明。
 
 `tools/queryserv.QueryChainFacts` 在原 Session 租约内读取，并可绑定原始快照身份。不同查询语义、分类、解析状态及确认要求应由调用方通过比较边界隔离；通用工具不读取或绕过这些业务契约。
+
+```go
+groups, err := chaindedup.DeduplicateChains(chains, chaindedup.Options{
+    Steps: []chaindedup.Step{
+        chaindedup.StepEntries,
+        chaindedup.StepExact,
+        chaindedup.StepCovered,
+    },
+})
+```

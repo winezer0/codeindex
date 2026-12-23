@@ -55,7 +55,7 @@ func TestNearbyLineBoundaries(t *testing.T) {
 			inputs := []QueryCandidate{a, b}
 			before, err := json.Marshal(inputs)
 			require.NoError(t, err)
-			got, err := SelectQuery(inputs, QueryNearbyLine)
+			got, err := DeduplicateChains(inputs, Options{Scheme: QueryNearbyLine})
 			require.NoError(t, err)
 			indexes := []int{}
 			for _, group := range got {
@@ -80,15 +80,15 @@ func TestNearbyLineBoundaries(t *testing.T) {
 func TestNearbyLineFullSpanAndRepeatedSelection(t *testing.T) {
 	a, b, c := nearbyCandidate("Command", 10), nearbyCandidate("Output", 14), nearbyCandidate("Start", 18)
 	b.Candidate.Confidence = .9
-	groups, err := SelectQuery([]QueryCandidate{a, b, c}, QueryNearbyLine)
+	groups, err := DeduplicateChains([]QueryCandidate{a, b, c}, Options{Scheme: QueryNearbyLine})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 1, Alternatives: []int{0}, SinkLineMin: 10, SinkLineMax: 14}, {Primary: 2, SinkLineMin: 18, SinkLineMax: 18}}, groups)
 	b.SinkLineMin, b.SinkLineMax = groups[0].SinkLineMin, groups[0].SinkLineMax
 	c.SinkLineMin, c.SinkLineMax = 18, 18
-	repeated, err := SelectQuery([]QueryCandidate{b, c}, QueryNearbyLine)
+	repeated, err := DeduplicateChains([]QueryCandidate{b, c}, Options{Scheme: QueryNearbyLine})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 0, SinkLineMin: 10, SinkLineMax: 14}, {Primary: 1, SinkLineMin: 18, SinkLineMax: 18}}, repeated)
-	reversed, err := SelectQuery([]QueryCandidate{c, b, a}, QueryNearbyLine)
+	reversed, err := DeduplicateChains([]QueryCandidate{c, b, a}, Options{Scheme: QueryNearbyLine})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 1, Alternatives: []int{2}, SinkLineMin: 10, SinkLineMax: 14}, {Primary: 0, SinkLineMin: 18, SinkLineMax: 18}}, reversed)
 }
@@ -101,7 +101,7 @@ func TestNearbyLinePrefersLongerFlow(t *testing.T) {
 	b.Candidate.Chain.Nodes = append(b.Candidate.Chain.Nodes[:2:2], local, b.Candidate.Chain.Nodes[2])
 	b.Candidate.Chain.Edges = append(b.Candidate.Chain.Edges[:1:1], chainfuncsflow.Edge{Identity: "local", Transition: chainfuncsflow.TransitionLocal}, b.Candidate.Chain.Edges[1])
 	b.Candidate.Confidence = .1
-	got, err := SelectQuery([]QueryCandidate{a, b}, QueryNearbyLine)
+	got, err := DeduplicateChains([]QueryCandidate{a, b}, Options{Scheme: QueryNearbyLine})
 	require.NoError(t, err)
 	require.Equal(t, []EntrySelection{{Primary: 1, Alternatives: []int{0}, SinkLineMin: 10, SinkLineMax: 11}}, got)
 }
