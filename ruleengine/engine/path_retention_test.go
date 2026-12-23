@@ -244,3 +244,42 @@ func nodeSequenceFindingWithEdgeKind(ruleName string, confidence float64, messag
 		Message: message, Confidence: confidence, Subject: nodes[0], Target: nodes[len(nodes)-1], Path: path,
 	}
 }
+
+// TestExactRetentionKeepsOccurrencesAndIncompleteEvidence checks the production selector before mapping.
+func TestExactRetentionKeepsOccurrencesAndIncompleteEvidence(t *testing.T) {
+	makeFinding := func(line int) *types.Finding {
+		f := nodeSequenceFinding("rule", 1, "occurrence", "source", "sink")
+		f.Path[0].Edge.SourceFile = "main.go"
+		f.Path[0].Edge.Line, f.Path[0].Edge.SourceCol = line, 2
+		return f
+	}
+	first, same, other := makeFinding(10), makeFinding(10), makeFinding(11)
+	config := NewEngineConfig()
+	config.PathRetention = PathRetentionExactChainDedup
+	scanner := New(Resources{}, nil, config)
+	require.ElementsMatch(t, []*types.Finding{first, other}, scanner.selectFindings([]*types.Finding{first, same, other}))
+	gap := makeFinding(10)
+	gap.GraphGaps = []toolscontract.Gap{{Code: "incomplete"}}
+	unknown := makeFinding(10)
+	unknown.Path[0].Edge.SourceCol = 0
+	otherRule := makeFinding(10)
+	otherRule.RuleID = "other-rule"
+	require.ElementsMatch(t, []*types.Finding{first, other, gap, unknown, otherRule},
+		scanner.selectFindings([]*types.Finding{first, other, gap, unknown, otherRule}))
+	malformed := makeFinding(10)
+	malformed.Path[0].To = nil
+	require.Empty(t, findingChain(malformed).Nodes)
+	require.Empty(t, findingChain(&types.Finding{}).Nodes)
+	invalid := makeFinding(10)
+	invalid.Path[0].Edge.To = "different"
+	require.Empty(t, findingChain(invalid).Nodes)
+	misaligned := nodeSequenceFinding("rule", 1, "misaligned", "source", "middle", "sink")
+	for _, hop := range misaligned.Path {
+		hop.Edge.SourceFile, hop.Edge.Line, hop.Edge.SourceCol = "main.go", 10, 2
+	}
+	misaligned.Path[1].From = &toolscontract.NodeInfo{ID: "unexpected"}
+	require.Empty(t, findingChain(misaligned).Nodes)
+	require.True(t, PathRetentionExactChainDedup.Valid())
+	direct := &types.Finding{RuleID: "text", FilePath: "main.go", StartLine: 1}
+	require.Equal(t, []*types.Finding{direct}, scanner.selectFindings([]*types.Finding{nil, direct, direct}))
+}

@@ -27,8 +27,8 @@ type Options struct {
 	IgnoreEndpointAPI bool
 }
 
-// steps validates the whole plan before selecting any records.
-func (options Options) steps() ([]Step, error) {
+// ResolveSteps validates the whole plan before selecting any records.
+func (options Options) ResolveSteps() ([]Step, error) {
 	if !options.Scheme.Valid() {
 		return nil, fmt.Errorf("%w: %q", ErrUnsupportedPolicy, options.Scheme)
 	}
@@ -55,5 +55,11 @@ func (options Options) steps() ([]Step, error) {
 			return nil, fmt.Errorf("%w at step %d: %q", ErrUnsupportedPolicy, index, step)
 		}
 	}
-	return steps, nil
+	return append([]Step{}, steps...), nil
 }
+
+// Steps preserves omitted versus explicitly empty plans in configuration codecs.
+type Steps []Step
+
+// IsZero lets omitempty-aware codecs omit only an unspecified plan.
+func (steps Steps) IsZero() bool { return steps == nil }

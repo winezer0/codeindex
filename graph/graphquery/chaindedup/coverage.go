@@ -73,6 +73,9 @@ func coveredByAnother(candidates []Candidate, paths []coveragePath, current int)
 
 // covers requires compatible groups, evidence strength and contiguous relation semantics.
 func covers(long Candidate, lp coveragePath, short Candidate, sp coveragePath) bool {
+	if long.entryBinding != "" && (short.blockAPICoverage || (short.entryBinding != "" && short.entryBinding != long.entryBinding)) {
+		return false
+	}
 	if !lp.valid || !sp.valid || long.GroupKey != short.GroupKey || len(lp.nodes) < len(sp.nodes) {
 		return false
 	}

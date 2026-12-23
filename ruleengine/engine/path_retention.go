@@ -5,8 +5,10 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
+	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,6 +16,7 @@ import (
 type PathRetentionPolicy string
 
 const (
+	PathRetentionExactChainDedup  PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionExactChainDedup)
 	PathRetentionSemanticDedup    PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionSemanticDedup)
 	PathRetentionCoveredPathDedup PathRetentionPolicy = PathRetentionPolicy(chaindedup.RetentionCoveredPathDedup)
 )
@@ -21,14 +24,14 @@ const (
 // Valid reports whether the retention policy is supported.
 func (p PathRetentionPolicy) Valid() bool {
 	switch p {
-	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
+	case PathRetentionExactChainDedup, PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
 		return true
 	default:
 		return false
 	}
 }
 
-// retainPaths delegates semantic path retention to the shared codeindex policy.
+// retainPaths delegates native path retention to the shared codeindex policy.
 func retainPaths(findings []*types.Finding, policy PathRetentionPolicy) []*types.Finding {
 	if len(findings) < 2 {
 		return findings
@@ -50,6 +53,14 @@ func retainPaths(findings []*types.Finding, policy PathRetentionPolicy) []*types
 			Relations:  findingCoverageRelations(finding),
 		}
 	}
+	if policy == PathRetentionExactChainDedup {
+		for index, finding := range findings {
+			if finding != nil {
+				candidates[index].Chain = findingChain(finding)
+			}
+		}
+	}
+
 	indexes, err := chaindedup.Retain(candidates, chaindedup.RetentionPolicy(policy))
 	if err != nil {
 		return findings
@@ -72,7 +83,7 @@ func retentionGroupKey(finding *types.Finding, policy PathRetentionPolicy) strin
 	writeIdentityPart(&context, string(finding.QueryShape))
 	contextKey := context.String()
 	switch policy {
-	case PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
+	case PathRetentionExactChainDedup, PathRetentionSemanticDedup, PathRetentionCoveredPathDedup:
 		var builder strings.Builder
 		for _, part := range []string{contextKey, finding.RuleID, string(finding.RuleType), string(finding.Locate), string(finding.ConfirmationKind)} {
 			writeIdentityPart(&builder, part)
@@ -167,4 +178,30 @@ func normalizedConfidence(value float64) float64 {
 		return -1
 	}
 	return value
+}
+
+// findingChain projects full call occurrences through the shared evidence contract.
+// Unknown or malformed evidence has no exact identity and remains independent.
+func findingChain(finding *types.Finding) chainfuncsflow.Chain {
+	if len(finding.Path) == 0 || len(finding.GraphGaps) > 0 {
+		return chainfuncsflow.Chain{}
+	}
+	path := toolscontract.GraphPath{}
+	for index, hop := range finding.Path {
+		if hop.From == nil || hop.To == nil || hop.Edge == nil {
+			return chainfuncsflow.Chain{}
+		}
+		if index == 0 {
+			path.NodeIDs = append(path.NodeIDs, hop.From.ID)
+		} else if hop.From.ID != path.NodeIDs[index] {
+			return chainfuncsflow.Chain{}
+		}
+		path.NodeIDs = append(path.NodeIDs, hop.To.ID)
+		path.Edges = append(path.Edges, *hop.Edge)
+	}
+	chain, err := toolscontract.ChainFromPath(path)
+	if err != nil {
+		return chainfuncsflow.Chain{}
+	}
+	return chain
 }

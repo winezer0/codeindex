@@ -46,3 +46,6 @@ results, err := resultdedup.DeduplicateRuleResults(candidates, resultdedup.Optio
     },
 })
 ```
+
+
+Options.ResolveSteps 提供有效计划检查，包含历史默认。MGSAST scanner 通过 result_dedup_steps 接入，显式方案使用原生 exact_chain_dedup 前置保留调用位置；证据增强后仅执行指定的链路步骤。默认配置保持原行为，显式空列表关闭该阶段归并。相关名称、边界及例子见 MGSAST docs/查询与RuleScan去重方案说明.md。

@@ -15,7 +15,7 @@
 
 四种策略的字符串为 `semantic_dedup`、`covered_path_dedup`、`exact_chain_dedup`、`function_flow_dedup`。旧 `all`／`strict`／`conservative`／`best` 名称不接受。已移除 node_edge_dedup、最高可信度压缩策略与 compact 查询方案；旧配置会被拒绝。下述查询方案是结果整理阶段的显式组合。
 
-旧 `node_edge_dedup` 值会在通用工具、原生规则引擎和 HTTP 参数校验中被拒绝。按用途显式选择语义、覆盖或精确方案，不自动映射旧值。原生规则引擎与 UI 继续公开语义、覆盖两种选项，默认值沿用各入口的现有设置。
+旧 `node_edge_dedup` 值会在通用工具、原生规则引擎和 HTTP 参数校验中被拒绝。按用途显式选择语义、覆盖或精确方案，不自动映射旧值。原生规则引擎另支持 exact_chain_dedup，用于显式有序结果计划的前置精确保留；UI 继续提供语义和覆盖选项，默认值沿用各入口的现有设置。
 
 ## 常用查询方案
 
@@ -102,3 +102,6 @@ groups, err := chaindedup.DeduplicateChains(chains, chaindedup.Options{
     },
 })
 ```
+
+
+公共 FlowQueryOptions 通过 result_dedup_steps 暴露同一有序计划，与非空 result_dedup 互斥。显式空列表与省略有区别，并参与查询缓存身份。Options.ResolveSteps 返回已校验的有效步骤，供调用方按需准备函数事实。Covered 步骤会保留多个不同 API 归属的公共后缀，避免后续覆盖撤销入口阶段的歧义保护。

@@ -102,5 +102,19 @@ func findingStableIdentity(f *types.Finding) string {
 
 // selectFindings removes exact duplicates and applies the configured path policy.
 func (e *Engine) selectFindings(findings []*types.Finding) []*types.Finding {
+	if e.config.PathRetention == PathRetentionExactChainDedup {
+		var paths, direct []*types.Finding
+		for _, finding := range findings {
+			if finding == nil {
+				continue
+			}
+			if len(finding.Path) == 0 {
+				direct = append(direct, finding)
+			} else {
+				paths = append(paths, finding)
+			}
+		}
+		return retainPaths(append(paths, dedupFindings(direct)...), e.config.PathRetention)
+	}
 	return retainPaths(dedupFindings(findings), e.config.PathRetention)
 }

@@ -96,3 +96,12 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	}
 	return plan, nil
 }
+
+// ResolveSteps returns the validated effective steps, including historical defaults.
+func (options Options) ResolveSteps() ([]chaindedup.Step, error) {
+	plan, err := options.chainPlan()
+	if err != nil {
+		return nil, err
+	}
+	return plan.ResolveSteps()
+}

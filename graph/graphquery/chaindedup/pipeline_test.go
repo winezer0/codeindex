@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 )
 
@@ -107,4 +108,30 @@ func TestEveryPrimitiveIsolatesIncompleteRecords(t *testing.T) {
 			require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, got)
 		})
 	}
+}
+
+// TestCoveredAfterEntriesKeepsAmbiguousHandler proves coverage cannot undo route boundaries.
+func TestCoveredAfterEntriesKeepsAmbiguousHandler(t *testing.T) {
+	route, handler := entryPrefixCandidates()
+	route.Confidence = 1
+	other := route
+	other.BindingKey, other.RootID, other.StableKey = "POST /other", "other", "other"
+	other.Nodes = append([]string(nil), route.Nodes...)
+	other.Nodes[0] = "other"
+	var inputs []QueryCandidate
+	for _, entry := range []EntryCandidate{route, handler, other} {
+		chain := Candidate{Nodes: entry.Nodes, Edges: entry.Edges, GroupKey: entry.GroupKey, Confidence: entry.Confidence, StableKey: entry.StableKey}
+		for _, identity := range entry.Occurrences {
+			chain.Relations = append(chain.Relations, Relation{Identity: identity})
+		}
+		inputs = append(inputs, QueryCandidate{Candidate: chain, Entry: entry})
+	}
+	for _, steps := range [][]Step{{StepCovered}, {StepEntries, StepExact, StepCovered}, {StepEntries, StepCovered, StepCovered}} {
+		groups, err := DeduplicateChains(inputs, Options{Steps: steps})
+		require.NoError(t, err)
+		require.ElementsMatch(t, []EntrySelection{{Primary: 0}, {Primary: 1}, {Primary: 2}}, groups)
+	}
+	groups, err := DeduplicateChains(inputs[:2], Options{Steps: []Step{StepEntries, StepCovered}})
+	require.NoError(t, err)
+	require.Equal(t, []EntrySelection{{Primary: 0, Alternatives: []int{1}}}, groups)
 }

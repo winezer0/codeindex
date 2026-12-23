@@ -249,6 +249,8 @@ type FlowPathRequest struct {
 type FlowQueryOptions struct {
 	// ResultDedup requests a selection view; original paths and pair/root references stay authoritative.
 	ResultDedup chaindedup.QueryScheme `json:"result_dedup,omitempty"`
+	// ResultDedupSteps runs primitive steps in order; nil keeps the existing default.
+	ResultDedupSteps []chaindedup.Step `json:"result_dedup_steps,omitzero"`
 	// BoundaryNodeIDs stop one-sided traversal without excluding other source branches.
 	BoundaryNodeIDs []string `json:"boundary_node_ids,omitempty"`
 	// TargetOrigins binds each discovered sink to alternative original query roots.

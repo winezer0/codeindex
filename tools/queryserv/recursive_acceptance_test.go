@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
@@ -81,17 +82,24 @@ func TestRecursiveSourceAcceptance(t *testing.T) {
 					require.Contains(t, result.TruncationReasons, graphquery.TruncationMaxNodeOccurrences)
 					require.Equal(t, toolscontract.FlowPairFound, result.Pairs[0].State)
 					require.Equal(t, toolscontract.FlowPairIncomplete, result.Pairs[1].State)
-					for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryNearbyLine} {
-						selected, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID, unreachableID}, FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: profile, MaxDepth: 1024, Limit: 200, MaxNodeOccurrences: limit, ResultDedup: scheme}})
+					for _, plan := range []chaindedup.Options{
+						{Scheme: chaindedup.QueryExact}, {Scheme: chaindedup.QueryEntries}, {Scheme: chaindedup.QueryCovered},
+						{Scheme: chaindedup.QueryFunctionFlow}, {Scheme: chaindedup.QueryNearbyLine},
+						{Steps: []chaindedup.Step{}},
+						{Steps: []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepCovered}},
+						{Steps: []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepCovered, chaindedup.StepNearbyLine}},
+					} {
+						selected, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID, unreachableID}, FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: profile, MaxDepth: 1024, Limit: 200, MaxNodeOccurrences: limit, ResultDedup: plan.Scheme, ResultDedupSteps: plan.Steps}})
 						require.NoError(t, err)
 						require.NotEmpty(t, selected.PathSelection)
 						selected.PathSelection = nil
 						selected.EffectiveOptions.ResultDedup = ""
+						selected.EffectiveOptions.ResultDedupSteps = nil
 						// Physical reads vary with the shared method-dispatch cache warming across queries.
 						// The projection's exact statistics preservation is tested separately on one result.
 						expected := result
 						expected.Stats.ReadEdges = selected.Stats.ReadEdges
-						require.Equal(t, expected, selected, "scheme=%s must preserve recursive evidence, budgets and incomplete negative results", scheme)
+						require.Equal(t, expected, selected, "plan=%+v must preserve recursive evidence, budgets and incomplete negative results", plan)
 					}
 					for _, path := range result.Paths {
 						assertOccurrenceLimit(t, path.NodeIDs, limit)

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 )
 
@@ -63,4 +64,21 @@ func TestExplicitEmptyRuleStepsSkipDefaultFlow(t *testing.T) {
 	require.Equal(t, 1, got[1].Index)
 	_, err = DeduplicateRuleResults(nil, Options{Steps: []chaindedup.Step{"unknown"}})
 	require.ErrorIs(t, err, chaindedup.ErrUnsupportedPolicy)
+}
+
+// TestResolveStepsValidatesBeforeProjection checks public plan inspection and codec semantics.
+func TestResolveStepsValidatesBeforeProjection(t *testing.T) {
+	for _, options := range []Options{{Scheme: "unknown"}, {Scheme: SchemeExact, Steps: []chaindedup.Step{}}, {Steps: []chaindedup.Step{"unknown"}}} {
+		_, err := options.ResolveSteps()
+		require.Error(t, err)
+	}
+	got, err := (Options{}).ResolveSteps()
+	require.NoError(t, err)
+	require.Equal(t, []chaindedup.Step{chaindedup.StepExact, chaindedup.StepFunctionFlow}, got)
+	got, err = (Options{Steps: []chaindedup.Step{}}).ResolveSteps()
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.Empty(t, got)
+	require.True(t, chaindedup.Steps(nil).IsZero())
+	require.False(t, (chaindedup.Steps{}).IsZero())
 }

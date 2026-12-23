@@ -50,6 +50,8 @@ type Candidate struct {
 	DirectOperation   bool
 	identities        *chainIdentities
 	ignoreEndpointAPI bool
+	entryBinding      string
+	blockAPICoverage  bool
 }
 
 // selectionIdentity keeps the ownership group separate from the selected path identity.

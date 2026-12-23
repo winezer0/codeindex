@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/tools/flowquery"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 )
@@ -16,7 +17,7 @@ func (s *Service) QueryFlowPaths(ctx context.Context, req toolscontract.FlowPath
 
 // queryFlowPaths executes a cache miss through the canonical flow service.
 func (s *Service) queryFlowPaths(ctx context.Context, req toolscontract.FlowPathRequest) (toolscontract.FlowPathResult, error) {
-	if !req.ResultDedup.Valid() {
+	if _, err := (chaindedup.Options{Scheme: req.ResultDedup, Steps: req.ResultDedupSteps}).ResolveSteps(); err != nil {
 		return toolscontract.FlowPathResult{}, toolscontract.ErrInvalidCatalogQuery
 	}
 	service, err := s.flowQueryService()
@@ -25,7 +26,7 @@ func (s *Service) queryFlowPaths(ctx context.Context, req toolscontract.FlowPath
 	}
 	result, err := service.Query(ctx, req)
 	if err == nil {
-		err = s.selectFlowPaths(ctx, &result.FlowEvidence, req.ResultDedup)
+		err = s.selectFlowPaths(ctx, &result.FlowEvidence, chaindedup.Options{Scheme: req.ResultDedup, Steps: req.ResultDedupSteps})
 	}
 	return result, err
 }
@@ -38,7 +39,7 @@ func (s *Service) QueryFlowNeighborhood(ctx context.Context, req toolscontract.F
 
 // queryFlowNeighborhood executes a cache miss through the canonical neighborhood service.
 func (s *Service) queryFlowNeighborhood(ctx context.Context, req toolscontract.FlowNeighborhoodRequest) (toolscontract.FlowNeighborhoodResult, error) {
-	if !req.ResultDedup.Valid() {
+	if _, err := (chaindedup.Options{Scheme: req.ResultDedup, Steps: req.ResultDedupSteps}).ResolveSteps(); err != nil {
 		return toolscontract.FlowNeighborhoodResult{}, toolscontract.ErrInvalidCatalogQuery
 	}
 	service, err := s.flowQueryService()
@@ -47,7 +48,7 @@ func (s *Service) queryFlowNeighborhood(ctx context.Context, req toolscontract.F
 	}
 	result, err := service.QueryFlowNeighborhood(ctx, req)
 	if err == nil {
-		err = s.selectFlowPaths(ctx, &result.FlowEvidence, req.ResultDedup)
+		err = s.selectFlowPaths(ctx, &result.FlowEvidence, chaindedup.Options{Scheme: req.ResultDedup, Steps: req.ResultDedupSteps})
 	}
 	return result, err
 }

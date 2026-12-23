@@ -37,7 +37,7 @@ type QueryCandidate struct {
 // DeduplicateChains runs primitive steps in caller order and returns original indexes.
 // Alternatives are transient provenance. No step reconstructs evidence or splits a prior group.
 func DeduplicateChains(candidates []QueryCandidate, options Options) ([]EntrySelection, error) {
-	steps, err := options.steps()
+	steps, err := options.ResolveSteps()
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +102,9 @@ func selectChainStep(candidates []QueryCandidate, groups []EntrySelection, step 
 			inputs[index].GroupKey = fmt.Sprintf("%q:%q", inputs[index].GroupKey, candidate.ExactContext)
 		}
 	}
+	if step == StepCovered {
+		protectAmbiguousEntries(candidates, groups, inputs)
+	}
 	owners := make(map[selectionIdentity]int)
 	retained, err := retain(inputs, policy, owners)
 	if err != nil {
@@ -162,4 +165,34 @@ func queryBoundary(candidate QueryCandidate, index int) string {
 		return fmt.Sprintf("incomplete:%d:%q", index, candidate.Candidate.GroupKey)
 	}
 	return fmt.Sprintf("complete:%q", candidate.Candidate.GroupKey)
+}
+
+// protectAmbiguousEntries prevents generic coverage from undoing entry ownership boundaries.
+// Binding IDs stay transient and are never added to a chain's semantic identity.
+func protectAmbiguousEntries(candidates []QueryCandidate, groups []EntrySelection, inputs []Candidate) {
+	paths := make([]coveragePath, len(inputs))
+	for index, group := range groups {
+		entry := candidates[group.Primary].Entry
+		if isAPIEntry(entry) {
+			inputs[index].entryBinding = entry.BindingKey
+		}
+		paths[index] = prepareCoverage(inputs[index])
+	}
+	blocked := make([]bool, len(inputs))
+	for index := range inputs {
+		binding := ""
+		for owner := range inputs {
+			if index == owner || inputs[owner].entryBinding == "" || !covers(inputs[owner], paths[owner], inputs[index], paths[index]) {
+				continue
+			}
+			if binding != "" && binding != inputs[owner].entryBinding {
+				blocked[index] = true
+				break
+			}
+			binding = inputs[owner].entryBinding
+		}
+	}
+	for index := range inputs {
+		inputs[index].blockAPICoverage = blocked[index]
+	}
 }
