@@ -65,21 +65,21 @@ func SelectQuery(candidates []QueryCandidate, scheme QueryScheme) ([]EntrySelect
 	inputs := make([]Candidate, len(groups))
 	for index, group := range groups {
 		inputs[index] = candidates[group.Primary].Candidate
+		if inputs[index].GroupKey == "" {
+			inputs[index].OperationID = ""
+		}
 		inputs[index].GroupKey = queryBoundary(candidates[group.Primary], group.Primary)
 	}
-	retained, err := Retain(inputs, policy)
+	owners := make(map[selectionIdentity]int)
+	retained, err := retain(inputs, policy, owners)
 	if err != nil {
 		return nil, err
 	}
-	owners := make(map[selectionIdentity]int, len(retained))
 	result := make([]EntrySelection, len(retained))
 	kept := make(map[int]bool, len(retained))
 	for index, original := range retained {
 		result[index] = groups[original]
 		kept[original] = true
-		if key, valid := candidateIdentity(inputs[original], policy); valid {
-			owners[key] = index
-		}
 	}
 	for index, group := range groups {
 		if kept[index] {

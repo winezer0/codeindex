@@ -16,13 +16,12 @@ const (
 	SchemeEntries      Scheme = "entries"
 	SchemeCovered      Scheme = "covered"
 	SchemeFunctionFlow Scheme = "function_flow"
-	SchemeOperation    Scheme = "operation"
 	SchemeNearbyLine   Scheme = "nearby_line"
 )
 
 // Valid accepts explicit schemes and the unchanged default.
 func (scheme Scheme) Valid() bool {
-	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeOperation || scheme == SchemeNearbyLine
+	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
 }
 
 // Merge reconciles compatible observations and aggregates provenance only.
@@ -42,7 +41,7 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 		return mergeLegacy(candidates)
 	}
 	queryScheme := chaindedup.QueryScheme(scheme)
-	if scheme == SchemeOperation || scheme == SchemeFunctionFlow {
+	if scheme == SchemeFunctionFlow {
 		queryScheme = chaindedup.QueryEntries
 	}
 	inputs := make([]chaindedup.QueryCandidate, len(candidates))
@@ -58,9 +57,6 @@ func Merge(candidates []Candidate, schemes ...Scheme) ([]Selection, error) {
 	}
 	if scheme == SchemeFunctionFlow {
 		groups = reconcileFunctions(groups, candidates)
-	}
-	if scheme == SchemeOperation {
-		groups = reconcileOperations(groups, candidates)
 	}
 	result := make([]Selection, len(groups))
 	for index, group := range groups {
@@ -111,42 +107,6 @@ func reconcileFunctions(groups []chaindedup.EntrySelection, candidates []Candida
 		previous.Alternatives = append(previous.Alternatives, group.Primary)
 		previous.Alternatives = append(previous.Alternatives, group.Alternatives...)
 		result[owner] = previous
-	}
-	return result
-}
-
-// reconcileOperations covers direct syntax only when exactly one retained chain owns the operation.
-// Different real execution branches remain independent; ambiguous direct records remain visible.
-func reconcileOperations(groups []chaindedup.EntrySelection, candidates []Candidate) []chaindedup.EntrySelection {
-	owners := make(map[string][]int)
-	for index, group := range groups {
-		candidate := candidates[group.Primary]
-		if candidate.OperationID == "" || candidate.DirectOperation || candidate.Incomplete || candidate.Entry.Incomplete || chainfuncsflow.ExactKey(candidate.Chain.Chain) == "" {
-			continue
-		}
-		key := groupIdentity(boundary(candidate, group.Primary), candidate.OperationID)
-		owners[key] = append(owners[key], index)
-	}
-	removed := make(map[int]bool)
-	for index, group := range groups {
-		candidate := candidates[group.Primary]
-		if !candidate.DirectOperation || candidate.OperationID == "" || candidate.Incomplete || candidate.Entry.Incomplete {
-			continue
-		}
-		matches := owners[groupIdentity(boundary(candidate, group.Primary), candidate.OperationID)]
-		if len(matches) != 1 {
-			continue
-		}
-		owner := matches[0]
-		groups[owner].Alternatives = append(groups[owner].Alternatives, group.Primary)
-		groups[owner].Alternatives = append(groups[owner].Alternatives, group.Alternatives...)
-		removed[index] = true
-	}
-	result := make([]chaindedup.EntrySelection, 0, len(groups))
-	for index, group := range groups {
-		if !removed[index] {
-			result = append(result, group)
-		}
 	}
 	return result
 }

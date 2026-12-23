@@ -16,19 +16,16 @@ type Selection struct {
 // Deduplicate uses the same retention engine as Retain and attaches compact alternate descriptions.
 // Temporary lookup tables are discarded; no duplicate indexes or rewritten evidence escape.
 func Deduplicate(candidates []Candidate, policy RetentionPolicy) ([]Selection, error) {
-	indexes, err := Retain(candidates, policy)
+	owners := make(map[selectionIdentity]int)
+	indexes, err := retain(candidates, policy, owners)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]Selection, len(indexes))
 	retained := make(map[int]bool, len(indexes))
-	owners := make(map[selectionIdentity]int, len(indexes))
 	for index, original := range indexes {
 		result[index].Index = original
 		retained[original] = true
-		if key, valid := candidateIdentity(candidates[original], policy); valid {
-			owners[key] = index
-		}
 	}
 	for index, candidate := range candidates {
 		if retained[index] {
@@ -100,6 +97,10 @@ func selectionOwner(candidates []Candidate, candidate Candidate, policy Retentio
 		key, valid := candidateIdentity(candidate, policy)
 		owner, found := owners[key]
 		return owner, valid && found
+	}
+	if candidate.DirectOperation {
+		owner, found := owners[operationKey(candidate)]
+		return owner, found
 	}
 	short := prepareCoverage(candidate)
 	for index, original := range retained {

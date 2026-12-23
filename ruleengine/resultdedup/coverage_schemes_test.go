@@ -42,6 +42,16 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 			require.Equal(t, test.want, indexes)
 			if len(test.want) == 1 {
 				require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "z", RuleName: "z", RecordID: "z-record"}}, got[0].Matches)
+				long.Chain.OperationID, short.Chain.OperationID = "exact-call", "exact-call"
+				direct := Candidate{Category: long.Category, Contract: long.Contract, Context: long.Context,
+					Chain:   chaindedup.Candidate{DirectOperation: true, OperationID: "exact-call", StableKey: "0"},
+					Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
+				combined, err := Merge([]Candidate{direct, short, long}, SchemeCovered)
+				require.NoError(t, err)
+				require.Len(t, combined, 1)
+				require.Equal(t, 2, combined[0].Index)
+				require.Equal(t, got[0].Identity, combined[0].Identity)
+				require.Equal(t, []Match{long.Matches[0], direct.Matches[0], short.Matches[0]}, combined[0].Matches)
 			}
 		})
 	}

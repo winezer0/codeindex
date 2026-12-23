@@ -20,7 +20,7 @@ type RetentionPolicy string
 const (
 	// RetentionSemanticDedup keeps one representative for each group and semantic path.
 	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
-	// RetentionCoveredPathDedup removes covered paths within the same semantic group.
+	// RetentionCoveredPathDedup covers contiguous paths and uniquely owned direct operations.
 	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"
 	// RetentionNodeEdgeDedup deduplicates within each group by nodes and ordered edge kinds.
 	RetentionNodeEdgeDedup RetentionPolicy = "node_edge_dedup"
@@ -46,6 +46,10 @@ type Candidate struct {
 	Relations  []Relation
 	// Chain supplies authoritative facts for exact-chain and function-flow policies.
 	Chain chainfuncsflow.Chain
+	// OperationID is an optional caller-verified call occurrence, never an API or line alone.
+	OperationID string
+	// DirectOperation marks a syntax observation without a traversed path.
+	DirectOperation bool
 }
 
 // selectionIdentity keeps the ownership group separate from the selected path identity.
@@ -147,6 +151,11 @@ func ContainsConsecutive(longer, shorter []string) bool {
 
 // Retain returns the input indexes that survive the selected retention policy.
 func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
+	return retain(candidates, policy, nil)
+}
+
+// retain optionally records temporary output positions for callers assembling provenance.
+func retain(candidates []Candidate, policy RetentionPolicy, owners map[selectionIdentity]int) ([]int, error) {
 	if !policy.Valid() {
 		return nil, ErrUnsupportedPolicy
 	}
@@ -159,6 +168,16 @@ func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
 	sort.Slice(selected, func(i, j int) bool {
 		return candidateOrder(candidates[selected[i]], selected[i], candidates[selected[j]], selected[j])
 	})
+	if policy == RetentionCoveredPathDedup {
+		return coverDirectOperations(candidates, selected, owners), nil
+	}
+	if owners != nil {
+		for index, original := range selected {
+			if key, valid := candidateIdentity(candidates[original], policy); valid {
+				owners[key] = index
+			}
+		}
+	}
 	return selected, nil
 }
 

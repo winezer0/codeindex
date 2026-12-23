@@ -142,3 +142,44 @@ func TestDetailedSelectionReusesOriginalPolicies(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, got)
 }
+
+// TestCoveredDirectOperations checks the low-level and query selection APIs with mixed inputs.
+func TestCoveredDirectOperations(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Candidate, *Candidate)
+		merged bool
+	}{
+		{"exact occurrence", func(*Candidate, *Candidate) {}, true},
+		{"unknown boundary", func(a, b *Candidate) { a.GroupKey, b.GroupKey = "", "" }, false},
+		{"different boundary", func(a, b *Candidate) { b.GroupKey = "other" }, false},
+		{"missing call", func(a, b *Candidate) { a.Chain.Edges[0].Identity = "" }, false},
+		{"unmarked single node", func(a, b *Candidate) { b.DirectOperation = false }, false},
+		{"malformed direct", func(a, b *Candidate) { b.Chain = a.Chain }, false},
+		{"same API different site", func(a, b *Candidate) { b.OperationID = "other" }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			owner := queryCandidate(10, "exec.Run")
+			owner.GroupKey, owner.StableKey, owner.OperationID = "scope", "z", "call"
+			owner.Nodes = []string{"input", "sink"}
+			owner.Relations = []Relation{{Identity: "call"}}
+			hit := Candidate{Nodes: []string{"sink"}, GroupKey: "scope", StableKey: "a", DirectOperation: true, OperationID: "call"}
+			tc.change(&owner, &hit)
+			input := []Candidate{hit, owner}
+			raw, err := Retain(input, RetentionCoveredPathDedup)
+			require.NoError(t, err)
+			want := []int{0, 1}
+			if tc.merged {
+				want = []int{1}
+			}
+			require.Equal(t, want, raw)
+			views, err := SelectQuery([]QueryCandidate{{Candidate: hit}, {Candidate: owner}}, QueryCovered)
+			require.NoError(t, err)
+			if tc.merged {
+				require.Equal(t, []EntrySelection{{Primary: 1, Alternatives: []int{0}}}, views)
+			} else {
+				require.Equal(t, []EntrySelection{{Primary: 0}, {Primary: 1}}, views)
+			}
+		})
+	}
+}

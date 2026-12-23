@@ -15,7 +15,7 @@ func TestExplicitSchemesSeparateExactAndAPIFreeFlow(t *testing.T) {
 		want   []int
 	}{
 		{SchemeExact, []int{0, 2}}, {SchemeEntries, []int{0, 2}}, {SchemeCovered, []int{0, 2}},
-		{SchemeFunctionFlow, []int{0}}, {SchemeOperation, []int{0, 2}},
+		{SchemeFunctionFlow, []int{0}},
 	} {
 		t.Run(string(test.scheme), func(t *testing.T) {
 			inputs := []Candidate{observation("a", "Command", 10), observation("z", "Command", 10), observation("b", "Output", 12)}
@@ -40,6 +40,8 @@ func TestExplicitSchemesSeparateExactAndAPIFreeFlow(t *testing.T) {
 	}
 	_, err := Merge(nil, "unknown")
 	require.EqualError(t, err, "resultdedup: unsupported scheme \"unknown\"")
+	_, err = Merge(nil, "operation")
+	require.EqualError(t, err, "resultdedup: unsupported scheme \"operation\"")
 	_, err = Merge(nil, SchemeExact, SchemeEntries)
 	require.EqualError(t, err, "resultdedup: at most one scheme is allowed")
 }
@@ -53,26 +55,26 @@ func TestOperationCoverageRequiresUniqueCompatibleOwner(t *testing.T) {
 		want           []int
 	}{
 		{"same exact operation", func(*Candidate, *Candidate) {}, false, []int{0}},
-		{"other call on same line", func(_ *Candidate, d *Candidate) { d.OperationID = "second-call" }, false, []int{0, 1}},
-		{"unknown operation", func(_ *Candidate, d *Candidate) { d.OperationID = "" }, false, []int{0, 1}},
+		{"other call on same line", func(_ *Candidate, d *Candidate) { d.Chain.OperationID = "second-call" }, false, []int{0, 1}},
+		{"unknown operation", func(_ *Candidate, d *Candidate) { d.Chain.OperationID = "" }, false, []int{0, 1}},
 		{"different obligation", func(_ *Candidate, d *Candidate) { d.Contract = "different" }, false, []int{0, 1}},
 		{"incomplete owner", func(c *Candidate, _ *Candidate) { c.Incomplete = true }, false, []int{0, 1}},
 		{"two real branches", func(*Candidate, *Candidate) {}, true, []int{0, 1, 2}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			chain := observation("a", "Command", 10)
-			chain.OperationID = "main.go:10:3:10:25:body"
-			direct := Candidate{Chain: chaindedup.Candidate{StableKey: "z"}, Category: chain.Category, Contract: chain.Contract, Context: chain.Context, OperationID: chain.OperationID, DirectOperation: true, Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
+			chain.Chain.OperationID = "main.go:10:3:10:25:body"
+			direct := Candidate{Chain: chaindedup.Candidate{StableKey: "z", OperationID: chain.Chain.OperationID, DirectOperation: true}, Category: chain.Category, Contract: chain.Contract, Context: chain.Context, Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
 			test.change(&chain, &direct)
 			inputs := []Candidate{chain, direct}
 			if test.duplicateOwner {
 				other := observation("other", "Command", 10)
 				other.Chain.StableKey = "zz"
 				other.Chain.Chain.Nodes[0].ID = "second-entry"
-				other.OperationID = chain.OperationID
+				other.Chain.OperationID = chain.Chain.OperationID
 				inputs = append(inputs, other)
 			}
-			got, err := Merge(inputs, SchemeOperation)
+			got, err := Merge(inputs, SchemeCovered)
 			require.NoError(t, err)
 			var indexes []int
 			for _, item := range got {
