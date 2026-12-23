@@ -19,7 +19,7 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 		{"different invocation", func(_ *Candidate, s *Candidate) { s.Chain.Relations[0].Identity = "other-call" }, []int{0, 1}},
 		{"stronger short evidence", func(_ *Candidate, s *Candidate) { s.Chain.Confidence = 1 }, []int{0, 1}},
 		{"incomplete long", func(l *Candidate, _ *Candidate) { l.Incomplete = true }, []int{0, 1}},
-		{"different claim", func(_ *Candidate, s *Candidate) { s.Contract = "another-proof-duty" }, []int{0, 1}},
+		{"different category", func(_ *Candidate, s *Candidate) { s.Category = "sql" }, []int{0, 1}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			short := observation("z", "Command", 10)
@@ -43,7 +43,7 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 			if len(test.want) == 1 {
 				require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "z", RuleName: "z", RecordID: "z-record"}}, got[0].Matches)
 				long.Chain.OperationID, short.Chain.OperationID = "exact-call", "exact-call"
-				direct := Candidate{Category: long.Category, Contract: long.Contract, Context: long.Context,
+				direct := Candidate{Category: long.Category,
 					Chain:   chaindedup.Candidate{DirectOperation: true, OperationID: "exact-call", StableKey: "0"},
 					Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
 				combined, err := DeduplicateRuleResults([]Candidate{direct, short, long}, Options{Scheme: SchemeCovered})

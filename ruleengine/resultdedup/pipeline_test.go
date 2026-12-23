@@ -74,7 +74,7 @@ func TestResolveStepsValidatesBeforeProjection(t *testing.T) {
 	}
 	got, err := (Options{}).ResolveSteps()
 	require.NoError(t, err)
-	require.Equal(t, []chaindedup.Step{chaindedup.StepExact, chaindedup.StepFunctionFlow}, got)
+	require.Equal(t, []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow}, got)
 	got, err = (Options{Steps: []chaindedup.Step{}}).ResolveSteps()
 	require.NoError(t, err)
 	require.NotNil(t, got)

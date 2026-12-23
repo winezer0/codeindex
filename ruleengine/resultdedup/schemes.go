@@ -24,7 +24,7 @@ func (scheme Scheme) Valid() bool {
 	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
 }
 
-// Options selects the historical default, one preset, or explicit primitive steps.
+// Options selects the default plan, one preset, or explicit primitive steps.
 // Non-nil empty Steps deliberately retains every record.
 type Options struct {
 	Scheme Scheme
@@ -44,9 +44,6 @@ func DeduplicateRuleResults(candidates []Candidate, options Options) ([]Selectio
 		chain.GroupKey = boundary(candidate, index)
 		inputs[index] = chaindedup.QueryCandidate{Candidate: chain, Entry: candidate.Entry,
 			Incomplete: candidate.Incomplete, SinkLineMin: candidate.SinkLineMin, SinkLineMax: candidate.SinkLineMax}
-		if options.Scheme == "" && options.Steps == nil {
-			inputs[index].ExactContext = candidate.ExactContext
-		}
 	}
 	groups, err := chaindedup.DeduplicateChains(inputs, plan)
 	if err != nil {
@@ -88,7 +85,7 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	plan := chaindedup.Options{Scheme: chaindedup.QueryScheme(options.Scheme),
 		Steps: options.Steps, IgnoreEndpointAPI: true}
 	if options.Scheme == "" && options.Steps == nil {
-		plan.Steps = []chaindedup.Step{chaindedup.StepExact, chaindedup.StepFunctionFlow}
+		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow}
 	}
 	if options.Scheme == SchemeFunctionFlow {
 		plan.Scheme = ""
@@ -97,7 +94,7 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	return plan, nil
 }
 
-// ResolveSteps returns the validated effective steps, including historical defaults.
+// ResolveSteps returns the validated effective steps, including default plans.
 func (options Options) ResolveSteps() ([]chaindedup.Step, error) {
 	plan, err := options.chainPlan()
 	if err != nil {

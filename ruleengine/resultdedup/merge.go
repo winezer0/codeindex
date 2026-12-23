@@ -15,8 +15,8 @@ type Match struct {
 	RecordID string
 }
 
-// Candidate supplies caller-validated audit compatibility and immutable query facts.
-// Rule IDs never enter chain identities; Category, Contract and Context are explicit boundaries.
+// Candidate supplies immutable query facts and the normalized vulnerability category.
+// Rule metadata and query provenance never enter chain identities.
 type Candidate struct {
 	SinkLineMin     int
 	SinkLineMax     int
@@ -24,9 +24,6 @@ type Candidate struct {
 	Incomplete      bool
 	Chain           chaindedup.Candidate
 	Category        string
-	Contract        string
-	Context         string
-	ExactContext    string
 	Matches         []Match
 	DuplicateChains []string
 }
@@ -41,17 +38,12 @@ type Selection struct {
 	Matches         []Match
 }
 
-// boundary keeps unknown compatibility private and never incorporates rule identity.
+// boundary adds only the vulnerability category to the shared flow comparison.
 func boundary(candidate Candidate, index int) string {
-	if candidate.Category == "" || candidate.Contract == "" {
+	if candidate.Category == "" {
 		return fmt.Sprintf("independent:%d", index)
 	}
-	return groupIdentity(candidate.Chain.GroupKey, groupIdentity(candidate.Category, groupIdentity(candidate.Contract, candidate.Context)))
-}
-
-// groupIdentity length-prefixes boundaries to avoid delimiter collisions.
-func groupIdentity(left, right string) string {
-	return fmt.Sprintf("%d:%s%d:%s", len(left), left, len(right), right)
+	return fmt.Sprintf("category:%q", candidate.Category)
 }
 
 // compactMatches provides deterministic rule provenance without aggregating business records.

@@ -16,7 +16,7 @@ func TestNearbyLineRuleResults(t *testing.T) {
 		{"cross rule", func(*Candidate) {}, true},
 		{"same rule OR matches", func(c *Candidate) { c.Matches = []Match{{RuleID: "a", RecordID: "second-match"}} }, true},
 		{"different category", func(c *Candidate) { c.Category = "sql" }, false},
-		{"different obligation", func(c *Candidate) { c.Contract = "call-only" }, false},
+		{"different category", func(c *Candidate) { c.Category = "sql" }, false},
 		{"different source", func(c *Candidate) { c.Chain.Chain.Nodes[0].ID = "other-entry" }, false},
 		{"far sink", func(c *Candidate) { c.Chain.Chain.Nodes[1].Position.Line = 16 }, false},
 		{"incomplete", func(c *Candidate) { c.Incomplete = true }, false},

@@ -106,3 +106,34 @@ func TestOrderedSelectionTransport(t *testing.T) {
 	require.NotEqual(t, first, empty)
 	require.NotEqual(t, a, b)
 }
+
+// TestSelectionComparesFlowsInsteadOfLabels retains original classifications while reconciling identical flows.
+func TestSelectionComparesFlowsInsteadOfLabels(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		change func(*toolscontract.GraphPath)
+		want   []toolscontract.SelectedFlowPath
+	}{
+		{"classification", func(*toolscontract.GraphPath) {}, []toolscontract.SelectedFlowPath{{PathID: "primary"}}},
+		{"relation", func(p *toolscontract.GraphPath) { p.Edges[0].Kind = basetypes.EdgeValueFlow }, []toolscontract.SelectedFlowPath{{PathID: "alternate"}, {PathID: "primary"}}},
+		{"position", func(p *toolscontract.GraphPath) { p.Edges[0].SourceCol++ }, []toolscontract.SelectedFlowPath{{PathID: "alternate"}, {PathID: "primary"}}},
+		{"incomplete", func(p *toolscontract.GraphPath) { p.Truncated = true }, []toolscontract.SelectedFlowPath{{PathID: "alternate"}, {PathID: "primary"}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			primary := toolscontract.GraphPath{ID: "primary", Classification: toolscontract.FlowPathExecutionOnly,
+				Confidence: .9, NodeIDs: []string{"source", "sink"}, Edges: []toolscontract.EdgeInfo{
+					{From: "source", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10, SourceCol: 3},
+				}}
+			alternate := toolscontract.CloneGraphPath(primary)
+			alternate.ID, alternate.Classification, alternate.Confidence = "alternate", toolscontract.FlowPathVerified, .4
+			test.change(&alternate)
+			evidence := toolscontract.FlowEvidence{SnapshotIdentity: "snapshot", Paths: []toolscontract.GraphPath{primary, alternate}}
+			before := toolscontract.CloneGraphPath(primary)
+			require.NoError(t, (&Service{}).selectFlowPaths(t.Context(), &evidence, chaindedup.Options{Scheme: chaindedup.QueryExact}))
+			require.Equal(t, test.want, evidence.PathSelection)
+			require.Equal(t, before, evidence.Paths[0])
+			require.Equal(t, alternate, evidence.Paths[1])
+			require.Equal(t, toolscontract.FlowPathExecutionOnly, evidence.Paths[0].Classification)
+		})
+	}
+}

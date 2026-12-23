@@ -25,13 +25,11 @@ func (step Step) Valid() bool {
 
 // QueryCandidate carries immutable chain and entry facts for one observation.
 type QueryCandidate struct {
-	Candidate  Candidate
-	Entry      EntryCandidate
-	Incomplete bool
-	// ExactContext restricts only exact comparison, never later flow reconciliation.
-	ExactContext string
-	SinkLineMin  int
-	SinkLineMax  int
+	Candidate   Candidate
+	Entry       EntryCandidate
+	Incomplete  bool
+	SinkLineMin int
+	SinkLineMax int
 }
 
 // DeduplicateChains runs primitive steps in caller order and returns original indexes.
@@ -98,9 +96,6 @@ func selectChainStep(candidates []QueryCandidate, groups []EntrySelection, step 
 			inputs[index].OperationID = ""
 		}
 		inputs[index].GroupKey = queryBoundary(candidate, group.Primary)
-		if step == StepExact {
-			inputs[index].GroupKey = fmt.Sprintf("%q:%q", inputs[index].GroupKey, candidate.ExactContext)
-		}
 	}
 	if step == StepCovered {
 		protectAmbiguousEntries(candidates, groups, inputs)

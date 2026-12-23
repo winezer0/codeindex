@@ -19,7 +19,7 @@ func observation(rule, api string, line int) Candidate {
 			{ID: api, Name: api, Owner: owner, Position: chainfuncsflow.Position{File: "main.go", Line: line, Column: 3}},
 		}, Edges: []chainfuncsflow.Edge{{Identity: api, Transition: chainfuncsflow.TransitionLocal}}}
 	return Candidate{Chain: chaindedup.Candidate{Chain: chain, Confidence: .9, StableKey: rule},
-		Category: "command", Contract: "data", Context: "route", Matches: []Match{{RuleID: rule, RuleName: rule, RecordID: rule + "-record"}}}
+		Category: "command", Matches: []Match{{RuleID: rule, RuleName: rule, RecordID: rule + "-record"}}}
 }
 
 // TestMergeExactThenFunctionFlow checks raw, exact and API-independent result boundaries.
@@ -44,17 +44,13 @@ func TestMergeExactThenFunctionFlow(t *testing.T) {
 	require.Equal(t, []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "z", RuleName: "z", RecordID: "z-record"}}, got[0].Matches)
 }
 
-// TestMergeCompatibilityKeepsIndependentObservations checks contract, query and function boundaries.
+// TestMergeCompatibilityKeepsIndependentObservations checks categories and real flow boundaries.
 func TestMergeCompatibilityKeepsIndependentObservations(t *testing.T) {
 	for _, test := range []struct {
 		name   string
 		change func(*Candidate)
 	}{
 		{"category", func(c *Candidate) { c.Category = "sql" }},
-		{"contract", func(c *Candidate) { c.Contract = "state" }},
-		{"context", func(c *Candidate) { c.Context = "other-route" }},
-		{"query-group", func(c *Candidate) { c.Chain.GroupKey = "other-query" }},
-		{"missing-contract", func(c *Candidate) { c.Contract = "" }},
 		{"missing-category", func(c *Candidate) { c.Category = "" }},
 		{"missing-owner", func(c *Candidate) { c.Chain.Chain.Nodes[0].Owner.ID = "" }},
 		{"different-body", func(c *Candidate) {
@@ -92,17 +88,15 @@ func TestMergeMetadataAndRanking(t *testing.T) {
 	require.Empty(t, got)
 }
 
-// TestExactContextDoesNotBlockExplicitFunctionReconciliation limits anchor ranges to exact matching.
-func TestExactContextDoesNotBlockExplicitFunctionReconciliation(t *testing.T) {
+// TestRuleFlowIgnoresQueryGrouping compares identical operations without function-owner facts.
+func TestRuleFlowIgnoresQueryGrouping(t *testing.T) {
 	a, b := observation("a", "Command", 10), observation("b", "Command", 10)
-	b.ExactContext = "different-range"
+	a.Chain.GroupKey, b.Chain.GroupKey = "first-query", "second-query"
+	a.Chain.Chain.Nodes[0].Owner.ID, b.Chain.Chain.Nodes[0].Owner.ID = "", ""
 	got, err := DeduplicateRuleResults([]Candidate{a, b}, Options{})
 	require.NoError(t, err)
 	require.Len(t, got, 1)
-	a.Chain.Chain.Nodes[0].Owner.ID, b.Chain.Chain.Nodes[0].Owner.ID = "", ""
-	got, err = DeduplicateRuleResults([]Candidate{a, b}, Options{})
-	require.NoError(t, err)
-	require.Len(t, got, 2)
+	require.Equal(t, []Match{a.Matches[0], b.Matches[0]}, got[0].Matches)
 }
 
 // TestMergeRetainsPriorDescriptions preserves compact history when a new representative wins.

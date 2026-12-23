@@ -42,7 +42,8 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		for index := range chain.Nodes {
 			chain.Nodes[index].Name = nodes[chain.Nodes[index].ID].Name
 		}
-		group := fmt.Sprintf("%q:%q:%q:%q", evidence.SnapshotIdentity, evidence.Profile, path.Classification, path.State)
+		// A snapshot namespaces graph identities; path labels are retained metadata, not flow identity.
+		group := fmt.Sprintf("%q", evidence.SnapshotIdentity)
 		candidate := chaindedup.Candidate{Nodes: path.NodeIDs, GroupKey: group, Chain: chain, Confidence: path.Confidence, State: path.State, PathLength: len(path.Edges), StableKey: path.ID}
 		for edgeIndex, edge := range chain.Edges {
 			candidate.Edges = append(candidate.Edges, string(path.Edges[edgeIndex].Kind))

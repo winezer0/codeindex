@@ -57,14 +57,14 @@ func TestOperationCoverageRequiresUniqueCompatibleOwner(t *testing.T) {
 		{"same exact operation", func(*Candidate, *Candidate) {}, false, []int{0}},
 		{"other call on same line", func(_ *Candidate, d *Candidate) { d.Chain.OperationID = "second-call" }, false, []int{0, 1}},
 		{"unknown operation", func(_ *Candidate, d *Candidate) { d.Chain.OperationID = "" }, false, []int{0, 1}},
-		{"different obligation", func(_ *Candidate, d *Candidate) { d.Contract = "different" }, false, []int{0, 1}},
+		{"different category", func(_ *Candidate, d *Candidate) { d.Category = "sql" }, false, []int{0, 1}},
 		{"incomplete owner", func(c *Candidate, _ *Candidate) { c.Incomplete = true }, false, []int{0, 1}},
 		{"two real branches", func(*Candidate, *Candidate) {}, true, []int{0, 1, 2}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			chain := observation("a", "Command", 10)
 			chain.Chain.OperationID = "main.go:10:3:10:25:body"
-			direct := Candidate{Chain: chaindedup.Candidate{StableKey: "z", OperationID: chain.Chain.OperationID, DirectOperation: true}, Category: chain.Category, Contract: chain.Contract, Context: chain.Context, Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
+			direct := Candidate{Chain: chaindedup.Candidate{StableKey: "z", OperationID: chain.Chain.OperationID, DirectOperation: true}, Category: chain.Category, Matches: []Match{{RuleID: "syntax", RecordID: "direct"}}}
 			test.change(&chain, &direct)
 			inputs := []Candidate{chain, direct}
 			if test.duplicateOwner {
