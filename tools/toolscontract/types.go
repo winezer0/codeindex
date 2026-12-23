@@ -6,7 +6,7 @@ const (
 	// DefaultSymbolEdgeLimit bounds each direction of symbol search context.
 	DefaultSymbolEdgeLimit = 80
 	// QueryContractVersion is the consumer contract version.
-	QueryContractVersion = "codeindex-query-v60"
+	QueryContractVersion = "codeindex-query-v61"
 	// TruncationReasonLimit indicates that the result limit was reached.
 	TruncationReasonLimit = "limit"
 	// TruncationReasonMaxDepth indicates traversal depth truncation.
@@ -34,40 +34,40 @@ type ScopeFilter struct {
 
 // NodeInfo is the compact node shape returned by query tools.
 type NodeInfo struct {
-	AccessScopeState    basetypes.AccessScopeState  `json:"access_scope_state,omitempty"`
-	AccessScopes        []basetypes.AccessScopeFact `json:"access_scopes,omitempty"`
-	ResolutionState     basetypes.ResolutionState   `json:"resolution_state,omitempty"`
-	DeclarationOrigin   basetypes.DeclarationOrigin `json:"declaration_origin,omitempty"`
-	CallBoundaryKind    basetypes.CallBoundaryKind  `json:"call_boundary_kind,omitempty"`
-	UnitID              string                      `json:"unit_id,omitempty"`
-	UnitKind            string                      `json:"unit_kind,omitempty"`
-	TypeName            string                      `json:"type_name,omitempty"`
-	Ecosys              string                      `json:"ecosys,omitempty"`
-	ArgCount            *basetypes.ArityRange       `json:"arg_count,omitempty"`
-	Meta                map[string]any              `json:"meta,omitempty"`
+	AccessScopeState  basetypes.AccessScopeState  `json:"access_scope_state,omitempty"`
+	AccessScopes      []basetypes.AccessScopeFact `json:"access_scopes,omitempty"`
+	ResolutionState   basetypes.ResolutionState   `json:"resolution_state,omitempty"`
+	DeclarationOrigin basetypes.DeclarationOrigin `json:"declaration_origin,omitempty"`
+	CallBoundaryKind  basetypes.CallBoundaryKind  `json:"call_boundary_kind,omitempty"`
+	UnitID            string                      `json:"unit_id,omitempty"`
+	UnitKind          string                      `json:"unit_kind,omitempty"`
+	TypeName          string                      `json:"type_name,omitempty"`
+	Ecosys            string                      `json:"ecosys,omitempty"`
+	ArgCount          *basetypes.ArityRange       `json:"arg_count,omitempty"`
+	Meta              map[string]any              `json:"meta,omitempty"`
 	// StartCol and EndCol use one-based UTF-8 byte columns; zero means unknown.
-	StartCol            int                         `json:"start_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
-	EndCol              int                         `json:"end_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
-	ReferenceMode       string                      `json:"reference_mode,omitempty"`
-	ReceiverBinding     string                      `json:"receiver_binding,omitempty"`
-	ParameterPosition   int                         `json:"parameter_position,omitempty"`
-	ParameterKind       string                      `json:"parameter_kind,omitempty"`
-	ParameterSourceName string                      `json:"parameter_source_name,omitempty"`
-	Variadic            bool                        `json:"variadic,omitempty"`
-	ModuleClass         basetypes.ModuleClass       `json:"module_class,omitempty"`
-	ID                  string                      `json:"id"`
-	Kind                basetypes.NodeKind          `json:"kind"`
-	Name                string                      `json:"name"`
-	QualName            string                      `json:"qual_name,omitempty"`
-	Package             string                      `json:"package,omitempty"`
-	FilePath            string                      `json:"file_path,omitempty"`
-	StartLine           int                         `json:"start_line,omitempty"`
-	EndLine             int                         `json:"end_line,omitempty"`
-	Language            string                      `json:"language,omitempty"`
-	RepoPrefix          string                      `json:"repo_prefix,omitempty"`
-	WorkspaceID         string                      `json:"workspace_id,omitempty"`
-	ProjectID           string                      `json:"project_id,omitempty"`
-	ScopeID             string                      `json:"scope_id,omitempty"`
+	StartCol            int                   `json:"start_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
+	EndCol              int                   `json:"end_col,omitempty"`   // One-based UTF-8 byte column; zero is unknown.
+	ReferenceMode       string                `json:"reference_mode,omitempty"`
+	ReceiverBinding     string                `json:"receiver_binding,omitempty"`
+	ParameterPosition   int                   `json:"parameter_position,omitempty"`
+	ParameterKind       string                `json:"parameter_kind,omitempty"`
+	ParameterSourceName string                `json:"parameter_source_name,omitempty"`
+	Variadic            bool                  `json:"variadic,omitempty"`
+	ModuleClass         basetypes.ModuleClass `json:"module_class,omitempty"`
+	ID                  string                `json:"id"`
+	Kind                basetypes.NodeKind    `json:"kind"`
+	Name                string                `json:"name"`
+	QualName            string                `json:"qual_name,omitempty"`
+	Package             string                `json:"package,omitempty"`
+	FilePath            string                `json:"file_path,omitempty"`
+	StartLine           int                   `json:"start_line,omitempty"`
+	EndLine             int                   `json:"end_line,omitempty"`
+	Language            string                `json:"language,omitempty"`
+	RepoPrefix          string                `json:"repo_prefix,omitempty"`
+	WorkspaceID         string                `json:"workspace_id,omitempty"`
+	ProjectID           string                `json:"project_id,omitempty"`
+	ScopeID             string                `json:"scope_id,omitempty"`
 }
 
 // EdgeInfo is the compact edge shape returned by query tools.

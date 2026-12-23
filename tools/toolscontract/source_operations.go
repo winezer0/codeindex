@@ -1,6 +1,14 @@
 package toolscontract
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// SourceOperationsService exposes parser-owned operation facts from the shared query session.
+type SourceOperationsService interface {
+	SourceOperations(context.Context, SourceOperationsRequest) (SourceOperationsResult, error)
+}
 
 const (
 	SourceOperationsQueryName      = "source_operations"

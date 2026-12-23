@@ -19,6 +19,11 @@ type Match struct {
 // Candidate supplies caller-validated audit compatibility and immutable query facts.
 // Rule IDs never enter chain identities; Category, Contract and Context are explicit boundaries.
 type Candidate struct {
+	Entry      chaindedup.EntryCandidate
+	Incomplete bool
+	// OperationID is an exact parser-validated operation identity, never a line-only key.
+	OperationID     string
+	DirectOperation bool
 	Chain           chaindedup.Candidate
 	Category        string
 	Contract        string
@@ -38,7 +43,7 @@ type Selection struct {
 
 // Merge performs exact deduplication followed by API-independent function-flow reconciliation.
 // Missing compatibility or function facts keep observations independent rather than guessing.
-func Merge(candidates []Candidate) ([]Selection, error) {
+func mergeLegacy(candidates []Candidate) ([]Selection, error) {
 	inputs := make([]chaindedup.Candidate, len(candidates))
 	for index, candidate := range candidates {
 		inputs[index] = candidate.Chain

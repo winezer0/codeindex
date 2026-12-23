@@ -17,7 +17,24 @@
 
 **`HighestConfidence` 是有损结果压缩，可能舍弃不同调用分支。** 它不是仅删除等价链路的算法。本轮保留原策略名称、默认值和运行行为，不自动替换任何调用方选择。
 
-六种策略的字符串仍为 `semantic_dedup`、`node_edge_dedup`、`covered_path_dedup`、`exact_chain_dedup`、`function_flow_dedup`、`highest_confidence`。旧 `all`／`strict`／`conservative`／`best` 名称不接受。Rule 引擎和 WebUI 仍只公开原有四种改名策略；精确链路和函数流策略由工具 API 显式启用。入口处理不新增公开配置枚举。
+六种策略的字符串仍为 `semantic_dedup`、`node_edge_dedup`、`covered_path_dedup`、`exact_chain_dedup`、`function_flow_dedup`、`highest_confidence`。旧 `all`／`strict`／`conservative`／`best` 名称不接受。原生路径保留策略及默认值不变；下述查询方案是结果整理阶段的显式组合。
+
+## 常用查询方案
+
+`SelectQuery([]QueryCandidate, QueryScheme)` 复用现有算法，返回原始索引及临时替代索引，供调用方汇总短描述；不保存重复链路副本。
+
+| 方案 | 处理顺序 | 用途 |
+| --- | --- | --- |
+| 空值 | 保留输入 | 默认不增加结果视图 |
+| `exact` | 精确链路去重 | 原始取证，区分实际调用位置 |
+| `entries` | 入口别名／前缀整理 → 精确链路去重 | 优先保留明确 API 和较长的等价执行链 |
+| `covered` | 入口整理 → 有序发生关系覆盖 | 删除证据强度不低的完整链已覆盖的连续子链 |
+| `function_flow` | 入口整理 → 函数流去重，保留端点 API | 浏览具体函数调用流；显式递归出现仍不同 |
+| `compact` | `HighestConfidence` | 有损紧凑展示，可能舍弃不同分支 |
+
+`toolscontract.FlowQueryOptions.ResultDedup` 为 pair 和 neighborhood 查询提供上述显式方案。`FlowEvidence.PathSelection` 只引用保留的原路径 ID，附带短链描述。原 `Paths`、pair/root 引用、gaps、统计和完整性全部保留；消费者展示时读取选择视图，取证时仍使用原路径。该视图本身不减少完整证据响应的传输体积，不据此宣称 Token 节省。
+
+不完整记录不吸收其他记录，也不被其他记录吸收。未知位置、函数归属或入口绑定不能通过排序补足。公共 DTO 的入口投影统一使用 `toolscontract.EntryFromPath`，以结构化框架绑定为准。
 
 ## 输入、输出与组合
 
@@ -43,7 +60,7 @@
 
 各阶段索引均相对于该阶段的输入，调用方负责映射回原始记录。排序与代表偏好不建立等价关系；入口的 API／长链优先也不替换其他六种策略的选择顺序。RuleScan 与 UI 继续按各自已提供的事实调用；UI 当前只提供入口别名事实，不因包合并自动开启入口前缀覆盖。
 
-`ruleengine/resultdedup` 消费通用能力，负责跨规则处理顺序和来源整理；主规则、`matched_rules`、分类和确认合同由业务适配器管理。本轮不改变它的处理阶段。sink／函数分组服务二阶段审计，独立于链路去重。
+`ruleengine/resultdedup` 消费通用能力，负责跨规则处理顺序和来源整理；主规则、`matched_rules`、分类和确认合同由业务适配器管理。sink／函数分组服务二阶段审计，独立于链路去重。
 
 ## 未知事实、预算与证据边界
 

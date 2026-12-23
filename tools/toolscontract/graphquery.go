@@ -2,6 +2,7 @@ package toolscontract
 
 import (
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -246,6 +247,8 @@ type FlowPathRequest struct {
 
 // FlowQueryOptions is the shared policy and endpoint-slot contract for pair and neighborhood queries.
 type FlowQueryOptions struct {
+	// ResultDedup requests a selection view; original paths and pair/root references stay authoritative.
+	ResultDedup chaindedup.QueryScheme `json:"result_dedup,omitempty"`
 	// BoundaryNodeIDs stop one-sided traversal without excluding other source branches.
 	BoundaryNodeIDs []string `json:"boundary_node_ids,omitempty"`
 	// TargetOrigins binds each discovered sink to alternative original query roots.
@@ -345,6 +348,8 @@ type FlowPathResult struct {
 
 // FlowEvidence materializes shared flow evidence once, referenced by pair or root outcomes.
 type FlowEvidence struct {
+	// PathSelection contains selected original path IDs, never rewritten evidence.
+	PathSelection       []SelectedFlowPath          `json:"path_selection,omitempty"`
 	EntrypointDiscovery *EntrypointDiscoveryReceipt `json:"entrypoint_discovery,omitempty"`
 	Profile             basetypes.FlowProfile       `json:"profile"`
 	Budget              FlowQueryBudget             `json:"budget"`

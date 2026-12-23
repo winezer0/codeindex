@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/graph/graphquery/traverse"
 	"github.com/winezer0/codeindex/internal/testfixture"
@@ -80,6 +81,18 @@ func TestRecursiveSourceAcceptance(t *testing.T) {
 					require.Contains(t, result.TruncationReasons, graphquery.TruncationMaxNodeOccurrences)
 					require.Equal(t, toolscontract.FlowPairFound, result.Pairs[0].State)
 					require.Equal(t, toolscontract.FlowPairIncomplete, result.Pairs[1].State)
+					for _, scheme := range []chaindedup.QueryScheme{chaindedup.QueryExact, chaindedup.QueryEntries, chaindedup.QueryCovered, chaindedup.QueryFunctionFlow, chaindedup.QueryCompact} {
+						selected, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID, unreachableID}, FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: profile, MaxDepth: 1024, Limit: 200, MaxNodeOccurrences: limit, ResultDedup: scheme}})
+						require.NoError(t, err)
+						require.NotEmpty(t, selected.PathSelection)
+						selected.PathSelection = nil
+						selected.EffectiveOptions.ResultDedup = ""
+						// Physical reads vary with the shared method-dispatch cache warming across queries.
+						// The projection's exact statistics preservation is tested separately on one result.
+						expected := result
+						expected.Stats.ReadEdges = selected.Stats.ReadEdges
+						require.Equal(t, expected, selected, "scheme=%s must preserve recursive evidence, budgets and incomplete negative results", scheme)
+					}
 					for _, path := range result.Paths {
 						assertOccurrenceLimit(t, path.NodeIDs, limit)
 						require.Equal(t, sourceID, path.NodeIDs[0])
