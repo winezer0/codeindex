@@ -46,21 +46,28 @@ func (s *Service) QueryChainFacts(ctx context.Context, request toolscontract.Cha
 		if err != nil {
 			return toolscontract.ChainFactsResult{}, err
 		}
+		// Keep occurrence coordinates separate from the owning definition's position.
+		// A non-callable source retains its own origin, not its first consumer's site.
+		if index != 0 || reader.nodes[id] == nil || basetypes.IsCallableNodeKind(reader.nodes[id].Kind) {
+			node.Position = chain.Nodes[index].Position
+		}
 		chain.Nodes[index] = node
 	}
+	boundaries := make([]bool, len(path.Edges))
 	for index, edge := range path.Edges {
-		if err := reader.bindBoundary(ctx, &chain, index, edge); err != nil {
+		valid, err := reader.bindBoundary(ctx, &chain, index, edge)
+		if err != nil {
 			return toolscontract.ChainFactsResult{}, err
 		}
+		boundaries[index] = valid
 	}
 	for index, edge := range path.Edges {
-		chain.Edges[index].Transition = chainTransition(edge, chain.Nodes[index], chain.Nodes[index+1], reader.nodes)
-	}
-	if len(path.Edges) > 0 {
-		chain.Nodes[len(chain.Nodes)-1].Position = chainEdgePosition(path.Edges[len(path.Edges)-1])
-		if chain.Nodes[0].Position.File == "" {
-			chain.Nodes[0].Position = chainEdgePosition(path.Edges[0])
+		if boundaries[index] {
+			chain.Edges[index].Transition = chainTransition(edge, chain.Nodes[index], chain.Nodes[index+1], reader.nodes)
 		}
+	}
+	if err := reader.projectDispatches(ctx, &chain, path); err != nil {
+		return toolscontract.ChainFactsResult{}, err
 	}
 	return toolscontract.ChainFactsResult{Chain: chain, SnapshotIdentity: identity}, ctx.Err()
 }
@@ -84,16 +91,18 @@ func (reader *chainFactReader) projectNode(ctx context.Context, id string) (chai
 }
 
 // bindBoundary represents route and external API nodes at their proven containing body only.
-func (reader *chainFactReader) bindBoundary(ctx context.Context, chain *chainfuncsflow.Chain, index int, edge toolscontract.EdgeInfo) error {
-	if edge.Kind == basetypes.EdgeRouteToHandler && edge.FrameworkBinding().HasRouteIdentity() {
-		binding := edge.FrameworkBinding()
-		if binding.TargetCallableID == edge.To && chain.Nodes[index+1].Owner.ID == edge.To {
+func (reader *chainFactReader) bindBoundary(ctx context.Context, chain *chainfuncsflow.Chain, index int, edge toolscontract.EdgeInfo) (bool, error) {
+	if edge.Kind == basetypes.EdgeRouteToHandler || edge.Kind == basetypes.EdgeFrameworkEntry {
+		source, target := reader.nodes[edge.From], reader.nodes[edge.To]
+		if source != nil && target != nil && source.ScopeID != "" && source.ScopeID == target.ScopeID &&
+			validChainBinding(edge) && chain.Nodes[index+1].Owner.ID == edge.To {
 			chain.Nodes[index].Owner = chain.Nodes[index+1].Owner
+			return true, nil
 		}
-		return nil
+		return false, nil
 	}
 	if !edge.HasChainPosition() {
-		return nil
+		return false, nil
 	}
 	site := &basetypes.Node{FilePath: edge.SourceFile, StartLine: edge.Line, EndLine: edge.Line, StartCol: edge.SourceCol, EndCol: edge.SourceCol}
 	if edge.CallerCallable != "" {
@@ -102,7 +111,7 @@ func (reader *chainFactReader) bindBoundary(ctx context.Context, chain *chainfun
 			var err error
 			caller, err = reader.service.store.GetNodeContext(ctx, edge.CallerCallable)
 			if err != nil {
-				return err
+				return false, err
 			}
 			reader.nodes[edge.CallerCallable] = caller
 		}
@@ -116,20 +125,36 @@ func (reader *chainFactReader) bindBoundary(ctx context.Context, chain *chainfun
 	}
 	owner, err := reader.ownerAt(ctx, site)
 	if err != nil {
-		return err
+		return false, err
 	}
 	function := chainFunction(owner)
-	if edge.CallerCallable != "" && edge.CallerCallable != function.ID {
-		return nil
+	if function.ID == "" || edge.CallerCallable != "" && edge.CallerCallable != function.ID {
+		return false, nil
 	}
-	if index == 0 && reader.externalCallable(edge.From) && edge.Kind == basetypes.EdgeReturnsTo {
-		chain.Nodes[index].Owner = function
+	if reader.externalCallable(edge.From) && edge.Kind == basetypes.EdgeReturnsTo {
+		if !bindExternalOwner(&chain.Nodes[index], function) {
+			return false, nil
+		}
 		chain.Nodes[index].Position = chainEdgePosition(edge)
 	}
-	if index == len(chain.Edges)-1 && reader.externalCallable(edge.To) && (edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) {
-		chain.Nodes[index+1].Owner = function
+	if reader.externalCallable(edge.To) && (edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeArgOf) {
+		if !bindExternalOwner(&chain.Nodes[index+1], function) {
+			return false, nil
+		}
 	}
-	return nil
+	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeSpawns {
+		return chain.Nodes[index].Owner.ID == function.ID, nil
+	}
+	return true, nil
+}
+
+// bindExternalOwner rejects incompatible callsite owners instead of overwriting earlier evidence.
+func bindExternalOwner(node *chainfuncsflow.Node, function chainfuncsflow.Function) bool {
+	if node.Owner.Position.File != "" && node.Owner.ID != function.ID {
+		return false
+	}
+	node.Owner = function
+	return true
 }
 
 // externalCallable requires an actual hydrated external declaration, never a missing graph node.
@@ -143,7 +168,7 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 	if from.Owner.ID == "" || to.Owner.ID == "" || !edge.HasChainPosition() {
 		return ""
 	}
-	if edge.Kind == basetypes.EdgeRouteToHandler && edge.FrameworkBinding().HasRouteIdentity() && from.Owner.ID == to.Owner.ID {
+	if (edge.Kind == basetypes.EdgeRouteToHandler || edge.Kind == basetypes.EdgeFrameworkEntry) && validChainBinding(edge) && from.Owner.ID == to.Owner.ID {
 		return chainfuncsflow.TransitionLocal
 	}
 	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeSpawns {

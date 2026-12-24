@@ -41,6 +41,8 @@ func TestNearbyLineBoundaries(t *testing.T) {
 		{"unknown owner", func(c *QueryCandidate) { c.Candidate.Chain.Nodes[2].Owner.ID = "" }, false},
 		{"unknown transition", func(c *QueryCandidate) { c.Candidate.Chain.Edges[1].Transition = "" }, false},
 		{"unknown occurrence", func(c *QueryCandidate) { c.Candidate.Chain.Edges[1].Identity = "" }, false},
+		{"unknown source column", func(c *QueryCandidate) { c.Candidate.Chain.Nodes[0].Position.Column = 0 }, false},
+		{"unknown sink column", func(c *QueryCandidate) { c.Candidate.Chain.Nodes[2].Position.Column = 0 }, false},
 		{"recursive flow", func(c *QueryCandidate) { c.Candidate.Chain.Edges[1].Transition = chainfuncsflow.TransitionCall }, false},
 		{"other query boundary", func(c *QueryCandidate) { c.Candidate.GroupKey = "another" }, false},
 		{"unknown query boundary", func(c *QueryCandidate) { c.Candidate.GroupKey = "" }, false},
@@ -74,6 +76,22 @@ func TestNearbyLineBoundaries(t *testing.T) {
 			require.Equal(t, before, after)
 		})
 	}
+}
+
+// TestNearbyCallableSourceUsesBodyIdentity compares local operations without splitting their source body.
+func TestNearbyCallableSourceUsesBodyIdentity(t *testing.T) {
+	a, b := nearbyCandidate("Command", 10), nearbyCandidate("Output", 11)
+	for _, candidate := range []*QueryCandidate{&a, &b} {
+		candidate.Candidate.Chain.Nodes[0].ID = candidate.Candidate.Chain.Nodes[0].Owner.ID
+	}
+	a.Candidate.Chain.Nodes[0].Position.Line = 3
+	b.Candidate.Chain.Nodes[0].Position.Line = 4
+	a.Candidate.Chain.Edges[0].Identity = ""
+	a.Candidate.Chain.Edges[0].ProjectionIdentity = "validated-dispatch"
+	groups, err := DeduplicateChains([]QueryCandidate{a, b}, Options{Steps: []Step{StepNearbyLine}})
+	require.NoError(t, err)
+	require.Equal(t, []EntrySelection{{Primary: 0, Alternatives: []int{1}, SinkLineMin: 10, SinkLineMax: 11}}, groups)
+	require.Empty(t, chainfuncsflow.ExactKey(a.Candidate.Chain))
 }
 
 // TestNearbyLineFullSpanAndRepeatedSelection prevents transitive expansion after choosing a later primary.

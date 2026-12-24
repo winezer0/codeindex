@@ -165,3 +165,17 @@ func TestDescriptionsAreDisplayOnly(t *testing.T) {
 	require.Empty(t, Description(chain))
 	require.Empty(t, Description(Chain{}))
 }
+
+// TestProjectionIdentityNeverWeakensExact separates proven synthetic hops from occurrence evidence.
+func TestProjectionIdentityNeverWeakensExact(t *testing.T) {
+	chain := testChain()
+	chain.Edges[0].Identity = ""
+	chain.Edges[0].ProjectionIdentity = "proven-dispatch-at-caller"
+	flow, valid := Project(chain)
+	require.True(t, valid)
+	require.Equal(t, []Function{testFunction("A"), testFunction("B")}, flow.Functions)
+	require.Empty(t, ExactKey(chain))
+	chain.Edges[0].Transition = ""
+	_, valid = Project(chain)
+	require.False(t, valid)
+}

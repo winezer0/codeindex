@@ -96,7 +96,7 @@ func nearbyGroup(candidates []QueryCandidate, group EntrySelection) nearbyItem {
 func nearbyFacts(candidate QueryCandidate) nearbyItem {
 	result := nearbyItem{}
 	chain := candidate.Candidate.Chain
-	if candidate.Incomplete || candidate.Entry.Incomplete || candidate.Candidate.GroupKey == "" || len(chain.Edges) == 0 || exactChainKey(candidate.Candidate) == "" {
+	if candidate.Incomplete || candidate.Entry.Incomplete || candidate.Candidate.GroupKey == "" || len(chain.Edges) == 0 {
 		return result
 	}
 	flow, valid := projectFunctionFlow(candidate.Candidate)
@@ -104,8 +104,13 @@ func nearbyFacts(candidate QueryCandidate) nearbyItem {
 		return result
 	}
 	source, sink := chain.Nodes[0], chain.Nodes[len(chain.Nodes)-1]
-	if sink.Position.File != sink.Owner.Position.File {
+	if source.Position.File == "" || source.Position.Line <= 0 || source.Position.Column <= 0 ||
+		sink.Position.File != sink.Owner.Position.File || sink.Position.Column <= 0 {
 		return result
+	}
+	// A callable root names its body; its first outgoing call is not a new source.
+	if source.ID == source.Owner.ID {
+		source.Position = source.Owner.Position
 	}
 	result.minimum, result.maximum = candidate.SinkLineMin, candidate.SinkLineMax
 	if result.minimum == 0 && result.maximum == 0 {
