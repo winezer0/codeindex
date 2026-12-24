@@ -233,7 +233,9 @@ func TestChainRouteBindingRequiresTheExactHandler(t *testing.T) {
 
 // TestAsyncChainSelectionReconcilesRepresentations exercises ownership through both public selectors.
 func TestAsyncChainSelectionReconcilesRepresentations(t *testing.T) {
-	caller, body := chainDefinition("init", 1, 10), chainDefinition("worker", 12, 30)
+	caller, body := chainDefinition("init", 1, 40), chainDefinition("worker", 5, 30)
+	body.Kind, body.StartCol, body.EndCol = basetypes.KindClosure, 3, 5
+	body.InitNodeID()
 	api := chainDefinition("Getenv", 0, 0)
 	api.FilePath, api.StartCol, api.EndCol = "", 0, 0
 	api.InitNodeID()
@@ -244,7 +246,10 @@ func TestAsyncChainSelectionReconcilesRepresentations(t *testing.T) {
 			{From: body.ID, To: api.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20, SourceCol: 7},
 		}},
 		{NodeIDs: []string{caller.ID, body.ID, api.ID}, Edges: []toolscontract.EdgeInfo{
-			{From: caller.ID, To: body.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 5, SourceCol: 3, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}},
+			{From: caller.ID, To: body.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 5, SourceCol: 3, CallerCallable: caller.ID, Meta: map[string]any{
+				basetypes.MetaReturnUsage:    basetypes.ReturnUsageGoroutine,
+				basetypes.MetaCallSourceSpan: basetypes.SyntaxFact{Type: "call_expression", StartByte: 20, EndByte: 200, StartLine: 5, StartCol: 3, EndLine: 30, EndCol: 7},
+			}},
 			{From: body.ID, To: api.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20, SourceCol: 7},
 		}},
 		{NodeIDs: []string{caller.ID, body.ID, api.ID}, Edges: []toolscontract.EdgeInfo{

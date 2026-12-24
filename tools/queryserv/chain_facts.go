@@ -123,7 +123,7 @@ func (reader *chainFactReader) bindBoundary(ctx context.Context, chain *chainfun
 	} else if to := reader.nodes[edge.To]; to != nil && to.FilePath != "" {
 		site.ScopeID = to.ScopeID
 	}
-	owner, err := reader.ownerAt(ctx, site)
+	owner, err := reader.callsiteOwner(ctx, site, edge)
 	if err != nil {
 		return false, err
 	}
