@@ -111,7 +111,7 @@ func indexSampleProject(ctx context.Context, files []SampleFile) ([]*toolscontra
 		}
 		nodes = append(nodes, &toolscontract.NodeInfo{
 			ID: node.ID, Name: node.Name, QualName: node.QualName, Package: node.PkgName,
-			Kind: node.Kind, FilePath: filePath, StartLine: node.StartLine, Language: node.Language,
+			Kind: node.Kind, FilePath: filePath, StartLine: node.StartLine, EndLine: node.EndLine, StartCol: node.StartCol, EndCol: node.EndCol, Language: node.Language,
 		})
 	}
 	return nodes, nil

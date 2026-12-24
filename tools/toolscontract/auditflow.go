@@ -8,13 +8,14 @@ import (
 // EdgeRef identifies one persisted edge without turning its target into a
 // confirmed node in a path result.
 type EdgeRef struct {
-	From     string             `json:"from"`
-	To       string             `json:"to"`
-	Kind     basetypes.EdgeKind `json:"kind"`
-	FilePath string             `json:"file_path,omitempty"`
-	Line     int                `json:"line,omitempty"`
-	ArgCount string             `json:"arg_count,omitempty"`
-	Alias    string             `json:"alias,omitempty"`
+	From      string             `json:"from"`
+	To        string             `json:"to"`
+	Kind      basetypes.EdgeKind `json:"kind"`
+	FilePath  string             `json:"file_path,omitempty"`
+	Line      int                `json:"line,omitempty"`
+	SourceCol int                `json:"source_col,omitempty"` // One-based UTF-8 byte column; zero is unknown.
+	ArgCount  string             `json:"arg_count,omitempty"`
+	Alias     string             `json:"alias,omitempty"`
 }
 
 // PotentialPath preserves the confirmed prefix and unresolved boundary of a

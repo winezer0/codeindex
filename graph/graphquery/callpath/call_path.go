@@ -66,7 +66,7 @@ func edgeRefOf(edge *basetypes.Edge) EdgeRef {
 	if edge.ArgCount != nil {
 		argCount = edge.ArgCount.String()
 	}
-	return EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, ArgCount: argCount, Alias: edge.Alias}
+	return EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol, ArgCount: argCount, Alias: edge.Alias}
 }
 
 func resolverReason(edge *basetypes.Edge) string {

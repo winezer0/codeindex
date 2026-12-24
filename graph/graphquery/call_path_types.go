@@ -39,13 +39,14 @@ type CallPathGap struct {
 
 // EdgeRef identifies persisted edge evidence without resolving its target.
 type EdgeRef struct {
-	From     string
-	To       string
-	Kind     basetypes.EdgeKind
-	FilePath string
-	Line     int
-	ArgCount string
-	Alias    string
+	From      string
+	To        string
+	Kind      basetypes.EdgeKind
+	FilePath  string
+	Line      int
+	SourceCol int // One-based UTF-8 byte column; zero is unknown.
+	ArgCount  string
+	Alias     string
 }
 
 // PotentialPath preserves a confirmed prefix and unresolved boundary.

@@ -161,6 +161,7 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		CallBoundaryKind:   source.CallBoundaryKind,
 		SourceFile:         source.SourceFile,
 		Line:               source.Line,
+		SourceCol:          source.SourceCol,
 		Origin:             source.Origin,
 		Meta:               meta,
 	}

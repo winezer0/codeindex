@@ -2,6 +2,7 @@ package flowquery
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -28,10 +29,11 @@ func TestFlowQueryPreservesPersistedBindingAlternatives(t *testing.T) {
 			scopeID, err := scope.BuildScopeID("workspace-filter", "repo-filter", ".")
 			require.NoError(t, err)
 			var store resultFilterStore = graph_memory.New()
+			var databasePath string
 			if backend == "sqlite" {
-				db, err := graph_sqlite.Open(":memory:")
+				databasePath = filepath.Join(t.TempDir(), "columns.sqlite")
+				db, err := graph_sqlite.Open(databasePath)
 				require.NoError(t, err)
-				t.Cleanup(func() { require.NoError(t, db.Close()) })
 				require.NoError(t, db.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 					ScopeID: scopeID, WorkspaceID: "workspace-filter", RepoPrefix: "repo-filter", ProjectID: ".",
 					AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
@@ -53,6 +55,13 @@ func TestFlowQueryPreservesPersistedBindingAlternatives(t *testing.T) {
 			second.SourceCol = 8
 			second.Meta = map[string]any{basetypes.MetaArgIndex: 2}
 			require.NoError(t, store.AddBatchContext(ctx, nodes, []*basetypes.Edge{first, &second}))
+			if backend == "sqlite" {
+				require.NoError(t, store.(*graph_sqlite.Store).Close())
+				db, err := graph_sqlite.Open(databasePath)
+				require.NoError(t, err)
+				t.Cleanup(func() { require.NoError(t, db.Close()) })
+				store = db
+			}
 			engine, err := querycompose.NewEngine(ctx, store)
 			require.NoError(t, err)
 			service, err := New(store, func(context.Context) (graphquery.TraversalQuery, error) { return engine.Traverse, nil })

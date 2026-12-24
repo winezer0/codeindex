@@ -156,6 +156,30 @@ func routeMapContractKey(file string, line int, meta map[string]any) string {
 	return file + "\x00" + stringValue(meta[basetypes.MetaContractID]) + "\x00" + intString(line)
 }
 
+// routeMapRegistrationKey adapts the external provider's line-only registration identity.
+// A column can be reused only when this coarse key selects a unique parser fact.
+func routeMapRegistrationKey(node *basetypes.Node) string {
+	return strings.Join([]string{node.ScopeID, node.ProjectID, node.Language, node.FilePath,
+		intString(node.StartLine), graphrelations.RouteMethod(node), graphrelations.RoutePath(node)}, "\x00")
+}
+
+// indexUniqueRouteMapNode keeps ambiguous line-only matches unresolved, independent of insertion order.
+func indexUniqueRouteMapNode(index map[string]*basetypes.Node, key string, node *basetypes.Node) {
+	previous, exists := index[key]
+	if !exists {
+		index[key] = node
+		return
+	}
+	if previous == nil {
+		return
+	}
+	if previous.ID != node.ID || previous.StartCol != node.StartCol {
+		index[key] = nil
+		return
+	}
+	index[key] = node
+}
+
 func stringValue(value any) string {
 	result, _ := value.(string)
 	return result

@@ -19,7 +19,7 @@ func TestEmitterFileIdentityRevision(t *testing.T) {
 
 // TestPHPDeterministicLexicalRevision rejects snapshots with unstable branch binding order.
 func TestPHPDeterministicLexicalRevision(t *testing.T) {
-	require.Equal(t, 72, currentMetadata().ExtractorRevisions["php"])
+	require.Equal(t, 73, currentMetadata().ExtractorRevisions["php"])
 	previous := currentMetadata()
 	previous.ExtractorRevisions["php"] = 70
 	wire, err := json.Marshal(previous)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
+	"github.com/winezer0/codeindex/tools/queryprojection"
 	toolscontract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -311,11 +312,9 @@ func uniqueStrings(values []string) []string {
 	return out
 }
 
+// nodeInfo reuses the canonical compact node projection.
 func nodeInfo(node *basetypes.Node) toolscontract.NodeInfo {
-	if node == nil {
-		return toolscontract.NodeInfo{}
-	}
-	return toolscontract.NodeInfo{ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName, Package: node.PkgName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine, Language: node.Language, RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID}
+	return queryprojection.NodeInfoFromNode(node)
 }
 
 func positiveOrDefault(value, fallback int) int {

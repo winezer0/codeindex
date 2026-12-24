@@ -184,12 +184,11 @@ func (s *routeMapSnapshot) index(node *basetypes.Node) {
 		return
 	}
 	if node.Kind == basetypes.KindEvent && node.Meta[basetypes.MetaEventKind] == basetypes.EventKindRoute {
-		key := graphrelations.RouteIdentityKey(node)
-		s.byRoute[key] = node
+		indexUniqueRouteMapNode(s.byRoute, routeMapRegistrationKey(node), node)
 	}
 	if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaContractType] == basetypes.ContractHTTP {
-		key := routeMapContractKey(node.FilePath, node.StartLine, node.Meta)
-		s.byContract[key] = node
+		key := node.ScopeID + "\x00" + node.ProjectID + "\x00" + routeMapContractKey(node.FilePath, node.StartLine, node.Meta)
+		indexUniqueRouteMapNode(s.byContract, key, node)
 	}
 }
 
@@ -226,12 +225,12 @@ func routeMapFact(options Options, moduleRoot string, snapshot *routeMapSnapshot
 	meta := routeMapRouteMeta(method, canonicalPath, route, state, origin, handlers, middlewares, params)
 	meta[basetypes.MetaRouterScopeID] = nodeID(owner)
 
-	eventKey := graphrelations.RouteIdentityKey(&basetypes.Node{ScopeID: scopeID, ProjectID: projectID, Language: basetypes.LanguageGo, FilePath: filePath, StartLine: route.Line, Name: canonicalPath, Meta: meta})
+	eventKey := routeMapRegistrationKey(&basetypes.Node{ScopeID: scopeID, ProjectID: projectID, Language: basetypes.LanguageGo, FilePath: filePath, StartLine: route.Line, Name: canonicalPath, Meta: meta})
 	event := snapshot.byRoute[eventKey]
 	contractID := graphrelations.BuildContractID("http", method, canonicalPath)
 	event = mergeRouteMapEvent(event, method, canonicalPath, filePath, route.Line, projectID, scopeID, options.RepoPrefix, options.WorkspaceID, meta)
 	contractMeta := routeMapContractMeta(meta, contractID, handlers, middlewares)
-	contractKey := routeMapContractKey(filePath, route.Line, contractMeta)
+	contractKey := scopeID + "\x00" + projectID + "\x00" + routeMapContractKey(filePath, route.Line, contractMeta)
 	contract := snapshot.byContract[contractKey]
 	contract = mergeRouteMapContract(contract, contractID, filePath, route.Line, projectID, scopeID, options.RepoPrefix, options.WorkspaceID, contractMeta, handler)
 
@@ -241,20 +240,20 @@ func routeMapFact(options Options, moduleRoot string, snapshot *routeMapSnapshot
 			event.ModuleClass = owner.ModuleClass
 		}
 		edges = append(edges, &basetypes.Edge{From: owner.ID, To: event.ID, Kind: basetypes.EdgeEmits,
-			SourceFile: filePath, Line: route.Line, Origin: origin})
+			SourceFile: filePath, Line: route.Line, SourceCol: event.StartCol, Origin: origin})
 	}
 	if handler != nil && state == basetypes.RouterResolutionResolved {
 		contractmodel.BindProvider(contract, handler)
 		eventMeta := basetypes.ApplyFrameworkBinding(nil,
 			basetypes.NewAuthoritativeRouteBinding(filePath, route.Line, contractID, event.ID, handler.ID))
 		edges = append(edges, &basetypes.Edge{From: handler.ID, To: event.ID, Kind: basetypes.EdgeProvides,
-			SourceFile: filePath, Line: route.Line, Origin: origin, Meta: eventMeta})
+			SourceFile: filePath, Line: route.Line, SourceCol: event.StartCol, Origin: origin, Meta: eventMeta})
 		contractEdgeMeta := map[string]any{basetypes.MetaContractID: contractID, basetypes.MetaType: basetypes.ContractHTTP,
 			basetypes.MetaRole: "provider"}
 		contractEdgeMeta = basetypes.ApplyFrameworkBinding(contractEdgeMeta,
 			basetypes.NewAuthoritativeRouteBinding(filePath, route.Line, contractID, contract.ID, handler.ID))
 		edges = append(edges, &basetypes.Edge{From: handler.ID, To: contract.ID, Kind: basetypes.EdgeProvides,
-			SourceFile: filePath, Line: route.Line, Origin: origin, Vias: []string{basetypes.ViaContracts},
+			SourceFile: filePath, Line: route.Line, SourceCol: contract.StartCol, Origin: origin, Vias: []string{basetypes.ViaContracts},
 			Meta: contractEdgeMeta})
 	}
 	return []*basetypes.Node{event, contract}, edges, true

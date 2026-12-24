@@ -181,7 +181,7 @@ func nodesFromExtraction(extracted *basetypes.ExtractionResult, result *Result) 
 		result.Candidates = appendCandidateName(result.Candidates, qualName)
 		nodes = append(nodes, &toolscontract.NodeInfo{
 			ID: node.ID, Name: node.Name, QualName: qualName, Package: node.PkgName,
-			FilePath: node.FilePath, StartLine: node.StartLine, Language: node.Language,
+			FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine, StartCol: node.StartCol, EndCol: node.EndCol, Language: node.Language,
 		})
 	}
 	for _, edge := range extracted.Edges {
@@ -197,7 +197,7 @@ func nodesFromExtraction(extracted *basetypes.ExtractionResult, result *Result) 
 		result.Candidates = appendCandidateName(result.Candidates, qualName)
 		nodes = append(nodes, &toolscontract.NodeInfo{
 			ID: target.ID, Name: target.Name, QualName: qualName, Package: target.PkgName,
-			FilePath: target.FilePath, StartLine: target.StartLine, Language: target.Language,
+			FilePath: target.FilePath, StartLine: target.StartLine, StartCol: target.StartCol, Language: target.Language,
 		})
 	}
 	return nodes

@@ -106,7 +106,15 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 			boundary := edgeInfo(path.BoundaryEdge)
 			converted.BoundaryEdge = &boundary
 		}
-		converted.ID = stableEvidenceID("boundary", strings.Join(converted.PrefixNodes, "\x00"), edgeRefIdentity(converted.BoundaryRef))
+		proof := append([]toolscontract.EdgeInfo(nil), converted.PrefixEdges...)
+		if converted.BoundaryEdge != nil {
+			proof = append(proof, *converted.BoundaryEdge)
+		}
+		identity, err := identities.sequence(proof)
+		if err != nil {
+			return toolscontract.FlowPathResult{}, err
+		}
+		converted.ID = stableEvidenceID("boundary", strings.Join(converted.PrefixNodes, "\x00"), identity)
 		result.PotentialPaths = append(result.PotentialPaths, converted)
 	}
 	for _, gap := range traced.Gaps {
@@ -331,10 +339,6 @@ func (c *flowIdentityCache) sequence(edges []toolscontract.EdgeInfo) (string, er
 	return edgeidentity.Sequence(parts...), nil
 }
 
-func edgeRefIdentity(edge toolscontract.EdgeRef) string {
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.FilePath + "\x00" + strconv.Itoa(edge.Line)
-}
-
 // edgeInfo uses the same canonical projection as structured graph reads.
 func edgeInfo(edge *basetypes.Edge) toolscontract.EdgeInfo {
 	return queryprojection.EdgeInfoFromEdge(edge)
@@ -348,7 +352,7 @@ func boundaryRef(edge *basetypes.Edge) toolscontract.EdgeRef {
 	if edge.ArgCount != nil {
 		argCount = edge.ArgCount.String()
 	}
-	return toolscontract.EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, ArgCount: argCount, Alias: edge.Alias}
+	return toolscontract.EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, SourceCol: edge.SourceCol, ArgCount: argCount, Alias: edge.Alias}
 }
 
 func gapInfo(gap flowresult.Gap) toolscontract.Gap {
