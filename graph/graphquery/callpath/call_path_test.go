@@ -38,3 +38,46 @@ func TestEnhancePreservesCompletePathsAndGaps(t *testing.T) {
 	result.Paths[0].Nodes[0] = "changed"
 	require.Equal(t, "source", input.Paths[0].Nodes[0])
 }
+
+// TestEnhanceUnknownBoundaryKeepsEvidenceOptional verifies unknown columns and reasons remain explicit.
+func TestEnhanceUnknownBoundaryKeepsEvidenceOptional(t *testing.T) {
+	edge := &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: "call.go", Line: 8, Origin: basetypes.OriginASTResolved,
+		Meta: map[string]any{basetypes.MetaResolverReason: "ambiguous_target"}}
+	input := graphquery.QueryResult{Paths: []graphquery.Path{{Nodes: []string{"caller", edge.To}, Edges: []*basetypes.Edge{edge}}},
+		Gaps: []graphquery.QueryGap{{Code: "unknown", From: "caller", Kind: basetypes.EdgeCalls}}}
+	result := Enhance(input, "target", querypolicy.Policy{})
+	require.Empty(t, result.Paths)
+	require.Nil(t, result.LowerBound)
+	require.Equal(t, "ambiguous_target", result.PotentialPaths[0].ResolverReason)
+	require.Zero(t, result.PotentialPaths[0].BoundaryRef.SourceCol)
+	require.Nil(t, result.Gaps[0].EvidenceEdges)
+	require.Nil(t, result.Gaps[1].LowerBound)
+	require.Equal(t, "target", result.Gaps[1].TargetNodeID)
+	require.Empty(t, resolverReason(nil))
+	require.Empty(t, resolverReason(&basetypes.Edge{}))
+	require.False(t, pathEndsAtUnresolved(graphquery.Path{}))
+	require.False(t, pathEndsAtUnresolved(graphquery.Path{Edges: []*basetypes.Edge{nil}}))
+}
+
+// TestCallConfidenceRetainsBoundaryCeiling verifies scores never promote unresolved proof.
+func TestCallConfidenceRetainsBoundaryCeiling(t *testing.T) {
+	resolved := &basetypes.Edge{Origin: basetypes.OriginASTResolved}
+	fallback := &basetypes.Edge{Origin: basetypes.OriginASTInferredFallback}
+	for _, test := range []struct {
+		name  string
+		edges []*basetypes.Edge
+		want  float64
+	}{
+		{"empty", nil, 1},
+		{"missing", []*basetypes.Edge{resolved, nil}, 0},
+		{"weakest", []*basetypes.Edge{resolved, fallback}, basetypes.OriginScore(fallback.Origin)},
+	} {
+		t.Run(test.name, func(t *testing.T) { require.Equal(t, test.want, callPathConfidence(test.edges)) })
+	}
+	require.Zero(t, EffectiveCallEdgeConfidence(nil))
+	require.Equal(t, basetypes.OriginScore(""), callPathBoundaryConfidence(resolved))
+	require.Equal(t, basetypes.OriginScore(""), CallPathBoundaryConfidence(fallback))
+	require.Zero(t, CallPathBoundaryConfidence(nil))
+	require.Equal(t, basetypes.OriginASTResolved, resolved.Origin)
+}
