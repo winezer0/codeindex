@@ -146,11 +146,15 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 	if edge.Kind == basetypes.EdgeRouteToHandler && edge.FrameworkBinding().HasRouteIdentity() && from.Owner.ID == to.Owner.ID {
 		return chainfuncsflow.TransitionLocal
 	}
-	if edge.Kind == basetypes.EdgeCalls {
-		if target := nodes[edge.To]; target != nil && target.FilePath != "" && basetypes.IsCallableNodeKind(target.Kind) {
-			return chainfuncsflow.TransitionCall
+	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeSpawns {
+		transition := chainInvocationTransition(edge)
+		if transition == "" {
+			return ""
 		}
-		if from.Owner.ID == to.Owner.ID {
+		if target := nodes[edge.To]; target != nil && target.FilePath != "" && basetypes.IsCallableNodeKind(target.Kind) {
+			return transition
+		}
+		if transition == chainfuncsflow.TransitionCall && from.Owner.ID == to.Owner.ID {
 			return chainfuncsflow.TransitionLocal
 		}
 	}
@@ -188,6 +192,34 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 		return ""
 	}
 	return ""
+}
+
+// chainInvocationTransition reconciles proven goroutine representations without rewriting evidence.
+// Other spawn modes remain unknown; synchronous calls never share the asynchronous flow key.
+func chainInvocationTransition(edge toolscontract.EdgeInfo) chainfuncsflow.Transition {
+	modeValue, hasMode := edge.Meta[basetypes.MetaMode]
+	mode, validMode := modeValue.(string)
+	usageValue, hasUsage := edge.Meta[basetypes.MetaReturnUsage]
+	usage, validUsage := usageValue.(string)
+	if hasMode && !validMode || hasUsage && !validUsage {
+		return ""
+	}
+	if edge.Kind == basetypes.EdgeSpawns {
+		if mode == basetypes.MetaModeGoroutine && (usage == "" || usage == basetypes.ReturnUsageGoroutine) {
+			return chainfuncsflow.TransitionSpawn
+		}
+		return ""
+	}
+	if usage == basetypes.ReturnUsageGoroutine {
+		if mode == "" || mode == basetypes.MetaModeGoroutine {
+			return chainfuncsflow.TransitionSpawn
+		}
+		return ""
+	}
+	if mode == basetypes.MetaModeGoroutine {
+		return ""
+	}
+	return chainfuncsflow.TransitionCall
 }
 
 // chainEdgePosition retains the original source site without clamping unknown coordinates.

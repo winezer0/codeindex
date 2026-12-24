@@ -2,7 +2,7 @@
 
 `resultdedup.DeduplicateRuleResults` 在同一图快照的结果批次内复用 `chaindedup.DeduplicateChains` 比较流，只额外按统一漏洞类型 `Category` 隔离规则结果。不读取图、规则库或审计状态，不把规则 ID、级别、CWE、确认要求、查询根、命中范围或 source 匹配标记加入链路身份。
 
-零值 Options 执行 `Entries → Exact → FunctionFlow → Covered`。显式预设如下：
+零值 Options 执行 `Entries → Exact → FunctionFlow → Covered → NearbyLine`，默认启用附近行归并。显式预设保持各自步骤，不隐式追加 NearbyLine：
 
 | 方案 | 步骤 |
 | --- | --- |

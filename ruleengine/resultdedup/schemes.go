@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 )
 
-// Scheme selects an explicit reconciliation contract. Empty retains historical behavior.
+// Scheme selects an explicit reconciliation contract. Empty selects the default plan.
 type Scheme string
 
 const (
@@ -20,7 +20,7 @@ const (
 	SchemeNearbyLine   Scheme = "nearby_line"
 )
 
-// Valid accepts explicit schemes and the unchanged default.
+// Valid accepts explicit schemes and the default plan.
 func (scheme Scheme) Valid() bool {
 	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
 }
@@ -86,7 +86,7 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	plan := chaindedup.Options{Scheme: chaindedup.QueryScheme(options.Scheme),
 		Steps: options.Steps, IgnoreEndpointAPI: true}
 	if options.Scheme == "" && options.Steps == nil {
-		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow, chaindedup.StepCovered}
+		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow, chaindedup.StepCovered, chaindedup.StepNearbyLine}
 	}
 	if options.Scheme == SchemeFunctionFlow {
 		plan.Scheme = ""

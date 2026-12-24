@@ -31,7 +31,7 @@ func TestMergeExactThenFunctionFlow(t *testing.T) {
 	require.NoError(t, err)
 	flow, valid := chainfuncsflow.Project(a.Chain.Chain)
 	require.True(t, valid)
-	require.Equal(t, []Selection{{Index: 2, Identity: flow.Key(false),
+	require.Equal(t, []Selection{{Index: 2, Identity: flow.Key(false), SinkLineMin: 10, SinkLineMax: 12,
 		DuplicateChains: []string{"main.go:1:main → main.go:12:Output"},
 		Matches:         []Match{{RuleID: "a", RuleName: "a", RecordID: "a-record"}, {RuleID: "b", RuleName: "b", RecordID: "b-record"}, {RuleID: "z", RuleName: "z", RecordID: "z-record"}}}}, got)
 	require.Equal(t, original, inputs)

@@ -2,12 +2,15 @@ package queryserv
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	graphmemory "github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
+	"github.com/winezer0/codeindex/ruleengine/resultdedup"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -112,6 +115,17 @@ func TestChainTransitionsKeepSelfRecursionAndReturns(t *testing.T) {
 		want chainfuncsflow.Transition
 	}{
 		{"self-call", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID}, chainfuncsflow.TransitionCall},
+		{"goroutine-spawn", toolscontract.EdgeInfo{Kind: basetypes.EdgeSpawns, To: function.ID, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine}}, chainfuncsflow.TransitionSpawn},
+		{"goroutine-call", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}}, chainfuncsflow.TransitionSpawn},
+		{"unknown-spawn", toolscontract.EdgeInfo{Kind: basetypes.EdgeSpawns, To: function.ID}, ""},
+		{"invalid-spawn-mode", toolscontract.EdgeInfo{Kind: basetypes.EdgeSpawns, To: function.ID, Meta: map[string]any{basetypes.MetaMode: true}}, ""},
+		{"invalid-call-usage", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaReturnUsage: true}}, ""},
+		{"explicit-sync-call", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaMode: "sync"}}, chainfuncsflow.TransitionCall},
+		{"conflicting-call-mode", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine, basetypes.MetaMode: "sync"}}, ""},
+		{"conflicting-spawn-usage", toolscontract.EdgeInfo{Kind: basetypes.EdgeSpawns, To: function.ID, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine, basetypes.MetaReturnUsage: basetypes.ReturnUsageAssigned}}, ""},
+		{"unproven-call-mode", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine}}, ""},
+		{"consistent-goroutine-call", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: function.ID, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine, basetypes.MetaMode: basetypes.MetaModeGoroutine}}, chainfuncsflow.TransitionSpawn},
+		{"external-goroutine", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: external.ID, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}}, ""},
 		{"external-call", toolscontract.EdgeInfo{Kind: basetypes.EdgeCalls, To: external.ID}, chainfuncsflow.TransitionLocal},
 		{"argument-reentry", toolscontract.EdgeInfo{Kind: basetypes.EdgeArgOf, To: parameter.ID, CallerCallable: function.ID, CallSiteID: "site"}, chainfuncsflow.TransitionCall},
 		{"return-reentry", toolscontract.EdgeInfo{Kind: basetypes.EdgeReturnsTo, From: function.ID, CallerCallable: function.ID, CallSiteID: "site"}, chainfuncsflow.TransitionReturn},
@@ -210,4 +224,103 @@ func TestChainRouteBindingRequiresTheExactHandler(t *testing.T) {
 	require.NoError(t, err)
 	_, valid = chainfuncsflow.Project(result.Chain)
 	require.False(t, valid)
+}
+
+// TestAsyncChainSelectionReconcilesRepresentations exercises ownership through both public selectors.
+func TestAsyncChainSelectionReconcilesRepresentations(t *testing.T) {
+	caller, body := chainDefinition("init", 1, 10), chainDefinition("worker", 12, 30)
+	api := chainDefinition("Getenv", 0, 0)
+	api.FilePath, api.StartCol, api.EndCol = "", 0, 0
+	api.InitNodeID()
+	service := chainService(t, caller, body, api)
+	paths := []toolscontract.GraphPath{
+		{NodeIDs: []string{caller.ID, body.ID, api.ID}, Edges: []toolscontract.EdgeInfo{
+			{From: caller.ID, To: body.ID, Kind: basetypes.EdgeSpawns, SourceFile: "main.go", Line: 5, SourceCol: 3, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine}},
+			{From: body.ID, To: api.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20, SourceCol: 7},
+		}},
+		{NodeIDs: []string{caller.ID, body.ID, api.ID}, Edges: []toolscontract.EdgeInfo{
+			{From: caller.ID, To: body.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 5, SourceCol: 3, Meta: map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}},
+			{From: body.ID, To: api.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20, SourceCol: 7},
+		}},
+		{NodeIDs: []string{caller.ID, body.ID, api.ID}, Edges: []toolscontract.EdgeInfo{
+			{From: caller.ID, To: body.ID, Kind: basetypes.EdgeSpawns, SourceFile: "main.go", Line: 5, SourceCol: 3, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine}},
+			{From: body.ID, To: api.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 21, SourceCol: 7},
+		}},
+	}
+	before, err := json.Marshal(paths)
+	require.NoError(t, err)
+	var inputs []resultdedup.Candidate
+	var queries []chaindedup.QueryCandidate
+	for index, path := range paths {
+		facts, err := service.QueryChainFacts(t.Context(), toolscontract.ChainFactsRequest{Path: path})
+		require.NoError(t, err)
+		flow, valid := chainfuncsflow.Project(facts.Chain)
+		require.True(t, valid)
+		require.Equal(t, []chainfuncsflow.Transition{chainfuncsflow.TransitionSpawn}, flow.Transitions)
+		key := []string{"a", "b", "c"}[index]
+		candidate := chaindedup.Candidate{Nodes: path.NodeIDs, Chain: facts.Chain, StableKey: key, GroupKey: "snapshot"}
+		for _, edge := range path.Edges {
+			identity, err := edge.EvidenceIdentity()
+			require.NoError(t, err)
+			candidate.Relations = append(candidate.Relations, chaindedup.Relation{Identity: identity})
+		}
+		queries = append(queries, chaindedup.QueryCandidate{Candidate: candidate})
+		inputs = append(inputs, resultdedup.Candidate{Chain: candidate, Category: "disclosure.information", Matches: []resultdedup.Match{{RuleID: "env", RecordID: key}}})
+	}
+	// Exact evidence remains distinct; function-flow and nearby steps can reconcile its representations.
+	exact, err := resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{Scheme: resultdedup.SchemeExact})
+	require.NoError(t, err)
+	require.Len(t, exact, 3)
+	selected, err := resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{})
+	require.NoError(t, err)
+	require.Len(t, selected, 1)
+	require.Equal(t, 0, selected[0].Index)
+	require.Equal(t, []resultdedup.Match{{RuleID: "env", RecordID: "a"}, {RuleID: "env", RecordID: "b"}, {RuleID: "env", RecordID: "c"}}, selected[0].Matches)
+	require.Equal(t, 20, selected[0].SinkLineMin)
+	require.Equal(t, 21, selected[0].SinkLineMax)
+	querySelected, err := chaindedup.DeduplicateChains(queries, chaindedup.Options{Steps: []chaindedup.Step{chaindedup.StepFunctionFlow}})
+	require.NoError(t, err)
+	require.Len(t, querySelected, 1)
+	require.Equal(t, 0, querySelected[0].Primary)
+	require.Equal(t, []int{1, 2}, querySelected[0].Alternatives)
+	// Nearby must work independently: its preset does not execute the broad FunctionFlow step.
+	nearby, err := resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{Scheme: resultdedup.SchemeNearbyLine})
+	require.NoError(t, err)
+	wantNearby := selected[0]
+	wantNearby.Identity = chainfuncsflow.ExactKey(inputs[0].Chain.Chain)
+	require.Equal(t, []resultdedup.Selection{wantNearby}, nearby)
+	queryNearby, err := chaindedup.DeduplicateChains(queries, chaindedup.Options{Steps: []chaindedup.Step{chaindedup.StepNearbyLine}})
+	require.NoError(t, err)
+	wantQueryNearby := querySelected[0]
+	wantQueryNearby.SinkLineMin, wantQueryNearby.SinkLineMax = 20, 21
+	require.Equal(t, []chaindedup.EntrySelection{wantQueryNearby}, queryNearby)
+	// Category is still a rule-result boundary, even when execution flow is identical.
+	inputs[1].Category = "resource.exhaustion"
+	selected, err = resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{})
+	require.NoError(t, err)
+	require.Len(t, selected, 2)
+	nearby, err = resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{Scheme: resultdedup.SchemeNearbyLine})
+	require.NoError(t, err)
+	require.Len(t, nearby, 2)
+	require.Equal(t, []resultdedup.Match{inputs[0].Matches[0], inputs[2].Matches[0]}, nearby[0].Matches)
+	require.Equal(t, inputs[1].Matches, nearby[1].Matches)
+	after, err := json.Marshal(paths)
+	require.NoError(t, err)
+	require.Equal(t, string(before), string(after))
+	// A synchronous call to the same body is a different function flow.
+	paths[1].Edges[0].Meta = nil
+	facts, err := service.QueryChainFacts(t.Context(), toolscontract.ChainFactsRequest{Path: paths[1]})
+	require.NoError(t, err)
+	inputs[1].Chain.Chain, inputs[1].Category = facts.Chain, inputs[0].Category
+	identity, err := paths[1].Edges[0].EvidenceIdentity()
+	require.NoError(t, err)
+	inputs[1].Chain.Relations[0].Identity = identity
+	selected, err = resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{})
+	require.NoError(t, err)
+	require.Len(t, selected, 2)
+	nearby, err = resultdedup.DeduplicateRuleResults(inputs, resultdedup.Options{Scheme: resultdedup.SchemeNearbyLine})
+	require.NoError(t, err)
+	require.Len(t, nearby, 2)
+	require.Equal(t, []resultdedup.Match{inputs[0].Matches[0], inputs[2].Matches[0]}, nearby[0].Matches)
+	require.Equal(t, inputs[1].Matches, nearby[1].Matches)
 }

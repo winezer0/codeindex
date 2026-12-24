@@ -38,6 +38,7 @@ type Transition string
 const (
 	TransitionLocal  Transition = "local"
 	TransitionCall   Transition = "call"
+	TransitionSpawn  Transition = "spawn"
 	TransitionReturn Transition = "return"
 )
 
@@ -79,7 +80,7 @@ func ExactKey(chain Chain) string {
 	return identity(parts)
 }
 
-// Project collapses local data nodes while preserving explicit calls, returns and self-recursion.
+// Project collapses local data nodes while preserving calls, asynchronous entries, returns and recursion.
 // Ambiguous ownership or transitions fail closed; no caller-owned slice is modified.
 func Project(chain Chain) (Flow, bool) {
 	if !validChain(chain) {
@@ -101,13 +102,13 @@ func Project(chain Chain) (Flow, bool) {
 	return flow, true
 }
 
-// appendTransition retains every explicit call, including consecutive identical functions.
+// appendTransition retains every explicit entry or return, including consecutive identical functions.
 func appendTransition(flow *Flow, edge Edge, owner Function) bool {
 	previous := flow.Functions[len(flow.Functions)-1]
 	switch edge.Transition {
 	case TransitionLocal:
 		return functionKey(previous) == functionKey(owner)
-	case TransitionCall, TransitionReturn:
+	case TransitionCall, TransitionSpawn, TransitionReturn:
 		flow.Functions = append(flow.Functions, owner)
 		flow.Transitions = append(flow.Transitions, edge.Transition)
 		return true
@@ -131,7 +132,7 @@ func (flow Flow) Key(includeEndpoint bool) string {
 		parts = append(parts, functionKey(function))
 		if index > 0 {
 			transition := flow.Transitions[index-1]
-			if transition != TransitionCall && transition != TransitionReturn {
+			if transition != TransitionCall && transition != TransitionSpawn && transition != TransitionReturn {
 				return ""
 			}
 			parts = append(parts, string(transition))
