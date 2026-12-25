@@ -28,7 +28,7 @@ func (s *Service) QueryChainFacts(ctx context.Context, request toolscontract.Cha
 		return toolscontract.ChainFactsResult{}, err
 	}
 	if path.Truncated {
-		return toolscontract.ChainFactsResult{SnapshotIdentity: identity}, nil
+		return toolscontract.ChainFactsResult{SnapshotIdentity: identity, ProjectionFailure: chainfuncsflow.FailureTruncated}, nil
 	}
 	if len(path.NodeIDs) > toolscontract.MaxCatalogLimit {
 		return toolscontract.ChainFactsResult{}, toolscontract.ErrInvalidCatalogQuery
@@ -69,7 +69,16 @@ func (s *Service) QueryChainFacts(ctx context.Context, request toolscontract.Cha
 	if err := reader.projectDispatches(ctx, &chain, path); err != nil {
 		return toolscontract.ChainFactsResult{}, err
 	}
-	return toolscontract.ChainFactsResult{Chain: chain, SnapshotIdentity: identity}, ctx.Err()
+	result := toolscontract.ChainFactsResult{Chain: chain, SnapshotIdentity: identity, ProjectionFailure: chain.ProjectionFailure()}
+	for _, id := range path.NodeIDs {
+		if nodes[id] == nil {
+			result.MissingNodeIDs = append(result.MissingNodeIDs, id)
+		}
+	}
+	if len(result.MissingNodeIDs) > 0 {
+		result.ProjectionFailure = chainfuncsflow.FailureNodeMissing
+	}
+	return result, ctx.Err()
 }
 
 // projectNode resolves definitions and precise ownership, retaining unknown nodes without guesses.

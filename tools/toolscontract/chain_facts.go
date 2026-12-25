@@ -18,8 +18,10 @@ type ChainFactsRequest struct {
 
 // ChainFactsResult contains detached projection facts, never a replacement evidence path.
 type ChainFactsResult struct {
-	Chain            chainfuncsflow.Chain `json:"chain"`
-	SnapshotIdentity string               `json:"snapshot_identity"`
+	Chain             chainfuncsflow.Chain             `json:"chain"`
+	SnapshotIdentity  string                           `json:"snapshot_identity"`
+	ProjectionFailure chainfuncsflow.ProjectionFailure `json:"projection_failure,omitempty"`
+	MissingNodeIDs    []string                         `json:"missing_node_ids,omitempty"`
 }
 
 // ChainFactsService exposes optional chain projection without enlarging unrelated query ports.

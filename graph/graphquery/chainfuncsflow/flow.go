@@ -69,7 +69,7 @@ type Flow struct {
 // ExactKey identifies the original ordered nodes and full edge occurrences without normalization.
 // Missing positions or identities disable deduplication instead of collapsing unknown results.
 func ExactKey(chain Chain) string {
-	if !validChain(chain, false) || chain.EndpointAPI == "" || !validPosition(chain.Nodes[0].Position) || !validPosition(chain.Nodes[len(chain.Nodes)-1].Position) {
+	if chainFailure(chain, false) != "" || chain.EndpointAPI == "" || !validPosition(chain.Nodes[0].Position) || !validPosition(chain.Nodes[len(chain.Nodes)-1].Position) {
 		return ""
 	}
 	parts := []string{chain.EndpointAPI, positionKey(chain.Nodes[0].Position), positionKey(chain.Nodes[len(chain.Nodes)-1].Position)}
@@ -86,23 +86,32 @@ func ExactKey(chain Chain) string {
 // Project collapses local data nodes while preserving calls, asynchronous entries, returns and recursion.
 // Ambiguous ownership or transitions fail closed; no caller-owned slice is modified.
 func Project(chain Chain) (Flow, bool) {
-	if !validChain(chain, true) {
-		return Flow{}, false
+	flow, reason := project(chain)
+	return flow, reason == ""
+}
+
+// project shares projection and diagnostic decisions without changing evidence.
+func project(chain Chain) (Flow, ProjectionFailure) {
+	if reason := chainFailure(chain, true); reason != "" {
+		return Flow{}, reason
 	}
 	flow := Flow{EndpointAPI: chain.EndpointAPI}
 	for index, node := range chain.Nodes {
-		if !validFunction(node.Owner) {
-			return Flow{}, false
+		if node.Owner.ID == "" {
+			return Flow{}, FailureOwnerMissing
+		}
+		if !validPosition(node.Owner.Position) {
+			return Flow{}, FailurePositionMissing
 		}
 		if index == 0 {
 			flow.Functions = append(flow.Functions, node.Owner)
 			continue
 		}
 		if !appendTransition(&flow, chain.Edges[index-1], node.Owner) {
-			return Flow{}, false
+			return Flow{}, FailureTransitionUnknown
 		}
 	}
-	return flow, true
+	return flow, ""
 }
 
 // appendTransition retains every explicit entry or return, including consecutive identical functions.
@@ -164,24 +173,6 @@ func Description(chain Chain) string {
 		}
 	}
 	return strings.Join(parts, " → ")
-}
-
-// validChain validates alignment and authoritative identities without inventing missing facts.
-func validChain(chain Chain, projection bool) bool {
-	if len(chain.Nodes) == 0 || len(chain.Edges) != len(chain.Nodes)-1 {
-		return false
-	}
-	for _, node := range chain.Nodes {
-		if node.ID == "" {
-			return false
-		}
-	}
-	for _, edge := range chain.Edges {
-		if edge.Identity == "" && (!projection || edge.ProjectionIdentity == "") {
-			return false
-		}
-	}
-	return true
 }
 
 // validPosition requires a real source coordinate without clamping unknown values.
