@@ -1,6 +1,7 @@
 package engine
 
 const (
+	queryDedupFailed      = "query_dedup_failed"
 	contextCancelledCode  = "context_cancelled"
 	ruleMissingCode       = "rule_missing"
 	ruleMissingMessage    = "rule is absent from engine"
@@ -14,7 +15,6 @@ const (
 	planRequiredMessage        = "scanengine: scan plan is required"
 	engineRequiredMessage      = "scanengine: engine is required"
 	invalidOptionsMessage      = "scanengine: engine options are invalid"
-	invalidRetentionMessage    = "scanengine: unsupported path retention policy %q"
 	duplicateRuleMessage       = "scanengine: duplicate rule ID %q"
 	unsupportedModeMessage     = "scanengine: unsupported rule mode %q"
 	sessionRequiredMessage     = "scanengine: shared query session is required for %s mode"

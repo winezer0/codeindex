@@ -6,6 +6,11 @@ import "fmt"
 type QueryScheme string
 
 const (
+	QueryConservative QueryScheme = "conservative"
+	QueryBalanced     QueryScheme = "balanced"
+	QueryAggressive   QueryScheme = "aggressive"
+	QuerySemantic     QueryScheme = "semantic"
+
 	QueryExact        QueryScheme = "exact"
 	QueryEntries      QueryScheme = "entries"
 	QueryCovered      QueryScheme = "covered"
@@ -15,7 +20,7 @@ const (
 
 // Valid reports supported explicit result views; an empty scheme means no additional view.
 func (scheme QueryScheme) Valid() bool {
-	return scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryNearbyLine
+	return scheme == QueryConservative || scheme == QueryBalanced || scheme == QueryAggressive || scheme == QuerySemantic || scheme == "" || scheme == QueryExact || scheme == QueryEntries || scheme == QueryCovered || scheme == QueryFunctionFlow || scheme == QueryNearbyLine
 }
 
 // Options selects a preset or explicitly ordered primitive steps.
@@ -38,6 +43,14 @@ func (options Options) ResolveSteps() ([]Step, error) {
 	steps := options.Steps
 	if steps == nil {
 		switch options.Scheme {
+		case QueryConservative:
+			steps = []Step{StepEntries, StepExact}
+		case QueryBalanced:
+			steps = []Step{StepEntries, StepExact, StepCovered}
+		case QueryAggressive:
+			steps = []Step{StepEntries, StepExact, StepFunctionFlow, StepCovered, StepNearbyLine}
+		case QuerySemantic:
+			steps = []Step{StepSemantic}
 		case QueryExact:
 			steps = []Step{StepExact}
 		case QueryEntries:

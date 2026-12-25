@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 )
 
 // TestHTTPRequestSourceAccessKeepsEntryContextComplete exercises real semantic field reads.
@@ -43,7 +43,7 @@ func TestHTTPRequestSourceAccessKeepsEntryContextComplete(t *testing.T) {
 	require.False(t, result.diagnosticsFor(basetypes.FlowTaint).CoverageLimited)
 	require.False(t, result.diagnosticsFor(basetypes.FlowTaint).Truncation.Truncated)
 	body, err := json.Marshal(map[string]any{"to_ids": []string{easyGoHTTPCommandID}, "depth": 48, "max_paths": 100,
-		"include_call_flow": false, "include_data_flow": true, "path_retention": "semantic_dedup"})
+		"include_call_flow": false, "include_data_flow": true, "result_dedup": "conservative"})
 	require.NoError(t, err)
 	response := httpfixture.Serve(handler, http.MethodPost, "/api/codegraph/flow/search", string(body))
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())

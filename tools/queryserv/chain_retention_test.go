@@ -97,20 +97,24 @@ func assertRetainedQuery(t *testing.T, service *queryserv.Service, test retentio
 	for index, path := range result.Paths {
 		candidates[index] = retentionCandidate(t, service, result.SnapshotIdentity, path)
 	}
-	for _, policy := range []chaindedup.RetentionPolicy{
-		chaindedup.RetentionSemanticDedup,
-		chaindedup.RetentionCoveredPathDedup,
-		chaindedup.RetentionExactChainDedup, chaindedup.RetentionFunctionFlowDedup,
+	queryCandidates := make([]chaindedup.QueryCandidate, len(candidates))
+	for i, c := range candidates {
+		queryCandidates[i] = chaindedup.QueryCandidate{Candidate: c}
+	}
+	for _, policy := range []chaindedup.Step{
+		chaindedup.StepSemantic,
+		chaindedup.StepCovered,
+		chaindedup.StepExact, chaindedup.StepFunctionFlow,
 	} {
-		selected, err := chaindedup.Deduplicate(candidates, policy)
+		selected, err := chaindedup.DeduplicateChains(queryCandidates, chaindedup.Options{Steps: []chaindedup.Step{policy}})
 		require.NoError(t, err)
 		require.NotEmpty(t, selected)
 		for _, selection := range selected {
-			path := result.Paths[selection.Index]
+			path := result.Paths[selection.Primary]
 			assertOccurrenceLimit(t, path.NodeIDs, request.MaxNodeOccurrences)
 			require.Equal(t, request.TargetIDs[0], path.Edges[len(path.Edges)-1].To)
 		}
-		if request.Profile == basetypes.FlowCall && (policy == chaindedup.RetentionExactChainDedup || policy == chaindedup.RetentionFunctionFlowDedup) {
+		if request.Profile == basetypes.FlowCall && (policy == chaindedup.StepExact || policy == chaindedup.StepFunctionFlow) {
 			require.Len(t, selected, len(result.Paths), "explicit recursive function occurrences must stay distinct")
 		}
 	}

@@ -37,9 +37,9 @@ type EntrySelection struct {
 	SinkLineMax int
 }
 
-// RetainEntries prefers explicit API entries, then longer equivalent paths, then confidence.
+// retainEntries prefers explicit API entries, then longer equivalent paths, then confidence.
 // Only a proven route prefix may cover a callable-rooted execution suffix.
-func RetainEntries(candidates []EntryCandidate) []EntrySelection {
+func retainEntries(candidates []EntryCandidate) []EntrySelection {
 	order := make([]int, len(candidates))
 	for index := range candidates {
 		order[index] = index

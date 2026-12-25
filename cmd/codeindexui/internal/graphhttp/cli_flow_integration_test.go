@@ -6,12 +6,11 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/winezer0/codeindex/internal/testfixture"
-	"github.com/winezer0/parser/basetypes"
-
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/flowhttp"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
+	"github.com/winezer0/codeindex/internal/testfixture"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestHTTPFlowSearchPreservesRealCLIEntry verifies that entry dedup keeps genuine calls from main.
@@ -44,7 +43,7 @@ func TestHTTPFlowSearchPreservesRealCLIEntry(t *testing.T) {
 	if sinkID == "" {
 		t.Fatal("os/exec.Command node not found")
 	}
-	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{"to_ids":["`+sinkID+`"],"depth":16,"max_paths":50,"include_call_flow":true,"include_data_flow":false,"path_retention":"semantic_dedup"}`)
+	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{"to_ids":["`+sinkID+`"],"depth":16,"max_paths":50,"include_call_flow":true,"include_data_flow":false,"result_dedup":"conservative"}`)
 	if flowResponse.Code != http.StatusOK {
 		t.Fatalf("flow response = %d %s", flowResponse.Code, flowResponse.Body.String())
 	}

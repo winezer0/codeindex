@@ -21,24 +21,24 @@ func TestCandidateBudget(t *testing.T) {
 }
 
 func TestRetainAllUsesGroupAndPathIdentity(t *testing.T) {
-	indexes, err := Retain([]Candidate{
+	indexes, err := retainIndexes([]Candidate{
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-a", Confidence: 0.8, StableKey: "z"},
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-a", Confidence: 0.9, StableKey: "a"},
 		{Nodes: []string{"a", "b"}, GroupKey: "rule-b", Confidence: 0.9, StableKey: "b"},
-	}, RetentionSemanticDedup)
+	}, policySemantic)
 	if err != nil || len(indexes) != 2 || indexes[0] != 1 || indexes[1] != 2 {
-		t.Fatalf("Retain() = %v, %v", indexes, err)
+		t.Fatalf("retainIndexes() = %v, %v", indexes, err)
 	}
 }
 
 func TestRetainConservativeHandlesContainmentAndConfidence(t *testing.T) {
-	indexes, err := Retain([]Candidate{
+	indexes, err := retainIndexes([]Candidate{
 		{Nodes: []string{"a", "b"}, Confidence: 0.8, StableKey: "short"},
 		{Nodes: []string{"a", "b", "c"}, Confidence: 0.8, StableKey: "long"},
 		{Nodes: []string{"x", "b"}, Confidence: 0.9, StableKey: "other"},
-	}, RetentionCoveredPathDedup)
+	}, policyCovered)
 	if err != nil || len(indexes) != 2 {
-		t.Fatalf("Retain() = %v, %v", indexes, err)
+		t.Fatalf("retainIndexes() = %v, %v", indexes, err)
 	}
 	for _, index := range indexes {
 		if index == 0 {
@@ -46,10 +46,10 @@ func TestRetainConservativeHandlesContainmentAndConfidence(t *testing.T) {
 		}
 	}
 
-	indexes, err = Retain([]Candidate{
+	indexes, err = retainIndexes([]Candidate{
 		{Nodes: []string{"a", "b"}, Confidence: 0.9, StableKey: "short"},
 		{Nodes: []string{"a", "b", "c"}, Confidence: 0.8, StableKey: "long"},
-	}, RetentionCoveredPathDedup)
+	}, policyCovered)
 	if err != nil || len(indexes) != 2 {
 		t.Fatalf("higher-confidence short path result = %v, %v", indexes, err)
 	}
@@ -62,10 +62,10 @@ func TestRetainOrderingIsIndependentOfInputOrder(t *testing.T) {
 		{Nodes: []string{"x", "y"}, Confidence: 0.9, StableKey: "other"},
 	}
 	second := []Candidate{first[2], first[0], first[1]}
-	firstIndexes, firstErr := Retain(first, RetentionCoveredPathDedup)
-	secondIndexes, secondErr := Retain(second, RetentionCoveredPathDedup)
+	firstIndexes, firstErr := retainIndexes(first, policyCovered)
+	secondIndexes, secondErr := retainIndexes(second, policyCovered)
 	if firstErr != nil || secondErr != nil {
-		t.Fatalf("Retain() errors = %v, %v", firstErr, secondErr)
+		t.Fatalf("retainIndexes() errors = %v, %v", firstErr, secondErr)
 	}
 	firstKeys := make([]string, 0, len(firstIndexes))
 	for _, index := range firstIndexes {
@@ -108,19 +108,19 @@ func TestRetainSemanticUsesRelationIdentitiesAndConfidence(t *testing.T) {
 		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "calls"}}, Confidence: 0.9, StableKey: "strong"},
 		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "spawns"}}, Confidence: 0.99, StableKey: "different-edge"},
 	}
-	indexes, err := Retain(candidates, RetentionSemanticDedup)
+	indexes, err := retainIndexes(candidates, policySemantic)
 	if err != nil {
-		t.Fatalf("Retain() error = %v", err)
+		t.Fatalf("retainIndexes() error = %v", err)
 	}
 	if len(indexes) != 2 {
-		t.Fatalf("Retain() indexes = %v, want two representatives", indexes)
+		t.Fatalf("retainIndexes() indexes = %v, want two representatives", indexes)
 	}
 	retained := map[int]bool{}
 	for _, index := range indexes {
 		retained[index] = true
 	}
 	if !retained[1] || !retained[2] || retained[0] {
-		t.Fatalf("Retain() indexes = %v, want high-confidence and different-edge paths", indexes)
+		t.Fatalf("retainIndexes() indexes = %v, want high-confidence and different-edge paths", indexes)
 	}
 }
 
@@ -130,10 +130,10 @@ func TestRetainSemanticOrderingIsIndependentOfInputOrder(t *testing.T) {
 		{Nodes: []string{"a", "b"}, Relations: []Relation{{Identity: "spawns"}}, StableKey: "a"},
 	}
 	second := []Candidate{first[1], first[0]}
-	firstIndexes, firstErr := Retain(first, RetentionSemanticDedup)
-	secondIndexes, secondErr := Retain(second, RetentionSemanticDedup)
+	firstIndexes, firstErr := retainIndexes(first, policySemantic)
+	secondIndexes, secondErr := retainIndexes(second, policySemantic)
 	if firstErr != nil || secondErr != nil {
-		t.Fatalf("Retain() errors = %v, %v", firstErr, secondErr)
+		t.Fatalf("retainIndexes() errors = %v, %v", firstErr, secondErr)
 	}
 	if len(firstIndexes) != len(secondIndexes) {
 		t.Fatalf("retained lengths differ: %v vs %v", firstIndexes, secondIndexes)

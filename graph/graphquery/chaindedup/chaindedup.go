@@ -13,19 +13,19 @@ import (
 	"github.com/winezer0/parser/contenthash"
 )
 
-// RetentionPolicy selects one chain identity policy per call.
-// Entry representation selection is an explicit stage provided by RetainEntries.
-type RetentionPolicy string
+// selectionPolicy selects one chain identity policy per call.
+// Entry representation selection is an explicit stage provided by retainEntries.
+type selectionPolicy string
 
 const (
-	// RetentionSemanticDedup keeps one representative for each group and semantic path.
-	RetentionSemanticDedup RetentionPolicy = "semantic_dedup"
-	// RetentionCoveredPathDedup covers contiguous paths and uniquely owned direct operations.
-	RetentionCoveredPathDedup RetentionPolicy = "covered_path_dedup"
-	// RetentionExactChainDedup compares complete, occurrence-sensitive query chains.
-	RetentionExactChainDedup RetentionPolicy = "exact_chain_dedup"
-	// RetentionFunctionFlowDedup compares concrete function flow and endpoint API.
-	RetentionFunctionFlowDedup RetentionPolicy = "function_flow_dedup"
+	// policySemantic keeps one representative for each group and semantic path.
+	policySemantic selectionPolicy = "semantic"
+	// policyCovered covers contiguous paths and uniquely owned direct operations.
+	policyCovered selectionPolicy = "covered"
+	// policyExact compares complete, occurrence-sensitive query chains.
+	policyExact selectionPolicy = "exact"
+	// policyFunctionFlow compares concrete function flow and endpoint API.
+	policyFunctionFlow selectionPolicy = "function_flow"
 )
 
 // Candidate is the policy-neutral input to path retention. Nodes are canonical
@@ -64,9 +64,9 @@ type selectionIdentity struct {
 var ErrUnsupportedPolicy = errors.New("chaindedup: unsupported retention policy")
 
 // Valid reports whether the retention policy is supported.
-func (p RetentionPolicy) Valid() bool {
-	return p == RetentionSemanticDedup || p == RetentionCoveredPathDedup ||
-		p == RetentionExactChainDedup || p == RetentionFunctionFlowDedup
+func (p selectionPolicy) Valid() bool {
+	return p == policySemantic || p == policyCovered ||
+		p == policyExact || p == policyFunctionFlow
 }
 
 // CandidateBudget expands a display limit for retention while respecting a hard maximum.
@@ -151,18 +151,13 @@ func ContainsConsecutive(longer, shorter []string) bool {
 	return false
 }
 
-// Retain returns the input indexes that survive the selected retention policy.
-func Retain(candidates []Candidate, policy RetentionPolicy) ([]int, error) {
-	return retain(candidates, policy, nil)
-}
-
 // retain optionally records temporary output positions for callers assembling provenance.
-func retain(candidates []Candidate, policy RetentionPolicy, owners map[selectionIdentity]int) ([]int, error) {
+func retain(candidates []Candidate, policy selectionPolicy, owners map[selectionIdentity]int) ([]int, error) {
 	if !policy.Valid() {
 		return nil, ErrUnsupportedPolicy
 	}
 	var selected []int
-	if policy == RetentionCoveredPathDedup {
+	if policy == policyCovered {
 		selected = retainCoverage(candidates)
 	} else {
 		selected = selectExact(candidates, policy)
@@ -170,7 +165,7 @@ func retain(candidates []Candidate, policy RetentionPolicy, owners map[selection
 	sort.Slice(selected, func(i, j int) bool {
 		return candidateOrder(candidates[selected[i]], selected[i], candidates[selected[j]], selected[j])
 	})
-	if policy == RetentionCoveredPathDedup {
+	if policy == policyCovered {
 		return coverDirectOperations(candidates, selected, owners), nil
 	}
 	if owners != nil {
@@ -184,7 +179,7 @@ func retain(candidates []Candidate, policy RetentionPolicy, owners map[selection
 }
 
 // selectExact chooses representatives while retaining inputs whose identity is unknown.
-func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
+func selectExact(candidates []Candidate, policy selectionPolicy) []int {
 	selected := make(map[selectionIdentity]int, len(candidates))
 	result := make([]int, 0, len(candidates))
 	for index, candidate := range candidates {
@@ -206,12 +201,12 @@ func selectExact(candidates []Candidate, policy RetentionPolicy) []int {
 // PreferRepresentative ranks members of an already-proven equivalent group.
 // It does not determine equivalence or discard independent chains.
 func PreferRepresentative(candidate, current Candidate) bool {
-	return preferred(candidate, current, RetentionExactChainDedup)
+	return preferred(candidate, current, policyExact)
 }
 
 // preferred applies the selected policy's evidence and deterministic tie-breaking order.
-func preferred(candidate, current Candidate, policy RetentionPolicy) bool {
-	if policy == RetentionExactChainDedup || policy == RetentionFunctionFlowDedup {
+func preferred(candidate, current Candidate, policy selectionPolicy) bool {
+	if policy == policyExact || policy == policyFunctionFlow {
 		if confidence := compareConfidence(candidate.Confidence, current.Confidence); confidence != 0 {
 			return confidence > 0
 		}

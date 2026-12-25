@@ -54,7 +54,7 @@ func TestRuleWorkbenchUsesCurrentIndex(t *testing.T) {
 	require.Equal(t, http.StatusConflict, unopened.Code)
 	require.JSONEq(t, `{"error":"open an indexed project before scanning"}`, unopened.Body.String())
 	require.NoError(t, state.Open(t.Context(), source, true, false))
-	response := request(`{"rule_ids":["custom-secret"],"path_retention":"semantic_dedup"}`)
+	response := request(`{"rule_ids":["custom-secret"],"query_dedup":"conservative"}`)
 	require.Equal(t, 200, response.Code, response.Body.String())
 	var payload struct {
 		Report struct {
@@ -102,7 +102,7 @@ func TestRuleWorkbenchUsesCurrentIndex(t *testing.T) {
 			}
 			_, err := catalog.New(settings).Save(graphRule, "")
 			require.NoError(t, err)
-			response := request(`{"rule_ids":["` + graphRule.ID + `"],"path_retention":"semantic_dedup"}`)
+			response := request(`{"rule_ids":["` + graphRule.ID + `"],"query_dedup":"conservative"}`)
 			require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 			var result struct {
 				Report struct {

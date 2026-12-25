@@ -10,7 +10,7 @@ import (
 // CoverageIdentity identifies relation semantics without retaining every call location.
 // Endpoints belong to the ordered path; provenance is compared separately.
 func (e EdgeInfo) CoverageIdentity() string {
-	key, err := e.identity(true)
+	key, err := e.identity(true, false)
 	if err != nil {
 		// An empty identity cannot establish coverage of another evidence record.
 		return ""
@@ -18,14 +18,23 @@ func (e EdgeInfo) CoverageIdentity() string {
 	return key
 }
 
+// OccurrenceCoverageIdentity keeps call occurrences while comparing evidence strength separately.
+func (e EdgeInfo) OccurrenceCoverageIdentity() string {
+	key, err := e.identity(true, true)
+	if err != nil {
+		return ""
+	}
+	return key
+}
+
 // EvidenceIdentity preserves every projected binding and rejects invalid private metadata.
 func (e EdgeInfo) EvidenceIdentity() (string, error) {
-	return e.identity(false)
+	return e.identity(false, true)
 }
 
 // identity maps the query DTO to the shared semantic metadata contract.
-func (e EdgeInfo) identity(coverage bool) (string, error) {
-	callCoverage := coverage && e.Kind == basetypes.EdgeCalls
+func (e EdgeInfo) identity(coverage, keepOccurrence bool) (string, error) {
+	callCoverage := coverage && !keepOccurrence && e.Kind == basetypes.EdgeCalls
 	meta, err := edgeidentity.Metadata(e.Meta, callCoverage)
 	if err != nil {
 		return "", err

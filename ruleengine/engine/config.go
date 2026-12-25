@@ -3,6 +3,7 @@ package engine
 import (
 	"log/slog"
 
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/ruleengine/extractor"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
@@ -30,7 +31,8 @@ type EngineConfig struct {
 	ContextLines             int
 	SourceRoot               string
 	Extractor                extractor.Extractor
-	PathRetention            PathRetentionPolicy
+	QueryDedup               chaindedup.QueryScheme
+	QueryDedupSteps          []chaindedup.Step
 	RegexFileWorkers         int
 	TextMaxFileBytes         int64
 	TextMaxTotalBytes        int64
@@ -48,7 +50,6 @@ func DefaultEngineConfig() EngineConfig {
 		MaxCallFlowDepth:         defaultMaxCallFlowDepth,
 		MaxTaintDepth:            defaultMaxTaintDepth,
 		ContextLines:             defaultContextLines,
-		PathRetention:            PathRetentionCoveredPathDedup,
 		RegexFileWorkers:         defaultRegexFileWorkers,
 		TextMaxFileBytes:         defaultTextMaxFileBytes,
 		TextMaxTotalBytes:        defaultTextMaxTotalBytes,

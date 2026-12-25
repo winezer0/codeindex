@@ -6,16 +6,14 @@
 
 | 能力 | API | 比较依据与忽略项 | 保留选择 |
 | --- | --- | --- | --- |
-| 语义路径去重 | `RetentionSemanticDedup` | 规范化后的有序节点；提供 `Relations` 时还比较每条关系身份。没有关系事实时不区分边类型 | Priority、置信度、解析状态、稳定身份 |
-| 覆盖路径去重 | `RetentionCoveredPathDedup` | 同边界内连续片段覆盖，要求关系身份兼容、证据不弱；未提供关系时可使用边类型，均未提供时比较节点 | 单向覆盖保留覆盖项，双向覆盖按稳定身份选一项 |
-| 精确链路去重 | `RetentionExactChainDedup` | 原始有序节点、完整边出现身份、来源与终点位置、端点 API；不规范化递归节点 | 置信度、较短链路、稳定身份 |
-| 函数调用流去重 | `RetentionFunctionFlowDedup` | 具体函数身份序列、调用／返回转换及端点 API；折叠函数体内的数据节点，不将每个调用发生位置纳入流键 | 置信度、较短链路、稳定身份 |
-| 入口别名去重 | `RetainEntries` 的第一阶段 | 同一注册绑定及位置的 Event／Contract 表示，要求后续有序链一致；有出现身份时同时核对 | 保留权威 Contract 表示 |
-| 入口前缀覆盖 | `RetainEntries` 的第二阶段 | 权威路由链覆盖从其 handler 开始的完整执行后缀；逐项比较节点、执行边类型及出现身份 | 明确 API 优先，其次较长链路、Canonical、置信度、稳定身份 |
+| 语义路径去重 | `semantic` | 规范化后的有序节点；提供 `Relations` 时还比较每条关系身份。没有关系事实时不区分边类型 | Priority、置信度、解析状态、稳定身份 |
+| 覆盖子链去重 | `covered` | 同边界内连续片段覆盖，要求关系身份兼容、证据不弱；未提供关系时可使用边类型，均未提供时比较节点 | 单向覆盖保留覆盖项，双向覆盖按稳定身份选一项 |
+| 精确链路去重 | `exact` | 原始有序节点、完整边出现身份、来源与终点位置、端点 API；不规范化递归节点 | 置信度、较短链路、稳定身份 |
+| 函数调用流归并 | `function_flow` | 具体函数身份序列、调用／返回转换及端点 API；折叠函数体内的数据节点，不将每个调用发生位置纳入流键 | 置信度、较短链路、稳定身份 |
+| 入口别名去重 | `entries` 的第一阶段 | 同一注册绑定及位置的 Event／Contract 表示，要求后续有序链一致；有出现身份时同时核对 | 保留权威 Contract 表示 |
+| 入口前缀覆盖 | `entries` 的第二阶段 | 权威路由链覆盖从其 handler 开始的完整执行后缀；逐项比较节点、执行边类型及出现身份 | 明确 API 优先，其次较长链路、Canonical、置信度、稳定身份 |
 
-四种策略的字符串为 `semantic_dedup`、`covered_path_dedup`、`exact_chain_dedup`、`function_flow_dedup`。旧 `all`／`strict`／`conservative`／`best` 名称不接受。已移除 node_edge_dedup、最高可信度压缩策略与 compact 查询方案；旧配置会被拒绝。下述查询方案是结果整理阶段的显式组合。
-
-旧 `node_edge_dedup` 值会在通用工具、原生规则引擎和 HTTP 参数校验中被拒绝。按用途显式选择语义、覆盖或精确方案，不自动映射旧值。原生规则引擎另支持 exact_chain_dedup，用于显式有序结果计划的前置精确保留；UI 继续提供语义和覆盖选项，默认值沿用各入口的现有设置。
+生产链路只使用 `DeduplicateChains`（查询链路去重）与内部复用它的 `resultdedup.DeduplicateRuleResults`（汇总候选去重）。已删除 `RetentionPolicy`、`Retain`、`Deduplicate` 和 `RetainEntries` 旧公开入口，原生扫描器也已删除 `PathRetentionPolicy` 与 `PathRetention`。不保留旧值转发层。
 
 ## 常用查询方案
 
@@ -23,6 +21,9 @@
 
 | 方案 | 处理顺序 | 用途 |
 | --- | --- | --- |
+| `conservative`（保守） | `entries`（入口表示去重）→ `exact`（精确链路去重） | 保留独立调用位置 |
+| `balanced`（均衡） | `entries`（入口表示去重）→ `exact`（精确链路去重）→ `covered`（覆盖子链去重） | 原生 RuleScan 与图查询 WebUI 默认 |
+| `aggressive`（激进） | `entries`（入口表示去重）→ `exact`（精确链路去重）→ `function_flow`（函数调用流归并）→ `covered`（覆盖子链去重）→ `nearby_line`（同函数附近行归并） | 更宽的调用流压缩；汇总候选默认 |
 | 空值 | 保留输入 | 默认不增加结果视图 |
 | `exact` | 精确链路去重 | 原始取证，区分实际调用位置 |
 | `entries` | 入口别名／前缀整理 → 精确链路去重 | 优先保留明确 API 和较长的等价执行链 |
@@ -30,7 +31,7 @@
 | `function_flow` | 入口整理 → 函数流去重，保留端点 API | 浏览具体函数调用流；显式递归出现仍不同 |
 | `nearby_line` | 入口、精确整理 → 附近行归并 | 同来源、同具体函数调用流、同一精确函数内，允许不同端点 API，整组 sink 行跨度不超过 5 行 |
 
-统一入口的覆盖步骤先保留证据强度不低的完整链，再判断直接语法命中的精确操作归属。调用方须在同一比较边界内提供经过解析器核验的所属函数和完整调用范围，并设置 Candidate.DirectOperation；缺少 OperationID 或仅有不完整覆盖链时独立保留。多条独立完整链覆盖同一操作时，将直接命中的来源附到每条覆盖链，不合并分支。低层 Retain 的单策略接口仍采用唯一归属；需要多阶段来源整理时使用 DeduplicateChains。普通图查询不产生语法命中，也不额外读取源码。
+统一入口的覆盖步骤先保留证据强度不低的完整链，再判断直接语法命中的精确操作归属。调用方须在同一比较边界内提供经过解析器核验的所属函数和完整调用范围，并设置 Candidate.DirectOperation；缺少 OperationID 或仅有不完整覆盖链时独立保留。多条独立完整链覆盖同一操作时，将直接命中的来源附到每条覆盖链，不合并分支。普通图查询不产生语法命中，也不额外读取源码。
 
 `nearby_line` 是显式启用的启发式方案，同时供单查询（包括 OR／多目标匹配）和跨规则结果使用。来源身份和位置必须一致；具体函数定义及调用／返回顺序必须一致，递归出现次数不折叠。不同文件、不同函数、未知位置／归属、不同状态和不完整观察不能因附近行而归并。优先明确 API 入口，再优先较长链路、置信度与稳定身份。算法不包含 `Command`／`Output` 等 API 白名单，也不能据此证明两个调用属于同一命令对象。
 
@@ -63,9 +64,8 @@
 
 ## 输入、输出与组合
 
-- `Retain([]Candidate, policy)`：返回保留项的原始输入索引；一次调用选择一种策略。
-- `Deduplicate([]Candidate, policy)`：复用 `Retain`，返回 `Selection{Index, DuplicateChains}`。重复项仅保留排序后的短链路描述，不输出完整重复证据或持久映射。
-- `RetainEntries([]EntryCandidate)`：统一入口表示选择，返回 `EntrySelection{Primary, Alternatives}`。这些索引仅用于调用方选择原始记录、整理入口来源；不代表新证据，也不应作为长期重复历史保存。
+- `DeduplicateChains([]QueryCandidate, Options)`：返回 `EntrySelection{Primary, Alternatives, SinkLineMin, SinkLineMax}`，索引始终相对于本次调用的原始输入。内部的单步骤选择器不对外开放。
+- `resultdedup.DeduplicateRuleResults`：消费上述结果，保留漏洞类别边界，并汇总规则来源和短描述。该入口不维护第二套链路算法。
 
 入口绑定是专用事实，因此使用 `EntryCandidate`，不向所有普通查询强塞路由字段。`entry_retention.go` 和 `entry_*.go` 测试属于同一 `chaindedup` 包；原独立入口去重包及调用入口已删除，没有兼容转发层。
 
@@ -77,13 +77,12 @@
 
 ```text
 调用方确认比较边界
-→ RetainEntries：入口别名、入口前缀覆盖
-→ 根据保留索引选择原始记录
-→ 可选 Retain／Deduplicate：一种明确的链路策略
+→ DeduplicateChains：按预设或自定义顺序执行入口、精确、覆盖等步骤
+→ 根据最终原始索引选择记录
 → 调用方整理来源元数据
 ```
 
-单阶段工具的索引相对于该阶段输入，统一入口负责映射回最初记录。排序与代表偏好不建立等价关系；入口的 API／长链优先也不替换其他链路策略的选择顺序。RuleScan 与 UI 继续按各自已提供的事实调用；UI 当前只提供入口别名事实，不因包合并自动开启入口前缀覆盖。
+内部阶段索引由统一入口映射回最初记录。排序与代表偏好不建立等价关系；入口的 API／长链优先也不替换其他链路策略的选择顺序。RuleScan 与 UI 均传递真实链路和入口事实；只有选择函数流或附近行步骤时才额外读取函数归属事实，缺失事实时保留候选。
 
 `ruleengine/resultdedup` 消费通用能力，负责跨规则处理顺序和来源整理；规则结果只额外保留漏洞类型边界；主规则、`matched_rules` 及原始证据由业务适配器管理。sink／函数分组服务二阶段审计，独立于链路去重。
 

@@ -5,15 +5,15 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/ruleengine/valueendpoint"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 )
 
 type flowPathMeta struct {
@@ -192,7 +192,7 @@ func resolveFlowNodes(r *http.Request, state Workspace, ids []string) ([]*graphv
 	return result, err
 }
 
-func (s *handler) flowTreeMultiple(r *http.Request, direction string, ids []string, confidence flowConfidenceFilter, pathRetention string) (flowResult, error) {
+func (s *handler) flowTreeMultiple(r *http.Request, direction string, ids []string, confidence flowConfidenceFilter, plan chaindedup.Options) (flowResult, error) {
 	if len(ids) == 0 {
 		return flowResult{}, errors.New("root_ids is required")
 	}
@@ -213,8 +213,11 @@ func (s *handler) flowTreeMultiple(r *http.Request, direction string, ids []stri
 		return flowResult{}, err
 	}
 	result = filterFlowResultScope(result, scope)
-	result.Paths = mergeEquivalentFlowEntries(result.Paths)
-	result.Paths = retainFlowPaths(result.Paths, pathRetention)
+
+	result.Paths, err = s.selectFlowPaths(r.Context(), result.Paths, plan)
+	if err != nil {
+		return flowResult{}, err
+	}
 	diagnostics := queryDiagnostics(result.Profile, result)
 	result.Truncation, result.CoverageLimited = diagnostics.Truncation, diagnostics.CoverageLimited
 	result.GapEvidence = diagnostics.GapEvidence
@@ -335,10 +338,15 @@ func (s *handler) flowSearchMultiple(r *http.Request, input flowSearchRequest, f
 	result = filterFlowSearchScope(result, flowSearchScope(input))
 	classifications := normalizeFlowPathClassifications(input.DataClassifications)
 	result.DataPaths = filterFlowPathsClassifications(result.DataPaths, classifications)
-	result.Paths = mergeEquivalentFlowEntries(result.Paths)
-	result.DataPaths = mergeEquivalentFlowEntries(result.DataPaths)
-	result.Paths = retainFlowPaths(result.Paths, input.PathRetention)
-	result.DataPaths = retainFlowPaths(result.DataPaths, input.PathRetention)
+
+	result.Paths, err = s.selectFlowPaths(r.Context(), result.Paths, chaindedup.Options{Scheme: input.ResultDedup, Steps: input.ResultDedupSteps})
+	if err != nil {
+		return SearchResponse{}, err
+	}
+	result.DataPaths, err = s.selectFlowPaths(r.Context(), result.DataPaths, chaindedup.Options{Scheme: input.ResultDedup, Steps: input.ResultDedupSteps})
+	if err != nil {
+		return SearchResponse{}, err
+	}
 	sortFlowPaths(result.Paths, input.PathSort)
 	sortFlowPaths(result.DataPaths, input.PathSort)
 	var callLimited, dataLimited bool

@@ -5,13 +5,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 )
 
 // TestSelectFindingsPreservesRulePathOwnership keeps each rule's private and shared paths independent.
 func TestSelectFindingsPreservesRulePathOwnership(t *testing.T) {
-	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup} {
+	for _, policy := range []chaindedup.QueryScheme{chaindedup.QuerySemantic, chaindedup.QueryCovered} {
 		t.Run(string(policy), func(t *testing.T) {
 			first := nodeSequenceFinding("rule-a", 0.9, "a-private", "a", "b")
 			sharedA := nodeSequenceFinding("rule-a", 0.7, "a-shared", "b", "c")
@@ -19,7 +21,7 @@ func TestSelectFindingsPreservesRulePathOwnership(t *testing.T) {
 			last := nodeSequenceFinding("rule-b", 1, "b-private", "c", "d")
 			duplicate := nodeSequenceFinding("rule-a", 0.5, "a-duplicate", "a", "b")
 			config := NewEngineConfig()
-			config.PathRetention = policy
+			config.QueryDedup = policy
 			scanner := New(Resources{}, &rule.RuleSet{}, config)
 			for _, input := range [][]*types.Finding{
 				{first, sharedA, sharedB, last, duplicate},
@@ -27,7 +29,7 @@ func TestSelectFindingsPreservesRulePathOwnership(t *testing.T) {
 			} {
 				before, err := json.Marshal(input)
 				require.NoError(t, err)
-				result := scanner.selectFindings(input)
+				result := scanner.mustSelectFindings(input)
 				owned := make(map[string][]string)
 				for _, finding := range result {
 					owned[finding.RuleName] = append(owned[finding.RuleName], finding.Message)
@@ -51,10 +53,10 @@ func TestNativeScanPreservesSharedPathRules(t *testing.T) {
 	second := first
 	second.ID = "call-second"
 	second.Name, second.Description = "call-second", "independent check on the shared path"
-	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup} {
+	for _, policy := range []chaindedup.QueryScheme{chaindedup.QuerySemantic, chaindedup.QueryCovered} {
 		t.Run(string(policy), func(t *testing.T) {
 			config := NewEngineConfig()
-			config.SourceRoot, config.PathRetention = owner.SourceRoot(), policy
+			config.SourceRoot, config.QueryDedup = owner.SourceRoot(), policy
 			scanner := New(owner.resources, &rule.RuleSet{Rules: []rule.Rule{first, second}}, config)
 			findings, err := scanner.RunWithContext(t.Context())
 			require.NoError(t, err)
@@ -80,7 +82,7 @@ func TestSemanticRetainsRuleQueryContexts(t *testing.T) {
 	second.RootID, second.QueryShape = "root-b", types.QueryShapePair
 	third.RootID, third.QueryShape = "root-a", types.QueryShapeSourceOnly
 	config := NewEngineConfig()
-	config.PathRetention = PathRetentionSemanticDedup
+	config.QueryDedup = chaindedup.QuerySemantic
 	scanner := New(Resources{}, &rule.RuleSet{}, config)
-	require.ElementsMatch(t, []*types.Finding{first, second, third}, scanner.selectFindings([]*types.Finding{third, second, first}))
+	require.ElementsMatch(t, []*types.Finding{first, second, third}, scanner.mustSelectFindings([]*types.Finding{third, second, first}))
 }

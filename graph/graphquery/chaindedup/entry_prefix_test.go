@@ -63,11 +63,11 @@ func TestRetainEntriesAPIPrefix(t *testing.T) {
 					inputs = []EntryCandidate{route, handler}
 					primary, alternative = 0, 1
 				}
-				got := RetainEntries(inputs)
+				got := retainEntries(inputs)
 				if test.merge {
 					want := []EntrySelection{{Primary: primary, Alternatives: []int{alternative}}}
 					if !reflect.DeepEqual(got, want) {
-						t.Fatalf("RetainEntries() = %+v, want %+v", got, want)
+						t.Fatalf("retainEntries() = %+v, want %+v", got, want)
 					}
 				} else if len(got) != 2 || len(got[0].Alternatives) != 0 || len(got[1].Alternatives) != 0 {
 					t.Fatalf("independent paths changed: %+v", got)
@@ -83,8 +83,8 @@ func TestRetainEntriesSharedHandlerDoesNotChooseArbitraryRoute(t *testing.T) {
 	other := route
 	other.BindingKey, other.StableKey = "POST /other@main.go:9", "other"
 	want := []EntrySelection{{Primary: 1}, {Primary: 2}, {Primary: 0}}
-	if got := RetainEntries([]EntryCandidate{route, handler, other}); !reflect.DeepEqual(got, want) {
-		t.Fatalf("RetainEntries() = %+v, want %+v", got, want)
+	if got := retainEntries([]EntryCandidate{route, handler, other}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("retainEntries() = %+v, want %+v", got, want)
 	}
 }
 
@@ -96,8 +96,8 @@ func TestRetainEntriesAliasBeforeSuffix(t *testing.T) {
 	event.Nodes = append([]string(nil), route.Nodes...)
 	event.Nodes[0] = "event"
 	want := []EntrySelection{{Primary: 2, Alternatives: []int{0, 1}}}
-	if got := RetainEntries([]EntryCandidate{handler, event, route}); !reflect.DeepEqual(got, want) {
-		t.Fatalf("RetainEntries() = %+v, want %+v", got, want)
+	if got := retainEntries([]EntryCandidate{handler, event, route}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("retainEntries() = %+v, want %+v", got, want)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestRetainEntriesDoesNotBroadenLegacyContractComparison(t *testing.T) {
 	other.Occurrences = nil
 	route.Occurrences = nil
 	want := []EntrySelection{{Primary: 1}, {Primary: 0}}
-	if got := RetainEntries([]EntryCandidate{route, other}); !reflect.DeepEqual(got, want) {
+	if got := retainEntries([]EntryCandidate{route, other}); !reflect.DeepEqual(got, want) {
 		t.Fatalf("contract observations require independent exact dedup: got %+v, want %+v", got, want)
 	}
 }

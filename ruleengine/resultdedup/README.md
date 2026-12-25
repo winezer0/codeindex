@@ -6,6 +6,9 @@
 
 | 方案 | 步骤 |
 | --- | --- |
+| `conservative`（保守） | Entries（入口表示去重）→ Exact（精确链路去重） |
+| `balanced`（均衡） | Entries（入口表示去重）→ Exact（精确链路去重）→ Covered（覆盖子链去重） |
+| `aggressive`（激进，默认） | Entries（入口表示去重）→ Exact（精确链路去重）→ FunctionFlow（函数调用流归并）→ Covered（覆盖子链去重）→ NearbyLine（同函数附近行归并） |
 | `exact` | Exact |
 | `entries` | Entries → Exact |
 | `covered` | Entries → Covered |

@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/projectindex"
 	"github.com/winezer0/codeindex/ruleengine/catalog"
 	"github.com/winezer0/codeindex/ruleengine/engine"
@@ -42,8 +43,9 @@ func registerRuleScan(mux *http.ServeMux, state *workspace.State, catalog *catal
 	})
 	mux.HandleFunc("POST /api/security/scan", func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
-			RuleIDs       []string                   `json:"rule_ids"`
-			PathRetention engine.PathRetentionPolicy `json:"path_retention"`
+			RuleIDs         []string               `json:"rule_ids"`
+			QueryDedup      chaindedup.QueryScheme `json:"query_dedup"`
+			QueryDedupSteps []chaindedup.Step      `json:"query_dedup_steps,omitzero"`
 		}
 		if r.ContentLength != 0 {
 			if err := httpapi.DecodeJSONBody(w, r, &input); err != nil {
@@ -75,9 +77,7 @@ func registerRuleScan(mux *http.ServeMux, state *workspace.State, catalog *catal
 			config := engine.NewEngineConfig()
 			config.SourceRoot = root
 			config.Extractor = extractor.NewFileExtractor(root, extractor.DefaultOptions())
-			if input.PathRetention != "" {
-				config.PathRetention = input.PathRetention
-			}
+			config.QueryDedup, config.QueryDedupSteps = input.QueryDedup, input.QueryDedupSteps
 			if settings.Concurrency > 0 {
 				config.RuleWorkers = settings.Concurrency
 				config.RegexFileWorkers = settings.Concurrency

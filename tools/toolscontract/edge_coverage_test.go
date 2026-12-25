@@ -1,6 +1,10 @@
 package toolscontract
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 // TestEdgeCoverageIdentity checks which differences require separate flow evidence.
 func TestEdgeCoverageIdentity(t *testing.T) {
@@ -29,5 +33,28 @@ func TestEdgeCoverageIdentity(t *testing.T) {
 				t.Fatalf("CoverageIdentity() differs = %t, want %t", got, tt.different)
 			}
 		})
+	}
+}
+
+// TestOccurrenceCoverageIdentitySeparatesSitesAndPreservesStrengthComparison checks query-only occurrence retention.
+func TestOccurrenceCoverageIdentitySeparatesSitesAndPreservesStrengthComparison(t *testing.T) {
+	first := EdgeInfo{Kind: basetypes.EdgeCalls, From: "a", To: "b", SourceFile: "main.go", Line: 10, SourceCol: 2}
+	second := first
+	second.Line = 11
+	if first.CoverageIdentity() != second.CoverageIdentity() {
+		t.Fatal("semantic coverage changed")
+	}
+	if first.OccurrenceCoverageIdentity() == second.OccurrenceCoverageIdentity() {
+		t.Fatal("call occurrences collapsed")
+	}
+	second = first
+	second.Origin = basetypes.OriginASTResolved
+	second.ResolutionState = string(basetypes.QueryStateResolved)
+	if first.OccurrenceCoverageIdentity() != second.OccurrenceCoverageIdentity() {
+		t.Fatal("evidence strength entered occurrence identity")
+	}
+	first.Meta = map[string]any{"invalid": func() {}}
+	if first.OccurrenceCoverageIdentity() != "" {
+		t.Fatal("invalid metadata accepted")
 	}
 }

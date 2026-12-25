@@ -96,11 +96,14 @@ func (e *Engine) collectResults(ctx context.Context, rules []*rule.Rule, result 
 		if err := nativeExecutionError(item); err != nil {
 			failures = append(failures, &RuleExecutionError{RuleID: rules[index].ID, RuleName: rules[index].Name, Cause: err})
 			if !keepGoing {
-				return e.selectFindings(findings), errors.Join(failures...)
+				selected, err := e.selectFindings(ctx, findings)
+				return selected, errors.Join(append(failures, err)...)
 			}
 		}
 	}
-	findings = e.selectFindings(findings)
+	selected, selectionErr := e.selectFindings(ctx, findings)
+	findings = selected
+	failures = append(failures, selectionErr)
 	if ctx.Err() == nil {
 		failures = append(failures, e.extractSnippets(findings))
 	}

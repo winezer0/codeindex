@@ -27,11 +27,11 @@ func queryCandidate(site int, api string) Candidate {
 // TestQueryPoliciesSeparateOccurrencesAndFunctionFlows checks the two levels without losing APIs.
 func TestQueryPoliciesSeparateOccurrencesAndFunctionFlows(t *testing.T) {
 	for _, test := range []struct {
-		policy RetentionPolicy
+		policy selectionPolicy
 		want   []int
 	}{
-		{RetentionExactChainDedup, []int{1, 2, 3}},
-		{RetentionFunctionFlowDedup, []int{1, 3}},
+		{policyExact, []int{1, 2, 3}},
+		{policyFunctionFlow, []int{1, 3}},
 	} {
 		t.Run(string(test.policy), func(t *testing.T) {
 			candidates := []Candidate{queryCandidate(9, "exec.Run"), queryCandidate(9, "exec.Run"), queryCandidate(14, "exec.Run"), queryCandidate(9, "exec.Output")}
@@ -44,12 +44,12 @@ func TestQueryPoliciesSeparateOccurrencesAndFunctionFlows(t *testing.T) {
 				before[i].StableKey = candidates[i].StableKey
 				before[i].Confidence = candidates[i].Confidence
 			}
-			indexes, err := Retain(candidates, test.policy)
+			indexes, err := retainIndexes(candidates, test.policy)
 			require.NoError(t, err)
 			require.Equal(t, test.want, indexes)
-			result, err := Deduplicate(candidates, test.policy)
+			result, err := deduplicateForTest(candidates, test.policy)
 			require.NoError(t, err)
-			if test.policy == RetentionFunctionFlowDedup {
+			if test.policy == policyFunctionFlow {
 				require.Equal(t, []Selection{{Index: 1, DuplicateChains: []string{"main.go:12:main → exec.go:14:Run"}}, {Index: 3}}, result)
 			} else {
 				require.Equal(t, []Selection{{Index: 1}, {Index: 2}, {Index: 3}}, result)
@@ -63,7 +63,7 @@ func TestQueryPoliciesSeparateOccurrencesAndFunctionFlows(t *testing.T) {
 func TestDescriptionsStayInsideRepresentative(t *testing.T) {
 	candidates := []Candidate{queryCandidate(9, "exec.Run"), queryCandidate(20, "exec.Run"), queryCandidate(14, "exec.Run"), queryCandidate(14, "exec.Run")}
 	candidates[0].Confidence = 1
-	result, err := Deduplicate(candidates, RetentionFunctionFlowDedup)
+	result, err := deduplicateForTest(candidates, policyFunctionFlow)
 	require.NoError(t, err)
 	require.Equal(t, []Selection{{Index: 0, DuplicateChains: []string{
 		"main.go:12:main → exec.go:14:Run", "main.go:12:main → exec.go:20:Run",
@@ -72,11 +72,11 @@ func TestDescriptionsStayInsideRepresentative(t *testing.T) {
 
 // TestUnknownFactsAndGroupsRemainIndependent checks fail-closed selection and caller boundaries.
 func TestUnknownFactsAndGroupsRemainIndependent(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionExactChainDedup, RetentionFunctionFlowDedup} {
+	for _, policy := range []selectionPolicy{policyExact, policyFunctionFlow} {
 		t.Run(string(policy), func(t *testing.T) {
 			a, b := queryCandidate(9, "exec.Run"), queryCandidate(9, "exec.Run")
 			a.GroupKey, b.GroupKey = "query-one", "query-two"
-			got, err := Deduplicate([]Candidate{a, b, {}, {}}, policy)
+			got, err := deduplicateForTest([]Candidate{a, b, {}, {}}, policy)
 			require.NoError(t, err)
 			var indexes []int
 			for _, selected := range got {
@@ -88,7 +88,7 @@ func TestUnknownFactsAndGroupsRemainIndependent(t *testing.T) {
 	}
 	a := queryCandidate(9, "exec.Run")
 	a.Chain.Nodes[0].Owner.ID = ""
-	got, err := Deduplicate([]Candidate{a, a}, RetentionFunctionFlowDedup)
+	got, err := deduplicateForTest([]Candidate{a, a}, policyFunctionFlow)
 	require.NoError(t, err)
 	require.Equal(t, []Selection{{Index: 0}, {Index: 1}}, got)
 }
@@ -113,10 +113,10 @@ func TestRepresentativeRankingAndInputOrder(t *testing.T) {
 			b.Confidence, b.PathLength, b.StableKey = test.confidence, test.length, test.stable
 			require.Equal(t, test.want == 1, PreferRepresentative(b, a))
 			require.False(t, PreferRepresentative(a, a))
-			got, err := Retain([]Candidate{a, b}, RetentionFunctionFlowDedup)
+			got, err := retainIndexes([]Candidate{a, b}, policyFunctionFlow)
 			require.NoError(t, err)
 			require.Equal(t, []int{test.want}, got)
-			reverse, err := Retain([]Candidate{b, a}, RetentionFunctionFlowDedup)
+			reverse, err := retainIndexes([]Candidate{b, a}, policyFunctionFlow)
 			require.NoError(t, err)
 			require.Equal(t, []int{1 - test.want}, reverse)
 		})
@@ -125,20 +125,20 @@ func TestRepresentativeRankingAndInputOrder(t *testing.T) {
 
 // TestDetailedSelectionReusesOriginalPolicies checks metadata ownership for legacy algorithms.
 func TestDetailedSelectionReusesOriginalPolicies(t *testing.T) {
-	for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionCoveredPathDedup} {
+	for _, policy := range []selectionPolicy{policySemantic, policyCovered} {
 		t.Run(string(policy), func(t *testing.T) {
 			a, b := queryCandidate(9, "exec.Run"), queryCandidate(14, "exec.Run")
 			a.Nodes, b.Nodes = []string{"a", "b"}, []string{"a", "b"}
 			a.Confidence = 1
-			got, err := Deduplicate([]Candidate{a, b}, policy)
+			got, err := deduplicateForTest([]Candidate{a, b}, policy)
 			require.NoError(t, err)
 			require.Equal(t, []Selection{{Index: 0, DuplicateChains: []string{"main.go:12:main → exec.go:14:Run"}}}, got)
 		})
 	}
-	got, err := Deduplicate(nil, RetentionPolicy("unsupported"))
+	got, err := deduplicateForTest(nil, selectionPolicy("unsupported"))
 	require.True(t, errors.Is(err, ErrUnsupportedPolicy))
 	require.Nil(t, got)
-	got, err = Deduplicate(nil, RetentionExactChainDedup)
+	got, err = deduplicateForTest(nil, policyExact)
 	require.NoError(t, err)
 	require.Empty(t, got)
 }
@@ -166,7 +166,7 @@ func TestCoveredDirectOperations(t *testing.T) {
 			hit := Candidate{Nodes: []string{"sink"}, GroupKey: "scope", StableKey: "a", DirectOperation: true, OperationID: "call"}
 			tc.change(&owner, &hit)
 			input := []Candidate{hit, owner}
-			raw, err := Retain(input, RetentionCoveredPathDedup)
+			raw, err := retainIndexes(input, policyCovered)
 			require.NoError(t, err)
 			want := []int{0, 1}
 			if tc.merged {

@@ -210,7 +210,7 @@ describe('SecurityPage', () => {
     const { rerender } = render(<SecurityPage status={{ ready: true } as Status} onReport={onReport} />)
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
     await waitFor(() => expect(onReport).toHaveBeenCalledWith(report))
-    expect(runSecurityScan).toHaveBeenCalledWith(undefined, 'covered_path_dedup')
+    expect(runSecurityScan).toHaveBeenCalledWith(undefined, 'balanced')
     rerender(<SecurityPage status={{ ready: true, report }} onReport={onReport} />)
     expect(screen.queryByRole('alertdialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Scan diagnostics (1)' }))
@@ -232,7 +232,7 @@ describe('SecurityPage', () => {
     expect(screen.getByText(/command-injection.*call.*CODE/)).toBeTruthy()
     fireEvent.click(screen.getByRole('checkbox', { name: /command-injection/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['id-command-injection'], 'covered_path_dedup'))
+    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['id-command-injection'], 'balanced'))
   })
 
   it('preserves an explicit empty selection instead of running every rule', async () => {
@@ -245,7 +245,7 @@ describe('SecurityPage', () => {
     fireEvent.click(option)
     fireEvent.click(option)
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith([], 'covered_path_dedup'))
+    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith([], 'balanced'))
   })
 
   it('preselects a rule sent from rule management without starting a scan', async () => {
@@ -255,7 +255,7 @@ describe('SecurityPage', () => {
     await waitFor(() => expect(screen.getByText(/Rule filter \(1\)/)).toBeTruthy())
     expect(runSecurityScan).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['target'], 'covered_path_dedup'))
+    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['target'], 'balanced'))
   })
 
   it('keeps the requested rule until a project becomes ready', async () => {
@@ -270,24 +270,24 @@ describe('SecurityPage', () => {
   it('submits the selected deduplication policy', async () => {
     vi.mocked(runSecurityScan).mockResolvedValue({ report })
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
-    expect(screen.getByText('Deduplication(Coverage)')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: /Semantic deduplication/ }))
-    expect(screen.getByText('Deduplication(Semantic)')).toBeTruthy()
+    expect(screen.getByText('Deduplication(Balanced)')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: /Conservative: entries/ }))
+    expect(screen.getByText('Deduplication(Conservative)')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(undefined, 'semantic_dedup'))
+    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(undefined, 'conservative'))
   })
 
   it('closes the deduplication menu after an outside click', () => {
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
-    const filter = screen.getByText('Deduplication(Coverage)').closest('details') as HTMLDetailsElement
+    const filter = screen.getByText('Deduplication(Balanced)').closest('details') as HTMLDetailsElement
     filter.open = true
     fireEvent.click(document.body)
     expect(filter.open).toBe(false)
   })
 
-  it('offers only semantic and covered-path deduplication', () => {
+  it('offers the three ordered deduplication presets', () => {
     render(<SecurityPage status={{ ready: true } as Status} onReport={vi.fn()} />)
-    expect(screen.getAllByRole('radio').map((option) => option.getAttribute('value'))).toEqual(['semantic_dedup', 'covered_path_dedup'])
+    expect(screen.getAllByRole('radio').map((option) => option.getAttribute('value'))).toEqual(['conservative', 'balanced', 'aggressive'])
   })
 
   it('filters rule options by mode, locate and language', async () => {
@@ -339,7 +339,7 @@ describe('SecurityPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^High/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Low/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Run Scan' }))
-    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['id-command-injection', 'id-weak-hash'], 'covered_path_dedup'))
+    await waitFor(() => expect(runSecurityScan).toHaveBeenCalledWith(['id-command-injection', 'id-weak-hash'], 'balanced'))
   })
 
   it('filters rules by mode and toggles a rule by clicking its name', async () => {

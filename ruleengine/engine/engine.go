@@ -2,6 +2,9 @@
 package engine
 
 import (
+	"slices"
+
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/pkg/textsearch"
 	"github.com/winezer0/codeindex/ruleengine"
 	"github.com/winezer0/codeindex/ruleengine/codematch"
@@ -30,6 +33,10 @@ func New(resources Resources, rules *rule.RuleSet, configs ...EngineConfig) *Eng
 	if len(configs) > 0 {
 		config = configs[0]
 	}
+	if config.QueryDedup == "" && config.QueryDedupSteps == nil {
+		config.QueryDedup = chaindedup.QueryBalanced
+	}
+	config.QueryDedupSteps = slices.Clone(config.QueryDedupSteps)
 	config.MaxCallFlowDepth = pathmatch.EffectiveDepth(0, config.MaxCallFlowDepth)
 	config.MaxTaintDepth = pathmatch.EffectiveDepth(0, config.MaxTaintDepth)
 	return &Engine{resources: resources, rules: rules.Clone(), config: config}

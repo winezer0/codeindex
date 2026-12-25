@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/ruleengine/rule"
@@ -9,7 +10,7 @@ import (
 func TestNewEngineConfig(t *testing.T) {
 	config := NewEngineConfig()
 	want := DefaultEngineConfig()
-	if config != want {
+	if !reflect.DeepEqual(config, want) {
 		t.Fatalf("NewEngineConfig() = %#v, want %#v", config, want)
 	}
 	if config.RegexFileWorkers <= 0 || config.RuleWorkers <= 0 {

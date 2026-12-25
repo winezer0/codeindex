@@ -13,15 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 )
 
 const (
@@ -217,7 +216,7 @@ func TestHTTPGoSecCodeRejectsSharedFormatterCallers(t *testing.T) {
 func querySinkSearch(t *testing.T, handler http.Handler, label string, ids []string) SearchResponse {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{"to_ids": ids, "depth": 48, "max_paths": 100,
-		"include_call_flow": true, "include_data_flow": true, "path_retention": "semantic_dedup"})
+		"include_call_flow": true, "include_data_flow": true, "result_dedup": "conservative"})
 	require.NoError(t, err)
 	var first SearchResponse
 	for pass := range 2 {
@@ -309,7 +308,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 		"max_paths":100,
 		"include_call_flow":true,
 		"include_data_flow":false,
-		"path_retention":"semantic_dedup"
+		"result_dedup":"conservative"
 	}`)
 	if callResponse.Code != http.StatusOK {
 		t.Fatalf("sink-only call response = %d %s", callResponse.Code, callResponse.Body.String())

@@ -25,10 +25,10 @@ func TestEntryAndChainStagesPreserveBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := RetainEntries(inputs)
+	entries := retainEntries(inputs)
 	wantEntries := []EntrySelection{{Primary: 2}, {Primary: 3, Alternatives: []int{0, 1}}}
 	if !reflect.DeepEqual(entries, wantEntries) {
-		t.Fatalf("RetainEntries() = %+v, want %+v", entries, wantEntries)
+		t.Fatalf("retainEntries() = %+v, want %+v", entries, wantEntries)
 	}
 	var chains []Candidate
 	var entryInputs []EntryCandidate
@@ -39,20 +39,20 @@ func TestEntryAndChainStagesPreserveBranches(t *testing.T) {
 			GroupKey: original.GroupKey, Confidence: original.Confidence, StableKey: original.StableKey})
 	}
 	for _, test := range []struct {
-		policy    RetentionPolicy
+		policy    selectionPolicy
 		want      []int
 		originals []int
 	}{
-		{RetentionSemanticDedup, []int{0, 1}, []int{2, 3}},
-		{RetentionCoveredPathDedup, []int{0, 1}, []int{2, 3}},
+		{policySemantic, []int{0, 1}, []int{2, 3}},
+		{policyCovered, []int{0, 1}, []int{2, 3}},
 	} {
 		t.Run(string(test.policy), func(t *testing.T) {
-			got, err := Retain(chains, test.policy)
+			got, err := retainIndexes(chains, test.policy)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(got, test.want) {
-				t.Fatalf("Retain() = %v, want %v", got, test.want)
+				t.Fatalf("retainIndexes() = %v, want %v", got, test.want)
 			}
 			var originals []int
 			for _, index := range got {
@@ -63,7 +63,7 @@ func TestEntryAndChainStagesPreserveBranches(t *testing.T) {
 			}
 		})
 	}
-	if got := RetainEntries(entryInputs); !reflect.DeepEqual(got, []EntrySelection{{Primary: 0}, {Primary: 1}}) {
+	if got := retainEntries(entryInputs); !reflect.DeepEqual(got, []EntrySelection{{Primary: 0}, {Primary: 1}}) {
 		t.Fatalf("entry selection is not idempotent: %+v", got)
 	}
 	after, err := json.Marshal(inputs)

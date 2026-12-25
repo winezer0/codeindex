@@ -1,6 +1,7 @@
+import { dedupPresets, dedupPresetDetailKeys } from '../dedup_presets'
 import { useEffect, useState } from 'react'
 
-import { loadCallTree, loadSymbol, type FlowPathRetention, type FlowPathSort } from '../api'
+import { loadCallTree, loadSymbol, type FlowDedupPreset, type FlowPathSort } from '../api'
 import { FlowDepthControl, FlowDiagnostics, FlowPathList, MultiNodePicker } from '../flow_components'
 import { CheckboxFilter, EmptyState, ErrorBanner, Loading } from '../components'
 import { GraphDetailsPanel } from '../graph_details'
@@ -48,8 +49,8 @@ export function CallTreeSearchPanel({
   const [activeStates, setActiveStates] = useState<ResolutionState[]>(initialStates)
   const [pathSort, setPathSort] = useState<FlowPathSort>('confidence')
   const [activePathSort, setActivePathSort] = useState<FlowPathSort>('confidence')
-  const [pathRetention, setPathRetention] = useState<FlowPathRetention>('semantic_dedup')
-  const [activePathRetention, setActivePathRetention] = useState<FlowPathRetention>('semantic_dedup')
+  const [dedupPreset, setDedupPreset] = useState<FlowDedupPreset>('balanced')
+  const [activeDedupPreset, setActiveDedupPreset] = useState<FlowDedupPreset>('balanced')
   const [nodeKinds, setNodeKinds] = useState<string[]>(() => {
     const values = new URLSearchParams(location.search).getAll('flow_node_kind')
     return values.length > 0 ? values : storedFlowNodeKinds()
@@ -85,7 +86,7 @@ export function CallTreeSearchPanel({
       },
       packageFilter,
       activePathSort,
-      activePathRetention,
+      activeDedupPreset,
     )
       .then(setData)
       .catch((cause) => {
@@ -95,7 +96,7 @@ export function CallTreeSearchPanel({
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [ready, roots, direction, activeDepth, activeOrigins, activeStates, activePathSort, activePathRetention, contextKey, packageFilter, searchRevision])
+  }, [ready, roots, direction, activeDepth, activeOrigins, activeStates, activePathSort, activeDedupPreset, contextKey, packageFilter, searchRevision])
 
   useEffect(() => {
     if (!ready || roots.length > 0 || draftRoots.length > 0) return
@@ -134,7 +135,7 @@ export function CallTreeSearchPanel({
     setActiveOrigins(origins)
     setActiveStates(states)
     setActivePathSort(pathSort)
-    setActivePathRetention(pathRetention)
+    setActiveDedupPreset(dedupPreset)
     setRoots(draftRoots)
     // Each submission must reload even when the committed criteria are unchanged.
     setSearchRevision((revision) => revision + 1)
@@ -181,9 +182,8 @@ export function CallTreeSearchPanel({
           />
           <label className="flow-result-sort flow-result-sort-separated">
             <span>{t('pathFilter')}:</span>
-            <select value={pathRetention} onChange={(event) => setPathRetention(event.target.value as FlowPathRetention)}>
-              <option value="semantic_dedup">{t('retentionSemanticDedup')}</option>
-              <option value="covered_path_dedup">{t('retentionCoveredPathDedup')}</option>
+            <select value={dedupPreset} onChange={(event) => setDedupPreset(event.target.value as FlowDedupPreset)}>
+              {dedupPresets.map((preset) => <option key={preset} value={preset}>{t(dedupPresetDetailKeys[preset])}</option>)}
             </select>
           </label>
           <label className="flow-result-sort flow-result-sort-separated">

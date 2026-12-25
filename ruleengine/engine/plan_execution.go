@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/winezer0/codeindex/pkg/textsearch"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/winezer0/codeindex/pkg/textsearch"
 	"github.com/winezer0/codeindex/ruleengine"
 	"github.com/winezer0/codeindex/ruleengine/codegraph"
 	"github.com/winezer0/codeindex/ruleengine/codematch"
@@ -204,14 +204,18 @@ func (e *Engine) ExecutePlan(ctx context.Context, value *plan.ScanPlan) (*ScanEx
 			execution.Status = status
 		}
 	}
-	report.Findings = e.selectFindings(report.Findings)
+	selectedFindings, selectionErr := e.selectFindings(ctx, report.Findings)
+	report.Findings = selectedFindings
+	if selectionErr != nil {
+		report.Failures = append(report.Failures, TargetFailure{Stage: FailureStageExecute, Code: queryDedupFailed, Message: selectionErr.Error()})
+	}
 	if ctx.Err() == nil {
 		if err := e.extractSnippets(report.Findings); err != nil {
 			report.Failures = append(report.Failures, TargetFailure{Stage: FailureStageExecute, Code: snippetExtractionFailed, Message: err.Error()})
 		}
 	}
 	sortFailures(report.Failures)
-	return report, errors.Join(executionReportError(*report), ctx.Err())
+	return report, errors.Join(executionReportError(*report), selectionErr, ctx.Err())
 }
 
 // engineRulesByID resolves only the caller's frozen rule identities.

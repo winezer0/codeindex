@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/tools/toolscontract"
@@ -14,19 +15,19 @@ import (
 func TestRetainPaths(t *testing.T) {
 	tests := []struct {
 		name       string
-		policy     PathRetentionPolicy
+		policy     chaindedup.QueryScheme
 		findings   []*types.Finding
 		wantLabels []string
 	}{
 		{
 			name:       "all retains every path",
-			policy:     PathRetentionSemanticDedup,
+			policy:     chaindedup.QuerySemantic,
 			findings:   equivalentPaths(),
 			wantLabels: []string{"short", "weak", "strong"},
 		},
 		{
 			name:   "pathless findings remain distinct",
-			policy: PathRetentionSemanticDedup,
+			policy: chaindedup.QuerySemantic,
 			findings: []*types.Finding{
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "first", FilePath: "a.go", StartLine: 1},
 				{RuleName: "regex", RuleType: rule.ModeNone, Message: "second", FilePath: "a.go", StartLine: 2},
@@ -36,38 +37,38 @@ func TestRetainPaths(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result := retainPaths(test.findings, test.policy)
+			result := mustDeduplicatePaths(test.findings, test.policy)
 			if len(result) != len(test.wantLabels) {
-				t.Fatalf("retainPaths() length = %d, want %d", len(result), len(test.wantLabels))
+				t.Fatalf("mustDeduplicatePaths() length = %d, want %d", len(result), len(test.wantLabels))
 			}
-			if test.policy == PathRetentionSemanticDedup {
+			if test.policy == chaindedup.QuerySemantic {
 				got := make(map[string]bool, len(result))
 				for _, finding := range result {
 					got[finding.Message] = true
 				}
 				for _, want := range test.wantLabels {
 					if !got[want] {
-						t.Fatalf("retainPaths() missing %q in %#v", want, got)
+						t.Fatalf("mustDeduplicatePaths() missing %q in %#v", want, got)
 					}
 				}
 				return
 			}
 			for index, want := range test.wantLabels {
 				if result[index].Message != want {
-					t.Fatalf("retainPaths()[%d].Message = %q, want %q", index, result[index].Message, want)
+					t.Fatalf("mustDeduplicatePaths()[%d].Message = %q, want %q", index, result[index].Message, want)
 				}
 			}
 		})
 	}
 }
 
-func TestPathRetentionPolicyValidation(t *testing.T) {
-	if DefaultEngineConfig().PathRetention != PathRetentionCoveredPathDedup {
-		t.Fatalf("default retention = %q", DefaultEngineConfig().PathRetention)
+func TestQueryDedupValidation(t *testing.T) {
+	if New(Resources{}, nil).config.QueryDedup != chaindedup.QueryBalanced {
+		t.Fatalf("default retention = %q", DefaultEngineConfig().QueryDedup)
 	}
-	for _, value := range []PathRetentionPolicy{"unknown", "highest_confidence", "node_edge_dedup"} {
+	for _, value := range []chaindedup.QueryScheme{"unknown", "highest_confidence", "node_edge_dedup"} {
 		config := NewEngineConfig()
-		config.PathRetention = value
+		config.QueryDedup = value
 		engine := New(Resources{}, &rule.RuleSet{}, config)
 		require.Error(t, engine.ValidateModes())
 	}
@@ -79,7 +80,7 @@ func TestEngineDefaultPathCoverage(t *testing.T) {
 	short := nodeSequenceFinding("rule", 0.9, "contained", "b", "c")
 	branch := nodeSequenceFinding("rule", 0.9, "branch", "a", "c", "d")
 	all := NewEngineConfig()
-	all.PathRetention = PathRetentionSemanticDedup
+	all.QueryDedup = chaindedup.QuerySemantic
 	for _, tt := range []struct {
 		name    string
 		configs []EngineConfig
@@ -92,7 +93,7 @@ func TestEngineDefaultPathCoverage(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			engine := New(Resources{}, &rule.RuleSet{}, tt.configs...)
-			result := engine.selectFindings([]*types.Finding{short, branch, long})
+			result := engine.mustSelectFindings([]*types.Finding{short, branch, long})
 			var got []string
 			for _, finding := range result {
 				got = append(got, finding.Message)
@@ -106,9 +107,9 @@ func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testi
 	resolved := equivalentNodePathFinding("resolved", 0.9, "calls", "resolved")
 	potential := equivalentNodePathFinding("potential", 0.9, "calls", "potential")
 	for _, findings := range [][]*types.Finding{{potential, resolved}, {resolved, potential}} {
-		result := retainPaths(findings, PathRetentionSemanticDedup)
+		result := mustDeduplicatePaths(findings, chaindedup.QuerySemantic)
 		if len(result) != 1 {
-			t.Fatalf("retainPaths() = %d findings, want 1", len(result))
+			t.Fatalf("mustDeduplicatePaths() = %d findings, want 1", len(result))
 		}
 		if result[0].Message != "resolved" {
 			t.Fatalf("representative = %q, want resolved", result[0].Message)
@@ -119,7 +120,7 @@ func TestRetainPathsAllDeduplicatesEquivalentNodePathsDeterministically(t *testi
 func TestRetainPathsConservativePreservesDifferentRules(t *testing.T) {
 	first := nodeSequenceFinding("rule-a", 0.8, "first", "source", "sink")
 	second := nodeSequenceFinding("rule-b", 0.9, "second", "source", "sink")
-	result := retainPaths([]*types.Finding{first, second}, PathRetentionCoveredPathDedup)
+	result := mustDeduplicatePaths([]*types.Finding{first, second}, chaindedup.QueryCovered)
 	if len(result) != 2 {
 		t.Fatalf("result = %#v, want both rule associations", result)
 	}
@@ -128,7 +129,7 @@ func TestRetainPathsConservativePreservesDifferentRules(t *testing.T) {
 func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "middle")
 	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
+	result := mustDeduplicatePaths([]*types.Finding{short, long}, chaindedup.QueryCovered)
 	if len(result) != 1 || result[0].Message != "long" {
 		t.Fatalf("result = %#v, want only long path", result)
 	}
@@ -137,7 +138,7 @@ func TestRetainPathsConservativeRemovesWeakerContainedShortPath(t *testing.T) {
 func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.9, "short", "source", "middle")
 	long := nodeSequenceFinding("same-rule", 0.8, "long", "source", "middle", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
+	result := mustDeduplicatePaths([]*types.Finding{short, long}, chaindedup.QueryCovered)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))
 	}
@@ -146,7 +147,7 @@ func TestRetainPathsConservativeKeepsHigherConfidenceShortPath(t *testing.T) {
 func TestRetainPathsConservativeRequiresContiguousContainment(t *testing.T) {
 	short := nodeSequenceFinding("same-rule", 0.8, "short", "source", "sink")
 	long := nodeSequenceFinding("same-rule", 0.9, "long", "source", "middle", "other", "sink")
-	result := retainPaths([]*types.Finding{short, long}, PathRetentionCoveredPathDedup)
+	result := mustDeduplicatePaths([]*types.Finding{short, long}, chaindedup.QueryCovered)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want both paths", len(result))
 	}
@@ -157,7 +158,7 @@ func TestRetainPathsSemanticPreservesRelationKinds(t *testing.T) {
 	weak := nodeSequenceFindingWithEdgeKind("rule-a", 0.7, "weak", "calls", "source", "sink")
 	strong := nodeSequenceFindingWithEdgeKind("rule-a", 0.9, "strong", "calls", "source", "sink")
 	differentEdge := nodeSequenceFindingWithEdgeKind("rule-a", 0.99, "different-edge", "spawns", "source", "sink")
-	result := retainPaths([]*types.Finding{weak, strong, differentEdge}, PathRetentionSemanticDedup)
+	result := mustDeduplicatePaths([]*types.Finding{weak, strong, differentEdge}, chaindedup.QuerySemantic)
 	if len(result) != 2 {
 		t.Fatalf("result length = %d, want 2", len(result))
 	}
@@ -170,12 +171,12 @@ func TestRetainPathsSemanticPreservesRelationKinds(t *testing.T) {
 	}
 }
 
-func TestPathRetentionPolicyValidationRejectsShortest(t *testing.T) {
-	if PathRetentionPolicy("shortest").Valid() {
+func TestQueryDedupValidationRejectsShortest(t *testing.T) {
+	if chaindedup.QueryScheme("shortest").Valid() {
 		t.Fatal("shortest policy must be removed")
 	}
-	if !PathRetentionCoveredPathDedup.Valid() {
-		t.Fatal("covered_path_dedup policy must be supported")
+	if !chaindedup.QueryCovered.Valid() {
+		t.Fatal("covered preset must be supported")
 	}
 }
 
@@ -255,9 +256,9 @@ func TestExactRetentionKeepsOccurrencesAndIncompleteEvidence(t *testing.T) {
 	}
 	first, same, other := makeFinding(10), makeFinding(10), makeFinding(11)
 	config := NewEngineConfig()
-	config.PathRetention = PathRetentionExactChainDedup
+	config.QueryDedup = chaindedup.QueryExact
 	scanner := New(Resources{}, nil, config)
-	require.ElementsMatch(t, []*types.Finding{first, other}, scanner.selectFindings([]*types.Finding{first, same, other}))
+	require.ElementsMatch(t, []*types.Finding{first, other}, scanner.mustSelectFindings([]*types.Finding{first, same, other}))
 	gap := makeFinding(10)
 	gap.GraphGaps = []toolscontract.Gap{{Code: "incomplete"}}
 	unknown := makeFinding(10)
@@ -265,7 +266,7 @@ func TestExactRetentionKeepsOccurrencesAndIncompleteEvidence(t *testing.T) {
 	otherRule := makeFinding(10)
 	otherRule.RuleID = "other-rule"
 	require.ElementsMatch(t, []*types.Finding{first, other, gap, unknown, otherRule},
-		scanner.selectFindings([]*types.Finding{first, other, gap, unknown, otherRule}))
+		scanner.mustSelectFindings([]*types.Finding{first, other, gap, unknown, otherRule}))
 	malformed := makeFinding(10)
 	malformed.Path[0].To = nil
 	require.Empty(t, findingChain(malformed).Nodes)
@@ -279,7 +280,7 @@ func TestExactRetentionKeepsOccurrencesAndIncompleteEvidence(t *testing.T) {
 	}
 	misaligned.Path[1].From = &toolscontract.NodeInfo{ID: "unexpected"}
 	require.Empty(t, findingChain(misaligned).Nodes)
-	require.True(t, PathRetentionExactChainDedup.Valid())
+	require.True(t, chaindedup.QueryExact.Valid())
 	direct := &types.Finding{RuleID: "text", FilePath: "main.go", StartLine: 1}
-	require.Equal(t, []*types.Finding{direct}, scanner.selectFindings([]*types.Finding{nil, direct, direct}))
+	require.Equal(t, []*types.Finding{direct}, scanner.mustSelectFindings([]*types.Finding{nil, direct, direct}))
 }

@@ -1,54 +1,16 @@
 package chaindedup
 
 import (
-	"sort"
-
 	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 )
 
-// Selection points to one unchanged input chain and stores only alternate chain descriptions.
-// Descriptions are lossy display metadata, not an evidence map or a replacement path.
-type Selection struct {
-	Index           int
-	DuplicateChains []string
-}
-
-// Deduplicate uses the same retention engine as Retain and attaches compact alternate descriptions.
-// Temporary lookup tables are discarded; no duplicate indexes or rewritten evidence escape.
-func Deduplicate(candidates []Candidate, policy RetentionPolicy) ([]Selection, error) {
-	owners := make(map[selectionIdentity]int)
-	indexes, err := retain(candidates, policy, owners)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]Selection, len(indexes))
-	retained := make(map[int]bool, len(indexes))
-	for index, original := range indexes {
-		result[index].Index = original
-		retained[original] = true
-	}
-	for index, candidate := range candidates {
-		if retained[index] {
-			continue
-		}
-		owner, found := selectionOwner(candidates, candidate, policy, owners, indexes)
-		if found {
-			appendDescription(&result[owner], candidates[result[owner].Index], candidate)
-		}
-	}
-	for index := range result {
-		sort.Strings(result[index].DuplicateChains)
-	}
-	return result, nil
-}
-
 // candidateIdentity centralizes both representative selection and description ownership.
-func candidateIdentity(candidate Candidate, policy RetentionPolicy) (selectionIdentity, bool) {
+func candidateIdentity(candidate Candidate, policy selectionPolicy) (selectionIdentity, bool) {
 	key := selectionIdentity{group: candidate.GroupKey}
 	switch policy {
-	case RetentionExactChainDedup:
+	case policyExact:
 		key.path = exactChainKey(candidate)
-	case RetentionFunctionFlowDedup:
+	case policyFunctionFlow:
 		if flow, valid := projectFunctionFlow(candidate); valid {
 			key.path = flow.Key(!candidate.ignoreEndpointAPI)
 		}
@@ -87,8 +49,8 @@ func semanticRelationID(nodes []string, relations []Relation) string {
 }
 
 // selectionOwner resolves coverage using the same proof as Retain, with no persistent mappings.
-func selectionOwner(candidates []Candidate, candidate Candidate, policy RetentionPolicy, owners map[selectionIdentity]int, retained []int) (int, bool) {
-	if policy != RetentionCoveredPathDedup {
+func selectionOwner(candidates []Candidate, candidate Candidate, policy selectionPolicy, owners map[selectionIdentity]int, retained []int) (int, bool) {
+	if policy != policyCovered {
 		key, valid := candidateIdentity(candidate, policy)
 		owner, found := owners[key]
 		return owner, valid && found
@@ -105,20 +67,6 @@ func selectionOwner(candidates []Candidate, candidate Candidate, policy Retentio
 		}
 	}
 	return 0, false
-}
-
-// appendDescription deduplicates display strings and omits a repetition of the main chain.
-func appendDescription(selection *Selection, main, duplicate Candidate) {
-	description := chainfuncsflow.Description(duplicate.Chain)
-	if description == "" || description == chainfuncsflow.Description(main.Chain) {
-		return
-	}
-	for _, existing := range selection.DuplicateChains {
-		if existing == description {
-			return
-		}
-	}
-	selection.DuplicateChains = append(selection.DuplicateChains, description)
 }
 
 // chainIdentities caches only immutable chain projections within one invocation.

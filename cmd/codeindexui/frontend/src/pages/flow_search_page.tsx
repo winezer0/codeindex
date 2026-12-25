@@ -1,6 +1,7 @@
+import { dedupPresets, dedupPresetDetailKeys } from '../dedup_presets'
 import { useEffect, useRef, useState } from 'react'
 
-import { loadSymbol, searchFlow, type FlowPathRetention, type FlowPathSort } from '../api'
+import { loadSymbol, searchFlow, type FlowDedupPreset, type FlowPathSort } from '../api'
 import { FlowDepthControl, FlowDiagnostics, FlowPairDiagnostics, FlowPathList } from '../flow_components'
 import { FlowEndpointPicker } from '../flow_endpoint_picker'
 import { CheckboxFilter, EmptyState, ErrorBanner, Loading } from '../components'
@@ -28,7 +29,7 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
   const [states, setStates] = useState<ResolutionState[]>(() => storedFlowList('states') as ResolutionState[])
   const [classifications, setClassifications] = useState<PathClassification[]>([])
   const [pathSort, setPathSort] = useState<FlowPathSort>('confidence')
-  const [pathRetention, setPathRetention] = useState<FlowPathRetention>('semantic_dedup')
+  const [dedupPreset, setDedupPreset] = useState<FlowDedupPreset>('balanced')
   const [nodeKinds, setNodeKinds] = useState<string[]>(() => {
     const values = new URLSearchParams(location.search).getAll('flow_node_kind')
     return values.length > 0 ? values : storedFlowNodeKinds()
@@ -94,7 +95,7 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
             states,
             data_classifications: classifications,
             path_sort: pathSort,
-            path_retention: pathRetention,
+            result_dedup: dedupPreset,
           },
           controller.signal,
           packageFilter,
@@ -214,9 +215,8 @@ export function FlowSearchPage({ ready, contextKey = '', packageFilter = '', emb
           </label>
           <label className="flow-result-sort flow-result-sort-separated">
             <span>{t('pathFilter')}:</span>
-            <select value={pathRetention} onChange={(event) => setPathRetention(event.target.value as FlowPathRetention)}>
-              <option value="semantic_dedup">{t('retentionSemanticDedup')}</option>
-              <option value="covered_path_dedup">{t('retentionCoveredPathDedup')}</option>
+            <select value={dedupPreset} onChange={(event) => setDedupPreset(event.target.value as FlowDedupPreset)}>
+              {dedupPresets.map((preset) => <option key={preset} value={preset}>{t(dedupPresetDetailKeys[preset])}</option>)}
             </select>
           </label>
           <label className="flow-result-sort flow-result-sort-separated">

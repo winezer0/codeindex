@@ -1,12 +1,17 @@
 package engine
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/codeindex/ruleengine/rule"
+	"github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // sortFindings sorts findings by severity (most severe first).
@@ -100,21 +105,36 @@ func findingStableIdentity(f *types.Finding) string {
 	return fmt.Sprintf("%s\x00%.17g\x00%s\x00%s\x00%s", findingIdentity(f), f.Confidence, f.Message, f.MinOrigin, f.ResolutionState)
 }
 
-// selectFindings removes exact duplicates and applies the configured path policy.
-func (e *Engine) selectFindings(findings []*types.Finding) []*types.Finding {
-	if e.config.PathRetention == PathRetentionExactChainDedup {
-		var paths, direct []*types.Finding
-		for _, finding := range findings {
-			if finding == nil {
-				continue
-			}
-			if len(finding.Path) == 0 {
-				direct = append(direct, finding)
-			} else {
-				paths = append(paths, finding)
-			}
+// selectFindings consolidates direct matches and passes graph evidence to the sole ordered executor.
+func (e *Engine) selectFindings(ctx context.Context, findings []*types.Finding) ([]*types.Finding, error) {
+	var paths, direct []*types.Finding
+	for _, f := range findings {
+		if f == nil {
+			continue
 		}
-		return retainPaths(append(paths, dedupFindings(direct)...), e.config.PathRetention)
+		if len(f.Path) == 0 {
+			direct = append(direct, f)
+		} else {
+			paths = append(paths, f)
+		}
 	}
-	return retainPaths(dedupFindings(findings), e.config.PathRetention)
+	inputs := append(paths, dedupFindings(direct)...)
+	options := chaindedup.Options{Scheme: e.config.QueryDedup, Steps: e.config.QueryDedupSteps}
+	steps, err := options.ResolveSteps()
+	if err != nil {
+		return inputs, err
+	}
+	if e.resources.Session != nil && (slices.Contains(steps, chaindedup.StepFunctionFlow) || slices.Contains(steps, chaindedup.StepNearbyLine)) {
+		var selected []*types.Finding
+		err := e.resources.Session.WithService(ctx, func(s *queryserv.Service) error {
+			var err error
+			selected, err = deduplicatePaths(ctx, inputs, options, s)
+			return err
+		})
+		if err != nil {
+			return inputs, err
+		}
+		return selected, nil
+	}
+	return deduplicatePaths(ctx, inputs, options, toolscontract.ChainFactsService(nil))
 }

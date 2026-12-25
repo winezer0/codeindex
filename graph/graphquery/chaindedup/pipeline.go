@@ -65,7 +65,7 @@ func DeduplicateChains(candidates []QueryCandidate, options Options) ([]EntrySel
 					entries[index].GroupKey = ""
 				}
 			}
-			groups = composeSelections(groups, RetainEntries(entries))
+			groups = composeSelections(groups, retainEntries(entries))
 		default:
 			var selected []EntrySelection
 			selected, err = selectChainStep(inputs, groups, step)
@@ -80,14 +80,14 @@ func DeduplicateChains(candidates []QueryCandidate, options Options) ([]EntrySel
 
 // selectChainStep delegates identity and coverage proofs to the existing retention engine.
 func selectChainStep(candidates []QueryCandidate, groups []EntrySelection, step Step) ([]EntrySelection, error) {
-	policy := RetentionExactChainDedup
+	policy := policyExact
 	switch step {
 	case StepSemantic:
-		policy = RetentionSemanticDedup
+		policy = policySemantic
 	case StepCovered:
-		policy = RetentionCoveredPathDedup
+		policy = policyCovered
 	case StepFunctionFlow:
-		policy = RetentionFunctionFlowDedup
+		policy = policyFunctionFlow
 	}
 	inputs := make([]Candidate, len(groups))
 	for index, group := range groups {

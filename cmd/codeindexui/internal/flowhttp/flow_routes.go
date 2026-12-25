@@ -5,15 +5,17 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
 )
 
 type flowPath struct {
+	nativePath       toolscontract.GraphPath
+	snapshotIdentity string
 	Nodes            []*graphview.Node              `json:"nodes"`
 	Edges            []*graphview.Relation          `json:"edges"`
 	Direction        string                         `json:"direction"`
@@ -168,7 +170,8 @@ type flowSearchRequest struct {
 	TargetArgIndexes    map[string][]int                 `json:"target_arg_indexes,omitempty"`
 	DataClassifications []string                         `json:"data_classifications,omitempty"`
 	PathSort            string                           `json:"path_sort,omitempty"`
-	PathRetention       string                           `json:"path_retention,omitempty"`
+	ResultDedup         chaindedup.QueryScheme           `json:"result_dedup,omitempty"`
+	ResultDedupSteps    []chaindedup.Step                `json:"result_dedup_steps,omitzero"`
 	flowModesSet        bool
 	targetOrigins       map[string][]string
 }
@@ -176,6 +179,14 @@ type flowSearchRequest struct {
 // UnmarshalJSON decodes flow options while preserving the default-enabled
 // semantics for omitted call-flow and data-flow flags.
 func (request *flowSearchRequest) UnmarshalJSON(data []byte) error {
+	var supplied map[string]json.RawMessage
+	if err := json.Unmarshal(data, &supplied); err != nil {
+		return err
+	}
+	if _, removed := supplied["path_retention"]; removed {
+		return errors.New(removedFlowRetentionMessage)
+	}
+
 	type alias flowSearchRequest
 	decoded := struct {
 		*alias
@@ -215,11 +226,11 @@ func (request *flowSearchRequest) normalizeFlowSearchRequest() error {
 		return err
 	}
 	request.PathSort = pathSort
-	pathRetention, err := normalizeFlowPathRetention(request.PathRetention)
+	plan, err := normalizeFlowDedup(chaindedup.Options{Scheme: request.ResultDedup, Steps: request.ResultDedupSteps})
 	if err != nil {
 		return err
 	}
-	request.PathRetention = pathRetention
+	request.ResultDedup, request.ResultDedupSteps = plan.Scheme, plan.Steps
 	return nil
 }
 
@@ -281,13 +292,13 @@ func (s *handler) flowTree(w http.ResponseWriter, r *http.Request, direction str
 		httpapi.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
-	pathRetention, err := normalizeFlowPathRetention(r.URL.Query().Get("path_retention"))
+	plan, err := flowDedupFromURL(r)
 	if err != nil {
 		httpapi.WriteError(w, http.StatusBadRequest, err)
 		return
 	}
 	rootIDs := requestIDList(r, "root_ids")
-	result, err := s.flowTreeMultiple(r, direction, rootIDs, confidence, pathRetention)
+	result, err := s.flowTreeMultiple(r, direction, rootIDs, confidence, plan)
 	if err != nil {
 		httpapi.WriteError(w, http.StatusBadRequest, err)
 		return

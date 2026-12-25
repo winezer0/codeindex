@@ -13,6 +13,9 @@ import (
 type Scheme string
 
 const (
+	SchemeConservative Scheme = Scheme(chaindedup.QueryConservative)
+	SchemeBalanced     Scheme = Scheme(chaindedup.QueryBalanced)
+	SchemeAggressive   Scheme = Scheme(chaindedup.QueryAggressive)
 	SchemeExact        Scheme = "exact"
 	SchemeEntries      Scheme = "entries"
 	SchemeCovered      Scheme = "covered"
@@ -22,7 +25,7 @@ const (
 
 // Valid accepts explicit schemes and the default plan.
 func (scheme Scheme) Valid() bool {
-	return scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
+	return scheme == SchemeConservative || scheme == SchemeBalanced || scheme == SchemeAggressive || scheme == "" || scheme == SchemeExact || scheme == SchemeEntries || scheme == SchemeCovered || scheme == SchemeFunctionFlow || scheme == SchemeNearbyLine
 }
 
 // Options selects the default plan, one preset, or explicit primitive steps.
@@ -51,7 +54,11 @@ func DeduplicateRuleResults(candidates []Candidate, options Options) ([]Selectio
 		return nil, err
 	}
 	result := make([]Selection, len(groups))
-	flowIdentity := slices.Contains(plan.Steps, chaindedup.StepFunctionFlow)
+	steps, err := plan.ResolveSteps()
+	if err != nil {
+		return nil, err
+	}
+	flowIdentity := slices.Contains(steps, chaindedup.StepFunctionFlow)
 	for index, group := range groups {
 		main := candidates[group.Primary]
 		selection := Selection{Index: group.Primary, Identity: chainfuncsflow.ExactKey(main.Chain.Chain),
@@ -86,7 +93,7 @@ func (options Options) chainPlan() (chaindedup.Options, error) {
 	plan := chaindedup.Options{Scheme: chaindedup.QueryScheme(options.Scheme),
 		Steps: options.Steps, IgnoreEndpointAPI: true}
 	if options.Scheme == "" && options.Steps == nil {
-		plan.Steps = []chaindedup.Step{chaindedup.StepEntries, chaindedup.StepExact, chaindedup.StepFunctionFlow, chaindedup.StepCovered, chaindedup.StepNearbyLine}
+		plan.Scheme = chaindedup.QueryAggressive
 	}
 	if options.Scheme == SchemeFunctionFlow {
 		plan.Scheme = ""

@@ -4,22 +4,23 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 )
 
-func TestNormalizeFlowPathRetention(t *testing.T) {
-	for _, value := range []string{"", flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup} {
-		if _, err := normalizeFlowPathRetention(value); err != nil {
-			t.Fatalf("normalizeFlowPathRetention(%q): %v", value, err)
+// TestNormalizeFlowDedup checks presets, custom order and rejection of removed policy strings.
+func TestNormalizeFlowDedup(t *testing.T) {
+	for _, scheme := range []chaindedup.QueryScheme{"", chaindedup.QueryConservative, chaindedup.QueryBalanced, chaindedup.QueryAggressive} {
+		if _, err := normalizeFlowDedup(chaindedup.Options{Scheme: scheme}); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for _, value := range []string{"node_edge_dedup", "highest_confidence", "unknown", "all", "best", "conservative", "strict", "exact_chain_dedup", "function_flow_dedup"} {
-		if _, err := normalizeFlowPathRetention(value); err == nil {
-			t.Fatalf("unsupported HTTP retention policy accepted: %s", value)
+	for _, value := range []chaindedup.QueryScheme{"semantic_dedup", "covered_path_dedup", "unknown", "all"} {
+		if _, err := normalizeFlowDedup(chaindedup.Options{Scheme: value}); err == nil {
+			t.Fatalf("legacy value accepted: %s", value)
 		}
 	}
 }
@@ -44,7 +45,7 @@ func TestFlowCoveragePreservesQueryAndRelationBoundaries(t *testing.T) {
 			long := testFlowRetentionPath([]string{"a", "b", "c"}, []string{"calls", "calls"}, .8)
 			short := testFlowRetentionPath([]string{"b", "c"}, []string{"calls"}, .8)
 			tt.change(&short)
-			got := retainFlowPaths([]flowPath{long, short}, flowPathRetentionCoveredPathDedup)
+			got := retainFlowPaths([]flowPath{long, short}, chaindedup.Options{Scheme: chaindedup.QueryCovered})
 			if len(got) != 2 {
 				t.Fatalf("retained %d paths, want both", len(got))
 			}
@@ -53,7 +54,7 @@ func TestFlowCoveragePreservesQueryAndRelationBoundaries(t *testing.T) {
 	long := testFlowRetentionPath([]string{"a", "b", "c", "d"}, []string{"calls", "calls", "calls"}, .8)
 	short := testFlowRetentionPath([]string{"b", "c"}, []string{"calls"}, .8)
 	branch := testFlowRetentionPath([]string{"a", "c", "d"}, []string{"calls", "calls"}, .8)
-	got := retainFlowPaths([]flowPath{short, long, branch}, flowPathRetentionCoveredPathDedup)
+	got := retainFlowPaths([]flowPath{short, long, branch}, chaindedup.Options{Scheme: chaindedup.QueryCovered})
 	ids := make([][]string, 0, len(got))
 	for _, path := range got {
 		ids = append(ids, flowPathNodeIDs(path))
@@ -68,10 +69,10 @@ func TestRetainFlowPathsUsesSharedPolicies(t *testing.T) {
 	long := testFlowRetentionPath([]string{"a", "b", "c"}, []string{"calls", "calls"}, 0.8)
 	relationVariant := testFlowRetentionPath([]string{"a", "b"}, []string{"route_to_handler"}, 0.9)
 
-	if got := retainFlowPaths([]flowPath{short, long}, flowPathRetentionCoveredPathDedup); len(got) != 1 || len(got[0].Nodes) != 3 {
+	if got := retainFlowPaths([]flowPath{short, long}, chaindedup.Options{Scheme: chaindedup.QueryCovered}); len(got) != 1 || len(got[0].Nodes) != 3 {
 		t.Fatalf("conservative paths = %+v, want only the longer path", got)
 	}
-	if got := retainFlowPaths([]flowPath{short, relationVariant}, flowPathRetentionSemanticDedup); len(got) != 2 {
+	if got := retainFlowPaths([]flowPath{short, relationVariant}, chaindedup.Options{Scheme: chaindedup.QuerySemantic}); len(got) != 2 {
 		t.Fatalf("semantic paths = %d, want two edge-distinct paths", len(got))
 	}
 }

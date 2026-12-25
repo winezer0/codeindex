@@ -1,6 +1,14 @@
-import type { zhCN } from './zh-CN'
+import type {
+ zhCN } from './zh-CN'
 
 export const enUS: { [key in keyof typeof zhCN]: string } = {
+  dedupConservative: 'Conservative',
+  dedupBalanced: 'Balanced',
+  dedupAggressive: 'Aggressive',
+  dedupConservativeDetail: 'Conservative: entries -> exact',
+  dedupBalancedDetail: 'Balanced: entries -> exact -> covered',
+  dedupAggressiveDetail: 'Aggressive: entries -> exact -> function flow -> covered -> nearby line',
+
   pageLoadFailed: 'Page could not be loaded',
   pageLoadRecovery: 'Refresh the page, or use navigation to select another page.',
   reloadPage: 'Refresh page',
@@ -239,7 +247,7 @@ unpinDetailPanel: 'Unpin detail panel',
   anchorNode: 'Anchor node',
   edgeTextMatched: 'Regex match',
   kindRuleMatch: 'Rule match',
-  pathRetention: 'Path retention',
+  dedupPreset: 'Path retention',
   entryEvidence: 'Merged entry evidence ({{count}})',
   loadingSource: 'Loading source',
   deduplication: 'Deduplication',

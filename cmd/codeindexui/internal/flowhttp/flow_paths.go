@@ -5,12 +5,11 @@ import (
 	"strconv"
 
 	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
 	querypolicy "github.com/winezer0/codeindex/graph/graphquery/policy"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/httpapi"
 )
 
 const (
@@ -79,12 +78,18 @@ func flowPathsFromEvidence(evidence flowEvidenceView, direction string, maxPaths
 		}
 	}
 	limit := min(maxPaths, len(evidence.Paths))
+	raw := make(map[string]toolscontract.GraphPath, len(evidence.Native.Paths))
+	for _, p := range evidence.Native.Paths {
+		raw[p.ID] = p
+	}
 	result := make([]flowPath, 0, limit)
 	for _, path := range evidence.Paths[:limit] {
 		converted := makeOrderedPath(nodes, path.NodeIDs, path.Edges, direction)
 		converted.SourceID, converted.TargetID = path.SourceID, path.TargetID
 		converted.Confidence, converted.State = path.Confidence, path.State
 		converted.Classification = path.Classification
+		converted.nativePath = raw[path.ID]
+		converted.snapshotIdentity = evidence.SnapshotIdentity
 		result = append(result, converted)
 	}
 	return result

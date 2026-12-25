@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 )
@@ -32,10 +33,10 @@ func TestHTTPRecursiveRetentionKeepsIncomplete(t *testing.T) {
 		require.NotEmpty(t, ids[name])
 	}
 	var original *SearchResponse
-	for _, policy := range []string{flowPathRetentionSemanticDedup, flowPathRetentionCoveredPathDedup} {
-		t.Run(policy, func(t *testing.T) {
+	for _, policy := range []chaindedup.QueryScheme{chaindedup.QuerySemantic, chaindedup.QueryCovered} {
+		t.Run(string(policy), func(t *testing.T) {
 			body, err := json.Marshal(flowSearchRequest{FromIDs: []string{ids["DirectEntry"]}, ToIDs: []string{ids["Sink"], ids["Unreachable"]},
-				Depth: 32, MaxPaths: 100, IncludeCallFlow: true, PathRetention: policy})
+				Depth: 32, MaxPaths: 100, IncludeCallFlow: true, ResultDedup: policy})
 			require.NoError(t, err)
 			response := httpfixture.Serve(handler, http.MethodPost, "/api/codegraph/flow/search", string(body))
 			require.Equal(t, http.StatusOK, response.Code, response.Body.String())

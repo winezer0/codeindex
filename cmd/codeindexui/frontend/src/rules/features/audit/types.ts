@@ -107,7 +107,7 @@ export type ScanResponse = {
   partial_error?: string
 }
 
-export type PathRetention = 'semantic_dedup' | 'covered_path_dedup'
+export type { DedupPreset } from '../../../dedup_presets'
 
 export type SecurityRule = {
   id?: string

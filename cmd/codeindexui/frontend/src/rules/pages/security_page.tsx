@@ -1,3 +1,4 @@
+import { dedupPresets, dedupPresetLabelKeys, dedupPresetDetailKeys } from '../../dedup_presets'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Copy, Filter, ShieldAlert } from 'lucide-react'
 
@@ -9,7 +10,7 @@ import { FlowPathList } from '../flow_path_results'
 import { EdgeOrigins } from '../graph_contract'
 import { GraphDetailsPanel } from '../graph_details'
 import type { AuditGraphPathNode, FlowPath } from '../features/flow/types'
-import type { AuditReport, Candidate, Evidence, PathRetention, SecurityRule } from '../features/audit/types'
+import type { AuditReport, Candidate, Evidence, DedupPreset, SecurityRule } from '../features/audit/types'
 import type { GraphEdge, GraphNode } from '../features/graph/types'
 import type { ResolutionState } from '../graph_contract'
 import type { Status } from '../features/workspace/types'
@@ -23,8 +24,8 @@ import { SecurityExportDialog } from './security_export_dialog'
 const severityOptions = ['critical', 'high', 'medium', 'low', 'info']
 const ruleTypeOptions = ['call/NODE', 'call/CODE', 'taint/NODE', 'taint/CODE', 'direct/CODE']
 const EMPTY_CANDIDATES: Candidate[] = []
-const pathRetentionOptions: PathRetention[] = ['semantic_dedup', 'covered_path_dedup']
-const defaultPathRetention: PathRetention = 'covered_path_dedup'
+const dedupPresetOptions = dedupPresets
+const defaultDedupPreset: DedupPreset = 'balanced'
 
 export function SecurityPage({ status, onReport, initialRuleID = '', onManageRules }: { status: Status; onReport: (report: AuditReport) => void; initialRuleID?: string; onManageRules?: () => void }) {
   const { t, labelSeverity } = useI18n()
@@ -37,7 +38,7 @@ export function SecurityPage({ status, onReport, initialRuleID = '', onManageRul
   const [selectedRuleModes, setSelectedRuleModes] = useState<string[]>([])
   const [selectedRuleLocates, setSelectedRuleLocates] = useState<string[]>([])
   const [selectedRuleLanguages, setSelectedRuleLanguages] = useState<string[]>([])
-  const [pathRetention, setPathRetention] = useState<PathRetention>(defaultPathRetention)
+  const [dedupPreset, setDedupPreset] = useState<DedupPreset>(defaultDedupPreset)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [partialFailure, setPartialFailure] = useState<{ report: AuditReport; message: string }>()
@@ -100,7 +101,7 @@ export function SecurityPage({ status, onReport, initialRuleID = '', onManageRul
     setLoading(true)
     setError('')
     try {
-      const result = await runSecurityScan(selectionTouched ? selectedRules : undefined, pathRetention)
+      const result = await runSecurityScan(selectionTouched ? selectedRules : undefined, dedupPreset)
       onReport(result.report)
       setPartialFailure({ report: result.report, message: result.partial_error || '' })
     } catch (cause) {
@@ -142,7 +143,7 @@ export function SecurityPage({ status, onReport, initialRuleID = '', onManageRul
     <div className="page-heading page-header"><div><h1>{t('securityAudit')}</h1><p>{report?.summary || t('scanResultsHint')}</p></div><div className="security-run-actions">
       <SecurityDiagnosticsDialog items={report?.incomplete_analyses} rules={report?.rules || rules} message={partialFailure?.report === report ? partialFailure?.message : ''} />
       {onManageRules && <button type="button" className="security-manage-rules" onClick={onManageRules}>{t('ruleManagement')}</button>}
-      <CheckboxFilter className="security-rule-filter" label={t('ruleFilter')} options={ruleNames} selected={selectedRules} labelFor={(name) => ruleLabels.get(name) || name} onChange={(values) => { setSelectedRules(values); setSelectionTouched(true) }} presets={rulePresets} subfilters={ruleSubfilters} defaultValues={[]} /><details ref={retentionFilterRef} className="graph-filter security-retention-filter"><summary>{t('deduplication')}({pathRetentionShortLabel(pathRetention, t)})</summary><div className="graph-filter-menu">{pathRetentionOptions.map((value) => <label key={value}><input type="radio" name="path-retention" value={value} checked={pathRetention === value} onChange={() => setPathRetention(value)} /><span>{pathRetentionLabel(value, t)}</span></label>)}</div></details><button className="primary" onClick={() => void scan()} disabled={loading}><ShieldAlert size={16} />{loading ? t('scanning') : t('runScan')}</button><SecurityExportDialog report={report} projectRoot={status.root} includeTestFiles={status.include_test_files} /></div></div>
+      <CheckboxFilter className="security-rule-filter" label={t('ruleFilter')} options={ruleNames} selected={selectedRules} labelFor={(name) => ruleLabels.get(name) || name} onChange={(values) => { setSelectedRules(values); setSelectionTouched(true) }} presets={rulePresets} subfilters={ruleSubfilters} defaultValues={[]} /><details ref={retentionFilterRef} className="graph-filter security-retention-filter"><summary>{t('deduplication')}({dedupPresetShortLabel(dedupPreset, t)})</summary><div className="graph-filter-menu">{dedupPresetOptions.map((value) => <label key={value}><input type="radio" name="path-retention" value={value} checked={dedupPreset === value} onChange={() => setDedupPreset(value)} /><span>{dedupPresetLabel(value, t)}</span></label>)}</div></details><button className="primary" onClick={() => void scan()} disabled={loading}><ShieldAlert size={16} />{loading ? t('scanning') : t('runScan')}</button><SecurityExportDialog report={report} projectRoot={status.root} includeTestFiles={status.include_test_files} /></div></div>
     <ErrorBanner message={error} />
     {loading && <Loading label={t('runningSecurityRules')} />}
     <div className="metrics security-metrics"><Metric label={t('critical')} value={counts.critical} tone="danger" /><Metric label={t('high')} value={counts.high} tone="warning" /><Metric label={t('medium')} value={counts.medium} tone="info" /><Metric label={t('low')} value={counts.low} /><Metric label={t('totalFindings')} value={candidates.length} /><Metric label={t('detectedFindings')} value={auditCounts.detected} /><Metric label={t('supportedFindings')} value={auditCounts.supported} /><Metric label={t('sinkOnlyFindings')} value={auditCounts.sink_only} /><Metric label={t('sourceOnlyFindings')} value={auditCounts.source_only} /></div>
@@ -431,15 +432,8 @@ function matchesRuleMetadata(rule: SecurityRule, modes: string[], locates: strin
   return matches(rule.match.trim(), modes) && matches((rule.locate || '').trim(), locates) && (languages.length === 0 || ruleLanguages.some((value) => matches(value, languages)))
 }
 
-function pathRetentionLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedup' | 'deduplicationCoveredPathDedup') => string): string {
-  if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedup')
-  return translate('deduplicationSemanticDedup')
-}
-
-function pathRetentionShortLabel(value: PathRetention, translate: (key: 'deduplicationSemanticDedupShort' | 'deduplicationCoveredPathDedupShort') => string): string {
-  if (value === 'covered_path_dedup') return translate('deduplicationCoveredPathDedupShort')
-  return translate('deduplicationSemanticDedupShort')
-}
+function dedupPresetLabel(value: DedupPreset, translate: (key: 'dedupConservativeDetail' | 'dedupBalancedDetail' | 'dedupAggressiveDetail') => string): string { return translate(dedupPresetDetailKeys[value]) }
+function dedupPresetShortLabel(value: DedupPreset, translate: (key: 'dedupConservative' | 'dedupBalanced' | 'dedupAggressive') => string): string { return translate(dedupPresetLabelKeys[value]) }
 
 function securityRuleType(rule: SecurityRule): string {
   return formatRuleType(rule.match, rule.locate)

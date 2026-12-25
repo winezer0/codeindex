@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 )
 
@@ -21,8 +22,8 @@ func (e *Engine) ValidateModes(modes ...rule.RuleMode) error {
 		e.config.TextMaxTotalBytes <= 0 || e.config.TextMaxFiles <= 0 || e.config.TextMaxMatchesPerPattern <= 0 || e.config.TextMaxPatternChecks <= 0 || e.config.TextQueueSize <= 0 {
 		return fmt.Errorf(invalidOptionsMessage)
 	}
-	if !e.config.PathRetention.Valid() {
-		return fmt.Errorf(invalidRetentionMessage, e.config.PathRetention)
+	if _, err := (chaindedup.Options{Scheme: e.config.QueryDedup, Steps: e.config.QueryDedupSteps}).ResolveSteps(); err != nil {
+		return fmt.Errorf("scanengine: query dedup: %w", err)
 	}
 	budget := e.config.FlowBudget
 	if budget.MaxDepth < 0 || budget.MaxNodes < 0 || budget.MaxEdges < 0 || budget.MaxPaths < 0 ||

@@ -59,7 +59,7 @@ func TestConservativeCoverage(t *testing.T) {
 						paths[i], paths[j] = paths[j], paths[i]
 					}
 				}
-				indexes, err := Retain(paths, RetentionCoveredPathDedup)
+				indexes, err := retainIndexes(paths, policyCovered)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -68,7 +68,7 @@ func TestConservativeCoverage(t *testing.T) {
 					got = append(got, paths[index].StableKey)
 				}
 				if !reflect.DeepEqual(got, tt.want) {
-					t.Fatalf("Retain() = %v, want %v", got, tt.want)
+					t.Fatalf("retainIndexes() = %v, want %v", got, tt.want)
 				}
 			}
 		})
@@ -89,20 +89,20 @@ func TestCoverageMalformedInputRetainsUncertainEvidence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Retain([]Candidate{tt.path, tt.path}, RetentionCoveredPathDedup)
+			got, err := retainIndexes([]Candidate{tt.path, tt.path}, policyCovered)
 			if err != nil || !reflect.DeepEqual(got, []int{0, 1}) {
-				t.Fatalf("Retain() = %v, %v", got, err)
+				t.Fatalf("retainIndexes() = %v, %v", got, err)
 			}
 		})
 	}
-	if got, err := Retain(nil, RetentionPolicy("invalid")); err != ErrUnsupportedPolicy || got != nil {
+	if got, err := retainIndexes(nil, selectionPolicy("invalid")); err != ErrUnsupportedPolicy || got != nil {
 		t.Fatalf("invalid policy = %v, %v", got, err)
 	}
 	for _, invalid := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
-		got, err := Retain([]Candidate{
+		got, err := retainIndexes([]Candidate{
 			{Nodes: []string{"a", "b"}, Confidence: invalid, StableKey: "invalid"},
 			{Nodes: []string{"a", "b"}, Confidence: .8, StableKey: "valid"},
-		}, RetentionCoveredPathDedup)
+		}, policyCovered)
 		if err != nil || !reflect.DeepEqual(got, []int{1}) {
 			t.Fatalf("invalid confidence = %v, %v", got, err)
 		}
@@ -117,7 +117,7 @@ func BenchmarkCoverageBoundedPaths(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		if _, err := Retain(paths, RetentionCoveredPathDedup); err != nil {
+		if _, err := retainIndexes(paths, policyCovered); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -146,9 +146,9 @@ func TestCoverageComparesEveryRelation(t *testing.T) {
 				{Identity: tt.longIdentity, Origin: tt.longOrigin},
 			}}
 			short := Candidate{Nodes: []string{"b", "c"}, StableKey: "short", Relations: []Relation{{Identity: tt.shortIdentity, Origin: tt.shortOrigin}}}
-			got, err := Retain([]Candidate{long, short}, RetentionCoveredPathDedup)
+			got, err := retainIndexes([]Candidate{long, short}, policyCovered)
 			if err != nil || !reflect.DeepEqual(got, tt.want) {
-				t.Fatalf("Retain() = %v, %v, want %v", got, err, tt.want)
+				t.Fatalf("retainIndexes() = %v, %v, want %v", got, err, tt.want)
 			}
 		})
 	}

@@ -3,43 +3,27 @@ package flowhttp
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
-	"github.com/winezer0/parser/basetypes"
-
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
 )
 
-// mergeEquivalentFlowEntries collapses route Event projections into Contract paths.
-func mergeEquivalentFlowEntries(paths []flowPath) []flowPath {
-	if len(paths) < 2 {
-		return paths
-	}
-	candidates := make([]chaindedup.EntryCandidate, len(paths))
-	for index, path := range paths {
-		candidate := chaindedup.EntryCandidate{Nodes: flowPathNodeIDs(path), Edges: flowPathEdgeKinds(path), Confidence: path.Confidence, StableKey: flowPathStableKey(path)}
-		if len(path.Nodes) > 0 && path.Nodes[0] != nil {
-			root := path.Nodes[0]
-			candidate.RootID = root.ID
-			candidate.RootKind = basetypes.NodeKind(root.Kind)
-			candidate.FilePath = root.FilePath
-			candidate.Line = root.StartLine
-			candidate.BindingKey = flowEntryBindingKey(path)
-			candidate.Canonical = flowContractEntryCanonical(root, path)
+// flowEntryCandidate projects authoritative entry facts for the shared ordered executor.
+func flowEntryCandidate(path flowPath) chaindedup.EntryCandidate {
+	candidate := chaindedup.EntryCandidate{Nodes: flowPathNodeIDs(path), Edges: flowPathEdgeKinds(path), Confidence: path.Confidence, StableKey: flowPathStableKey(path)}
+	if len(path.Nodes) > 0 && path.Nodes[0] != nil {
+		root := path.Nodes[0]
+		if len(path.nativePath.NodeIDs) > 0 {
+			return toolscontract.EntryFromPath(path.nativePath, toolscontract.NodeInfo{ID: root.ID, Kind: basetypes.NodeKind(root.Kind)}, "", candidate.StableKey)
 		}
-		candidates[index] = candidate
+		candidate.RootID = root.ID
+		candidate.RootKind = basetypes.NodeKind(root.Kind)
+		candidate.FilePath, candidate.Line = root.FilePath, root.StartLine
+		candidate.BindingKey = flowEntryBindingKey(path)
+		candidate.Canonical = flowContractEntryCanonical(root, path)
 	}
-	selections := chaindedup.RetainEntries(candidates)
-	result := make([]flowPath, 0, len(selections))
-	for _, selection := range selections {
-		path := paths[selection.Primary]
-		for _, alternative := range selection.Alternatives {
-			if evidence, ok := flowPathEntryEvidence(paths[alternative]); ok {
-				path.EntryEvidence = append(path.EntryEvidence, evidence)
-			}
-		}
-		result = append(result, path)
-	}
-	return result
+	return candidate
 }
 
 const contractBindingResolved = "resolved"

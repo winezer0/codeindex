@@ -12,12 +12,12 @@ func TestInvalidRelationsCannotEstablishCoverage(t *testing.T) {
 		{{Identity: ""}},
 		{{Identity: "first"}, {Identity: "extra"}},
 	} {
-		for _, policy := range []RetentionPolicy{RetentionSemanticDedup, RetentionCoveredPathDedup} {
+		for _, policy := range []selectionPolicy{policySemantic, policyCovered} {
 			candidates := []Candidate{
 				{Nodes: []string{"a", "b"}, Relations: relations},
 				{Nodes: []string{"a", "b"}, Relations: relations},
 			}
-			indexes, err := Retain(candidates, policy)
+			indexes, err := retainIndexes(candidates, policy)
 			require.NoError(t, err)
 			require.Len(t, indexes, 2)
 		}

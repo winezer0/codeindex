@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	types "github.com/winezer0/codeindex/ruleengine/finding"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -18,7 +20,7 @@ func TestInvalidIdentityCannotRemoveFindings(t *testing.T) {
 		require.Empty(t, findingIdentity(finding))
 	}
 	require.Len(t, dedupFindings([]*types.Finding{first, second}), 2)
-	for _, policy := range []PathRetentionPolicy{PathRetentionSemanticDedup, PathRetentionCoveredPathDedup} {
-		require.Len(t, retainPaths([]*types.Finding{first, second}, policy), 2)
+	for _, policy := range []chaindedup.QueryScheme{chaindedup.QuerySemantic, chaindedup.QueryCovered} {
+		require.Len(t, mustDeduplicatePaths([]*types.Finding{first, second}, policy), 2)
 	}
 }

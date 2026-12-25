@@ -131,5 +131,5 @@ func preferNearby(left, right QueryCandidate) bool {
 	if candidateLength(left.Candidate) != candidateLength(right.Candidate) {
 		return candidateLength(left.Candidate) > candidateLength(right.Candidate)
 	}
-	return preferred(left.Candidate, right.Candidate, RetentionExactChainDedup)
+	return preferred(left.Candidate, right.Candidate, policyExact)
 }

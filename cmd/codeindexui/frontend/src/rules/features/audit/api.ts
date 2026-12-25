@@ -1,4 +1,4 @@
-import type { SecurityRule, PathRetention, ScanResponse } from './types'
+import type { SecurityRule, DedupPreset, ScanResponse } from './types'
 import { request } from '../../api/client'
 
 export function loadSecurityRules(signal?: AbortSignal): Promise<{ rules: SecurityRule[]; edge_kinds?: string[]; languages?: string[]; severities?: string[]; policy?: RulePolicy; category_contracts?: Record<string, string[]> }> {
@@ -53,10 +53,10 @@ export function cancelRuleBatchTests(id: string): Promise<RuleBatchRun> {
   return request(`/api/security/rules/batch-tests/${encodeURIComponent(id)}/cancel`, { method: 'POST' })
 }
 
-export function runSecurityScan(ruleIDs?: string[], pathRetention?: PathRetention, signal?: AbortSignal, rules: SecurityRule[] = []): Promise<ScanResponse> {
-  const payload: { rule_ids?: string[]; path_retention?: PathRetention; rules?: SecurityRule[] } = {}
+export function runSecurityScan(ruleIDs?: string[], dedupPreset?: DedupPreset, signal?: AbortSignal, rules: SecurityRule[] = []): Promise<ScanResponse> {
+  const payload: { rule_ids?: string[]; query_dedup?: DedupPreset; rules?: SecurityRule[] } = {}
   if (ruleIDs !== undefined) payload.rule_ids = ruleIDs
-  if (pathRetention) payload.path_retention = pathRetention
+  if (dedupPreset) payload.query_dedup = dedupPreset
   if (rules.length > 0) payload.rules = rules
   const body = Object.keys(payload).length > 0 ? JSON.stringify(payload) : undefined
   return request('/api/security/scan', { method: 'POST', body, headers: body ? { 'Content-Type': 'application/json' } : undefined, signal }, 120_000)
