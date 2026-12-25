@@ -56,3 +56,45 @@ func TestCoveredSchemePreservesOriginalEvidenceAndProvenance(t *testing.T) {
 		})
 	}
 }
+
+// TestAggressivePreservesUnprovenFunctionSuffix rejects function-name containment without occurrence and strength proof.
+func TestAggressivePreservesUnprovenFunctionSuffix(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		sameCall   bool
+		confidence float64
+	}{
+		{"different-occurrence", false, .9},
+		{"stronger-short-evidence", true, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			short := observation("z", "Command", 10)
+			short.Chain.Nodes = []string{"entry", "Command"}
+			short.Chain.Relations = []chaindedup.Relation{{Identity: "call"}}
+			short.Chain.Chain.Edges[0].Identity = "call"
+			short.Chain.Confidence = test.confidence
+			long := observation("a", "Command", 10)
+			long.Chain.Nodes = []string{"outer", "entry", "Command"}
+			lastIdentity := "other-call"
+			if test.sameCall {
+				lastIdentity = "call"
+			}
+			long.Chain.Relations = []chaindedup.Relation{{Identity: "outer-call"}, {Identity: lastIdentity}}
+			prefix := long.Chain.Chain.Nodes[0]
+			prefix.ID = "outer"
+			prefix.Owner.ID = "outer-body"
+			long.Chain.Chain.Nodes = append([]chainfuncsflow.Node{prefix}, long.Chain.Chain.Nodes...)
+			long.Chain.Chain.Edges = []chainfuncsflow.Edge{{Identity: "outer-call", Transition: chainfuncsflow.TransitionCall}, {Identity: lastIdentity, Transition: chainfuncsflow.TransitionLocal}}
+			left, ok := chainfuncsflow.Project(long.Chain.Chain)
+			require.True(t, ok)
+			right, ok := chainfuncsflow.Project(short.Chain.Chain)
+			require.True(t, ok)
+			require.Equal(t, right.Functions, left.Functions[1:])
+			selected, err := DeduplicateRuleResults([]Candidate{long, short}, Options{Scheme: SchemeAggressive})
+			require.NoError(t, err)
+			require.Len(t, selected, 2)
+			require.Equal(t, []Match{long.Matches[0]}, selected[0].Matches)
+			require.Equal(t, []Match{short.Matches[0]}, selected[1].Matches)
+		})
+	}
+}

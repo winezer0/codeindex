@@ -22,7 +22,18 @@ func (s *Service) QueryChainFacts(ctx context.Context, request toolscontract.Cha
 	if err != nil {
 		return toolscontract.ChainFactsResult{}, err
 	}
-	path := request.Path
+	// Projection does not consume path IDs, confidence, classification or display metadata.
+	// Keep full edge evidence, truncation and the explicit snapshot precondition in the key.
+	key := toolscontract.ChainFactsRequest{ExpectedSnapshotIdentity: request.ExpectedSnapshotIdentity,
+		Path: toolscontract.GraphPath{NodeIDs: request.Path.NodeIDs, Edges: request.Path.Edges, Truncated: request.Path.Truncated}}
+	result, _, err := CachedQuery(ctx, s, toolscontract.ChainFactsQueryName, key, func() (toolscontract.ChainFactsResult, error) {
+		return s.queryChainFacts(ctx, request.Path, identity)
+	})
+	return result, err
+}
+
+// queryChainFacts resolves facts after the canonical native cache misses.
+func (s *Service) queryChainFacts(ctx context.Context, path toolscontract.GraphPath, identity string) (toolscontract.ChainFactsResult, error) {
 	chain, err := toolscontract.ChainFromPath(path)
 	if err != nil {
 		return toolscontract.ChainFactsResult{}, err
