@@ -25,15 +25,17 @@ func (s *Service) QueryChainFacts(ctx context.Context, request toolscontract.Cha
 	// Projection does not consume path IDs, confidence, classification or display metadata.
 	// Keep full edge evidence, truncation and the explicit snapshot precondition in the key.
 	key := toolscontract.ChainFactsRequest{ExpectedSnapshotIdentity: request.ExpectedSnapshotIdentity,
-		Path: toolscontract.GraphPath{NodeIDs: request.Path.NodeIDs, Edges: request.Path.Edges, Truncated: request.Path.Truncated}}
+		IncludeCoverage: request.IncludeCoverage,
+		Path:            toolscontract.GraphPath{NodeIDs: request.Path.NodeIDs, Edges: request.Path.Edges, Truncated: request.Path.Truncated}}
 	result, _, err := CachedQuery(ctx, s, toolscontract.ChainFactsQueryName, key, func() (toolscontract.ChainFactsResult, error) {
-		return s.queryChainFacts(ctx, request.Path, identity)
+		return s.queryChainFacts(ctx, request, identity)
 	})
 	return result, err
 }
 
 // queryChainFacts resolves facts after the canonical native cache misses.
-func (s *Service) queryChainFacts(ctx context.Context, path toolscontract.GraphPath, identity string) (toolscontract.ChainFactsResult, error) {
+func (s *Service) queryChainFacts(ctx context.Context, request toolscontract.ChainFactsRequest, identity string) (toolscontract.ChainFactsResult, error) {
+	path := request.Path
 	chain, err := toolscontract.ChainFromPath(path)
 	if err != nil {
 		return toolscontract.ChainFactsResult{}, err
@@ -88,6 +90,12 @@ func (s *Service) queryChainFacts(ctx context.Context, path toolscontract.GraphP
 	}
 	if len(result.MissingNodeIDs) > 0 {
 		result.ProjectionFailure = chainfuncsflow.FailureNodeMissing
+	}
+	if request.IncludeCoverage {
+		result.CoverageRelations, err = reader.coverageRelations(ctx, path, boundaries)
+		if err != nil {
+			return toolscontract.ChainFactsResult{}, err
+		}
 	}
 	return result, ctx.Err()
 }
@@ -192,7 +200,7 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 		return chainfuncsflow.TransitionLocal
 	}
 	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeSpawns {
-		transition := chainInvocationTransition(edge)
+		transition := edge.InvocationTransition()
 		if transition == "" {
 			return ""
 		}
@@ -237,34 +245,6 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 		return ""
 	}
 	return ""
-}
-
-// chainInvocationTransition reconciles proven goroutine representations without rewriting evidence.
-// Other spawn modes remain unknown; synchronous calls never share the asynchronous flow key.
-func chainInvocationTransition(edge toolscontract.EdgeInfo) chainfuncsflow.Transition {
-	modeValue, hasMode := edge.Meta[basetypes.MetaMode]
-	mode, validMode := modeValue.(string)
-	usageValue, hasUsage := edge.Meta[basetypes.MetaReturnUsage]
-	usage, validUsage := usageValue.(string)
-	if hasMode && !validMode || hasUsage && !validUsage {
-		return ""
-	}
-	if edge.Kind == basetypes.EdgeSpawns {
-		if mode == basetypes.MetaModeGoroutine && (usage == "" || usage == basetypes.ReturnUsageGoroutine) {
-			return chainfuncsflow.TransitionSpawn
-		}
-		return ""
-	}
-	if usage == basetypes.ReturnUsageGoroutine {
-		if mode == "" || mode == basetypes.MetaModeGoroutine {
-			return chainfuncsflow.TransitionSpawn
-		}
-		return ""
-	}
-	if mode == basetypes.MetaModeGoroutine {
-		return ""
-	}
-	return chainfuncsflow.TransitionCall
 }
 
 // chainEdgePosition retains the original source site without clamping unknown coordinates.

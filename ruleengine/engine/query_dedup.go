@@ -21,6 +21,7 @@ func deduplicatePaths(ctx context.Context, findings []*types.Finding, options ch
 		return findings, err
 	}
 	needsFunctions := slices.Contains(steps, chaindedup.StepFunctionFlow) || slices.Contains(steps, chaindedup.StepNearbyLine)
+	covered := slices.Contains(steps, chaindedup.StepCovered)
 	inputs := make([]chaindedup.QueryCandidate, len(findings))
 	for index, f := range findings {
 		if f == nil {
@@ -30,12 +31,15 @@ func deduplicatePaths(ctx context.Context, findings []*types.Finding, options ch
 		path := findingGraphPath(f)
 		c := chaindedup.Candidate{Nodes: types.SemanticPathNodeIdentities(f.Path), Edges: types.SemanticPathEdgeKinds(f.Path), GroupKey: group,
 			Chain: findingChain(f), Confidence: f.Confidence, State: string(f.ResolutionState), Priority: severityRank(f), PathLength: len(f.Path), StableKey: findingStableIdentity(f), Relations: findingCoverageRelations(f)}
-		if needsFunctions && facts != nil && len(path.Edges) > 0 && !path.Truncated {
-			resolved, err := facts.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path})
+		if (needsFunctions || covered && path.HasAsyncInvocation()) && facts != nil && len(path.Edges) > 0 && !path.Truncated {
+			resolved, err := facts.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path, IncludeCoverage: covered})
 			if err != nil {
 				return findings, err
 			}
 			c.Chain = resolved.Chain
+			if len(resolved.CoverageRelations) == len(path.Edges) {
+				c.Relations = resolved.CoverageRelations
+			}
 		}
 		var entry chaindedup.EntryCandidate
 		if len(f.Path) > 0 && f.Path[0].From != nil {

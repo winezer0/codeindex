@@ -21,6 +21,7 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		return nil
 	}
 	needsFunctions := slices.Contains(steps, chaindedup.StepFunctionFlow) || slices.Contains(steps, chaindedup.StepNearbyLine)
+	covered := slices.Contains(steps, chaindedup.StepCovered)
 
 	nodes := make(map[string]toolscontract.NodeInfo, len(evidence.Nodes))
 	for _, node := range evidence.Nodes {
@@ -32,12 +33,16 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		if err != nil {
 			return err
 		}
-		if needsFunctions {
-			facts, err := s.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path, ExpectedSnapshotIdentity: evidence.SnapshotIdentity})
+		relations := toolscontract.PathCoverageRelations(path)
+		if needsFunctions || covered && path.HasAsyncInvocation() {
+			facts, err := s.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path, ExpectedSnapshotIdentity: evidence.SnapshotIdentity, IncludeCoverage: covered})
 			if err != nil {
 				return err
 			}
 			chain = facts.Chain
+			if len(facts.CoverageRelations) == len(path.Edges) {
+				relations = facts.CoverageRelations
+			}
 		}
 		for index := range chain.Nodes {
 			chain.Nodes[index].Name = nodes[chain.Nodes[index].ID].Name
@@ -45,9 +50,9 @@ func (s *Service) selectFlowPaths(ctx context.Context, evidence *toolscontract.F
 		// A snapshot namespaces graph identities; path labels are retained metadata, not flow identity.
 		group := fmt.Sprintf("%q", evidence.SnapshotIdentity)
 		candidate := chaindedup.Candidate{Nodes: path.NodeIDs, GroupKey: group, Chain: chain, Confidence: path.Confidence, State: path.State, PathLength: len(path.Edges), StableKey: path.ID}
-		for edgeIndex, edge := range chain.Edges {
+		candidate.Relations = relations
+		for edgeIndex := range chain.Edges {
 			candidate.Edges = append(candidate.Edges, string(path.Edges[edgeIndex].Kind))
-			candidate.Relations = append(candidate.Relations, chaindedup.Relation{Identity: edge.Identity})
 		}
 		var root toolscontract.NodeInfo
 		if len(path.NodeIDs) > 0 {

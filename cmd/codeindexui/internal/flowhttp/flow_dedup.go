@@ -52,6 +52,7 @@ func deduplicateFlowPaths(ctx context.Context, paths []flowPath, options chainde
 		return paths, err
 	}
 	needsFunctions := slices.Contains(steps, chaindedup.StepFunctionFlow) || slices.Contains(steps, chaindedup.StepNearbyLine)
+	covered := slices.Contains(steps, chaindedup.StepCovered)
 	candidates := make([]chaindedup.QueryCandidate, len(paths))
 	for index, path := range paths {
 		candidates[index].Candidate = chaindedup.Candidate{
@@ -73,12 +74,15 @@ func deduplicateFlowPaths(ctx context.Context, paths []flowPath, options chainde
 				return paths, err
 			}
 		}
-		if needsFunctions && facts != nil && len(path.nativePath.Edges) > 0 && !path.nativePath.Truncated {
-			resolved, err := facts.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path.nativePath, ExpectedSnapshotIdentity: path.snapshotIdentity})
+		if (needsFunctions || covered && path.nativePath.HasAsyncInvocation()) && facts != nil && len(path.nativePath.Edges) > 0 && !path.nativePath.Truncated {
+			resolved, err := facts.QueryChainFacts(ctx, toolscontract.ChainFactsRequest{Path: path.nativePath, ExpectedSnapshotIdentity: path.snapshotIdentity, IncludeCoverage: covered})
 			if err != nil {
 				return paths, err
 			}
 			chain = resolved.Chain
+			if len(resolved.CoverageRelations) == len(path.nativePath.Edges) {
+				candidates[index].Candidate.Relations = resolved.CoverageRelations
+			}
 		}
 		candidates[index].Candidate.Chain = chain
 		candidates[index].Incomplete = path.nativePath.Truncated
