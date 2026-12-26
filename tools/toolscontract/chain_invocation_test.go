@@ -17,6 +17,15 @@ func TestInvocationTransitionSharesConservativeSemantics(t *testing.T) {
 		want chainfuncsflow.Transition
 	}{
 		{"ordinary", basetypes.EdgeCalls, nil, chainfuncsflow.TransitionCall},
+		{"callback-unproven", basetypes.EdgeCalls, map[string]any{basetypes.MetaQueryCallbackContext: true}, ""},
+		{"callback-false", basetypes.EdgeCalls, map[string]any{basetypes.MetaQueryCallbackContext: false}, chainfuncsflow.TransitionCall},
+		{"callback-malformed", basetypes.EdgeCalls, map[string]any{basetypes.MetaAsyncCallbackInvocation: "unknown"}, ""},
+		{"await", basetypes.EdgeCalls, map[string]any{basetypes.MetaCallResultAwaited: true}, chainfuncsflow.TransitionAwait},
+		{"not-awaited", basetypes.EdgeCalls, map[string]any{basetypes.MetaCallResultAwaited: false}, chainfuncsflow.TransitionCall},
+		{"malformed-await", basetypes.EdgeCalls, map[string]any{basetypes.MetaCallResultAwaited: "true"}, ""},
+		{"await-spawn-conflict", basetypes.EdgeSpawns, map[string]any{basetypes.MetaCallResultAwaited: true, basetypes.MetaMode: basetypes.MetaModeGoroutine}, ""},
+		{"await-usage-conflict", basetypes.EdgeCalls, map[string]any{basetypes.MetaCallResultAwaited: true, basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}, ""},
+		{"unknown-mode", basetypes.EdgeCalls, map[string]any{basetypes.MetaMode: "promise"}, ""},
 		{"not-invocation", basetypes.EdgeReads, nil, ""},
 		{"usage", basetypes.EdgeCalls, map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine}, chainfuncsflow.TransitionSpawn},
 		{"both", basetypes.EdgeCalls, map[string]any{basetypes.MetaReturnUsage: basetypes.ReturnUsageGoroutine, basetypes.MetaMode: basetypes.MetaModeGoroutine}, chainfuncsflow.TransitionSpawn},
@@ -36,6 +45,28 @@ func TestInvocationTransitionSharesConservativeSemantics(t *testing.T) {
 		})
 	}
 	require.False(t, (GraphPath{}).HasAsyncInvocation())
+}
+
+// TestCallableExecutionTransition refuses to enter deferred bodies without await or scheduling proof.
+func TestCallableExecutionTransition(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		mode any
+		want chainfuncsflow.Transition
+	}{
+		{"eager", basetypes.CallableAsyncEager, chainfuncsflow.TransitionAsyncCall},
+		{"deferred", basetypes.CallableAsyncDeferred, ""},
+		{"coroutine-unproven", basetypes.CallableAsyncUnproven, ""},
+		{"unknown", "future", ""},
+		{"invalid", 1, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			meta := map[string]any{basetypes.MetaCallableExecution: test.mode}
+			require.Equal(t, test.want, (EdgeInfo{Kind: basetypes.EdgeCalls}).InvocationTransitionForCallable(meta))
+			require.Equal(t, chainfuncsflow.TransitionAwait, (EdgeInfo{Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCallResultAwaited: true}}).InvocationTransitionForCallable(meta))
+		})
+	}
+	require.Equal(t, chainfuncsflow.TransitionCall, (EdgeInfo{Kind: basetypes.EdgeCalls}).InvocationTransitionForCallable(nil))
 }
 
 // TestPathCoverageRelationsKeepsOccurrenceAndStrength separates evidence provenance without merging source sites.

@@ -1,0 +1,158 @@
+package identity
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/indexer/buildidentity"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// identityOptions supplies a valid scoped project without filesystem assumptions.
+func identityOptions(t *testing.T) ApplyOptions {
+	t.Helper()
+	id, err := scope.BuildScopeID("workspace", "repository", "project")
+	require.NoError(t, err)
+	return ApplyOptions{WorkspaceID: "workspace", RepoPrefix: "repository", ProjectID: "project", ScopeID: id}
+}
+
+// identityNode supplies a real canonical source declaration with declaration-level boundaries.
+func identityNode(name string) *basetypes.Node {
+	n := &basetypes.Node{Kind: basetypes.KindFunction, Name: name, QualName: "demo." + name, FilePath: "./internal/api/handler.go", Language: basetypes.LanguageGo, StartLine: 2, StartCol: 1, EndLine: 5, EndCol: 2, AccessScopeState: basetypes.AccessScopeStateParsed}
+	n.InitNodeID()
+	return n
+}
+
+// TestScopeRewritePreservesReferenceOwnership exercises nodes, edges, bindings and constants together.
+func TestScopeRewritePreservesReferenceOwnership(t *testing.T) {
+	options := identityOptions(t)
+	from, to := identityNode("caller"), identityNode("callee")
+	oldFrom, oldTo := from.ID, to.ID
+	from.Meta = map[string]any{basetypes.MetaContractNodeID: oldFrom, basetypes.MetaReceiver: "Runner", basetypes.MetaScopeID: "old", basetypes.MetaFrameworkTargetCallableID: oldTo}
+	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "pending", Language: basetypes.LanguageGo, IsResolved: false}).ToNodeID()
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{from, nil, to}, Edges: []*basetypes.Edge{nil, {From: oldFrom, To: oldTo, Kind: basetypes.EdgeCalls, SourceFile: "./internal/api/handler.go", Meta: map[string]any{basetypes.MetaCallerCallable: oldFrom}}, {From: oldFrom, To: unresolved, Kind: basetypes.EdgeCalls, SourceFile: "./internal/api/handler.go"}}, ConstValues: []*basetypes.ConstValue{nil, {NodeID: oldFrom, FilePath: "./internal/api/handler.go"}}, PendingDataflowFacts: []basetypes.DataflowFact{{SourceFile: "./internal/api/handler.go", AsyncCallbackTarget: oldTo, CallerCallable: oldFrom, CallReceiverValues: []string{oldTo, unresolved}, MemoryLocation: oldFrom, SourceKey: oldFrom, TargetID: oldTo, CallBoundaryKind: basetypes.CallBoundaryCode}, {CallerCallable: unresolved, SourceKey: unresolved, TargetID: unresolved, AsyncCallbackTarget: unresolved, CallBoundaryKind: basetypes.CallBoundaryCode}}}
+	stats, issues, err := ApplyIdentityScope(t.Context(), options, result)
+	require.NoError(t, err)
+	require.Empty(t, issues)
+	require.Equal(t, RepairStats{Nodes: 2, Edges: 2, Targets: 1, Paths: 5}, stats)
+	require.Equal(t, 10, stats.Total())
+	require.NotEqual(t, oldFrom, from.ID)
+	require.Equal(t, options.ScopeID, from.ScopeID)
+	require.Equal(t, "internal/api/handler.go", from.FilePath)
+	require.Equal(t, from.ID, from.Meta[basetypes.MetaContractNodeID])
+	require.Equal(t, to.ID, from.Meta[basetypes.MetaFrameworkTargetCallableID])
+	require.Equal(t, "Runner", from.TypeName)
+	require.NotContains(t, from.Meta, basetypes.MetaScopeID)
+	require.Equal(t, from.ID, result.Edges[1].From)
+	require.Equal(t, to.ID, result.Edges[1].To)
+	require.Equal(t, from.ID, result.Edges[1].Meta[basetypes.MetaCallerCallable])
+	require.Equal(t, options.ScopeID, result.Edges[1].Meta[basetypes.MetaScopeID])
+	require.Equal(t, options.ScopeID, basetypes.ToNodeFromID(result.Edges[2].To).ScopeID)
+	fact := result.PendingDataflowFacts[0]
+	require.Equal(t, from.ID, fact.CallerCallable)
+	require.Equal(t, to.ID, fact.AsyncCallbackTarget)
+	require.Equal(t, from.ID, fact.MemoryLocation)
+	require.Equal(t, from.ID, fact.SourceKey)
+	require.Equal(t, to.ID, fact.TargetID)
+	require.Equal(t, to.ID, fact.CallReceiverValues[0])
+	require.Equal(t, options.ScopeID, basetypes.ToNodeFromID(fact.CallReceiverValues[1]).ScopeID)
+	require.Equal(t, from.ID, result.ConstValues[1].NodeID)
+	require.Equal(t, "internal/api/handler.go", result.ConstValues[1].FilePath)
+	for _, id := range []string{result.PendingDataflowFacts[1].CallerCallable, result.PendingDataflowFacts[1].AsyncCallbackTarget, result.PendingDataflowFacts[1].SourceKey, result.PendingDataflowFacts[1].TargetID} {
+		require.Equal(t, options.ScopeID, basetypes.ToNodeFromID(id).ScopeID)
+	}
+}
+
+// TestScopedRewriteIsAtomicOnProviderFailure rejects a partial node rewrite on a later error.
+func TestScopedRewriteIsAtomicOnProviderFailure(t *testing.T) {
+	options := identityOptions(t)
+	first, second := identityNode("first"), identityNode("second")
+	original := *first
+	sentinel := errors.New("controlled provider failure")
+	options.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(_ context.Context, r buildidentity.Request) (buildidentity.Resolution, error) {
+		if r.FilePath == "second.go" {
+			return buildidentity.Resolution{}, sentinel
+		}
+		return buildidentity.Resolution{}, nil
+	})
+	second.FilePath = "second.go"
+	_, _, err := RewriteScopedNodes(t.Context(), []*basetypes.Node{first, second}, options)
+	require.ErrorIs(t, err, sentinel)
+	require.Equal(t, original, *first)
+	_, _, err = RewriteScopedNodes(t.Context(), nil, ApplyOptions{})
+	require.Error(t, err)
+	_, _, err = ApplyIdentityScope(t.Context(), options, nil)
+	require.NoError(t, err)
+}
+
+// TestExternalAndUnknownReferencesKeepTheirBoundary avoids rescoping external identities by guesswork.
+func TestExternalAndUnknownReferencesKeepTheirBoundary(t *testing.T) {
+	options := identityOptions(t)
+	external := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "external", Language: basetypes.LanguageGo, IsResolved: false}).ToNodeID()
+	edges := []*basetypes.Edge{{From: "unknown", To: external, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary}, {To: ""}, {To: "invalid-target"}}
+	rewriteScopedEdges(edges, nil, options.RepoPrefix, options.WorkspaceID, options.ProjectID, options.ScopeID)
+	require.Equal(t, external, edges[0].To)
+	require.Equal(t, "unknown", edges[0].From)
+	require.Empty(t, edges[1].To)
+	require.Equal(t, "invalid-target", edges[2].To)
+	result := &basetypes.ExtractionResult{PendingDataflowFacts: []basetypes.DataflowFact{{SourceKey: external, TargetID: external, TargetModuleClass: basetypes.ModuleStandardLibrary}}}
+	_, _, err := ApplyIdentityScope(t.Context(), options, result)
+	require.NoError(t, err)
+	require.Equal(t, external, result.PendingDataflowFacts[0].SourceKey)
+	require.Equal(t, external, result.PendingDataflowFacts[0].TargetID)
+	require.False(t, dataflowFactIsExternal(nil))
+	require.True(t, dataflowFactIsExternal(&basetypes.DataflowFact{ResolutionState: basetypes.ResolutionExternal}))
+}
+
+// TestBuildIdentityConflictsAndFriendGrants validates ownership before persisting explicit grants.
+func TestBuildIdentityConflictsAndFriendGrants(t *testing.T) {
+	options := identityOptions(t)
+	request := buildidentity.Request{WorkspaceID: options.WorkspaceID, RepoPrefix: options.RepoPrefix, ProjectID: options.ProjectID}
+	assembly, err := buildidentity.BuildAssemblyID(request, "App")
+	require.NoError(t, err)
+	compilation, err := buildidentity.BuildCompilationModuleID(request, "Main")
+	require.NoError(t, err)
+	friendAssembly, err := buildidentity.BuildAssemblyID(request, "Friend")
+	require.NoError(t, err)
+	friendCompilation, err := buildidentity.BuildCompilationModuleID(request, "Friend")
+	require.NoError(t, err)
+	options.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(context.Context, buildidentity.Request) (buildidentity.Resolution, error) {
+		return buildidentity.Resolution{Status: buildidentity.ResolutionResolved, Identity: buildidentity.Identity{AssemblyID: assembly, CompilationModuleID: compilation}, FriendAssemblyIDs: []string{friendAssembly}, FriendCompilationModuleIDs: []string{friendCompilation}, Issues: []buildidentity.Issue{{Status: buildidentity.ResolutionUnavailable, Message: "missing optional friend"}}}, nil
+	})
+	n := identityNode("method")
+	n.Language = basetypes.LanguageCSharp
+	n.AccessScopes = []basetypes.AccessScopeFact{{Scope: basetypes.AccessScopeAssembly, Origin: basetypes.AccessScopeOriginDeclaration}, {Scope: basetypes.AccessScopeCompilationModule, Origin: basetypes.AccessScopeOriginDeclaration}, {Scope: basetypes.AccessScopeProject, Origin: basetypes.AccessScopeOriginDeclaration}}
+	options.FriendProjects = map[string][]string{options.ProjectID: {" friend ", "friend", " "}}
+	_, issues, err := ApplyIdentityScope(t.Context(), options, &basetypes.ExtractionResult{Nodes: []*basetypes.Node{n}})
+	require.NoError(t, err)
+	require.Len(t, issues, 1)
+	require.Equal(t, assembly, n.Meta[basetypes.MetaAssemblyID])
+	require.Equal(t, compilation, n.Meta[basetypes.MetaCompilationID])
+	seen := map[string]bool{}
+	for _, boundary := range n.AccessScopes {
+		for _, grant := range boundary.Grants {
+			seen[grant.Identity] = true
+		}
+	}
+	friendProject, err := scope.BuildProjectIdentity(options.WorkspaceID, options.RepoPrefix, "friend")
+	require.NoError(t, err)
+	require.Equal(t, map[string]bool{friendAssembly: true, friendCompilation: true, friendProject: true}, seen)
+	ApplyFriendProjectAccess(n, options.FriendProjects)
+	for _, boundary := range n.AccessScopes {
+		if boundary.Scope == basetypes.AccessScopeProject {
+			require.Len(t, boundary.Grants, 1)
+		}
+	}
+	ApplyFriendProjectAccess(nil, options.FriendProjects)
+	options.BuildIdentityProvider = buildidentity.ResolutionProviderFunc(func(context.Context, buildidentity.Request) (buildidentity.Resolution, error) {
+		return buildidentity.Resolution{Status: buildidentity.ResolutionResolved, Identity: buildidentity.Identity{AssemblyID: "different-project"}}, nil
+	})
+	_, _, err = ApplyIdentityScope(t.Context(), options, &basetypes.ExtractionResult{Nodes: []*basetypes.Node{identityNode("rejected")}})
+	require.ErrorIs(t, err, buildidentity.ErrIdentityInvalid)
+	ctx := IndexContext{WorkspaceID: options.WorkspaceID, RepoPrefix: options.RepoPrefix, ProjectID: options.ProjectID, ScopeID: "wrong"}
+	require.Error(t, ctx.Validate())
+	require.Error(t, ctx.ApplyNode(nil))
+}

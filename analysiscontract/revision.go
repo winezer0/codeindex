@@ -19,7 +19,7 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity,
 	// persisted source-coordinate or diagnostic semantics, or shared source-admission policy change.
-	ParserContractRevision = 139
+	ParserContractRevision = 140
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 12
 	// ResolverRuleRevision changes when resolver candidate decisions change.
@@ -35,19 +35,19 @@ const (
 
 var extractorRevisions = map[string]int{
 	"c":          31,
-	"cpp":        55,
-	"csharp":     67,
+	"cpp":        56,
+	"csharp":     68,
 	"elixir":     1,
 	"go":         114,
 	"java":       63,
-	"javascript": 46,
+	"javascript": 47,
 	"kotlin":     43,
 	"mybatis":    1,
 	"php":        73,
-	"python":     74,
+	"python":     75,
 	"ruby":       1,
-	"rust":       73,
-	"typescript": 129,
+	"rust":       74,
+	"typescript": 130,
 }
 
 // Revision is the complete identity used by query and projection caches.

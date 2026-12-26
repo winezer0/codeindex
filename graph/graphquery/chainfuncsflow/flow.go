@@ -36,10 +36,13 @@ type Node struct {
 type Transition string
 
 const (
-	TransitionLocal  Transition = "local"
-	TransitionCall   Transition = "call"
-	TransitionSpawn  Transition = "spawn"
-	TransitionReturn Transition = "return"
+	TransitionLocal       Transition = "local"
+	TransitionCall        Transition = "call"
+	TransitionSpawn       Transition = "spawn"
+	TransitionAwait       Transition = "await"
+	TransitionAwaitReturn Transition = "await_return"
+	TransitionAsyncCall   Transition = "async_call"
+	TransitionReturn      Transition = "return"
 )
 
 // Edge carries a complete, occurrence-sensitive evidence identity supplied by the caller.
@@ -120,7 +123,7 @@ func appendTransition(flow *Flow, edge Edge, owner Function) bool {
 	switch edge.Transition {
 	case TransitionLocal:
 		return functionKey(previous) == functionKey(owner)
-	case TransitionCall, TransitionSpawn, TransitionReturn:
+	case TransitionCall, TransitionSpawn, TransitionAwait, TransitionAwaitReturn, TransitionAsyncCall, TransitionReturn:
 		flow.Functions = append(flow.Functions, owner)
 		flow.Transitions = append(flow.Transitions, edge.Transition)
 		return true
@@ -144,7 +147,7 @@ func (flow Flow) Key(includeEndpoint bool) string {
 		parts = append(parts, functionKey(function))
 		if index > 0 {
 			transition := flow.Transitions[index-1]
-			if transition != TransitionCall && transition != TransitionSpawn && transition != TransitionReturn {
+			if transition != TransitionCall && transition != TransitionSpawn && transition != TransitionAwait && transition != TransitionAwaitReturn && transition != TransitionAsyncCall && transition != TransitionReturn {
 				return ""
 			}
 			parts = append(parts, string(transition))

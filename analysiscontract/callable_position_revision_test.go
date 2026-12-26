@@ -13,9 +13,9 @@ func TestCallablePositionRevisionsRejectIncompleteRanges(t *testing.T) {
 		language string
 		current  int
 	}{
-		{"csharp", 67},
+		{"csharp", 68},
 		{"php", 73},
-		{"python", 74},
+		{"python", 75},
 	} {
 		t.Run(test.language, func(t *testing.T) {
 			require.Equal(t, test.current, currentMetadata().ExtractorRevisions[test.language])

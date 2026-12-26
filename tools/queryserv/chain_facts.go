@@ -114,6 +114,9 @@ func (reader *chainFactReader) projectNode(ctx context.Context, id string) (chai
 		return result, nil
 	}
 	owner, err := reader.ownerAt(ctx, node)
+	if owner != nil {
+		reader.nodes[owner.ID] = owner
+	}
 	result.Owner = chainFunction(owner)
 	return result, err
 }
@@ -205,26 +208,26 @@ func chainTransition(edge toolscontract.EdgeInfo, from, to chainfuncsflow.Node, 
 			return ""
 		}
 		if target := nodes[edge.To]; target != nil && target.FilePath != "" && basetypes.IsCallableNodeKind(target.Kind) {
-			return transition
+			return edge.InvocationTransitionForCallable(target.Meta)
 		}
 		if transition == chainfuncsflow.TransitionCall && from.Owner.ID == to.Owner.ID {
 			return chainfuncsflow.TransitionLocal
 		}
 	}
 	if edge.Kind == basetypes.EdgeArgOf && from.Owner.ID != to.Owner.ID && edge.CallerCallable == from.Owner.ID {
-		return chainfuncsflow.TransitionCall
+		return chainArgumentTransition(edge, nodes[to.Owner.ID])
 	}
 	if edge.Kind == basetypes.EdgeArgOf && edge.CallerCallable == from.Owner.ID && (edge.CallSiteID != "" || edge.OccurrenceID != "") {
 		if target := nodes[edge.To]; target != nil && target.Kind == basetypes.KindParam {
-			return chainfuncsflow.TransitionCall
+			return chainArgumentTransition(edge, nodes[to.Owner.ID])
 		}
 	}
 	if edge.Kind == basetypes.EdgeReturnsTo && from.Owner.ID != to.Owner.ID && edge.CallerCallable == to.Owner.ID {
-		return chainfuncsflow.TransitionReturn
+		return chainResultTransition(edge, nodes[from.Owner.ID])
 	}
 	if edge.Kind == basetypes.EdgeReturnsTo && edge.CallerCallable == to.Owner.ID && (edge.CallSiteID != "" || edge.OccurrenceID != "") {
 		if source := nodes[edge.From]; source != nil && source.FilePath != "" && basetypes.IsCallableNodeKind(source.Kind) {
-			return chainfuncsflow.TransitionReturn
+			return chainResultTransition(edge, nodes[from.Owner.ID])
 		}
 	}
 	if from.Owner.ID != to.Owner.ID {
