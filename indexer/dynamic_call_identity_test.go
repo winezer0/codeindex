@@ -7,15 +7,17 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestDynamicCallsWithoutReturnAnnotations preserves actual calls and rejects unrelated foreign targets.
 func TestDynamicCallsWithoutReturnAnnotations(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/dynamic-call-identity")
+	root, err := testfixture.Path("others/dynamic-call-identity")
 	require.NoError(t, err)
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {

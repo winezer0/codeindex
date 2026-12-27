@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -24,7 +25,7 @@ func TestBindingDeclarationMutations(t *testing.T) {
 // runBindingMutations compares edited declaration indexing with a fresh graph at every stage.
 func runBindingMutations(t *testing.T, name, backend string) {
 	t.Helper()
-	fixtureRoot, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + name)
+	fixtureRoot, err := testfixture.Path("others/builtin-binding/" + name)
 	require.NoError(t, err)
 	root := t.TempDir()
 	require.NoError(t, os.CopyFS(root, os.DirFS(fixtureRoot)))

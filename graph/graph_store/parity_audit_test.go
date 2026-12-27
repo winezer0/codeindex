@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -379,40 +380,19 @@ func findRepoRoot() (string, error) {
 	}
 }
 
-// findParserRoot resolves the parser module beside the codeindex module. The
-// normal checkout uses ../parser; worktree layouts may use a suffixed sibling
-// such as parser-repoprefix.
+// findParserRoot selects the parser actually used by the current Go workspace.
 func findParserRoot(repoRoot string) (string, error) {
-	// A linked worktree can place codeindex below codeindex/.worktrees/<name>.
-	// Walk ancestors first so the normal sibling parser module is still found
-	// when the repository itself is nested several levels below the checkout.
-	for dir := filepath.Dir(repoRoot); ; dir = filepath.Dir(dir) {
-		candidate := filepath.Join(dir, "parser")
-		if _, err := os.Stat(filepath.Join(candidate, "basetypes")); err == nil {
-			return candidate, nil
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-	}
-	// Preserve support for layouts that keep parser in a prefixed sibling
-	// directory (for example parser-repoprefix).
-	parent := filepath.Dir(repoRoot)
-	entries, err := os.ReadDir(parent)
+	command := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/winezer0/parser")
+	command.Dir = repoRoot
+	output, err := command.Output()
 	if err != nil {
 		return "", err
 	}
-	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "parser") {
-			continue
-		}
-		candidate := filepath.Join(parent, entry.Name())
-		if _, err := os.Stat(filepath.Join(candidate, "basetypes")); err == nil {
-			return candidate, nil
-		}
+	root := strings.TrimSpace(string(output))
+	if _, err := os.Stat(filepath.Join(root, "basetypes")); err != nil {
+		return "", err
 	}
-	return "", os.ErrNotExist
+	return root, nil
 }
 func formatOrphan(d kindDecl) string {
 	rel := d.Path

@@ -5,9 +5,17 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
-const vulnDemoRoot = `..\..\vulndemo`
+var vulnDemoRoot = func() string {
+	root, err := testfixture.Path("")
+	if err != nil {
+		panic(err)
+	}
+	return filepath.Clean(root)
+}()
 
 // isolatedRealProject copies a complete upstream checkout before any provider can write build artifacts.
 func isolatedRealProject(t *testing.T, names ...string) string {

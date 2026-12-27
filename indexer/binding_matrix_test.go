@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -90,7 +91,7 @@ func TestBindingMatrix(t *testing.T) {
 // runBindingMatrix compares full indexing with caller and declaration reindexing.
 func runBindingMatrix(t *testing.T, fixture bindingMatrixCase, backend string) string {
 	t.Helper()
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.name)
+	root, err := testfixture.Path("others/builtin-binding/" + fixture.name)
 	require.NoError(t, err)
 	store := bindingMatrixStore(t, backend)
 	idx := bindingMatrixIndexer(t, store)

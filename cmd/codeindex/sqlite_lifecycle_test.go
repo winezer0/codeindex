@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexprep"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -20,7 +22,7 @@ import (
 // TestCLIProducesSealedSQLite exercises discovery, artifact creation, indexing, writer close and readonly reopening.
 // This publication correctness gate remains enabled in short mode.
 func TestCLIProducesSealedSQLite(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", "..", "..", "vulndemo", "others", "flow-closure"))
+	root, err := testfixture.Path("others/flow-closure")
 	require.NoError(t, err)
 	output := filepath.Join(t.TempDir(), "nested", "index.sqlite")
 	require.NoError(t, runIndex(t.Context(), cliArgs{repoPath: root, format: formatSQLite, outFile: output, workers: 1}))
@@ -108,7 +110,7 @@ func TestCLIAdmissionRejectsInvalidEndpoints(t *testing.T) {
 
 // TestCLICanceledSQLiteIndexReleasesWriter verifies a fatal index error still closes its output backend.
 func TestCLICanceledSQLiteIndexReleasesWriter(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/flow-closure")
+	root, err := testfixture.Path("others/flow-closure")
 	require.NoError(t, err)
 	repo := precontext.Scan(precontext.ScanInput{RootPath: root})
 	registry := tsmgr.NewRegistry()

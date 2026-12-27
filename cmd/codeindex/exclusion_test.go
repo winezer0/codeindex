@@ -8,17 +8,19 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestCLIExclusionParity checks CLI scanning and both public indexing entries.
 func TestCLIExclusionParity(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/test-exclusion")
+	root, err := testfixture.Path("others/test-exclusion")
 	require.NoError(t, err)
 	for _, include := range []bool{false, true} {
 		name := "excluded"
@@ -55,7 +57,7 @@ func TestCLIExclusionParity(t *testing.T) {
 
 // TestSQLiteExclusionIncremental keeps publication consistent with the memory entry.
 func TestSQLiteExclusionIncremental(t *testing.T) {
-	root, err := filepath.Abs("../../../vulndemo/others/test-exclusion")
+	root, err := testfixture.Path("others/test-exclusion")
 	require.NoError(t, err)
 	for _, include := range []bool{false, true} {
 		name := "excluded"

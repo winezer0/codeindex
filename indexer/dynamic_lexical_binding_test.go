@@ -9,9 +9,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -89,7 +91,7 @@ func dynamicLexicalCalls(t *testing.T, store graph_store.ContextGraphWriter, fix
 func TestDynamicLexicalBindingMatrix(t *testing.T) {
 	for _, fixture := range dynamicLexicalFixtures() {
 		t.Run(fixture.language, func(t *testing.T) {
-			root, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.language + "-lexical")
+			root, err := testfixture.Path("others/builtin-binding/" + fixture.language + "-lexical")
 			require.NoError(t, err)
 			source, err := os.ReadFile(filepath.Join(root, fixture.file))
 			require.NoError(t, err)
@@ -126,7 +128,7 @@ func TestDynamicLexicalMutations(t *testing.T) {
 	for _, fixture := range dynamicLexicalFixtures() {
 		for _, backend := range []string{"memory", "sqlite"} {
 			t.Run(fixture.language+"/"+backend, func(t *testing.T) {
-				original, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.language + "-lexical")
+				original, err := testfixture.Path("others/builtin-binding/" + fixture.language + "-lexical")
 				require.NoError(t, err)
 				root := t.TempDir()
 				require.NoError(t, os.CopyFS(root, os.DirFS(original)))
@@ -173,7 +175,7 @@ func TestDynamicLexicalMutations(t *testing.T) {
 func TestDynamicLexicalCloneAndReopen(t *testing.T) {
 	for _, fixture := range dynamicLexicalFixtures() {
 		t.Run(fixture.language, func(t *testing.T) {
-			root, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.language + "-lexical")
+			root, err := testfixture.Path("others/builtin-binding/" + fixture.language + "-lexical")
 			require.NoError(t, err)
 			source, err := os.ReadFile(filepath.Join(root, fixture.file))
 			require.NoError(t, err)

@@ -144,16 +144,19 @@ func TestRustSameLineMethodCallsSurviveIndexing(t *testing.T) {
 // TestGoTemporalEnvDefaultNameSurvivesIndexing checks dispatch evidence after Phase 1–3.
 func TestGoTemporalEnvDefaultNameSurvivesIndexing(t *testing.T) {
 	graph, _, _ := IndexVulnDemoFixture(t, "go-flow", DefaultConfig())
+	matched := 0
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
-		if filepath.Base(edge.SourceFile) != "TemporalName.go" || edge.Kind != basetypes.EdgeCalls || edge.Meta[basetypes.MetaTemporalKind] != "activity" {
+		if filepath.Base(edge.SourceFile) != "TemporalName.go" || edge.Line != 11 || edge.Kind != basetypes.EdgeCalls || edge.Meta[basetypes.MetaTemporalKind] != "activity" {
 			continue
 		}
 		if edge.Meta[basetypes.MetaTemporalName] != "Fallback" || edge.Meta[basetypes.MetaTemporalNameOrigin] != "env_default" {
 			t.Fatalf("indexed Temporal name evidence=%v", edge.Meta)
 		}
-		return
+		matched++
 	}
-	t.Fatal("missing indexed Temporal activity call")
+	if matched != 1 {
+		t.Fatalf("environment-default call occurrences=%d, want 1", matched)
+	}
 }
 
 // TestGoTemporalHelperNameSurvivesIndexing checks a same-file literal helper.

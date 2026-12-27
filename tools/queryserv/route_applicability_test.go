@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -60,11 +61,16 @@ func TestRouteApplicabilityKeepsUncertainRegistrations(t *testing.T) {
 		{"fastify deferred", basetypes.FrameworkFastify, "/public", "", "app.js", "app", basetypes.RouteApplicabilityUnknown, 30},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			route := &basetypes.Node{FilePath: "app.js", StartLine: 20, Meta: map[string]any{basetypes.MetaFramework: test.framework, basetypes.MetaRouterSymbol: "app"}}
-			participants := []basetypes.RouteParticipant{{Expression: "auth", Registration: basetypes.RouterOperationUse, SourceFile: test.file, ScopeRouter: test.router, ScopePath: test.scope, RegistrationLine: test.line}}
-			projectRouteApplicability(route, test.path, participants)
-			require.Equal(t, test.want, participants[0].Applicability)
-			require.Equal(t, "auth", participants[0].Expression)
+			for _, kind := range []basetypes.NodeKind{basetypes.KindEvent, basetypes.KindContract} {
+				route := &basetypes.Node{Kind: kind, FilePath: "app.js", StartLine: 20, Meta: map[string]any{basetypes.MetaFramework: test.framework, basetypes.MetaRouterSymbol: "app"}}
+				if kind == basetypes.KindContract {
+					route.Meta = map[string]any{basetypes.MetaContractMeta: route.Meta}
+				}
+				participants := []basetypes.RouteParticipant{{Expression: "auth", Registration: basetypes.RouterOperationUse, SourceFile: test.file, ScopeRouter: test.router, ScopePath: test.scope, RegistrationLine: test.line}}
+				projectRouteApplicability(route, test.path, participants)
+				require.Equal(t, test.want, participants[0].Applicability)
+				require.Equal(t, "auth", participants[0].Expression)
+			}
 		})
 	}
 }

@@ -12,7 +12,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/indexprogress"
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
 // TestPrivateStagingWorkerRequestRoundTrip checks explicit qualification and unchanged ordinary wire payloads.
@@ -51,7 +53,9 @@ func TestPrivateStagingGenerate(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
 			for _, name := range []string{"main.go", "go.mod"} {
-				data, err := os.ReadFile(filepath.Join("..", "..", "vulndemo", "others", "flow-closure", name))
+				fixture, err := testfixture.Path("others/flow-closure/" + name)
+				require.NoError(t, err)
+				data, err := os.ReadFile(fixture)
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(filepath.Join(root, name), data, 0o600))
 			}

@@ -8,12 +8,11 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/parser/contenthash"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/langmeta/thirdparty"
-
-	"github.com/winezer0/parser/contenthash"
 )
 
 const (
@@ -23,7 +22,7 @@ const (
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 12
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 137
+	ResolverRuleRevision = 138
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.

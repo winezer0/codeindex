@@ -34,7 +34,7 @@ func storageBenchmarkConfig() indexer.IndexConfig {
 func storageBenchmarkFixture(b *testing.B) string {
 	b.Helper()
 	root := b.TempDir()
-	source := filepath.Join("..", "..", "vulndemo", "others", "go-sec-code")
+	source := otherFixturePath("go-sec-code")
 	entries, err := exec.CommandContext(b.Context(), "git", "-C", source, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".").Output()
 	if err != nil {
 		b.Fatal(err)

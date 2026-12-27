@@ -297,7 +297,7 @@ func TestPythonDynamicCallKeyPersists(t *testing.T) {
 
 // TestPythonSemanticFactsPersist checks async, config, pubsub, and generic facts.
 func TestPythonSemanticFactsPersist(t *testing.T) {
-	graph, _, _ := IndexVulnDemoFixture(t, "receiver-flow/python", DefaultConfig())
+	graph, _, indexed := IndexVulnDemoFixture(t, "receiver-flow/python", DefaultConfig())
 	owners := map[int]string{}
 	var genericID string
 	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
@@ -320,6 +320,7 @@ func TestPythonSemanticFactsPersist(t *testing.T) {
 	wantConfig := map[int]string{101: "TOKEN", 105: "TOKEN"}
 	wantPubSub := map[int]string{109: "redis", 113: "redis", 117: "kafka"}
 	seen := map[int]int{}
+	asyncCalls := map[string]int{}
 	for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
 		if edge == nil || edge.SourceFile != "Flow.py" {
 			continue
@@ -327,10 +328,14 @@ func TestPythonSemanticFactsPersist(t *testing.T) {
 		switch edge.Kind {
 		case basetypes.EdgeSpawns:
 			if edge.Line == 96 {
-				if edge.From != owners[96] || basetypes.ToNodeFromID(edge.To).Name != "worker" {
-					t.Errorf("spawn=%+v", edge)
+				t.Errorf("unproven library scheduling persisted as spawn: %+v", edge)
+			}
+		case basetypes.EdgeCalls:
+			if edge.Line == 96 {
+				if edge.From != owners[96] {
+					t.Errorf("async call owner=%+v", edge)
 				}
-				seen[96]++
+				asyncCalls[basetypes.ToNodeFromID(edge.To).Name]++
 			}
 		case basetypes.EdgeReadsConfig:
 			if want, ok := wantConfig[edge.Line]; ok {
@@ -348,10 +353,25 @@ func TestPythonSemanticFactsPersist(t *testing.T) {
 			}
 		}
 	}
-	for _, line := range []int{96, 101, 105, 109, 113, 117} {
+	for _, line := range []int{101, 105, 109, 113, 117} {
 		if seen[line] != 1 {
 			t.Errorf("line %d facts=%d, want 1", line, seen[line])
 		}
+	}
+	if len(asyncCalls) != 2 || asyncCalls["worker"] != 1 || asyncCalls["create_task"] != 1 {
+		t.Errorf("original async calls=%v, want worker and create_task once", asyncCalls)
+	}
+	diagnostics := 0
+	for _, sample := range indexed.Quality.DiagnosticSamples {
+		if sample.FilePath == "Flow.py" && sample.Detail.Code == basetypes.DiagnosticAsyncExecutionUnproven && sample.Detail.Line == 96 {
+			diagnostics++
+			if sample.Detail.NodeID != owners[96] || sample.Detail.Column != 12 {
+				t.Errorf("async diagnostic=%+v", sample)
+			}
+		}
+	}
+	if diagnostics != 1 {
+		t.Errorf("async execution diagnostics=%d, want 1", diagnostics)
 	}
 }
 

@@ -9,21 +9,20 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/winezer0/codeindex/ruleengine/valueendpoint"
-	"github.com/winezer0/codeindex/tools/queryserv"
-	"github.com/winezer0/parser/basetypes"
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/flowhttp"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphhttp"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/projectindex/indexpath"
+	"github.com/winezer0/codeindex/ruleengine/valueendpoint"
+	"github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/parser/basetypes"
 )
 
 const httpE2EEnvironment = "CODEINDEXUI_HTTP_E2E"
@@ -398,22 +397,14 @@ func TestHTTPGoSecCodeE2E(t *testing.T) {
 
 }
 
+// e2eGoSecCodeRoot resolves the shared fixture through the supported environment override.
 func e2eGoSecCodeRoot(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve HTTP E2E test path")
+	root, err := testfixture.Path("others/go-sec-code")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for current := filepath.Dir(file); ; current = filepath.Dir(current) {
-		candidate := filepath.Join(current, "vulndemo", "others", "go-sec-code")
-		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-			return prepareE2eGoFixture(t, candidate)
-		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			t.Fatal("vulndemo/others/go-sec-code fixture directory not found")
-		}
-	}
+	return prepareE2eGoFixture(t, root)
 }
 
 func TestHTTPProjectTaskCancellationPreservesActiveIndex(t *testing.T) {

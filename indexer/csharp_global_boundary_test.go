@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -70,7 +72,7 @@ func csharpGlobalGraph(t *testing.T, store graph_store.ContextGraphWriter, block
 
 // TestCSharpGlobalBoundaryLifecycle verifies scope-wide invalidation when the marker file changes.
 func TestCSharpGlobalBoundaryLifecycle(t *testing.T) {
-	fixture, err := filepath.Abs("../../vulndemo/others/builtin-binding/csharp/global-boundary")
+	fixture, err := testfixture.Path("others/builtin-binding/csharp/global-boundary")
 	require.NoError(t, err)
 	root := t.TempDir()
 	require.NoError(t, os.CopyFS(root, os.DirFS(fixture)))

@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
@@ -18,7 +20,7 @@ import (
 // and later enrichment/publication using the same real source for both backends.
 // It remains enabled in short mode as a core ownership/publication regression.
 func TestSourceClassesSurviveIncremental(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/go-sec-code")
+	root, err := testfixture.Path("others/go-sec-code")
 	require.NoError(t, err)
 	var memoryClasses map[string]basetypes.ModuleClass
 	for _, backend := range []string{"memory", "sqlite"} {

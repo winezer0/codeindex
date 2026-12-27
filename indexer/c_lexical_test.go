@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -89,7 +90,7 @@ func cLexicalGraph(t *testing.T, store graph_store.ContextGraphWriter, edited bo
 // This core indexing correctness gate remains enabled in short mode.
 func TestCLexicalLifecycle(t *testing.T) {
 	assertLexicalLifecycle(t, lexicalLifecycleCase{
-		fixture: "../../vulndemo/others/builtin-binding/c/lifecycle", callFile: "caller.c", verify: cLexicalGraph,
+		fixture: otherFixturePath("builtin-binding/c/lifecycle"), callFile: "caller.c", verify: cLexicalGraph,
 		edit: func(source string) string {
 			source = strings.Replace(source, "struct Alpha *client", "struct Beta *client", 1)
 			return strings.ReplaceAll(source, "alpha(", "beta(")

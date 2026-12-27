@@ -2,7 +2,6 @@ package indexer_test
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -14,11 +13,7 @@ import (
 
 // TestIndexPHPShellExecCall checks that a built-in call survives Phase 1–3.
 func TestIndexPHPShellExecCall(t *testing.T) {
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve test path")
-	}
-	root := filepath.Join(filepath.Dir(file), "..", "..", "vulndemo", "easy", "php")
+	root := filepath.Join(vulnDemoRoot, "easy", "php")
 	graph, err := graph_sqlite.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

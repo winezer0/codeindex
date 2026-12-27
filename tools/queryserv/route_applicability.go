@@ -34,8 +34,8 @@ func filterExcludedMiddleware(route *toolscontract.RouteInfo) {
 
 // projectRouteApplicability retains every registration and annotates proven exclusions conservatively.
 func projectRouteApplicability(route *basetypes.Node, path string, participants []basetypes.RouteParticipant) {
-	framework, _ := route.Meta[basetypes.MetaFramework].(string)
-	router, _ := route.Meta[basetypes.MetaRouterSymbol].(string)
+	framework := routeMetaString(route, basetypes.MetaFramework)
+	router := routeMetaString(route, basetypes.MetaRouterSymbol)
 	for index := range participants {
 		participant := &participants[index]
 		participant.Applicability = basetypes.RouteApplicabilityUnknown
@@ -59,7 +59,7 @@ func projectRouteApplicability(route *basetypes.Node, path string, participants 
 		if participant.ScopeRouter == "" || participant.ScopeRouter != router {
 			continue
 		}
-		localPath, _ := route.Meta[basetypes.MetaRouterRawPath].(string)
+		localPath := routeMetaString(route, basetypes.MetaRouterRawPath)
 		if localPath == "" {
 			localPath = path
 		}

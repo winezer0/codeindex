@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -91,7 +93,7 @@ func phpLexicalGraph(t *testing.T, store graph_store.ContextGraphWriter, edited 
 
 // TestPHPLexicalLifecycle preserves complete graph parity through source changes in both stores.
 func TestPHPLexicalLifecycle(t *testing.T) {
-	fixture, err := filepath.Abs("../../vulndemo/others/builtin-binding/php/lifecycle")
+	fixture, err := testfixture.Path("others/builtin-binding/php/lifecycle")
 	require.NoError(t, err)
 	root := t.TempDir()
 	require.NoError(t, os.CopyFS(root, os.DirFS(fixture)))

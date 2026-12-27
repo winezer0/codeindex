@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/graphcopy"
 )
 
 func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
@@ -145,6 +146,33 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 	edge.Meta = basetypes.ApplyFrameworkBinding(edge.Meta,
 		basetypes.NewAuthoritativeRouteBinding(contractNode.FilePath, contractNode.StartLine, contractID, contractNode.ID, actionNode.ID))
 	edge.NormalizeEdge()
+	// The contract node identifies a registration occurrence. Reuse its original
+	// relation instead of inventing a second occurrence at a different column.
+	existing, err := g.GetInEdgesContext(ctx, contractNode.ID)
+	if err != nil {
+		return err
+	}
+	var replacements []graph_store.EdgeReindex
+	for _, previous := range existing {
+		if previous.Kind != basetypes.EdgeProvides || previous.From != actionNode.ID || previous.SourceFile != contractNode.FilePath || previous.Line != contractNode.StartLine {
+			continue
+		}
+		if binding, ok := basetypes.FrameworkBindingFromMeta(previous.Meta); ok && binding.HasRouteIdentity() && binding.SourceContractID == contractNode.ID && binding.TargetCallableID == actionNode.ID {
+			return nil
+		}
+		copy := graphcopy.CloneEdge(previous)
+		for key, value := range edge.Meta {
+			if copy.Meta == nil {
+				copy.Meta = make(map[string]any)
+			}
+			copy.Meta[key] = value
+		}
+		key := basetypes.EdgeKeyOf(previous)
+		replacements = append(replacements, graph_store.EdgeReindex{Edge: copy, OldKey: &key})
+	}
+	if len(replacements) > 0 {
+		return g.ReindexEdgesContext(ctx, replacements)
+	}
 	return g.AddEdgeContext(ctx, edge)
 }
 func contractOrigin(n *basetypes.Node) string {
