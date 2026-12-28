@@ -297,17 +297,17 @@ func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (b
 		if packagePath := exactImportPath(e); packagePath != "" && packagePath != "*" {
 			packagePath = catalogReceiverPackage(language, packagePath, receiverType)
 			if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok {
-				return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+				return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib, argCount: method.ArgCount}, true
 			}
 			return builtinMethodSpec{}, false
 		}
 		if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
-			if _, ok := stdlib.LookupReceiverMethod(language, pkgName, receiverType, methodName); ok {
-				return builtinMethodSpec{pkgName: pkgName, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+			if method, ok := stdlib.LookupReceiverMethod(language, pkgName, receiverType, methodName); ok {
+				return builtinMethodSpec{pkgName: pkgName, name: symbol, layer: basetypes.SystemLayerStdlib, argCount: method.ArgCount}, true
 			}
 		}
 		if method, ok := stdlib.LookupReceiverMethodByReceiver(language, receiverType, methodName); ok {
-			return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib}, true
+			return builtinMethodSpec{pkgName: method.PackagePath, name: symbol, layer: basetypes.SystemLayerStdlib, argCount: method.ArgCount}, true
 		}
 		return builtinMethodSpec{}, false
 	}

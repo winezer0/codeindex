@@ -31,6 +31,22 @@ func TestStandardLibraryReceiverCallUsesCatalogDeclaration(t *testing.T) {
 			name: "Java string parameter", file: "Service.java", target: "java.lang.String.isEmpty", line: 4,
 			source: "class Service {\n boolean inspect(final String str) {\n  if (str == null) return true;\n  return str.isEmpty();\n }\n}\n",
 		},
+		{
+			name: "Java string length", file: "Service.java", target: "java.lang.String.length", line: 3,
+			source: "class Service {\n int inspect(String value) {\n  return value.length();\n }\n}\n",
+		},
+		{
+			name: "Java string charAt", file: "Service.java", target: "java.lang.String.charAt", line: 3,
+			source: "class Service {\n char inspect(String value) {\n  return value.charAt(0);\n }\n}\n",
+		},
+		{
+			name: "Java substring start", file: "Service.java", target: "java.lang.String.substring", line: 3,
+			source: "class Service {\n String inspect(String value) {\n  return value.substring(1);\n }\n}\n",
+		},
+		{
+			name: "Java substring range", file: "Service.java", target: "java.lang.String.substring", line: 3,
+			source: "class Service {\n String inspect(String value) {\n  return value.substring(1, 2);\n }\n}\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := DefaultConfig()

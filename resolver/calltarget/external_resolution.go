@@ -306,9 +306,10 @@ type methodSetRelation struct {
 	pointer  bool
 }
 type builtinMethodSpec struct {
-	pkgName string
-	name    string
-	layer   basetypes.SystemLayer
+	argCount *basetypes.ArityRange
+	pkgName  string
+	name     string
+	layer    basetypes.SystemLayer
 }
 
 func (s builtinMethodSpec) packageName() string {
