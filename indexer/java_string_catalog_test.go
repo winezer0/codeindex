@@ -21,6 +21,9 @@ func TestJavaStringCatalogCallBoundaries(t *testing.T) {
 		{"vendor substring", "import vendor.String;", "String", "value.substring(1)", "substring"},
 		{"unknown length", "", "Unknown", "value.length()", "length"},
 		{"local String missing member", "class String {}", "String", "value.charAt(0)", "charAt"},
+		{"builder invalid arity", "", "StringBuilder", "value.length(1)", "length"},
+		{"vendor builder", "import vendor.StringBuilder;", "StringBuilder", "value.length()", "length"},
+		{"local builder missing member", "class StringBuilder {}", "StringBuilder", "value.length()", "length"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := DefaultConfig()
@@ -59,4 +62,36 @@ func TestJavaStringCatalogReturnChain(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"java.lang.String.substring", "java.lang.String.length"}, actual)
 	require.Len(t, result.Edges, 2)
+}
+
+// TestJavaDeclaredReceiverQueryKeepsStaticType checks writes, fields and constructor-initialized locals.
+func TestJavaDeclaredReceiverQueryKeepsStaticType(t *testing.T) {
+	for _, tc := range []struct{ name, source, target string }{
+		{"loop", `class Service { int inspect(String input, boolean again) { String value = input; while (again) { value = input; return value.length(); } return 0; } }`, "java.lang.String.length"},
+		{"branch", `class Service { int inspect(String input, boolean again) { String value = input; if (again) { value = input; } return value.length(); } }`, "java.lang.String.length"},
+		{"field", `class Service { String value; int inspect(String input, boolean again) { value = input; if (again) { value = input; } return value.length(); } }`, "java.lang.String.length"},
+		{"builder parameter", `class Service { int inspect(StringBuilder value) { return value.length(); } }`, "java.lang.StringBuilder.length"},
+		{"builder local", `class Service { int inspect() { StringBuilder value = new StringBuilder(); return value.length(); } }`, "java.lang.StringBuilder.length"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.EnableSemanticPhase = false
+			cfg.EnableStdlibCallableFallback = false
+			graph, _, _ := IndexFixture(t, NewRepoFixture().AddFile("Service.java", tc.source), cfg)
+			service, err := queryserv.NewService(graph)
+			require.NoError(t, err)
+			result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "inspect", Depth: 1})
+			require.NoError(t, err)
+			var actual []string
+			for _, node := range result.Nodes {
+				if node.Name == "length" {
+					actual = append(actual, node.QualName)
+				}
+			}
+			require.Equal(t, []string{tc.target}, actual)
+			for _, boundary := range result.Boundaries {
+				require.NotEqual(t, "length", boundary.CallName)
+			}
+		})
+	}
 }
