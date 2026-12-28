@@ -494,11 +494,8 @@ func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes
 	if r == nil || ctx == nil || edge == nil || receiverType == "" || methodName == "" || exactImportPath(edge) != "" {
 		return ""
 	}
-	caller := ctx.nodeByID[edge.From]
-	for _, candidate := range callresolution.FilterTypeNodes(ctx.nodesByName[simpleTypeName(receiverType)]) {
-		if candidate.FilePath != "" && receiverCallerScopeAllows(caller, candidate) && !receiverTypePackageMismatch(receiverType, candidate) {
-			return ""
-		}
+	if receiverHasVisibleSourceType(ctx, edge, receiverType) {
+		return ""
 	}
 	key := ctx.importBindingFileKeyForEdge(edge)
 	matched := ""
@@ -539,4 +536,23 @@ func lookupReceiverAPI(edge *basetypes.Edge, receiverType, methodName string) (r
 		return resolverMethodSpec{}, false
 	}
 	return lookupReceiverAPIByPath(edgeLanguage(edge), exactImportPath(edge), receiverType, methodName)
+}
+
+// receiverHasVisibleSourceType protects source declarations from unqualified catalog homonyms.
+func receiverHasVisibleSourceType(ctx *ResolverContext, edge *basetypes.Edge, receiverType string) bool {
+	caller := ctx.nodeByID[edge.From]
+	for _, candidate := range callresolution.FilterTypeNodes(ctx.nodesByName[simpleTypeName(receiverType)]) {
+		if candidate.FilePath != "" && receiverCallerScopeAllows(caller, candidate) && !receiverTypePackageMismatch(receiverType, candidate) {
+			return true
+		}
+	}
+	return false
+}
+
+// lookupReceiverAPIInScope applies catalog fallback only when no source type owns the receiver.
+func lookupReceiverAPIInScope(ctx *ResolverContext, edge *basetypes.Edge, receiverType, methodName string) (resolverMethodSpec, bool) {
+	if exactImportPath(edge) == "" && receiverHasVisibleSourceType(ctx, edge, receiverType) {
+		return resolverMethodSpec{}, false
+	}
+	return lookupReceiverAPI(edge, receiverType, methodName)
 }

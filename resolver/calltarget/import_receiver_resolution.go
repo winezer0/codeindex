@@ -334,7 +334,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && mode != receiverConstraintHard {
-		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
+		if spec, ok := lookupReceiverAPIInScope(ctx, e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 			return r.resolveExternalMethod(ctx, e, spec)
 		}
 	}
@@ -354,17 +354,17 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		markResolvedImportPath(e, importPath)
 	}
 	// An import-qualified concrete receiver cannot bind a source homonym or a different catalog package.
-	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleDependency {
+	if spec, ok := lookupReceiverAPIInScope(ctx, e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleDependency {
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	// Concrete catalog receivers keep their authoritative precedence; wildcard
 	// extensions are considered only after actual receiver members.
-	if !builtin.LookupKind(edgeLanguage(e), "*."+methodName, basetypes.KindMethod) {
+	if !receiverHasVisibleSourceType(ctx, e, receiverType) && !builtin.LookupKind(edgeLanguage(e), "*."+methodName, basetypes.KindMethod) {
 		if spec, ok := builtinMethod(receiverType, methodName, e); ok {
 			return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
 		}
 	}
-	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
+	if spec, ok := lookupReceiverAPIInScope(ctx, e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
@@ -373,10 +373,10 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 		return e.To == candidate.ID && e.ResolutionState == basetypes.ResolutionResolved, nil
 	}
 	// Real members take precedence over catalog wildcard extension methods.
-	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
+	if spec, ok := builtinMethod(receiverType, methodName, e); ok && !receiverHasVisibleSourceType(ctx, e, receiverType) {
 		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
 	}
-	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok {
+	if spec, ok := lookupReceiverAPIInScope(ctx, e, receiverType, methodName); ok {
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	return false, nil

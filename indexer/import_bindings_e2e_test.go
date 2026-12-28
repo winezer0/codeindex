@@ -27,6 +27,10 @@ func TestStandardLibraryReceiverCallUsesCatalogDeclaration(t *testing.T) {
 			name: "Java list", file: "Service.java", target: "java.util.List.size", line: 4,
 			source: "import java.util.List;\nclass Service {\n int inspect(List<String> items) {\n  return items.size();\n }\n}\n",
 		},
+		{
+			name: "Java string parameter", file: "Service.java", target: "java.lang.String.isEmpty", line: 4,
+			source: "class Service {\n boolean inspect(final String str) {\n  if (str == null) return true;\n  return str.isEmpty();\n }\n}\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := DefaultConfig()
@@ -207,6 +211,37 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 			require.NoError(t, err)
 			require.True(t, found)
 			require.Equal(t, tt.path, binding.ImportPath)
+		})
+	}
+}
+
+// TestJavaStringReceiverBoundaries prevents catalog matching across receiver scopes.
+func TestJavaStringReceiverBoundaries(t *testing.T) {
+	for _, tc := range []struct{ name, source, target string }{
+		{"local String", "class String { boolean isEmpty() { return false; } }\nclass Service { boolean inspect(String value) { return value.isEmpty(); } }", ".String.isEmpty"},
+		{"imported String", "import vendor.String;\nclass Service { boolean inspect(String value) { return value.isEmpty(); } }", ""},
+		{"unknown receiver", "class Service { boolean inspect(Unknown value) { return value.isEmpty(); } }", ""},
+		{"parameter shadows field", "class Service { String value; boolean inspect(Unknown value) { return value.isEmpty(); } }", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.EnableSemanticPhase = false
+			cfg.EnableStdlibCallableFallback = false
+			graph, _, _ := IndexFixture(t, NewRepoFixture().AddFile("Service.java", tc.source), cfg)
+			service, err := queryserv.NewService(graph)
+			require.NoError(t, err)
+			result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "inspect", Depth: 1})
+			require.NoError(t, err)
+			if tc.target == "" {
+				require.Empty(t, result.Nodes)
+				require.Len(t, result.Boundaries, 1)
+				require.Equal(t, "isEmpty", result.Boundaries[0].CallName)
+				return
+			}
+			require.Empty(t, result.Boundaries)
+			require.Len(t, result.Nodes, 1)
+			require.Equal(t, tc.target, result.Nodes[0].QualName, "node=%+v", result.Nodes[0])
+			require.Equal(t, "Service.java", result.Nodes[0].FilePath)
 		})
 	}
 }
