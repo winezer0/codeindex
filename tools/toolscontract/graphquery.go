@@ -85,18 +85,20 @@ type GraphQueryRequest struct {
 }
 
 // GraphQueryResult contains structured graph evidence for one operation.
+// Boundaries carries unresolved call sites and their known target facts.
 type GraphQueryResult struct {
-	QueryType        string          `json:"query_type"`
-	Node             *NodeInfo       `json:"node,omitempty"`
-	Nodes            []NodeInfo      `json:"nodes,omitempty"`
-	Edges            []EdgeInfo      `json:"edges,omitempty"`
-	Paths            []GraphPath     `json:"paths,omitempty"`
-	PotentialPaths   []PotentialPath `json:"potential_paths,omitempty"`
-	Gaps             []Gap           `json:"gaps,omitempty"`
-	ScannedNodes     int             `json:"scanned_nodes"`
-	ScannedEdges     int             `json:"scanned_edges"`
-	Truncated        bool            `json:"truncated"`
-	TruncationReason string          `json:"truncation_reason,omitempty"`
+	QueryType        string              `json:"query_type"`
+	Node             *NodeInfo           `json:"node,omitempty"`
+	Nodes            []NodeInfo          `json:"nodes,omitempty"`
+	Edges            []EdgeInfo          `json:"edges,omitempty"`
+	Boundaries       []PotentialSinkInfo `json:"boundaries,omitempty"`
+	Paths            []GraphPath         `json:"paths,omitempty"`
+	PotentialPaths   []PotentialPath     `json:"potential_paths,omitempty"`
+	Gaps             []Gap               `json:"gaps,omitempty"`
+	ScannedNodes     int                 `json:"scanned_nodes"`
+	ScannedEdges     int                 `json:"scanned_edges"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
 // ConfidenceFilter selects target shapes and evidence origins.

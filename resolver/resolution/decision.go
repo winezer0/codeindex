@@ -248,7 +248,11 @@ func writeCandidateMeta(edge *basetypes.Edge, candidates []Candidate, decision D
 	}
 	delete(edge.Meta, basetypes.MetaCandidateTruncated)
 	edge.Meta[basetypes.MetaCandidateSource] = decisionSource(decision)
-	setResolverReason(edge, decision.Reason)
+	reason := decision.Reason
+	if len(normalized) < 2 && !decision.Conflict && reason == basetypes.ResolverReasonAmbiguousFallback {
+		reason = basetypes.ResolverReasonUnresolvedTarget
+	}
+	setResolverReason(edge, reason)
 	if len(normalized) == 0 {
 		delete(edge.Meta, basetypes.MetaCandidateEvidence)
 		edge.Meta[basetypes.MetaCandidateStatus] = basetypes.CandidateStatusUnresolved

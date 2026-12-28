@@ -21,9 +21,9 @@ const (
 	// persisted source-coordinate or diagnostic semantics, or shared source-admission policy change.
 	ParserContractRevision = 140
 	// ImportSemanticsRevision changes when import or re-export facts change.
-	ImportSemanticsRevision = 12
+	ImportSemanticsRevision = 13
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 137
+	ResolverRuleRevision = 138
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.

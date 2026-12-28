@@ -8,8 +8,120 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestStandardLibraryReceiverCallUsesCatalogDeclaration checks external declarations in the public call query.
+func TestStandardLibraryReceiverCallUsesCatalogDeclaration(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, source, target string
+		line                       int
+	}{
+		{
+			name: "Go context", file: "service.go", target: "context.Context.Err", line: 4,
+			source: "package service\nimport \"context\"\nfunc inspect(ctx context.Context) error {\n return ctx.Err()\n}\n",
+		},
+		{
+			name: "Java list", file: "Service.java", target: "java.util.List.size", line: 4,
+			source: "import java.util.List;\nclass Service {\n int inspect(List<String> items) {\n  return items.size();\n }\n}\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.EnableSemanticPhase = false
+			cfg.EnableStdlibCallableFallback = false
+			fixture := NewRepoFixture().SetGoMod("example.test/status").AddFile(tc.file, tc.source)
+			graph, _, _ := IndexFixture(t, fixture, cfg)
+			service, err := queryserv.NewService(graph)
+			require.NoError(t, err)
+			result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{
+				QueryType: "find_callees", Symbol: "inspect", Depth: 1,
+			})
+			require.NoError(t, err)
+			require.Len(t, result.Nodes, 1, "boundaries: %+v", result.Boundaries)
+			require.Len(t, result.Edges, 1)
+			require.Empty(t, result.Boundaries)
+			target, edge := result.Nodes[0], result.Edges[0]
+			require.Equal(t, tc.target, target.QualName)
+			require.Equal(t, basetypes.KindMethod, target.Kind)
+			require.Equal(t, basetypes.ModuleStandardLibrary, target.ModuleClass)
+			require.Equal(t, basetypes.ResolutionExternal, target.ResolutionState)
+			require.Empty(t, target.FilePath)
+			declaration := graph_testutil.Node(t, t.Context(), graph, target.ID)
+			require.Equal(t, basetypes.DeclarationSynthetic, declaration.DeclarationOrigin)
+			require.Empty(t, declaration.UnitID)
+			require.Equal(t, target.ID, edge.To)
+			require.Equal(t, tc.file, edge.SourceFile)
+			require.Equal(t, tc.line, edge.Line)
+		})
+	}
+}
+
+// TestExternalCallPreservesUnindexedImportBoundary checks imports and caller queries without semantic providers.
+func TestExternalCallPreservesUnindexedImportBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name, file, source, local, importPath, call, receiver, receiverType string
+		line, column                                                        int
+		moduleClass                                                         basetypes.ModuleClass
+	}{
+		{
+			name: "Go standard library receiver", file: "service.go",
+			source: "package service\nimport \"context\"\nfunc inspect(ctx context.Context) <-chan struct{} {\n return ctx.Done()\n}\n",
+			local:  "context", importPath: "context", call: "Done", receiver: "ctx", receiverType: "Context",
+			line: 4, column: 9, moduleClass: basetypes.ModuleStandardLibrary,
+		},
+		{
+			name: "TypeScript external receiver", file: "service.ts",
+			source: "import type { Reader } from 'vendor-sdk';\nexport function inspect(client: Reader) {\n return client.lookup();\n}\n",
+			local:  "Reader", importPath: "vendor-sdk", call: "lookup", receiver: "client", receiverType: "Reader",
+			line: 3, column: 9, moduleClass: basetypes.ModuleDependency,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.EnableGoAnalysis = false
+			fixture := NewRepoFixture().SetGoMod("example.test/status").AddFile(tc.file, tc.source)
+			graph, _, _ := IndexFixture(t, fixture, cfg)
+			fileNodes := graph_testutil.FileNodes(t, t.Context(), graph, tc.file)
+			require.NotEmpty(t, fileNodes)
+			node := fileNodes[0]
+			binding, found, err := graph.FindImportBindingInScopeContext(t.Context(), scope.CodeScope{
+				WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+				ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+			}, tc.file, tc.local)
+			require.NoError(t, err)
+			require.True(t, found)
+			require.Equal(t, tc.importPath, binding.ImportPath)
+			require.Equal(t, tc.moduleClass, binding.ModuleClass)
+			require.Empty(t, binding.TargetUnitID)
+			require.Empty(t, binding.CandidateUnitIDs)
+			require.Equal(t, basetypes.ResolutionExternal, binding.ResolutionState)
+
+			service, err := queryserv.NewService(graph)
+			require.NoError(t, err)
+			result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{
+				QueryType: "find_callees", Symbol: "inspect", ScopeID: node.ScopeID, Depth: 1,
+			})
+			require.NoError(t, err)
+			require.Empty(t, result.Nodes)
+			require.Empty(t, result.Edges)
+			require.Len(t, result.Boundaries, 1)
+			boundary := result.Boundaries[0]
+			require.Equal(t, tc.importPath, boundary.ImportPath)
+			require.Equal(t, tc.call, boundary.CallName)
+			require.Equal(t, tc.file, boundary.Edge.SourceFile)
+			require.Equal(t, tc.line, boundary.Edge.Line)
+			require.Equal(t, tc.column, boundary.Edge.SourceCol)
+			require.Equal(t, basetypes.ResolutionStateUnresolvedName, boundary.Edge.ResolutionState)
+			require.Empty(t, boundary.Candidates)
+			require.Equal(t, tc.receiver, boundary.Edge.Meta[basetypes.MetaReceiver])
+			require.Equal(t, tc.receiverType, boundary.Edge.Meta[basetypes.MetaReceiverType])
+			require.Equal(t, basetypes.ResolverReasonUnresolvedTarget, boundary.Reason)
+		})
+	}
+}
 
 func TestGoStandardLibraryImportBindingKeepsExternalClassification(t *testing.T) {
 	fixture := NewRepoFixture().SetGoMod("example.com/app").AddFile("main.go", "package main\n\nimport \"context\"\n\nfunc main() { _ = context.Background() }\n")

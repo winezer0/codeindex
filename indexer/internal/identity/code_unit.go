@@ -20,6 +20,15 @@ func ApplyCodeUnitIdentity(node *basetypes.Node) {
 		materializeScopedBoundaryState(node)
 		return
 	}
+	// A source-less external declaration belongs to the graph scope but has no
+	// source code unit in that scope.
+	if node.DeclarationOrigin == basetypes.DeclarationSynthetic &&
+		node.ResolutionState == basetypes.ResolutionExternal &&
+		!basetypes.HasSourcePath(node.FilePath) {
+		node.UnitID, node.UnitKind = "", ""
+		materializeScopedBoundaryState(node)
+		return
+	}
 	kind, logicalPath := CodeUnitCoordinates(node)
 	if logicalPath == "" {
 		materializeScopedBoundaryState(node)

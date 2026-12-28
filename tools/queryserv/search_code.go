@@ -159,6 +159,7 @@ func boundedDepth(requested, maximum int) int {
 func graphQueryCallResult(queryType string, result toolscontract.CallQueryResult) toolscontract.GraphQueryResult {
 	return toolscontract.GraphQueryResult{
 		QueryType: queryType, Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges,
+		Boundaries:   result.Boundaries,
 		ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}

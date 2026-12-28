@@ -206,9 +206,7 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	}
 	for _, alias := range aliases {
 		if imported, ok := ctx.importedSymbolForEdge(edge, alias); ok && imported.importPath != "" {
-			target.PkgName = imported.importPath
-			markResolvedImportPath(edge, imported.importPath)
-			applyReceiverImportBinding(edge, alias, imported.importPath)
+			applyBoundReceiverImport(edge, target, alias, imported)
 			return nil
 		}
 	}
@@ -222,14 +220,25 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	bindings := ctx.bindingsByFile[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}]
 	for _, binding := range bindings {
 		if containsString(aliases, binding.LocalName) && binding.ImportPath != "" {
-			target.PkgName = binding.ImportPath
-			markResolvedImportPath(edge, binding.ImportPath)
-			applyReceiverImportBinding(edge, binding.LocalName, binding.ImportPath)
+			applyBoundReceiverImport(edge, target, binding.LocalName, importedSymbolFromBinding(binding))
 			return nil
 		}
 	}
 	return nil
 }
+
+func applyBoundReceiverImport(edge *basetypes.Edge, target *basetypes.ToNode, alias string, imported importedSymbol) {
+	target.PkgName = imported.importPath
+	markResolvedImportPath(edge, imported.importPath)
+	// A named import can point to either a module or a qualified declaration.
+	// Only the latter can replace the receiver type with the import path.
+	if imported.bindingKind == basetypes.ImportBindingKindNamed && imported.name != "" &&
+		simpleTypeName(lastPathComp(imported.importPath)) != imported.name {
+		return
+	}
+	applyReceiverImportBinding(edge, alias, imported.importPath)
+}
+
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.Request, methodName string) (bool, error) {
 	e := request.Edge
 	if imported, ok := rustImportedNamespace(ctx, e, request.Target); ok {
@@ -248,6 +257,9 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 	}
 	if dynamicdispatch.IsEdge(e) {
 		return false, nil
+	}
+	if exactImportPath(e) == "" {
+		defer r.retainDeclaredReceiverImport(ctx, e)
 	}
 	receiverType := request.Receiver.TypeName
 	exactReceiverType := false
@@ -381,6 +393,41 @@ func (r *Resolver) receiverCallValueType(ctx *ResolverContext, edge *basetypes.E
 		return ""
 	}
 	return r.receiverNodeType(ctx, local, map[string]bool{})
+}
+
+// retainDeclaredReceiverImport keeps an imported annotation visible on an unresolved call.
+func (r *Resolver) retainDeclaredReceiverImport(ctx *ResolverContext, edge *basetypes.Edge) {
+	if !basetypes.IsUnresolvedTarget(edge.To) || exactImportPath(edge) != "" {
+		return
+	}
+	receiver := edgeReceiverName(edge)
+	local := r.receiverLocalNode(ctx, edge, receiver)
+	if local == nil && len(basetypes.CallReceiverValues(edge.Meta)) == 0 {
+		local = callableParameterNode(ctx, edge, receiver)
+	}
+	key := ctx.importBindingFileKeyForEdge(edge)
+	if local == nil || local.ScopeID != key.scopeID || canonicalGraphPath(local.FilePath) != key.filePath ||
+		local.Meta[basetypes.MetaTypeAnnotationState] != string(basetypes.TypeAnnotationExplicit) {
+		return
+	}
+	lookup := *edge
+	lookup.Meta = nil
+	selected := lexicalLookup(ctx, &lookup, receiver)
+	if selected.State != basetypes.LexicalBound || selected.Dynamic || selected.Deferred ||
+		!containsDeclaration(local, []basetypes.LexicalPosition{selected.Binding.Declaration}) {
+		return
+	}
+	importPath, typeName := splitReceiverType(r.receiverDeclaredNodeType(ctx, local))
+	if importPath == "" || typeName == "" {
+		return
+	}
+	for _, binding := range ctx.bindingsByFile[key] {
+		if binding.ImportPath == importPath {
+			markResolvedImportPath(edge, importPath)
+			edge.Meta[basetypes.MetaReceiverType] = typeName
+			return
+		}
+	}
 }
 
 // promotedMethodDepth returns the shortest valid Go embedding path.

@@ -1,3 +1,10 @@
+## 2026-12-28 External import bindings and unresolved calls
+
+- Source-less synthetic external declarations retain their graph scope without receiving a local code unit. Previously, the synthetic `context.Context` declaration acquired the caller's unit, which made the `context` import look locally resolved. The earlier catalog probe verified the declaration lookup path when a declaration was supplied.
+- The resolver retains the import path and receiver type on an unresolved call when an explicit annotation and matching lexical/import bindings identify the receiver. A named module import leaves the declared receiver type intact. A named import of a qualified declaration continues to qualify it. Missing declarations remain unresolved without generating a callee or reading an installed SDK.
+- The generic `find_callees` operation now forwards the unresolved boundaries already returned by the underlying query. Each boundary includes the call location and known facts. The resolver reports `unresolved_target` for an ambiguous fallback with fewer than two candidates and no recorded conflict. The query contract is v75. Import and resolver revisions are 13 and 138 so existing indexes are rebuilt for the new semantics.
+- Targeted package tests, indexer regressions, MGSAST tool tests and scoped `go vet` passed. Native SQLite indexing and read-only `find_callees` checks returned `context` / `ctx` / `Context` / `Err` with Go semantic analysis disabled and `vendor-sdk` / `client` / `Reader` / `lookup` with the dependency absent. Both imports remained external with no target or candidate units. SQLite `quick_check` passed for both databases.
+
 ## 2026-12-23 Unified chain algorithm ownership and contracts
 
 - Scope: implemented the approved first two steps only: document the existing algorithm contracts and move entry representation selection into chaindedup. The former independent entrydedup package is removed without aliases or forwarding wrappers. Both production consumers now use chaindedup.EntryCandidate and RetainEntries; EntrySelection retains the existing transient Primary/Alternatives indexes for provenance adaptation.
