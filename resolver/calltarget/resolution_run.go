@@ -286,6 +286,24 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			count++
 		}
 	}
+	javaSources := make(javaContextSources)
+	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
+		if err := runCtx.Err(); err != nil {
+			return count, err
+		}
+		oldKey := basetypes.EdgeKeyOf(e)
+		resolved, err := r.resolveJavaContextEdge(ctx, e, javaSources)
+		if err != nil {
+			return count, err
+		}
+		if resolved {
+			recordMutation(e, oldKey)
+			count++
+		}
+	}
 	for _, e := range edges {
 		if ctx.isFilteredCall(e) {
 			continue

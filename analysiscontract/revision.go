@@ -23,7 +23,7 @@ const (
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 13
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 140
+	ResolverRuleRevision = 141
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.
@@ -39,7 +39,7 @@ var extractorRevisions = map[string]int{
 	"csharp":     68,
 	"elixir":     1,
 	"go":         114,
-	"java":       64,
+	"java":       65,
 	"javascript": 47,
 	"kotlin":     43,
 	"mybatis":    1,
