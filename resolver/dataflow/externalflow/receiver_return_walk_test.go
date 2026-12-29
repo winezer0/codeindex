@@ -15,7 +15,7 @@ import (
 
 // TestReturnedLocalReceiverWalk follows a helper's recorded reference at its return horizon under one caller budget.
 func TestReturnedLocalReceiverWalk(t *testing.T) {
-	for _, name := range []string{"local", "future binding", "unknown return position", "wrong slot", "foreign", "scope error", "read error", "budget", "cancel", "cycle"} {
+	for _, name := range []string{"local", "read at return", "assignment at return", "future read", "future binding", "unknown return position", "wrong slot", "foreign", "scope error", "read error", "budget", "cancel", "cycle"} {
 		t.Run(name, func(t *testing.T) {
 			owner := executionTestNode(t, "owner", basetypes.KindFunction)
 			helper := executionTestNode(t, "helper", basetypes.KindFunction)
@@ -37,8 +37,17 @@ func TestReturnedLocalReceiverWalk(t *testing.T) {
 				policy: Policy{Execution: facts, ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil }}}
 			ctx, sentinel := t.Context(), errors.New("returned reference unavailable")
 			var wantError error
-			want := name == "local"
+			want := name == "local" || name == "read at return"
 			switch name {
+			case "read at return", "future read":
+				binding.StartLine, binding.StartCol = returned.Line, returned.SourceCol
+				binding.Meta[basetypes.MetaMemoryLocation] = local.ID
+				binding.Meta[basetypes.MetaValuePossibleObjects] = []string{parameter.ID}
+				if name == "future read" {
+					binding.StartCol++
+				}
+			case "assignment at return":
+				binding.StartLine, binding.StartCol = returned.Line, returned.SourceCol
 			case "future binding":
 				binding.StartLine = 6
 			case "unknown return position":

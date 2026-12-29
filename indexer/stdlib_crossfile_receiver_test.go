@@ -42,10 +42,43 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 					nodes := graph_testutil.AllNodes(t, t.Context(), store)
 					service, err := queryserv.NewService(store)
 					require.NoError(t, err)
+					for _, operation := range []string{"invalidSearchArity", "invalidDeleteArity", "projectSearch"} {
+						calls, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: operation, Depth: 1})
+						require.NoError(t, err)
+						for _, node := range calls.Nodes {
+							require.NotEqual(t, "java.lang.StringBuilder.indexOf", node.QualName)
+							require.NotEqual(t, "java.lang.StringBuilder.deleteCharAt", node.QualName)
+						}
+						if operation == "projectSearch" {
+							require.Len(t, calls.Nodes, 1)
+							require.Equal(t, "BuilderCases.java", calls.Nodes[0].FilePath)
+						} else {
+							require.NotEmpty(t, calls.Boundaries)
+						}
+					}
 					for _, tc := range []struct {
 						owner, source string
 						connected     bool
 					}{
+						{"crossFieldCallReturn", "fieldCallSuffix", true},
+						{"crossArrayCallReturn", "arrayCallSuffix", true},
+						{"crossFieldCallFresh", "freshCallSuffix", false},
+						{"crossFieldRebound", "fieldReboundSuffix", false},
+						{"crossSearch", "searchSeed", true},
+						{"crossSearch", "searchNeedle", true},
+						{"crossSearch", "searchOffset", true},
+						{"crossDelete", "deleteSeed", true},
+						{"crossDelete", "deleteIndex", true},
+						{"crossConditionalFieldReturn", "fieldChoiceSuffix", true},
+						{"crossLoopFieldReturn", "fieldLoopSuffix", true},
+						{"crossArrayFresh", "arrayFreshSuffix", false},
+						{"crossFieldOther", "otherFieldSuffix", false},
+						{"crossFieldReturn", "fieldSuffix", true},
+						{"crossFieldFresh", "fieldFreshSuffix", false},
+						{"crossArrayReturn", "arraySuffix", true},
+						{"crossArrayOther", "arrayOtherSuffix", false},
+						{"crossConditionalReturn", "conditionalSuffix", true},
+						{"crossLoopReturn", "loopSuffix", true},
 						{"crossReboundReturn", "reboundSuffix", false},
 						{"crossLocalReturn", "localSuffix", true},
 						{"crossRelayReturn", "relaySuffix", true},
@@ -66,7 +99,7 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 						{"crossAliasBefore", "snapshotSuffix", false},
 						{"crossCopy", "copySuffix", false},
 					} {
-						if !identity && (tc.owner == "crossReturned" || tc.owner == "crossDeepAlias" || tc.owner == "crossPartial" && tc.source == "partialChars") {
+						if !identity && (tc.owner == "crossReturned" || tc.owner == "crossDeepAlias" || tc.owner == "crossFieldCallReturn" || tc.owner == "crossArrayCallReturn" || tc.owner == "crossPartial" && tc.source == "partialChars") {
 							tc.connected = false
 						}
 						if !indirect && (tc.owner == "crossLocalReturn" || tc.owner == "crossRelayReturn") {
@@ -91,12 +124,26 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 							if !tc.connected {
 								return
 							}
+							if tc.source == "deleteIndex" {
+								for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
+									if edge.From == source {
+										require.NotEqual(t, "java.stringbuilder.deletecharat", edge.Meta[basetypes.MetaContentModel])
+									}
+								}
+							}
+							searchModel := false
 							for _, path := range result.Paths {
 								candidate := false
 								for _, edge := range path.Edges {
 									candidate = candidate || edge.Meta[basetypes.MetaValueProof] == basetypes.ValueProofCandidate
+									searchModel = searchModel || edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.indexof"
 								}
-								require.True(t, candidate, "cross-file alias dependencies cannot establish verified content")
+								if tc.owner != "crossSearch" {
+									require.True(t, candidate, "cross-file alias dependencies cannot establish verified content")
+								}
+							}
+							if tc.owner == "crossSearch" {
+								require.True(t, searchModel, "search dependencies must retain the actual declared model")
 							}
 						})
 					}

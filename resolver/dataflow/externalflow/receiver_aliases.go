@@ -86,15 +86,16 @@ func (pass *materializer) receiverReferenceAliases(ctx context.Context, use *bas
 	targets := append([]string{value}, index.objects[receiverBindingKey{use.From, value}]...)
 	for _, target := range uniqueReceiverValues(targets) {
 		for _, binding := range index.targets[receiverBindingKey{use.From, target}] {
+			object, _ := binding.Meta[basetypes.MetaMemoryLocation].(string)
+			atValueDefinition := target == value && object == value && binding.StartLine == use.Line && binding.StartCol == use.SourceCol
 			if binding.FilePath != use.SourceFile || binding.Meta[basetypes.MetaLoopDepth] == nil &&
 				binding.StartLine > 0 && binding.StartCol > 0 && use.Line > 0 && use.SourceCol > 0 &&
-				!beforePosition(binding.StartLine, binding.StartCol, use.Line, use.SourceCol) {
+				!atValueDefinition && !beforePosition(binding.StartLine, binding.StartCol, use.Line, use.SourceCol) {
 				continue
 			}
 			if err := pass.admit(use.From); err != nil {
 				return nil, err
 			}
-			object, _ := binding.Meta[basetypes.MetaMemoryLocation].(string)
 			objects := uniqueReceiverValues(append([]string{object}, basetypes.ValuePossibleObjects(binding.Meta)...))
 			if target != value && !slices.Contains(objects, value) {
 				continue
