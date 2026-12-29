@@ -21,7 +21,7 @@ func opaqueResultIdentity(edge *basetypes.Edge) (coveredOpaqueResult, bool) {
 		key.owner != "" && key.site != "" && key.file != "" && key.line > 0 && key.column > 0
 }
 
-// removeCoveredOpaqueResults removes stale fallback facts after exact call-target refinement.
+// removeCoveredOpaqueResults indexes admitted model dependencies and removes superseded complete-return fallback facts.
 func (pass *conservativeCalls) removeCoveredOpaqueResults(ctx context.Context, calls []conservativeInvocation) error {
 	covered := map[coveredOpaqueResult]bool{}
 	for _, call := range calls {
@@ -31,17 +31,18 @@ func (pass *conservativeCalls) removeCoveredOpaqueResults(ctx context.Context, c
 			}
 		}
 	}
-	if len(covered) == 0 {
-		return nil
-	}
 	edges, err := graph_store.ReadEdgesByKindStrict(ctx, pass.graph, basetypes.EdgeValueFlow)
 	if err != nil {
 		return err
 	}
 	var keys []basetypes.EdgeKey
+	pass.modeled = map[basetypes.EdgeKey]*basetypes.Edge{}
 	for edge := range edges {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if model, _ := edge.Meta[basetypes.MetaContentModel].(string); model != "" {
+			pass.modeled[basetypes.EdgeKeyOf(edge)] = edge
 		}
 		if edge.Origin != basetypes.OriginASTInferred || edge.Meta[basetypes.MetaValueAssumption] != basetypes.ValueAssumptionOpaqueCall {
 			continue
@@ -55,4 +56,20 @@ func (pass *conservativeCalls) removeCoveredOpaqueResults(ctx context.Context, c
 	}
 	_, err = pass.graph.RemoveEdgesByKeyContext(ctx, keys)
 	return err
+}
+
+// retainModeledDependency keeps an already executed effect's provenance when the same binding also needs opaque fallback.
+// Incomplete models still retain candidate proof and cannot discharge return uncertainty.
+func (pass *conservativeCalls) retainModeledDependency(edge *basetypes.Edge) {
+	modeled := pass.modeled[basetypes.EdgeKeyOf(edge)]
+	if modeled == nil || basetypes.DataflowEdgeIdentity(modeled) != basetypes.DataflowEdgeIdentity(edge) {
+		return
+	}
+	edge.Meta = graph_store.CloneEdge(modeled).Meta
+	edge.Meta[basetypes.MetaCandidate] = true
+	edge.Meta[basetypes.MetaValueProof] = basetypes.ValueProofCandidate
+	edge.Meta[basetypes.MetaValueAssumption] = basetypes.ValueAssumptionOpaqueCall
+	delete(edge.Meta, basetypes.MetaIndependentReturn)
+	delete(edge.Meta, basetypes.MetaCallableParameterCandidate)
+	delete(edge.Meta, basetypes.MetaRefContext)
 }

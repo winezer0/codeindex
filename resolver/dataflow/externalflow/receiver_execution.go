@@ -32,7 +32,7 @@ type receiverExecutionIndex struct {
 	callers        map[string][]receiverExecutionSite
 	arguments      map[receiverExecutionKey][]*basetypes.Edge
 	returnsByValue map[string][]*basetypes.Edge
-	returnAliases  map[string]map[int][]string
+	returnAliases  map[string]map[int][]*basetypes.Edge
 	captures       map[string]map[string]bool
 }
 
@@ -323,7 +323,7 @@ func receiverExecutionCanAffectUse(site receiverExecutionSite, use *basetypes.Ed
 // newReceiverExecutionIndex indexes exact call occurrences, parameter bindings and captures once per materialization.
 func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 	index := &receiverExecutionIndex{callers: map[string][]receiverExecutionSite{}, arguments: map[receiverExecutionKey][]*basetypes.Edge{},
-		returnsByValue: map[string][]*basetypes.Edge{}, returnAliases: map[string]map[int][]string{}, captures: map[string]map[string]bool{}}
+		returnsByValue: map[string][]*basetypes.Edge{}, returnAliases: map[string]map[int][]*basetypes.Edge{}, captures: map[string]map[string]bool{}}
 	if facts == nil {
 		return index
 	}
@@ -368,8 +368,7 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 		index.returnsByValue[binding.To] = append(index.returnsByValue[binding.To], binding)
 	}
 	for _, alias := range facts.ReturnAliases {
-		if alias == nil || alias.Kind != basetypes.EdgeValueFlow || alias.From == "" || !basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(alias.To).NodeKind) ||
-			basetypes.ToNodeFromID(alias.From).NodeKind != basetypes.KindParam {
+		if alias == nil || alias.Kind != basetypes.EdgeValueFlow || alias.From == "" || !basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(alias.To).NodeKind) {
 			continue
 		}
 		fact := basetypes.DataflowFactFromEdge(alias)
@@ -377,14 +376,9 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 			continue
 		}
 		if index.returnAliases[alias.To] == nil {
-			index.returnAliases[alias.To] = map[int][]string{}
+			index.returnAliases[alias.To] = map[int][]*basetypes.Edge{}
 		}
-		index.returnAliases[alias.To][fact.ReturnIndex] = append(index.returnAliases[alias.To][fact.ReturnIndex], alias.From)
-	}
-	for owner, slots := range index.returnAliases {
-		for slot, values := range slots {
-			index.returnAliases[owner][slot] = uniqueReceiverValues(values)
-		}
+		index.returnAliases[alias.To][fact.ReturnIndex] = append(index.returnAliases[alias.To][fact.ReturnIndex], alias)
 	}
 	for _, capture := range facts.Captures {
 		if capture == nil || capture.Kind != basetypes.EdgeCaptures || capture.From == "" || capture.To == "" {

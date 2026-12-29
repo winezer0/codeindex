@@ -45,6 +45,29 @@ func TestStdlibObservedCommonsCLIProjectPathChain(t *testing.T) {
 					boundaries = append(boundaries, boundary.CallName)
 				}
 				require.Equal(t, []string{"assertEquals"}, boundaries)
+				fileCalls, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "testCreateFile", Depth: 1})
+				require.NoError(t, err)
+				var fileNames, fileBoundaries []string
+				for _, node := range fileCalls.Nodes {
+					fileNames = append(fileNames, node.QualName)
+				}
+				for _, boundary := range fileCalls.Boundaries {
+					fileBoundaries = append(fileBoundaries, boundary.CallName)
+				}
+				require.Contains(t, fileNames, "java.io.File.getAbsoluteFile")
+				require.Contains(t, fileNames, "java.io.File.toString")
+				require.Contains(t, fileNames, "org.apache.commons.cli.TypeHandler.createFile")
+				require.Equal(t, []string{"assertEquals"}, fileBoundaries)
+				parameters, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "createValueTestParameters", Depth: 1})
+				require.NoError(t, err)
+				var parameterNames []string
+				for _, node := range parameters.Nodes {
+					parameterNames = append(parameterNames, node.QualName)
+				}
+				require.Contains(t, parameterNames, "java.io.File.toPath")
+				for _, boundary := range parameters.Boundaries {
+					require.NotEqual(t, "toPath", boundary.CallName)
+				}
 				t.Logf("original project: resolved=%v remaining_boundaries=%v", names, boundaries)
 			}
 			check()

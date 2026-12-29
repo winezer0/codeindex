@@ -37,7 +37,7 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 			indexed, err := idx.IndexCtx(t.Context(), root)
 			require.NoError(t, err)
 			require.Empty(t, indexed.FailedFiles)
-			check := func(stage string, identity bool) {
+			check := func(stage string, identity, indirect bool) {
 				t.Run(stage, func(t *testing.T) {
 					nodes := graph_testutil.AllNodes(t, t.Context(), store)
 					service, err := queryserv.NewService(store)
@@ -46,6 +46,10 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 						owner, source string
 						connected     bool
 					}{
+						{"crossReboundReturn", "reboundSuffix", false},
+						{"crossLocalReturn", "localSuffix", true},
+						{"crossRelayReturn", "relaySuffix", true},
+						{"crossLocalFresh", "localFreshSuffix", false},
 						{"crossReturned", "crossSuffix", true},
 						{"crossMutation", "mutateSuffix", true},
 						{"crossFresh", "freshSuffix", false},
@@ -63,6 +67,9 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 						{"crossCopy", "copySuffix", false},
 					} {
 						if !identity && (tc.owner == "crossReturned" || tc.owner == "crossDeepAlias" || tc.owner == "crossPartial" && tc.source == "partialChars") {
+							tc.connected = false
+						}
+						if !indirect && (tc.owner == "crossLocalReturn" || tc.owner == "crossRelayReturn") {
 							tc.connected = false
 						}
 						t.Run(tc.owner+"/"+tc.source, func(t *testing.T) {
@@ -95,23 +102,25 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 					}
 				})
 			}
-			check("indexed", true)
+			check("indexed", true, true)
 			original := string(files["BuilderRelay.java"])
 			fresh := strings.Replace(original, "identity(StringBuilder builder) { return builder; }", "identity(StringBuilder builder) { return new StringBuilder(); }", 1)
 			require.NotEqual(t, original, fresh)
 			for _, tc := range []struct {
-				stage, source string
-				identity      bool
-			}{{"fresh_replacement", fresh, false}, {"restored", original, true}} {
+				stage, source      string
+				identity, indirect bool
+			}{{"fresh_replacement", fresh, false, true},
+				{"indirect_fresh_replacement", strings.ReplaceAll(original, "StringBuilder local = builder;", "StringBuilder local = new StringBuilder();"), true, false},
+				{"restored", original, true, true}} {
 				require.NoError(t, os.WriteFile(filepath.Join(root, "BuilderRelay.java"), []byte(tc.source), 0600))
 				updated, err := idx.ReindexFilesContext(t.Context(), root, []string{"BuilderRelay.java"})
 				require.NoError(t, err)
 				require.Empty(t, updated.FailedFiles)
-				check(tc.stage, tc.identity)
+				check(tc.stage, tc.identity, tc.indirect)
 			}
 			require.NoError(t, idx.Close())
 			store = reopen()
-			check("reopened", true)
+			check("reopened", true, true)
 		})
 	}
 }
