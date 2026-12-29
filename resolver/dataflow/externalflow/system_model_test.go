@@ -23,6 +23,7 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 		{"java", "java.lang", "String", "strip", "java.string.strip", basetypes.SystemLayerStdlib, 0},
 		{"java", "java.lang", "String", "substring", "java.string.substring", basetypes.SystemLayerStdlib, 1},
 		{"java", "java.lang", "String", "substring", "java.string.substring", basetypes.SystemLayerStdlib, 2},
+		{"java", "java.lang", "Character", "toChars", "java.character.tochars", basetypes.SystemLayerStdlib, 1},
 		{"python", "", "str", "strip", "python.str.strip", basetypes.SystemLayerBuiltin, 0},
 		{"python", "", "str", "removeprefix", "python.str.removeprefix", basetypes.SystemLayerBuiltin, 1},
 		{"python", "", "str", "removesuffix", "python.str.removesuffix", basetypes.SystemLayerBuiltin, 1},
@@ -40,7 +41,7 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			invocation := Invocation{Call: call}
 			// Missing runtime and a different host platform must not suppress content evidence.
 			call.Meta[basetypes.MetaSystemPlatform] = "linux"
-			if tc.receiver == "" {
+			if tc.receiver == "" || tc.receiver == "Character" {
 				arg := graph_store.CloneEdge(call)
 				arg.From, arg.Kind = "input", basetypes.EdgeArgOf
 				arg.Meta[basetypes.MetaArgIndex] = 1

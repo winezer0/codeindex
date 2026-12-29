@@ -86,6 +86,38 @@ func Evaluate(expected, actual []string) basetypes.EvidenceVerdict {
 	return basetypes.EvidenceUnknown
 }
 
+// EvaluateLanguage excludes only proven contradictions under the language's conversion rules.
+// Java inheritance, boxing, null and array covariance need more than unequal spellings.
+func EvaluateLanguage(language string, expected, actual []string) basetypes.EvidenceVerdict {
+	if language != basetypes.LanguageJava {
+		return Evaluate(expected, actual)
+	}
+	if len(expected) == 0 || len(expected) != len(actual) {
+		return basetypes.EvidenceUnknown
+	}
+	complete := true
+	for i, wanted := range expected {
+		wanted, got := strings.TrimSpace(wanted), strings.TrimSpace(actual[i])
+		if wanted == "" || got == "" || got == "null" {
+			complete = false
+			continue
+		}
+		if wanted == got {
+			continue
+		}
+		// A statically non-array expression cannot be passed to a fixed array parameter.
+		// Generic spellings remain unknown rather than implying an array dimension.
+		if strings.HasSuffix(wanted, "[]") && !strings.Contains(got, "[") && !strings.ContainsAny(got, "<>?") {
+			return basetypes.EvidenceConflict
+		}
+		complete = false
+	}
+	if complete {
+		return basetypes.EvidenceMatch
+	}
+	return basetypes.EvidenceUnknown
+}
+
 // normalize removes representation-only Go type differences.
 func normalize(value string) string {
 	value = strings.TrimPrefix(strings.TrimSpace(value), "*")

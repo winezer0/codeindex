@@ -22,6 +22,7 @@ func TestCppOverloadSelection(t *testing.T) {
 	integer := cppTestCallable("integer", "int", "", 1)
 	decimal := cppTestCallable("decimal", "double", "", 1)
 	text := cppTestCallable("text", "string", "", 1)
+	cppPointerCandidate := cppTestCallable("pointer", "int", "p", 1)
 	optional := cppTestCallable("optional", "int,int", "", 1)
 	variadic := cppTestCallable("variadic", "int", "", 1)
 	variadic.Meta[basetypes.MetaCPPVariadic] = true
@@ -37,7 +38,14 @@ func TestCppOverloadSelection(t *testing.T) {
 		{"promotion", []string{"char"}, []*basetypes.Node{decimal, integer}, integer},
 		{"qualified text", []string{"const std::string&"}, []*basetypes.Node{integer, text}, text},
 		{"incompatible", []string{"Widget"}, []*basetypes.Node{integer, decimal}, nil},
+		{"single incompatible", []string{"Widget"}, []*basetypes.Node{integer}, nil},
+		{"single pointer to scalar", []string{"int*"}, []*basetypes.Node{integer}, nil},
+		{"pointer overload", []string{"int*"}, []*basetypes.Node{integer, cppPointerCandidate}, cppPointerCandidate},
+		{"const removal", []string{"const int*"}, []*basetypes.Node{cppPointerCandidate}, nil},
+		{"rvalue cannot bind mutable lvalue", []string{"int&&"}, []*basetypes.Node{cppTestCallable("reference", "int", "l", 1)}, nil},
 		{"unknown stays ambiguous", []string{""}, []*basetypes.Node{integer, decimal}, nil},
+		{"single unknown", []string{""}, []*basetypes.Node{integer}, nil},
+		{"unsupported pointer depth", []string{"int**"}, []*basetypes.Node{cppPointerCandidate}, nil},
 		{"same rank", []string{"int"}, []*basetypes.Node{integer, optional}, nil},
 		{"defaults", []string{"int", "int"}, []*basetypes.Node{integer, optional}, optional},
 		{"variadic", []string{"int", "string"}, []*basetypes.Node{optional, variadic}, variadic},
@@ -62,6 +70,9 @@ func TestCppConversionsKeepIndirectionBoundaries(t *testing.T) {
 		{"pointer", "int", "int", "p", "cp", 0},
 		{"promotion", "short", "int", "", "", 1},
 		{"arithmetic", "int", "double", "", "", 2},
+		{"no pointer arithmetic conversion", "int", "double", "p", "", 1 << 30},
+		{"no scalar to pointer", "short", "int", "", "p", 1 << 30},
+		{"no const removal", "int", "int", "cp", "p", 1 << 30},
 		{"null pointer", "null", "Widget", "", "p", 2},
 		{"null bool", "null", "bool", "", "", 3},
 		{"pointer bool", "Widget", "bool", "p", "", 2},

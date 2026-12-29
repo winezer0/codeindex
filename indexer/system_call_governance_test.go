@@ -36,6 +36,10 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 		{"python", "inspect", "str.strip", "", ""},
 		{"python", "decode", "bytes.decode", "", ""},
 		{"java", "whitespace", "java.lang.Character.isWhitespace", "", ""},
+		{"java", "identifier", "java.lang.Character.isJavaIdentifierPart", "", ""},
+		{"java", "codepoint", "java.lang.Character.toChars", "1.4", ""},
+		{"java", "codepoint", "java.lang.Character.toChars", "8", ""},
+		{"java", "codepoint", "java.lang.Character.toChars", "", ""},
 		{"java", "substring", "java.lang.String.substring", "", ""},
 		{"java", "slice", "java.lang.String.substring", "", ""},
 		{"python", "prefix", "str.removeprefix", "3.10", ""},
@@ -97,9 +101,9 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 	}
 }
 
-// TestSystemSubstringContentPersistence requires native receiver-to-result evidence on both backends.
+// TestSystemStringAndCharacterContentPersistence requires native content evidence on both backends.
 // Exact content provenance and SQLite parity remain correctness gates in short mode.
-func TestSystemSubstringContentPersistence(t *testing.T) {
+func TestSystemStringAndCharacterContentPersistence(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
 			root, err := testfixture.Path("others/system-call-governance/java")
@@ -120,7 +124,7 @@ func TestSystemSubstringContentPersistence(t *testing.T) {
 			check := func() {
 				nodes := graph_testutil.AllNodes(t, t.Context(), store)
 				edges := graph_testutil.AllEdges(t, t.Context(), store)
-				for _, name := range []string{"governSubstring", "governSlice"} {
+				for name, model := range map[string]string{"governSubstring": "java.string.substring", "governSlice": "java.string.substring", "governCodepoint": "java.character.tochars"} {
 					var owner string
 					for _, node := range nodes {
 						if node.Name == name && basetypes.IsCallableNodeKind(node.Kind) {
@@ -130,7 +134,7 @@ func TestSystemSubstringContentPersistence(t *testing.T) {
 					require.NotEmpty(t, owner)
 					found := false
 					for _, edge := range edges {
-						if edge.Kind != basetypes.EdgeValueFlow || edge.Meta[basetypes.MetaCallerCallable] != owner || edge.Meta[basetypes.MetaContentModel] != "java.string.substring" {
+						if edge.Kind != basetypes.EdgeValueFlow || edge.Meta[basetypes.MetaCallerCallable] != owner || edge.Meta[basetypes.MetaContentModel] != model {
 							continue
 						}
 						require.Equal(t, "value", basetypes.ToNodeFromID(edge.From).Name)
@@ -138,7 +142,7 @@ func TestSystemSubstringContentPersistence(t *testing.T) {
 						require.NotEmpty(t, edge.Meta[basetypes.MetaCallSiteID])
 						found = true
 					}
-					require.True(t, found, "missing native substring content in %s", name)
+					require.True(t, found, "missing native content in %s", name)
 				}
 			}
 			check()

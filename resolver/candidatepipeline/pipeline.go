@@ -83,7 +83,18 @@ func Filter(input Input) Evaluation {
 			})
 			continue
 		}
-		if input.DeclarationTypes != nil && argumentcompat.Evaluate(input.DeclarationTypes(candidate), input.ArgumentTypes) == basetypes.EvidenceConflict {
+		result.Retained = append(result.Retained, candidate)
+	}
+	return filterArgumentEvidence(input, result)
+}
+
+// filterArgumentEvidence applies conversion evidence only after identity, visibility and arity admission.
+func filterArgumentEvidence(input Input, result Evaluation) Evaluation {
+	input.Candidates = result.Retained
+	input = supportedArgumentEvidence(input)
+	result.Retained = make([]*basetypes.Node, 0, len(input.Candidates))
+	for _, candidate := range input.Candidates {
+		if argumentTypeConflict(input, candidate) {
 			result.Rejected = append(result.Rejected, Outcome{
 				Candidate: candidate, Reason: basetypes.CandidateExclusionArgumentTypeConflict,
 				ExclusionReason: basetypes.CandidateExclusionArgumentTypeConflict, Evidence: basetypes.EvidenceTypeInference,
@@ -101,6 +112,43 @@ func Filter(input Input) Evaluation {
 		result.Retained = nil
 	}
 	return result
+}
+
+// supportedArgumentEvidence requires a fixed exact Java signature before using partial
+// conversion knowledge to disambiguate overloads. An unknown surviving conversion
+// must not become a resolved target merely because a different overload was excluded.
+func supportedArgumentEvidence(input Input) Input {
+	if input.DeclarationTypes == nil {
+		return input
+	}
+	java := false
+	for _, candidate := range input.Candidates {
+		if candidate == nil || candidate.Language != basetypes.LanguageJava {
+			continue
+		}
+		java = true
+		if candidate.ArgCount == nil || candidate.ArgCount.Max == nil {
+			continue
+		}
+		if argumentcompat.EvaluateLanguage(candidate.Language, input.DeclarationTypes(candidate), input.ArgumentTypes) == basetypes.EvidenceMatch {
+			return input
+		}
+	}
+	if java {
+		input.ArgumentTypes = nil
+	}
+	return input
+}
+
+// argumentTypeConflict keeps Java vararg packing separate from fixed array parameters.
+func argumentTypeConflict(input Input, candidate *basetypes.Node) bool {
+	if input.DeclarationTypes == nil {
+		return false
+	}
+	if candidate.Language == basetypes.LanguageJava && candidate.ArgCount != nil && candidate.ArgCount.Max == nil {
+		return false
+	}
+	return argumentcompat.EvaluateLanguage(candidate.Language, input.DeclarationTypes(candidate), input.ArgumentTypes) == basetypes.EvidenceConflict
 }
 
 func policyExclusionReason(reason, language string) string {
