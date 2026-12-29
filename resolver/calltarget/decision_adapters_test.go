@@ -251,6 +251,10 @@ func TestReplaceConstructorCallWithInstantiation(t *testing.T) {
 	if !resolver.replaceConstructorCallWithInstantiation(ctx, call, "Service") {
 		t.Fatal("constructor call was not replaced")
 	}
+	if err := resolver.publishResolverMutations(ctx, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ctx.pendingReindexes = nil
 	if !resolver.hasResolvedInstantiationTarget(ctx, call, "Service") {
 		t.Fatal("resolved instantiation was not found")
 	}
@@ -260,6 +264,9 @@ func TestReplaceConstructorCallWithInstantiation(t *testing.T) {
 	}
 	if !resolver.removeDuplicateConstructorCall(ctx, duplicate) {
 		t.Fatal("duplicate constructor call was not removed")
+	}
+	if err := resolver.publishResolverMutations(ctx, nil, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 

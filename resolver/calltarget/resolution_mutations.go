@@ -5,6 +5,20 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// discardResolverEdge defers removals and prevents obsolete working edges from re-entering later passes.
+func (r *Resolver) discardResolverEdge(ctx *ResolverContext, edge *basetypes.Edge) bool {
+	if ctx == nil || edge == nil {
+		return false
+	}
+	if ctx.discardedEdges == nil {
+		ctx.discardedEdges = make(map[*basetypes.Edge]basetypes.EdgeKey)
+	}
+	if _, present := ctx.discardedEdges[edge]; !present {
+		ctx.discardedEdges[edge] = basetypes.EdgeKeyOf(edge)
+	}
+	return true
+}
+
 // publishResolverMutations commits duplicate removals and surviving replacements together.
 func (r *Resolver) publishResolverMutations(ctx *ResolverContext, removals []basetypes.EdgeKey, attributes map[*basetypes.Edge]struct{}) error {
 	if len(removals) == 0 && len(ctx.discardedEdges) == 0 {

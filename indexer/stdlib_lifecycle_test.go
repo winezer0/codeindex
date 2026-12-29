@@ -145,17 +145,15 @@ func TestStdlibObservedCommonsCLIPathChain(t *testing.T) {
 				for _, node := range result.Nodes {
 					targets = append(targets, node.QualName)
 				}
-				for _, target := range []string{"java.nio.file.Paths.get", "java.nio.file.Path.toAbsolutePath", "java.nio.file.Path.toUri", "java.net.URI.toURL"} {
+				for _, target := range []string{"java.nio.file.Paths.get", "java.nio.file.Path.toAbsolutePath", "java.nio.file.Path.toUri", "java.net.URI.toURL", "java.net.URL.toString"} {
 					require.Contains(t, targets, target)
 				}
 				var remaining []string
 				for _, boundary := range result.Boundaries {
 					remaining = append(remaining, boundary.CallName)
 				}
-				for _, name := range []string{"get", "toAbsolutePath", "toUri", "toURL"} {
-					require.NotContains(t, remaining, name)
-				}
-				// Unlisted and unindexed declarations retain their own boundaries.
+				require.ElementsMatch(t, []string{"createURL", "assertEquals"}, remaining)
+				// Unindexed application and dependency declarations retain their own boundaries.
 				t.Logf("original file: resolved=%d remaining_boundaries=%v", len(result.Nodes), remaining)
 			}
 			check()

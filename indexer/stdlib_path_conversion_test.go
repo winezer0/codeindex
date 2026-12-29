@@ -42,7 +42,7 @@ func TestStdlibPathConversionLifecycle(t *testing.T) {
 				for _, node := range calls.Nodes {
 					names = append(names, node.QualName)
 				}
-				require.ElementsMatch(t, []string{"java.nio.file.Paths.get", "java.nio.file.Path.toAbsolutePath", "java.nio.file.Path.toUri", "java.net.URI.toURL"}, names)
+				require.ElementsMatch(t, []string{"java.nio.file.Paths.get", "java.nio.file.Path.toAbsolutePath", "java.nio.file.Path.toUri", "java.net.URI.toURL", "java.net.URL.toString"}, names)
 				invalid, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governPathInvalid", Depth: 1})
 				require.NoError(t, err)
 				require.Empty(t, invalid.Nodes)
@@ -52,6 +52,15 @@ func TestStdlibPathConversionLifecycle(t *testing.T) {
 				require.Empty(t, homonym.Boundaries)
 				require.Len(t, homonym.Nodes, 1)
 				require.Equal(t, "service.CustomPath.toAbsolutePath", homonym.Nodes[0].QualName)
+				invalidURL, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governURLInvalid", Depth: 1})
+				require.NoError(t, err)
+				require.Empty(t, invalidURL.Nodes)
+				require.Len(t, invalidURL.Boundaries, 1)
+				homonymURL, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governURLSourceHomonym", Depth: 1})
+				require.NoError(t, err)
+				require.Empty(t, homonymURL.Boundaries)
+				require.Len(t, homonymURL.Nodes, 1)
+				require.Equal(t, "service.CustomURL.toString", homonymURL.Nodes[0].QualName)
 				var owner, source string
 				for _, node := range graph_testutil.AllNodes(t, t.Context(), store) {
 					if node.Name == "governPathConversions" && basetypes.IsCallableNodeKind(node.Kind) {
@@ -75,9 +84,17 @@ func TestStdlibPathConversionLifecycle(t *testing.T) {
 							models[model] = true
 						}
 					}
-					complete = complete || models["java.paths.get"] && models["java.path.to_absolute_path"] && models["java.path.to_uri"] && models["java.uri.to_url"]
+					complete = complete || models["java.paths.get"] && models["java.path.to_absolute_path"] && models["java.path.to_uri"] && models["java.uri.to_url"] && models["java.url.to_string"]
 				}
 				require.Equal(t, wantFlow, complete)
+				var urlResult bool
+				for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
+					if edge.Kind == basetypes.EdgeReturnsTo && edge.From != "" && basetypes.ToNodeFromID(edge.From).TypeName == "URL" {
+						urlResult = true
+						require.NotEqual(t, true, edge.Meta[basetypes.MetaIndependentReturn], "custom protocol handlers remain opaque")
+					}
+				}
+				require.True(t, urlResult)
 			}
 			check(true)
 			changed := strings.Replace(string(data), "Paths.get(value)", "Paths.get(\"fixed\")", 1)

@@ -94,31 +94,19 @@ func upgradeWeakOrigin(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	}
 	return false
 }
+
+// replaceConstructorCallWithInstantiation queues a constructor's original identity with the resolver batch.
 func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
 	candidate := constructorTypeCandidate(ctx, e, targetName)
 	if candidate == nil {
 		return false
 	}
-	replacement := &basetypes.Edge{
-		From:               e.From,
-		To:                 candidate.ID,
-		Kind:               basetypes.EdgeInstantiates,
-		SourceFile:         e.SourceFile,
-		Line:               e.Line,
-		SourceCol:          e.SourceCol,
-		ArgCount:           e.ArgCount,
-		TargetModuleClass:  e.TargetModuleClass,
-		ResolutionState:    e.ResolutionState,
-		TargetRelation:     e.TargetRelation,
-		ResolutionEvidence: e.ResolutionEvidence,
-		CallBoundaryKind:   e.CallBoundaryKind,
-		Origin:             basetypes.OriginASTResolved,
-	}
-	if _, err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{
-		Replacements: []basetypes.EdgeReplacement{{OldKey: basetypes.EdgeKeyOf(e), New: replacement}},
-	}); err != nil {
-		return false
-	}
+	oldKey := basetypes.EdgeKeyOf(e)
+	e.To, e.Kind = candidate.ID, basetypes.EdgeInstantiates
+	e.Origin, e.ResolutionState = basetypes.OriginASTResolved, basetypes.ResolutionResolved
+	e.TargetModuleClass = candidate.ModuleClass
+	basetypes.ClearCandidateEvidence(e)
+	ctx.pendingReindexes = append(ctx.pendingReindexes, graph_store.NewEdgeReindex(e, oldKey))
 	return true
 }
 
