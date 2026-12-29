@@ -100,21 +100,22 @@ type ExecutionFacts struct {
 type Coverage map[string]bool
 
 type materializer struct {
-	graph             graph_store.ContextGraphWriter
-	policy            Policy
-	activeCall        *basetypes.Edge
-	used              map[string]int
-	fields            map[string][]*basetypes.Edge
-	files             map[string][]*basetypes.Node
-	outputs           map[outputSite][]*basetypes.Node
-	callbacks         map[string]int
-	stateOrigins      map[string][]Invocation
-	stateReceivers    map[string][]Invocation
-	stateSites        map[outputSite]Invocation
-	stateDependencies map[string]map[string]bool
-	receiverBindings  map[string]*receiverBindingIndex
-	stateInvocations  []Invocation
-	receiverExecution *receiverExecutionIndex
+	graph               graph_store.ContextGraphWriter
+	policy              Policy
+	activeCall          *basetypes.Edge
+	used                map[string]int
+	fields              map[string][]*basetypes.Edge
+	files               map[string][]*basetypes.Node
+	outputs             map[outputSite][]*basetypes.Node
+	callbacks           map[string]int
+	stateOrigins        map[string][]Invocation
+	stateReceivers      map[string][]Invocation
+	stateSites          map[outputSite]Invocation
+	stateDependencies   map[string]map[string]bool
+	receiverBindings    map[string]*receiverBindingIndex
+	stateInvocations    []Invocation
+	stateReceiverOwners map[string][]Invocation
+	receiverExecution   *receiverExecutionIndex
 }
 
 // Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.
@@ -186,6 +187,9 @@ func (pass *materializer) materializeInvocation(ctx context.Context, invocation 
 		}
 	}
 	if err := pass.apply(ctx, invocation, model); err != nil {
+		return err
+	}
+	if err := pass.retainReceiverContent(ctx, invocation, model); err != nil {
 		return err
 	}
 	for _, result := range invocation.Results {

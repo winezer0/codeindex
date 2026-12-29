@@ -81,16 +81,40 @@ func (pass *materializer) receiverStateMutations(ctx context.Context, use *baset
 
 // crossOwnerReceiverMutations keeps only mutations whose actual invocation context binds the same receiver.
 func (pass *materializer) crossOwnerReceiverMutations(ctx context.Context, use *basetypes.Edge, object string) ([]receiverStateMutation, error) {
+	return pass.receiverMutationsAcrossOwners(ctx, use, object, nil)
+}
+
+type receiverMutationSources func(context.Context, Invocation) ([]string, error)
+
+// receiverMutationsAcrossOwners maps selected mutation inputs through the shared actual execution index.
+func (pass *materializer) receiverMutationsAcrossOwners(ctx context.Context, use *basetypes.Edge, object string, selectSources receiverMutationSources) ([]receiverStateMutation, error) {
+	if use == nil || pass.policy.Execution == nil || pass.policy.ValuesMatchOwner == nil {
+		return nil, nil
+	}
 	var result []receiverStateMutation
 	for _, invocation := range pass.stateInvocations {
-		if invocation.Call == nil || invocation.Call.From == use.From {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if invocation.Call == nil || invocation.Call.From == use.From || len(basetypes.CallReceiverValues(invocation.Call.Meta)) != 1 {
 			continue
 		}
-		contexts, err := pass.receiverExecutionContexts(ctx, use, invocation)
+		sources := invocationSources(invocation)
+		if selectSources != nil {
+			var err error
+			sources, err = selectSources(ctx, invocation)
+			if err != nil {
+				return nil, err
+			}
+			if len(sources) == 0 {
+				continue
+			}
+		}
+		contexts, err := pass.receiverExecutionContextsForSources(ctx, use, invocation, sources)
 		if err != nil {
 			return nil, err
 		}
-		var sources []string
+		sources = nil
 		matched := false
 		for _, execution := range contexts {
 			same, err := pass.receiverContextMatchesObject(ctx, use, execution.receiver, object)
@@ -115,6 +139,11 @@ func (pass *materializer) crossOwnerReceiverMutations(ctx context.Context, use *
 
 // receiverExecutionContexts walks exact local calls, captured closures and spawned closures back to the use owner.
 func (pass *materializer) receiverExecutionContexts(ctx context.Context, use *basetypes.Edge, invocation Invocation) ([]receiverExecutionContext, error) {
+	return pass.receiverExecutionContextsForSources(ctx, use, invocation, invocationSources(invocation))
+}
+
+// receiverExecutionContextsForSources preserves content-port selection while mapping actual invocation inputs.
+func (pass *materializer) receiverExecutionContextsForSources(ctx context.Context, use *basetypes.Edge, invocation Invocation, sources []string) ([]receiverExecutionContext, error) {
 	if use == nil || invocation.Call == nil || pass.policy.Execution == nil || pass.policy.ValuesMatchOwner == nil {
 		return nil, nil
 	}
@@ -126,7 +155,6 @@ func (pass *materializer) receiverExecutionContexts(ctx context.Context, use *ba
 		pass.receiverExecution = newReceiverExecutionIndex(pass.policy.Execution)
 	}
 	index := pass.receiverExecution
-	sources := invocationSources(invocation)
 	var result []receiverExecutionContext
 	var walk func(string, string, []string, map[string]bool, *basetypes.Edge, bool) error
 	walk = func(owner, receiver string, values []string, seen map[string]bool, rootCall *basetypes.Edge, spawned bool) error {
@@ -254,67 +282,27 @@ func receiverArgumentSources(call *basetypes.Edge, parameter string, index *rece
 	return uniqueReceiverValues(result)
 }
 
-// receiverContextMatchesObject checks the root receiver without weakening exact allocation identity.
+// receiverContextMatchesObject admits possible aliases only for mutation dependencies and default-state invalidation.
 func (pass *materializer) receiverContextMatchesObject(ctx context.Context, use *basetypes.Edge, receiver, object string) (bool, error) {
 	if receiver == object {
 		return true, nil
 	}
-	aliases, err := pass.returnedReceiverAliases(ctx, use, object)
+	left, err := pass.receiverAliasValues(ctx, use, receiver)
 	if err != nil {
 		return false, err
 	}
-	for _, alias := range aliases {
-		if alias == receiver {
-			return true, nil
-		}
+	right, err := pass.receiverAliasValues(ctx, use, object)
+	if err != nil {
+		return false, err
 	}
-	bound, found, exact, err := pass.receiverObject(ctx, use, receiver)
-	return found && exact && bound == object, err
-}
-
-// returnedReceiverAliases follows one exact call result to a parameter that the
-// callee returns in the same slot, then maps that parameter to the actual input.
-func (pass *materializer) returnedReceiverAliases(ctx context.Context, use *basetypes.Edge, value string) ([]string, error) {
-	if use == nil || value == "" || pass.policy.Execution == nil || pass.policy.ValuesMatchOwner == nil {
-		return nil, nil
-	}
-	if pass.receiverExecution == nil {
-		pass.receiverExecution = newReceiverExecutionIndex(pass.policy.Execution)
-	}
-	index := pass.receiverExecution
-	var aliases []string
-	for _, binding := range index.returnsByValue[value] {
-		fact := basetypes.DataflowFactFromEdge(binding)
-		if binding.From == "" || fact.CallerCallable != use.From || !fact.HasReturnIndex || !receiverReturnBindingValid(binding) {
-			continue
-		}
-		var site *basetypes.Edge
-		for _, candidate := range index.callers[binding.From] {
-			if candidate.call.From == use.From && candidate.call.To == binding.From && SameInvocation(candidate.call, binding) &&
-				receiverExecutionCanAffectUse(candidate, use) {
-				site = candidate.call
-				break
+	for _, a := range left {
+		for _, b := range right {
+			if a == b {
+				return true, nil
 			}
 		}
-		if site == nil {
-			continue
-		}
-		for _, parameter := range index.returnAliases[binding.From][fact.ReturnIndex] {
-			if err := pass.admit(use.From); err != nil {
-				return nil, err
-			}
-			aliases = append(aliases, receiverArgumentSources(site, parameter, index)...)
-		}
 	}
-	return uniqueReceiverValues(aliases), nil
-}
-
-// receiverReturnBindingValid accepts only a complete actual return occurrence.
-func receiverReturnBindingValid(edge *basetypes.Edge) bool {
-	fact := basetypes.DataflowFactFromEdge(edge)
-	return edge != nil && edge.Kind == basetypes.EdgeReturnsTo && edge.From != "" && edge.To != "" &&
-		fact.CallerCallable != "" && fact.CallSiteID != "" && fact.OccurrenceID != "" &&
-		edge.SourceFile != "" && edge.Line > 0 && edge.SourceCol > 0 && fact.HasReturnIndex && fact.ReturnIndex >= 0
+	return false, nil
 }
 
 // receiverExecutionCanAffectUse excludes only a known later synchronous invocation.

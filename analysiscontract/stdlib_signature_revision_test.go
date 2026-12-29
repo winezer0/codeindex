@@ -13,10 +13,10 @@ func TestSignatureRevisionsRejectPreviousGraphs(t *testing.T) {
 		name   string
 		change func(*ContractMetadata)
 	}{
-		{"parser", func(m *ContractMetadata) { m.ParserContractRevision = 145 }},
-		{"resolver", func(m *ContractMetadata) { m.ResolverRuleRevision = 147 }},
+		{"parser", func(m *ContractMetadata) { m.ParserContractRevision = 146 }},
+		{"resolver", func(m *ContractMetadata) { m.ResolverRuleRevision = 148 }},
 		{"catalog", func(m *ContractMetadata) { m.StdlibCatalogRevision = 31 }},
-		{"java", func(m *ContractMetadata) { m.ExtractorRevisions["java"] = 68 }},
+		{"java", func(m *ContractMetadata) { m.ExtractorRevisions["java"] = 69 }},
 		{"python", func(m *ContractMetadata) { m.ExtractorRevisions["python"] = 78 }},
 		{"go", func(m *ContractMetadata) { m.ExtractorRevisions["go"] = 114 }},
 	} {
