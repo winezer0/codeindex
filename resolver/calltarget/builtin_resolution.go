@@ -11,6 +11,8 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/callshape"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/langmeta/system"
 )
 
@@ -240,7 +242,11 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 		}
 		fact := callresolution.FactoryBindingFact{ReturnPosition: edgeReturnPosition(binding), Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
 		if callee := r.returnsToCallee(ctx, binding); callee != nil {
-			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: callee.ArgCount}
+			shape := callshape.FromEdge(binding)
+			if calls := ctx.callsiteCalls(binding); len(calls) == 1 {
+				shape = callshape.FromEdge(calls[0])
+			}
+			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: shape.Arity, ArgumentTypes: shape.ArgumentTypes}
 		}
 		result = append(result, fact)
 	}
@@ -256,6 +262,7 @@ func (factoryCatalogAdapter) LookupFactory(language, packagePath, name, receiver
 		spec, ok = lookupMethodResultAPI(language, packagePath, receiverType, name)
 	}
 	result := callresolution.FactorySpec{
+		Signatures:       spec.signatures,
 		ResultProjection: spec.resultProjection,
 		Language:         spec.language, PackagePath: spec.packagePath,
 		ReturnTypes: spec.returnTypes, AwaitedReturnType: spec.awaitedReturnType, ReturnPackage: spec.returnPackage, ArgCount: spec.argCount,
@@ -266,7 +273,7 @@ func (factoryCatalogAdapter) LookupFactory(language, packagePath, name, receiver
 // LookupMethod adapts a receiver method catalog entry to resolution facts.
 func (factoryCatalogAdapter) LookupMethod(language, packagePath, receiverType, methodName string) (callresolution.FactoryMethodSpec, bool) {
 	spec, ok := lookupReceiverAPIByPath(language, packagePath, receiverType, methodName)
-	return callresolution.FactoryMethodSpec{ArgCount: spec.argCount}, ok
+	return callresolution.FactoryMethodSpec{ArgCount: spec.argCount, Signatures: spec.signatures}, ok
 }
 
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
@@ -274,6 +281,17 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		return false, nil
 	}
 	language := edgeLanguage(e)
+	if spec.layer == basetypes.SystemLayerStdlib {
+		method, ok := stdlib.LookupReceiverMethod(language, spec.packageName(), receiverType, methodName)
+		shape := callshape.FromEdge(e)
+		shape.Arity = receiverCallArgCount(e)
+		if !ok {
+			return false, nil
+		}
+		if _, ok = stdlib.MatchMethod(method, shape); !ok {
+			return false, nil
+		}
+	}
 	qualName := receiverType + "." + methodName
 	if spec.pkgName != "" {
 		qualName = spec.pkgName + "." + qualName

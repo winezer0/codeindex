@@ -53,9 +53,7 @@ func NodeInfoFromNode(node *basetypes.Node) toolscontract.NodeInfo {
 		ParameterKind: parameterKind, ParameterSourceName: sourceName, Variadic: variadic,
 		ReferenceMode: referenceMode, ReceiverBinding: receiver,
 	}
-	if condition, ok := node.Meta[basetypes.MetaCallableAvailability].(string); ok && condition != "" {
-		result.Meta = map[string]any{basetypes.MetaCallableAvailability: condition}
-	}
+	result.Meta = basetypes.SystemCallableMetadata(node.Meta)
 	return result
 }
 

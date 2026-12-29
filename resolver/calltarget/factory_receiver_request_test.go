@@ -242,6 +242,8 @@ func TestFactoryReceiverRequestObservesMutations(t *testing.T) {
 	other.Language, other.ArgCount = basetypes.LanguagePython, basetypes.ArityPtr(basetypes.ExactArity(1))
 	other.InitNodeID()
 	fixture.ctx.nodeByID[other.ID], fixture.binding.From = &other, other.ID
+	// Actual invocation arity belongs to the return binding, independently of the shared declaration.
+	fixture.binding.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(1))
 	fixture.binding.Meta[basetypes.MetaCallResultAwaited] = true
 	fixture.binding.Meta[basetypes.MetaCallResultSucceeded] = true
 	fixture.binding.Meta[basetypes.MetaReturnPosition] = 2

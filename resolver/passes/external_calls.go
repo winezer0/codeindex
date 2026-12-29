@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
@@ -360,13 +361,15 @@ func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, la
 	if target.NodeKind == basetypes.KindMethod {
 		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalCallName(target, target.PkgName))
 		if ok {
-			return stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+			_, ok = stdlib.MatchMethod(method, callshape.FromEdge(edge))
+			return ok
 		}
 		return enableStdlibCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindMethod)
 	}
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalCallName(target, target.PkgName))
 	if ok {
-		return stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+		_, ok = stdlib.MatchFunction(function, callshape.FromEdge(edge))
+		return ok
 	}
 	return enableStdlibCallableFallback && stdlib.AllowsCallableFallback(language, target.PkgName, basetypes.KindFunction)
 }

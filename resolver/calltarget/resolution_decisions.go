@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 )
 
 // concreteCallHasStructuralEvidence checks receiver evidence before promotion.
@@ -286,6 +287,7 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 }
 
 type resolverFactorySpec struct {
+	signatures        []callshape.Signature
 	resultProjection  string
 	awaitedReturnType string
 	returnPackage     string
@@ -298,6 +300,7 @@ type resolverFactorySpec struct {
 	origin            string
 }
 type resolverMethodSpec struct {
+	signatures   []callshape.Signature
 	language     string
 	packagePath  string
 	receiverType string

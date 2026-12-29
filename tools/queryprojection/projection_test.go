@@ -12,9 +12,10 @@ import (
 
 // TestCompactNodeRetainsDetachedAvailability keeps deployment conditions in public call queries.
 func TestCompactNodeRetainsDetachedAvailability(t *testing.T) {
-	node := &basetypes.Node{Meta: map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`, "private": "omitted"}}
+	const signatures = `[{"arity":{"min":1,"max":1},"return_types":["str"]}]`
+	node := &basetypes.Node{Meta: map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`, basetypes.MetaCallableSignatures: signatures, "private": "omitted"}}
 	result := NodeInfoFromNode(node)
-	want := map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`}
+	want := map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`, basetypes.MetaCallableSignatures: signatures}
 	if !reflect.DeepEqual(result.Meta, want) {
 		t.Fatalf("conditions=%v want=%v", result.Meta, want)
 	}

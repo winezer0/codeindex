@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -31,6 +32,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 	}
 	if factory, ok := stdlib.LookupFactoryReturn(language, packagePath, name); ok {
 		return resolverFactorySpec{
+			signatures:       factory.Signatures,
 			resultProjection: factoryResultProjection(factory.ContentModel),
 			language:         factory.Language, packagePath: factory.PackagePath,
 			name: factory.Name, returnTypes: append([]string(nil), factory.ReturnTypes...), awaitedReturnType: factory.AwaitedReturnType, returnPackage: factory.ReturnPackage,
@@ -360,10 +362,18 @@ func knownStdlibTarget(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	}
 	if target.NodeKind == basetypes.KindMethod {
 		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalTargetName(target))
-		return ok && stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+		if !ok {
+			return false
+		}
+		_, ok = stdlib.MatchMethod(method, callshape.FromEdge(edge))
+		return ok
 	}
 	function, ok := stdlib.LookupFunction(language, target.PkgName, externalTargetName(target))
-	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+	if !ok {
+		return false
+	}
+	_, ok = stdlib.MatchFunction(function, callshape.FromEdge(edge))
+	return ok
 }
 
 // valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.

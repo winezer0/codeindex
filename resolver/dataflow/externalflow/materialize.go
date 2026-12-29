@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/valueflow"
@@ -276,6 +277,10 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 			if !ok {
 				return nil
 			}
+			method, ok = stdlib.MatchMethod(method, callshape.FromEdge(call))
+			if !ok {
+				return nil
+			}
 			model, arity = method.ContentModel, method.ArgCount
 		}
 	} else {
@@ -287,6 +292,10 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 			model, arity = function.ContentModel, function.ArgCount
 		} else {
 			function, ok := stdlib.LookupFunction(target.Language, target.PkgName, target.Name)
+			if !ok {
+				return nil
+			}
+			function, ok = stdlib.MatchFunction(function, callshape.FromEdge(call))
 			if !ok {
 				return nil
 			}
