@@ -33,6 +33,8 @@ type IndexConfig struct {
 	WorkspaceID string
 	// RuntimeEnvironment explicitly overrides automatically detected runtime capabilities when non-empty.
 	RuntimeEnvironment basetypes.RuntimeEnvironment
+	// SystemEnvironments supplies explicit target versions and OS values by language.
+	SystemEnvironments map[string]basetypes.SystemEnvironment
 	// EnableFuncShape controls whether to keep function parameter/generic parameter/closure nodes.
 	EnableFuncShape bool
 	// EnableTypeShape controls whether to keep type alias/composition edges.

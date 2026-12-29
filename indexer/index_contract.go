@@ -60,6 +60,9 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 			configuredFullValueFlow(idx.config.ParserOptions),
 		)
 	}
+	if found && !analysiscontract.SystemEnvironmentContractMatches(state.AnalysisContractSnapshot, idx.config.SystemEnvironments) {
+		stale = true
+	}
 	if !stale {
 		return false, nil
 	}

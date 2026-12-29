@@ -23,7 +23,7 @@ func (r *Resolver) resolveCatalogPreludeCallable(ctx *ResolverContext, edge *bas
 	if lookup.State != basetypes.LexicalAbsent || lookup.Deferred || lookup.Dynamic {
 		return false, nil
 	}
-	request := system.ResolveRequest{Language: edgeLanguage(edge), Name: target.Name, Kind: target.NodeKind}
+	request := system.ResolveRequest{Language: edgeLanguage(edge), Name: target.Name, Kind: target.NodeKind, Environment: basetypes.SystemEnvironmentFromMeta(edge.Meta)}
 	if request.Language == basetypes.LanguageCpp {
 		path := cppQualifiedCallName(edge, lookup.Binding)
 		if split := strings.LastIndex(path, cppCatalogQualifierSeparator); split >= 0 {
@@ -270,6 +270,9 @@ func (factoryCatalogAdapter) LookupMethod(language, packagePath, receiverType, m
 }
 
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
+	if !catalogTargetAvailable(e, basetypes.ToNode{Language: edgeLanguage(e), SystemLayer: spec.layer, PkgName: spec.packageName(), TypeName: receiverType, Name: methodName, NodeKind: basetypes.KindMethod}) {
+		return false, nil
+	}
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(e)) {
 		return false, nil
 	}

@@ -1,0 +1,90 @@
+package externalflow
+
+import (
+	"context"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+	"testing"
+)
+
+// TestSystemStringModelsPropagateContent verifies actual input-to-result effects without sanitizer claims.
+func TestSystemStringModelsPropagateContent(t *testing.T) {
+	for _, tc := range []struct {
+		language, pkg, receiver, name, id string
+		layer                             basetypes.SystemLayer
+		argc                              int
+	}{
+		{"go", "strings", "", "TrimSpace", "go.strings.trimspace", basetypes.SystemLayerStdlib, 1},
+		{"java", "java.lang", "String", "trim", "java.string.trim", basetypes.SystemLayerStdlib, 0},
+		{"python", "", "str", "strip", "python.str.strip", basetypes.SystemLayerBuiltin, 0},
+		{"python", "", "str", "removeprefix", "python.str.removeprefix", basetypes.SystemLayerBuiltin, 1},
+	} {
+		t.Run(tc.language, func(t *testing.T) {
+			graph := graph_memory.New()
+			arity := basetypes.ExactArity(tc.argc)
+			kind := basetypes.KindFunction
+			if tc.receiver != "" {
+				kind = basetypes.KindMethod
+			}
+			target := (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).ToNodeID()
+			call := &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, ArgCount: &arity, SourceFile: "service", Line: 1, SourceCol: 1,
+				Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence", basetypes.MetaCallerCallable: "owner"}}
+			invocation := Invocation{Call: call}
+			call.Meta[basetypes.MetaSystemVersion] = "3.10"
+			if tc.receiver == "" {
+				arg := graph_store.CloneEdge(call)
+				arg.From, arg.Kind = "input", basetypes.EdgeArgOf
+				arg.Meta[basetypes.MetaArgIndex] = 1
+				invocation.Arguments = []*basetypes.Edge{arg}
+			} else {
+				call.Meta[basetypes.MetaCallReceiverValues] = []string{"input"}
+			}
+			result := graph_store.CloneEdge(call)
+			result.From, result.To, result.Kind = target, "output", basetypes.EdgeReturnsTo
+			result.Meta[basetypes.MetaReturnPosition] = 0
+			invocation.Results = []*basetypes.Edge{result}
+			model := modelForCall(call)
+			require.NotNil(t, model)
+			require.Equal(t, tc.id, model.ID)
+			covered, err := Materialize(t.Context(), graph, []Invocation{invocation}, Policy{ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil }})
+			require.NoError(t, err)
+			require.True(t, covered[basetypes.StableEdgeSignature(result)])
+			sequence, err := graph_store.ReadEdgesByKindStrict(t.Context(), graph, basetypes.EdgeValueFlow)
+			require.NoError(t, err)
+			matched := false
+			for edge := range sequence {
+				if edge.From == "input" && edge.To == "output" {
+					matched = true
+				}
+			}
+			require.True(t, matched)
+			wrong := basetypes.ExactArity(10)
+			call.ArgCount = &wrong
+			require.Nil(t, modelForCall(call))
+			call.ArgCount = &arity
+			call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer}).ToNodeID()
+			require.Nil(t, modelForCall(call))
+		})
+	}
+}
+
+// TestSystemVersionGatesBehavior rejects a resolved-looking target without matching runtime evidence.
+func TestSystemVersionGatesBehavior(t *testing.T) {
+	arity := basetypes.ExactArity(1)
+	target := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "removeprefix", TypeName: "str", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}).ToNodeID()
+	for _, tc := range []struct {
+		version string
+		modeled bool
+	}{{"3.9", true}, {"3.10", true}, {"3.8", false}, {"", false}} {
+		t.Run(tc.version, func(t *testing.T) {
+			call := &basetypes.Edge{To: target, ArgCount: &arity, Meta: map[string]any{basetypes.MetaSystemVersion: tc.version}}
+			model := modelForCall(call)
+			require.Equal(t, tc.modeled, model != nil)
+			if tc.modeled {
+				require.Equal(t, "python.str.removeprefix", model.ID)
+			}
+		})
+	}
+}

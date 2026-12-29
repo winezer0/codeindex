@@ -44,6 +44,7 @@ func (idx *Indexer) buildParserContext(relPath, lang string) (*basetypes.ParserC
 		TSAliasCache:       ctx.TSAliasCache,
 		ImportNames:        idx.importNames.Names(lang),
 		RuntimeEnvironment: idx.config.RuntimeEnvironment,
+		SystemEnvironment:  idx.config.SystemEnvironments[lang],
 	}
 	return parserctx.Build(input)
 }
