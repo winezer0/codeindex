@@ -270,9 +270,6 @@ func (factoryCatalogAdapter) LookupMethod(language, packagePath, receiverType, m
 }
 
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
-	if !catalogTargetAvailable(e, basetypes.ToNode{Language: edgeLanguage(e), SystemLayer: spec.layer, PkgName: spec.packageName(), TypeName: receiverType, Name: methodName, NodeKind: basetypes.KindMethod}) {
-		return false, nil
-	}
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(e)) {
 		return false, nil
 	}

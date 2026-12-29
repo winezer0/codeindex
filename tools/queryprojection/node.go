@@ -43,7 +43,7 @@ func NodeInfoFromNode(node *basetypes.Node) toolscontract.NodeInfo {
 	sourceName, _ := node.Meta[basetypes.MetaParameterSourceName].(string)
 	variadic, _ := node.Meta[basetypes.MetaVariadic].(bool)
 	receiver, _ := node.Meta[basetypes.MetaReceiverBinding].(string)
-	return toolscontract.NodeInfo{
+	result := toolscontract.NodeInfo{
 		ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName,
 		TypeName: node.TypeName, ResolutionState: node.ResolutionState,
 		Package: node.PkgName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine,
@@ -53,6 +53,10 @@ func NodeInfoFromNode(node *basetypes.Node) toolscontract.NodeInfo {
 		ParameterKind: parameterKind, ParameterSourceName: sourceName, Variadic: variadic,
 		ReferenceMode: referenceMode, ReceiverBinding: receiver,
 	}
+	if condition, ok := node.Meta[basetypes.MetaCallableAvailability].(string); ok && condition != "" {
+		result.Meta = map[string]any{basetypes.MetaCallableAvailability: condition}
+	}
+	return result
 }
 
 // nodeMetadataInt accepts persisted and in-memory numeric representations.

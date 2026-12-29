@@ -16,6 +16,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
 	"github.com/winezer0/codeindex/resolver/syntheticresolve"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/system"
 )
 
 // resolveUnresolvedMethodCandidates records catalog candidates when a method
@@ -305,6 +306,7 @@ func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWrit
 	if ctx == nil || ctx.context == nil || graph == nil || node == nil {
 		return graph_store.ErrNilContext
 	}
+	system.AnnotateNodeAvailability(node)
 	previous := ctx.nodeByID[node.ID]
 	if node.Kind == basetypes.KindFile || previous != nil && previous.Kind == basetypes.KindFile {
 		// A borrowed file may already have changed units, even if the following backend operation fails.

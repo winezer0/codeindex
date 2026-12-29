@@ -18,8 +18,10 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 	}{
 		{"go", "strings", "", "TrimSpace", "go.strings.trimspace", basetypes.SystemLayerStdlib, 1},
 		{"java", "java.lang", "String", "trim", "java.string.trim", basetypes.SystemLayerStdlib, 0},
+		{"java", "java.lang", "String", "strip", "java.string.strip", basetypes.SystemLayerStdlib, 0},
 		{"python", "", "str", "strip", "python.str.strip", basetypes.SystemLayerBuiltin, 0},
 		{"python", "", "str", "removeprefix", "python.str.removeprefix", basetypes.SystemLayerBuiltin, 1},
+		{"python", "", "str", "removesuffix", "python.str.removesuffix", basetypes.SystemLayerBuiltin, 1},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			graph := graph_memory.New()
@@ -32,7 +34,8 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			call := &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, ArgCount: &arity, SourceFile: "service", Line: 1, SourceCol: 1,
 				Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence", basetypes.MetaCallerCallable: "owner"}}
 			invocation := Invocation{Call: call}
-			call.Meta[basetypes.MetaSystemVersion] = "3.10"
+			// Missing runtime and a different host platform must not suppress content evidence.
+			call.Meta[basetypes.MetaSystemPlatform] = "linux"
 			if tc.receiver == "" {
 				arg := graph_store.CloneEdge(call)
 				arg.From, arg.Kind = "input", basetypes.EdgeArgOf
@@ -70,14 +73,14 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 	}
 }
 
-// TestSystemVersionGatesBehavior rejects a resolved-looking target without matching runtime evidence.
-func TestSystemVersionGatesBehavior(t *testing.T) {
+// TestSystemVersionDoesNotSuppressBehavior preserves content across deployment assumptions.
+func TestSystemVersionDoesNotSuppressBehavior(t *testing.T) {
 	arity := basetypes.ExactArity(1)
 	target := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "removeprefix", TypeName: "str", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}).ToNodeID()
 	for _, tc := range []struct {
 		version string
 		modeled bool
-	}{{"3.9", true}, {"3.10", true}, {"3.8", false}, {"", false}} {
+	}{{"3.9", true}, {"3.10", true}, {"3.8", true}, {"", true}} {
 		t.Run(tc.version, func(t *testing.T) {
 			call := &basetypes.Edge{To: target, ArgCount: &arity, Meta: map[string]any{basetypes.MetaSystemVersion: tc.version}}
 			model := modelForCall(call)

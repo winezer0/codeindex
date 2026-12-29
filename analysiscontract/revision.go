@@ -20,11 +20,11 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity,
 	// persisted source-coordinate or diagnostic semantics, or shared source-admission policy change.
-	ParserContractRevision = 141
+	ParserContractRevision = 142
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 13
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 142
+	ResolverRuleRevision = 143
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.

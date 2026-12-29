@@ -11,7 +11,6 @@ import (
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
-	"github.com/winezer0/parser/langmeta/system"
 	"github.com/winezer0/parser/modelutils/valueflow"
 )
 
@@ -247,9 +246,6 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return nil
 	}
-	if !system.CallableAvailable(system.SymbolIdentity{Language: target.Language, Layer: target.SystemLayer, Package: target.PkgName, Receiver: target.TypeName, Name: target.Name, Kind: target.NodeKind, Environment: basetypes.SystemEnvironmentFromMeta(call.Meta)}) {
-		return nil
-	}
 	if target.SystemLayer == basetypes.SystemLayerBuiltin {
 		name := target.Name
 		if target.TypeName != "" {
@@ -320,9 +316,6 @@ func typedUnresolvedReceiverModel(call *basetypes.Edge, target basetypes.ToNode)
 		language, _ = call.Meta[basetypes.MetaModuleLanguage].(string)
 	}
 	method, ok := externalapi.LookupReceiverMethod(language, packagePath, receiverType, methodName)
-	if !method.Availability.Allows(basetypes.SystemEnvironmentFromMeta(call.Meta)) {
-		return nil
-	}
 	if !ok || call.ArgCount == nil || !call.ArgCount.IsExact() || method.ArgCount == nil || !method.ArgCount.Contains(call.ArgCount.Min) {
 		return nil
 	}

@@ -75,9 +75,6 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 		ArgumentTypes: argumentcompat.EdgeTypes(e),
 		IsCallable:    func(candidate *basetypes.Node) bool { return isCallableCandidate(candidate) },
 		PolicyDecision: func(candidate *basetypes.Node) callablepolicy.Decision {
-			if !catalogNodeAvailable(e, candidate) {
-				return callablepolicy.Decision{Compatibility: callablepolicy.Rejected}
-			}
 			// Catalog nodes have no source-container access boundary.
 			if isBuiltinNode(candidate) {
 				return callablepolicy.Decision{Compatibility: callablepolicy.Compatible}

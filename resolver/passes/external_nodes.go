@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
+	"github.com/winezer0/parser/langmeta/system"
 )
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
@@ -49,6 +50,7 @@ func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraph
 		basetypes.MetaExternalCall: true,
 		basetypes.MetaImportPath:   toNode.PkgName,
 	})
+	system.AnnotateNodeAvailability(node)
 	return node, nil
 }
 

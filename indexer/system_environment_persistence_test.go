@@ -1,6 +1,9 @@
 package indexer_test
 
 import (
+	"path/filepath"
+	"testing"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -10,9 +13,46 @@ import (
 	"github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-	"path/filepath"
-	"testing"
 )
+
+// TestSystemAuditAcrossProjectsAndIncremental preserves calls in projects declaring different environments.
+// This deterministic storage regression is a correctness gate even in short mode.
+func TestSystemAuditAcrossProjectsAndIncremental(t *testing.T) {
+	root, err := testfixture.Path("others/system-call-governance/projects")
+	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := graph_sqlite.Open(path)
+	require.NoError(t, err)
+	cfg := indexer.DefaultConfig()
+	cfg.CrashIsolation, cfg.EnableSemanticPhase, cfg.EnableGoAnalysis = false, false, false
+	cfg.MaxWorkers = 1
+	idx, err := indexer.New(store, indexer.NewRegistry(), cfg, nil)
+	require.NoError(t, err)
+	_, err = idx.IndexCtx(t.Context(), root)
+	require.NoError(t, err)
+	assertProjects := func() {
+		service, err := queryserv.NewService(store)
+		require.NoError(t, err)
+		for _, symbol := range []string{"governLegacyPrefix", "governModernPrefix"} {
+			result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: symbol, Depth: 1})
+			require.NoError(t, err)
+			require.Empty(t, result.Boundaries)
+			require.Len(t, result.Nodes, 1)
+			require.Equal(t, "removeprefix", result.Nodes[0].Name)
+			require.Equal(t, `{"since":"3.9"}`, result.Nodes[0].Meta[basetypes.MetaCallableAvailability])
+		}
+	}
+	assertProjects()
+	_, err = idx.ReindexFilesContext(t.Context(), root, []string{"legacy/service.py", "modern/service.py"})
+	require.NoError(t, err)
+	assertProjects()
+	require.NoError(t, idx.Close())
+	require.NoError(t, store.Close())
+	store, err = graph_sqlite.Open(path)
+	require.NoError(t, err)
+	defer store.Close()
+	assertProjects()
+}
 
 // TestSystemEnvironmentRebuildAndReopen checks fresh memory graphs and persistent contract replacement.
 func TestSystemEnvironmentRebuildAndReopen(t *testing.T) {
@@ -41,6 +81,11 @@ func TestSystemEnvironmentRebuildAndReopen(t *testing.T) {
 					if want {
 						require.Len(t, result.Nodes, 1)
 						require.Empty(t, result.Boundaries)
+						condition := `{"since":"3.9"}`
+						if language == "c" {
+							condition = `{"platforms":["windows"]}`
+						}
+						require.Equal(t, condition, result.Nodes[0].Meta[basetypes.MetaCallableAvailability])
 					} else {
 						require.Empty(t, result.Nodes)
 						require.Len(t, result.Boundaries, 1)
@@ -66,13 +111,13 @@ func TestSystemEnvironmentRebuildAndReopen(t *testing.T) {
 					if backend == "sqlite" && step > 0 {
 						require.True(t, indexed.ContextContractRebuilt)
 					}
-					assertCall(step%2 == 0)
+					assertCall(true)
 					require.NoError(t, idx.Close())
 					if backend == "sqlite" {
 						require.NoError(t, store.(interface{ Close() error }).Close())
 						store, err = graph_sqlite.Open(path)
 						require.NoError(t, err)
-						assertCall(step%2 == 0)
+						assertCall(true)
 					}
 				}
 				if backend == "sqlite" {

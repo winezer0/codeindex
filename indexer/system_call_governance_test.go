@@ -26,20 +26,21 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 		{"java", "lookup", "java.util.Map.get", "", ""},
 		{"java", "append", "java.lang.StringBuilder.append", "", ""},
 		{"java", "strip", "java.lang.String.strip", "11", ""},
-		{"java", "strip", "", "8", ""},
-		{"java", "strip", "", "", ""},
+		{"java", "strip", "java.lang.String.strip", "8", ""},
+		{"java", "strip", "java.lang.String.strip", "", ""},
+		{"java", "index", "java.lang.String.indexOf", "", ""},
 		{"python", "inspect", "str.strip", "", ""},
 		{"python", "decode", "bytes.decode", "", ""},
 		{"python", "prefix", "str.removeprefix", "3.10", ""},
-		{"python", "prefix", "", "3.8", ""},
-		{"python", "prefix", "", "", ""},
+		{"python", "prefix", "str.removeprefix", "3.8", ""},
+		{"python", "prefix", "str.removeprefix", "", ""},
 		{"python", "exception", "SyntaxError", "", ""},
 		{"rust", "inspect", "alloc::vec.Vec.len", "", ""},
 		{"rust", "option", "core::option.Option.is_some", "", ""},
 		{"c", "inspect", "string.h.strlen", "", ""},
 		{"c", "process", "windows.h.GetCurrentProcessId", "", "windows"},
-		{"c", "process", "", "", "linux"},
-		{"c", "process", "", "", ""},
+		{"c", "process", "windows.h.GetCurrentProcessId", "", "linux"},
+		{"c", "process", "windows.h.GetCurrentProcessId", "", ""},
 		{"cpp", "inspect", "string.string.size", "", ""},
 		{"csharp", "inspect", "System.string.Trim", "", ""},
 		{"javascript", "inspect", "JSON.parse", "", ""},
@@ -80,6 +81,9 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 			}
 			require.Equal(t, tc.target, actual)
 			require.Empty(t, result.Nodes[0].FilePath)
+			if tc.symbol == "strip" || tc.symbol == "prefix" || tc.symbol == "process" {
+				require.NotEmpty(t, result.Nodes[0].Meta[basetypes.MetaCallableAvailability])
+			}
 			require.Len(t, result.Edges, 1)
 			require.Contains(t, []string{basetypes.OriginASTResolved, basetypes.OriginASTInferred}, result.Edges[0].Origin)
 		})

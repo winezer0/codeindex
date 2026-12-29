@@ -430,9 +430,6 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	if packagePath == "" || name == "" || (kind != basetypes.KindFunction && kind != basetypes.KindMethod) {
 		return false, nil
 	}
-	if !catalogTargetAvailable(edge, basetypes.ToNode{Language: language, PkgName: packagePath, TypeName: target.TypeName, Name: name, NodeKind: kind}) {
-		return false, nil
-	}
 	var arity *basetypes.ArityRange
 	exact := false
 	moduleClass := basetypes.ModuleStandardLibrary
@@ -628,9 +625,6 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextFactRead
 
 // resolveExternalMethod creates a canonical external method node for a typed receiver.
 func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.Edge, spec resolverMethodSpec) (bool, error) {
-	if !catalogTargetAvailable(edge, basetypes.ToNode{Language: spec.language, PkgName: spec.packagePath, TypeName: spec.receiverType, Name: spec.name, NodeKind: basetypes.KindMethod}) {
-		return false, nil
-	}
 	if r == nil || r.graph == nil || edge == nil || spec.packagePath == "" || spec.name == "" {
 		return false, nil
 	}
