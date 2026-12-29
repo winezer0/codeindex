@@ -49,16 +49,26 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 					switch language {
 					case "java":
 						checks = []callCheck{{"governAppendSlice", "java.lang.StringBuilder.append", 13},
+							{"governPaths", "java.nio.file.Paths.get", 2}, {"governPathsEmpty", "", 0},
 							{"governAppendGap", "", 0}, {"governExec", "java.lang.Runtime.exec", 6}, {"governExecOverflow", "", 0}}
+						checks = append(checks, callCheck{"governRuntimeInvalid", "", 0})
+						checks = append(checks, callCheck{"governRuntimeShadow", "", 0}, callCheck{"governPathsShadow", "", 0})
 						models["governAppendSlice"] = map[string][]string{"java.stringbuilder.append": {"suffix"}}
+						models["governPaths"] = map[string][]string{"java.paths.get": {"suffix"}}
 						models["governBuilderText"] = map[string][]string{"java.stringbuilder.append": {"suffix"}, "java.stringbuilder.tostring": {}}
+						models["governPartialWrite"] = map[string][]string{"java.stringbuilder.append": {"seed", "suffix"}, "java.stringbuilder.tostring": {}}
+						for _, name := range []string{"governReturnedReceiver", "governChainedReceiver", "governIndependentReceiver", "governBeforeMutation"} {
+							models[name] = map[string][]string{"java.stringbuilder.append": {"suffix"}, "java.stringbuilder.tostring": {}}
+						}
 					case "go":
 						checks = []callCheck{{"governClean", "path/filepath.Clean", 0}, {"governJoin", "path/filepath.Join", 0}}
 						models["governClean"] = map[string][]string{"go.filepath.clean": {"value"}}
 						models["governJoin"] = map[string][]string{"go.filepath.join": {"base", "value"}}
 					case "python":
 						checks = []callCheck{{"governJoin", "os.path.join", 2}}
+						checks = append(checks, callCheck{"governJoinExpanded", "os.path.join", 2}, callCheck{"governJoinMixed", "", 0}, callCheck{"governJoinUnknown", "os.path.join", 2})
 						models["governJoin"] = map[string][]string{"python.ospath.join": {"base", "value"}}
+						models["governJoinExpanded"] = map[string][]string{"python.ospath.join": {"base", "value"}}
 					}
 					for _, check := range checks {
 						result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: check.symbol, Depth: 1})
@@ -84,6 +94,26 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 						}
 					}
 					nodes := graph_testutil.AllNodes(t, t.Context(), store)
+					if language == "java" {
+						result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governRuntimeChain", Depth: 1})
+						require.NoError(t, err)
+						require.Empty(t, result.Boundaries)
+						var targets []string
+						for _, node := range result.Nodes {
+							targets = append(targets, node.QualName)
+						}
+						require.ElementsMatch(t, []string{"java.lang.Runtime.getRuntime", "java.lang.Runtime.exec"}, targets)
+					}
+					if language == "python" {
+						result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governJoinBytesDecode", Depth: 1})
+						require.NoError(t, err)
+						require.Empty(t, result.Boundaries)
+						var decoded bool
+						for _, node := range result.Nodes {
+							decoded = decoded || node.Name == "decode" && node.TypeName == "bytes"
+						}
+						require.True(t, decoded, "selected variadic return type must reach the producing-call factory consumer")
+					}
 					edges := graph_testutil.AllEdges(t, t.Context(), store)
 					for ownerName, expected := range models {
 						owner := ""
@@ -110,28 +140,35 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 								require.True(t, seen[name], "%s missing input %s for %s; observed %v", ownerName, name, model, seen)
 							}
 						}
-						if ownerName == "governBuilderText" {
-							var source string
-							for _, edge := range edges {
-								if edge.Kind == basetypes.EdgeValueFlow && edge.Meta[basetypes.MetaCallerCallable] == owner && edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append" && basetypes.ToNodeFromID(edge.From).Name == "suffix" {
-									source = edge.From
-								}
+						if language == "java" && ownerName != "governAppendSlice" && ownerName != "governPaths" {
+							sourceNames := []string{"suffix"}
+							if ownerName == "governPartialWrite" {
+								sourceNames = append(sourceNames, "seed")
 							}
-							require.NotEmpty(t, source)
-							require.Equal(t, basetypes.KindParam, basetypes.ToNodeFromID(source).NodeKind)
-							flow, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{source}, TargetIDs: []string{owner},
-								FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, MaxDepth: 12, Limit: 20, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeValueFlow}}})
-							require.NoError(t, err)
-							var connected bool
-							for _, path := range flow.Paths {
-								var appendModel, toStringModel bool
-								for _, edge := range path.Edges {
-									appendModel = appendModel || edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append"
-									toStringModel = toStringModel || edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.tostring"
+							for _, sourceName := range sourceNames {
+								var source string
+								for _, edge := range edges {
+									if edge.Kind == basetypes.EdgeValueFlow && edge.Meta[basetypes.MetaCallerCallable] == owner && edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append" && basetypes.ToNodeFromID(edge.From).Name == sourceName {
+										source = edge.From
+									}
 								}
-								connected = connected || appendModel && toStringModel
+								require.NotEmpty(t, source)
+								require.Equal(t, basetypes.KindParam, basetypes.ToNodeFromID(source).NodeKind)
+								flow, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{source}, TargetIDs: []string{owner},
+									FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, MaxDepth: 12, Limit: 20, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeValueFlow}}})
+								require.NoError(t, err)
+								var connected bool
+								for _, path := range flow.Paths {
+									var appendModel, toStringModel bool
+									for _, edge := range path.Edges {
+										appendModel = appendModel || edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append"
+										toStringModel = toStringModel || edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.tostring"
+									}
+									connected = connected || appendModel && toStringModel
+								}
+								wantConnected := ownerName != "governIndependentReceiver" && ownerName != "governBeforeMutation"
+								require.Equal(t, wantConnected, connected, "%s receiver content must respect aliases, object identity and evaluation order", ownerName)
 							}
-							require.True(t, connected, "actual input must reach the final return through receiver mutation and consumption")
 						}
 					}
 				}

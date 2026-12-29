@@ -242,10 +242,7 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 		}
 		fact := callresolution.FactoryBindingFact{ReturnPosition: edgeReturnPosition(binding), Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
 		if callee := r.returnsToCallee(ctx, binding); callee != nil {
-			shape := callshape.FromEdge(binding)
-			if calls := ctx.callsiteCalls(binding); len(calls) == 1 {
-				shape = callshape.FromEdge(calls[0])
-			}
+			shape := bindingCallShape(ctx, binding)
 			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: shape.Arity, ArgumentTypes: shape.ArgumentTypes}
 		}
 		result = append(result, fact)
@@ -254,6 +251,16 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 }
 
 type factoryCatalogAdapter struct{}
+
+// bindingCallShape shares actual invocation facts across catalog return and factory consumers.
+func bindingCallShape(ctx *ResolverContext, binding *basetypes.Edge) callshape.Call {
+	if ctx != nil {
+		if calls := ctx.callsiteCalls(binding); len(calls) == 1 {
+			return callshape.FromEdge(calls[0])
+		}
+	}
+	return callshape.FromEdge(binding)
+}
 
 // LookupFactory adapts a factory catalog entry to resolution facts.
 func (factoryCatalogAdapter) LookupFactory(language, packagePath, name, receiverType string) (callresolution.FactorySpec, bool) {

@@ -384,6 +384,10 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 	if e == nil || e.Meta == nil {
 		return false
 	}
+	mode, _ := e.Meta[basetypes.MetaCallReceiverMode].(string)
+	if (mode == basetypes.CallReceiverBound || mode == basetypes.CallReceiverExplicit) && len(basetypes.CallReceiverValues(e.Meta)) > 0 {
+		return true
+	}
 	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
 	return strings.TrimSpace(receiver) != ""
 }
