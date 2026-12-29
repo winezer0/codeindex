@@ -57,13 +57,20 @@ func discoverFiles(ctx context.Context, plan Plan, patterns []compiledPattern) (
 			diagnostics.SkippedFiles++
 			return nil
 		}
-		relative, relErr := filepath.Rel(target, path)
+		relative, relErr := filepath.Rel(root, path)
 		if relErr != nil {
 			return relErr
 		}
 		resultPath := filepath.ToSlash(relative)
 		if plan.Policy.Glob != "" {
-			matched, matchErr := matchesGlob(plan.Policy.Glob, resultPath)
+			queryRelative, queryErr := filepath.Rel(target, path)
+			if queryErr != nil {
+				return queryErr
+			}
+			if queryRelative == "." {
+				queryRelative = filepath.Base(path)
+			}
+			matched, matchErr := matchesGlob(plan.Policy.Glob, filepath.ToSlash(queryRelative))
 			if matchErr != nil {
 				return matchErr
 			}

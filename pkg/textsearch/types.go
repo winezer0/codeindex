@@ -33,8 +33,8 @@ type Pattern struct {
 	Expression      string
 	CaseInsensitive bool
 	Extensions      []string
-	AllowedFiles    []string
-	AllowedPrefixes []string
+	AllowedFiles    []string // Repository-root-relative files, independent of Plan.Path.
+	AllowedPrefixes []string // Repository-root-relative prefixes, independent of Plan.Path.
 }
 
 // FilePolicy controls repository discovery and content normalization.
@@ -83,13 +83,13 @@ type Plan struct {
 // byte offsets are zero-based and refer to the original source snapshot.
 type Match struct {
 	PatternID   string
-	FilePath    string
-	StartByte   int // Zero-based byte offset in the original source snapshot, inclusive.
-	EndByte     int // Zero-based byte offset in the original source snapshot, exclusive.
-	StartLine   int // One-based source line.
-	EndLine     int // One-based line of the exclusive end position.
-	StartColumn int // One-based UTF-8 byte column.
-	EndColumn   int // One-based UTF-8 byte column of the exclusive end position.
+	FilePath    string // Slash-separated path relative to Plan.Root, independent of Plan.Path.
+	StartByte   int    // Zero-based byte offset in the original source snapshot, inclusive.
+	EndByte     int    // Zero-based byte offset in the original source snapshot, exclusive.
+	StartLine   int    // One-based source line.
+	EndLine     int    // One-based line of the exclusive end position.
+	StartColumn int    // One-based UTF-8 byte column.
+	EndColumn   int    // One-based UTF-8 byte column of the exclusive end position.
 	MatchedText string
 	LineText    string
 	ContextText string

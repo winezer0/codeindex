@@ -93,10 +93,11 @@ type GrepCodeRequest struct {
 	Glob            string   `json:"glob,omitempty"`
 	CaseInsensitive bool     `json:"case_insensitive,omitempty"`
 	MaxResults      int      `json:"max_results,omitempty"`
-	AllowedPaths    []string `json:"allowed_paths,omitempty"`
+	AllowedPaths    []string `json:"allowed_paths,omitempty"` // Repository-root-relative file allowlist.
 }
 
 // GrepCodeMatch is one raw text search match.
+// FilePath is repository-root-relative regardless of the request's search path.
 type GrepCodeMatch struct {
 	FilePath string `json:"file_path"`
 	Line     int    `json:"line"`

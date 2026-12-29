@@ -14,10 +14,10 @@ type Request struct {
 	Glob            string
 	CaseInsensitive bool
 	MaxResults      int
-	AllowedPaths    []string
+	AllowedPaths    []string // Repository-root-relative files, independent of Path.
 }
 type Match struct {
-	FilePath string `json:"file_path"`
+	FilePath string `json:"file_path"` // Repository-root-relative, including for a single-file search.
 	Line     int    `json:"line"`
 	Content  string `json:"content"`
 }
