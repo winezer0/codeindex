@@ -2,11 +2,13 @@ package externalflow
 
 import (
 	"context"
+	"testing"
+
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"testing"
 )
 
 // TestSystemStringModelsPropagateContent verifies actual input-to-result effects without sanitizer claims.
@@ -19,11 +21,13 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 		{"go", "strings", "", "TrimSpace", "go.strings.trimspace", basetypes.SystemLayerStdlib, 1},
 		{"java", "java.lang", "String", "trim", "java.string.trim", basetypes.SystemLayerStdlib, 0},
 		{"java", "java.lang", "String", "strip", "java.string.strip", basetypes.SystemLayerStdlib, 0},
+		{"java", "java.lang", "String", "substring", "java.string.substring", basetypes.SystemLayerStdlib, 1},
+		{"java", "java.lang", "String", "substring", "java.string.substring", basetypes.SystemLayerStdlib, 2},
 		{"python", "", "str", "strip", "python.str.strip", basetypes.SystemLayerBuiltin, 0},
 		{"python", "", "str", "removeprefix", "python.str.removeprefix", basetypes.SystemLayerBuiltin, 1},
 		{"python", "", "str", "removesuffix", "python.str.removesuffix", basetypes.SystemLayerBuiltin, 1},
 	} {
-		t.Run(tc.language, func(t *testing.T) {
+		t.Run(tc.id, func(t *testing.T) {
 			graph := graph_memory.New()
 			arity := basetypes.ExactArity(tc.argc)
 			kind := basetypes.KindFunction
@@ -43,6 +47,12 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 				invocation.Arguments = []*basetypes.Edge{arg}
 			} else {
 				call.Meta[basetypes.MetaCallReceiverValues] = []string{"input"}
+				for position := 1; position <= tc.argc; position++ {
+					arg := graph_store.CloneEdge(call)
+					arg.From, arg.Kind = "selector", basetypes.EdgeArgOf
+					arg.Meta[basetypes.MetaArgIndex] = position
+					invocation.Arguments = append(invocation.Arguments, arg)
+				}
 			}
 			result := graph_store.CloneEdge(call)
 			result.From, result.To, result.Kind = target, "output", basetypes.EdgeReturnsTo
@@ -58,7 +68,9 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			require.NoError(t, err)
 			matched := false
 			for edge := range sequence {
+				require.NotEqual(t, "selector", edge.From, "selector arguments are not returned content")
 				if edge.From == "input" && edge.To == "output" {
+					require.Equal(t, tc.id, edge.Meta[basetypes.MetaContentModel])
 					matched = true
 				}
 			}
@@ -67,6 +79,10 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			call.ArgCount = &wrong
 			require.Nil(t, modelForCall(call))
 			call.ArgCount = &arity
+			if tc.language == basetypes.LanguageJava {
+				call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: "vendor", Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).ToNodeID()
+				require.Nil(t, modelForCall(call), "vendor homonyms cannot acquire a standard-library model")
+			}
 			call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer}).ToNodeID()
 			require.Nil(t, modelForCall(call))
 		})

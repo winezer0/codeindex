@@ -6,12 +6,16 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
+	"github.com/winezer0/parser/tsmgr"
 )
 
 // TestSystemCallGovernanceNative verifies core native catalog admission without SDK providers.
@@ -31,6 +35,9 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 		{"java", "index", "java.lang.String.indexOf", "", ""},
 		{"python", "inspect", "str.strip", "", ""},
 		{"python", "decode", "bytes.decode", "", ""},
+		{"java", "whitespace", "java.lang.Character.isWhitespace", "", ""},
+		{"java", "substring", "java.lang.String.substring", "", ""},
+		{"java", "slice", "java.lang.String.substring", "", ""},
 		{"python", "prefix", "str.removeprefix", "3.10", ""},
 		{"python", "prefix", "str.removeprefix", "3.8", ""},
 		{"python", "prefix", "str.removeprefix", "", ""},
@@ -86,6 +93,58 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 			}
 			require.Len(t, result.Edges, 1)
 			require.Contains(t, []string{basetypes.OriginASTResolved, basetypes.OriginASTInferred}, result.Edges[0].Origin)
+		})
+	}
+}
+
+// TestSystemSubstringContentPersistence requires native receiver-to-result evidence on both backends.
+// Exact content provenance and SQLite parity remain correctness gates in short mode.
+func TestSystemSubstringContentPersistence(t *testing.T) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			root, err := testfixture.Path("others/system-call-governance/java")
+			require.NoError(t, err)
+			store, reopen := callableParameterStore(t, backend)
+			options := pipeline.FullValueFlowOptions()
+			cfg := indexer.DefaultConfig()
+			cfg.CrashIsolation, cfg.EnableSemanticPhase, cfg.EnableGoAnalysis = false, false, false
+			cfg.MaxWorkers, cfg.ParserOptions = 1, options
+			cfg.SystemEnvironments = map[string]basetypes.SystemEnvironment{basetypes.LanguageJava: {Version: "8"}}
+			registry := tsmgr.NewRegistry()
+			registry.RegisterAllWithOptions(options)
+			idx, err := indexer.New(store, registry, cfg, nil)
+			require.NoError(t, err)
+			indexed, err := idx.IndexCtx(t.Context(), root)
+			require.NoError(t, err)
+			require.Empty(t, indexed.FailedFiles)
+			check := func() {
+				nodes := graph_testutil.AllNodes(t, t.Context(), store)
+				edges := graph_testutil.AllEdges(t, t.Context(), store)
+				for _, name := range []string{"governSubstring", "governSlice"} {
+					var owner string
+					for _, node := range nodes {
+						if node.Name == name && basetypes.IsCallableNodeKind(node.Kind) {
+							owner = node.ID
+						}
+					}
+					require.NotEmpty(t, owner)
+					found := false
+					for _, edge := range edges {
+						if edge.Kind != basetypes.EdgeValueFlow || edge.Meta[basetypes.MetaCallerCallable] != owner || edge.Meta[basetypes.MetaContentModel] != "java.string.substring" {
+							continue
+						}
+						require.Equal(t, "value", basetypes.ToNodeFromID(edge.From).Name)
+						require.NotEmpty(t, edge.To)
+						require.NotEmpty(t, edge.Meta[basetypes.MetaCallSiteID])
+						found = true
+					}
+					require.True(t, found, "missing native substring content in %s", name)
+				}
+			}
+			check()
+			require.NoError(t, idx.Close())
+			store = reopen()
+			check()
 		})
 	}
 }
