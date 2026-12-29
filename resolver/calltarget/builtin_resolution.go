@@ -243,7 +243,7 @@ func factoryBindingFacts(r *Resolver, ctx *ResolverContext, bindings map[*basety
 		fact := callresolution.FactoryBindingFact{ReturnPosition: edgeReturnPosition(binding), Identity: identity, Line: binding.Line, Awaited: binding.Meta[basetypes.MetaCallResultAwaited] == true, Succeeded: binding.Meta[basetypes.MetaCallResultSucceeded] == true}
 		if callee := r.returnsToCallee(ctx, binding); callee != nil {
 			shape := bindingCallShape(ctx, binding)
-			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: shape.Arity, ArgumentTypes: shape.ArgumentTypes}
+			fact.Callee = callresolution.FactoryCallee{Language: callee.Language, PackagePath: callee.PkgName, Name: callee.Name, ReceiverType: callee.TypeName, ArgCount: shape.Arity, ArgumentTypes: shape.ArgumentTypes, Expanded: shape.Expanded}
 		}
 		result = append(result, fact)
 	}

@@ -9,6 +9,7 @@ import (
 // FactoryCallee describes the resolved callable that produced a receiver value.
 type FactoryCallee struct {
 	ArgumentTypes []string
+	Expanded      bool
 	ReceiverType  string
 	Language      string
 	PackagePath   string
@@ -85,7 +86,7 @@ func InferFactoryReceiver(request FactoryReceiverRequest) FactoryReceiverResult 
 		return FactoryReceiverResult{}
 	}
 	if len(factory.Signatures) > 0 {
-		selected, matched := callshape.Select(factory.Language, factory.Signatures, callshape.Call{Arity: callee.ArgCount, ArgumentTypes: callee.ArgumentTypes})
+		selected, matched := callshape.Select(factory.Language, factory.Signatures, callshape.Call{Arity: callee.ArgCount, ArgumentTypes: callee.ArgumentTypes, Expanded: callee.Expanded})
 		if !matched {
 			return FactoryReceiverResult{}
 		}

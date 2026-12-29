@@ -7,14 +7,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/callshape"
-	"github.com/winezer0/parser/pipeline"
-	"github.com/winezer0/parser/tsmgr"
 )
 
 // TestStdlibSignaturesSurviveNativeIndexAndReopen gates exact admission, actual content and public metadata.
@@ -26,14 +23,7 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 				root, err := testfixture.Path("others/system-call-governance/" + language)
 				require.NoError(t, err)
 				store, reopen := callableParameterStore(t, backend)
-				options := pipeline.FullValueFlowOptions()
-				cfg := indexer.DefaultConfig()
-				cfg.CrashIsolation, cfg.EnableSemanticPhase, cfg.EnableGoAnalysis, cfg.EnableStdlibCallableFallback = false, false, false, false
-				cfg.MaxWorkers, cfg.ParserOptions = 1, options
-				registry := tsmgr.NewRegistry()
-				registry.RegisterAllWithOptions(options)
-				idx, err := indexer.New(store, registry, cfg, nil)
-				require.NoError(t, err)
+				idx := newStdlibNativeIndexer(t, store)
 				indexed, err := idx.IndexCtx(t.Context(), root)
 				require.NoError(t, err)
 				require.Empty(t, indexed.FailedFiles)
@@ -62,11 +52,13 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 						}
 					case "go":
 						checks = []callCheck{{"governClean", "path/filepath.Clean", 0}, {"governJoin", "path/filepath.Join", 0}}
+						checks = append(checks, callCheck{"governJoinExpanded", "path/filepath.Join", 0}, callCheck{"governJoinWrongElement", "", 0}, callCheck{"governJoinUnexpanded", "", 0}, callCheck{"governJoinWrongExpansion", "", 0})
 						models["governClean"] = map[string][]string{"go.filepath.clean": {"value"}}
 						models["governJoin"] = map[string][]string{"go.filepath.join": {"base", "value"}}
 					case "python":
 						checks = []callCheck{{"governJoin", "os.path.join", 2}}
 						checks = append(checks, callCheck{"governJoinExpanded", "os.path.join", 2}, callCheck{"governJoinMixed", "", 0}, callCheck{"governJoinUnknown", "os.path.join", 2})
+						checks = append(checks, callCheck{"governJoinPrefixInvalid", "", 0}, callCheck{"governJoinUnknownBeforeLiteral", "os.path.join", 2})
 						models["governJoin"] = map[string][]string{"python.ospath.join": {"base", "value"}}
 						models["governJoinExpanded"] = map[string][]string{"python.ospath.join": {"base", "value"}}
 					}
@@ -105,6 +97,14 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 						require.ElementsMatch(t, []string{"java.lang.Runtime.getRuntime", "java.lang.Runtime.exec"}, targets)
 					}
 					if language == "python" {
+						prefix, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governJoinPrefixBytes", Depth: 1})
+						require.NoError(t, err)
+						require.Empty(t, prefix.Boundaries)
+						var names []string
+						for _, node := range prefix.Nodes {
+							names = append(names, node.TypeName+"."+node.Name)
+						}
+						require.Contains(t, names, "bytes.decode", "known prefix must survive an unknown trailing expansion")
 						result, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: "governJoinBytesDecode", Depth: 1})
 						require.NoError(t, err)
 						require.Empty(t, result.Boundaries)
@@ -115,6 +115,12 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 						require.True(t, decoded, "selected variadic return type must reach the producing-call factory consumer")
 					}
 					edges := graph_testutil.AllEdges(t, t.Context(), store)
+					if language == "go" {
+						assertStdlibExpansionCandidates(t, store, "governJoinExpanded", "parts")
+					}
+					if language == "python" {
+						assertStdlibExpansionCandidates(t, store, "governJoinPrefixBytes", "args")
+					}
 					for ownerName, expected := range models {
 						owner := ""
 						for _, node := range nodes {

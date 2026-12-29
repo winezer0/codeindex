@@ -19,7 +19,8 @@ func TestReceiverValueHintAdmitsBoundCalls(t *testing.T) {
 		{"bound value", basetypes.CallReceiverBound, []string{"local"}, true},
 		{"explicit value", basetypes.CallReceiverExplicit, []string{"local"}, true},
 		{"missing value", basetypes.CallReceiverBound, nil, false},
-		{"unknown mode", "", []string{"local"}, false},
+		{"unknown mode", "", []string{"local"}, true},
+		{"ambiguous values retain boundary routing", "", []string{"first", "second"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			require.Equal(t, tc.want, hasReceiverHint(&basetypes.Edge{Meta: map[string]any{basetypes.MetaCallReceiverMode: tc.mode, basetypes.MetaCallReceiverValues: tc.values}}))

@@ -384,8 +384,9 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 	if e == nil || e.Meta == nil {
 		return false
 	}
-	mode, _ := e.Meta[basetypes.MetaCallReceiverMode].(string)
-	if (mode == basetypes.CallReceiverBound || mode == basetypes.CallReceiverExplicit) && len(basetypes.CallReceiverValues(e.Meta)) > 0 {
+	// A parser-bound receiver value establishes selector syntax even when its
+	// descriptor convention or static type is still unknown.
+	if len(basetypes.CallReceiverValues(e.Meta)) > 0 {
 		return true
 	}
 	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
