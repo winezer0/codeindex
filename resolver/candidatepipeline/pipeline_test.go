@@ -66,6 +66,58 @@ func TestFilterArgumentTypesExcludeOnlyExplicitConflict(t *testing.T) {
 	}
 }
 
+// TestJavaOverloadEvidenceUsesOnlyAdmissibleSignatures prevents an inaccessible exact signature from deciding other overloads.
+func TestJavaOverloadEvidenceUsesOnlyAdmissibleSignatures(t *testing.T) {
+	for _, private := range []bool{false, true} {
+		exact := &basetypes.Node{ID: "exact", Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+		array := &basetypes.Node{ID: "array", Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+		unknown := &basetypes.Node{ID: "unknown", Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+		result := Filter(Input{Candidates: []*basetypes.Node{exact, array, unknown}, ArgumentTypes: []string{"String"},
+			PolicyDecision: func(node *basetypes.Node) callablepolicy.Decision {
+				if private && node == exact {
+					return callablepolicy.Decision{Compatibility: callablepolicy.Rejected}
+				}
+				return callablepolicy.Decision{Compatibility: callablepolicy.Compatible}
+			}, DeclarationTypes: func(node *basetypes.Node) []string {
+				switch node {
+				case exact:
+					return []string{"String"}
+				case array:
+					return []string{"Object[]"}
+				default:
+					return []string{"Other"}
+				}
+			}})
+		want := []*basetypes.Node{exact, unknown}
+		if private {
+			want = []*basetypes.Node{array, unknown}
+		}
+		if len(result.Retained) != len(want) {
+			t.Fatalf("private=%t retained=%#v", private, result.Retained)
+		}
+		for i := range want {
+			if result.Retained[i] != want[i] {
+				t.Fatalf("private=%t retained[%d]=%#v", private, i, result.Retained[i])
+			}
+		}
+	}
+}
+
+// TestJavaQualifiedLiteralPreservesSourceHomonymAmbiguity avoids equating a JDK literal with an unqualified project type.
+func TestJavaQualifiedLiteralPreservesSourceHomonymAmbiguity(t *testing.T) {
+	text := &basetypes.Node{ID: "source-string", Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+	array := &basetypes.Node{ID: "array", Language: basetypes.LanguageJava, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+	result := Filter(Input{Candidates: []*basetypes.Node{text, array}, ArgumentTypes: []string{"java.lang.String"}, DeclarationTypes: func(node *basetypes.Node) []string {
+		if node == text {
+			return []string{"String"}
+		}
+		return []string{"Object[]"}
+	}})
+	if len(result.Retained) != 2 || result.Retained[0] != text || result.Retained[1] != array {
+		t.Fatalf("qualified literal was guessed to be a source homonym: %#v", result)
+	}
+}
+
 func TestPolicyExclusionReasonUsesEvidenceDimension(t *testing.T) {
 	tests := []struct{ reason, language, want string }{
 		{callablepolicy.ReasonFileVisibilityConflict, basetypes.LanguageTypeScript, basetypes.CandidateExclusionUnitIdentityConflict},

@@ -1,30 +1,15 @@
-// Package argumentcompat evaluates callable argument-type evidence.
+// Package argumentcompat adapts parser-owned callable argument evidence to graph candidates.
 package argumentcompat
 
 import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 )
 
-// EdgeTypes returns normalized argument type facts from a call edge.
-func EdgeTypes(edge *basetypes.Edge) []string {
-	if edge == nil || edge.Meta == nil {
-		return nil
-	}
-	switch values := edge.Meta[basetypes.MetaArgTypes].(type) {
-	case []string:
-		return values
-	case []any:
-		result := make([]string, len(values))
-		for index, value := range values {
-			result[index], _ = value.(string)
-		}
-		return result
-	default:
-		return nil
-	}
-}
+// EdgeTypes restores actual argument type facts from a call edge.
+func EdgeTypes(edge *basetypes.Edge) []string { return callshape.FromEdge(edge).ArgumentTypes }
 
 // NodeTypes returns normalized declaration parameter type facts.
 func NodeTypes(node *basetypes.Node) []string {
@@ -57,44 +42,10 @@ func HasEvidence(edge *basetypes.Edge) bool {
 
 // Evaluate returns conflict only when both sides provide incompatible facts.
 func Evaluate(expected, actual []string) basetypes.EvidenceVerdict {
-	if len(expected) == 0 || len(actual) == 0 {
-		return basetypes.EvidenceUnknown
-	}
-	if len(expected) != len(actual) {
-		return basetypes.EvidenceConflict
-	}
-	complete := true
-	for index, wanted := range expected {
-		got := strings.TrimSpace(actual[index])
-		wanted = strings.TrimSpace(wanted)
-		if got == "" || wanted == "" {
-			complete = false
-			continue
-		}
-		if normalize(wanted) == normalize(got) {
-			continue
-		}
-		if strings.Contains(wanted, ".") && strings.HasPrefix(wanted, "io.") {
-			complete = false
-			continue
-		}
-		return basetypes.EvidenceConflict
-	}
-	if complete {
-		return basetypes.EvidenceMatch
-	}
-	return basetypes.EvidenceUnknown
+	return callshape.Evaluate(basetypes.LanguageGo, expected, actual)
 }
 
-// normalize removes representation-only Go type differences.
-func normalize(value string) string {
-	value = strings.TrimPrefix(strings.TrimSpace(value), "*")
-	switch value {
-	case "uint8":
-		return "byte"
-	case "int32":
-		return "rune"
-	default:
-		return value
-	}
+// EvaluateLanguage reuses the authoritative parser-owned conversion evidence rules.
+func EvaluateLanguage(language string, expected, actual []string) basetypes.EvidenceVerdict {
+	return callshape.Evaluate(language, expected, actual)
 }

@@ -27,6 +27,7 @@ type conservativeCalls struct {
 	used         map[string]int
 	seen         map[string]bool
 	covered      externalflow.Coverage
+	modeled      map[basetypes.EdgeKey]*basetypes.Edge
 	receivers    map[conservativeReceiver][]conservativeInvocation
 }
 
@@ -242,7 +243,7 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 	var returnAliases []*basetypes.Edge
 	for edge := range flows {
 		fact := basetypes.DataflowFactFromEdge(edge)
-		if fact.HasReturnIndex && basetypes.ToNodeFromID(edge.From).NodeKind == basetypes.KindParam && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(edge.To).NodeKind) {
+		if fact.HasReturnIndex && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(edge.To).NodeKind) {
 			returnAliases = append(returnAliases, edge)
 		}
 	}
@@ -533,6 +534,7 @@ func (pass *conservativeCalls) add(ctx context.Context, call *basetypes.Edge, so
 	delete(meta, basetypes.MetaRefContext)
 	edge := &basetypes.Edge{From: source, To: result.To, Kind: basetypes.EdgeValueFlow, SourceFile: call.SourceFile,
 		Line: call.Line, SourceCol: call.SourceCol, Origin: basetypes.OriginASTInferred, Meta: meta, ResolutionState: basetypes.ResolutionResolved}
+	pass.retainModeledDependency(edge)
 	basetypes.ClearCandidateEvidence(edge)
 	identity := basetypes.StableEdgeSignature(edge)
 	if pass.seen[identity] {

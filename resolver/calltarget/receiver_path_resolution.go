@@ -155,7 +155,7 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 		}
 		typed, declared := receiverDeclaredReturnType(ctx, source, incoming)
 		if !declared {
-			typed, declared = receiverCatalogReturnType(source, incoming)
+			typed, declared = receiverCatalogReturnType(ctx, source, incoming)
 			if !declared {
 				typed = receiverCallableReturnType(source, incoming)
 			}
@@ -199,7 +199,7 @@ func (r *Resolver) receiverNodeType(ctx *ResolverContext, node *basetypes.Node, 
 			var declared bool
 			typed, declared = receiverDeclaredReturnType(ctx, source, incoming)
 			if !declared {
-				typed, declared = receiverCatalogReturnType(source, incoming)
+				typed, declared = receiverCatalogReturnType(ctx, source, incoming)
 				if !declared {
 					typed = receiverCallableReturnType(source, incoming)
 				}

@@ -47,20 +47,20 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []sourcewalk.W
 	if err != nil {
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("build index scope: %w", err)
 	}
+	contractSnapshot, err := analysiscontract.SystemEnvironmentSnapshot(analysiscontract.ContractSnapshotWithDataflowCapabilitiesAndStatus(
+		idx.config.EnableStdlibCallableFallback, idx.config.ParserOptions.StageEnabled(pipeline.StageBaseValueFlow), idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow), fullValueFlowCompletionStatus(result, idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow))), idx.config.SystemEnvironments)
+	if err != nil {
+		return nil, graph_store.RepoIndexState{}, fmt.Errorf("build system environment contract: %w", err)
+	}
 	return mtimes, graph_store.RepoIndexState{
-		ScopeID:     scopeID,
-		WorkspaceID: idx.prectx.Repo.WorkspaceID,
-		RepoPrefix:  idx.repoPrefix,
-		ProjectID:   ".",
-		IndexedAt:   time.Now().UTC().Unix(),
-		NodeCount:   stats.TotalNodes,
-		EdgeCount:   stats.TotalEdges,
-		AnalysisContractSnapshot: analysiscontract.ContractSnapshotWithDataflowCapabilitiesAndStatus(
-			idx.config.EnableStdlibCallableFallback,
-			idx.config.ParserOptions.StageEnabled(pipeline.StageBaseValueFlow),
-			idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow),
-			fullValueFlowCompletionStatus(result, idx.config.ParserOptions.StageEnabled(pipeline.StageFullValueFlow)),
-		),
+		ScopeID:                  scopeID,
+		WorkspaceID:              idx.prectx.Repo.WorkspaceID,
+		RepoPrefix:               idx.repoPrefix,
+		ProjectID:                ".",
+		IndexedAt:                time.Now().UTC().Unix(),
+		NodeCount:                stats.TotalNodes,
+		EdgeCount:                stats.TotalEdges,
+		AnalysisContractSnapshot: contractSnapshot,
 	}, nil
 }
 

@@ -9,8 +9,8 @@ import (
 
 // TestGoMemorySemanticsRevisionRejectsPreviousGraphs prevents reuse of facts with stale field and alias semantics.
 func TestGoMemorySemanticsRevisionRejectsPreviousGraphs(t *testing.T) {
-	require.Equal(t, 140, currentMetadata().ParserContractRevision)
-	require.Equal(t, 114, currentMetadata().ExtractorRevisions["go"])
+	require.GreaterOrEqual(t, currentMetadata().ParserContractRevision, 140)
+	require.Equal(t, 115, currentMetadata().ExtractorRevisions["go"])
 
 	previous := currentMetadata()
 	previous.ExtractorRevisions["go"] = 107

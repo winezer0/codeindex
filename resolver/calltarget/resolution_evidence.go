@@ -294,8 +294,7 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 		return false
 	}
 	if r.hasResolvedInstantiationTarget(ctx, e, targetName) {
-		_, err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)}})
-		return err == nil
+		return r.discardResolverEdge(ctx, e)
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, targetName)
 }
@@ -402,7 +401,8 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 	packagePath = catalogReceiverPackage(language, packagePath, receiverType)
 	if method, ok := stdlib.LookupReceiverMethod(language, packagePath, receiverType, methodName); ok && method.ReceiverPackage == "" {
 		return resolverMethodSpec{
-			language: method.Language, packagePath: method.PackagePath,
+			signatures: method.Signatures,
+			language:   method.Language, packagePath: method.PackagePath,
 			receiverType: method.ReceiverType, name: method.Name,
 			argCount: method.ArgCount, paramTypes: method.ParamTypes, moduleClass: basetypes.ModuleStandardLibrary,
 			origin: basetypes.OriginASTResolved,

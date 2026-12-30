@@ -51,24 +51,11 @@ func ensureSearchIndex(db *sql.DB, fresh bool) error {
 
 // repairSearchIndexIfNeeded rebuilds the FTS projection when it diverges from nodes.
 func repairSearchIndexIfNeeded(db *sql.DB) error {
-	var nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups int
-	queries := []struct {
-		dest *int
-		sql  string
-	}{
-		{&nodeCount, `SELECT COUNT(*) FROM nodes`},
-		{&ftsCount, `SELECT COUNT(*) FROM node_search_fts`},
-		{&distinctCount, `SELECT COUNT(DISTINCT node_id) FROM node_search_fts`},
-		{&missingCount, `SELECT COUNT(*) FROM nodes n LEFT JOIN node_search_fts f ON f.node_id = n.id WHERE f.node_id IS NULL`},
-		{&orphanCount, `SELECT COUNT(*) FROM node_search_fts f LEFT JOIN nodes n ON n.id = f.node_id WHERE n.id IS NULL`},
-		{&duplicateGroups, `SELECT COUNT(*) FROM (SELECT node_id FROM node_search_fts GROUP BY node_id HAVING COUNT(*) > 1)`},
+	counts, err := readSearchIndexCounts(db)
+	if err != nil {
+		return fmt.Errorf("check search index consistency: %w", err)
 	}
-	for _, query := range queries {
-		if err := db.QueryRow(query.sql).Scan(query.dest); err != nil {
-			return fmt.Errorf("check search index consistency: %w", err)
-		}
-	}
-	if ftsCount == nodeCount && distinctCount == nodeCount && missingCount == 0 && orphanCount == 0 && duplicateGroups == 0 {
+	if counts.consistent() {
 		return nil
 	}
 	if err := rebuildSearchIndex(db); err != nil {
@@ -79,27 +66,47 @@ func repairSearchIndexIfNeeded(db *sql.DB) error {
 
 // verifySearchIndex confirms that the FTS projection is a one-row-per-node index.
 func verifySearchIndex(db *sql.DB) error {
-	var nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups int
+	counts, err := readSearchIndexCounts(db)
+	if err != nil {
+		return fmt.Errorf("verify search index consistency: %w", err)
+	}
+	if !counts.consistent() {
+		return fmt.Errorf("search index consistency failed: nodes=%d fts=%d distinct=%d missing=%d orphan=%d duplicate_groups=%d", counts.nodes, counts.documents, counts.distinct, counts.missing, counts.orphans, counts.duplicates)
+	}
+	return nil
+}
+
+// searchIndexCounts describes the one-document-per-node projection contract.
+type searchIndexCounts struct {
+	nodes, documents, distinct, missing, orphans, duplicates int
+}
+
+// consistent requires exact membership as well as document cardinality.
+func (counts searchIndexCounts) consistent() bool {
+	return counts.documents == counts.nodes && counts.distinct == counts.nodes && counts.missing == 0 && counts.orphans == 0 && counts.duplicates == 0
+}
+
+// readSearchIndexCounts scans FTS membership once rather than once per node.
+func readSearchIndexCounts(db *sql.DB) (searchIndexCounts, error) {
+	var counts searchIndexCounts
 	checks := []struct {
 		dest *int
 		sql  string
 	}{
-		{&nodeCount, `SELECT COUNT(*) FROM nodes`},
-		{&ftsCount, `SELECT COUNT(*) FROM node_search_fts`},
-		{&distinctCount, `SELECT COUNT(DISTINCT node_id) FROM node_search_fts`},
-		{&missingCount, `SELECT COUNT(*) FROM nodes n LEFT JOIN node_search_fts f ON f.node_id = n.id WHERE f.node_id IS NULL`},
-		{&orphanCount, `SELECT COUNT(*) FROM node_search_fts f LEFT JOIN nodes n ON n.id = f.node_id WHERE n.id IS NULL`},
-		{&duplicateGroups, `SELECT COUNT(*) FROM (SELECT node_id FROM node_search_fts GROUP BY node_id HAVING COUNT(*) > 1)`},
+		{&counts.nodes, `SELECT COUNT(*) FROM nodes`},
+		{&counts.documents, `SELECT COUNT(*) FROM node_search_fts`},
+		{&counts.distinct, `SELECT COUNT(DISTINCT node_id) FROM node_search_fts`},
+		// FTS node_id is unindexed. Materialize membership; NULL documents must not hide missing nodes.
+		{&counts.missing, `SELECT COUNT(*) FROM nodes WHERE id IS NULL OR id NOT IN (SELECT node_id FROM node_search_fts WHERE node_id IS NOT NULL)`},
+		{&counts.orphans, `SELECT COUNT(*) FROM node_search_fts f LEFT JOIN nodes n ON n.id = f.node_id WHERE n.id IS NULL`},
+		{&counts.duplicates, `SELECT COUNT(*) FROM (SELECT node_id FROM node_search_fts GROUP BY node_id HAVING COUNT(*) > 1)`},
 	}
 	for _, check := range checks {
 		if err := db.QueryRow(check.sql).Scan(check.dest); err != nil {
-			return fmt.Errorf("verify search index consistency: %w", err)
+			return counts, err
 		}
 	}
-	if ftsCount != nodeCount || distinctCount != nodeCount || missingCount != 0 || orphanCount != 0 || duplicateGroups != 0 {
-		return fmt.Errorf("search index consistency failed: nodes=%d fts=%d distinct=%d missing=%d orphan=%d duplicate_groups=%d", nodeCount, ftsCount, distinctCount, missingCount, orphanCount, duplicateGroups)
-	}
-	return nil
+	return counts, nil
 }
 func rebuildSearchIndex(db *sql.DB) error {
 	if _, err := db.Exec(`DELETE FROM node_search_fts`); err != nil {

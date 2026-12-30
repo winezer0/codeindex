@@ -28,7 +28,7 @@ func TestReceiverCatalogReturnType(t *testing.T) {
 			node := &basetypes.Node{Language: tc.language, PkgName: tc.pkg, TypeName: tc.receiver, Name: tc.method,
 				ModuleClass: basetypes.ModuleDependency, DeclarationOrigin: basetypes.DeclarationSynthetic, ResolutionState: basetypes.ResolutionExternal}
 			binding := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReturnPosition: tc.slot, basetypes.MetaCallResultAwaited: tc.awaited}}
-			got, found := receiverCatalogReturnType(node, binding)
+			got, found := receiverCatalogReturnType(nil, node, binding)
 			if got != tc.want || found != tc.found {
 				t.Fatalf("got (%q, %v), want (%q, %v)", got, found, tc.want, tc.found)
 			}
@@ -55,12 +55,12 @@ func TestReceiverCatalogReturnAuthority(t *testing.T) {
 				ModuleClass: basetypes.ModuleStandardLibrary, DeclarationOrigin: basetypes.DeclarationSynthetic, ResolutionState: basetypes.ResolutionExternal}
 			b := &basetypes.Edge{}
 			tc.mutate(n, b)
-			if got, found := receiverCatalogReturnType(n, b); got != "" || found {
+			if got, found := receiverCatalogReturnType(nil, n, b); got != "" || found {
 				t.Fatalf("unexpected catalog authority: %q, %v", got, found)
 			}
 		})
 	}
-	if got, found := receiverCatalogReturnType(nil, nil); got != "" || found {
+	if got, found := receiverCatalogReturnType(nil, nil, nil); got != "" || found {
 		t.Fatal("nil input acquired a return type")
 	}
 }
@@ -71,11 +71,11 @@ func TestReceiverCatalogReturnTypeSeparatesTypeFromCandidateContentFlow(t *testi
 	callee.InitNodeID()
 	binding := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: callee.ID,
 		Meta: map[string]any{basetypes.MetaValueProof: basetypes.ValueProofCandidate, basetypes.MetaReturnsToCall: true}}
-	if got, found := receiverCatalogReturnType(callee, binding); !found || got != "httpx.Client" {
+	if got, found := receiverCatalogReturnType(nil, callee, binding); !found || got != "httpx.Client" {
 		t.Fatalf("candidate call return type = (%q, %v), want (httpx.Client, true)", got, found)
 	}
 	delete(binding.Meta, basetypes.MetaReturnsToCall)
-	if got, found := receiverCatalogReturnType(callee, binding); found || got != "" {
+	if got, found := receiverCatalogReturnType(nil, callee, binding); found || got != "" {
 		t.Fatalf("candidate content binding without call identity acquired type (%q, %v)", got, found)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/valueflow"
@@ -98,21 +100,22 @@ type ExecutionFacts struct {
 type Coverage map[string]bool
 
 type materializer struct {
-	graph             graph_store.ContextGraphWriter
-	policy            Policy
-	activeCall        *basetypes.Edge
-	used              map[string]int
-	fields            map[string][]*basetypes.Edge
-	files             map[string][]*basetypes.Node
-	outputs           map[outputSite][]*basetypes.Node
-	callbacks         map[string]int
-	stateOrigins      map[string][]Invocation
-	stateReceivers    map[string][]Invocation
-	stateSites        map[outputSite]Invocation
-	stateDependencies map[string]map[string]bool
-	receiverBindings  map[string]*receiverBindingIndex
-	stateInvocations  []Invocation
-	receiverExecution *receiverExecutionIndex
+	graph               graph_store.ContextGraphWriter
+	policy              Policy
+	activeCall          *basetypes.Edge
+	used                map[string]int
+	fields              map[string][]*basetypes.Edge
+	files               map[string][]*basetypes.Node
+	outputs             map[outputSite][]*basetypes.Node
+	callbacks           map[string]int
+	stateOrigins        map[string][]Invocation
+	stateReceivers      map[string][]Invocation
+	stateSites          map[outputSite]Invocation
+	stateDependencies   map[string]map[string]bool
+	receiverBindings    map[string]*receiverBindingIndex
+	stateInvocations    []Invocation
+	stateReceiverOwners map[string][]Invocation
+	receiverExecution   *receiverExecutionIndex
 }
 
 // Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.
@@ -186,6 +189,9 @@ func (pass *materializer) materializeInvocation(ctx context.Context, invocation 
 	if err := pass.apply(ctx, invocation, model); err != nil {
 		return err
 	}
+	if err := pass.retainReceiverContent(ctx, invocation, model); err != nil {
+		return err
+	}
 	for _, result := range invocation.Results {
 		fact := basetypes.DataflowFactFromEdge(result)
 		if !fact.HasReturnIndex || !containsSlot(model.CompleteReturns, fact.ReturnIndex) {
@@ -245,6 +251,18 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return nil
 	}
+	if target.SystemLayer == basetypes.SystemLayerBuiltin {
+		name := target.Name
+		if target.TypeName != "" {
+			name = target.TypeName + "." + name
+		}
+		declaration, ok := builtin.LookupCallable(target.Language, name, target.NodeKind)
+		arity, _ := builtin.LookupArity(target.Language, name, target.NodeKind)
+		if !ok || call.ArgCount == nil || !call.ArgCount.IsExact() || arity == nil || !arity.Contains(call.ArgCount.Min) {
+			return nil
+		}
+		return declaration.ContentModel
+	}
 	standard := target.SystemLayer == basetypes.SystemLayerStdlib || call.TargetModuleClass == basetypes.ModuleStandardLibrary
 	if !standard && call.TargetModuleClass != basetypes.ModuleDependency {
 		return nil
@@ -263,6 +281,10 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 			if !ok {
 				return nil
 			}
+			method, ok = stdlib.MatchMethod(method, callshape.FromEdge(call))
+			if !ok {
+				return nil
+			}
 			model, arity = method.ContentModel, method.ArgCount
 		}
 	} else {
@@ -274,6 +296,10 @@ func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
 			model, arity = function.ContentModel, function.ArgCount
 		} else {
 			function, ok := stdlib.LookupFunction(target.Language, target.PkgName, target.Name)
+			if !ok {
+				return nil
+			}
+			function, ok = stdlib.MatchFunction(function, callshape.FromEdge(call))
 			if !ok {
 				return nil
 			}

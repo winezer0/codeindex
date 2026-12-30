@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 	"github.com/winezer0/parser/modelutils/dynamicdispatch"
@@ -436,7 +437,8 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 	switch kind {
 	case basetypes.KindFunction:
 		if function, ok := stdlib.LookupFunction(language, packagePath, name); ok {
-			if !stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target)) {
+			function, ok = stdlib.MatchFunction(function, callshape.FromEdge(edge))
+			if !ok {
 				return false, nil
 			}
 			arity, exact = function.ArgCount, true
@@ -457,7 +459,10 @@ func (r *Resolver) resolveCatalogImportedCallable(ctx *ResolverContext, edge *ba
 		}
 		packagePath = catalogReceiverPackage(language, packagePath, target.TypeName)
 		if method, ok := stdlib.LookupReceiverMethod(language, packagePath, target.TypeName, name); ok && method.ReceiverPackage == "" {
-			if !stdlib.ArityCompatible(method.ArgCount, receiverCallArgCount(edge)) {
+			shape := callshape.FromEdge(edge)
+			shape.Arity = receiverCallArgCount(edge)
+			method, ok = stdlib.MatchMethod(method, shape)
+			if !ok {
 				return false, nil
 			}
 			arity, exact = method.ArgCount, true
@@ -628,10 +633,22 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if r == nil || r.graph == nil || edge == nil || spec.packagePath == "" || spec.name == "" {
 		return false, nil
 	}
+	if spec.moduleClass == basetypes.ModuleStandardLibrary {
+		method, ok := stdlib.LookupReceiverMethod(spec.language, spec.packagePath, spec.receiverType, spec.name)
+		shape := callshape.FromEdge(edge)
+		shape.Arity = receiverCallArgCount(edge)
+		if !ok {
+			return false, nil
+		}
+		if _, ok = stdlib.MatchMethod(method, shape); !ok {
+			return false, nil
+		}
+	}
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(edge)) {
 		return false, nil
 	}
-	if argumentcompat.Evaluate(spec.paramTypes, argumentcompat.EdgeTypes(edge)) == basetypes.EvidenceConflict {
+	fixed := spec.argCount == nil || spec.argCount.Max != nil
+	if fixed && argumentcompat.EvaluateLanguage(spec.language, spec.paramTypes, argumentcompat.EdgeTypes(edge)) == basetypes.EvidenceConflict {
 		return false, nil
 	}
 	node := &basetypes.Node{

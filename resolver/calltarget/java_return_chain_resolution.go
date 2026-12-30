@@ -11,6 +11,11 @@ func javaReturnChainMarked(edge *basetypes.Edge) bool {
 	if edge == nil || edgeLanguage(edge) != basetypes.LanguageJava || edge.Meta == nil {
 		return false
 	}
+	// Exact receiver values use the shared return-binding resolver. The legacy
+	// site-only path cannot distinguish nested invocations with the same start.
+	if edge.Kind == basetypes.EdgeCalls && len(basetypes.CallReceiverValues(edge.Meta)) > 0 {
+		return false
+	}
 	site, _ := edge.Meta[basetypes.MetaReceiverCallSite].(string)
 	return site != ""
 }

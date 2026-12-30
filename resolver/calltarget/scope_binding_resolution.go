@@ -293,6 +293,9 @@ func compositionTargetCandidates(ctx *ResolverContext, edge *basetypes.Edge) []*
 func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (builtinMethodSpec, bool) {
 	language := edgeLanguage(e)
 	symbol := receiverType + "." + methodName
+	if builtin.LookupKind(language, symbol, basetypes.KindMethod) && exactImportPath(e) != "" {
+		return builtinMethodSpec{}, false
+	}
 	if !builtin.LookupKind(language, symbol, basetypes.KindMethod) {
 		if packagePath := exactImportPath(e); packagePath != "" && packagePath != "*" {
 			packagePath = catalogReceiverPackage(language, packagePath, receiverType)
@@ -311,7 +314,8 @@ func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (b
 		}
 		return builtinMethodSpec{}, false
 	}
-	return builtinMethodSpec{name: symbol, layer: basetypes.SystemLayerBuiltin}, true
+	arity, _ := builtin.LookupArity(language, symbol, basetypes.KindMethod)
+	return builtinMethodSpec{name: symbol, layer: basetypes.SystemLayerBuiltin, argCount: arity}, true
 }
 
 // receiverTargetNeedsResolution excludes valid inherited or promoted method targets from conflict repair.
@@ -379,6 +383,11 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 	}
 	if e == nil || e.Meta == nil {
 		return false
+	}
+	// A parser-bound receiver value establishes selector syntax even when its
+	// descriptor convention or static type is still unknown.
+	if len(basetypes.CallReceiverValues(e.Meta)) > 0 {
+		return true
 	}
 	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
 	return strings.TrimSpace(receiver) != ""

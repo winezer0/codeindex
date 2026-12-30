@@ -30,6 +30,7 @@ type Input struct {
 	TSAliasCache       *tsalias.Cache
 	ImportNames        basetypes.ImportNames
 	RuntimeEnvironment basetypes.RuntimeEnvironment
+	SystemEnvironment  basetypes.SystemEnvironment
 }
 
 // Build constructs the read-only context for a single-file parser.
@@ -104,6 +105,7 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			RustLibraryCrateName: rustLibraryName,
 			RustLibraryTargetID:  rustLibraryTargetID,
 			RuntimeEnvironment:   runtimeEnvironment,
+			SystemEnvironment:    input.SystemEnvironment,
 			Dependencies:         dependencies(moduleDeps),
 			WorkspacePkgs:        workspacePkgs(input.PackageIndex),
 			PathAliases:          pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),

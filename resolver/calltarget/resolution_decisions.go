@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 )
 
 // concreteCallHasStructuralEvidence checks receiver evidence before promotion.
@@ -88,8 +89,7 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 	if targetName == "" || !r.hasResolvedRelationTarget(ctx, e, targetName) {
 		return false
 	}
-	_, err := r.graph.ApplyEdgeMutationContext(ctx.context, basetypes.EdgeMutation{RemoveKeys: []basetypes.EdgeKey{basetypes.EdgeKeyOf(e)}})
-	return err == nil
+	return r.discardResolverEdge(ctx, e)
 }
 func setResolverReason(edge *basetypes.Edge, reason string) {
 	if edge == nil || reason == "" {
@@ -286,6 +286,7 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 }
 
 type resolverFactorySpec struct {
+	signatures        []callshape.Signature
 	resultProjection  string
 	awaitedReturnType string
 	returnPackage     string
@@ -298,6 +299,7 @@ type resolverFactorySpec struct {
 	origin            string
 }
 type resolverMethodSpec struct {
+	signatures   []callshape.Signature
 	language     string
 	packagePath  string
 	receiverType string

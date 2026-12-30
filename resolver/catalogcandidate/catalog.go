@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/resolver/argumentcompat"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/callshape"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -67,8 +68,8 @@ func Materialize[T, R any](plan Plan[T], materialize func(T) (R, error)) ([]R, e
 func RankFunctions(callArity *basetypes.ArityRange, candidates []stdlib.FunctionCandidate) []RankedFunction {
 	result := make([]RankedFunction, 0, len(candidates))
 	for _, candidate := range candidates {
-		function := candidate.Function
-		if !arityCompatible(function.ArgCount, callArity) {
+		function, ok := stdlib.MatchFunction(candidate.Function, callshape.Call{Arity: callArity})
+		if !ok {
 			continue
 		}
 		rank := 10
@@ -100,7 +101,8 @@ func FindMethods(language, methodName, importPath string, callArity *basetypes.A
 		if method.PackagePath == "" || method.ReceiverType == "" || method.Name == "" || !arityCompatible(method.ArgCount, callArity) {
 			return
 		}
-		if argumentcompat.Evaluate(method.ParamTypes, argumentTypes) == basetypes.EvidenceConflict || (importPath != "" && method.PackagePath != importPath) {
+		fixed := method.ArgCount == nil || method.ArgCount.Max != nil
+		if fixed && argumentcompat.EvaluateLanguage(language, method.ParamTypes, argumentTypes) == basetypes.EvidenceConflict || (importPath != "" && method.PackagePath != importPath) {
 			return
 		}
 		key := method.Language + "\x00" + method.PackagePath + "\x00" + method.ReceiverType + "\x00" + method.Name + "\x00" + arityKey(method.ArgCount)
@@ -112,7 +114,10 @@ func FindMethods(language, methodName, importPath string, callArity *basetypes.A
 		result = append(result, method)
 	}
 	for _, candidate := range stdlib.FindReceiverMethodCandidatesByName(language, methodName) {
-		method := candidate.Method
+		method, ok := stdlib.MatchMethod(candidate.Method, callshape.Call{Arity: callArity, ArgumentTypes: argumentTypes})
+		if !ok {
+			continue
+		}
 		add(Method{Language: method.Language, PackagePath: method.PackagePath, ReceiverType: method.ReceiverType, Name: method.Name, ArgCount: method.ArgCount, ParamTypes: method.ParamTypes, ModuleClass: basetypes.ModuleStandardLibrary, Origin: basetypes.OriginASTInferred})
 	}
 	for _, candidate := range externalapi.FindReceiverMethodCandidatesByName(language, methodName) {

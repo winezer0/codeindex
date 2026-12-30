@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -19,11 +20,11 @@ import (
 const (
 	// ParserContractRevision changes when parser/indexer node or edge identity,
 	// persisted source-coordinate or diagnostic semantics, or shared source-admission policy change.
-	ParserContractRevision = 140
+	ParserContractRevision = 150
 	// ImportSemanticsRevision changes when import or re-export facts change.
 	ImportSemanticsRevision = 13
 	// ResolverRuleRevision changes when resolver candidate decisions change.
-	ResolverRuleRevision = 141
+	ResolverRuleRevision = 151
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
 	ExternalAPICatalogRevision = externalapi.CatalogVersion
 	// ThirdPartyPackageRevision changes when common-package classification rules change.
@@ -38,15 +39,15 @@ var extractorRevisions = map[string]int{
 	"cpp":        56,
 	"csharp":     68,
 	"elixir":     1,
-	"go":         114,
-	"java":       65,
+	"go":         115,
+	"java":       73,
 	"javascript": 47,
 	"kotlin":     43,
 	"mybatis":    1,
 	"php":        73,
-	"python":     75,
+	"python":     79,
 	"ruby":       1,
-	"rust":       74,
+	"rust":       75,
 	"typescript": 130,
 }
 
@@ -72,23 +73,24 @@ type Revision struct {
 
 // ContractMetadata is the persisted, graph-independent part of Revision.
 type ContractMetadata struct {
-	ParserContractRevision        int            `json:"__codeindex_context_contract"`
-	ExtractorRevisions            map[string]int `json:"extractors"`
-	ImportSemanticsRevision       int            `json:"import_semantics"`
-	ResolverRuleRevision          int            `json:"resolver_rules"`
-	StdlibCatalogRevision         int            `json:"standard_library"`
-	BuiltinCatalogRevision        int            `json:"builtin_catalog"`
-	ExternalAPICatalogRevision    int            `json:"external_api_catalog"`
-	ThirdPartyPackageRevision     int            `json:"thirdparty_package"`
-	ResolverRuleFingerprint       string         `json:"resolver_rule_fingerprint"`
-	StdlibCatalogFingerprint      string         `json:"stdlib_catalog_fingerprint"`
-	BuiltinCatalogFingerprint     string         `json:"builtin_catalog_fingerprint"`
-	ExternalAPICatalogFingerprint string         `json:"external_api_catalog_fingerprint"`
-	ThirdPartyPackageFingerprint  string         `json:"thirdparty_package_fingerprint"`
-	StdlibCallableFallbackEnabled *bool          `json:"stdlib_callable_fallback_enabled,omitempty"`
-	BaseValueFlowEnabled          *bool          `json:"base_value_flow_enabled,omitempty"`
-	FullValueFlowEnabled          *bool          `json:"full_value_flow_enabled,omitempty"`
-	FullValueFlowStatus           string         `json:"full_value_flow_status,omitempty"`
+	SystemEnvironments            map[string]basetypes.SystemEnvironment `json:"system_environments,omitempty"`
+	ParserContractRevision        int                                    `json:"__codeindex_context_contract"`
+	ExtractorRevisions            map[string]int                         `json:"extractors"`
+	ImportSemanticsRevision       int                                    `json:"import_semantics"`
+	ResolverRuleRevision          int                                    `json:"resolver_rules"`
+	StdlibCatalogRevision         int                                    `json:"standard_library"`
+	BuiltinCatalogRevision        int                                    `json:"builtin_catalog"`
+	ExternalAPICatalogRevision    int                                    `json:"external_api_catalog"`
+	ThirdPartyPackageRevision     int                                    `json:"thirdparty_package"`
+	ResolverRuleFingerprint       string                                 `json:"resolver_rule_fingerprint"`
+	StdlibCatalogFingerprint      string                                 `json:"stdlib_catalog_fingerprint"`
+	BuiltinCatalogFingerprint     string                                 `json:"builtin_catalog_fingerprint"`
+	ExternalAPICatalogFingerprint string                                 `json:"external_api_catalog_fingerprint"`
+	ThirdPartyPackageFingerprint  string                                 `json:"thirdparty_package_fingerprint"`
+	StdlibCallableFallbackEnabled *bool                                  `json:"stdlib_callable_fallback_enabled,omitempty"`
+	BaseValueFlowEnabled          *bool                                  `json:"base_value_flow_enabled,omitempty"`
+	FullValueFlowEnabled          *bool                                  `json:"full_value_flow_enabled,omitempty"`
+	FullValueFlowStatus           string                                 `json:"full_value_flow_status,omitempty"`
 }
 
 // DataflowCapabilities is the validated build-time flow capability persisted with an index.
@@ -187,6 +189,10 @@ func ContractStale(stored string) bool {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return true
 	}
+	if !validSystemEnvironments(metadata.SystemEnvironments) {
+		return true
+	}
+	metadata.SystemEnvironments = nil
 	metadata.StdlibCallableFallbackEnabled = nil
 	metadata.BaseValueFlowEnabled = nil
 	metadata.FullValueFlowEnabled = nil

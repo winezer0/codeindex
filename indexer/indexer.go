@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -104,6 +106,15 @@ func New(
 	if !basetypes.ValidRuntimeEnvironment(cfg.RuntimeEnvironment) {
 		return nil, fmt.Errorf("invalid runtime environment %q", cfg.RuntimeEnvironment)
 	}
+	for language, environment := range cfg.SystemEnvironments {
+		if strings.TrimSpace(language) == "" || language != strings.TrimSpace(language) {
+			return nil, fmt.Errorf("system environment requires a canonical language name")
+		}
+		if err := environment.Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", language, err)
+		}
+	}
+	cfg.SystemEnvironments = maps.Clone(cfg.SystemEnvironments)
 	cfg.ParserOptions = effectiveParserOptions(cfg)
 	if logger == nil {
 		logger = logging.Nop()

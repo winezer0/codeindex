@@ -10,6 +10,21 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// TestCompactNodeRetainsDetachedAvailability keeps deployment conditions in public call queries.
+func TestCompactNodeRetainsDetachedAvailability(t *testing.T) {
+	const signatures = `[{"arity":{"min":1,"max":1},"return_types":["str"]}]`
+	node := &basetypes.Node{Meta: map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`, basetypes.MetaCallableSignatures: signatures, "private": "omitted"}}
+	result := NodeInfoFromNode(node)
+	want := map[string]any{basetypes.MetaCallableAvailability: `{"since":"3.9"}`, basetypes.MetaCallableSignatures: signatures}
+	if !reflect.DeepEqual(result.Meta, want) {
+		t.Fatalf("conditions=%v want=%v", result.Meta, want)
+	}
+	result.Meta[basetypes.MetaCallableAvailability] = "changed"
+	if node.Meta[basetypes.MetaCallableAvailability] != want[basetypes.MetaCallableAvailability] {
+		t.Fatal("compact conditions alias the graph metadata")
+	}
+}
+
 // TestNodeProjectionsKeepCompactResultsAndDetachEvidence checks positions, access and arity.
 func TestNodeProjectionsKeepCompactResultsAndDetachEvidence(t *testing.T) {
 	if got := NodeInfoFromNode(nil); !reflect.DeepEqual(got, toolscontract.NodeInfo{}) {

@@ -26,6 +26,7 @@ type cppShape struct {
 	isConst   bool
 }
 
+// decodeCppShape reads the extractor's bounded indirection sidecar.
 func decodeCppShape(code string) cppShape {
 	s := cppShape{}
 	if strings.HasPrefix(code, "c") {
@@ -42,38 +43,45 @@ func decodeCppShape(code string) cppShape {
 	}
 	return s
 }
+
+// cppConversionRank ranks only supported standard conversions, preserving indirection.
 func cppConversionRank(argType, paramType string, arg, param cppShape) int {
+	if paramType == "..." {
+		return 5
+	}
+	if param.isLRef && arg.isRRef && !param.isConst || param.isRRef && arg.isLRef {
+		return 1 << 30
+	}
 	if argType == paramType {
 		if exactShapeCompatible(arg, param) {
 			return 0
 		}
 		return 1 << 30
 	}
-	if paramType == "..." {
-		return 5
-	}
-	if cppIntegralPromotion[argType] == paramType && paramType != "" {
+	if !arg.isPointer && !param.isPointer && cppIntegralPromotion[argType] == paramType && paramType != "" && !param.isLRef {
 		return 1
 	}
-	if cppArithmetic[argType] && cppArithmetic[paramType] {
+	if !arg.isPointer && !param.isPointer && cppArithmetic[argType] && cppArithmetic[paramType] && !param.isLRef {
 		return 2
 	}
 	if argType == "null" && param.isPointer {
 		return 2
 	}
-	if argType == "null" && paramType == "bool" {
+	if argType == "null" && paramType == "bool" && !param.isPointer {
 		return 3
 	}
-	if arg.isPointer && paramType == "bool" {
+	if arg.isPointer && paramType == "bool" && !param.isPointer {
 		return 2
 	}
-	if arg.isPointer && param.isPointer && paramType == "void" {
+	if arg.isPointer && param.isPointer && paramType == "void" && (!arg.isConst || param.isConst) {
 		return 2
 	}
 	return 1 << 30
 }
+
+// exactShapeCompatible excludes pointer changes and known const-removing bindings.
 func exactShapeCompatible(a, p cppShape) bool {
-	return a.isPointer == p.isPointer
+	return a.isPointer == p.isPointer && !(a.isConst && !p.isConst && (p.isPointer || p.isLRef || p.isRRef))
 }
 
 type cppCandSig struct {
@@ -119,7 +127,8 @@ func cppMetaInt(m map[string]any, k string) int {
 }
 
 // ResolveCppOverload picks the best-matching C++ overload from same-named
-// candidates by ISO C++ rules. Returns nil if no unique best match.
+// candidates using a bounded subset of standard conversions. Unknown types,
+// unsupported indirection and ambiguous rankings do not establish a unique match.
 func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basetypes.Node {
 	var sigs []cppCandSig
 	for _, c := range candidates {
@@ -135,20 +144,18 @@ func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basety
 		}
 		sigs = append(sigs, s)
 	}
-	switch len(sigs) {
-	case 0:
-		return nil
-	case 1:
-		return sigs[0].node
-	}
-	if len(argHints) == 0 {
+	if len(sigs) == 0 {
 		return nil
 	}
 	normArgs := make([]string, len(argHints))
-	for i, a := range argHints {
-		normArgs[i] = NormalizeCppType(a)
-	}
 	argShapes := make([]cppShape, len(argHints))
+	for i, a := range argHints {
+		if strings.TrimSpace(a) == "" || strings.Count(a, "*") > 1 {
+			return nil
+		}
+		normArgs[i] = NormalizeCppType(a)
+		argShapes[i] = cppArgumentShape(a)
+	}
 	type ranked struct {
 		node *basetypes.Node
 		vec  []int
@@ -197,6 +204,20 @@ func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basety
 		return nondom[0].node
 	}
 	return nil
+}
+
+// cppArgumentShape preserves explicit pointer, reference and pointee qualification facts.
+func cppArgumentShape(raw string) cppShape {
+	shape := cppShape{isPointer: strings.Contains(raw, "*"), isRRef: strings.Contains(raw, "&&")}
+	shape.isLRef = !shape.isRRef && strings.Contains(raw, "&")
+	qualified := raw
+	if position := strings.Index(raw, "*"); position >= 0 {
+		qualified = raw[:position]
+	}
+	for _, word := range strings.Fields(qualified) {
+		shape.isConst = shape.isConst || word == "const"
+	}
+	return shape
 }
 func cppParamAt(s cppCandSig, j int) (string, cppShape) {
 	if j < len(s.paramTypes) {

@@ -11,10 +11,14 @@ import (
 func (pass *materializer) indexReceiverState(calls []Invocation) {
 	pass.stateOrigins = map[string][]Invocation{}
 	pass.stateReceivers = map[string][]Invocation{}
+	pass.stateReceiverOwners = map[string][]Invocation{}
 	pass.stateSites = map[outputSite]Invocation{}
 	pass.stateDependencies = map[string]map[string]bool{}
 	pass.stateInvocations = append(pass.stateInvocations[:0], calls...)
 	for _, invocation := range calls {
+		if len(basetypes.CallReceiverValues(invocation.Call.Meta)) > 0 {
+			pass.stateReceiverOwners[invocation.Call.From] = append(pass.stateReceiverOwners[invocation.Call.From], invocation)
+		}
 		for _, receiver := range basetypes.CallReceiverValues(invocation.Call.Meta) {
 			pass.stateReceivers[receiver] = append(pass.stateReceivers[receiver], invocation)
 		}
