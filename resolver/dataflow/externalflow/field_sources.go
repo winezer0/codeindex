@@ -17,7 +17,7 @@ func (pass *materializer) modelInputsAvailable(ctx context.Context, invocation I
 			return false, err
 		}
 		if len(sources) == 0 {
-			if effect.From.Kind == basetypes.ContentPortArgument && effect.From.Field == "" && basetypes.CallArgumentIsLiteral(invocation.Call.Meta, effect.From.Position) {
+			if literalContentInput(invocation.Call, effect.From) {
 				continue
 			}
 			return false, nil
@@ -30,6 +30,26 @@ func (pass *materializer) modelInputsAvailable(ctx context.Context, invocation I
 		}
 	}
 	return true, nil
+}
+
+// literalContentInput admits a field-free constant input or an exactly known empty/all-literal argument set.
+// An unknown argument count cannot prove an empty variadic set; receivers and fields still require values.
+func literalContentInput(call *basetypes.Edge, port basetypes.ContentPort) bool {
+	if call == nil || port.Kind != basetypes.ContentPortArgument || port.Field != "" {
+		return false
+	}
+	if !port.AllArguments {
+		return basetypes.CallArgumentIsLiteral(call.Meta, port.Position)
+	}
+	if call.ArgCount == nil || !call.ArgCount.IsExact() {
+		return false
+	}
+	for position := 1; position <= call.ArgCount.Min; position++ {
+		if !basetypes.CallArgumentIsLiteral(call.Meta, position) {
+			return false
+		}
+	}
+	return true
 }
 
 // effectSources selects actual content values and never manufactures a field definition.

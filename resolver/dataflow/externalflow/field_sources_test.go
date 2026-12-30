@@ -37,6 +37,32 @@ func TestLiteralInputEvidence(t *testing.T) {
 	}
 }
 
+// TestAllLiteralArgumentInputs distinguishes empty/default calls from missing or dynamic actual arguments.
+func TestAllLiteralArgumentInputs(t *testing.T) {
+	zero, one, two := basetypes.ExactArity(0), basetypes.ExactArity(1), basetypes.ExactArity(2)
+	unknown := basetypes.ArityRange{Min: 0}
+	for _, tc := range []struct {
+		name     string
+		count    *basetypes.ArityRange
+		literals []string
+		want     bool
+	}{
+		{"empty", &zero, nil, true}, {"all literal", &two, []string{"1", "2"}, true},
+		{"missing literal", &two, []string{"1"}, false}, {"unknown value", &one, nil, false},
+		{"unknown count", nil, nil, false}, {"expanded count", &unknown, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invocation := Invocation{Call: &basetypes.Edge{ArgCount: tc.count, Meta: map[string]any{basetypes.MetaCallLiteralArguments: tc.literals}}}
+			model := &basetypes.ContentModel{Effects: []basetypes.ContentEffect{{From: basetypes.ContentPort{Kind: basetypes.ContentPortArgument, AllArguments: true}}}}
+			pass := materializer{}
+			available, err := pass.modelInputsAvailable(t.Context(), invocation, model)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, available)
+			require.False(t, literalContentInput(nil, model.Effects[0].From))
+		})
+	}
+}
+
 // TestFieldInputsRequireActualEvidence checks object, field, position, ownership and write barriers.
 func TestFieldInputsRequireActualEvidence(t *testing.T) {
 	for _, test := range []struct {

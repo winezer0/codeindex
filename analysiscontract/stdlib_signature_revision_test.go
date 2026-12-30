@@ -14,8 +14,9 @@ func TestSignatureRevisionsRejectPreviousGraphs(t *testing.T) {
 		change func(*ContractMetadata)
 	}{
 		{"parser", func(m *ContractMetadata) { m.ParserContractRevision = 146 }},
-		{"resolver", func(m *ContractMetadata) { m.ResolverRuleRevision = 148 }},
-		{"catalog", func(m *ContractMetadata) { m.StdlibCatalogRevision = 31 }},
+		{"resolver", func(m *ContractMetadata) { m.ResolverRuleRevision = 151 }},
+		{"catalog", func(m *ContractMetadata) { m.StdlibCatalogRevision = 36 }},
+		{"builtin", func(m *ContractMetadata) { m.BuiltinCatalogRevision = 6 }},
 		{"java", func(m *ContractMetadata) { m.ExtractorRevisions["java"] = 69 }},
 		{"python", func(m *ContractMetadata) { m.ExtractorRevisions["python"] = 78 }},
 		{"go", func(m *ContractMetadata) { m.ExtractorRevisions["go"] = 114 }},
