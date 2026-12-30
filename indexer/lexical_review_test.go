@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -19,7 +20,7 @@ import (
 func TestLexicalReviewPersistence(t *testing.T) {
 	for _, fixture := range lexicalReviewFixtures() {
 		var baseline string
-		original, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.language + "-lexical-review")
+		original, err := testfixture.Path("others/builtin-binding/" + fixture.language + "-lexical-review")
 		require.NoError(t, err)
 		root := t.TempDir()
 		require.NoError(t, os.CopyFS(root, os.DirFS(original)))
@@ -77,7 +78,7 @@ func TestLexicalReviewPersistence(t *testing.T) {
 func TestLexicalReviewLifecycle(t *testing.T) {
 	for _, fixture := range lexicalReviewFixtures() {
 		t.Run(fixture.language, func(t *testing.T) {
-			root, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.language + "-lexical-review")
+			root, err := testfixture.Path("others/builtin-binding/" + fixture.language + "-lexical-review")
 			require.NoError(t, err)
 			source, err := os.ReadFile(filepath.Join(root, fixture.file))
 			require.NoError(t, err)

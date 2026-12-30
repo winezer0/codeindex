@@ -11,6 +11,7 @@ import (
 
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 	"github.com/winezer0/codeindex/indexprep"
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
 // TestWorkbenchRoutes verifies the graph-only HTTP contract and embedded entrypoint.
@@ -57,7 +58,7 @@ func TestNativeProjectGraph(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping native SQLite indexing and HTTP integration in short mode")
 	}
-	root, err := filepath.Abs("../../../vulndemo/others/go-cli-flow")
+	root, err := testfixture.Path("others/go-cli-flow")
 	if err != nil {
 		t.Fatal(err)
 	}

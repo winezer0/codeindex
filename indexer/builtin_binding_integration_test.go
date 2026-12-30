@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,7 +30,7 @@ func TestBuiltinBindingSurvivesIncremental(t *testing.T) {
 	} {
 		for _, backend := range []string{"memory", "sqlite"} {
 			t.Run(fixture.name+"/"+backend, func(t *testing.T) {
-				root, err := filepath.Abs("../../vulndemo/others/builtin-binding/" + fixture.name)
+				root, err := testfixture.Path("others/builtin-binding/" + fixture.name)
 				require.NoError(t, err)
 				var store graph_store.ContextGraphWriter = graph_memory.New()
 				if backend == "sqlite" {

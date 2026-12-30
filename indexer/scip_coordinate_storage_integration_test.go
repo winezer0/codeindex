@@ -5,10 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/parser/basetypes"
@@ -148,9 +148,7 @@ func TestSCIPCoordinatesPersistConsistentlyAcrossGraphBackends(t *testing.T) {
 
 func buildSCIPProcessFixture(t *testing.T) string {
 	t.Helper()
-	_, testFile, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	fixtureSource := filepath.Join(filepath.Dir(testFile), "..", "..", "vulndemo", "others", "process-lifecycle", "main.go")
+	fixtureSource := filepath.Join(otherFixturePath("process-lifecycle"), "main.go")
 	binary := filepath.Join(t.TempDir(), "scip-process-fixture.exe")
 	command := exec.CommandContext(t.Context(), "go", "build", "-o", binary, fixtureSource)
 	output, err := command.CombinedOutput()

@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -133,7 +135,7 @@ func rustAssertCallFlow(t *testing.T, edges []*basetypes.Edge) {
 }
 
 func TestRustLexicalLifecycle(t *testing.T) {
-	fixture, err := filepath.Abs("../../vulndemo/others/builtin-binding/rust/lifecycle")
+	fixture, err := testfixture.Path("others/builtin-binding/rust/lifecycle")
 	require.NoError(t, err)
 	root := t.TempDir()
 	require.NoError(t, os.CopyFS(root, os.DirFS(fixture)))

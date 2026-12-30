@@ -1,11 +1,11 @@
 package graphmatch
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/ruleengine/rule"
 	"github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
@@ -16,7 +16,7 @@ import (
 func TestIndexedSinkOnlySelection(t *testing.T) {
 	for _, test := range []struct{ language, selector string }{{basetypes.LanguageC, "execve"}, {basetypes.LanguageCpp, "popen"}} {
 		t.Run(test.language, func(t *testing.T) {
-			root, err := filepath.Abs(filepath.Join("..", "..", "..", "vulndemo", "others", "rule-endpoint-selection", test.language))
+			root, err := testfixture.Path("others/rule-endpoint-selection/" + test.language)
 			if err != nil {
 				t.Fatal(err)
 			}

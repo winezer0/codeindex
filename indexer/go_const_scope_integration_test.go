@@ -2,7 +2,6 @@ package indexer_test
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -49,11 +48,7 @@ func TestGoConstantAliasesPersistInSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer idx.Close()
-	_, source, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("fixture path unavailable")
-	}
-	root := filepath.Join(filepath.Dir(source), "..", "..", "vulndemo", "others", "go-flow")
+	root := otherFixturePath("go-flow")
 	if _, err := idx.IndexCtx(t.Context(), root); err != nil {
 		t.Fatal(err)
 	}

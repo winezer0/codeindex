@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,7 +19,7 @@ import (
 func TestGoCallConstraintsPreserveActualTargets(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
-			root, err := filepath.Abs("../../vulndemo/others/go-call-constraints")
+			root, err := testfixture.Path("others/go-call-constraints")
 			require.NoError(t, err)
 			var store graph_store.ContextGraphWriter = graph_memory.New()
 			databasePath := filepath.Join(t.TempDir(), "calls.sqlite")

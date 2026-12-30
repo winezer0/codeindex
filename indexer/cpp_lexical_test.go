@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -132,7 +133,7 @@ func cppLexicalGraph(t *testing.T, store graph_store.ContextGraphWriter, edited 
 // TestCppLexicalLifecycle keeps the core indexing correctness gate active in short mode.
 func TestCppLexicalLifecycle(t *testing.T) {
 	assertLexicalLifecycle(t, lexicalLifecycleCase{
-		fixture: "../../vulndemo/others/builtin-binding/cpp/lifecycle", callFile: "caller.cpp", verify: cppLexicalGraph,
+		fixture: otherFixturePath("builtin-binding/cpp/lifecycle"), callFile: "caller.cpp", verify: cppLexicalGraph,
 		edit: func(source string) string { return strings.Replace(source, "Alpha &client", "Beta &client", 1) },
 	})
 }

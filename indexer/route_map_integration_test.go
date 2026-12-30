@@ -2,8 +2,6 @@ package indexer_test
 
 import (
 	"context"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -88,11 +86,7 @@ func TestIndexCtxRouteMapComparison(t *testing.T) {
 
 func routeMapFixturePath(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("failed to locate route map integration test")
-	}
-	return filepath.Join(filepath.Dir(file), "..", "..", "vulndemo", "others", "go-routemap-multilevel")
+	return otherFixturePath("go-routemap-multilevel")
 }
 
 type indexedRoute struct {

@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/internal/testfixture"
 )
 
 type retryPublicationStore struct {
@@ -40,7 +42,7 @@ func TestIndexerShadowFailureRetry(t *testing.T) {
 	idx, err := New(store, NewRegistry(), cfg, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, idx.Close()) })
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/go-lexical")
+	root, err := testfixture.Path("others/builtin-binding/go-lexical")
 	require.NoError(t, err)
 	for attempt := 1; attempt <= 2; attempt++ {
 		_, err = idx.IndexCtx(t.Context(), root)

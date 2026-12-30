@@ -9,9 +9,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/lexical"
@@ -67,7 +69,7 @@ func lexicalCalls(t *testing.T, store graph_store.ContextGraphWriter, source str
 
 // TestGoLexicalBindingMatrix keeps block and initializer correctness enabled in short mode.
 func TestGoLexicalBindingMatrix(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/go-lexical")
+	root, err := testfixture.Path("others/builtin-binding/go-lexical")
 	require.NoError(t, err)
 	source, err := os.ReadFile(filepath.Join(root, "caller.go"))
 	require.NoError(t, err)
@@ -119,7 +121,7 @@ func assertLexicalFileFacts(t *testing.T, store graph_store.ContextGraphWriter) 
 func TestGoLexicalPackageMutations(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
-			fixture, err := filepath.Abs("../../vulndemo/others/builtin-binding/go-lexical-package")
+			fixture, err := testfixture.Path("others/builtin-binding/go-lexical-package")
 			require.NoError(t, err)
 			root := t.TempDir()
 			require.NoError(t, os.CopyFS(root, os.DirFS(fixture)))
@@ -165,7 +167,7 @@ func TestGoLexicalPackageMutations(t *testing.T) {
 func TestGoLexicalBlockMutations(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
-			fixture, err := filepath.Abs("../../vulndemo/others/builtin-binding/go-lexical")
+			fixture, err := testfixture.Path("others/builtin-binding/go-lexical")
 			require.NoError(t, err)
 			root := t.TempDir()
 			require.NoError(t, os.CopyFS(root, os.DirFS(fixture)))
@@ -205,7 +207,7 @@ func TestGoLexicalBlockMutations(t *testing.T) {
 
 // TestGoLexicalSnapshotsSurviveCloneAndReopen checks the graph lifecycle boundaries.
 func TestGoLexicalSnapshotsSurviveCloneAndReopen(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/go-lexical")
+	root, err := testfixture.Path("others/builtin-binding/go-lexical")
 	require.NoError(t, err)
 	source, err := os.ReadFile(filepath.Join(root, "caller.go"))
 	require.NoError(t, err)

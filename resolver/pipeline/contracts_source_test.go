@@ -7,13 +7,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestContractSourceBindings checks source-dependent wrapper and prefix resolution across root representations.
 func TestContractSourceBindings(t *testing.T) {
-	fixture, err := filepath.Abs("../../../vulndemo/others/full-value-flow/contract-source")
+	fixture, err := testfixture.Path("others/full-value-flow/contract-source")
 	require.NoError(t, err)
 	for _, name := range []string{"rooted", "absolute", "unavailable"} {
 		t.Run(name, func(t *testing.T) {

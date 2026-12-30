@@ -10,23 +10,27 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/scope"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 )
 
 // TestWorkspaceSharedQueryOwnerProduction covers production publication, replacement and shutdown.
 // This core ownership regression remains enabled in short mode despite indexing a small fixture.
 func TestWorkspaceSharedQueryOwnerProduction(t *testing.T) {
 	root := t.TempDir()
+	fixture, err := testfixture.Path("others/flow-closure")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"main.go", "go.mod"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "vulndemo", "others", "flow-closure", name))
+		data, err := os.ReadFile(filepath.Join(fixture, name))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,10 +2,11 @@ package synthesis
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	javascript "github.com/winezer0/parser/languages/javascript"
@@ -21,7 +22,8 @@ func TestRouteRegistrationSharedFixture(t *testing.T) {
 		{"mixed.js", map[string]string{"expressHandler": basetypes.FrameworkExpress, "fastifyHandler": basetypes.FrameworkFastify, "honoHandler": basetypes.FrameworkHono}},
 	} {
 		t.Run(test.file, func(t *testing.T) {
-			path := filepath.Join("..", "..", "..", "vulndemo", "others", "route-registration", test.file)
+			path, err := testfixture.Path("others/route-registration/" + test.file)
+			require.NoError(t, err)
 			source, err := os.ReadFile(path)
 			require.NoError(t, err)
 			result, err := javascript.NewJavaScriptExtractor().Extract(test.file, source, nil)

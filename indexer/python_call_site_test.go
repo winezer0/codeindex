@@ -45,12 +45,14 @@ func assertPythonCallSiteFacts(t *testing.T, store graph_store.Store, full bool)
 		}
 	}
 	wantArgs := []string{"5:9:x:transform", "6:15:x:inner"}
+	wantReturns := []string{"5:9:transform:a", "5:27:transform:b", "6:9:outer:c"}
 	if full {
-		wantArgs = append(wantArgs, "5:27:y:transform", "5:27:1:transform", "6:9:inner:outer")
+		wantArgs = append(wantArgs, "5:27:y:transform", "5:27:1:transform", "6:9:$call_result@175:183:outer")
+		wantReturns = append(wantReturns, "6:15:inner:$call_result@175:183")
 	}
 	for label, pair := range map[string][2][]string{
 		"args":    {args, wantArgs},
-		"returns": {returns, {"5:9:transform:a", "5:27:transform:b", "6:9:outer:c"}},
+		"returns": {returns, wantReturns},
 		"calls":   {calls, {"5:9:transform", "5:27:transform", "6:9:outer", "6:15:inner"}},
 	} {
 		slices.Sort(pair[0])

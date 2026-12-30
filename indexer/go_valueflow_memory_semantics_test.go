@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -425,5 +426,11 @@ func persistedGoReadSources(nodes []*basetypes.Node, edges []*basetypes.Edge, li
 			}
 		}
 	}
+	sort.Slice(sources, func(i, j int) bool {
+		if sources[i].line != sources[j].line {
+			return sources[i].line < sources[j].line
+		}
+		return !sources[i].candidate && sources[j].candidate
+	})
 	return sources
 }

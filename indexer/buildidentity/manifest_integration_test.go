@@ -2,18 +2,17 @@ package buildidentity
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
 
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 )
 
 func TestManifestProviderResolvesMultiProjectFixture(t *testing.T) {
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("test source path is unavailable")
+	fixture, err := testfixture.Path("others/build-identity-multi-project")
+	if err != nil {
+		t.Fatal(err)
 	}
-	fixture := filepath.Join(filepath.Dir(currentFile), "..", "..", "..", "vulndemo", "others", "build-identity-multi-project")
 	tests := []struct {
 		name, root, file, language, want string
 	}{

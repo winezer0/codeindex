@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"runtime"
 	"sync"
 	"testing"
 
@@ -308,11 +306,7 @@ func cloneFixtureIndexResult(source *indexer.IndexResult) (*indexer.IndexResult,
 // indexVulnDemoFixtureFresh performs an uncached full IndexCtx run.
 func indexVulnDemoFixtureFresh(t *testing.T, relativePath string, cfg indexer.IndexConfig) (*graph_memory.Graph, *indexer.Indexer, *indexer.IndexResult) {
 	t.Helper()
-	_, currentFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("failed to locate indexer fixture helper")
-	}
-	root := filepath.Join(filepath.Dir(currentFile), "..", "..", "vulndemo", "others", relativePath)
+	root := otherFixturePath(relativePath)
 	idx, graph := NewIndexerForTest(t, cfg)
 	t.Cleanup(func() { _ = idx.Close() })
 	result, err := idx.IndexCtx(t.Context(), root)

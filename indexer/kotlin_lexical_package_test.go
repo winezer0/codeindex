@@ -8,13 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/testfixture"
 	"github.com/winezer0/codeindex/resolver/calltarget"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestKotlinImportAliasPersistence preserves exact imported identity across repeated resolution and reindexing.
 func TestKotlinImportAliasPersistence(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/kotlin-import")
+	root, err := testfixture.Path("others/builtin-binding/kotlin-import")
 	require.NoError(t, err)
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
@@ -50,7 +51,7 @@ func TestKotlinImportAliasPersistence(t *testing.T) {
 
 // TestKotlinPackageOverloadPersistence resolves source overloads across package directories in both stores.
 func TestKotlinPackageOverloadPersistence(t *testing.T) {
-	root, err := filepath.Abs("../../vulndemo/others/builtin-binding/kotlin-lexical-review")
+	root, err := testfixture.Path("others/builtin-binding/kotlin-lexical-review")
 	require.NoError(t, err)
 	for _, backend := range []string{"memory", "sqlite"} {
 		t.Run(backend, func(t *testing.T) {
