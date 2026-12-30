@@ -75,15 +75,8 @@ func TestStdlibObservedCommonsCLICharacterArray(t *testing.T) {
 					names = append(names, node.QualName)
 				}
 				require.Contains(t, names, "java.lang.String.toCharArray", "actual original conversion remains unresolved: %v", calls.Boundaries)
-				var remaining []string
-				var lines []int
-				for _, boundary := range calls.Boundaries {
-					require.NotEqual(t, "toCharArray", boundary.CallName)
-					remaining = append(remaining, boundary.CallName)
-					lines = append(lines, boundary.Edge.Line)
-				}
-				require.Equal(t, []string{"format", "format"}, remaining, "unmodeled formatting must remain explicit")
-				require.Equal(t, []int{125, 132}, lines)
+				require.Contains(t, names, "java.lang.String.format")
+				require.Empty(t, calls.Boundaries)
 			}
 			check()
 			require.NoError(t, idx.Close())

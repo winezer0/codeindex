@@ -20,7 +20,7 @@ func TestStoredReceiverRevisionsRejectPreviousGraphs(t *testing.T) {
 			case "resolver":
 				previous.ResolverRuleRevision = 150
 			case "stdlib":
-				previous.StdlibCatalogRevision = 34
+				previous.StdlibCatalogRevision = 35
 			}
 			wire, err := json.Marshal(previous)
 			require.NoError(t, err)
