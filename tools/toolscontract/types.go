@@ -146,6 +146,11 @@ func (e EdgeInfo) TargetIdentity() (basetypes.ToNode, error) {
 	return edge.TargetIdentity(), nil
 }
 
+// HasUnresolvedTarget reports whether the query edge leads to a virtual endpoint.
+func (e EdgeInfo) HasUnresolvedTarget() bool {
+	return (&basetypes.Edge{To: e.To, UnresolvedTarget: e.UnresolvedTarget}).HasUnresolvedTarget()
+}
+
 // SetFrameworkBinding projects one framework binding onto the query DTO.
 func (e *EdgeInfo) SetFrameworkBinding(binding basetypes.FrameworkBinding) {
 	if e == nil {

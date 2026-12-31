@@ -93,7 +93,7 @@ func (*UnresolvedGraphProvider) EdgesByKind(_ context.Context, kind string, _ in
 	}
 	unresolvedID := (basetypes.ToNode{
 		NodeKind: basetypes.KindModule, PkgName: "gopkg.in/yaml.v3", Language: basetypes.LanguageGo,
-	}).ToNodeID()
+	}).InitToNodeID()
 	return []*graphview.Relation{{
 		From: "n1", To: unresolvedID, Kind: kind, State: querypolicy.StateUnresolved,
 		CandidateNodeIDs: []string{"module-a", "module-b"},

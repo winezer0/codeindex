@@ -126,7 +126,7 @@ func sampleGraph(edgesByKind map[string][]*graphview.Relation, candidates []*gra
 		}
 		kindEdges := edgesByKind[kind]
 		for _, edge := range kindEdges {
-			if !filter.includeUNRS && basetypes.IsUnresolvedTarget(edge.To) {
+			if !filter.includeUNRS && edge.HasUnresolvedTarget() {
 				continue
 			}
 			from, to := byID[edge.From], byID[edge.To]

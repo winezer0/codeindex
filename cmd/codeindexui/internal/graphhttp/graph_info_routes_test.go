@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 
@@ -75,11 +76,35 @@ func TestNodeInfoTextPaginationReportsFilteredTotal(t *testing.T) {
 	}
 }
 
+func TestNativeUnresolvedEndpointPresentation(t *testing.T) {
+	graph := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"}
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Render", QualName: "views.Render", PkgName: "views", Language: basetypes.LanguageGo}
+	target.ID = target.NativeNodeID()
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+	edge.SetTarget(target)
+	if err := graph.AddBatchContext(t.Context(), []*basetypes.Node{caller}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	handler := webCatalogHandler(t, graph)
+	response := httpfixture.Serve(handler, http.MethodGet, "/api/codegraph/unrs?q=render", "")
+	var nodes graphInfoPage[*graphview.Node]
+	if err := json.Unmarshal(response.Body.Bytes(), &nodes); err != nil || response.Code != http.StatusOK ||
+		nodes.Total != 1 || len(nodes.Items) != 1 || nodes.Items[0].ID != target.ID || nodes.Items[0].QualName != "views.Render" || !nodes.Items[0].ViewOnly {
+		t.Fatalf("native unresolved nodes = %+v, status %d, err %v", nodes, response.Code, err)
+	}
+	response = httpfixture.Serve(handler, http.MethodGet, "/api/codegraph/edges?include_unrs=false", "")
+	var edges graphInfoPage[graphview.NativeEdge]
+	if err := json.Unmarshal(response.Body.Bytes(), &edges); err != nil || response.Code != http.StatusOK || edges.Total != 0 {
+		t.Fatalf("excluded native edges = %+v, status %d, err %v", edges, response.Code, err)
+	}
+}
+
 func TestUNRSPaginationReadsBeyondFirstEdgeBatch(t *testing.T) {
 	edges := make([]*graphview.Relation, 1001)
 	for index := range edges {
 		edges[index] = &graphview.Relation{
-			From: fmt.Sprintf("from-%d", index), To: (basetypes.ToNode{NodeKind: basetypes.KindModule, Name: fmt.Sprintf("missing-%d", index), Language: basetypes.LanguageGo}).ToNodeID(), Kind: string(basetypes.EdgeDependsOnModule),
+			From: fmt.Sprintf("from-%d", index), To: (basetypes.ToNode{NodeKind: basetypes.KindModule, Name: fmt.Sprintf("missing-%d", index), Language: basetypes.LanguageGo}).InitToNodeID(), Kind: string(basetypes.EdgeDependsOnModule),
 		}
 	}
 	provider := &pagedGraphProvider{edges: edges}
@@ -120,7 +145,7 @@ func TestUNRSNodePaginationReadsBeyondFirstEdgeBatch(t *testing.T) {
 	edges := make([]*graphview.Relation, 1001)
 	for index := range edges {
 		edges[index] = &graphview.Relation{
-			From: fmt.Sprintf("from-%d", index), To: (basetypes.ToNode{NodeKind: basetypes.KindModule, Name: fmt.Sprintf("missing-%d", index), Language: basetypes.LanguageGo}).ToNodeID(), Kind: string(basetypes.EdgeDependsOnModule),
+			From: fmt.Sprintf("from-%d", index), To: (basetypes.ToNode{NodeKind: basetypes.KindModule, Name: fmt.Sprintf("missing-%d", index), Language: basetypes.LanguageGo}).InitToNodeID(), Kind: string(basetypes.EdgeDependsOnModule),
 		}
 	}
 	provider := &pagedGraphProvider{edges: edges}

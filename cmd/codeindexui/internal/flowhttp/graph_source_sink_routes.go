@@ -213,7 +213,7 @@ func sourceSinkPathAllowed(path flowPath, nodeKinds []string, includeUNRS bool) 
 		}
 	}
 	for _, edge := range path.Edges {
-		if !includeUNRS && basetypes.IsUnresolvedTarget(edge.To) {
+		if !includeUNRS && edge.HasUnresolvedTarget() {
 			return false
 		}
 	}
@@ -238,10 +238,10 @@ func addSourceSinkPath(orderedNodes *[]*graphview.Node, nodeByID map[string]*gra
 	}
 	pathEdgeIndexes := make([]int, 0, len(path.Edges))
 	for _, edge := range path.Edges {
-		if edge == nil || (!includeUNRS && basetypes.IsUnresolvedTarget(edge.To)) {
+		if edge == nil || (!includeUNRS && edge.HasUnresolvedTarget()) {
 			continue
 		}
-		if basetypes.IsUnresolvedTarget(edge.To) {
+		if edge.HasUnresolvedTarget() {
 			appendSourceSinkNode(nodeByID, orderedNodes, graphview.UnresolvedBoundaryNode(edge))
 		}
 		nodeIDs = appendUniqueID(nodeIDs, edge.From)

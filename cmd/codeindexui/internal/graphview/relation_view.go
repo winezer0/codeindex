@@ -68,6 +68,21 @@ type Relation struct {
 	CrossRepo           bool                           `json:"cross_repo,omitempty"` // whether this is a cross-repository edge
 	FactOrigin          string                         `json:"fact_origin,omitempty"`
 	AnalysisRevision    string                         `json:"analysis_revision,omitempty"`
+	unresolvedTarget    *basetypes.ToNode
+}
+
+// HasUnresolvedTarget reports whether the relation references a virtual endpoint.
+func (edge *Relation) HasUnresolvedTarget() bool {
+	return edge != nil && (toolscontract.EdgeInfo{To: edge.To, UnresolvedTarget: edge.unresolvedTarget}).HasUnresolvedTarget()
+}
+
+// UnresolvedIdentity returns the structured endpoint used by graph presentation.
+func (edge *Relation) UnresolvedIdentity() (basetypes.ToNode, bool) {
+	if edge == nil {
+		return basetypes.ToNode{}, false
+	}
+	target, err := (toolscontract.EdgeInfo{To: edge.To, UnresolvedTarget: edge.unresolvedTarget}).TargetIdentity()
+	return target, err == nil && target.ID != "" && !target.IsResolved
 }
 
 // setFrameworkBinding projects one framework binding onto a query edge.
@@ -116,6 +131,7 @@ func PresentRelation(value toolscontract.EdgeInfo) *Relation {
 	value = toolscontract.CloneEdgeInfo(value)
 	result := &Relation{
 		TraversalDirection: value.TraversalDirection,
+		unresolvedTarget:   value.UnresolvedTarget,
 		ID:                 value.ID,
 		Alias:              value.Alias, CrossRepo: value.CrossRepo, FactOrigin: value.FactOrigin, AnalysisRevision: value.AnalysisRevision,
 		TargetModuleClass: value.TargetModuleClass, TargetResolutionState: value.TargetResolutionState,

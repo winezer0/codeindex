@@ -21,16 +21,25 @@ func NodeKindSelected(node *Node, kinds []string) bool {
 	return false
 }
 
-// UnresolvedBoundaryNode creates a view-only endpoint for an UNRS edge. It
-// deliberately does not represent a persisted graph node or a resolved target.
+// UnresolvedBoundaryNode projects a virtual endpoint from the relation facts.
 func UnresolvedBoundaryNode(edge *Relation) *Node {
-	if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+	target, ok := edge.UnresolvedIdentity()
+	if !ok {
 		return nil
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	label := unresolvedTargetLabel(target)
+	qualified := edge.To
+	if edge.unresolvedTarget != nil {
+		qualified = target.QualName
+		if qualified == "" {
+			qualified = label
+		}
+	}
 	return &Node{
-		ID: edge.To, Name: "UNRS: " + unresolvedTargetLabel(target), QualName: edge.To,
-		Kind: "unresolved_target", Language: target.Language, ViewOnly: true,
+		ID: edge.To, Name: "UNRS: " + label, QualName: qualified,
+		Kind: "unresolved_target", Language: target.Language, Package: target.PkgName, ViewOnly: true,
+		ProjectID: target.ProjectID, ScopeID: target.ScopeID, RepoPrefix: target.RepoPrefix, WorkspaceID: target.WorkspaceID,
+		ResolutionState: basetypes.ResolutionUnresolved,
 	}
 }
 

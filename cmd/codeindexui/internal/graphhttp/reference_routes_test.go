@@ -390,11 +390,11 @@ func TestUnresolvedBoundaryNodeUsesReadableLabel(t *testing.T) {
 	methodID := (basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Render", Method: "Render",
 		FilePath: "tui/settings.go", StartLine: 117, Language: basetypes.LanguageGo,
-	}).ToNodeID()
+	}).InitToNodeID()
 	moduleID := (basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
 		Language: basetypes.LanguageGo,
-	}).ToNodeID()
+	}).InitToNodeID()
 
 	tests := []struct {
 		name string

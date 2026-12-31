@@ -124,7 +124,7 @@ func (s *handler) edgeInfo(w http.ResponseWriter, r *http.Request) {
 	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	includeUNRS := !httpapi.HasQuery(r, "include_unrs") || httpapi.QueryBool(r, "include_unrs")
 	for _, edge := range edges {
-		if !nativeFactScopeMatches(edge, factScope) || (!includeUNRS && basetypes.IsUnresolvedTarget(edge.To)) {
+		if !nativeFactScopeMatches(edge, factScope) || (!includeUNRS && edge.HasUnresolvedTarget()) {
 			continue
 		}
 		kind := string(edge.Kind)
@@ -199,19 +199,22 @@ func (s *handler) unrsInfo(w http.ResponseWriter, r *http.Request) {
 	selectedKinds := httpapi.Split(r, "kind")
 	kinds := make(map[string]bool)
 	for _, edge := range edges {
-		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+		target, valid := edge.UnresolvedIdentity()
+		if !valid {
 			continue
 		}
 		kinds[edge.Kind] = true
 		if mode == "edges" && len(selectedKinds) > 0 && !containsFold(selectedKinds, edge.Kind) {
 			continue
 		}
-		if !unrsMatches(search, edge, mode != "edges") {
+		if !unrsMatches(search, edge, target, mode != "edges") {
 			continue
 		}
 		allEdges = append(allEdges, edge)
 		if _, exists := byID[edge.To]; !exists {
-			byID[edge.To] = unresolvedInfoNode(edge)
+			node := graphview.UnresolvedBoundaryNode(edge)
+			node.Kind, node.External = string(target.NodeKind), true
+			byID[edge.To] = node
 		}
 	}
 	page, pageSize := pageParams(r)
@@ -321,31 +324,15 @@ func filterFactScope(edges []*graphview.Relation, scope factScope) []*graphview.
 	return result
 }
 
-func unresolvedInfoNode(edge *graphview.Relation) *graphview.Node {
-	target := basetypes.ToNodeFromID(edge.To)
-	node := graphview.UnresolvedBoundaryNode(edge)
-	if node == nil {
-		return nil
-	}
-	node.Kind = string(target.NodeKind)
-	node.Package = target.PkgName
-	node.ProjectID, node.ScopeID = target.ProjectID, target.ScopeID
-	node.RepoPrefix, node.WorkspaceID = target.RepoPrefix, target.WorkspaceID
-	node.ResolutionState = basetypes.ResolutionUnresolved
-	node.External = true
-	return node
-}
-
-func unrsMatches(search string, edge *graphview.Relation, nodeOnly bool) bool {
+func unrsMatches(search string, edge *graphview.Relation, target basetypes.ToNode, nodeOnly bool) bool {
 	if search == "" {
 		return true
 	}
-	if nodeOnly {
-		return strings.Contains(strings.ToLower(edge.To), search)
+	text := edge.To + " " + target.SymbolName() + " " + target.QualName + " " + target.PkgName
+	if !nodeOnly {
+		text += " " + edge.Kind + " " + edge.From + " " + edge.FilePath
 	}
-	target := basetypes.ToNodeFromID(edge.To)
-	text := strings.ToLower(edge.Kind + " " + edge.From + " " + edge.To + " " + edge.FilePath + " " + target.Name + " " + target.PkgName)
-	return strings.Contains(text, search)
+	return strings.Contains(strings.ToLower(text), search)
 }
 
 func pageNodes(nodes []*graphview.Node, page, pageSize int) []*graphview.Node {
