@@ -1,6 +1,10 @@
 package chaindedup
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 func TestPathIDIgnoresAdjacentDuplicateNodes(t *testing.T) {
 	if got, want := PathID([]string{"a", "a", "b"}), PathID([]string{"a", "b"}); got != want {
@@ -97,8 +101,8 @@ func TestStrictPathIDIncludesEdgeKinds(t *testing.T) {
 	if first == second {
 		t.Fatalf("strict IDs must differ for different edge kinds: %q", first)
 	}
-	if len(first) != len("S:")+16 {
-		t.Fatalf("strict ID length = %d, want %d", len(first), len("S:")+16)
+	if _, err := basetypes.ParseNativeID(first); err != nil {
+		t.Fatalf("strict ID %q rejected: %v", first, err)
 	}
 }
 

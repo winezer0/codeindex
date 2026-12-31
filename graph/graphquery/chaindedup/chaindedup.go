@@ -93,25 +93,14 @@ func PathID(nodes []string) string {
 	return "P:" + hex.EncodeToString(digest.Sum(nil))
 }
 
-// StrictPathID returns a short ID for an ordered node and edge-kind path.
+const evidencePathDomain = "evidence-path"
+
+// StrictPathID encodes the supplied node and relation identities in their original order.
 func StrictPathID(nodes, edges []string) string {
-	nodes = NormalizeNodes(nodes)
 	if len(nodes) == 0 {
 		return ""
 	}
-	digest := contenthash.New()
-	writeSequence(digest, "nodes", nodes)
-	writeSequence(digest, "edges", edges)
-	encoded := hex.EncodeToString(digest.Sum(nil))
-	return "S:" + encoded[:16]
-}
-
-// writeSequence encodes boundaries independently of delimiters inside caller identities.
-func writeSequence(digest interface{ Write([]byte) (int, error) }, name string, values []string) {
-	fmt.Fprintf(digest, "%d:%s:%d:", len(name), name, len(values))
-	for _, value := range values {
-		fmt.Fprintf(digest, "%d:%s", len(value), value)
-	}
+	return basetypes.NativeIdentityID(evidencePathDomain, nodes, edges)
 }
 
 // NormalizeNodes removes empty nodes and adjacent repeated nodes.
@@ -232,8 +221,8 @@ func candidateOrder(left Candidate, leftIndex int, right Candidate, rightIndex i
 	if stableKey(left) != stableKey(right) {
 		return stableKey(left) < stableKey(right)
 	}
-	if pathID := candidatePathID(left); pathID != candidatePathID(right) {
-		return pathID < candidatePathID(right)
+	if leftID, rightID := candidatePathID(left), candidatePathID(right); leftID != rightID {
+		return leftID < rightID
 	}
 	return leftIndex < rightIndex
 }

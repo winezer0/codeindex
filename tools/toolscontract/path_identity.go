@@ -3,10 +3,8 @@ package toolscontract
 import (
 	"errors"
 
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 )
-
-const evidencePathDomain = "evidence-path"
 
 var errInvalidEvidencePath = errors.New("graph path: nodes and edges are not contiguous")
 
@@ -36,7 +34,7 @@ func (c EvidenceIdentityCache) PathID(path GraphPath) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return basetypes.NativeIdentityID(evidencePathDomain, path.NodeIDs, identities), nil
+	return chaindedup.StrictPathID(path.NodeIDs, identities), nil
 }
 
 // SameEvidencePath compares full path identities without relying on short IDs.

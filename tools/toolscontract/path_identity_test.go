@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/graph/graphquery/chaindedup"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -63,8 +65,8 @@ func TestNativeEvidencePathID(t *testing.T) {
 
 	relations, err := evidencePathRelations(repeated)
 	require.NoError(t, err)
-	require.Equal(t, basetypes.NativeIdentityID(evidencePathDomain, repeated.NodeIDs, relations), id)
-	require.NotEqual(t, basetypes.NativeIdentityID(evidencePathDomain, []string{"a", "b"}, relations), id)
+	require.Equal(t, chaindedup.StrictPathID(repeated.NodeIDs, relations), id)
+	require.NotEqual(t, chaindedup.StrictPathID([]string{"a", "b"}, relations), id)
 
 	id, err = EvidencePathID(GraphPath{NodeIDs: []string{""}})
 	require.ErrorIs(t, err, errInvalidEvidencePath)

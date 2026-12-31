@@ -1,6 +1,9 @@
 package chaindedup
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graphquery/chainfuncsflow"
 )
 
@@ -23,29 +26,42 @@ func candidateIdentity(candidate Candidate, policy selectionPolicy) (selectionId
 // semanticIdentity compares normalized nodes and supplied relation identities.
 func semanticIdentity(candidate Candidate) (selectionIdentity, bool) {
 	nodes := NormalizeNodes(candidate.Nodes)
-	key := selectionIdentity{group: candidate.GroupKey, path: PathID(nodes)}
+	key := selectionIdentity{group: candidate.GroupKey}
 	if len(nodes) == 0 {
 		return key, false
 	}
-	if len(candidate.Relations) > 0 {
-		key.path = semanticRelationID(nodes, candidate.Relations)
+	if len(candidate.Relations) == 0 {
+		key.path = PathID(nodes)
+	} else {
+		key.path = semanticRelationKey(nodes, candidate.Relations)
 	}
 	return key, key.path != ""
 }
 
-// semanticRelationID rejects malformed relation alignment instead of guessing an identity.
-func semanticRelationID(nodes []string, relations []Relation) string {
+// semanticRelationKey compares complete identities without using a compact ID as proof of equality.
+func semanticRelationKey(nodes []string, relations []Relation) string {
 	if len(relations) != len(nodes)-1 {
 		return ""
 	}
-	identities := make([]string, len(relations))
-	for index, relation := range relations {
+	var key strings.Builder
+	writeSemanticKeyField(&key, strconv.Itoa(len(nodes)))
+	for _, node := range nodes {
+		writeSemanticKeyField(&key, node)
+	}
+	for _, relation := range relations {
 		if relation.Identity == "" {
 			return ""
 		}
-		identities[index] = relation.Identity
+		writeSemanticKeyField(&key, relation.Identity)
 	}
-	return StrictPathID(nodes, identities)
+	return key.String()
+}
+
+// writeSemanticKeyField frames each value independently of delimiters in caller identities.
+func writeSemanticKeyField(key *strings.Builder, value string) {
+	key.WriteString(strconv.Itoa(len(value)))
+	key.WriteByte(':')
+	key.WriteString(value)
 }
 
 // selectionOwner resolves coverage using the same proof as Retain, with no persistent mappings.

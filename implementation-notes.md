@@ -1,3 +1,11 @@
+## 2027-01-01 One strict path encoding
+
+The strict chain encoder and public evidence paths now use the same versioned Base36 ID. The public encoder still validates path continuity and supplies complete edge identities. Strict identities retain repeated nodes. Semantic representative selection uses a framed key of the complete normalized node and relation sequence, so the compact ID cannot fold distinct candidates. The query contract is v83. Public native evidence IDs and archive path bodies retain their previous encoding.
+
+Chain deduplication (95.6%), query contracts (87.1%), Query Service (83.1%), rule finding (96.6%) and result deduplication (98.5%) passed. MGSAST runtime and composition tests and scoped vet passed.
+
+The 64-node Flow Call benchmark compared builds using the same Parser and separate CodeIndex binaries. Across five alternating runs, SQLite median P95 moved from 24.24 to 23.82 ms. Memory moved from 4.01 to 4.51 ms on the first run set. Seven longer alternating runs with a fixed process CPU affinity measured 4.001 to 4.009 ms, a 0.2% increase, with identical median allocation counts and bytes. These are query fixture measurements for this change. The production graph build and joint performance gate still require measurement.
+
 ## 2027-01-01 Read a task's archived paths without reopening the graph
 
 The query layer now reads an archive at a recorded SQLite path using the same ordered decode and path identity checks as Session reads. This entry point needs no graph owner or traversal lease. Index absence is reported before opening SQLite, and archive rows still match the original instance, generation and snapshot. The public path test reads the original archive after closing the publishing Sessions and checks missing lookup outcomes.
