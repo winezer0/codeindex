@@ -59,9 +59,38 @@ CREATE TABLE IF NOT EXISTS codeindex_meta (
     identity_version     INTEGER NOT NULL,
     search_index_version INTEGER NOT NULL,
     index_instance_id    TEXT NOT NULL CHECK (length(index_instance_id) > 0),
+    graph_generation    TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))) CHECK (length(graph_generation) = 32),
     node_ordinal_high    INTEGER NOT NULL DEFAULT 0 CHECK (typeof(node_ordinal_high)='integer' AND node_ordinal_high >= 0),
     retain_node_ordinals INTEGER NOT NULL DEFAULT 0 CHECK (retain_node_ordinals IN (0, 1))
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS graph_paths (
+    snapshot_id TEXT NOT NULL,
+    graph_generation TEXT NOT NULL,
+    path_id TEXT NOT NULL,
+    path_data BLOB NOT NULL CHECK (length(path_data) > 0),
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL CHECK (expires_at > created_at),
+    PRIMARY KEY (snapshot_id, path_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS graph_paths_expiry ON graph_paths(expires_at);
+
+CREATE TABLE IF NOT EXISTS graph_path_usage (
+    id INTEGER PRIMARY KEY CHECK (id=1),
+    entries INTEGER NOT NULL CHECK (entries >= 0),
+    payload_bytes INTEGER NOT NULL CHECK (payload_bytes >= 0)
+) WITHOUT ROWID;
+
+INSERT OR IGNORE INTO graph_path_usage (id, entries, payload_bytes) VALUES (1, 0, 0);
+
+CREATE TRIGGER IF NOT EXISTS graph_paths_usage_insert AFTER INSERT ON graph_paths BEGIN
+    UPDATE graph_path_usage SET entries=entries+1, payload_bytes=payload_bytes+length(new.path_data) WHERE id=1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS graph_paths_usage_delete AFTER DELETE ON graph_paths BEGIN
+    UPDATE graph_path_usage SET entries=entries-1, payload_bytes=payload_bytes-length(old.path_data) WHERE id=1;
+END;
 
 CREATE TABLE IF NOT EXISTS node_diagnostic_sets (
     scope_id      TEXT NOT NULL,

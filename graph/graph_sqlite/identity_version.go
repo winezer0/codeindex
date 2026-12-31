@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 )
 
-const databaseSchemaVersion = 18
+const databaseSchemaVersion = 19
 
 // SealForkedCopy gives a caller-owned private copy a new index instance and closes it for publication.
 // The caller must discard the private copy on failure.
@@ -27,16 +27,24 @@ func SealForkedCopy(ctx context.Context, path string) (err error) {
 			err = errors.Join(err, store.Close())
 		}
 	}()
-	result, err := store.db.ExecContext(ctx, `UPDATE codeindex_meta SET index_instance_id=? WHERE id=1`, graph_store.NewSnapshotNamespace())
+	err = store.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		result, err := tx.ExecContext(ctx, `UPDATE codeindex_meta SET index_instance_id=? WHERE id=1`, graph_store.NewSnapshotNamespace())
+		if err != nil {
+			return false, err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return false, err
+		}
+		if count != 1 {
+			return false, fmt.Errorf("sqlite fork index identity: updated %d metadata rows, want 1", count)
+		}
+		// Result locators belong to the original index, even when its graph is copied.
+		_, err = tx.ExecContext(ctx, "DELETE FROM graph_paths")
+		return false, err
+	})
 	if err != nil {
 		return backendErr("fork_index_instance", err)
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return backendErr("fork_index_instance", err)
-	}
-	if count != 1 {
-		return fmt.Errorf("sqlite fork index identity: updated %d metadata rows, want 1", count)
 	}
 	return store.Seal(ctx)
 }
@@ -62,12 +70,12 @@ func ensureDatabaseMetadata(db *sql.DB, fresh bool) error {
 	if searchVersion != searchIndexVersion {
 		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d; rebuild required", searchVersion, searchIndexVersion)
 	}
-	var instance string
+	var instance, generation string
 	var retained int
-	if err := db.QueryRow(`SELECT index_instance_id, retain_node_ordinals FROM codeindex_meta WHERE id=1`).Scan(&instance, &retained); err != nil {
+	if err := db.QueryRow(`SELECT index_instance_id, graph_generation, retain_node_ordinals FROM codeindex_meta WHERE id=1`).Scan(&instance, &generation, &retained); err != nil {
 		return fmt.Errorf("sqlite node ordinal metadata; rebuild required: %w", err)
 	}
-	if instance == "" || retained != 0 {
+	if instance == "" || len(generation) != 32 || retained != 0 {
 		return fmt.Errorf("sqlite node ordinal metadata invalid; rebuild required")
 	}
 	return nil

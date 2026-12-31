@@ -63,7 +63,7 @@ func (s *Store) ApplyGraphRewriteContext(ctx context.Context, rewrite graph_stor
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return err
 	}
 	s.projectionRev.Add(1)

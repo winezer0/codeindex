@@ -59,7 +59,7 @@ func (s *Store) ReplaceFileMtimesContext(ctx context.Context, scopeID string, mt
 	if err := insertMtimesTx(tx, codeScope, canonicalMtimes); err != nil {
 		return backendErr("file_mtimes_insert", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return backendErr("file_mtimes_commit", err)
 	}
 	return contextErr(ctx)
@@ -100,7 +100,7 @@ func (s *Store) DeleteFileMtimesContext(ctx context.Context, scopeID string, fil
 			return backendErr("file_mtimes_invalidate_delete", err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return backendErr("file_mtimes_invalidate_commit", err)
 	}
 	return contextErr(ctx)

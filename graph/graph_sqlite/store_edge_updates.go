@@ -53,7 +53,10 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if storedOrigin == newOrigin {
 		return false, nil
 	}
-	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity); err != nil {
+	if err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		result, err := tx.StmtContext(ctx, s.stmtUpdateEdgeOrigin).ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity)
+		return graphRowsChanged(result, err)
+	}); err != nil {
 		return false, err
 	}
 	// Reflect the change on the caller's struct, mirroring the
@@ -103,11 +106,13 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if e.CrossRepo {
 		crossRepo = 1
 	}
-	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
-		e.Origin, crossRepo, viasBlob, metaBlob,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity,
-	); err != nil {
+	if err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		result, err := tx.StmtContext(ctx, s.stmtUpdateEdgeAttrs).ExecContext(ctx,
+			e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
+			e.Origin, crossRepo, viasBlob, metaBlob,
+			e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity)
+		return graphRowsChanged(result, err)
+	}); err != nil {
 		return err
 	}
 	s.projectionRev.Add(1)
@@ -164,7 +169,7 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 			u.Edge.Origin = u.NewOrigin
 			chunkChanged++
 		}
-		if err := tx.Commit(); err != nil {
+		if err := commitGraphWrite(ctx, tx, chunkChanged > 0); err != nil {
 			return totalChanged, err
 		}
 		if chunkChanged > 0 {
@@ -190,18 +195,19 @@ func (s *Store) removeEdgeContext(ctx context.Context, from, to string, kind bas
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	res, err := s.stmtRemoveEdge.ExecContext(ctx, from, to, string(kind))
+	var changed bool
+	err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		result, err := tx.StmtContext(ctx, s.stmtRemoveEdge).ExecContext(ctx, from, to, string(kind))
+		changed, err = graphRowsChanged(result, err)
+		return changed, err
+	})
 	if err != nil {
 		return false, err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	if n > 0 {
+	if changed {
 		s.projectionRev.Add(1)
 	}
-	return n > 0, nil
+	return changed, nil
 }
 func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
 	if err := contextErr(ctx); err != nil {
@@ -234,7 +240,7 @@ func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 		}
 		removed += int(count)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, removed > 0); err != nil {
 		return 0, err
 	}
 	if removed > 0 {

@@ -434,7 +434,7 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 		s.resetShadowState()
 		return backendErr("shadow_finish_node_ordinals", err)
 	}
-	err = s.shadowTx.Commit()
+	err = commitGraphWrite(ctx, s.shadowTx, true)
 	if err == nil {
 		s.privateNewStaging = false
 		if s.shadowScoped {

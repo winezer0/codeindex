@@ -22,7 +22,7 @@ func (s *Store) removeNodesByIDContext(ctx context.Context, ids []string) (int, 
 	if err != nil {
 		return 0, 0, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return 0, 0, err
 	}
 	return nodesRemoved, edgesRemoved, nil

@@ -1,0 +1,325 @@
+package graph_sqlite
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+const (
+	archiveCleanupBatch = 512
+	archiveBusyTimeout  = "_pragma=busy_timeout(5000)"
+)
+
+var (
+	// ErrArchiveInput reports an invalid archive identity, payload, or policy.
+	ErrArchiveInput = errors.New("sqlite path archive: invalid input")
+	// ErrArchiveRevision reports an archive operation addressed to another index revision.
+	ErrArchiveRevision = errors.New("sqlite path archive: index revision mismatch")
+	// ErrArchiveCollision reports a different path identity under an existing key.
+	ErrArchiveCollision = errors.New("sqlite path archive: path identity collision")
+	// ErrArchiveCapacity reports that the publication cannot fit under the configured limits.
+	ErrArchiveCapacity = errors.New("sqlite path archive: capacity exceeded")
+	// ErrArchivedPathMissing reports that the path is absent or has expired.
+	ErrArchivedPathMissing = errors.New("sqlite path archive: path missing or expired")
+)
+
+// PathArchiveLimits defines the global result budget for one index file.
+type PathArchiveLimits struct {
+	MaxPaths        int64
+	MaxPayloadBytes int64
+	Retention       time.Duration
+}
+
+// PathArchiveScope binds a result projection key to its durable graph identity.
+type PathArchiveScope struct {
+	Graph      graph_store.DurableSnapshot
+	SnapshotID string
+}
+
+// ArchivedPath holds an opaque, versioned path serialized by the query layer.
+type ArchivedPath struct {
+	ID   string
+	Data []byte
+}
+
+// PathArchive addresses the original published index file. Connections are operation-scoped.
+// The publisher coordinates index replacement with archive operations.
+type PathArchive struct {
+	readDSN, writeDSN string
+	limits            PathArchiveLimits
+	now               func() time.Time
+}
+
+// NewPathArchive addresses an existing SQLite file without opening a graph writer or creating a file.
+func NewPathArchive(path string, limits PathArchiveLimits) (*PathArchive, error) {
+	if path == "" || path == ":memory:" || limits.MaxPaths <= 0 || limits.MaxPayloadBytes <= 0 || limits.Retention < time.Second {
+		return nil, ErrArchiveInput
+	}
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	slashPath := filepath.ToSlash(path)
+	if slashPath[0] != '/' {
+		slashPath = "/" + slashPath
+	}
+	u := url.URL{Scheme: "file", Path: slashPath}
+	u.RawQuery = "mode=ro&" + archiveBusyTimeout
+	read := u.String()
+	u.RawQuery = "mode=rw&_txlock=immediate&" + archiveBusyTimeout
+	return &PathArchive{readDSN: read, writeDSN: u.String(), limits: limits, now: time.Now}, nil
+}
+
+// Publish saves a batch under the current graph revision. Equal compares complete
+// domain identities when serializers produce different bytes for the same path.
+func (a *PathArchive) Publish(ctx context.Context, scope PathArchiveScope, paths []ArchivedPath, equal func([]byte, []byte) (bool, error)) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if !scope.valid() || equal == nil {
+		return ErrArchiveInput
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	for _, path := range paths {
+		if _, err := basetypes.ParseNativeID(path.ID); err != nil || len(path.Data) == 0 {
+			return ErrArchiveInput
+		}
+		if int64(len(path.Data)) > a.limits.MaxPayloadBytes {
+			return ErrArchiveCapacity
+		}
+	}
+	return a.withWrite(ctx, func(tx *sql.Tx, now time.Time) error {
+		actual, err := readDurableSnapshot(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if actual != scope.Graph {
+			return ErrArchiveRevision
+		}
+		if _, err := cleanExpiredPaths(ctx, tx, now.Unix()); err != nil {
+			return err
+		}
+		var entries, payloadBytes int64
+		if err := tx.QueryRowContext(ctx, "SELECT entries, payload_bytes FROM graph_path_usage WHERE id=1").Scan(&entries, &payloadBytes); err != nil {
+			return err
+		}
+		expires := now.Add(a.limits.Retention).Unix()
+		for _, path := range paths {
+			added, err := putArchivedPath(ctx, tx, archivePut{Scope: scope, Path: path, Now: now.Unix(), Expires: expires, Equal: equal})
+			if err != nil {
+				return err
+			}
+			if added {
+				if entries >= a.limits.MaxPaths || int64(len(path.Data)) > a.limits.MaxPayloadBytes-payloadBytes {
+					return ErrArchiveCapacity
+				}
+				entries++
+				payloadBytes += int64(len(path.Data))
+			}
+		}
+		return nil
+	})
+}
+
+// withWrite performs a bounded archive-only transaction without changing the graph generation.
+func (a *PathArchive) withWrite(ctx context.Context, mutate func(*sql.Tx, time.Time) error) (err error) {
+	db, err := sql.Open("sqlite", a.writeDSN)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := mutate(tx, a.now()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+type archivePut struct {
+	Scope        PathArchiveScope
+	Path         ArchivedPath
+	Now, Expires int64
+	Equal        func([]byte, []byte) (bool, error)
+}
+
+// putArchivedPath inserts one path or preserves an existing verified copy.
+func putArchivedPath(ctx context.Context, tx *sql.Tx, input archivePut) (bool, error) {
+	insert, err := tx.ExecContext(ctx, `INSERT INTO graph_paths(snapshot_id,graph_generation,path_id,path_data,created_at,expires_at)
+		VALUES(?,?,?,?,?,?) ON CONFLICT(snapshot_id,path_id) DO NOTHING`,
+		input.Scope.SnapshotID, input.Scope.Graph.Generation, input.Path.ID, input.Path.Data, input.Now, input.Expires)
+	if err != nil {
+		return false, err
+	}
+	count, err := insert.RowsAffected()
+	if err != nil || count == 1 {
+		return count == 1, err
+	}
+	var existing []byte
+	var generation string
+	err = tx.QueryRowContext(ctx, "SELECT graph_generation, path_data FROM graph_paths WHERE snapshot_id=? AND path_id=?", input.Scope.SnapshotID, input.Path.ID).Scan(&generation, &existing)
+	if err != nil {
+		return false, err
+	}
+	if generation != input.Scope.Graph.Generation {
+		return false, ErrArchiveRevision
+	}
+	if !bytes.Equal(existing, input.Path.Data) {
+		equal, err := input.Equal(existing, input.Path.Data)
+		if err != nil {
+			return false, err
+		}
+		if !equal {
+			return false, fmt.Errorf("%w: %s", ErrArchiveCollision, input.Path.ID)
+		}
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE graph_paths SET expires_at=max(expires_at,?) WHERE snapshot_id=? AND path_id=?",
+		input.Expires, input.Scope.SnapshotID, input.Path.ID)
+	return false, err
+}
+
+// Prune removes one batch of expired records from the expected index instance.
+func (a *PathArchive) Prune(ctx context.Context, instanceID string) (int64, error) {
+	if err := contextErr(ctx); err != nil {
+		return 0, err
+	}
+	if instanceID == "" {
+		return 0, ErrArchiveInput
+	}
+	var removed int64
+	err := a.withWrite(ctx, func(tx *sql.Tx, now time.Time) error {
+		actual, err := readDurableSnapshot(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if actual.InstanceID != instanceID {
+			return ErrArchiveRevision
+		}
+		removed, err = cleanExpiredPaths(ctx, tx, now.Unix())
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
+// cleanExpiredPaths deletes at most one bounded batch of expired records.
+func cleanExpiredPaths(ctx context.Context, tx *sql.Tx, now int64) (int64, error) {
+	result, err := tx.ExecContext(ctx, `DELETE FROM graph_paths WHERE (snapshot_id,path_id) IN
+		(SELECT snapshot_id,path_id FROM graph_paths WHERE expires_at<=? ORDER BY expires_at LIMIT ?)`, now, archiveCleanupBatch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+// ArchivedPathLookup is the ordered outcome of resolving one archived path ID.
+type ArchivedPathLookup struct {
+	ArchivedPath
+	Err error
+}
+
+// Read reads paths in input order from their original snapshot, including after a later graph generation.
+func (a *PathArchive) Read(ctx context.Context, scope PathArchiveScope, ids []string) (results []ArchivedPathLookup, err error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	if !scope.valid() {
+		return nil, ErrArchiveInput
+	}
+	results = make([]ArchivedPathLookup, len(ids))
+	positions := make(map[string][]int, len(ids))
+	unique := make([]string, 0, len(ids))
+	for i, id := range ids {
+		results[i].ID = id
+		if _, err := basetypes.ParseNativeID(id); err != nil {
+			results[i].Err = ErrArchiveInput
+			continue
+		}
+		if _, known := positions[id]; !known {
+			unique = append(unique, id)
+		}
+		positions[id] = append(positions[id], i)
+		results[i].Err = ErrArchivedPathMissing
+	}
+	if len(unique) == 0 {
+		return results, nil
+	}
+	db, err := sql.Open("sqlite", a.readDSN)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, db.Close()) }()
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	actual, err := readDurableSnapshot(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if actual.InstanceID != scope.Graph.InstanceID {
+		return nil, ErrArchiveRevision
+	}
+	now := a.now().Unix()
+	const queryBatch = 250
+	for chunk := range slices.Chunk(unique, queryBatch) {
+		values, err := archivedPathBatch(ctx, tx, scope, now, chunk)
+		if err != nil {
+			return nil, err
+		}
+		for _, path := range values {
+			for _, index := range positions[path.ID] {
+				results[index] = ArchivedPathLookup{ArchivedPath: path}
+			}
+		}
+	}
+	return results, nil
+}
+
+// archivedPathBatch returns present and unexpired paths from one read snapshot.
+func archivedPathBatch(ctx context.Context, tx *sql.Tx, scope PathArchiveScope, now int64, ids []string) ([]ArchivedPath, error) {
+	args := make([]any, 0, 3+len(ids))
+	args = append(args, scope.SnapshotID, scope.Graph.Generation, now)
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT path_id,path_data FROM graph_paths WHERE snapshot_id=? AND graph_generation=? AND expires_at>? AND path_id IN ("+
+		strings.Repeat("?,", len(ids)-1)+"?)", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]ArchivedPath, 0, len(ids))
+	for rows.Next() {
+		var path ArchivedPath
+		if err := rows.Scan(&path.ID, &path.Data); err != nil {
+			return nil, err
+		}
+		out = append(out, path)
+	}
+	return out, rows.Err()
+}
+
+// valid reports whether a locator contains all required durable identity fields.
+func (s PathArchiveScope) valid() bool {
+	return s.Graph.InstanceID != "" && s.Graph.Generation != "" && s.SnapshotID != ""
+}

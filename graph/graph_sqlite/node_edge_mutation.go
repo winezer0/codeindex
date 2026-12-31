@@ -86,7 +86,7 @@ func (s *Store) EnsureResolvedTargetAndRetargetEdgeContext(ctx context.Context, 
 			return false, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		edge.To = oldTo
 		return false, err
 	}

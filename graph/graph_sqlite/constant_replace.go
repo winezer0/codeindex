@@ -61,7 +61,7 @@ func (s *Store) ReplaceConstantValuesContext(ctx context.Context, scopeID, file 
 	if err := insertShadowConstants(ctx, tx, canonical); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return err
 	}
 	s.projectionRev.Add(1)

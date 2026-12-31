@@ -91,10 +91,9 @@ func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	}
 	e.NormalizeEdge()
 	basetypes.NormalizeEdgeLocation(e)
-	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, s.db, e); err != nil {
-		return err
-	}
-	return contextErr(ctx)
+	return s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		return true, s.insertEdgeLocked(ctx, tx.StmtContext(ctx, s.stmtInsertEdge), tx, e)
+	})
 }
 
 type edgeQueryer interface {
@@ -220,7 +219,7 @@ func (s *Store) addBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 			return err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return err
 	}
 	commit = true

@@ -51,7 +51,7 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 	if err := insertShadowConstants(ctx, tx, canonicalRows); err != nil {
 		return backendErr("constant_values_upsert", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return backendErr("constant_values_commit", err)
 	}
 	s.projectionRev.Add(1)
@@ -111,7 +111,7 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID 
 			return backendErr("constant_values_delete", err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return backendErr("constant_values_delete_commit", err)
 	}
 	s.projectionRev.Add(1)

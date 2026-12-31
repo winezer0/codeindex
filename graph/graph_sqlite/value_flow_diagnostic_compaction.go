@@ -45,7 +45,7 @@ func (s *Store) CompactValueFlowDiagnosticDetailsContext(ctx context.Context, re
 		_ = tx.Rollback()
 		return 0, backendErr("compact_value_flow_diagnostics_rows", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return 0, backendErr("compact_value_flow_diagnostics_commit", err)
 	}
 	if rows > 0 {

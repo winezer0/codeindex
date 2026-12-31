@@ -45,7 +45,7 @@ func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.Rep
 		_ = tx.Rollback()
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return backendErr("repo_index_state_commit", err)
 	}
 	s.scopedMode.Store(true)
@@ -64,7 +64,10 @@ func (s *Store) InvalidateRepoIndexStateContext(ctx context.Context, scopeID str
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	_, err := s.db.ExecContext(ctx, clearRepoIndexStateSQL, scopeID)
+	err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		_, err := tx.ExecContext(ctx, clearRepoIndexStateSQL, scopeID)
+		return true, err
+	})
 	return backendErr("repo_index_state_invalidate", err)
 }
 

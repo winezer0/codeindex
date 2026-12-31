@@ -33,7 +33,7 @@ func (s *Store) applyEdgeMutationContext(ctx context.Context, mutation basetypes
 	if err != nil {
 		return basetypes.EdgeMutationResult{}, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return basetypes.EdgeMutationResult{}, err
 	}
 	return result, nil

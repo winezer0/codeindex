@@ -23,10 +23,13 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if err := s.ensureScopedModeTransitionContext(ctx, s.db); err != nil {
-		return err
-	}
-	if err := registerScopeContextWithExecutor(ctx, s.db, value); err != nil {
+	err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
+		if err := s.ensureScopedModeTransitionContext(ctx, tx); err != nil {
+			return false, err
+		}
+		return true, registerScopeContextWithExecutor(ctx, tx, value)
+	})
+	if err != nil {
 		return err
 	}
 	s.scopedMode.Store(true)

@@ -89,7 +89,7 @@ func (s *Store) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 	if _, err := tx.ExecContext(ctx, clearRepoIndexStateSQL, codeScope.ScopeID); err != nil {
 		return 0, 0, backendErr("invalidate_files_delete_state", err)
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return 0, 0, backendErr("invalidate_files_commit", err)
 	}
 	s.projectionRev.Add(1)

@@ -66,7 +66,7 @@ func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRem
 	if err != nil {
 		return 0, 0, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return 0, 0, err
 	}
 	if nodesRemoved+edgesRemoved > 0 {
@@ -92,7 +92,7 @@ func (s *Store) evictRepoContext(ctx context.Context, repository scope.Repositor
 		_ = tx.Rollback()
 		return 0, 0, err
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitGraphWrite(ctx, tx, true); err != nil {
 		return 0, 0, err
 	}
 	if nodesRemoved+edgesRemoved > 0 {
