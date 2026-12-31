@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -109,6 +110,8 @@ type RouteProvider struct {
 	StatsQuery  toolscontract.StatsQuery
 	ImportQuery toolscontract.ImportBindingQuery
 	ImportErr   error
+	graphMu     sync.Mutex
+	graph       *graph_memory.Graph
 }
 
 type DepthRouteProvider struct {
@@ -162,11 +165,25 @@ func (p *RouteProvider) WithContextReadSession(ctx context.Context, fn func(grap
 	if p.Err != nil {
 		return p.Err
 	}
-	graph, err := NativeRouteGraph(ctx, TestNodes, TestEdges)
+	graph, err := p.routeGraph(ctx)
 	if err != nil {
 		return err
 	}
-	return fn(graph)
+	return graph.WithContextReadSession(ctx, fn)
+}
+
+// routeGraph keeps the fixture's published graph identity stable across read leases.
+func (p *RouteProvider) routeGraph(ctx context.Context) (*graph_memory.Graph, error) {
+	p.graphMu.Lock()
+	defer p.graphMu.Unlock()
+	if p.graph == nil {
+		graph, err := NativeRouteGraph(ctx, TestNodes, TestEdges)
+		if err != nil {
+			return nil, err
+		}
+		p.graph = graph
+	}
+	return p.graph, nil
 }
 
 func (*RouteProvider) GetSource(context.Context, string, int, int) (string, error) {

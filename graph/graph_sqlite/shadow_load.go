@@ -105,6 +105,10 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository sc
 		s.shadowErr = err
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `UPDATE codeindex_meta SET retain_node_ordinals=1 WHERE id=1`); err != nil {
+		s.shadowErr = backendErr("shadow_retain_node_ordinals", err)
+		return s.shadowErr
+	}
 	if _, _, err := clearRepoDataTxContext(ctx, tx, repository); err != nil {
 		err = backendErr("shadow_repo_clear", err)
 		s.shadowErr = err
@@ -424,7 +428,13 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 		s.resetShadowState()
 		return err
 	}
-	err := s.shadowTx.Commit()
+	err := finishShadowNodeOrdinals(ctx, s.shadowTx)
+	if err != nil {
+		_ = s.shadowTx.Rollback()
+		s.resetShadowState()
+		return backendErr("shadow_finish_node_ordinals", err)
+	}
+	err = s.shadowTx.Commit()
 	if err == nil {
 		s.privateNewStaging = false
 		if s.shadowScoped {

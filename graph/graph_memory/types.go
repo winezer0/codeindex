@@ -14,6 +14,7 @@ import (
 // nodes can execute concurrently, improving throughput.
 type Graph struct {
 	snapshotNamespace string
+	nodeOrdinals      graph_store.NodeOrdinals
 	// Data shard array; the number of shards is controlled by numShards.
 	shards         [numShards]*shard
 	snapshotMu     sync.RWMutex

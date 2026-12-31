@@ -31,6 +31,7 @@ func (g *Graph) CloneContext(ctx context.Context) (*Graph, error) {
 		return nil, err
 	}
 	clone.copyAuxiliaryStateFrom(g)
+	clone.nodeOrdinals = g.nodeOrdinals.Clone()
 	clone.edgeIdentityRevisions.Store(g.edgeIdentityRevisions.Load())
 	clone.edgeMutGen.Store(g.edgeMutGen.Load())
 	return clone, nil
@@ -112,6 +113,17 @@ func (g *Graph) publishSnapshot(ctx context.Context, clone *Graph, expected *uin
 	if expected != nil && g.edgeMutGen.Load() != *expected {
 		return graph_store.ErrGraphRevisionConflict
 	}
+	var ids []string
+	for _, shard := range clone.shards {
+		for id := range shard.nodes {
+			ids = append(ids, id)
+		}
+	}
+	ordinals, err := g.nodeOrdinals.Reconcile(ids)
+	if err != nil {
+		return err
+	}
+	g.nodeOrdinals = ordinals
 	for i, target := range g.shards {
 		sourceShard := clone.shards[i]
 		target.nodes = sourceShard.nodes

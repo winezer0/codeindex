@@ -16,21 +16,23 @@ import (
 const sourceSinkMaxPaths = 100
 
 type sourceSinkPathView struct {
-	SourceID    string   `json:"source_id"`
-	SinkID      string   `json:"sink_id"`
-	NodeIDs     []string `json:"node_ids"`
-	EdgeIndexes []int    `json:"edge_indexes"`
+	PathRef     *toolscontract.ShortReference `json:"path_ref,omitempty"`
+	SourceID    string                        `json:"source_id"`
+	SinkID      string                        `json:"sink_id"`
+	NodeIDs     []string                      `json:"node_ids"`
+	EdgeIndexes []int                         `json:"edge_indexes"`
 }
 
 type sourceSinkGraphResponse struct {
-	Nodes       []*graphview.Node             `json:"nodes"`
-	Edges       []*graphview.Edge             `json:"edges"`
-	SourceIDs   []string                      `json:"source_ids"`
-	SinkIDs     []string                      `json:"sink_ids"`
-	Paths       []sourceSinkPathView          `json:"paths"`
-	PathCount   int                           `json:"path_count"`
-	Unreachable bool                          `json:"unreachable"`
-	Truncation  toolscontract.QueryTruncation `json:"truncation"`
+	NodeRefs    map[string]toolscontract.ShortReference `json:"node_refs,omitempty"`
+	Nodes       []*graphview.Node                       `json:"nodes"`
+	Edges       []*graphview.Edge                       `json:"edges"`
+	SourceIDs   []string                                `json:"source_ids"`
+	SinkIDs     []string                                `json:"sink_ids"`
+	Paths       []sourceSinkPathView                    `json:"paths"`
+	PathCount   int                                     `json:"path_count"`
+	Unreachable bool                                    `json:"unreachable"`
+	Truncation  toolscontract.QueryTruncation           `json:"truncation"`
 }
 
 func requestIDList(r *http.Request, key string) []string {
@@ -94,6 +96,7 @@ func (s *handler) sourceSinkGraph(w http.ResponseWriter, r *http.Request) {
 	orderedNodes := make([]*graphview.Node, 0)
 	orderedEdges := make([]*graphview.Relation, 0)
 	edgeIndexes := make(map[string]int)
+	displayedPaths := make([]flowPath, 0)
 	for _, node := range sources {
 		appendSourceSinkNode(nodeByID, &orderedNodes, node)
 	}
@@ -118,6 +121,7 @@ func (s *handler) sourceSinkGraph(w http.ResponseWriter, r *http.Request) {
 				pathSink = path.Nodes[len(path.Nodes)-1].ID
 			}
 			result.Paths = append(result.Paths, addSourceSinkPath(&orderedNodes, nodeByID, &orderedEdges, edgeIndexes, path, pathSource, pathSink, includeUNRS))
+			displayedPaths = append(displayedPaths, path)
 		}
 	}
 	if len(sources) > 0 && len(sinks) > 0 {
@@ -136,15 +140,8 @@ func (s *handler) sourceSinkGraph(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result.Truncation = pathsResult.Evidence.Truncation
-		nodes := make(map[string]*graphview.Node, len(pathsResult.Evidence.Nodes))
-		for _, node := range pathsResult.Evidence.Nodes {
-			if node != nil {
-				nodes[node.ID] = node
-			}
-		}
-		for _, evidence := range pathsResult.Evidence.Paths {
-			path := makeOrderedPath(nodes, evidence.NodeIDs, evidence.Edges, "forward")
-			consume([]flowPath{path}, evidence.SourceID, evidence.TargetID)
+		for _, path := range flowPathsFromEvidence(pathsResult.Evidence, "forward", budget.remaining()) {
+			consume([]flowPath{path}, path.SourceID, path.TargetID)
 		}
 	} else if len(sources) > 0 {
 		flow, flowErr := traverseFlowRootsWithKinds(r, s.state, sources, "forward", string(basetypes.FlowGraph), sourceSinkTraversalKinds(edgeKinds), 0, budget.remaining(), flowConfidenceFilter{})
@@ -171,6 +168,12 @@ func (s *handler) sourceSinkGraph(w http.ResponseWriter, r *http.Request) {
 	result.Unreachable = result.PathCount == 0
 	result.Nodes = orderedNodes
 	result.Edges = graphview.ProjectEdges(orderedEdges)
+	if !s.attachFlowReferences(w, r, &result.NodeRefs, result.Nodes, displayedPaths) {
+		return
+	}
+	for i := range displayedPaths {
+		result.Paths[i].PathRef = displayedPaths[i].PathRef
+	}
 	httpapi.WriteJSON(w, http.StatusOK, result)
 }
 

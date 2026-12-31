@@ -250,6 +250,10 @@ func TestReferenceRoutes(t *testing.T) {
 	if !strings.Contains(graphResponse.Body.String(), `"confidence":0.9`) || !strings.Contains(graphResponse.Body.String(), `"confidence_source":"origin_policy"`) {
 		t.Fatalf("graph response missing derived edge confidence: %s", graphResponse.Body.String())
 	}
+	pathResponse := httpfixture.Serve(handler, http.MethodGet, "/api/codegraph/graph/source-sink?source_ids=n1&sink_ids=n2", "")
+	if pathResponse.Code != http.StatusOK || !strings.Contains(pathResponse.Body.String(), `"path_ref"`) || !strings.Contains(pathResponse.Body.String(), `"node_refs"`) {
+		t.Fatalf("source/sink response missing published references: %d %s", pathResponse.Code, pathResponse.Body.String())
+	}
 	symbolResponse := httpfixture.Serve(handler, http.MethodGet, "/api/codegraph/symbol/n1?include_dataflow=true", "")
 	if !strings.Contains(symbolResponse.Body.String(), `"confidence":0`) {
 		t.Fatalf("symbol dataflow response missing derived confidence: %s", symbolResponse.Body.String())

@@ -16,15 +16,18 @@ import (
 	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/tools/queryserv"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/callable"
 )
 
 // indexOutput represents the top-level structure of JSON output.
 type indexOutput struct {
-	Summary indexSummary `json:"summary"`
-	Nodes   []nodeOutput `json:"nodes"`
-	Edges   []edgeOutput `json:"edges"`
+	NodeRefScope *toolscontract.ReferenceScope `json:"node_ref_scope,omitempty"`
+	Summary      indexSummary                  `json:"summary"`
+	Nodes        []nodeOutput                  `json:"nodes"`
+	Edges        []edgeOutput                  `json:"edges"`
 }
 
 // indexSummary represents the indexing result summary.
@@ -45,6 +48,7 @@ type indexSummary struct {
 
 // nodeOutput represents the node JSON output structure.
 type nodeOutput struct {
+	NodeRef          string                      `json:"node_ref,omitempty"`
 	ID               string                      `json:"id"`
 	Kind             string                      `json:"kind"`
 	Name             string                      `json:"name"`
@@ -108,13 +112,12 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Resolution:       result.Resolution,
 		},
 	}
-	nodes, err := graph_store.ReadAllNodesStrict(context.Background(), store)
+	nodes, allEdges, refs, err := exportSnapshot(context.Background(), store)
 	if err != nil {
-		return fmt.Errorf("read graph nodes: %w", err)
+		return err
 	}
-	allEdges, err := graph_store.ReadAllEdgesStrict(context.Background(), store)
-	if err != nil {
-		return fmt.Errorf("read graph edges for invariant check: %w", err)
+	if len(refs) > 0 {
+		out.NodeRefScope = &refs[0].Reference.Scope
 	}
 	// Report the persisted graph counts so summaries agree with the invariant
 	// audit when resolver materialization adds a node after extraction.
@@ -127,6 +130,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			continue
 		}
 		out.Nodes = append(out.Nodes, nodeOutput{
+			NodeRef:          refs[len(out.Nodes)].Reference.Value,
 			ID:               n.ID,
 			Kind:             string(n.Kind),
 			Name:             n.Name,
@@ -173,6 +177,51 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	logging.Normalize(firstLogger(loggers)).Info("json output written", slog.String("path", outputPath))
 	return nil
 }
+
+func exportSnapshot(ctx context.Context, store graph_store.ContextReader) (nodes []*basetypes.Node, edges []*basetypes.Edge, refs []toolscontract.ReferenceBinding, err error) {
+	read := func(reader graph_store.ContextReader) error {
+		var readErr error
+		nodes, readErr = graph_store.ReadAllNodesStrict(ctx, reader)
+		if readErr != nil {
+			return fmt.Errorf("read graph nodes: %w", readErr)
+		}
+		edges, readErr = graph_store.ReadAllEdgesStrict(ctx, reader)
+		if readErr != nil {
+			return fmt.Errorf("read graph edges for invariant check: %w", readErr)
+		}
+		ids := make([]string, 0, len(nodes))
+		for _, node := range nodes {
+			if node != nil {
+				ids = append(ids, node.ID)
+			}
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		service, readErr := queryserv.NewService(reader)
+		if readErr != nil {
+			return readErr
+		}
+		defer service.CloseSourceOperations()
+		refs, readErr = service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, ids)
+		if readErr != nil {
+			return readErr
+		}
+		for _, binding := range refs {
+			if binding.Err != nil {
+				return fmt.Errorf("read node reference: %w", binding.Err)
+			}
+		}
+		return nil
+	}
+	if provider, ok := store.(graph_store.ContextReadSessionProvider); ok {
+		err = provider.WithContextReadSession(ctx, read)
+	} else {
+		err = read(store)
+	}
+	return
+}
+
 func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 	if edge == nil {
 		return edgeOutput{}

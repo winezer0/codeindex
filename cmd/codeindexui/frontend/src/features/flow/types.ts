@@ -1,7 +1,8 @@
-import type { GraphNode, GraphEdge } from '../graph/types'
+import type { GraphNode, GraphEdge, GraphShortReference } from '../graph/types'
 import type { FlowProfile, PathClassification, ResolutionState } from '../../graph_contract'
 
 export type FlowPath = {
+  path_ref?: GraphShortReference
   id?: string
   nodes: GraphNode[]
   edges: GraphEdge[]
@@ -58,6 +59,7 @@ export type AuditGraphPath = {
 export type FlowTruncation = { truncated: boolean; reasons?: string[] }
 
 export type FlowResult = {
+  node_refs?: Record<string, GraphShortReference>
   coverage_limited: boolean
   call_path_counts?: CallPathCounts
   roots: GraphNode[]
@@ -142,6 +144,7 @@ export type FlowQueryDiagnostics = {
 }
 
 export type FlowSearchResponse = {
+  node_refs?: Record<string, GraphShortReference>
   include_call_flow?: boolean
   include_data_flow?: boolean
   diagnostics: FlowQueryDiagnostics[]

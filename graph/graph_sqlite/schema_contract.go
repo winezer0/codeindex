@@ -27,7 +27,7 @@ import (
 
 func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
-		"nodes", "edges", "code_scopes", "file_mtimes",
+		"nodes", "node_ordinals", "edges", "code_scopes", "file_mtimes",
 		"constant_values", "import_bindings", "import_binding_unit_candidates", "edge_candidate_targets",
 		"node_search_fts", "codeindex_meta",
 	} {
@@ -41,7 +41,8 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"nodes":                          {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "call_boundary_kind", "access_scopes_json", "access_scope_state"},
 		"edges":                          {"from_id", "to_id", "kind", "call_boundary_kind", "file_path"},
 		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "dirty", "indexed_at", "workspace_fp", "node_count", "edge_count", "analysis_contract_snapshot"},
-		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version"},
+		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version", "index_instance_id", "node_ordinal_high", "retain_node_ordinals"},
+		"node_ordinals":                  {"ordinal", "node_id"},
 		"edge_candidate_targets":         {"edge_id", "target_id", "candidate_ordinal"},
 		"file_mtimes":                    {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
 		"constant_values":                {"scope_id", "node_id", "file_path", "value"},
@@ -55,6 +56,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for table, primaryKey := range map[string][]string{
 		"codeindex_meta":                 {"id"},
 		"nodes":                          {"id"},
+		"node_ordinals":                  {"ordinal"},
 		"code_scopes":                    {"scope_id"},
 		"file_mtimes":                    {"scope_id", "file_path"},
 		"constant_values":                {"scope_id", "node_id"},

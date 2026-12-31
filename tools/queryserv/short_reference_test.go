@@ -1,0 +1,130 @@
+package queryserv
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/codeindex/shortref"
+	"github.com/winezer0/codeindex/tools/resultrefs"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestNodeReferenceBackendParity exercises the public read path against both stores.
+func TestNodeReferenceBackendParity(t *testing.T) {
+	ctx := context.Background()
+	memory := graph_memory.New()
+	sqlite, err := graph_sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	require.NoError(t, sqlite.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
+		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
+	}))
+	for name, store := range map[string]graph_store.Store{"memory": memory, "sqlite": sqlite} {
+		t.Run(name, func(t *testing.T) {
+			node := &basetypes.Node{
+				Kind: basetypes.KindFunction, Name: "A", ScopeID: scopeID,
+				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
+			}
+			node.InitNodeID()
+			exerciseNodeReferences(t, store, node)
+		})
+	}
+}
+
+// TestPublishResultRefsSnapshot rejects references from any other graph snapshot.
+func TestPublishResultRefsSnapshot(t *testing.T) {
+	ctx := t.Context()
+	graph := graph_memory.New()
+	registry, err := resultrefs.Open(ctx, ":memory:", resultrefs.Limits{Entries: 4, IdentityBytes: 8192, Retention: time.Minute})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, registry.Close()) })
+	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: graph, ResultReferences: registry})
+	require.NoError(t, err)
+	snapshot, err := service.SnapshotIdentity(ctx)
+	require.NoError(t, err)
+	request := toolscontract.ResultReferenceRequest{Snapshot: snapshot, Paths: []toolscontract.GraphPath{{NodeIDs: []string{"node"}}}}
+	result, err := service.PublishResultRefs(ctx, request)
+	require.NoError(t, err)
+	ref := result.Paths[0]
+	lookup := []toolscontract.ReferenceLookup{{Reference: ref.Reference, Kind: shortref.Path}}
+	bindings, err := service.ResolveRefs(ctx, ref.Reference.Scope, lookup)
+	require.NoError(t, err)
+	require.Equal(t, []toolscontract.ReferenceBinding{ref}, bindings)
+	lease, err := service.LeaseResultRefs(ctx, ref.Reference.Scope, lookup)
+	require.NoError(t, err)
+	require.False(t, lease.ExpiresAt().IsZero())
+	t.Cleanup(func() { require.NoError(t, lease.Release(context.Background())) })
+	require.NoError(t, graph.AddNodeContext(ctx, &basetypes.Node{ID: "new"}))
+	_, err = service.ResolveRefs(ctx, ref.Reference.Scope, lookup)
+	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+	_, err = service.PublishResultRefs(ctx, request)
+	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+	_, err = service.LeaseResultRefs(ctx, ref.Reference.Scope, lookup)
+	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+}
+
+func TestSessionOwnsPublishedReferenceLeases(t *testing.T) {
+	ctx := t.Context()
+	owner, err := NewSession(SessionConfig{Source: graph_memory.New()})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, owner.Close()) })
+	var lease toolscontract.ResultReferenceLease
+	require.NoError(t, owner.WithService(ctx, func(service *Service) error {
+		snapshot, err := service.SnapshotIdentity(ctx)
+		require.NoError(t, err)
+		_, err = service.LeaseResultRefs(ctx, toolscontract.ReferenceScope{Namespace: "unknown", Snapshot: snapshot}, nil)
+		require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+		published, err := service.PublishResultRefs(ctx, toolscontract.ResultReferenceRequest{Snapshot: snapshot, Paths: []toolscontract.GraphPath{{NodeIDs: []string{"node"}}}})
+		require.NoError(t, err)
+		ref := published.Paths[0].Reference
+		lease, err = service.LeaseResultRefs(ctx, ref.Scope, []toolscontract.ReferenceLookup{{Kind: shortref.Path, Reference: ref}})
+		return err
+	}))
+	require.NotNil(t, lease)
+	require.NoError(t, lease.Release(ctx))
+}
+
+// exerciseNodeReferences checks duplicate, missing, invalid and stale references.
+func exerciseNodeReferences(t *testing.T, store graph_store.Store, node *basetypes.Node) {
+	t.Helper()
+	ctx := context.Background()
+	require.NoError(t, store.AddNodeContext(ctx, node))
+	service, err := NewService(store)
+	require.NoError(t, err)
+	list, err := service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, []string{node.ID, "absent", node.ID})
+	require.NoError(t, err)
+	require.Len(t, list, 3)
+	ref := list[0].Reference
+	require.Equal(t, "N1", ref.Value)
+	require.Equal(t, node.ID, list[0].CanonicalID)
+	require.Equal(t, list[0], list[2])
+	require.ErrorIs(t, list[1].Err, toolscontract.ErrNodeNotFound)
+	missing := toolscontract.ShortReference{Scope: ref.Scope, Value: "N2"}
+	malformed := toolscontract.ShortReference{Scope: ref.Scope, Value: "N01"}
+	result, err := service.ResolveRefs(ctx, ref.Scope, []toolscontract.ReferenceLookup{
+		{Kind: shortref.Node, Reference: ref},
+		{Kind: shortref.Node, Reference: missing},
+		{Kind: shortref.Node, Reference: malformed},
+		{Kind: shortref.Node, Reference: ref},
+	})
+	require.NoError(t, err)
+	require.Equal(t, list[0], result[0])
+	require.Equal(t, result[0], result[3])
+	require.ErrorIs(t, result[1].Err, toolscontract.ErrNodeNotFound)
+	require.ErrorIs(t, result[2].Err, shortref.ErrInvalid)
+	require.NoError(t, store.AddNodeContext(ctx, node))
+	_, err = service.ResolveRefs(ctx, ref.Scope, nil)
+	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+}

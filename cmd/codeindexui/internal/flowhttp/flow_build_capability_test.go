@@ -8,10 +8,12 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/shortref"
 	codequery "github.com/winezer0/codeindex/tools/queryserv"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 
+	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 	"github.com/winezer0/codeindex/internal/testfixture"
@@ -59,6 +61,53 @@ func TestWebFlowQueriesReadPublishedIndex(t *testing.T) {
 					SourceReturnIndexes: map[string][]int{source: {0}}, TargetArgIndexes: map[string][]int{sink: {1}}}}
 			before := assertConsumerPairParity(t, state, request)
 			published := productionFlowHTTP(t, state, input)
+			nodeRef, ok := published.NodeRefs[source]
+			require.True(t, ok)
+			require.Equal(t, before.SnapshotIdentity, nodeRef.Scope.Snapshot)
+			require.NoError(t, prepared.Queries.WithService(t.Context(), func(service *codequery.Service) error {
+				nodes, err := service.ResolveRefs(t.Context(), nodeRef.Scope, []toolscontract.ReferenceLookup{{Reference: nodeRef, Kind: shortref.Node}})
+				require.NoError(t, err)
+				require.Len(t, nodes, 1)
+				require.NoError(t, nodes[0].Err)
+				require.Equal(t, source, nodes[0].CanonicalID)
+				publishedPath := &flowPath{snapshotIdentity: before.SnapshotIdentity, nativePath: toolscontract.GraphPath{NodeIDs: []string{source}}}
+				truncatedPath := &flowPath{snapshotIdentity: before.SnapshotIdentity, nativePath: toolscontract.GraphPath{NodeIDs: []string{sink}, Truncated: true}}
+				endpoint := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "unresolved"}).ToNodeID()
+				truncatedPath.Edges = []*graphview.Relation{{To: endpoint}}
+				var refs map[string]toolscontract.ShortReference
+				require.NoError(t, publishFlowReferences(t.Context(), service, &refs, nil, []*flowPath{publishedPath, truncatedPath}))
+				require.Nil(t, truncatedPath.PathRef)
+				endpointRef, found := refs[endpoint]
+				require.True(t, found)
+				endpoints, err := service.ResolveRefs(t.Context(), endpointRef.Scope, []toolscontract.ReferenceLookup{{Reference: endpointRef, Kind: shortref.Endpoint}})
+				require.NoError(t, err)
+				require.Len(t, endpoints, 1)
+				require.NoError(t, endpoints[0].Err)
+				require.Equal(t, endpoint, endpoints[0].CanonicalID)
+				body, err := json.Marshal(publishedPath)
+				require.NoError(t, err)
+				var decoded flowPath
+				require.NoError(t, json.Unmarshal(body, &decoded))
+				require.NotNil(t, decoded.PathRef)
+				resolved, err := service.ResolveRefs(t.Context(), decoded.PathRef.Scope, []toolscontract.ReferenceLookup{{Reference: *decoded.PathRef, Kind: shortref.Path}})
+				require.NoError(t, err)
+				require.Len(t, resolved, 1)
+				require.NoError(t, resolved[0].Err)
+				canonicalID, err := toolscontract.EvidencePathID(publishedPath.nativePath)
+				require.NoError(t, err)
+				require.Equal(t, canonicalID, resolved[0].CanonicalID)
+				for _, path := range append(published.Paths, published.DataPaths...) {
+					if path.PathRef == nil {
+						continue
+					}
+					paths, err := service.ResolveRefs(t.Context(), path.PathRef.Scope, []toolscontract.ReferenceLookup{{Reference: *path.PathRef, Kind: shortref.Path}})
+					require.NoError(t, err)
+					require.Len(t, paths, 1)
+					require.NoError(t, paths[0].Err)
+					require.NotEmpty(t, paths[0].CanonicalID)
+				}
+				return nil
+			}))
 			_, callErr := queryFlowNeighborhood(t.Context(), state, toolscontract.FlowNeighborhoodRequest{
 				RootIDs: []string{source}, Direction: toolscontract.FlowDirectionForward,
 				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall, MaxDepth: 24},

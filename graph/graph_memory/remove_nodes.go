@@ -42,6 +42,7 @@ func (g *Graph) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, 
 		shard := g.shardFor(node.ID)
 		shard.repoNodeRemove(node)
 		delete(shard.nodes, node.ID)
+		g.nodeOrdinals.Remove(node.ID)
 		if node.QualName != "" {
 			if current := shard.byQual[node.QualName]; current != nil && current.ID == node.ID {
 				delete(shard.byQual, node.QualName)

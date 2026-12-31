@@ -1,6 +1,11 @@
 import type { ResolutionState } from '../../graph_contract'
 import type { TypeEvidenceView } from '../../type_evidence_types'
 
+export type GraphShortReference = {
+  scope: { namespace: string; snapshot: string }
+  value: string
+}
+
 export type GraphNode = {
   id: string
   name: string
@@ -183,9 +188,11 @@ export type GraphResponse = {
 }
 
 export type SourceSinkGraphResponse = GraphResponse & {
+  node_refs?: Record<string, GraphShortReference>
   source_ids: string[]
   sink_ids: string[]
   paths: {
+    path_ref?: GraphShortReference
     source_id: string
     sink_id: string
     node_ids: string[]

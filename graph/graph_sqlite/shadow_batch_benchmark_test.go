@@ -2,11 +2,70 @@ package graph_sqlite
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+// BenchmarkFileBackedShadowBuild measures a new index and its closed SQLite file.
+func BenchmarkFileBackedShadowBuild(b *testing.B) {
+	const nodeCount = 10_000
+	nodes, edges := shadowBenchmarkRows(nodeCount)
+	directory := b.TempDir()
+	latencies := make([]time.Duration, b.N)
+	var totalBytes int64
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		filename := filepath.Join(directory, strconv.Itoa(i)+".sqlite")
+		start := time.Now()
+		store, err := Open(filename)
+		if err != nil {
+			b.Fatal(err)
+		}
+		func() {
+			defer func() {
+				if err := store.Close(); err != nil {
+					b.Fatal(err)
+				}
+			}()
+			if err := store.BeginShadowLoadContext(b.Context()); err != nil {
+				b.Fatal(err)
+			}
+			if err := store.AddShadowBatchContext(b.Context(), nodes, nil); err != nil {
+				b.Fatal(err)
+			}
+			if err := store.AddShadowBatchContext(b.Context(), nil, edges); err != nil {
+				b.Fatal(err)
+			}
+			if err := store.FinishShadowLoadContext(b.Context()); err != nil {
+				b.Fatal(err)
+			}
+		}()
+		latencies[i] = time.Since(start)
+		b.StopTimer()
+		file, err := os.Stat(filename)
+		if err != nil {
+			b.Fatal(err)
+		}
+		totalBytes += file.Size()
+		if err := os.Remove(filename); err != nil {
+			b.Fatal(err)
+		}
+		if i+1 < b.N {
+			b.StartTimer()
+		}
+	}
+	slices.Sort(latencies)
+	b.ReportMetric(float64(totalBytes)/float64(b.N), "sqlite-B/index")
+	b.ReportMetric(float64(latencies[(len(latencies)+1)/2-1].Nanoseconds()), "p50-ns/op")
+	b.ReportMetric(float64(latencies[(len(latencies)*95+99)/100-1].Nanoseconds()), "p95-ns/op")
+}
 
 // BenchmarkShadowBatchSizes compares prepared-statement shadow batches in one SQLite transaction.
 func BenchmarkShadowBatchSizes(b *testing.B) {

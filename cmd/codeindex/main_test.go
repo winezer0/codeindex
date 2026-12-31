@@ -220,6 +220,15 @@ func TestOutputJSON_File(t *testing.T) {
 	require.NoError(t, err)
 	var decoded indexOutput
 	require.NoError(t, json.Unmarshal(data, &decoded))
+	require.NotNil(t, decoded.NodeRefScope)
+	assert.NotEmpty(t, decoded.NodeRefScope.Namespace)
+	assert.NotEmpty(t, decoded.NodeRefScope.Snapshot)
+	refs := make(map[string]bool, len(decoded.Nodes))
+	for _, node := range decoded.Nodes {
+		assert.Regexp(t, `^N[1-9A-Z][0-9A-Z]*$`, node.NodeRef)
+		assert.False(t, refs[node.NodeRef], "duplicate node reference %s", node.NodeRef)
+		refs[node.NodeRef] = true
+	}
 	assert.Greater(t, decoded.Summary.NodeCount, 0)
 	assert.Equal(t, decoded.Summary.NodeCount, decoded.Summary.GraphInvariants.NodeCount)
 	assert.Equal(t, decoded.Summary.EdgeCount, decoded.Summary.GraphInvariants.EdgeCount)

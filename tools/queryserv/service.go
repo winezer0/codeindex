@@ -32,6 +32,7 @@ type Service struct {
 	ownsSyntaxRuntime  bool
 	store              graph_store.ContextReader
 	persistedStore     graph_store.ContextReader
+	resultReferences   toolscontract.ResultReferenceStore
 	entrypointResolver *entrypoint.Resolver
 	codeSearcher       *searchcode.Searcher
 	grepSearcher       *grepcode.Searcher

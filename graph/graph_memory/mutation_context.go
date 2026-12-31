@@ -27,7 +27,9 @@ func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := registerNodeScope(g, ctx, n); err != nil {
 		return err
 	}
-	g.addNode(n)
+	if err := g.addNode(n); err != nil {
+		return err
+	}
 	return mutationContext(ctx)
 }
 func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
@@ -49,7 +51,9 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 			return err
 		}
 	}
-	g.addBatch(nodes, edges)
+	if err := g.addBatch(nodes, edges); err != nil {
+		return err
+	}
 	return mutationContext(ctx)
 }
 

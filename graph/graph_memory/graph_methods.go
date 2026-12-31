@@ -38,14 +38,18 @@ func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 // Idempotency: re-adding a node with the same ID overwrites the existing data in place,
 // producing no duplicates. When the node's file path / name / repo identifier changes,
 // index data is migrated atomically under the shard lock.
-func (g *Graph) addNode(n *basetypes.Node) {
-	g.snapshotMu.RLock()
-	defer g.snapshotMu.RUnlock()
+func (g *Graph) addNode(n *basetypes.Node) error {
+	g.snapshotMu.Lock()
+	defer g.snapshotMu.Unlock()
+	if err := g.nodeOrdinals.Add([]string{n.ID}); err != nil {
+		return err
+	}
 	s := g.shardFor(n.ID)
 	s.mu.Lock()
 	g.addNodeLocked(s, n)
 	g.edgeMutGen.Add(1)
 	s.mu.Unlock()
+	return nil
 }
 
 // addNodeLocked is the core implementation of AddNode.
@@ -117,12 +121,18 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 // ordering gap — the source-shard out-edge is written first, the target-shard in-edge
 // slightly later. The warmup phase holds a global resolution lock, so business logic does
 // not depend on cross-shard edge strong atomic consistency.
-func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
-	g.snapshotMu.RLock()
-	defer g.snapshotMu.RUnlock()
-	if len(nodes) == 0 && len(edges) == 0 {
-		return
+func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	if len(nodes) > 0 {
+		g.snapshotMu.Lock()
+		defer g.snapshotMu.Unlock()
+	} else {
+		g.snapshotMu.RLock()
+		defer g.snapshotMu.RUnlock()
 	}
+	if len(nodes) == 0 && len(edges) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(nodes))
 	var nodesByShard [numShards][]*basetypes.Node
 	var outEdgesByShard [numShards][]*basetypes.Edge
 	var inEdgesByShard [numShards][]*basetypes.Edge
@@ -131,7 +141,13 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 			continue
 		}
 		i := shardIdx(n.ID)
+		ids = append(ids, n.ID)
 		nodesByShard[i] = append(nodesByShard[i], n)
+	}
+	if len(ids) > 0 {
+		if err := g.nodeOrdinals.Add(ids); err != nil {
+			return err
+		}
 	}
 	for _, e := range edges {
 		if e == nil {
@@ -188,6 +204,7 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		}
 		s.mu.Unlock()
 	}
+	return nil
 }
 
 // AddEdge inserts or updates a directed edge in the graph.

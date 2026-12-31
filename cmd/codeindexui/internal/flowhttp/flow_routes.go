@@ -16,6 +16,7 @@ import (
 type flowPath struct {
 	nativePath       toolscontract.GraphPath
 	snapshotIdentity string
+	PathRef          *toolscontract.ShortReference  `json:"path_ref,omitempty"`
 	Nodes            []*graphview.Node              `json:"nodes"`
 	Edges            []*graphview.Relation          `json:"edges"`
 	Direction        string                         `json:"direction"`
@@ -119,6 +120,7 @@ func countFlowPathClassifications(paths []flowPath) *flowPathCounts {
 // MarshalJSON adds query-derived confidence to every edge inside a flow path.
 func (path flowPath) MarshalJSON() ([]byte, error) {
 	type flowPathView struct {
+		PathRef          *toolscontract.ShortReference  `json:"path_ref,omitempty"`
 		Nodes            []*graphview.Node              `json:"nodes"`
 		Edges            []*graphview.Edge              `json:"edges"`
 		Direction        string                         `json:"direction"`
@@ -132,24 +134,26 @@ func (path flowPath) MarshalJSON() ([]byte, error) {
 		EntryEvidence    []flowEntryEvidence            `json:"entry_evidence,omitempty"`
 	}
 	return json.Marshal(flowPathView{
-		Nodes: path.Nodes, Edges: graphview.ProjectEdges(path.Edges), Direction: path.Direction,
+		PathRef: path.PathRef,
+		Nodes:   path.Nodes, Edges: graphview.ProjectEdges(path.Edges), Direction: path.Direction,
 		Confidence: path.Confidence, ConfidenceSource: path.ConfidenceSource, State: path.State, Classification: path.Classification, RootID: path.RootID, SourceID: path.SourceID, TargetID: path.TargetID, EntryEvidence: path.EntryEvidence,
 	})
 }
 
 type flowResult struct {
-	Profile             basetypes.FlowProfile         `json:"-"`
-	CallPathCounts      *callPathCounts               `json:"call_path_counts,omitempty"`
-	Roots               []*graphview.Node             `json:"roots"`
-	Paths               []flowPath                    `json:"paths"`
-	Truncation          toolscontract.QueryTruncation `json:"truncation"`
-	CoverageLimited     bool                          `json:"coverage_limited"`
-	LowerBound          int                           `json:"lower_bound,omitempty"`
-	Gaps                []string                      `json:"gaps,omitempty"`
-	GapEvidence         []flowEvidenceGap             `json:"gap_evidence,omitempty"`
-	FullValueFlowStatus string                        `json:"full_value_flow_status,omitempty"`
-	PathCounts          *flowPathCounts               `json:"path_counts,omitempty"`
-	PathCountsScope     string                        `json:"path_counts_scope,omitempty"`
+	NodeRefs            map[string]toolscontract.ShortReference `json:"node_refs,omitempty"`
+	Profile             basetypes.FlowProfile                   `json:"-"`
+	CallPathCounts      *callPathCounts                         `json:"call_path_counts,omitempty"`
+	Roots               []*graphview.Node                       `json:"roots"`
+	Paths               []flowPath                              `json:"paths"`
+	Truncation          toolscontract.QueryTruncation           `json:"truncation"`
+	CoverageLimited     bool                                    `json:"coverage_limited"`
+	LowerBound          int                                     `json:"lower_bound,omitempty"`
+	Gaps                []string                                `json:"gaps,omitempty"`
+	GapEvidence         []flowEvidenceGap                       `json:"gap_evidence,omitempty"`
+	FullValueFlowStatus string                                  `json:"full_value_flow_status,omitempty"`
+	PathCounts          *flowPathCounts                         `json:"path_counts,omitempty"`
+	PathCountsScope     string                                  `json:"path_counts_scope,omitempty"`
 }
 
 type flowSearchRequest struct {
@@ -245,22 +249,23 @@ type codeFlowLocation struct {
 
 // SearchResponse retains paths, uncertainty, and truncation in the HTTP flow contract.
 type SearchResponse struct {
-	IncludeCallFlow   bool                          `json:"include_call_flow"`
-	IncludeDataFlow   bool                          `json:"include_data_flow"`
-	CallPathCounts    *callPathCounts               `json:"call_path_counts,omitempty"`
-	Diagnostics       []flowQueryDiagnostics        `json:"diagnostics"`
-	Sources           []*graphview.Node             `json:"sources"`
-	Targets           []*graphview.Node             `json:"targets"`
-	Paths             []flowPath                    `json:"paths"`
-	DataPaths         []flowPath                    `json:"data_paths,omitempty"`
-	Truncation        toolscontract.QueryTruncation `json:"truncation"`
-	LowerBound        int                           `json:"lower_bound,omitempty"`
-	Pairs             []flowPairView                `json:"pairs,omitempty"`
-	DataPairs         []flowPairView                `json:"data_pairs,omitempty"`
-	PathCounts        *flowPathCounts               `json:"path_counts,omitempty"`
-	PathCountsScope   string                        `json:"path_counts_scope,omitempty"`
-	SourceDiscoveries []flowSourceDiscovery         `json:"source_discoveries,omitempty"`
-	SinkDiscoveries   []flowSinkDiscovery           `json:"sink_discoveries,omitempty"`
+	NodeRefs          map[string]toolscontract.ShortReference `json:"node_refs,omitempty"`
+	IncludeCallFlow   bool                                    `json:"include_call_flow"`
+	IncludeDataFlow   bool                                    `json:"include_data_flow"`
+	CallPathCounts    *callPathCounts                         `json:"call_path_counts,omitempty"`
+	Diagnostics       []flowQueryDiagnostics                  `json:"diagnostics"`
+	Sources           []*graphview.Node                       `json:"sources"`
+	Targets           []*graphview.Node                       `json:"targets"`
+	Paths             []flowPath                              `json:"paths"`
+	DataPaths         []flowPath                              `json:"data_paths,omitempty"`
+	Truncation        toolscontract.QueryTruncation           `json:"truncation"`
+	LowerBound        int                                     `json:"lower_bound,omitempty"`
+	Pairs             []flowPairView                          `json:"pairs,omitempty"`
+	DataPairs         []flowPairView                          `json:"data_pairs,omitempty"`
+	PathCounts        *flowPathCounts                         `json:"path_counts,omitempty"`
+	PathCountsScope   string                                  `json:"path_counts_scope,omitempty"`
+	SourceDiscoveries []flowSourceDiscovery                   `json:"source_discoveries,omitempty"`
+	SinkDiscoveries   []flowSinkDiscovery                     `json:"sink_discoveries,omitempty"`
 }
 
 func (s *handler) flowCallers(w http.ResponseWriter, r *http.Request) {
@@ -304,6 +309,9 @@ func (s *handler) flowTree(w http.ResponseWriter, r *http.Request, direction str
 		return
 	}
 	sortFlowPaths(result.Paths, pathSort)
+	if !s.attachFlowReferences(w, r, &result.NodeRefs, result.Roots, result.Paths) {
+		return
+	}
 	httpapi.WriteJSON(w, http.StatusOK, result)
 }
 
@@ -335,6 +343,10 @@ func (s *handler) flowSearch(w http.ResponseWriter, r *http.Request) {
 	result, err := s.flowSearchMultiple(r, input, normalizeIDs(input.FromIDs), normalizeIDs(input.ToIDs), confidence)
 	if err != nil {
 		httpapi.WriteError(w, http.StatusBadRequest, err)
+		return
+	}
+	roots := append(append([]*graphview.Node{}, result.Sources...), result.Targets...)
+	if !s.attachFlowReferences(w, r, &result.NodeRefs, roots, result.Paths, result.DataPaths) {
 		return
 	}
 	httpapi.WriteJSON(w, http.StatusOK, result)

@@ -57,7 +57,10 @@ CREATE TABLE IF NOT EXISTS codeindex_meta (
     id                   INTEGER PRIMARY KEY CHECK (id = 1),
     schema_version       INTEGER NOT NULL,
     identity_version     INTEGER NOT NULL,
-    search_index_version INTEGER NOT NULL
+    search_index_version INTEGER NOT NULL,
+    index_instance_id    TEXT NOT NULL CHECK (length(index_instance_id) > 0),
+    node_ordinal_high    INTEGER NOT NULL DEFAULT 0 CHECK (typeof(node_ordinal_high)='integer' AND node_ordinal_high >= 0),
+    retain_node_ordinals INTEGER NOT NULL DEFAULT 0 CHECK (retain_node_ordinals IN (0, 1))
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS node_diagnostic_sets (
@@ -103,6 +106,25 @@ CREATE TABLE IF NOT EXISTS nodes (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
+CREATE TABLE IF NOT EXISTS node_ordinals (
+    ordinal INTEGER PRIMARY KEY CHECK (ordinal > 0),
+    node_id TEXT NOT NULL UNIQUE,
+    FOREIGN KEY (node_id) REFERENCES nodes(id) DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE TRIGGER IF NOT EXISTS node_ordinal_after_insert
+AFTER INSERT ON nodes
+WHEN NOT EXISTS (SELECT 1 FROM node_ordinals WHERE node_id=NEW.id) BEGIN
+    UPDATE codeindex_meta SET node_ordinal_high=node_ordinal_high+1 WHERE id=1;
+    INSERT INTO node_ordinals(ordinal, node_id)
+    VALUES ((SELECT node_ordinal_high FROM codeindex_meta WHERE id=1), NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS node_ordinal_after_delete
+AFTER DELETE ON nodes
+WHEN (SELECT retain_node_ordinals FROM codeindex_meta WHERE id=1)=0 BEGIN
+    DELETE FROM node_ordinals WHERE node_id=OLD.id;
+END;
+
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
 CREATE INDEX IF NOT EXISTS nodes_by_unit_name ON nodes(scope_id, project_id, language, unit_id, name) WHERE unit_id <> '';

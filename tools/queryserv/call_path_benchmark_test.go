@@ -3,8 +3,10 @@ package queryserv
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -33,14 +35,21 @@ func BenchmarkFlowCallBackends(b *testing.B) {
 				},
 			}
 			var result toolscontract.FlowPathResult
+			latencies := make([]time.Duration, b.N)
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
+				start := time.Now()
 				result, err = service.QueryFlowPaths(context.Background(), req)
+				latencies[i] = time.Since(start)
 				if err != nil || len(result.Paths) != 1 {
 					b.Fatalf("TraceCallPath() = %+v, %v", result, err)
 				}
 			}
+			b.StopTimer()
+			slices.Sort(latencies)
+			b.ReportMetric(float64(latencies[(len(latencies)-1)*50/100].Nanoseconds()), "p50-ns/op")
+			b.ReportMetric(float64(latencies[(len(latencies)-1)*95/100].Nanoseconds()), "p95-ns/op")
 			b.ReportMetric(float64(result.ScannedNodes), "scanned_nodes/op")
 			b.ReportMetric(float64(result.ScannedEdges), "scanned_edges/op")
 		})
