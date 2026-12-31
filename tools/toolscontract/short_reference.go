@@ -10,8 +10,9 @@ import (
 )
 
 // ReferenceScope identifies the issuing namespace and exact query snapshot.
-// Namespace identifies the index for nodes and the result registry for paths
-// and temporary endpoints. Snapshot uses the complete query snapshot identity.
+// Namespace identifies the index for ordinal nodes and the result registry for
+// paths and temporary endpoints. Native node references use their snapshot as
+// the namespace. Snapshot uses the complete query snapshot identity.
 type ReferenceScope struct {
 	Namespace string `json:"namespace"`
 	Snapshot  string `json:"snapshot"`
@@ -25,7 +26,7 @@ func (s ReferenceScope) Validate(current ReferenceScope) error {
 	return nil
 }
 
-// ShortReference is a typed ordinal issued in one query scope.
+// ShortReference is an identity issued in one query scope.
 type ShortReference struct {
 	Scope ReferenceScope `json:"scope"`
 	Value string         `json:"value"`

@@ -1,3 +1,9 @@
+## 2027-01-01 Native node references in query results
+
+The node reference API returns a scoped native node's existing ID. It reads the authoritative node row by key and binds the result to the current query snapshot. The matching resolve path checks snapshot, type and row existence without reading an ordinal mapping. Memory and SQLite tests cover duplicates, missing nodes, wrong kinds and stale snapshots. Unswitched legacy producers still use the existing ordinal path.
+
+The callback and HTTP-state indexer regressions exposed a snapshot mismatch: edges written by atomic mutation with only a legacy ID acquired duplicate facts during Memory cloning. Normalization now preserves the presence of explicit facts, and SQLite persists only facts supplied by the producer. Both indexer regressions pass without changing their snapshot assertions.
+
 ## 2027-01-01 Read scoped call targets from graph nodes
 
 The call resolver now reads target facts from the materialized scoped node or the virtual edge target. An initial change also used unscoped fixture nodes as identity authorities and caused a second resolution in three legacy-name cases. Restricting the graph-node projection to the scoped production contract preserves those exact outcomes.

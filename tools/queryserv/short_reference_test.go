@@ -45,6 +45,52 @@ func TestNodeReferenceBackendParity(t *testing.T) {
 	}
 }
 
+func TestNativeNodeReferenceBackendParity(t *testing.T) {
+	ctx := t.Context()
+	sqlite, err := graph_sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	require.NoError(t, sqlite.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
+		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
+		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
+	}))
+	for name, store := range map[string]graph_store.Store{"memory": graph_memory.New(), "sqlite": sqlite} {
+		t.Run(name, func(t *testing.T) {
+			node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Selected", ScopeID: scopeID,
+				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+			node.ID = node.IdentityTarget().NativeNodeID()
+			require.NoError(t, store.AddNodeContext(ctx, node))
+			service, err := NewService(store)
+			require.NoError(t, err)
+			results, err := service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, []string{node.ID, "absent", node.ID})
+			require.NoError(t, err)
+			require.Len(t, results, 3)
+			binding := results[0]
+			require.Equal(t, shortref.Node, binding.NativeKind)
+			require.Equal(t, node.ID, binding.Reference.Value)
+			require.Equal(t, binding, results[2])
+			require.ErrorIs(t, results[1].Err, toolscontract.ErrNodeNotFound)
+			missing, err := service.LookupNodeRefs(ctx, binding.Reference.Scope, []string{"absent"})
+			require.NoError(t, err)
+			require.ErrorIs(t, missing[0].Err, toolscontract.ErrNodeNotFound)
+
+			lookups := []toolscontract.ReferenceLookup{
+				{Reference: binding.Reference, Kind: shortref.Node},
+				{Reference: binding.Reference, Kind: shortref.Path},
+			}
+			restored, err := service.ResolveRefs(ctx, binding.Reference.Scope, lookups)
+			require.NoError(t, err)
+			require.Equal(t, binding, restored[0])
+			require.ErrorIs(t, restored[1].Err, toolscontract.ErrCapabilityUnavailable)
+			require.NoError(t, store.AddNodeContext(ctx, node))
+			_, err = service.ResolveRefs(ctx, binding.Reference.Scope, lookups)
+			require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+		})
+	}
+}
+
 // TestPublishResultRefsSnapshot rejects references from any other graph snapshot.
 func TestPublishResultRefsSnapshot(t *testing.T) {
 	ctx := t.Context()

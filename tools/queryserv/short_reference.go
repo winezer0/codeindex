@@ -51,6 +51,9 @@ func (s *Service) LeaseResultRefs(ctx context.Context, scope toolscontract.Refer
 // LookupNodeRefs returns published node references in input order.
 // An empty expected scope requests the current scope.
 func (s *Service) LookupNodeRefs(ctx context.Context, expected toolscontract.ReferenceScope, ids []string) ([]toolscontract.ReferenceBinding, error) {
+	if native, handled, err := s.lookupNativeNodeRefs(ctx, expected, ids); handled || err != nil {
+		return native, err
+	}
 	reader, base, snapshot, err := s.nodeReferenceView(ctx)
 	if err != nil {
 		return nil, err
@@ -88,6 +91,9 @@ func (s *Service) LookupNodeRefs(ctx context.Context, expected toolscontract.Ref
 
 // ResolveRefs resolves references in the specified namespace without writes.
 func (s *Service) ResolveRefs(ctx context.Context, expected toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) ([]toolscontract.ReferenceBinding, error) {
+	if expected.Namespace != "" && expected.Namespace == expected.Snapshot {
+		return s.resolveNativeNodeRefs(ctx, expected, requests)
+	}
 	if s.resultReferences != nil && expected.Namespace != "" && expected.Namespace == s.resultReferences.Namespace() {
 		if expected.Snapshot == "" {
 			return nil, toolscontract.ErrRevisionMismatch
