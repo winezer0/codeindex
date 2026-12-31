@@ -187,3 +187,19 @@ func archiveError(err error) error {
 	}
 	return err
 }
+
+// PathArchiveAvailable reports whether this session has a configured durable result owner.
+func (s *Session) PathArchiveAvailable(ctx context.Context) (bool, error) {
+	if s == nil {
+		return false, ErrSessionClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed {
+		return false, ErrSessionClosed
+	}
+	return s.pathArchive != nil, nil
+}

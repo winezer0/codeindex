@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/shortref"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ReferenceScope identifies the issuing namespace and exact query snapshot.
@@ -49,6 +50,36 @@ type ReferenceBinding struct {
 	Reference   ShortReference
 	CanonicalID string
 	Err         error
+	// NativeKind explicitly classifies unprefixed graph identities.
+	NativeKind shortref.Kind
+	// GraphGeneration is present only when the identity belongs to a persistent archive.
+	GraphGeneration string
+}
+
+// ReferenceKind validates a binding using the recorded native type or the historical ordinal codec.
+func (b ReferenceBinding) ReferenceKind() (shortref.Kind, error) {
+	if b.Err != nil {
+		return 0, b.Err
+	}
+	ref := b.Reference
+	if b.CanonicalID == "" || ref.Value == "" || ref.Scope.Namespace == "" || ref.Scope.Snapshot == "" {
+		return 0, shortref.ErrInvalid
+	}
+	if b.NativeKind != 0 {
+		switch b.NativeKind {
+		case shortref.Node, shortref.Path, shortref.Endpoint:
+		default:
+			return 0, shortref.ErrInvalid
+		}
+		if ref.Value != b.CanonicalID {
+			return 0, shortref.ErrInvalid
+		}
+		_, err := basetypes.ParseNativeID(ref.Value)
+		return b.NativeKind, err
+	}
+	kind := shortref.Kind(ref.Value[0])
+	_, err := shortref.Decode(ref.Value, kind)
+	return kind, err
 }
 
 // ResultReferenceRequest contains the graph objects selected for publication.
