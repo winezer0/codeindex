@@ -18,6 +18,7 @@ type SnapshotConfig struct {
 	Root             string
 	Runtime          *SourceOperationRuntime
 	ResultReferences toolscontract.ResultReferenceStore
+	PathArchive      PathArchive
 }
 
 // NewSnapshotService assembles one immutable overlay without opening or leasing another backend.
@@ -29,7 +30,7 @@ func NewSnapshotService(ctx context.Context, config SnapshotConfig) (*Service, e
 	if config.Reader == nil {
 		return nil, toolscontract.ErrNilStore
 	}
-	reader, err := snapshotReader(ctx, config.Reader, config.Facts)
+	reader, overlay, err := snapshotReader(ctx, config.Reader, config.Facts)
 	if err != nil {
 		return nil, err
 	}
@@ -44,30 +45,32 @@ func NewSnapshotService(ctx context.Context, config SnapshotConfig) (*Service, e
 	}
 	service.persistedStore = config.Reader
 	service.resultReferences = config.ResultReferences
+	service.pathArchive = config.PathArchive
+	service.archiveOverlay = overlay
 	return service, nil
 }
 
 // snapshotReader validates the base identity before attaching detached enriched facts.
-func snapshotReader(ctx context.Context, reader graph_store.ContextReader, facts *graphquery.EnrichedFactSet) (graph_store.ContextReader, error) {
+func snapshotReader(ctx context.Context, reader graph_store.ContextReader, facts *graphquery.EnrichedFactSet) (graph_store.ContextReader, *graphquery.EnrichedFactSet, error) {
 	if facts == nil {
-		return reader, nil
+		return reader, nil, nil
 	}
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if facts.Revision != revision.CacheKey() {
-		return nil, fmt.Errorf(sessionOverlayRevisionMismatch, toolscontract.ErrRevisionMismatch, facts.Revision, revision.CacheKey())
+		return nil, nil, fmt.Errorf(sessionOverlayRevisionMismatch, toolscontract.ErrRevisionMismatch, facts.Revision, revision.CacheKey())
 	}
 	snapshot := graphquery.CloneEnrichedFactSet(facts)
 	snapshot.Origin = graphquery.FactOriginEnriched
 	view, err := traverse.NewGraphViewWithFacts(reader, *snapshot)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	fullReader, ok := view.ContextReader().(graph_store.ContextReader)
 	if !ok {
-		return nil, graph_store.ErrContextReaderUnavailable
+		return nil, nil, graph_store.ErrContextReaderUnavailable
 	}
-	return fullReader, nil
+	return fullReader, snapshot, nil
 }

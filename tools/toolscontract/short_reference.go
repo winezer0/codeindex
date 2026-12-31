@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/shortref"
 )
 
@@ -55,15 +56,31 @@ type ResultReferenceRequest struct {
 	Snapshot    string
 	Paths       []GraphPath
 	EndpointIDs []string
+	// ArchivePaths selects persisted native paths for cold replay. This mode accepts complete paths only.
+	ArchivePaths bool
 }
 
-// ResultReferences preserves the order of published paths and unresolved endpoints.
+// ResultReferences preserves input order. A durable publication returns ArchiveScope and ArchivedPaths only.
 type ResultReferences struct {
-	Paths     []ReferenceBinding
-	Endpoints []ReferenceBinding
+	Paths         []ReferenceBinding
+	Endpoints     []ReferenceBinding
+	ArchiveScope  *graph_store.PathArchiveScope
+	ArchivedPaths []string
 }
 
-// ResultReferencePublisher publishes selected objects outside the graph database.
+// ArchivedPathResult is the ordered result of loading a native path from its archived snapshot.
+type ArchivedPathResult struct {
+	ID   string
+	Path GraphPath
+	Err  error
+}
+
+// ArchivedPathReader loads a batch from its reserved archive scope without a live graph lease.
+type ArchivedPathReader interface {
+	ReadArchivedPaths(context.Context, graph_store.PathArchiveScope, []string) ([]ArchivedPathResult, error)
+}
+
+// ResultReferencePublisher publishes selected objects under the requested result lifetime.
 type ResultReferencePublisher interface {
 	PublishResultRefs(context.Context, ResultReferenceRequest) (ResultReferences, error)
 }

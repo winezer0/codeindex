@@ -33,6 +33,8 @@ type Service struct {
 	store              graph_store.ContextReader
 	persistedStore     graph_store.ContextReader
 	resultReferences   toolscontract.ResultReferenceStore
+	pathArchive        PathArchive
+	archiveOverlay     *graphquery.EnrichedFactSet
 	entrypointResolver *entrypoint.Resolver
 	codeSearcher       *searchcode.Searcher
 	grepSearcher       *grepcode.Searcher

@@ -20,7 +20,8 @@ const (
 
 // Dependencies are infrastructure ports required by graph-index preparation.
 type Dependencies struct {
-	Open func(context.Context, string) (codequery.PublicationBackend, error)
+	Open        func(context.Context, string) (codequery.PublicationBackend, error)
+	PathArchive func(string) (codequery.PathArchive, error)
 }
 
 // Preparer creates or reuses a validated graph index.
@@ -152,7 +153,14 @@ func (service *Service) prepare(ctx context.Context, codeRoot string, options Pr
 	if err != nil {
 		return nil, errors.Join(err, provider.Close())
 	}
-	queries, err := codequery.NewSession(codequery.SessionConfig{Root: codeRoot, Source: source, Closer: source})
+	var archive codequery.PathArchive
+	if service.dependencies.PathArchive != nil {
+		archive, err = service.dependencies.PathArchive(path)
+		if err != nil {
+			return nil, errors.Join(err, source.Close())
+		}
+	}
+	queries, err := codequery.NewSession(codequery.SessionConfig{Root: codeRoot, Source: source, Closer: source, PathArchive: archive})
 	if err != nil {
 		return nil, errors.Join(err, source.Close())
 	}

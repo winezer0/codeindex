@@ -31,6 +31,9 @@ func newLocalService() (*graphapp.Service, error) {
 // localDependencies supplies the validated read-only index owner.
 func localDependencies() graphapp.Dependencies {
 	return graphapp.Dependencies{
+		PathArchive: func(path string) (codequery.PathArchive, error) {
+			return graph_sqlite.NewPathArchive(path, graph_sqlite.DefaultPathArchiveLimits())
+		},
 		Open: func(ctx context.Context, path string) (codequery.PublicationBackend, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err

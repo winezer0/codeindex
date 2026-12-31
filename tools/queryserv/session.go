@@ -31,6 +31,7 @@ type SessionConfig struct {
 	Source           graph_store.ContextReadSessionProvider
 	Closer           io.Closer
 	ResultReferences toolscontract.ResultReferenceStore
+	PathArchive      PathArchive
 }
 
 // Session owns parser resources while borrowing a fresh, revision-fixed reader for each atomic query.
@@ -42,6 +43,7 @@ type Session struct {
 	closer           io.Closer
 	runtime          *SourceOperationRuntime
 	resultReferences toolscontract.ResultReferenceStore
+	pathArchive      PathArchive
 	ownedResults     *ownedResultReferences
 	queries          *sessionQueries
 	closed           bool
@@ -53,7 +55,7 @@ func NewSession(config SessionConfig) (*Session, error) {
 	if config.Source == nil {
 		return nil, toolscontract.ErrNilStore
 	}
-	session := &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime(), queries: newSessionQueries(), resultReferences: config.ResultReferences}
+	session := &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime(), queries: newSessionQueries(), resultReferences: config.ResultReferences, pathArchive: config.PathArchive}
 	if session.resultReferences == nil {
 		session.ownedResults = &ownedResultReferences{}
 		session.resultReferences = session.ownedResults
@@ -89,7 +91,7 @@ func (s *Session) WithService(ctx context.Context, fn func(*Service) error) erro
 
 // withSnapshot binds discovery, source and flow operations to the same overlay reader.
 func (s *Session) withSnapshot(ctx context.Context, reader graph_store.ContextReader, facts *graphquery.EnrichedFactSet, fn func(*Service) error) error {
-	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: reader, Facts: facts, Root: s.root, Runtime: s.runtime, ResultReferences: s.resultReferences})
+	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: reader, Facts: facts, Root: s.root, Runtime: s.runtime, ResultReferences: s.resultReferences, PathArchive: s.pathArchive})
 	if err != nil {
 		return err
 	}

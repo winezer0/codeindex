@@ -14,14 +14,17 @@ var _ toolscontract.ResultReferenceLeaser = (*Service)(nil)
 
 // PublishResultRefs publishes selected paths and endpoints from the current query snapshot.
 func (s *Service) PublishResultRefs(ctx context.Context, request toolscontract.ResultReferenceRequest) (toolscontract.ResultReferences, error) {
-	if s.resultReferences == nil {
-		return toolscontract.ResultReferences{}, toolscontract.ErrCapabilityUnavailable
-	}
 	if request.Snapshot == "" {
 		return toolscontract.ResultReferences{}, toolscontract.ErrRevisionMismatch
 	}
 	if _, err := s.querySnapshotIdentity(ctx, request.Snapshot); err != nil {
 		return toolscontract.ResultReferences{}, err
+	}
+	if request.ArchivePaths {
+		return s.publishArchivedPaths(ctx, request)
+	}
+	if s.resultReferences == nil {
+		return toolscontract.ResultReferences{}, toolscontract.ErrCapabilityUnavailable
 	}
 	return s.resultReferences.PublishResultRefs(ctx, request)
 }

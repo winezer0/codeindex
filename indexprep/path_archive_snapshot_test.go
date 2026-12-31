@@ -28,10 +28,10 @@ func TestCopyExistingIndexIncludesArchiveWAL(t *testing.T) {
 	limits := graph_sqlite.PathArchiveLimits{MaxPaths: 8, MaxPayloadBytes: 1024, Retention: time.Hour}
 	archive, err := graph_sqlite.NewPathArchive(source, limits)
 	require.NoError(t, err)
-	locator := graph_sqlite.PathArchiveScope{Graph: base, SnapshotID: "active"}
-	path := graph_sqlite.ArchivedPath{ID: "A", Data: []byte("committed only in WAL")}
+	locator := graph_store.PathArchiveScope{Graph: base, SnapshotID: "active"}
+	path := graph_store.ArchivedPath{ID: "A", Data: []byte("committed only in WAL")}
 	require.NoError(t, reader.WithContextReadSession(ctx, func(_ graph_store.ContextReader) error {
-		require.NoError(t, archive.Publish(ctx, locator, []graph_sqlite.ArchivedPath{path}, func(left, right []byte) (bool, error) {
+		require.NoError(t, archive.Publish(ctx, locator, []graph_store.ArchivedPath{path}, func(left, right []byte) (bool, error) {
 			return bytes.Equal(left, right), nil
 		}))
 		wal, err := os.Stat(source + "-wal")
@@ -43,7 +43,7 @@ func TestCopyExistingIndexIncludesArchiveWAL(t *testing.T) {
 		require.NoError(t, err)
 		got, err := copied.Read(ctx, locator, []string{"A"})
 		require.NoError(t, err)
-		require.Equal(t, []graph_sqlite.ArchivedPathLookup{{ArchivedPath: path}}, got)
+		require.Equal(t, []graph_store.ArchivedPathLookup{{ArchivedPath: path}}, got)
 		return nil
 	}))
 }

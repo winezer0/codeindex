@@ -12,7 +12,11 @@ func OpenReadOnlySession(root, databasePath string) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	session, err := NewSession(SessionConfig{Root: root, Source: store, Closer: store})
+	archive, err := graph_sqlite.NewPathArchive(databasePath, graph_sqlite.DefaultPathArchiveLimits())
+	if err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	session, err := NewSession(SessionConfig{Root: root, Source: store, Closer: store, PathArchive: archive})
 	if err != nil {
 		return nil, errors.Join(err, store.Close())
 	}

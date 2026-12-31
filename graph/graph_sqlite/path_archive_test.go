@@ -31,13 +31,13 @@ func TestPathArchiveSameIndex(t *testing.T) {
 	require.NoError(t, err)
 	now := time.Unix(2_000_000, 0)
 	a.now = func() time.Time { return now }
-	locator := PathArchiveScope{Graph: snapshot, SnapshotID: "base query"}
-	entry := ArchivedPath{ID: "A", Data: []byte("ordered evidence")}
+	locator := graph_store.PathArchiveScope{Graph: snapshot, SnapshotID: "base query"}
+	entry := graph_store.ArchivedPath{ID: "A", Data: []byte("ordered evidence")}
 	equal := func(left, right []byte) (bool, error) { return bytes.Equal(left, right), nil }
 
 	require.NoError(t, writer.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
 		r := reader.(graph_store.DurableSnapshotReader)
-		require.NoError(t, a.Publish(ctx, locator, []ArchivedPath{entry, entry}, equal))
+		require.NoError(t, a.Publish(ctx, locator, []graph_store.ArchivedPath{entry, entry}, equal))
 		frozen, err := r.DurableSnapshotContext(ctx)
 		require.NoError(t, err)
 		require.Equal(t, snapshot, frozen)
@@ -51,33 +51,33 @@ func TestPathArchiveSameIndex(t *testing.T) {
 	require.EqualValues(t, 1, entries)
 	batch, err := a.Read(ctx, locator, []string{"B", entry.ID, "-invalid", entry.ID})
 	require.NoError(t, err)
-	require.Equal(t, []ArchivedPathLookup{
-		{ArchivedPath: ArchivedPath{ID: "B"}, Err: ErrArchivedPathMissing},
+	require.Equal(t, []graph_store.ArchivedPathLookup{
+		{ArchivedPath: graph_store.ArchivedPath{ID: "B"}, Err: graph_store.ErrArchivedPathMissing},
 		{ArchivedPath: entry},
-		{ArchivedPath: ArchivedPath{ID: "-invalid"}, Err: ErrArchiveInput},
+		{ArchivedPath: graph_store.ArchivedPath{ID: "-invalid"}, Err: graph_store.ErrArchiveInput},
 		{ArchivedPath: entry},
 	}, batch)
 
-	equivalent := ArchivedPath{ID: entry.ID, Data: []byte("annotated evidence")}
+	equivalent := graph_store.ArchivedPath{ID: entry.ID, Data: []byte("annotated evidence")}
 	now = now.Add(30 * time.Second)
-	require.NoError(t, a.Publish(ctx, locator, []ArchivedPath{equivalent}, func(left, right []byte) (bool, error) {
+	require.NoError(t, a.Publish(ctx, locator, []graph_store.ArchivedPath{equivalent}, func(left, right []byte) (bool, error) {
 		require.Equal(t, entry.Data, left)
 		require.Equal(t, equivalent.Data, right)
 		return true, nil
 	}))
-	conflicting := ArchivedPath{ID: entry.ID, Data: []byte("different chain")}
-	missing := ArchivedPath{ID: "B", Data: []byte("should roll back")}
-	err = a.Publish(ctx, locator, []ArchivedPath{missing, conflicting}, equal)
-	require.ErrorIs(t, err, ErrArchiveCollision)
+	conflicting := graph_store.ArchivedPath{ID: entry.ID, Data: []byte("different chain")}
+	missing := graph_store.ArchivedPath{ID: "B", Data: []byte("should roll back")}
+	err = a.Publish(ctx, locator, []graph_store.ArchivedPath{missing, conflicting}, equal)
+	require.ErrorIs(t, err, graph_store.ErrArchiveCollision)
 	_, err = readOneArchive(a, ctx, locator, missing.ID)
-	require.ErrorIs(t, err, ErrArchivedPathMissing)
-	err = a.Publish(ctx, locator, []ArchivedPath{{ID: "C", Data: bytes.Repeat([]byte("x"), 64)}}, equal)
-	require.ErrorIs(t, err, ErrArchiveCapacity)
+	require.ErrorIs(t, err, graph_store.ErrArchivedPathMissing)
+	err = a.Publish(ctx, locator, []graph_store.ArchivedPath{{ID: "C", Data: bytes.Repeat([]byte("x"), 64)}}, equal)
+	require.ErrorIs(t, err, graph_store.ErrArchiveCapacity)
 	_, err = readOneArchive(a, ctx, locator, "C")
-	require.ErrorIs(t, err, ErrArchivedPathMissing)
+	require.ErrorIs(t, err, graph_store.ErrArchivedPathMissing)
 
 	require.NoError(t, writer.AddNodeContext(ctx, &basetypes.Node{ID: "new graph fact"}))
-	require.ErrorIs(t, a.Publish(ctx, locator, []ArchivedPath{entry}, equal), ErrArchiveRevision)
+	require.ErrorIs(t, a.Publish(ctx, locator, []graph_store.ArchivedPath{entry}, equal), graph_store.ErrArchiveRevision)
 	current, err := writer.DurableSnapshotContext(ctx)
 	require.NoError(t, err)
 	require.NoError(t, writer.Seal(ctx))
@@ -91,22 +91,22 @@ func TestPathArchiveSameIndex(t *testing.T) {
 	wrongGeneration := locator
 	wrongGeneration.Graph.Generation = current.Generation
 	_, err = readOneArchive(reopened, ctx, wrongGeneration, entry.ID)
-	require.ErrorIs(t, err, ErrArchivedPathMissing)
+	require.ErrorIs(t, err, graph_store.ErrArchivedPathMissing)
 	foreign := locator
 	foreign.Graph.InstanceID = "foreign"
 	_, err = readOneArchive(reopened, ctx, foreign, entry.ID)
-	require.ErrorIs(t, err, ErrArchiveRevision)
+	require.ErrorIs(t, err, graph_store.ErrArchiveRevision)
 
 	now = now.Add(31 * time.Second)
 	_, err = readOneArchive(reopened, ctx, locator, entry.ID)
-	require.ErrorIs(t, err, ErrArchivedPathMissing)
+	require.ErrorIs(t, err, graph_store.ErrArchivedPathMissing)
 	_, err = reopened.Prune(ctx, "wrong index")
-	require.ErrorIs(t, err, ErrArchiveRevision)
+	require.ErrorIs(t, err, graph_store.ErrArchiveRevision)
 	removed, err := reopened.Prune(ctx, current.InstanceID)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, removed)
-	next := PathArchiveScope{Graph: current, SnapshotID: "later query"}
-	require.NoError(t, reopened.Publish(ctx, next, []ArchivedPath{entry}, equal))
+	next := graph_store.PathArchiveScope{Graph: current, SnapshotID: "later query"}
+	require.NoError(t, reopened.Publish(ctx, next, []graph_store.ArchivedPath{entry}, equal))
 	db, err := sql.Open("sqlite", reopened.readDSN)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
@@ -119,14 +119,14 @@ func TestPathArchiveDoesNotCreateMissingIndex(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")
 	a, err := NewPathArchive(path, PathArchiveLimits{MaxPaths: 1, MaxPayloadBytes: 4, Retention: time.Second})
 	require.NoError(t, err)
-	locator := PathArchiveScope{Graph: graph_store.DurableSnapshot{InstanceID: "instance", Generation: "generation"}, SnapshotID: "snapshot"}
-	err = a.Publish(t.Context(), locator, []ArchivedPath{{ID: "A", Data: []byte("path")}}, func(_, _ []byte) (bool, error) {
+	locator := graph_store.PathArchiveScope{Graph: graph_store.DurableSnapshot{InstanceID: "instance", Generation: "generation"}, SnapshotID: "snapshot"}
+	err = a.Publish(t.Context(), locator, []graph_store.ArchivedPath{{ID: "A", Data: []byte("path")}}, func(_, _ []byte) (bool, error) {
 		return false, fmt.Errorf("unexpected identity comparison")
 	})
 	require.Error(t, err)
 	require.NoFileExists(t, path)
 	_, err = NewPathArchive(":memory:", PathArchiveLimits{MaxPaths: 1, MaxPayloadBytes: 4, Retention: time.Second})
-	require.ErrorIs(t, err, ErrArchiveInput)
+	require.ErrorIs(t, err, graph_store.ErrArchiveInput)
 }
 
 // TestPathArchiveColdProcess exercises independent SQLite ownership on replay.
@@ -134,7 +134,7 @@ func TestPathArchiveColdProcess(t *testing.T) {
 	const childPayload = "CODEINDEX_TEST_ARCHIVE_REPLAY"
 	type replayInput struct {
 		Path    string
-		Locator PathArchiveScope
+		Locator graph_store.PathArchiveScope
 	}
 	limits := PathArchiveLimits{MaxPaths: 4, MaxPayloadBytes: 64, Retention: 5 * time.Minute}
 	const id = "A"
@@ -155,10 +155,10 @@ func TestPathArchiveColdProcess(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	base, err := store.DurableSnapshotContext(t.Context())
 	require.NoError(t, err)
-	locator := PathArchiveScope{Graph: base, SnapshotID: "original view"}
+	locator := graph_store.PathArchiveScope{Graph: base, SnapshotID: "original view"}
 	archive, err := NewPathArchive(path, limits)
 	require.NoError(t, err)
-	require.NoError(t, archive.Publish(t.Context(), locator, []ArchivedPath{{ID: id, Data: []byte(payload)}}, func(left, right []byte) (bool, error) {
+	require.NoError(t, archive.Publish(t.Context(), locator, []graph_store.ArchivedPath{{ID: id, Data: []byte(payload)}}, func(left, right []byte) (bool, error) {
 		return bytes.Equal(left, right), nil
 	}))
 	require.NoError(t, store.Seal(t.Context()))
@@ -179,7 +179,7 @@ func TestPathArchiveColdProcess(t *testing.T) {
 	fork, err := NewPathArchive(copied, limits)
 	require.NoError(t, err)
 	_, err = readOneArchive(fork, t.Context(), locator, id)
-	require.ErrorIs(t, err, ErrArchiveRevision)
+	require.ErrorIs(t, err, graph_store.ErrArchiveRevision)
 	db, err := sql.Open("sqlite", fork.readDSN)
 	require.NoError(t, err)
 	defer db.Close()
@@ -192,7 +192,7 @@ func TestPathArchiveColdProcess(t *testing.T) {
 }
 
 // readOneArchive extracts the single result for tests exercising one locator.
-func readOneArchive(a *PathArchive, ctx context.Context, scope PathArchiveScope, id string) ([]byte, error) {
+func readOneArchive(a *PathArchive, ctx context.Context, scope graph_store.PathArchiveScope, id string) ([]byte, error) {
 	paths, err := a.Read(ctx, scope, []string{id})
 	if err != nil {
 		return nil, err

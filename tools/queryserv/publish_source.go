@@ -163,7 +163,7 @@ func publicationIdentity(ctx context.Context, reader graph_store.ContextReader, 
 	if err != nil {
 		return PublicationResult{}, err
 	}
-	projected, err := snapshotReader(ctx, reader, facts)
+	projected, _, err := snapshotReader(ctx, reader, facts)
 	if err != nil {
 		return PublicationResult{}, err
 	}

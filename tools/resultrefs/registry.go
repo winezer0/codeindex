@@ -140,6 +140,9 @@ type identity struct {
 
 // PublishResultRefs atomically registers only the submitted result objects.
 func (r *Registry) PublishResultRefs(ctx context.Context, request toolscontract.ResultReferenceRequest) (toolscontract.ResultReferences, error) {
+	if request.ArchivePaths {
+		return toolscontract.ResultReferences{}, toolscontract.ErrCapabilityUnavailable
+	}
 	if request.Snapshot == "" {
 		return toolscontract.ResultReferences{}, toolscontract.ErrRevisionMismatch
 	}

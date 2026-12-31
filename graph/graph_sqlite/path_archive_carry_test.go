@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
 // TestCarryPathArchiveUsesCurrentResultRows checks that an old staged copy cannot resurrect pruned paths.
@@ -26,9 +28,9 @@ func TestCarryPathArchiveUsesCurrentResultRows(t *testing.T) {
 	require.NoError(t, err)
 	now := time.Unix(12345, 0)
 	a.now = func() time.Time { return now }
-	scope := PathArchiveScope{Graph: source, SnapshotID: "historic"}
-	entry := ArchivedPath{ID: "A", Data: []byte("expires in staging")}
-	require.NoError(t, a.Publish(ctx, scope, []ArchivedPath{entry}, func(left, right []byte) (bool, error) {
+	scope := graph_store.PathArchiveScope{Graph: source, SnapshotID: "historic"}
+	entry := graph_store.ArchivedPath{ID: "A", Data: []byte("expires in staging")}
+	require.NoError(t, a.Publish(ctx, scope, []graph_store.ArchivedPath{entry}, func(left, right []byte) (bool, error) {
 		return bytes.Equal(left, right), nil
 	}))
 	require.NoError(t, CopyIndexSnapshot(ctx, published, staged))
@@ -45,5 +47,5 @@ func TestCarryPathArchiveUsesCurrentResultRows(t *testing.T) {
 	dest.now = func() time.Time { return now.Add(-time.Minute) }
 	rows, err := dest.Read(ctx, scope, []string{entry.ID})
 	require.NoError(t, err)
-	require.ErrorIs(t, rows[0].Err, ErrArchivedPathMissing)
+	require.ErrorIs(t, rows[0].Err, graph_store.ErrArchivedPathMissing)
 }

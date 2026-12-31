@@ -30,23 +30,23 @@ func TestPublishIndexCarriesLatePathArchives(t *testing.T) {
 			limits := graph_sqlite.PathArchiveLimits{MaxPaths: 16, MaxPayloadBytes: 1024, Retention: time.Hour}
 			archive, err := graph_sqlite.NewPathArchive(target, limits)
 			require.NoError(t, err)
-			oldScope := graph_sqlite.PathArchiveScope{Graph: original, SnapshotID: "old-query"}
-			first := graph_sqlite.ArchivedPath{ID: "A", Data: []byte("published before staging")}
-			late := graph_sqlite.ArchivedPath{ID: "B", Data: []byte("published after staging started")}
-			require.NoError(t, archive.Publish(ctx, oldScope, []graph_sqlite.ArchivedPath{first}, identicalArchivePayload))
+			oldScope := graph_store.PathArchiveScope{Graph: original, SnapshotID: "old-query"}
+			first := graph_store.ArchivedPath{ID: "A", Data: []byte("published before staging")}
+			late := graph_store.ArchivedPath{ID: "B", Data: []byte("published after staging started")}
+			require.NoError(t, archive.Publish(ctx, oldScope, []graph_store.ArchivedPath{first}, identicalArchivePayload))
 
 			if mode == "incremental" {
 				require.NoError(t, indexprep.CopyExistingIndex(ctx, target, staged))
 			}
 			next := seedPublishedGraph(t, staged, "after")
-			require.NoError(t, archive.Publish(ctx, oldScope, []graph_sqlite.ArchivedPath{late}, identicalArchivePayload))
+			require.NoError(t, archive.Publish(ctx, oldScope, []graph_store.ArchivedPath{late}, identicalArchivePayload))
 
 			require.NoError(t, publishIndex(ctx, staged, target))
 			require.NoError(t, indexprep.ValidateArtifactReady(ctx, target))
 			read, err := archive.Read(ctx, oldScope, []string{late.ID, first.ID})
 			require.NoError(t, err)
-			require.Equal(t, []graph_sqlite.ArchivedPathLookup{{ArchivedPath: late}, {ArchivedPath: first}}, read)
-			require.ErrorIs(t, archive.Publish(ctx, oldScope, []graph_sqlite.ArchivedPath{late}, identicalArchivePayload), graph_sqlite.ErrArchiveRevision)
+			require.Equal(t, []graph_store.ArchivedPathLookup{{ArchivedPath: late}, {ArchivedPath: first}}, read)
+			require.ErrorIs(t, archive.Publish(ctx, oldScope, []graph_store.ArchivedPath{late}, identicalArchivePayload), graph_store.ErrArchiveRevision)
 
 			current, err := graph_sqlite.OpenReadOnlyValidated(target)
 			require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestPublishIndexCarriesLatePathArchives(t *testing.T) {
 			oldLocator.Graph = next
 			foreign, err := archive.Read(ctx, oldLocator, []string{first.ID})
 			require.NoError(t, err)
-			require.ErrorIs(t, foreign[0].Err, graph_sqlite.ErrArchivedPathMissing)
+			require.ErrorIs(t, foreign[0].Err, graph_store.ErrArchivedPathMissing)
 		})
 	}
 }
@@ -100,9 +100,9 @@ func TestPublishIndexRecoversInterruptedReplacement(t *testing.T) {
 	limits := graph_sqlite.PathArchiveLimits{MaxPaths: 8, MaxPayloadBytes: 512, Retention: time.Hour}
 	archive, err := graph_sqlite.NewPathArchive(target, limits)
 	require.NoError(t, err)
-	locator := graph_sqlite.PathArchiveScope{Graph: old, SnapshotID: "original-query"}
-	entry := graph_sqlite.ArchivedPath{ID: "A", Data: []byte("original durable chain")}
-	require.NoError(t, archive.Publish(ctx, locator, []graph_sqlite.ArchivedPath{entry}, identicalArchivePayload))
+	locator := graph_store.PathArchiveScope{Graph: old, SnapshotID: "original-query"}
+	entry := graph_store.ArchivedPath{ID: "A", Data: []byte("original durable chain")}
+	require.NoError(t, archive.Publish(ctx, locator, []graph_store.ArchivedPath{entry}, identicalArchivePayload))
 	require.NoError(t, os.Rename(target, target+previousIndexSuffix))
 	sealed := seedPublishedGraph(t, staged, "replacement")
 
@@ -112,7 +112,7 @@ func TestPublishIndexRecoversInterruptedReplacement(t *testing.T) {
 	require.NoError(t, publishIndex(ctx, staged, target))
 	got, err := archive.Read(ctx, locator, []string{entry.ID})
 	require.NoError(t, err)
-	require.Equal(t, []graph_sqlite.ArchivedPathLookup{{ArchivedPath: entry}}, got)
+	require.Equal(t, []graph_store.ArchivedPathLookup{{ArchivedPath: entry}}, got)
 }
 
 // seedPublishedGraph seals a real SQLite index with a graph fact and current analysis metadata.
