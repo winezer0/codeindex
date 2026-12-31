@@ -250,7 +250,6 @@ func decodeMeta(b []byte) (map[string]any, error) {
 }
 
 type auditMetaSummary struct {
-	version                 string
 	resolverReason          string
 	hasValueFlowDiagnostics bool
 	queryCandidateBranch    bool
@@ -291,17 +290,6 @@ func decodeMetaForAudit(blob []byte) (auditMetaSummary, error) {
 			continue
 		}
 		switch key {
-		case basetypes.MetaVersion:
-			summary.version = ""
-			value, err := decoder.Token()
-			if err != nil {
-				return summary, err
-			}
-			if version, ok := value.(string); ok {
-				summary.version = version
-			} else if err := skipAuditJSONValueAfterToken(decoder, value); err != nil {
-				return summary, err
-			}
 		case basetypes.MetaQueryCandidateBranch:
 			summary.queryCandidateBranch = false
 			value, err := decoder.Token()

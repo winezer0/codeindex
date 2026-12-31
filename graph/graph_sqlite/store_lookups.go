@@ -3,7 +3,7 @@ package graph_sqlite
 import "strings"
 
 // storedNodeCols defines the physical node write order, including its diagnostic reference.
-const storedNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, call_boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, arg_count, signature, visibility, doc, meta, access_scopes_json, access_scope_state, diagnostic_digest`
+const storedNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, module_class, resolution_state, declaration_origin, call_boundary_kind, repo_prefix, pkg_name, unit_id, unit_kind, workspace_id, project_id, scope_id, type_name, ecosys, version, system_layer, arg_count, signature, visibility, doc, meta, access_scopes_json, access_scope_state, diagnostic_digest`
 
 // lookupNodeCols adds the scoped payload to the physical columns in scanNode order.
 // The correlated lookup stays in the same statement/read snapshot and avoids N+1 reads.

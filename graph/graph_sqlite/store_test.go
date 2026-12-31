@@ -42,7 +42,7 @@ func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 		t.Fatalf("metadata = %#v", got.Meta)
 	}
 }
-func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
+func TestNodeVersionRoundTripFromStructuredFields(t *testing.T) {
 	dir := t.TempDir()
 	s, err := graph_sqlite.Open(filepath.Join(dir, "version.sqlite"))
 	if err != nil {
@@ -51,14 +51,14 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 	defer s.Close()
 	node := &basetypes.Node{
 		Kind: basetypes.KindModule, Name: "example.com/library", PkgName: "example.com/library",
-		Language: basetypes.LanguageGo, Version: "v1.2.3",
+		Language: basetypes.LanguageGo, Version: "v1.2.3", SystemLayer: basetypes.SystemLayerStdlib,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 	}
 	node.ScopeID, err = scope.BuildScopeID(node.WorkspaceID, node.RepoPrefix, node.ProjectID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	node.ID = (basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, PkgName: node.PkgName, Language: node.Language, Version: node.Version, ScopeID: node.ScopeID, IsResolved: true}).ToNodeID()
+	node.InitNodeID()
 	if err := s.AddNodeContext(context.Background(), node); err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +68,9 @@ func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
 	}
 	if got.Version != node.Version {
 		t.Fatalf("Node.Version = %q, want %q; node=%#v", got.Version, node.Version, got)
+	}
+	if got.SystemLayer != node.SystemLayer {
+		t.Fatalf("Node.SystemLayer = %q, want %q", got.SystemLayer, node.SystemLayer)
 	}
 	if err := graph_store.ValidatePersistedNode(got); err != nil {
 		t.Fatalf("persisted node validation: %v", err)

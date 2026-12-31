@@ -3,7 +3,6 @@ package graph_store
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"sort"
 	"strings"
 
@@ -121,7 +120,7 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if parsed.ScopeID != node.ScopeID {
 		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
 	}
-	if !persistedNodeFieldsMatch(parsed, node) {
+	if !parsed.SameNodeIdentity(node.IdentityTarget()) {
 		return fmt.Errorf("%w: id=%q node=%+v parsed=%+v", ErrPersistedNodeFields, node.ID, *node, parsed)
 	}
 	if node.ScopeID == "" {
@@ -164,19 +163,6 @@ func externalNodeRequiresQualName(node *basetypes.Node) bool {
 		return false
 	}
 	return node.Kind != ""
-}
-func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
-	// These ToNode-only extensions cannot identify a persisted Node independently.
-	if parsed.Method != "" || parsed.ImportType != "" || parsed.Alias != "" || parsed.PosIndex != 0 {
-		return false
-	}
-	return parsed.NodeKind == node.Kind && parsed.Name == node.Name &&
-		parsed.QualName == node.QualName && parsed.FilePath == node.FilePath &&
-		parsed.StartLine == node.StartLine && parsed.StartCol == node.StartCol &&
-		parsed.PkgName == node.PkgName && parsed.TypeName == node.TypeName &&
-		parsed.Language == node.Language && parsed.Ecosys == node.Ecosys &&
-		parsed.Version == node.Version &&
-		parsed.ScopeID == node.ScopeID && reflect.DeepEqual(parsed.ArgCount, node.ArgCount)
 }
 
 // ValidatePersistedEdges rejects query-only edges at graph mutation boundaries.

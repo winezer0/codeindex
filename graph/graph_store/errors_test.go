@@ -68,6 +68,7 @@ func TestValidatePersistedNode(t *testing.T) {
 			n.ID = basetypes.ToNode{NodeKind: n.Kind, Name: n.Name, FilePath: n.FilePath, StartLine: n.StartLine, StartCol: n.StartCol, ScopeID: n.ScopeID}.ToNodeID()
 		}, wantErr: ErrPersistedNodeUnresolved},
 		{name: "field mismatch", mutate: func(n *basetypes.Node) { n.Name = "Changed" }, wantErr: ErrPersistedNodeFields},
+		{name: "system layer mismatch", mutate: func(n *basetypes.Node) { n.SystemLayer = basetypes.SystemLayerStdlib }, wantErr: ErrPersistedNodeFields},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

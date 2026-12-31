@@ -171,7 +171,7 @@ func scanNodeProjection(scanner interface {
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
 		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.CallBoundaryKind,
-		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
+		&n.RepoPrefix, &n.PkgName, &n.UnitID, &n.UnitKind, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &n.Version, &n.SystemLayer, &argCount,
 		&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
 		&diagnosticDigest,
 	}
@@ -237,19 +237,6 @@ func scanNodeProjection(scanner interface {
 	// rows written after the promotion; a NULL column
 	// is left alone so the blob-carried value survives.
 	restorePromotedMeta(&n, sig, vis, doc)
-	// Version is part of canonical module identity. Older SQLite schemas do not
-	// have a dedicated column, so restore it from metadata and then from the ID.
-	if n.Version == "" && n.Meta != nil {
-		if version, ok := n.Meta[basetypes.MetaVersion].(string); ok {
-			n.Version = version
-		}
-	}
-	if n.Version == "" {
-		n.Version = basetypes.ToNodeFromID(n.ID).Version
-	}
-	if n.SystemLayer == basetypes.SystemLayerNone {
-		n.SystemLayer = basetypes.ToNodeFromID(n.ID).SystemLayer
-	}
 	return &n, nil
 }
 
@@ -312,7 +299,7 @@ func scanAuditNodeWithDiagnosticCache(cache *nodeDiagnosticReadCache) func(*sql.
 			&node.ID, &node.Kind, &node.Name, &node.QualName, &node.FilePath,
 			&node.StartLine, &node.StartCol, &node.EndLine, &node.EndCol, &node.Language,
 			&node.ModuleClass, &node.ResolutionState, &node.DeclarationOrigin, &node.CallBoundaryKind,
-			&node.RepoPrefix, &node.PkgName, &node.UnitID, &node.UnitKind, &node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &node.Ecosys, &argCount,
+			&node.RepoPrefix, &node.PkgName, &node.UnitID, &node.UnitKind, &node.WorkspaceID, &node.ProjectID, &node.ScopeID, &node.TypeName, &node.Ecosys, &node.Version, &node.SystemLayer, &argCount,
 			&sig, &vis, &doc, &metaBlob, &boundaryBlob, &boundaryState,
 			&diagnosticDigest, &diagnosticPayload,
 		); err != nil {
@@ -357,15 +344,6 @@ func scanAuditNodeWithDiagnosticCache(cache *nodeDiagnosticReadCache) func(*sql.
 		}
 		if err := callable.ValidateIndexedAccessScopes(node); err != nil {
 			return fmt.Errorf("sqlite node access boundaries: %w", err)
-		}
-		if node.Version == "" {
-			node.Version = metadata.version
-		}
-		if node.Version == "" {
-			node.Version = basetypes.ToNodeFromID(node.ID).Version
-		}
-		if node.SystemLayer == basetypes.SystemLayerNone {
-			node.SystemLayer = basetypes.ToNodeFromID(node.ID).SystemLayer
 		}
 		return nil
 	}

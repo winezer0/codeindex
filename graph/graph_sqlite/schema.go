@@ -136,6 +136,8 @@ CREATE TABLE IF NOT EXISTS nodes (
     scope_id      TEXT NOT NULL DEFAULT '',
     type_name     TEXT NOT NULL DEFAULT '',
     ecosys        TEXT NOT NULL DEFAULT '',
+    version       TEXT NOT NULL DEFAULT '',
+    system_layer  TEXT NOT NULL DEFAULT '',
     arg_count     TEXT,
     signature     TEXT,
     visibility    TEXT,

@@ -66,7 +66,8 @@ func TestAuditProjectionReturnsValidatedContractFields(t *testing.T) {
 		Kind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageGo,
 		FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: scopeID,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project",
-		Meta: map[string]any{"custom": map[string]any{"value": 1}, basetypes.MetaVersion: "v1"},
+		Version: "v1", SystemLayer: basetypes.SystemLayerStdlib,
+		Meta: map[string]any{"custom": map[string]any{"value": 1}, basetypes.MetaVersion: "obsolete"},
 	})
 	edge := &basetypes.Edge{
 		From: node.ID, To: node.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2,
@@ -79,6 +80,8 @@ func TestAuditProjectionReturnsValidatedContractFields(t *testing.T) {
 		require.Equal(t, node.ID, got.ID)
 		require.Equal(t, basetypes.KindFunction, got.Kind)
 		require.Equal(t, scopeID, got.ScopeID)
+		require.Equal(t, "v1", got.Version)
+		require.Equal(t, basetypes.SystemLayerStdlib, got.SystemLayer)
 		require.Nil(t, got.Meta)
 		return nil
 	}, func(got *basetypes.Edge) error {

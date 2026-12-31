@@ -155,6 +155,12 @@ func TestPathHoldsProtectArchivedPathsUntilLastRelease(t *testing.T) {
 	destSnapshot, err := newWriter.DurableSnapshotContext(ctx)
 	require.NoError(t, err)
 	require.NoError(t, newWriter.Seal(ctx))
+	// Schema 21 already wrote holds and must carry them into the newer node schema.
+	old, err := sql.Open("sqlite", archive.writeDSN)
+	require.NoError(t, err)
+	_, err = old.ExecContext(ctx, "UPDATE codeindex_meta SET schema_version=? WHERE id=1", retainedArchiveSchemaVersion)
+	require.NoError(t, err)
+	require.NoError(t, old.Close())
 	require.NoError(t, WithIndexFileGuard(ctx, path, func() error { return CarryPathArchive(ctx, path, rebuilt) }))
 	reopened, err := NewPathArchive(rebuilt, limits)
 	require.NoError(t, err)

@@ -12,6 +12,7 @@ import (
 const (
 	legacyPathArchiveSchemaVersion = 19
 	unretainedArchiveSchemaVersion = 20
+	retainedArchiveSchemaVersion   = 21
 )
 
 // CarryPathArchive refreshes the staging index archive from the currently published file.
@@ -87,7 +88,7 @@ func replaceStagedArchive(ctx context.Context, conn *sql.Conn) (bool, error) {
 	if _, err := tx.ExecContext(ctx, fromSQL); err != nil {
 		return false, err
 	}
-	if version == databaseSchemaVersion {
+	if version >= retainedArchiveSchemaVersion {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO main.graph_path_holds(snapshot_id,path_id,owner_id)
 			SELECT snapshot_id,path_id,owner_id FROM previous_archive.graph_path_holds`); err != nil {
 			return false, err
@@ -100,7 +101,7 @@ func replaceStagedArchive(ctx context.Context, conn *sql.Conn) (bool, error) {
 func carriedPathsSQL(version int) (string, error) {
 	const insert = "INSERT INTO main.graph_paths(snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at) "
 	switch version {
-	case databaseSchemaVersion, unretainedArchiveSchemaVersion:
+	case databaseSchemaVersion, retainedArchiveSchemaVersion, unretainedArchiveSchemaVersion:
 		return insert + "SELECT snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil
 	case legacyPathArchiveSchemaVersion:
 		return insert + "SELECT snapshot_id,(SELECT index_instance_id FROM previous_archive.codeindex_meta WHERE id=1),graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil

@@ -52,7 +52,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, writer *nodeWriteStatement
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
 		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.CallBoundaryKind,
-		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
+		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, n.Version, n.SystemLayer, argCount,
 		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState), diagnosticDigest,
 	)
 	return err

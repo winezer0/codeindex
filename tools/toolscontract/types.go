@@ -43,6 +43,8 @@ type NodeInfo struct {
 	UnitKind          string                      `json:"unit_kind,omitempty"`
 	TypeName          string                      `json:"type_name,omitempty"`
 	Ecosys            string                      `json:"ecosys,omitempty"`
+	Version           string                      `json:"version,omitempty"`
+	SystemLayer       basetypes.SystemLayer       `json:"system_layer,omitempty"`
 	ArgCount          *basetypes.ArityRange       `json:"arg_count,omitempty"`
 	Meta              map[string]any              `json:"meta,omitempty"`
 	// StartCol and EndCol use one-based UTF-8 byte columns; zero means unknown.

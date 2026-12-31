@@ -106,7 +106,7 @@ func TestDecodeMetaForAuditCapturesOnlyAuditFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := auditMetaSummary{version: "v1", hasValueFlowDiagnostics: true, queryCandidateBranch: true}
+	want := auditMetaSummary{hasValueFlowDiagnostics: true, queryCandidateBranch: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("audit metadata summary = %#v, want %#v", got, want)
 	}

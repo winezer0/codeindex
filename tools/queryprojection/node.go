@@ -46,6 +46,7 @@ func NodeInfoFromNode(node *basetypes.Node) toolscontract.NodeInfo {
 	result := toolscontract.NodeInfo{
 		ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName,
 		TypeName: node.TypeName, ResolutionState: node.ResolutionState,
+		Version: node.Version, SystemLayer: node.SystemLayer,
 		Package: node.PkgName, FilePath: node.FilePath, StartLine: node.StartLine, EndLine: node.EndLine,
 		StartCol: node.StartCol, EndCol: node.EndCol, Language: node.Language,
 		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
