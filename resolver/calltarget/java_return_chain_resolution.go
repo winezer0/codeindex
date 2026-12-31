@@ -37,7 +37,7 @@ func javaReturnChainCall(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.
 	}
 	var found *basetypes.Node
 	for _, call := range ctx.edges {
-		if call == nil || call.Kind != basetypes.EdgeCalls || call.From != owner || !basetypes.IsResolvedTarget(call.To) || javaReturnChainMarked(call) {
+		if call == nil || call.Kind != basetypes.EdgeCalls || call.From != owner || call.HasUnresolvedTarget() || javaReturnChainMarked(call) {
 			continue
 		}
 		callSite, _ := call.Meta[basetypes.MetaCallSiteID].(string)
@@ -138,7 +138,7 @@ func javaReturnChainField(ctx *ResolverContext, edge *basetypes.Edge, name strin
 
 // resolveJavaReturnChainEdge confirms a field or method after the supplying call resolves.
 func (r *Resolver) resolveJavaReturnChainEdge(ctx *ResolverContext, edge *basetypes.Edge) (bool, error) {
-	if !javaReturnChainMarked(edge) || basetypes.IsResolvedTarget(edge.To) {
+	if !javaReturnChainMarked(edge) || ctx.targetIdentity(edge).IsResolved {
 		return false, nil
 	}
 	name := toNodeSymbolName(edge.TargetIdentity())

@@ -42,11 +42,24 @@ func callFrameFromEdge(caller string, edge *basetypes.Edge, fact basetypes.Dataf
 		Caller: caller, Callee: edge.To, CallSiteID: callSite, OccurrenceID: fact.OccurrenceID,
 		HasCaller: fact.CallerCallable != "", ArgumentSlot: fact.ArgIndex, HasArgumentSlot: fact.HasArgIndex,
 	}
-	if (edge.TargetIdentity().NodeKind == basetypes.KindParam || fact.ValueAccess == basetypes.ValueAccessRead) && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != "" {
+	if fact.CalleeTarget != "" && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) &&
+		(argumentBindsParameter(edge, fact) || fact.ValueAccess == basetypes.ValueAccessRead) {
 		frame.Callee = fact.CalleeTarget
 	}
 	frame.ReturnSlots = append(frame.ReturnSlots, policy.SourceReturnIndexes[edge.To]...)
 	return frame, true
+}
+
+// argumentBindsParameter recognizes arguments retargeted by the parameter materializer.
+// The recorded callee, binding position and actual argument destination remain distinct.
+func argumentBindsParameter(edge *basetypes.Edge, fact basetypes.DataflowFact) bool {
+	if edge.TargetIdentity().NodeKind == basetypes.KindParam {
+		return true
+	}
+	_, err := basetypes.ParseNativeID(edge.To)
+	return err == nil && edge.Kind == basetypes.EdgeArgOf && !edge.HasUnresolvedTarget() &&
+		fact.CalleeTarget != edge.To && fact.CallerCallable != "" &&
+		(fact.HasArgIndex || edge.Meta[basetypes.MetaArgumentName] != nil)
 }
 
 // matchesReturn checks the invocation or its exact recorded creator environment.

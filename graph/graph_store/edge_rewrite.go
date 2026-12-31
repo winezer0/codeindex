@@ -31,6 +31,22 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	return EdgeReindex{Edge: edge, OldKey: &oldKey, Original: edge}, true
 }
 
+// RetargetUnresolvedEdge preserves the facts required to interpret a virtual edge target.
+func RetargetUnresolvedEdge(edge *basetypes.Edge, target basetypes.ToNode) (EdgeReindex, bool) {
+	if edge == nil || target.IsResolved || target.NodeKind == "" {
+		return EdgeReindex{}, false
+	}
+	newTo := target.ToNodeID()
+	if current, unresolved := edge.UnresolvedTargetInfo(); unresolved && current.ID == newTo {
+		return EdgeReindex{}, false
+	}
+	oldKey := basetypes.EdgeKeyOf(edge)
+	target.ID = newTo
+	edge.SetTarget(target)
+	synchronizeRetargetState(edge, newTo)
+	return NewEdgeReindex(edge, oldKey), true
+}
+
 // PrepareRetargetEdge builds an independent target replacement without mutating the source edge.
 func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	if edge == nil || newTo == "" || edge.To == newTo {

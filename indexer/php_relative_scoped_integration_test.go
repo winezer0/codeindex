@@ -12,16 +12,26 @@ func TestIndexPHPRelativeScopedCalls(t *testing.T) {
 	graph, _, _ := IndexVulnDemoFixture(t, "php-relative-scoped", DefaultConfig())
 	want := map[int]string{7: "b", 8: "a", 9: "*"}
 	seen := map[int]bool{}
+	nodes := make(map[string]*basetypes.Node)
+	for _, node := range graph_testutil.AllNodes(t, t.Context(), graph) {
+		nodes[node.ID] = node
+	}
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
-		if edge != nil && edge.Kind == basetypes.EdgeArgOf && edge.Line == 9 {
-			if target := basetypes.ToNodeFromID(edge.To); target.TypeName == "b" {
+		if edge == nil {
+			continue
+		}
+		target := edge.TargetIdentity()
+		if node := nodes[edge.To]; node != nil {
+			target = node.IdentityTarget()
+		}
+		if edge.Kind == basetypes.EdgeArgOf && edge.Line == 9 {
+			if target.TypeName == "b" {
 				t.Errorf("late-bound argument resolved to B: %#v", edge)
 			}
 		}
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || want[edge.Line] == "" {
+		if edge.Kind != basetypes.EdgeCalls || want[edge.Line] == "" {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
 		if target.Method != "ping" && target.Name != "ping" {
 			continue
 		}

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -94,11 +93,14 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 }
 
 // resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.
-func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
-	if call == nil || repoutils.IsUnresolvedTarget(call.To) {
+func resolvedCallTargetMatches(ctx *ResolverContext, call *basetypes.Edge, targetName string) bool {
+	if call == nil || call.HasUnresolvedTarget() {
 		return false
 	}
-	tn := call.TargetIdentity()
+	tn := ctx.targetIdentity(call)
+	if !tn.IsResolved {
+		return false
+	}
 	method := tn.Method
 	if method == "" {
 		method = tn.Name
@@ -137,7 +139,8 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 		return false, nil
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
-	e.From, e.Origin = candidate, basetypes.OriginASTResolved
+	e.SetSourceID(candidate)
+	e.Origin = basetypes.OriginASTResolved
 	// Commit both endpoints together; an immediate source rewrite would leave a queued target's old edge behind.
 	ctx.pendingReindexes = append(ctx.pendingReindexes, graph_store.NewEdgeReindex(e, oldKey))
 	if ctx.retargetedEdges == nil {

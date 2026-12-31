@@ -90,9 +90,9 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 		if edgeLanguage(edge) == basetypes.LanguageCSharp || edgeLanguage(edge) == basetypes.LanguageRust || edgeLanguage(edge) == basetypes.LanguagePHP || edgeLanguage(edge) == basetypes.LanguageC || edgeLanguage(edge) == basetypes.LanguageCpp {
 			delete(edge.Meta, basetypes.MetaSynthetic)
 		}
-		target := edge.TargetIdentity()
+		target := ctx.targetIdentity(edge)
 		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
+		queueResolverUnresolvedTarget(ctx, edge, target)
 		decision := resolution.CandidateDecision(nil, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
 		if edge.Meta[basetypes.MetaLexicalState] == basetypes.LexicalUnknown {
 			var candidates []resolution.Candidate
@@ -137,10 +137,10 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 	if result.Candidate != nil {
 		return applyResolvedDecision(ctx, edge, result.Candidate, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
 	}
-	if basetypes.IsResolvedTarget(edge.To) {
-		target := edge.TargetIdentity()
+	if ctx.targetIdentity(edge).IsResolved {
+		target := ctx.targetIdentity(edge)
 		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
+		queueResolverUnresolvedTarget(ctx, edge, target)
 	}
 	edge.Origin = basetypes.OriginASTInferred
 	annotateCandidateEvidence(ctx, edge, result.Candidates, basetypes.CandidateMatchCodeUnit, basetypes.ResolverReasonByNameCodeUnitAmbiguous, result.UnitID, name)

@@ -44,10 +44,24 @@ func materializeLocationArguments(ctx context.Context, graph graph_store.Context
 	if err != nil {
 		return err
 	}
+	var objects []string
 	for edge := range flows {
 		read := readNodes[edge.To]
-		if read != nil && edge.From == read.Meta[basetypes.MetaMemoryLocation] && basetypes.ToNodeFromID(edge.From).NodeKind == basetypes.KindParam {
-			reads[edge.From] = append(reads[edge.From], read)
+		if read == nil || edge.From != read.Meta[basetypes.MetaMemoryLocation] {
+			continue
+		}
+		if len(reads[edge.From]) == 0 {
+			objects = append(objects, edge.From)
+		}
+		reads[edge.From] = append(reads[edge.From], read)
+	}
+	objectNodes, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, graph, objects)
+	if err != nil {
+		return err
+	}
+	for _, id := range objects {
+		if node := objectNodes[id]; node == nil || node.Kind != basetypes.KindParam {
+			delete(reads, id)
 		}
 	}
 	arguments, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeArgOf)

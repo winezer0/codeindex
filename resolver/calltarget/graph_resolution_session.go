@@ -16,7 +16,7 @@ import (
 func (r *Resolver) stabilizeCandidateCallTargets(runCtx context.Context, edges []*basetypes.Edge, nodes map[string]*basetypes.Node) ([]graph_store.EdgeReindex, error) {
 	batch := make([]graph_store.EdgeReindex, 0)
 	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || !basetypes.IsResolvedTarget(edge.To) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.HasUnresolvedTarget() {
 			continue
 		}
 		target := nodes[edge.To]
@@ -32,19 +32,19 @@ func (r *Resolver) stabilizeCandidateCallTargets(runCtx context.Context, edges [
 			nodes[canonical.ID] = canonical
 			continue
 		}
-		targetRef := edge.TargetIdentity()
+		targetRef := target.IdentityTarget()
 		targetRef.IsResolved = false
 		targetRef.ID = ""
 		targetRef.FilePath = ""
 		targetRef.StartLine = 0
 		targetRef.StartCol = 0
-		update, changed := graph_store.PrepareRetargetEdge(edge, targetRef.ToNodeID())
+		replacement := graph_store.CloneEdge(edge)
+		update, changed := graph_store.RetargetUnresolvedEdge(replacement, targetRef)
 		if !changed {
 			continue
 		}
 		// The final read may borrow live graph edges. Never write back to that pointer.
 		update.Original = nil
-		replacement := update.Edge
 		replacement.ResolutionState = basetypes.ResolutionUnresolved
 		replacement.TargetModuleClass = basetypes.ModuleUnknown
 		replacement.ResolutionEvidence = basetypes.EvidenceHeuristic
@@ -124,7 +124,7 @@ func receiverNodeScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, node *
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
 // resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
 func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *basetypes.Edge, targetName string) (bool, error) {
-	if resolvedCallTargetMatches(call, targetName) {
+	if resolvedCallTargetMatches(ctx, call, targetName) {
 		return true, nil
 	}
 	node, err := graph_store.ReadNodeStrict(ctx.context, r.graph, call.To)

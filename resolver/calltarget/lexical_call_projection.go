@@ -71,10 +71,11 @@ func alignLexicalUnknownArgument(ctx *ResolverContext, edge *basetypes.Edge) boo
 		return false
 	}
 	call := lexicalProjectionCall(ctx, edge)
-	if call == nil || !call.HasUnresolvedTarget() {
+	target, unresolved := call.UnresolvedTargetInfo()
+	if !unresolved {
 		return false
 	}
-	changed := queueResolverRetarget(ctx, edge, call.To)
+	changed := queueResolverUnresolvedTarget(ctx, edge, target)
 	if edge.Origin != call.Origin || edge.ResolutionState != call.ResolutionState || edge.ResolutionEvidence != call.ResolutionEvidence || edge.TargetModuleClass != call.TargetModuleClass || edge.TargetRelation != call.TargetRelation || edge.CallBoundaryKind != call.CallBoundaryKind {
 		changed = true
 	}
@@ -106,11 +107,11 @@ func alignLexicalCallResult(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	from := call.To
-	if basetypes.IsUnresolvedTarget(from) {
+	if call.HasUnresolvedTarget() {
 		from = call.From
 	}
 	changed := edge.From != from
-	edge.From = from
+	edge.SetSourceID(from)
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)
 	}

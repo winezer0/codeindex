@@ -213,7 +213,7 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 	if imported, _ := edge.Meta[basetypes.MetaImportPath].(string); imported != "" {
 		return true
 	}
-	target := edge.TargetIdentity()
+	target := ctx.targetIdentity(edge)
 	if target.NodeKind == basetypes.KindMethod && language != basetypes.LanguageJava || target.NodeKind == basetypes.KindType || target.TypeName != "" {
 		return true
 	}
@@ -259,11 +259,11 @@ func invalidateLexicalSourceTarget(ctx *ResolverContext, edge *basetypes.Edge) b
 	if node == nil || isBuiltinNode(node) || lexicalCandidateVisible(ctx, edge, node) && !lexicalCallableBlocked(ctx, edge, edge.TargetIdentity().Name) {
 		return false
 	}
-	target := edge.TargetIdentity()
+	target := ctx.targetIdentity(edge)
 	target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
 	if edgeLanguage(edge) == basetypes.LanguageKotlin && lexicalLookup(ctx, edge, target.Name).State == basetypes.LexicalAbsent {
 		target = basetypes.ToNode{Name: target.Name, Language: target.Language, NodeKind: basetypes.KindFunction, ArgCount: target.ArgCount}
 	}
-	queueResolverRetarget(ctx, edge, target.ToNodeID())
+	queueResolverUnresolvedTarget(ctx, edge, target)
 	return true
 }

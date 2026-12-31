@@ -269,17 +269,36 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	if !changed {
 		return false
 	}
-	if basetypes.IsResolvedTarget(newTo) {
+	if ctx.nodeByID[newTo] != nil || basetypes.IsResolvedTarget(newTo) {
 		if edge.Origin == basetypes.OriginASTInferredFallback {
 			edge.Origin = basetypes.OriginASTInferred
 		}
 	}
+	ctx.deferResolverReindex(reindex)
+	return true
+}
+
+// queueResolverUnresolvedTarget retains symbol facts when changing a virtual target.
+func queueResolverUnresolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) bool {
+	if ctx == nil || edge == nil {
+		return false
+	}
+	if _, discarded := ctx.discardedEdges[edge]; discarded {
+		return false
+	}
+	reindex, changed := graph_store.RetargetUnresolvedEdge(edge, target)
+	if changed {
+		ctx.deferResolverReindex(reindex)
+	}
+	return changed
+}
+
+func (ctx *ResolverContext) deferResolverReindex(reindex graph_store.EdgeReindex) {
 	ctx.pendingReindexes = append(ctx.pendingReindexes, reindex)
 	if ctx.retargetedEdges == nil {
 		ctx.retargetedEdges = make(map[*basetypes.Edge]struct{})
 	}
-	ctx.retargetedEdges[edge] = struct{}{}
-	return true
+	ctx.retargetedEdges[reindex.Original] = struct{}{}
 }
 func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if e == nil {

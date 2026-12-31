@@ -54,6 +54,9 @@ func TestJavaReturnChainBackendParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if len(result.FailedFiles) != 0 {
+				t.Fatalf("index failed for files %v: %+v", result.FailedFiles, result.Errors)
+			}
 			if idx.SemanticMgr() == nil {
 				t.Fatal("semantic phase was not enabled")
 			}

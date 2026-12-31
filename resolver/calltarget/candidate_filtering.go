@@ -199,7 +199,7 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 	if basetypes.IsExternalModuleClass(imported.moduleClass) {
 		target.IsResolved = false
 		target.ID = ""
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
+		queueResolverUnresolvedTarget(ctx, edge, target)
 		edge.TargetModuleClass = imported.moduleClass
 		edge.ResolutionState = basetypes.ResolutionExternal
 		edge.Origin = basetypes.OriginASTInferred
@@ -287,10 +287,10 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 		return false
 	}
 	selected := lexicalProjectionCall(ctx, e)
-	if selected != nil && !basetypes.IsResolvedTarget(selected.To) {
+	if selected != nil && !ctx.targetIdentity(selected).IsResolved {
 		return false
 	}
-	if selected != nil && e.TargetIdentity().NodeKind == basetypes.KindParam {
+	if selected != nil && ctx.targetIdentity(e).NodeKind == basetypes.KindParam {
 		for _, ownership := range ctx.outEdgesByNode[e.To] {
 			if ownership.Kind == basetypes.EdgeParamOf && ownership.To == selected.To {
 				return false
@@ -299,7 +299,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	}
 	if selected == nil {
 		for _, call := range ctx.callsiteCalls(e) {
-			if !resolvedCallTargetMatches(call, targetName) {
+			if !resolvedCallTargetMatches(ctx, call, targetName) {
 				continue
 			}
 			if selected != nil && selected.To != call.To {

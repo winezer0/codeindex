@@ -550,7 +550,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		IsResolved: false,
 	}
 	newTo := toNode.ToNodeID()
-	queueResolverRetarget(ctx, e, newTo)
+	queueResolverUnresolvedTarget(ctx, e, toNode)
 	if e.To != newTo {
 		return false
 	}

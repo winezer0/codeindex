@@ -154,3 +154,21 @@ func TestEnsureResolvedTargetFallbackRollsBackNodeOnRewriteFailure(t *testing.T)
 	require.NoError(t, err)
 	require.Nil(t, got)
 }
+
+// TestRetargetUnresolvedEdgeKeepsNativeFacts verifies the replacement is a virtual endpoint.
+func TestRetargetUnresolvedEdgeKeepsNativeFacts(t *testing.T) {
+	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionResolved}
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "callback", Language: basetypes.LanguageGo, ScopeID: "scope-a"}
+	target.ID = target.NativeNodeID()
+	reindex, changed := graph_store.RetargetUnresolvedEdge(edge, target)
+	require.True(t, changed)
+	require.Equal(t, "old", reindex.OldKey.To)
+	require.Equal(t, target.ID, edge.To)
+	require.NoError(t, edge.ValidateUnresolvedTarget())
+	actual, unresolved := edge.UnresolvedTargetInfo()
+	require.True(t, unresolved)
+	require.Equal(t, target, actual)
+	require.Equal(t, basetypes.ResolutionUnresolved, edge.ResolutionState)
+	_, changed = graph_store.RetargetUnresolvedEdge(edge, target)
+	require.False(t, changed)
+}

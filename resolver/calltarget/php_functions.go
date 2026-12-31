@@ -140,10 +140,10 @@ func resolvePHPSourceFunction(ctx *ResolverContext, edge *basetypes.Edge, name s
 		uncertain = append(uncertain, resolution.Candidate{Node: node})
 	}
 	decision := resolution.BoundedCandidateDecision(uncertain, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
-	if basetypes.IsResolvedTarget(edge.To) {
-		target := edge.TargetIdentity()
+	if ctx.targetIdentity(edge).IsResolved {
+		target := ctx.targetIdentity(edge)
 		target.IsResolved, target.ID, target.SystemLayer = false, "", basetypes.SystemLayerNone
-		queueResolverRetarget(ctx, edge, target.ToNodeID())
+		queueResolverUnresolvedTarget(ctx, edge, target)
 	}
 	decision.Apply(edge)
 	return true
