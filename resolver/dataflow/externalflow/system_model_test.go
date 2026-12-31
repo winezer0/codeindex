@@ -59,7 +59,7 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			result.From, result.To, result.Kind = target, "output", basetypes.EdgeReturnsTo
 			result.Meta[basetypes.MetaReturnPosition] = 0
 			invocation.Results = []*basetypes.Edge{result}
-			model := modelForCall(call)
+			model := modelForInvocation(Invocation{Call: call})
 			require.NotNil(t, model)
 			require.Equal(t, tc.id, model.ID)
 			covered, err := Materialize(t.Context(), graph, []Invocation{invocation}, Policy{ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil }})
@@ -78,14 +78,14 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			require.True(t, matched)
 			wrong := basetypes.ExactArity(10)
 			call.ArgCount = &wrong
-			require.Nil(t, modelForCall(call))
+			require.Nil(t, modelForInvocation(Invocation{Call: call}))
 			call.ArgCount = &arity
 			if tc.language == basetypes.LanguageJava {
 				call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: "vendor", Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).ToNodeID()
-				require.Nil(t, modelForCall(call), "vendor homonyms cannot acquire a standard-library model")
+				require.Nil(t, modelForInvocation(Invocation{Call: call}), "vendor homonyms cannot acquire a standard-library model")
 			}
 			call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer}).ToNodeID()
-			require.Nil(t, modelForCall(call))
+			require.Nil(t, modelForInvocation(Invocation{Call: call}))
 		})
 	}
 }
@@ -100,7 +100,7 @@ func TestSystemVersionDoesNotSuppressBehavior(t *testing.T) {
 	}{{"3.9", true}, {"3.10", true}, {"3.8", true}, {"", true}} {
 		t.Run(tc.version, func(t *testing.T) {
 			call := &basetypes.Edge{To: target, ArgCount: &arity, Meta: map[string]any{basetypes.MetaSystemVersion: tc.version}}
-			model := modelForCall(call)
+			model := modelForInvocation(Invocation{Call: call})
 			require.Equal(t, tc.modeled, model != nil)
 			if tc.modeled {
 				require.Equal(t, "python.str.removeprefix", model.ID)

@@ -51,14 +51,16 @@ func TestNativeParserAsyncProjection(t *testing.T) {
 			}
 			var nodes []*basetypes.Node
 			var calls []*basetypes.Edge
+			callables := make(map[string]*basetypes.Node)
 			for _, node := range result.Nodes {
 				if basetypes.IsCallableNodeKind(node.Kind) {
 					require.NoError(t, (identity.IndexContext{WorkspaceID: root.WorkspaceID, RepoPrefix: root.RepoPrefix, ProjectID: root.ProjectID, ScopeID: root.ScopeID}).ApplyNode(node))
 					nodes = append(nodes, node)
+					callables[node.ID] = node
 				}
 			}
 			for _, edge := range result.Edges {
-				if edge.Kind == basetypes.EdgeCalls && basetypes.ToNodeFromID(edge.To).Name == "exact" {
+				if target := callables[edge.To]; edge.Kind == basetypes.EdgeCalls && target != nil && target.Name == "exact" {
 					calls = append(calls, edge)
 				}
 			}

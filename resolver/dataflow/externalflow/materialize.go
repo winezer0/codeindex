@@ -18,7 +18,19 @@ import (
 // Invocation contains only facts already matched to one actual source invocation.
 type Invocation struct {
 	Call               *basetypes.Edge
+	Callee             *basetypes.Node
 	Arguments, Results []*basetypes.Edge
+}
+
+// calleeIdentity uses the exact graph declaration or the facts attached to the call.
+func (invocation Invocation) calleeIdentity() basetypes.ToNode {
+	if invocation.Call == nil {
+		return basetypes.ToNode{}
+	}
+	if node := invocation.Callee; node != nil && node.ID == invocation.Call.To && !invocation.Call.HasUnresolvedTarget() {
+		return node.IdentityTarget()
+	}
+	return invocation.Call.TargetIdentity()
 }
 
 // SameInvocation shares exact binding matching with the parent materializer.
@@ -116,12 +128,17 @@ type materializer struct {
 	stateInvocations    []Invocation
 	stateReceiverOwners map[string][]Invocation
 	receiverExecution   *receiverExecutionIndex
+	callees             map[string]*basetypes.Node
 }
 
 // Materialize applies exact catalog models; unmatched or unsupported operations remain eligible for conservative fallback.
 func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, calls []Invocation, policy Policy) (Coverage, error) {
 	covered := Coverage{}
 	pass := materializer{graph: graph, policy: policy, used: map[string]int{}, files: map[string][]*basetypes.Node{}, callbacks: map[string]int{}}
+	calls, err := pass.bindCallees(ctx, calls)
+	if err != nil {
+		return nil, err
+	}
 	pass.indexReceiverState(calls)
 	if err := pass.opaqueOutputCalls(ctx); err != nil {
 		return nil, err
@@ -144,13 +161,64 @@ func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, call
 	return covered, nil
 }
 
+// bindCallees reuses already loaded declarations and resolves the remaining native IDs in one batch.
+func (pass *materializer) bindCallees(ctx context.Context, calls []Invocation) ([]Invocation, error) {
+	pass.callees = make(map[string]*basetypes.Node)
+	for _, invocation := range calls {
+		if node := invocation.Callee; node != nil && invocation.Call != nil && node.ID == invocation.Call.To {
+			pass.callees[node.ID] = node
+		}
+	}
+	var ids []string
+	for _, invocation := range calls {
+		call := invocation.Call
+		if call == nil || call.HasUnresolvedTarget() {
+			continue
+		}
+		if _, known := pass.callees[call.To]; known {
+			continue
+		}
+		if _, err := basetypes.ParseNativeID(call.To); err == nil {
+			ids = append(ids, call.To)
+			pass.callees[call.To] = nil
+		}
+	}
+	if len(pass.callees) == 0 {
+		return calls, nil
+	}
+	if len(ids) > 0 {
+		nodes, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, pass.graph, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, node := range nodes {
+			pass.callees[id] = node
+		}
+	}
+	bound := append([]Invocation(nil), calls...)
+	for i := range bound {
+		if bound[i].Call != nil {
+			bound[i].Callee = pass.callees[bound[i].Call.To]
+		}
+	}
+	return bound, nil
+}
+
+// modelForCall applies the same catalog selection to receiver dependencies discovered during the pass.
+func (pass *materializer) modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
+	if call == nil {
+		return nil
+	}
+	return modelForInvocation(Invocation{Call: call, Callee: pass.callees[call.To]})
+}
+
 // materializeInvocation applies one call site's model and records coverage only after all of its work succeeds.
 func (pass *materializer) materializeInvocation(ctx context.Context, invocation Invocation, covered Coverage) error {
-	model := modelForCall(invocation.Call)
+	model := modelForInvocation(invocation)
 	if model == nil || !supportedModel(model) || !modelInputsAvailable(invocation, model) {
 		return nil
 	}
-	if !basetypes.IsResolvedTarget(invocation.Call.To) {
+	if !invocation.calleeIdentity().IsResolved {
 		if model.RequiresDefaultReceiver {
 			known, err := pass.defaultReceiver(ctx, invocation)
 			if err != nil {
@@ -240,12 +308,13 @@ func (pass *materializer) invocationValuesValid(ctx context.Context, invocation 
 	return pass.policy.ValuesMatchOwner(ctx, invocation.Call.From, values)
 }
 
-// modelForCall requires a resolved exact package, receiver and declared signature.
-func modelForCall(call *basetypes.Edge) *basetypes.ContentModel {
+// modelForInvocation requires a resolved exact package, receiver and declared signature.
+func modelForInvocation(invocation Invocation) *basetypes.ContentModel {
+	call := invocation.Call
 	if call == nil {
 		return nil
 	}
-	target := basetypes.ToNodeFromID(call.To)
+	target := invocation.calleeIdentity()
 	if !target.IsResolved {
 		return typedUnresolvedReceiverModel(call, target)
 	}
@@ -338,8 +407,8 @@ func typedUnresolvedReceiverModel(call *basetypes.Edge, target basetypes.ToNode)
 
 // HasCallContentModel reports whether a call has an exact catalog identity and arity.
 // It allows finite model effects to run without opting the caller into opaque fallback.
-func HasCallContentModel(call *basetypes.Edge) bool {
-	return modelForCall(call) != nil
+func HasCallContentModel(call *basetypes.Edge, callee *basetypes.Node) bool {
+	return modelForInvocation(Invocation{Call: call, Callee: callee}) != nil
 }
 
 // supportedModel avoids discharging a partially executable model.

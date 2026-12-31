@@ -35,7 +35,7 @@ func (pass *materializer) receiverCallsPreserveState(ctx context.Context, use *b
 		if err := pass.admit(use.From); err != nil {
 			return false, err
 		}
-		model := modelForCall(call)
+		model := pass.modelForCall(call)
 		if known && model != nil && model.PreservesReceiverState && len(model.RequiredOrigins) == 0 {
 			continue
 		}

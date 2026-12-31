@@ -26,7 +26,7 @@ func (pass *materializer) originHorizonUnchanged(ctx context.Context, final, ext
 		if err := pass.admit(final.From); err != nil {
 			return false, err
 		}
-		model := modelForCall(call)
+		model := pass.modelForCall(call)
 		if call.SourceFile != "" && call.Line > 0 && call.SourceCol > 0 && model != nil && model.PreservesReceiverState {
 			preserved, err := pass.provenReceiverPreservation(ctx, invocation, model)
 			if err != nil {

@@ -12,8 +12,8 @@ import (
 // retain one actual argument as a possible dependency of one actual result.
 // A complete exact catalog model can rule out dependencies that its effects do
 // not declare, but only for argument and result facts bound to that invocation.
-func OpaqueArgumentMayFlowToReturn(call, argument, result *basetypes.Edge) bool {
-	model := modelForCall(call)
+func OpaqueArgumentMayFlowToReturn(call *basetypes.Edge, callee *basetypes.Node, argument, result *basetypes.Edge) bool {
+	model := modelForInvocation(Invocation{Call: call, Callee: callee})
 	if model == nil || !supportedModel(model) || argument == nil || result == nil ||
 		argument.Kind != basetypes.EdgeArgOf || result.Kind != basetypes.EdgeReturnsTo ||
 		!SameInvocation(call, argument) || !SameInvocation(call, result) ||
@@ -57,8 +57,8 @@ func OpaqueArgumentMayFlowToReturn(call, argument, result *basetypes.Edge) bool 
 
 // ConstrainOpaqueReturn marks the argument-independent boundary of one exact
 // complete modeled return while keeping its existing candidate proof intact.
-func ConstrainOpaqueReturn(ctx context.Context, graph graph_store.ContextGraphWriter, call, result *basetypes.Edge) (bool, error) {
-	model := modelForCall(call)
+func ConstrainOpaqueReturn(ctx context.Context, graph graph_store.ContextGraphWriter, call *basetypes.Edge, callee *basetypes.Node, result *basetypes.Edge) (bool, error) {
+	model := modelForInvocation(Invocation{Call: call, Callee: callee})
 	if graph == nil || model == nil || !supportedModel(model) || len(model.RequiredOrigins) != 0 ||
 		result == nil || result.Kind != basetypes.EdgeReturnsTo ||
 		result.Meta[basetypes.MetaValueAssumption] != basetypes.ValueAssumptionOpaqueCall ||

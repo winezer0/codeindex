@@ -34,7 +34,7 @@ func TestAsyncPayloadContracts(t *testing.T) {
 
 // TestAsyncPayloadMaterialization checks actual call identity, scope isolation and configured limits.
 func TestAsyncPayloadMaterialization(t *testing.T) {
-	for _, name := range []string{"same", "other call", "other owner", "other scope", "other language", "other position", "missing value", "budget", "invalid policy", "policy error", "cancelled"} {
+	for _, name := range []string{"same", "native callee", "missing native callee", "other call", "other owner", "other scope", "other language", "other position", "missing value", "budget", "invalid policy", "policy error", "cancelled"} {
 		t.Run(name, func(t *testing.T) {
 			graph := graph_memory.New()
 			ids := map[string]string{}
@@ -56,7 +56,17 @@ func TestAsyncPayloadMaterialization(t *testing.T) {
 					require.NoError(t, graph.AddNodeContext(t.Context(), node))
 				}
 			}
-			target := builtin.MakeToNodeWithKind(basetypes.LanguageJavaScript, "Promise.resolve", basetypes.KindMethod).ToNodeID()
+			callee := builtin.MakeToNodeWithKind(basetypes.LanguageJavaScript, "Promise.resolve", basetypes.KindMethod)
+			target := callee.InitToNodeID()
+			if name == "native callee" || name == "missing native callee" {
+				node := &basetypes.Node{Name: callee.Name, Kind: callee.NodeKind, Language: callee.Language, TypeName: callee.TypeName,
+					SystemLayer: callee.SystemLayer, ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: "."}
+				node.ID = node.IdentityTarget().NativeNodeID()
+				target = node.ID
+				if name == "native callee" {
+					require.NoError(t, graph.AddNodeContext(t.Context(), node))
+				}
+			}
 			meta := map[string]any{basetypes.MetaCallerCallable: ids["caller"], basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence", basetypes.MetaArgIndex: 1}
 			argument := &basetypes.Edge{From: ids["input"], To: target, Kind: basetypes.EdgeArgOf, SourceFile: "flow.js", Line: 2, SourceCol: 4, Meta: meta}
 			result := &basetypes.Edge{From: target, To: ids["task"], Kind: basetypes.EdgeReturnsTo, SourceFile: "flow.js", Line: 2, SourceCol: 4, Meta: graph_store.CloneEdge(argument).Meta}
@@ -106,7 +116,7 @@ func TestAsyncPayloadMaterialization(t *testing.T) {
 			}
 			edges, readErr := graph_store.ReadOutEdgesStrict(t.Context(), graph, ids["input"])
 			require.NoError(t, readErr)
-			if name == "same" || name == "budget" {
+			if name == "same" || name == "native callee" || name == "budget" {
 				require.Len(t, edges, 1)
 				require.Equal(t, ids["task"], edges[0].To)
 				require.Equal(t, basetypes.ValueProofCandidate, edges[0].Meta[basetypes.MetaValueProof])

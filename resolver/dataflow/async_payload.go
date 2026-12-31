@@ -39,13 +39,19 @@ func asyncPayloadArgument(target basetypes.ToNode) int {
 // materializeAsyncPayloads binds actual payload arguments to their own saved task result under caller limits.
 func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, limits AsyncLimitResolver, recordBudget func(*resolver.ValueBindingBudgetError) error) error {
 	counts := map[string]int{}
+	callees, err := readAsyncCallees(ctx, graph, returns, arguments)
+	if err != nil {
+		return err
+	}
+	policy := asyncReceiverContext{limits: limits, counts: counts, recordBudget: recordBudget, callees: callees}
 	for _, result := range returns {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		position := asyncPayloadArgument(basetypes.ToNodeFromID(result.From))
-		if asyncReceiverPayload(basetypes.ToNodeFromID(result.From)) {
-			if err := materializeAsyncReceiver(ctx, graph, result, asyncReceiverContext{limits: limits, counts: counts, recordBudget: recordBudget}); err != nil {
+		target := policy.callee(result.From)
+		position := asyncPayloadArgument(target)
+		if asyncReceiverPayload(target) {
+			if err := materializeAsyncReceiver(ctx, graph, result, policy); err != nil {
 				return err
 			}
 			continue
@@ -91,7 +97,6 @@ func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGrap
 			}
 		}
 	}
-	policy := asyncReceiverContext{limits: limits, counts: counts, recordBudget: recordBudget}
 	if err := materializeAsyncCallbacks(ctx, graph, returns, arguments, policy); err != nil {
 		return err
 	}
@@ -99,6 +104,45 @@ func materializeAsyncPayloads(ctx context.Context, graph graph_store.ContextGrap
 		return err
 	}
 	return materializeAsyncCommunication(ctx, graph, arguments, policy)
+}
+
+// readAsyncCallees loads resolved native declarations once for all async binding phases.
+func readAsyncCallees(ctx context.Context, graph graph_store.ContextGraphReader, returns, arguments []*basetypes.Edge) (map[string]basetypes.ToNode, error) {
+	seen := make(map[string]bool)
+	var ids []string
+	collect := func(id string) {
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		if _, err := basetypes.ParseNativeID(id); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	for _, result := range returns {
+		if result != nil {
+			collect(result.From)
+		}
+	}
+	for _, argument := range arguments {
+		if argument != nil && !argument.HasUnresolvedTarget() {
+			collect(argument.To)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, ctx.Err()
+	}
+	nodes, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, graph, ids)
+	if err != nil {
+		return nil, err
+	}
+	callees := make(map[string]basetypes.ToNode, len(nodes))
+	for id, node := range nodes {
+		if node != nil && basetypes.IsCallableNodeKind(node.Kind) {
+			callees[id] = node.IdentityTarget()
+		}
+	}
+	return callees, nil
 }
 
 // asyncCallerLimit preserves the independent configured limit, including invalid policies.

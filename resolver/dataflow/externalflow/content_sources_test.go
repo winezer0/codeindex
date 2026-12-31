@@ -68,7 +68,7 @@ func TestReceiverOriginContentBoundary(t *testing.T) {
 		ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0)), TargetModuleClass: basetypes.ModuleDependency,
 		Meta: map[string]any{basetypes.MetaCallReceiverValues: []string{"body"}, basetypes.MetaCallReceiverContentValues: []string{"body", "opaque-read"}},
 	}
-	require.True(t, receiverOriginRequired(modelForCall(call)))
+	require.True(t, receiverOriginRequired(modelForInvocation(Invocation{Call: call})))
 	require.Equal(t, []string{"body"}, contentSources(Invocation{Call: call}, basetypes.ContentPort{Kind: basetypes.ContentPortReceiver}))
 	require.False(t, receiverOriginRequired(nil))
 	require.False(t, receiverOriginRequired(&basetypes.ContentModel{RequiredOrigins: []basetypes.ContentOrigin{{Port: basetypes.ContentPort{Kind: basetypes.ContentPortArgument, Position: 1}}}}))

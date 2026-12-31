@@ -22,15 +22,17 @@ func asyncCommunication(target basetypes.ToNode) basetypes.AsyncCommunicationPro
 // materializeAsyncCommunication reuses actual calls, lexical callbacks and parameter/return boundaries.
 func materializeAsyncCommunication(ctx context.Context, graph graph_store.ContextGraphWriter, arguments []*basetypes.Edge, policy asyncReceiverContext) error {
 	var callbackArguments []*basetypes.Edge
-	hasCommunication := false
+	protocols := make(map[string]basetypes.AsyncCommunicationProtocol)
 	for _, argument := range arguments {
-		protocol := asyncCommunication(basetypes.ToNodeFromID(argument.To))
-		hasCommunication = hasCommunication || protocol.HandleArgument > 0
+		protocol := asyncCommunication(policy.callee(argument.To))
+		if protocol.HandleArgument > 0 {
+			protocols[argument.To] = protocol
+		}
 		if position, ok := argPositionFromMeta(argument.Meta); ok && position == protocol.CallbackArgument && position > 0 {
 			callbackArguments = append(callbackArguments, argument)
 		}
 	}
-	if !hasCommunication {
+	if len(protocols) == 0 {
 		return nil
 	}
 	targets, err := calltarget.CallableArgumentTargets(ctx, graph, callbackArguments)
@@ -43,12 +45,12 @@ func materializeAsyncCommunication(ctx context.Context, graph graph_store.Contex
 	}
 	var admittedCalls []*basetypes.Edge
 	for call := range calls {
-		if asyncCommunication(basetypes.ToNodeFromID(call.To)).HandleArgument > 0 {
+		if _, supported := protocols[call.To]; supported {
 			admittedCalls = append(admittedCalls, call)
 		}
 	}
 	for _, call := range admittedCalls {
-		if err := materializeAsyncCommunicationCall(ctx, graph, call, asyncCommunicationBindings{arguments: arguments, targets: targets, policy: policy}); err != nil {
+		if err := materializeAsyncCommunicationCall(ctx, graph, call, asyncCommunicationBindings{arguments: arguments, targets: targets, policy: policy, protocol: protocols[call.To]}); err != nil {
 			return err
 		}
 	}
@@ -59,6 +61,7 @@ type asyncCommunicationBindings struct {
 	arguments []*basetypes.Edge
 	targets   map[basetypes.EdgeKey]string
 	policy    asyncReceiverContext
+	protocol  basetypes.AsyncCommunicationProtocol
 }
 
 // asyncCommunicationArgument selects an exact position at the actual standard-library call occurrence.
@@ -76,7 +79,7 @@ func asyncCommunicationArgument(call *basetypes.Edge, arguments []*basetypes.Edg
 
 // materializeAsyncCommunicationCall binds an explicit task handle or an explicit join output.
 func materializeAsyncCommunicationCall(ctx context.Context, graph graph_store.ContextGraphWriter, call *basetypes.Edge, bindings asyncCommunicationBindings) error {
-	protocol := asyncCommunication(basetypes.ToNodeFromID(call.To))
+	protocol := bindings.protocol
 	handle := asyncCommunicationArgument(call, bindings.arguments, protocol.HandleArgument)
 	if handle == nil {
 		return nil
@@ -119,7 +122,7 @@ func materializeAsyncCommunicationCall(ctx context.Context, graph graph_store.Co
 
 // materializeAsyncHandleCreation projects only the catalog-selected callback and actual input argument.
 func materializeAsyncHandleCreation(ctx context.Context, graph graph_store.ContextGraphWriter, result, call *basetypes.Edge, bindings asyncCommunicationBindings) error {
-	protocol := asyncCommunication(basetypes.ToNodeFromID(call.To))
+	protocol := bindings.protocol
 	argument := asyncCommunicationArgument(call, bindings.arguments, protocol.CallbackArgument)
 	if argument == nil {
 		return nil

@@ -17,11 +17,11 @@ func TestModelSelectionRequiresExactSignature(t *testing.T) {
 	t.Run("classified standard interface", func(t *testing.T) {
 		arity := basetypes.ExactArity(1)
 		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(), ArgCount: &arity, TargetModuleClass: basetypes.ModuleStandardLibrary}
-		if modelForCall(call) == nil {
+		if modelForInvocation(Invocation{Call: call}) == nil {
 			t.Fatal("authoritatively classified standard interface was ignored")
 		}
 		call.TargetModuleClass = basetypes.ModuleLocalProject
-		if modelForCall(call) != nil {
+		if modelForInvocation(Invocation{Call: call}) != nil {
 			t.Fatal("package spelling replaced standard-library identity")
 		}
 	})
@@ -35,11 +35,11 @@ func TestModelSelectionRequiresExactSignature(t *testing.T) {
 	} {
 		arity := basetypes.ExactArity(test.arity)
 		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.name, PkgName: "net/http", Language: basetypes.LanguageGo, IsResolved: test.resolved, SystemLayer: basetypes.SystemLayerStdlib}).ToNodeID(), ArgCount: &arity}
-		if got := modelForCall(call); (got != nil) != test.modeled {
+		if got := modelForInvocation(Invocation{Call: call}); (got != nil) != test.modeled {
 			t.Fatalf("%+v model=%v", test, got)
 		}
 	}
-	if modelForCall(nil) != nil {
+	if modelForInvocation(Invocation{Call: nil}) != nil {
 		t.Fatal("nil invocation admitted")
 	}
 }

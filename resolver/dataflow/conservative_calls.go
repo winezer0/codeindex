@@ -15,6 +15,7 @@ import (
 
 type conservativeInvocation struct {
 	call                *basetypes.Edge
+	callee              *basetypes.Node
 	arguments, results  []*basetypes.Edge
 	callResultBindings  []*basetypes.Edge
 	allowOpaqueFallback bool
@@ -83,7 +84,7 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	pass.receivers = indexConservativeReceivers(invocations)
 	calls := make([]externalflow.Invocation, 0, len(invocations))
 	for _, invocation := range invocations {
-		calls = append(calls, externalflow.Invocation{Call: invocation.call, Arguments: invocation.arguments, Results: invocation.results})
+		calls = append(calls, externalflow.Invocation{Call: invocation.call, Callee: invocation.callee, Arguments: invocation.arguments, Results: invocation.results})
 	}
 	covered, err := externalflow.Materialize(ctx, graph, calls, externalflow.Policy{Limits: policy.LocationLimits,
 		Admit: func(owner string) error { return pass.admit(ctx, owner) }, RecordBudget: policy.RecordBudget,
@@ -115,7 +116,7 @@ func MaterializeExternalCallsWithPolicy(ctx context.Context, graph graph_store.C
 	}
 	for _, invocation := range invocations {
 		for _, result := range invocation.results {
-			if _, err := externalflow.ConstrainOpaqueReturn(ctx, graph, invocation.call, result); err != nil {
+			if _, err := externalflow.ConstrainOpaqueReturn(ctx, graph, invocation.call, invocation.callee, result); err != nil {
 				return err
 			}
 		}
@@ -169,6 +170,7 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 	}
 	var invocations []conservativeInvocation
 	var callEdges []*basetypes.Edge
+	callees := make(map[string]*basetypes.Node)
 	for call := range calls {
 		callEdges = append(callEdges, call)
 		owner, err := graph_store.ReadNodeStrict(ctx, graph, call.From)
@@ -180,18 +182,21 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		}
 		allowOpaqueFallback := owner.Meta[basetypes.MetaConservativeValueFlow] == true
 		callResultBindings := callResultBindingsForInvocation(call, owner, returns[conservativeKey(call)])
-		hasContentModel := externalflow.HasCallContentModel(call)
-		if !allowOpaqueFallback && !hasContentModel && len(callResultBindings) == 0 {
-			continue
+		target, known := callees[call.To]
+		if !known {
+			target, err = graph_store.ReadNodeStrict(ctx, graph, call.To)
+			if err != nil {
+				return nil, nil, err
+			}
+			callees[call.To] = target
 		}
-		target, err := graph_store.ReadNodeStrict(ctx, graph, call.To)
-		if err != nil {
-			return nil, nil, err
+		if !allowOpaqueFallback && len(callResultBindings) == 0 && !externalflow.HasCallContentModel(call, target) {
+			continue
 		}
 		if conservativeLocalBody(call, owner, target) {
 			continue
 		}
-		invocations = append(invocations, conservativeInvocation{call: call, callResultBindings: callResultBindings,
+		invocations = append(invocations, conservativeInvocation{call: call, callee: target, callResultBindings: callResultBindings,
 			allowOpaqueFallback: allowOpaqueFallback})
 	}
 	if len(invocations) == 0 {
@@ -210,6 +215,7 @@ func conservativeInvocations(ctx context.Context, graph graph_store.ContextGraph
 		key := conservativeKey(call)
 		facts := conservativeInvocationFacts(call, arguments[key], returns[key], invocations[i].allowOpaqueFallback)
 		facts.callResultBindings = invocations[i].callResultBindings
+		facts.callee = invocations[i].callee
 		invocations[i] = facts
 	}
 	sortConservativeInvocations(invocations)
@@ -476,7 +482,7 @@ func (pass *conservativeCalls) materialize(ctx context.Context, invocation conse
 			continue
 		}
 		for _, argument := range invocation.arguments {
-			if !externalflow.OpaqueArgumentMayFlowToReturn(invocation.call, argument, result) {
+			if !externalflow.OpaqueArgumentMayFlowToReturn(invocation.call, invocation.callee, argument, result) {
 				continue
 			}
 			if err := pass.add(ctx, invocation.call, argument.From, result); err != nil {

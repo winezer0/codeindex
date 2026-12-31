@@ -17,7 +17,7 @@ func modelInputsAvailable(invocation Invocation, model *basetypes.ContentModel) 
 
 // contentSources selects finite actual argument or receiver content for one invocation.
 func contentSources(invocation Invocation, port basetypes.ContentPort) []string {
-	if port.Kind == basetypes.ContentPortReceiver && port.Field == "" && !receiverOriginRequired(modelForCall(invocation.Call)) {
+	if port.Kind == basetypes.ContentPortReceiver && port.Field == "" && !receiverOriginRequired(modelForInvocation(invocation)) {
 		return basetypes.CallReceiverContentValues(invocation.Call.Meta)
 	}
 	return identitySources(invocation, port)

@@ -97,7 +97,7 @@ func (pass *materializer) receiverInvocationMatchesObject(ctx context.Context, u
 // Calls without an executable write contract retain conservative actual-input dependencies.
 func (pass *materializer) receiverMutationContentSources(ctx context.Context, invocation Invocation) ([]string, error) {
 	invocation = compatibleInvocation(invocation)
-	model := modelForCall(invocation.Call)
+	model := modelForInvocation(invocation)
 	if model == nil || model.RequiresDefaultReceiver || len(model.RequiredOrigins) != 0 || !supportedModel(model) {
 		return invocationSources(invocation), nil
 	}

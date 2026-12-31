@@ -88,7 +88,7 @@ func TestConstrainOpaqueReturnRequiresAdmittedModel(t *testing.T) {
 			external.WorkspaceID, external.ProjectID, external.RepoPrefix = owner.WorkspaceID, owner.ProjectID, owner.RepoPrefix
 			require.NoError(t, graph.AddNodeContext(t.Context(), external))
 			call.To = external.ID
-			model := modelForCall(call)
+			model := modelForInvocation(Invocation{Call: call})
 			require.NotNil(t, model)
 			result := graphcopy.CloneEdge(call)
 			result.Kind, result.From, result.To = basetypes.EdgeReturnsTo, call.To, output.ID
@@ -107,11 +107,11 @@ func TestConstrainOpaqueReturnRequiresAdmittedModel(t *testing.T) {
 				result.Meta[basetypes.MetaContentModelVersion] = -1
 			}
 			if name == "write error" {
-				_, err := ConstrainOpaqueReturn(t.Context(), callbackWriteFailure{ContextGraphWriter: graph, mode: "edge", err: sentinel}, call, result)
+				_, err := ConstrainOpaqueReturn(t.Context(), callbackWriteFailure{ContextGraphWriter: graph, mode: "edge", err: sentinel}, call, nil, result)
 				require.ErrorIs(t, err, sentinel)
 				return
 			}
-			changed, err := ConstrainOpaqueReturn(t.Context(), graph, call, result)
+			changed, err := ConstrainOpaqueReturn(t.Context(), graph, call, nil, result)
 			require.NoError(t, err)
 			require.Equal(t, name == "exact", changed)
 			if changed {

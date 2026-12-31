@@ -122,7 +122,7 @@ func originFieldEvidence(meta map[string]any) bool {
 
 // producerFieldKnown proves the declared producer field and all of its current model prerequisites.
 func (pass *materializer) producerFieldKnown(ctx context.Context, origin Invocation, field string, horizon originHorizon) (bool, error) {
-	model := modelForCall(origin.Call)
+	model := modelForInvocation(origin)
 	if model == nil || !supportedModel(model) || !modelInputsAvailable(origin, model) || !declaresExternalField(model, field) {
 		return false, nil
 	}

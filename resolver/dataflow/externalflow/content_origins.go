@@ -103,7 +103,7 @@ func (pass *materializer) requiredOrigin(ctx context.Context, use Invocation, co
 	value := input.object
 	origins := pass.stateOrigins[value]
 	inline := inlineArgumentResult(use, condition.Port, value)
-	if len(origins) != 1 || !contentOriginMatches(use.Call, origins[0], condition, inline) || !contentOriginResult(origins[0], value) {
+	if len(origins) != 1 || !contentOriginMatches(use, origins[0], condition, inline) || !contentOriginResult(origins[0], value) {
 		return Invocation{}, false, nil
 	}
 	origin := origins[0]
@@ -151,14 +151,14 @@ func contentOriginResult(origin Invocation, value string) bool {
 }
 
 // contentOriginMatches requires exact library identity, arity, call occurrence and temporal order.
-func contentOriginMatches(use *basetypes.Edge, origin Invocation, condition basetypes.ContentOrigin, inline bool) bool {
-	call := origin.Call
-	if call == nil || call.From != use.From || call.SourceFile == "" || call.SourceFile != use.SourceFile || call.Line <= 0 || call.SourceCol <= 0 || use.Line <= 0 || use.SourceCol <= 0 || !inline && !beforePosition(call.Line, call.SourceCol, use.Line, use.SourceCol) {
+func contentOriginMatches(consumer, origin Invocation, condition basetypes.ContentOrigin, inline bool) bool {
+	call, use := origin.Call, consumer.Call
+	if call == nil || use == nil || call.From != use.From || call.SourceFile == "" || call.SourceFile != use.SourceFile || call.Line <= 0 || call.SourceCol <= 0 || use.Line <= 0 || use.SourceCol <= 0 || !inline && !beforePosition(call.Line, call.SourceCol, use.Line, use.SourceCol) {
 		return false
 	}
-	target := basetypes.ToNodeFromID(call.To)
+	target := origin.calleeIdentity()
 	nameMatches := condition.Name != "" && target.Name == condition.Name || condition.Name == "" && slices.Contains(condition.Names, target.Name)
-	if !target.IsResolved || target.Language != basetypes.ToNodeFromID(use.To).Language || target.PkgName != condition.Package || target.TypeName != condition.Receiver || !nameMatches || condition.Arity == nil || call.ArgCount == nil || !call.ArgCount.IsExact() || call.ArgCount.Min != *condition.Arity {
+	if !target.IsResolved || target.Language != consumer.calleeIdentity().Language || target.PkgName != condition.Package || target.TypeName != condition.Receiver || !nameMatches || condition.Arity == nil || call.ArgCount == nil || !call.ArgCount.IsExact() || call.ArgCount.Min != *condition.Arity {
 		return false
 	}
 	method := condition.Receiver != ""

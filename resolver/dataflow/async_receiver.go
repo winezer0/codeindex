@@ -14,6 +14,15 @@ type asyncReceiverContext struct {
 	limits       AsyncLimitResolver
 	counts       map[string]int
 	recordBudget func(*resolver.ValueBindingBudgetError) error
+	callees      map[string]basetypes.ToNode
+}
+
+// callee uses the declaration loaded for this binding pass, with a reader for historical IDs.
+func (policy asyncReceiverContext) callee(id string) basetypes.ToNode {
+	if target, present := policy.callees[id]; present {
+		return target
+	}
+	return basetypes.ToNodeFromID(id)
 }
 
 // asyncReceiverPayload requires an exact resolved standard-library consumption protocol.

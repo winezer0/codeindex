@@ -26,7 +26,7 @@ func asyncDeferredContract(target basetypes.ToNode) (int, bool, bool) {
 func materializeAsyncDeferred(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, policy asyncReceiverContext) error {
 	var selected []*basetypes.Edge
 	for _, argument := range arguments {
-		position, _, _ := asyncDeferredContract(basetypes.ToNodeFromID(argument.To))
+		position, _, _ := asyncDeferredContract(policy.callee(argument.To))
 		if actual, ok := argPositionFromMeta(argument.Meta); ok && actual == position && position > 0 {
 			selected = append(selected, argument)
 		}
@@ -36,7 +36,7 @@ func materializeAsyncDeferred(ctx context.Context, graph graph_store.ContextGrap
 		return err
 	}
 	for _, result := range returns {
-		position, _, _ := asyncDeferredContract(basetypes.ToNodeFromID(result.From))
+		position, _, _ := asyncDeferredContract(policy.callee(result.From))
 		if position == 0 {
 			continue
 		}
@@ -45,7 +45,7 @@ func materializeAsyncDeferred(ctx context.Context, graph graph_store.ContextGrap
 		}
 	}
 	for _, result := range returns {
-		_, _, consume := asyncDeferredContract(basetypes.ToNodeFromID(result.From))
+		_, _, consume := asyncDeferredContract(policy.callee(result.From))
 		if consume {
 			if err := consumeAsyncDeferred(ctx, graph, result, policy); err != nil {
 				return err
@@ -138,7 +138,7 @@ func consumeAsyncDeferredReceiver(ctx context.Context, graph graph_store.Context
 	}
 	seen := map[string]bool{}
 	for _, constructor := range constructors {
-		position, _, _ := asyncDeferredContract(basetypes.ToNodeFromID(constructor.From))
+		position, _, _ := asyncDeferredContract(binding.policy.callee(constructor.From))
 		target, _ := constructor.Meta[basetypes.MetaAsyncCallbackTarget].(string)
 		if constructor.Kind != basetypes.EdgeReturnsTo || position == 0 || target == "" || seen[target] {
 			continue
@@ -178,14 +178,27 @@ func asyncReceiverActivated(ctx context.Context, graph graph_store.ContextReader
 		return false, err
 	}
 	for _, call := range calls {
-		_, starts, _ := asyncDeferredContract(basetypes.ToNodeFromID(call.To))
-		if call.Kind != basetypes.EdgeCalls || !starts || call.SourceFile != result.SourceFile || call.Line > result.Line || call.Line == result.Line && call.SourceCol >= result.SourceCol {
+		if call.Kind != basetypes.EdgeCalls || call.HasUnresolvedTarget() || call.SourceFile != result.SourceFile || call.Line > result.Line || call.Line == result.Line && call.SourceCol >= result.SourceCol {
 			continue
 		}
 		for _, value := range basetypes.CallReceiverValues(call.Meta) {
-			if value == receiver {
+			if value != receiver {
+				continue
+			}
+			target := call.TargetIdentity()
+			if target.ID == "" {
+				node, err := graph_store.ReadNodeStrict(ctx, graph, call.To)
+				if err != nil {
+					return false, err
+				}
+				if node != nil {
+					target = node.IdentityTarget()
+				}
+			}
+			if _, starts, _ := asyncDeferredContract(target); starts {
 				return true, nil
 			}
+			break
 		}
 	}
 	return false, nil

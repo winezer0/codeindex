@@ -26,7 +26,7 @@ func asyncCallbackArgument(target basetypes.ToNode) int {
 func materializeAsyncCallbacks(ctx context.Context, graph graph_store.ContextGraphWriter, returns, arguments []*basetypes.Edge, policy asyncReceiverContext) error {
 	var selected []*basetypes.Edge
 	for _, argument := range arguments {
-		if position := asyncCallbackArgument(basetypes.ToNodeFromID(argument.To)); position > 0 {
+		if position := asyncCallbackArgument(policy.callee(argument.To)); position > 0 {
 			if actual, ok := argPositionFromMeta(argument.Meta); ok && actual == position {
 				selected = append(selected, argument)
 			}
@@ -37,7 +37,7 @@ func materializeAsyncCallbacks(ctx context.Context, graph graph_store.ContextGra
 		return err
 	}
 	for _, result := range returns {
-		position := asyncCallbackArgument(basetypes.ToNodeFromID(result.From))
+		position := asyncCallbackArgument(policy.callee(result.From))
 		if position == 0 {
 			continue
 		}

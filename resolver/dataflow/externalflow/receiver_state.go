@@ -82,7 +82,7 @@ func (pass *materializer) defaultValue(ctx context.Context, use *basetypes.Edge,
 	if node.Kind == basetypes.KindParam {
 		return false, nil
 	}
-	if model := modelForCall(use); model != nil && model.AcceptsZeroReceiver && node.Meta[basetypes.MetaValueZeroInitialized] == true {
+	if model := pass.modelForCall(use); model != nil && model.AcceptsZeroReceiver && node.Meta[basetypes.MetaValueZeroInitialized] == true {
 		return clean && len(basetypes.ValuePossibleObjects(node.Meta)) <= 1, nil
 	}
 	origins := pass.stateOrigins[value]
@@ -122,7 +122,7 @@ func (pass *materializer) defaultValue(ctx context.Context, use *basetypes.Edge,
 	}
 	// Reference bindings identify storage, not factory semantics. Preserve existing
 	// origin/flow proof first; this fallback only serves catalog-declared zero receivers.
-	model := modelForCall(use)
+	model := pass.modelForCall(use)
 	if model == nil || !model.AcceptsZeroReceiver {
 		return false, nil
 	}
@@ -151,7 +151,7 @@ func (pass *materializer) defaultOrigin(ctx context.Context, use *basetypes.Edge
 	if origin.Call.Line <= 0 || origin.Call.SourceCol <= 0 || beforePosition(use.Line, use.SourceCol, origin.Call.Line, origin.Call.SourceCol) {
 		return false, nil
 	}
-	model := modelForCall(origin.Call)
+	model := modelForInvocation(origin)
 	if model == nil {
 		return false, nil
 	}
@@ -219,6 +219,6 @@ func (pass *materializer) preservesState(node *basetypes.Node) bool {
 	if !ok {
 		return false
 	}
-	model := modelForCall(invocation.Call)
+	model := modelForInvocation(invocation)
 	return model != nil && model.PreservesReceiverState && len(model.RequiredOrigins) == 0
 }
