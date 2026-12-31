@@ -44,6 +44,9 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 	if result == nil {
 		return RepairStats{}, nil, nil
 	}
+	if err := validateSyntheticTargets(result); err != nil {
+		return RepairStats{}, nil, err
+	}
 	repairs := countScopeRepairs(result, options.RepoPrefix, options.WorkspaceID, options.ProjectID, options.ScopeID)
 	idMap, issues, err := RewriteScopedNodes(ctx, result.Nodes, options)
 	if err != nil {
@@ -90,6 +93,23 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 	}
 	rewriteScopedConstValues(result.ConstValues, idMap)
 	return repairs, issues, nil
+}
+
+// validateSyntheticTargets checks prepared declarations before any node IDs change.
+func validateSyntheticTargets(result *basetypes.ExtractionResult) error {
+	for _, edge := range result.Edges {
+		if edge == nil || edge.SyntheticTarget == nil {
+			continue
+		}
+		if err := edge.ValidateSyntheticTarget(); err != nil {
+			return err
+		}
+		if node := result.NodeByID(edge.To); node != nil && node.ID == edge.To &&
+			!edge.SyntheticTarget.SameNodeIdentity(node.IdentityTarget()) {
+			return fmt.Errorf("%w: %q denotes different node and synthetic target facts", basetypes.ErrNodeIdentityCollision, edge.To)
+		}
+	}
+	return nil
 }
 func dataflowFactIsExternal(fact *basetypes.DataflowFact) bool {
 	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.CallBoundaryKind != basetypes.CallBoundaryCode)
@@ -348,7 +368,7 @@ func rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, scop
 		edge.SetTargetID(id)
 		return
 	}
-	if edge.To == "" || basetypes.IsExternalEdge(edge) {
+	if edge.To == "" || basetypes.IsExternalEdge(edge) && (edge.SyntheticTarget == nil || edge.SyntheticTarget.ScopeID != "") {
 		return
 	}
 	edge.RescopeTarget(scopeID)

@@ -1,15 +1,91 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"encoding/gob"
 	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestScopedSyntheticNativeTargets verifies the stored graph after a parser worker round trip.
+func TestScopedSyntheticNativeTargets(t *testing.T) {
+	for _, sample := range []struct {
+		name        string
+		kind        basetypes.EdgeKind
+		target      basetypes.ToNode
+		moduleClass basetypes.ModuleClass
+	}{
+		{"event", basetypes.EdgeEmits, basetypes.ToNode{NodeKind: basetypes.KindEvent, Name: "/health", QualName: "GET /health", Language: basetypes.LanguageGo, IsResolved: true}, basetypes.ModuleLocalProject},
+		{"Rust standard library", basetypes.EdgeCalls, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "drop", QualName: "drop", Language: basetypes.LanguageRust, IsResolved: true, SystemLayer: basetypes.SystemLayerStdlib}, basetypes.ModuleStandardLibrary},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			options := identityOptions(t)
+			caller := identityNode("caller")
+			caller.ID = caller.IdentityTarget().NativeNodeID()
+			target := sample.target
+			target.ID = target.NativeNodeID()
+			edge := &basetypes.Edge{From: caller.ID, Kind: sample.kind, TargetModuleClass: sample.moduleClass}
+			edge.SetTarget(target)
+			require.Equal(t, &target, edge.SyntheticTarget)
+
+			var buffer bytes.Buffer
+			require.NoError(t, gob.NewEncoder(&buffer).Encode(edge))
+			var loaded basetypes.Edge
+			require.NoError(t, gob.NewDecoder(&buffer).Decode(&loaded))
+			require.Equal(t, target, loaded.TargetIdentity())
+			require.ErrorIs(t, graph_store.ValidateScopedPersistedEdges([]*basetypes.Edge{&loaded}), graph_store.ErrPersistedEdgeEndpoint)
+
+			duplicate := graph_store.CloneEdge(&loaded)
+			duplicate.Line = 8
+			result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{caller}, Edges: []*basetypes.Edge{&loaded, duplicate}}
+			_, _, err := ApplyIdentityScope(t.Context(), options, result)
+			require.NoError(t, err)
+			require.NoError(t, result.MaterializePersistedEndpoints())
+			require.Len(t, result.Nodes, 2)
+			expected := result.Nodes[1]
+			require.True(t, expected.HasNativeIdentity())
+			require.Equal(t, options.ScopeID, expected.ScopeID)
+			require.Equal(t, target.QualName, expected.QualName)
+			for _, relation := range result.Edges {
+				require.Equal(t, expected.ID, relation.To)
+				require.Nil(t, relation.SyntheticTarget)
+			}
+
+			store := graph_memory.New()
+			require.NoError(t, store.AddBatchContext(t.Context(), result.Nodes, result.Edges))
+			got, err := store.GetNodeContext(t.Context(), expected.ID)
+			require.NoError(t, err)
+			require.Equal(t, expected.ID, got.ID)
+			require.Equal(t, expected.ScopeID, got.ScopeID)
+		})
+	}
+}
+
+// TestScopeRewriteRejectsChangedSyntheticFacts prevents an opaque ID from authorizing a different declaration.
+func TestScopeRewriteRejectsChangedSyntheticFacts(t *testing.T) {
+	options := identityOptions(t)
+	caller := identityNode("caller")
+	oldID := caller.ID
+	target := basetypes.ToNode{NodeKind: basetypes.KindEvent, Name: "event", IsResolved: true}
+	target.ID = target.NativeNodeID()
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeEmits}
+	edge.SetTarget(target)
+	edge.SyntheticTarget.Name = "tampered"
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{caller}, Edges: []*basetypes.Edge{edge}}
+	_, _, err := ApplyIdentityScope(t.Context(), options, result)
+	require.ErrorContains(t, err, "synthetic target facts disagree")
+	require.Equal(t, oldID, caller.ID)
+	require.ErrorContains(t, result.MaterializePersistedEndpoints(), "synthetic target facts disagree")
+	require.Len(t, result.Nodes, 1)
+}
 
 // identityOptions supplies a valid scoped project without filesystem assumptions.
 func identityOptions(t *testing.T) ApplyOptions {

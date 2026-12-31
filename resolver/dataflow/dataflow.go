@@ -372,8 +372,21 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
 	replacement := *e
-	replacement.From = resolvedCallee
-	replacement.Origin = basetypes.ReturnBindingOrigin(&replacement)
+	replacement.SetSourceID(resolvedCallee)
+	var readErr error
+	replacement.Origin = basetypes.ReturnBindingOrigin(&replacement, func(id string) bool {
+		if _, err := basetypes.ParseNativeID(id); err != nil {
+			return basetypes.IsResolvedTarget(id)
+		}
+		node, err := graph_store.ReadNodeStrict(ctx, g, id)
+		if err != nil {
+			readErr = err
+		}
+		return node != nil && node.ID == id
+	})
+	if readErr != nil {
+		return readErr
+	}
 	if err := inheritCallableCreator(ctx, g, &replacement, resolvedCallee); err != nil {
 		return err
 	}
@@ -415,7 +428,7 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 		if returns.SourceFile != "" && e.SourceFile != "" && basetypes.NormalizePhysicalPath(returns.SourceFile) != basetypes.NormalizePhysicalPath(e.SourceFile) {
 			continue
 		}
-		if repoutils.IsUnresolvedTarget(e.To) {
+		if e.HasUnresolvedTarget() || repoutils.IsUnresolvedTarget(e.To) {
 			continue
 		}
 		if externalflow.SameInvocation(e, returns) {
@@ -485,6 +498,9 @@ func uniqueCallTarget(calls []*basetypes.Edge, calleeText string) string {
 func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	if call == nil || calleeText == "" {
 		return false
+	}
+	if call.To == calleeText {
+		return true
 	}
 	// Extract symbol name from calleeText (unified format preferred)
 	bare := basetypes.ToNodeFromID(calleeText).Name

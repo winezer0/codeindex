@@ -187,6 +187,9 @@ func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 		if edge.Meta != nil && edge.Meta[basetypes.MetaQueryCandidateBranch] == true {
 			return fmt.Errorf("%w: query candidate branch", ErrProjectionEdgePersistence)
 		}
+		if edge.SyntheticTarget != nil {
+			return fmt.Errorf("%w: synthetic target was not materialized: %q", ErrPersistedEdgeEndpoint, edge.To)
+		}
 		if edge.UnresolvedTarget != nil && edge.UnresolvedTarget.ID == edge.To {
 			if err := edge.ValidateUnresolvedTarget(); err != nil {
 				return fmt.Errorf("%w: %w", ErrPersistedEdgeEndpoint, err)

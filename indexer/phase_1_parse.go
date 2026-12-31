@@ -255,7 +255,10 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	// boundary only after scope is complete: materialize the small approved
 	// endpoint whitelist, then detach unresolved-source dataflow facts.
 	edgededup.Normalize(result)
-	result.MaterializePersistedEndpoints()
+	if err := result.MaterializePersistedEndpoints(); err != nil {
+		idx.recordParseFailure(res, relPath, lang, result, err)
+		return
+	}
 	basetypes.CanonicalizeKnownNodeEndpoints(result)
 	edgededup.DetachPendingDataflowFacts(result)
 	dataflow.AnnotatePendingDataflowProducers(result)
