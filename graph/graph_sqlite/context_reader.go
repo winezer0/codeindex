@@ -44,6 +44,18 @@ func (s *Store) GetNodesByIDsContext(ctx context.Context, ids []string) (map[str
 		return nil, nil
 	}
 	out := make(map[string]*basetypes.Node, len(uniq))
+	// A narrow traversal frontier usually needs one node. Reuse the prepared
+	// lookup and its read transaction without compiling an IN query for each hop.
+	if len(uniq) == 1 {
+		node, err := s.GetNodeContext(ctx, uniq[0])
+		if err != nil {
+			return nil, err
+		}
+		if node != nil {
+			out[node.ID] = node
+		}
+		return out, nil
+	}
 	for start := 0; start < len(uniq); start += lookupChunkSize {
 		end := start + lookupChunkSize
 		if end > len(uniq) {
@@ -492,6 +504,11 @@ func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	return nil
 }
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {
+	// Scope checks commonly read the current node and its only neighbor together.
+	if len(ids) == 2 {
+		rows, err := s.readStmt(ctx, s.stmtGetNodePair).QueryContext(ctx, ids[0], ids[1])
+		return scanNodeRows(rows, err, scanNode)
+	}
 	args := stringArgs(ids)
 	query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE id IN (` + placeholders(len(args)) + `)`
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), query, args...)
@@ -508,6 +525,10 @@ func queryNodesRowsWithDecoder(ctx context.Context, queryer interface {
 	Scan(...any) error
 }) (*basetypes.Node, error), args ...any) ([]*basetypes.Node, error) {
 	rows, err := queryer.QueryContext(ctx, query, args...)
+	return scanNodeRows(rows, err, decode)
+}
+
+func scanNodeRows(rows *sql.Rows, err error, decode func(interface{ Scan(...any) error }) (*basetypes.Node, error)) ([]*basetypes.Node, error) {
 	if err != nil {
 		return nil, backendErr("query_nodes", err)
 	}

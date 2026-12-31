@@ -76,7 +76,7 @@ func (s *Store) rollbackShadowForClose() error {
 // closeStatements releases every prepared statement and preserves close failures.
 func (s *Store) closeStatements() error {
 	statements := []*sql.Stmt{
-		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodeByQual, s.stmtFindByName, s.stmtFileNodes,
+		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodePair, s.stmtGetNodeByQual, s.stmtFindByName, s.stmtFileNodes,
 		s.stmtAllNodes, s.stmtRepoStatsNodes, s.stmtRepoStatsEdges, s.stmtRepoNodeCount, s.stmtRepoEdgeCount,
 		s.stmtAllRepoCountsNodes, s.stmtAllRepoCountsEdges, s.stmtInsertEdge, s.stmtOutEdges, s.stmtInEdges,
 		s.stmtAllEdges, s.stmtEdgeCount, s.stmtRemoveEdge, s.stmtUpdateEdgeOrigin, s.stmtUpdateEdgeAttrs,

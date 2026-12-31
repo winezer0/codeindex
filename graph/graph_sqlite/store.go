@@ -73,6 +73,7 @@ type Store struct {
 	// precompiled SQL prepared statements: compiled once at Open, released together at Close.
 	stmtInsertNode         *sql.Stmt
 	stmtGetNode            *sql.Stmt
+	stmtGetNodePair        *sql.Stmt
 	stmtGetNodeByQual      *sql.Stmt
 	stmtFindByName         *sql.Stmt
 	stmtFileNodes          *sql.Stmt

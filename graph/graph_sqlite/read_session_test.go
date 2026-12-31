@@ -30,6 +30,15 @@ func TestContextReadSessionKeepsOneSQLiteSnapshot(t *testing.T) {
 		}
 		require.Len(t, after, 1)
 		require.Equal(t, "before", after[0].ID)
+		single, err := reader.GetNodesByIDsContext(context.Background(), []string{"before", "before"})
+		require.NoError(t, err)
+		require.Equal(t, map[string]*basetypes.Node{"before": before[0]}, single)
+		single, err = reader.GetNodesByIDsContext(context.Background(), []string{"after"})
+		require.NoError(t, err)
+		require.Empty(t, single)
+		batch, err := reader.GetNodesByIDsContext(context.Background(), []string{"before", "after"})
+		require.NoError(t, err)
+		require.Equal(t, map[string]*basetypes.Node{"before": before[0]}, batch)
 		return nil
 	})
 	require.NoError(t, err)

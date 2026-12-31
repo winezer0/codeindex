@@ -46,6 +46,8 @@ func (s *Store) prepare() error {
 	prep(&s.stmtInsertNode, nodeUpsertSQL())
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
+	prep(&s.stmtGetNodePair,
+		`SELECT `+nodeCols+` FROM nodes WHERE id IN (?, ?)`)
 	prep(&s.stmtGetNodeByQual,
 		`SELECT `+nodeCols+` FROM nodes WHERE qual_name = ? LIMIT 1`)
 	prep(&s.stmtFindByName,
