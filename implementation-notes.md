@@ -1,3 +1,11 @@
+## 2027-01-01 Materialized short node identity admission
+
+Scoped writers admit native node IDs when the normalized node fields recompute the stored ID. Edges with native endpoints still require materialized nodes at the source and at resolved targets. Memory checks existing and same-batch identities before publication. SQLite compares the stored identity columns in the upsert and rolls back the batch when an ID already denotes a different node. Both allow metadata updates for the same identity.
+
+SQLite target replacement now stages an independent edge and publishes it only after committing. The previous rollback restored only the target ID, which lost the virtual endpoint facts and resolution state. The injected write-failure test checks the original edge, the original stored row and the absence of a partially inserted target, then verifies that a retry succeeds.
+
+The existing 10,000-node SQLite shadow-build benchmark ran six iterations per group in three groups. The median group time went from 1.969 s to 1.784 s, and the median group P95 went from 2.080 s to 1.913 s. The file grew from 5,312,512 to 5,361,664 bytes, and allocated bytes per build increased from about 63.0 MB to 69.9 MB. This fixture uses unscoped test IDs. It measures the current branch delta against the main workspace and does not verify the production graph or query P95 gate.
+
 ## 2027-01-01 Structured virtual endpoints in graph storage and queries
 
 SQLite schema 23 persists unresolved endpoint facts in `edges.unresolved_target`. Readers validate stored facts against the endpoint ID. Both backends use the structured endpoint for unresolved call snapshots, and query contract v82 carries it in detached edge results. Native virtual endpoints belong only to the target side of an edge.

@@ -32,6 +32,9 @@ var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
+// ErrNativeNodeCollision identifies a short node ID already used for a different identity.
+var ErrNativeNodeCollision = errors.New("native node ID collision")
+
 // ErrPersistedAccessScope identifies an invalid persisted access-boundary payload.
 var ErrPersistedAccessScope = errors.New("persisted access scope is invalid")
 
@@ -106,6 +109,13 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	}
 	if node.ID == "" {
 		return fmt.Errorf("%w: empty ID", ErrNodeIdentityInvalid)
+	}
+	if IsScopedNativeNode(node) {
+		basetypes.NormalizeNodeLocation(node)
+		if node.IdentityTarget().NativeNodeID() != node.ID {
+			return fmt.Errorf("%w: native id=%q", ErrPersistedNodeFields, node.ID)
+		}
+		return nil
 	}
 	if strings.HasPrefix(node.ID, basetypes.UnresolvedNodePrefix) {
 		return fmt.Errorf("%w: id=%q", ErrPersistedNodeUnresolved, node.ID)
@@ -196,10 +206,10 @@ func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
 		if edge == nil {
 			continue
 		}
-		if edge.From == "" || !basetypes.IsResolvedTarget(edge.From) {
+		if !isMaterializedEndpointID(edge.From) {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if _, unresolved := edge.UnresolvedTargetInfo(); !unresolved && !basetypes.IsResolvedTarget(edge.To) {
+		if !edge.HasUnresolvedTarget() && !isMaterializedEndpointID(edge.To) {
 			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 		}
 	}
@@ -217,6 +227,13 @@ const (
 // endpointClasses belongs to one validation call and retains no graph state.
 type endpointClasses map[string]endpointClass
 
+// isMaterializedEndpointID checks whether an ID can identify a persisted node.
+// Scoped endpoint validation also checks that the node exists.
+func isMaterializedEndpointID(id string) bool {
+	_, err := basetypes.ParseNativeID(id)
+	return err == nil || basetypes.IsResolvedTarget(id)
+}
+
 // classify decodes each full identity at most once within this validation call.
 func (classes endpointClasses) classify(id string) endpointClass {
 	if class, exists := classes[id]; exists {
@@ -229,6 +246,8 @@ func (classes endpointClasses) classify(id string) endpointClass {
 		if target.IsResolved {
 			class = endpointResolved
 		}
+	} else if _, err := basetypes.ParseNativeID(id); err == nil {
+		class = endpointResolved
 	}
 	classes[id] = class
 	return class
@@ -310,7 +329,13 @@ func validateScopedEdgeNodeExistence(nodes map[string]*basetypes.Node, edge *bas
 	if nodes[edge.From] == nil {
 		return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 	}
-	if classes.classifyTarget(edge) != endpointResolved || nodes[edge.To] != nil {
+	if classes.classifyTarget(edge) == endpointUnresolved {
+		if target := nodes[edge.To]; target != nil && IsScopedNativeNode(target) {
+			return fmt.Errorf("%w: virtual target matches persisted node %q", ErrNativeNodeCollision, edge.To)
+		}
+		return nil
+	}
+	if nodes[edge.To] != nil {
 		return nil
 	}
 	parsed := basetypes.ToNodeFromID(edge.To)
@@ -332,6 +357,9 @@ func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge
 			continue
 		}
 		if err := ValidatePersistedNode(node); err != nil {
+			return fmt.Errorf("node %d: %w", i, err)
+		}
+		if err := CheckNativeNodeReplacement(nodeSet[node.ID], node); err != nil {
 			return fmt.Errorf("node %d: %w", i, err)
 		}
 		nodeSet[node.ID] = node

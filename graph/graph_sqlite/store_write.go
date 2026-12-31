@@ -20,6 +20,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -48,14 +49,25 @@ func (s *Store) insertNodeLocked(ctx context.Context, writer *nodeWriteStatement
 	if err != nil {
 		return err
 	}
-	_, err = writer.node.ExecContext(ctx,
+	native := graph_store.IsScopedNativeNode(n)
+	result, err := writer.node.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
 		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.CallBoundaryKind,
 		n.RepoPrefix, n.PkgName, n.UnitID, n.UnitKind, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, n.Version, n.SystemLayer, argCount,
-		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState), diagnosticDigest,
+		sig, vis, doc, metaBlob, boundaryBlob, string(n.AccessScopeState), diagnosticDigest, native,
 	)
-	return err
+	if err != nil || !native {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return fmt.Errorf("%w: %q", graph_store.ErrNativeNodeCollision, n.ID)
+	}
+	return nil
 }
 
 // insertNodesLocked shares bounded diagnostic bindings within one transaction batch.

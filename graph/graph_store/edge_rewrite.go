@@ -43,6 +43,23 @@ func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool)
 	return EdgeReindex{Edge: replacement, OldKey: &oldKey, Original: edge}, true
 }
 
+// PrepareResolvedTarget validates a native node identity and stages the endpoint change.
+// Legacy synthetic nodes still derive their identity from their current fields.
+func PrepareResolvedTarget(node *basetypes.Node, edge *basetypes.Edge) (EdgeReindex, bool, error) {
+	if IsScopedNativeNode(node) {
+		if err := ValidatePersistedNode(node); err != nil {
+			return EdgeReindex{}, false, err
+		}
+	} else {
+		node.InitNodeID()
+	}
+	reindex, changed := PrepareRetargetEdge(edge, node.ID)
+	if changed && reindex.Edge.ResolutionState != basetypes.ResolutionExternal {
+		reindex.Edge.ResolutionState = basetypes.ResolutionResolved
+	}
+	return reindex, changed, nil
+}
+
 // synchronizeRetargetState keeps the persisted state aligned with a canonical
 // endpoint replacement while preserving explicit external and gap states.
 func synchronizeRetargetState(edge *basetypes.Edge, newTo string) {
@@ -79,6 +96,10 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 	if !changed || store == nil {
 		return false, nil
 	}
+	return applyRetarget(ctx, store, edge, reindex)
+}
+
+func applyRetarget(ctx context.Context, store MutationWriter, edge *basetypes.Edge, reindex EdgeReindex) (bool, error) {
 	if err := store.ReindexEdgesContext(ctx, []EdgeReindex{reindex}); err != nil {
 		return false, err
 	}
@@ -97,7 +118,10 @@ func EnsureResolvedTargetAndRetargetEdge(ctx context.Context, store ContextGraph
 	if writer, ok := store.(ResolvedTargetWriter); ok {
 		return writer.EnsureResolvedTargetAndRetargetEdgeContext(ctx, node, edge)
 	}
-	node.InitNodeID()
+	reindex, changed, err := PrepareResolvedTarget(node, edge)
+	if err != nil {
+		return false, err
+	}
 	existing, err := ReadNodeStrict(ctx, store, node.ID)
 	if err != nil {
 		return false, err
@@ -106,8 +130,13 @@ func EnsureResolvedTargetAndRetargetEdge(ctx context.Context, store ContextGraph
 		if err := store.AddNodeContext(ctx, node); err != nil {
 			return false, err
 		}
+	} else if err := CheckNativeNodeReplacement(existing, node); err != nil {
+		return false, err
 	}
-	changed, err := RewriteEdgeTarget(ctx, store, edge, node.ID)
+	if !changed {
+		return false, nil
+	}
+	changed, err = applyRetarget(ctx, store, edge, reindex)
 	if err != nil && existing == nil {
 		_, _, cleanupErr := store.RemoveNodesByIDContext(context.WithoutCancel(ctx), []string{node.ID})
 		if cleanupErr != nil {

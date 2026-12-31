@@ -127,7 +127,16 @@ func nodeUpsertSQL() string {
 	for _, column := range columns[1:] {
 		updates = append(updates, column+"=excluded."+column)
 	}
-	return `INSERT INTO nodes (` + storedNodeCols + `) VALUES (` + inPlaceholders(len(columns)) + `) ON CONFLICT(id) DO UPDATE SET ` + strings.Join(updates, ", ")
+	// The final binding enables structural equality for a native scoped ID.
+	// These are the persisted identity fields projected by Node.IdentityTarget.
+	identityColumns := []string{"kind", "name", "qual_name", "file_path", "start_line", "start_col",
+		"language", "pkg_name", "scope_id", "type_name", "ecosys", "version", "system_layer", "arg_count"}
+	identityMatches := make([]string, 0, len(identityColumns))
+	for _, column := range identityColumns {
+		identityMatches = append(identityMatches, "nodes."+column+" IS excluded."+column)
+	}
+	return `INSERT INTO nodes (` + storedNodeCols + `) VALUES (` + inPlaceholders(len(columns)) + `) ON CONFLICT(id) DO UPDATE SET ` +
+		strings.Join(updates, ", ") + ` WHERE NOT ? OR (` + strings.Join(identityMatches, " AND ") + `)`
 }
 
 // encodeMeta / decodeMeta live in meta_json.go (JSON codec + the

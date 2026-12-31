@@ -115,11 +115,10 @@ func (s *Store) validateShadowEdgeEndpointsContext(ctx context.Context, batchNod
 			valid = false
 			break
 		}
-		if basetypes.IsResolvedTarget(edge.To) {
-			if _, ok := known[edge.To]; !ok {
-				valid = false
-				break
-			}
+		_, targetExists := known[edge.To]
+		if targetExists == edge.HasUnresolvedTarget() {
+			valid = false
+			break
 		}
 	}
 	if valid {
