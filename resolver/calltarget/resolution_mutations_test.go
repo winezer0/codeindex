@@ -62,7 +62,11 @@ func TestNativeUnresolvedTargetResolvesToMaterializedNode(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			store := builtinAuthorityStore(t, backend).(graph_store.Store)
 			nodes, calls := promotedMutationFixture(t)
+			for _, node := range nodes {
+				node.ID = node.IdentityTarget().NativeNodeID()
+			}
 			edge := calls[1]
+			edge.From = nodes[0].ID
 			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: nodes[2].Name, Method: nodes[2].Name,
 				Language: basetypes.LanguageGo, ScopeID: nodes[0].ScopeID}
 			target.ID = target.NativeNodeID()

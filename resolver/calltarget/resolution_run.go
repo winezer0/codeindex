@@ -136,7 +136,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		target := e.TargetIdentity()
+		target := ctx.targetIdentity(e)
 		if e.Kind == basetypes.EdgeCalls && !target.IsResolved && edgeLanguage(e) == basetypes.LanguageCpp && hasReceiverHint(e) {
 			oldKey := basetypes.EdgeKeyOf(e)
 			resolved, err := r.resolveIncludedCatalogMethod(ctx, e, target, target.Name)
@@ -209,7 +209,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			// fallback must not rewrite this edge after receiver resolution.
 			continue
 		}
-		tn := e.TargetIdentity()
+		tn := ctx.targetIdentity(e)
 		if lexicalBuiltinShadow(ctx, e, tn.Name) {
 			continue
 		}
@@ -270,7 +270,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
-		target := e.TargetIdentity()
+		target := ctx.targetIdentity(e)
 		if lexicalBuiltinShadow(ctx, e, target.Name) {
 			continue
 		}
@@ -337,7 +337,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			}
 			continue
 		}
-		tn := e.TargetIdentity()
+		tn := ctx.targetIdentity(e)
 		targetName := resolvedEdgeTargetName(ctx, e)
 		if targetName == "" {
 			targetName = toNodeSymbolName(tn)

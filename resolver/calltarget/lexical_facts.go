@@ -197,7 +197,7 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 			return visible
 		}
 	}
-	if node.FilePath == "" || basetypes.ToNodeFromID(node.ID).SystemLayer != basetypes.SystemLayerNone {
+	if node.FilePath == "" || node.SystemLayer != basetypes.SystemLayerNone {
 		return true
 	}
 	if language == basetypes.LanguageJava && edge.Meta[basetypes.MetaLexicalNamespace] == basetypes.LexicalNamespaceMethod {

@@ -1,3 +1,9 @@
+## 2027-01-01 Read scoped call targets from graph nodes
+
+The call resolver now reads target facts from the materialized scoped node or the virtual edge target. An initial change also used unscoped fixture nodes as identity authorities and caused a second resolution in three legacy-name cases. Restricting the graph-node projection to the scoped production contract preserves those exact outcomes.
+
+The native resolver regression now uses short IDs for the caller, owner, declaration and unresolved target. The resulting edge points to the existing declaration and clears the virtual facts in Memory and SQLite.
+
 ## 2027-01-01 Materialized short node identity admission
 
 Scoped writers admit native node IDs when the normalized node fields recompute the stored ID. Edges with native endpoints still require materialized nodes at the source and at resolved targets. Memory checks existing and same-batch identities before publication. SQLite compares the stored identity columns in the upsert and rolls back the batch when an ID already denotes a different node. Both allow metadata updates for the same identity.

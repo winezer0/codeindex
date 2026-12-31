@@ -113,13 +113,26 @@ func (r *Resolver) cleanupOrphanSyntheticNodes(ctx context.Context) (int, error)
 	return nodesRemoved, err
 }
 
+// targetIdentity reads facts from authoritative scoped nodes and virtual targets.
+func (ctx *ResolverContext) targetIdentity(edge *basetypes.Edge) basetypes.ToNode {
+	if target, unresolved := edge.UnresolvedTargetInfo(); unresolved {
+		return target
+	}
+	if ctx != nil {
+		if node := ctx.nodeByID[edge.To]; node != nil && node.ScopeID != "" {
+			return node.IdentityTarget()
+		}
+	}
+	return basetypes.ToNodeFromID(edge.To)
+}
+
 // newResolutionRequest adapts one persisted main edge to the runtime resolver contract.
 func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution.Request {
 	request := resolution.Request{Edge: edge}
 	if edge == nil {
 		return request
 	}
-	request.Target = edge.TargetIdentity()
+	request.Target = ctx.targetIdentity(edge)
 	request.Call = resolution.CallShape{Kind: request.Target.NodeKind, ArgCount: edge.ArgCount}
 	if ctx == nil {
 		return request
