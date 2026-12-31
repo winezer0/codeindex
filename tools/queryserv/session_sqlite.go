@@ -8,7 +8,23 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 )
+
+// ReadArchivedPathsAtIndex restores paths from a recorded SQLite archive without starting a query session.
+func ReadArchivedPathsAtIndex(ctx context.Context, databasePath string, scope graph_store.PathArchiveScope, ids []string) ([]toolscontract.ArchivedPathResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	archive, err := graph_sqlite.NewPathArchive(databasePath, graph_sqlite.DefaultPathArchiveLimits())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(databasePath); err != nil {
+		return nil, err
+	}
+	return readArchivedPaths(ctx, archive, scope, ids)
+}
 
 // ReleaseArchivedPathHolds commits a terminal owner's release without opening a graph session.
 // An absent index has no remaining archive at the recorded location.

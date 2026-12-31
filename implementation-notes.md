@@ -1,3 +1,9 @@
+## 2027-01-01 Read a task's archived paths without reopening the graph
+
+The query layer now reads an archive at a recorded SQLite path using the same ordered decode and path identity checks as Session reads. This entry point needs no graph owner or traversal lease. Index absence is reported before opening SQLite, and archive rows still match the original instance, generation and snapshot. The public path test reads the original archive after closing the publishing Sessions and checks missing lookup outcomes.
+
+Query Service passed with 83.1% statement coverage. Focused race validation covered archived path lookup after the publishing Sessions close. Scoped vet passed.
+
 ## 2027-01-01 Native identity through scope assignment and shadow publication
 
 Index scope assignment preserves native encoding when the input node already carries a verified native ID. It recomputes the short identity from the new normalized scope and updates resolved edges and pending target facts. Legacy callable aliases are generated only for legacy input.

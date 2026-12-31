@@ -193,7 +193,12 @@ func (s *Session) ReadArchivedPaths(ctx context.Context, scope graph_store.PathA
 	if s.pathArchive == nil {
 		return nil, toolscontract.ErrCapabilityUnavailable
 	}
-	stored, err := s.pathArchive.Read(ctx, scope, ids)
+	return readArchivedPaths(ctx, s.pathArchive, scope, ids)
+}
+
+// readArchivedPaths validates the ordered archive response and decodes the original path projections.
+func readArchivedPaths(ctx context.Context, archive PathArchive, scope graph_store.PathArchiveScope, ids []string) ([]toolscontract.ArchivedPathResult, error) {
+	stored, err := archive.Read(ctx, scope, ids)
 	if err != nil {
 		return nil, archiveError(err)
 	}

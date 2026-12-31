@@ -109,6 +109,16 @@ func TestArchivePublicFlowPath(t *testing.T) {
 		_, err = session.ReadArchivedPaths(ctx, previousScope, []string{expected.ID})
 		require.ErrorIs(t, err, ErrSessionClosed)
 	}
+	cold, err := ReadArchivedPathsAtIndex(ctx, path, previousScope, []string{expected.ID, "0", expected.ID})
+	require.NoError(t, err)
+	require.NoError(t, cold[0].Err)
+	require.Equal(t, expected.ID, cold[0].Path.ID)
+	require.Equal(t, cold[0], cold[2])
+	require.ErrorIs(t, cold[1].Err, graph_store.ErrArchivedPathMissing)
+	missing := filepath.Join(root, "missing.sqlite")
+	_, err = ReadArchivedPathsAtIndex(ctx, missing, previousScope, []string{expected.ID})
+	require.Error(t, err)
+	require.NoFileExists(t, missing)
 }
 
 // TestArchivePathEncodingPreservesEdgeIdentity exercises numbers, corruption, and identity mismatch.
