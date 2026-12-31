@@ -416,7 +416,7 @@ func (validator *bindingOwnershipValidator) addRecord(record bindingOwnershipRec
 		From: record.from, To: record.to, Kind: record.kind,
 		SourceFile: record.sourceFile, Line: record.line, SourceCol: record.sourceCol,
 	}
-	if err := edgevalidation.Validate(&edge); err != nil {
+	if err := edgevalidation.Validate(nil, &edge); err != nil {
 		return fmt.Errorf("%w: binding=%q: %v", ErrInvalidBindingOwnership, record.from, err)
 	}
 	if validator.owners[record.from] == nil {
