@@ -268,14 +268,14 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 	for nodeID, edges := range edgesByNode {
 		ids = append(ids, nodeID)
 		for _, edge := range edges {
-			if edge == nil {
+			if edge == nil || unresolvedTraversalDestination(edge, reverse) {
 				continue
 			}
 			id := edge.To
 			if reverse {
 				id = edge.From
 			}
-			if id != "" && !basetypes.IsUnresolvedTarget(id) {
+			if id != "" {
 				ids = append(ids, id)
 			}
 		}
@@ -294,7 +294,7 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 			if reverse {
 				id = edge.From
 			}
-			if basetypes.IsUnresolvedTarget(id) || traversalEdgeAllowed(nodes[nodeID], nodes[id], edge, scope, boundary) {
+			if unresolvedTraversalDestination(edge, reverse) || traversalEdgeAllowed(nodes[nodeID], nodes[id], edge, scope, boundary) {
 				filtered = append(filtered, edge)
 			} else if !nodeMatchesGraphScope(nodes[id], scope) {
 				rejected[nodeID] = true
@@ -303,6 +303,15 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 		edgesByNode[nodeID] = filtered
 	}
 	return edgesByNode, rejected, nil
+}
+
+// Keep unresolved boundaries available to diagnostics even without a destination node row.
+func unresolvedTraversalDestination(edge *basetypes.Edge, reverse bool) bool {
+	if reverse {
+		_, unresolved := edge.UnresolvedSourceInfo()
+		return unresolved
+	}
+	return edge.HasUnresolvedTarget()
 }
 
 func traversalEdgeAllowed(current, next *basetypes.Node, edge *basetypes.Edge, scope querypolicy.GraphScope, boundary querypolicy.TraversalBoundary) bool {

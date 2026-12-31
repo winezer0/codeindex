@@ -136,6 +136,16 @@ type EdgeInfo struct {
 	DynamicReceiver   string                        `json:"dynamic_receiver,omitempty"`
 }
 
+// TargetIdentity reads attached facts or a historical encoded identity.
+// A resolved native endpoint without attached facts requires the corresponding node row.
+func (e EdgeInfo) TargetIdentity() (basetypes.ToNode, error) {
+	edge := basetypes.Edge{To: e.To, UnresolvedTarget: e.UnresolvedTarget}
+	if err := edge.ValidateUnresolvedTarget(); err != nil {
+		return basetypes.ToNode{}, err
+	}
+	return edge.TargetIdentity(), nil
+}
+
 // SetFrameworkBinding projects one framework binding onto the query DTO.
 func (e *EdgeInfo) SetFrameworkBinding(binding basetypes.FrameworkBinding) {
 	if e == nil {

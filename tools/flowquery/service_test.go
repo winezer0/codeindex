@@ -19,6 +19,75 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func TestNativeUnresolvedEndpointFiltersUseStoredFacts(t *testing.T) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			ctx := t.Context()
+			scopeID, err := scope.BuildScopeID("fixture", "repo", ".")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var store graph_store.Store = graphmemory.New()
+			if backend == "sqlite" {
+				database, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "references.sqlite"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = database.Close() })
+				if err := database.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{ScopeID: scopeID, WorkspaceID: "fixture", RepoPrefix: "repo", ProjectID: ".", AnalysisContractSnapshot: analysiscontract.ContractSnapshot()}); err != nil {
+					t.Fatal(err)
+				}
+				store = database
+			}
+			caller := &basetypes.Node{Name: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "fixture", RepoPrefix: "repo", ProjectID: "."}
+			caller.InitNodeID()
+			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "lookup", Language: basetypes.LanguageGo, PkgName: "catalog", ScopeID: scopeID, WorkspaceID: "fixture", RepoPrefix: "repo", ProjectID: "."}
+			target.ID = target.NativeNodeID()
+			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls}
+			edge.SetTarget(target)
+			if err := store.AddBatchContext(ctx, []*basetypes.Node{caller}, []*basetypes.Edge{edge}); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := querycompose.NewEngine(ctx, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			service, err := New(store, func(context.Context) (graphquery.TraversalQuery, error) { return engine.Traverse, nil })
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				options toolscontract.FlowQueryOptions
+				want    bool
+			}{
+				{toolscontract.FlowQueryOptions{ScopeID: scopeID, RepoPrefix: "repo", Package: "catalog", Language: basetypes.LanguageGo, NodeKinds: []basetypes.NodeKind{basetypes.KindMethod}}, true},
+				{toolscontract.FlowQueryOptions{RepoPrefix: "another"}, false},
+				{toolscontract.FlowQueryOptions{Packages: []string{"another"}}, false},
+				{toolscontract.FlowQueryOptions{NodeKinds: []basetypes.NodeKind{basetypes.KindFile}}, false},
+			} {
+				existing, err := service.ExistingEndpoints(ctx, []string{target.ID}, toolscontract.FlowPathRequest{FlowQueryOptions: tc.options})
+				if err != nil || existing[target.ID] != tc.want {
+					t.Fatalf("endpoint admission = %v, %v, want %v for %+v", existing, err, tc.want, tc.options)
+				}
+			}
+			traced, err := service.Query(ctx, toolscontract.FlowPathRequest{
+				SourceIDs: []string{caller.ID}, TargetIDs: []string{target.ID},
+				FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, ScopeID: scopeID},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, gap := range traced.Gaps {
+				boundary := gap.BoundaryEdge
+				if boundary != nil && boundary.To == target.ID && boundary.UnresolvedTarget != nil && boundary.UnresolvedTarget.Name == target.Name {
+					return
+				}
+			}
+			t.Fatalf("expected virtual boundary evidence, got %+v", traced.Gaps)
+		})
+	}
+}
+
 // TestDataQueriesExcludeExecutionWithoutSpendingPathBudget checks both native backends.
 func TestDataQueriesExcludeExecutionWithoutSpendingPathBudget(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {
