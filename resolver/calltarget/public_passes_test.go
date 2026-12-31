@@ -7,7 +7,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/resolutionmetrics"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/modelutils/edgededup"
 )
 
 // TestPublicResolverPassesHandleEmptyGraph verifies empty-graph pass boundaries.
@@ -111,6 +113,64 @@ func TestResolvePendingDataflowFactsResolvesSimpleLocalArg(t *testing.T) {
 	if !hasEdgeKindTo(edges, basetypes.EdgeArgOf, target.ID) {
 		t.Fatalf("materialized simple-local edge = %#v", edges)
 	}
+}
+
+// TestResolveNativePendingDataflowFact verifies virtual sources detach before graph publication.
+func TestResolveNativePendingDataflowFact(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	scopeID, err := scope.BuildScopeID("workspace", "repository", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignScopeID, err := scope.BuildScopeID("workspace", "repository", "foreign")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Driver", FilePath: "main.go"}
+	local := &basetypes.Node{Kind: basetypes.KindLocal, Name: "input", FilePath: "main.go", StartLine: 4}
+	target := &basetypes.Node{Kind: basetypes.KindFunction, Name: "accept", FilePath: "main.go"}
+	for _, node := range []*basetypes.Node{caller, local, target} {
+		node.WorkspaceID, node.RepoPrefix, node.ProjectID, node.ScopeID = "workspace", "repository", "project", scopeID
+		node.Language = basetypes.LanguageGo
+		node.ID = node.IdentityTarget().NativeNodeID()
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := graph.AddEdgeContext(ctx, &basetypes.Edge{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf}); err != nil {
+		t.Fatal(err)
+	}
+	source := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: local.Name, FilePath: local.FilePath, ScopeID: local.ScopeID}
+	source.ID = source.NativeNodeID()
+	edge := &basetypes.Edge{From: source.ID, UnresolvedSource: source.Clone(), To: target.ID, Kind: basetypes.EdgeArgOf, SourceFile: local.FilePath, Line: 7,
+		Meta: map[string]any{basetypes.MetaCallerCallable: caller.ID}}
+	extraction := &basetypes.ExtractionResult{Edges: []*basetypes.Edge{edge}}
+	edgededup.DetachPendingDataflowFacts(extraction)
+	if len(extraction.Edges) != 0 || len(extraction.PendingDataflowFacts) != 1 {
+		t.Fatalf("virtual source was not detached: %+v", extraction)
+	}
+	fact := extraction.PendingDataflowFacts[0]
+	mismatched := basetypes.CloneDataflowFact(fact)
+	mismatched.UnresolvedSource.Name = "wrong"
+	foreign := basetypes.CloneDataflowFact(fact)
+	foreign.UnresolvedSource.ScopeID = foreignScopeID
+	foreign.SourceKey = foreign.UnresolvedSource.NativeNodeID()
+	foreign.UnresolvedSource.ID = foreign.SourceKey
+	remaining, count, err := New(graph).ResolvePendingDataflowFacts(ctx, []basetypes.DataflowFact{mismatched, foreign, fact})
+	if err != nil || count != 1 || len(remaining) != 2 || remaining[0].UnresolvedSource.Name != "wrong" || remaining[1].SourceKey != foreign.SourceKey {
+		t.Fatalf("pending source resolution: (%+v, %d, %v)", remaining, count, err)
+	}
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, graph, local.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, materialized := range edges {
+		if materialized.Kind == basetypes.EdgeArgOf && materialized.To == target.ID && materialized.UnresolvedSource == nil {
+			return
+		}
+	}
+	t.Fatalf("resolved native operand binding missing: %+v", edges)
 }
 
 func hasEdgeKindTo(edges []*basetypes.Edge, kind basetypes.EdgeKind, targetID string) bool {

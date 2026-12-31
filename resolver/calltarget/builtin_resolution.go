@@ -496,16 +496,17 @@ func (r *Resolver) resolvePendingDataflowFactsInContext(ctx context.Context, fac
 		if err := ctx.Err(); err != nil {
 			return append(remaining, fact), resolved, err
 		}
-		pending := fact.ToEdge(fact.SourceKey)
-		if pending == nil || !basetypes.IsCanonicalUnresolvedTarget(pending.From) {
+		source, unresolved := fact.UnresolvedSourceInfo()
+		if !unresolved {
 			remaining = append(remaining, fact)
 			continue
 		}
-		name := unresolvedFromName(pending.From)
+		name := virtualSourceName(source)
 		if name == "" {
 			remaining = append(remaining, fact)
 			continue
 		}
+		pending := fact.ToEdge(fact.SourceKey)
 		from, err := r.resolveUnresolvedFromCandidate(resolverCtx, pending, name)
 		if err != nil {
 			return append(remaining, fact), resolved, err
@@ -514,7 +515,9 @@ func (r *Resolver) resolvePendingDataflowFactsInContext(ctx context.Context, fac
 			remaining = append(remaining, fact)
 			continue
 		}
-		if basetypes.IsResolvedTarget(pending.To) && resolverCtx.nodeByID[pending.To] == nil {
+		_, nativeTargetErr := basetypes.ParseNativeID(pending.To)
+		needsNode := basetypes.IsResolvedTarget(pending.To) || nativeTargetErr == nil && !pending.HasUnresolvedTarget()
+		if needsNode && resolverCtx.nodeByID[pending.To] == nil {
 			remaining = append(remaining, fact)
 			continue
 		}

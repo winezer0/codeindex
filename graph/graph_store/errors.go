@@ -206,7 +206,7 @@ func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
 		if edge == nil {
 			continue
 		}
-		if !isMaterializedEndpointID(edge.From) {
+		if edge.UnresolvedSource != nil || !isMaterializedEndpointID(edge.From) {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
 		if !edge.HasUnresolvedTarget() && !isMaterializedEndpointID(edge.To) {
@@ -271,7 +271,7 @@ func validateScopedPersistedEdges(edges []*basetypes.Edge, classes endpointClass
 		if edge == nil {
 			continue
 		}
-		if edge.From == "" || classes.classify(edge.From) != endpointResolved {
+		if edge.UnresolvedSource != nil || edge.From == "" || classes.classify(edge.From) != endpointResolved {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
 		if edge.To == "" || classes.classifyTarget(edge) == endpointInvalid {

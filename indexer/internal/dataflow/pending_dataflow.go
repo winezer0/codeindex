@@ -20,7 +20,8 @@ func RescopePendingFact(fact *basetypes.DataflowFact, options ScopeOptions) {
 	if fact == nil {
 		return
 	}
-	scopeID := basetypes.ToNodeFromID(fact.SourceKey).ScopeID
+	source, _ := fact.UnresolvedSourceInfo()
+	scopeID := source.ScopeID
 	if scopeID == "" && options.ProjectIDForFile != nil && options.ScopeIDForProject != nil {
 		if projectID := options.ProjectIDForFile(fact.SourceFile); projectID != "" {
 			if resolved, err := options.ScopeIDForProject(projectID); err == nil {
@@ -31,11 +32,13 @@ func RescopePendingFact(fact *basetypes.DataflowFact, options ScopeOptions) {
 	if scopeID == "" {
 		return
 	}
-	if basetypes.ToNodeFromID(fact.SourceKey).ScopeID == "" {
-		fact.SourceKey = basetypes.RescopeToNodeID(fact.SourceKey, scopeID)
+	if source.ScopeID == "" {
+		fact.RescopeSource(scopeID)
 	}
-	if basetypes.ToNodeFromID(fact.TargetID).ScopeID == "" {
-		fact.TargetID = basetypes.RescopeToNodeID(fact.TargetID, scopeID)
+	target := basetypes.Edge{To: fact.TargetID, UnresolvedTarget: fact.UnresolvedTarget}
+	if target.TargetIdentity().ScopeID == "" {
+		target.RescopeTarget(scopeID)
+		fact.TargetID, fact.UnresolvedTarget = target.To, target.UnresolvedTarget
 	}
 }
 
@@ -83,24 +86,22 @@ func DetachPreexistingDataflowEdges(ctx context.Context, graph graph_store.Conte
 			return err
 		}
 		for edge := range seq {
-			if edge == nil || !basetypes.IsCanonicalUnresolvedTarget(edge.From) {
+			if _, unresolved := edge.UnresolvedSourceInfo(); !unresolved {
 				continue
+			}
+			if store == nil {
+				return errors.New("pending dataflow store is unavailable")
 			}
 			fact := basetypes.DataflowFactFromEdge(edge)
 			if rescope != nil {
 				rescope(&fact)
 			}
-			removed, err := graph.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)})
-			if err != nil {
+			// Keep the original edge readable until the pending store accepts its evidence.
+			if err := store.Append(ctx, []basetypes.DataflowFact{fact}); err != nil {
 				return err
 			}
-			if removed > 0 {
-				if store == nil {
-					return errors.New("pending dataflow store is unavailable")
-				}
-				if err := store.Append(ctx, []basetypes.DataflowFact{fact}); err != nil {
-					return err
-				}
+			if _, err := graph.RemoveEdgesByKeyContext(ctx, []basetypes.EdgeKey{basetypes.EdgeKeyOf(edge)}); err != nil {
+				return err
 			}
 		}
 	}

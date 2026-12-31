@@ -112,6 +112,11 @@ func unresolvedFromName(from string) string {
 	if !ok {
 		return ""
 	}
+	return virtualSourceName(tn)
+}
+
+// virtualSourceName projects the symbol used to find a source candidate.
+func virtualSourceName(tn basetypes.ToNode) string {
 	if tn.TypeName != "" {
 		return simpleTypeName(tn.TypeName)
 	}
@@ -131,7 +136,7 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
 	clone := *e
-	clone.From = newFrom
+	clone.SetSourceID(newFrom)
 	if origin != "" {
 		clone.Origin = origin
 	}

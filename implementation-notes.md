@@ -1,3 +1,11 @@
+## 2027-01-01 Resolve native provisional dataflow sources
+
+Scoped index preparation carries the parser's provisional source facts through pending dataflow detachment and updates the compact ID and callee reference together. Pending facts keep their source identity through spill, re-scope and replay. The resolver validates the source fields against the prepared ID and publishes a relation only after finding a materialized source. Scoped graph validation rejects an edge with source-placeholder facts. This leaves the persisted edge schema unchanged.
+
+The regressions cover re-scope before and after detachment, spill serialization, independent retry snapshots and successful binding of an intact fact. Tampered and foreign-scope facts stay unresolved. If the pending store is unavailable or refuses a write, the original edge remains available. Indexer replay and the Go, TypeScript and Python index fixtures passed.
+
+Call target and identity packages passed at 81.0% and 94.9%. Graph store coverage was 73.4% direct and 82.8% across its store, Memory and SQLite suites. Pending storage coverage improved from a measured baseline of 58.5% to 79.5% directly and reached 80.6% with the targeted indexer consumers instrumented. Scoped vet passed.
+
 ## 2027-01-01 One strict path encoding
 
 The strict chain encoder and public evidence paths now use the same versioned Base36 ID. The public encoder still validates path continuity and supplies complete edge identities. Strict identities retain repeated nodes. Semantic representative selection uses a framed key of the complete normalized node and relation sequence, so the compact ID cannot fold distinct candidates. The query contract is v83. Public native evidence IDs and archive path bodies retain their previous encoding.

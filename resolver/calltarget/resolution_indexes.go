@@ -286,7 +286,7 @@ func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *baset
 	case basetypes.EdgeArgOf:
 		return r.resolveArgOfSourceCandidate(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
-		if call := lexicalProjectionCall(ctx, e); call != nil && basetypes.IsResolvedTarget(call.To) && ctx.nodeByID[call.To] != nil {
+		if call := lexicalProjectionCall(ctx, e); call != nil && !call.HasUnresolvedTarget() && ctx.nodeByID[call.To] != nil {
 			return call.To, nil
 		}
 		candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, name)

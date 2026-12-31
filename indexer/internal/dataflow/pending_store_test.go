@@ -9,6 +9,118 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// TestPendingNativeFactSurvivesSpillAndRescope verifies virtual identity outside the parser process.
+func TestPendingNativeFactSurvivesSpillAndRescope(t *testing.T) {
+	source := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "load", Language: basetypes.LanguageGo}
+	source.ID = source.NativeNodeID()
+	target := (basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value", IsResolved: true}).NativeNodeID()
+	store := NewStoreWithLimit(1)
+	defer store.Close()
+	fact := basetypes.DataflowFact{Kind: basetypes.EdgeReturnsTo, SourceKey: source.ID, UnresolvedSource: source.Clone(),
+		TargetID: target, CalleeTarget: source.ID, SourceFile: "main.go"}
+	if err := store.Append(t.Context(), []basetypes.DataflowFact{fact}); err != nil {
+		t.Fatal(err)
+	}
+	if store.file == nil {
+		t.Fatal("pending fact did not spill")
+	}
+	processed, err := store.Process(t.Context(), 1, func(batch []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+		RescopePendingFact(&batch[0], ScopeOptions{
+			ProjectIDForFile:  func(string) string { return "project" },
+			ScopeIDForProject: func(string) (string, error) { return "scope", nil },
+		})
+		actual, ok := batch[0].UnresolvedSourceInfo()
+		source.ScopeID = "scope"
+		source.ID = source.NativeNodeID()
+		if !ok || actual != source || batch[0].CalleeTarget != source.ID || batch[0].TargetID != target {
+			t.Fatalf("spilled source or target changed incorrectly: %+v", batch[0])
+		}
+		return nil, 1, nil
+	})
+	if err != nil || processed != 1 {
+		t.Fatalf("process resolved=%d err=%v", processed, err)
+	}
+}
+
+// TestPendingNativeFactRestoresIndependentMemorySnapshot checks retry ownership of source facts.
+func TestPendingNativeFactRestoresIndependentMemorySnapshot(t *testing.T) {
+	ctx := t.Context()
+	store := NewStore()
+	defer store.Close()
+	source := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "load"}
+	source.ID = source.NativeNodeID()
+	node := &basetypes.Node{Kind: basetypes.KindLocal, Name: "value"}
+	node.ID = node.IdentityTarget().NativeNodeID()
+	fact := basetypes.DataflowFact{Kind: basetypes.EdgeReturnsTo, SourceKey: source.ID, UnresolvedSource: source.Clone(),
+		TargetID: node.ID, CalleeTarget: source.ID}
+	if err := store.Append(ctx, []basetypes.DataflowFact{fact}); err != nil {
+		t.Fatal(err)
+	}
+	fact.UnresolvedSource.Name = "mutated input"
+	if _, err := store.Process(ctx, 0, func(batch []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+		batch[0].UnresolvedSource.Name = "mutated failed batch"
+		return nil, 0, context.Canceled
+	}); err != context.Canceled || !store.HasPending() {
+		t.Fatalf("processor failure did not retain its input: %v", err)
+	}
+	_, err := store.Process(ctx, 1, func(batch []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+		if actual, ok := batch[0].UnresolvedSourceInfo(); !ok || actual != source {
+			t.Fatalf("retry shared mutable source facts: %+v", batch[0])
+		}
+		AnnotatePendingDataflowProducers(&basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}, PendingDataflowFacts: batch})
+		return batch, 0, nil
+	})
+	if err != nil || node.Meta[basetypes.MetaCalleeTarget] != source.ID || !store.HasPending() {
+		t.Fatalf("retry lost its producer relation: meta=%+v err=%v", node.Meta, err)
+	}
+	if err := store.Reset(); err != nil || store.HasPending() {
+		t.Fatalf("pending facts survived a reset: %v", err)
+	}
+}
+
+// TestDetachNativeSourceRetainsEdgeOnStoreFailure guards the graph-to-pending handoff.
+func TestDetachNativeSourceRetainsEdgeOnStoreFailure(t *testing.T) {
+	ctx := t.Context()
+	graph := graph_memory.New()
+	source := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "load"}
+	source.ID = source.NativeNodeID()
+	edge := &basetypes.Edge{From: source.ID, UnresolvedSource: source.Clone(), To: "result", Kind: basetypes.EdgeReturnsTo}
+	if err := graph.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if err := DetachPreexistingDataflowEdges(ctx, graph, nil, nil); err == nil {
+		t.Fatal("detachment accepted an unavailable pending store")
+	}
+	limited := NewStoreWithLimits(1, 1)
+	defer limited.Close()
+	if err := DetachPreexistingDataflowEdges(ctx, graph, limited, nil); err == nil {
+		t.Fatal("pending spill unexpectedly accepted the source")
+	}
+	if edges, err := graph.GetOutEdgesContext(ctx, source.ID); err != nil || len(edges) != 1 {
+		t.Fatalf("failed detachment lost the source edge: %v, %v", edges, err)
+	}
+
+	store := NewStore()
+	defer store.Close()
+	if err := DetachPreexistingDataflowEdges(ctx, graph, store, func(fact *basetypes.DataflowFact) { fact.RescopeSource("scope") }); err != nil {
+		t.Fatal(err)
+	}
+	if edges, err := graph.GetOutEdgesContext(ctx, source.ID); err != nil || len(edges) != 0 {
+		t.Fatalf("successful detachment left the provisional edge: %v, %v", edges, err)
+	}
+	processed, err := store.Process(ctx, 1, func(batch []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+		source.ScopeID = "scope"
+		source.ID = source.NativeNodeID()
+		if actual, ok := batch[0].UnresolvedSourceInfo(); !ok || actual != source {
+			t.Fatalf("stored source facts were not retained: %+v", batch[0])
+		}
+		return nil, 1, nil
+	})
+	if err != nil || processed != 1 {
+		t.Fatalf("processed facts = %d, err = %v", processed, err)
+	}
+}
+
 func TestPendingDataflowStoreProcessesBatchesAndRetainsSurvivors(t *testing.T) {
 	store := NewStoreWithLimit(64)
 	defer store.Close()

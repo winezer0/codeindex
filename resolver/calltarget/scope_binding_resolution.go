@@ -120,7 +120,12 @@ func sameScopeTarget(ctx *ResolverContext, targetID, callerID string) bool {
 
 // resolveUnresolvedFromEdge selects the From endpoint resolution strategy by edge type.
 func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
-	name := unresolvedFromName(e.From)
+	var name string
+	if e.UnresolvedSource == nil {
+		name = unresolvedFromName(e.From)
+	} else if source, ok := e.UnresolvedSourceInfo(); ok {
+		name = virtualSourceName(source)
+	}
 	if name == "" {
 		return false, nil
 	}

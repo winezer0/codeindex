@@ -94,6 +94,35 @@ func TestScopeRewritePreservesNativeEndpointEncoding(t *testing.T) {
 	require.Equal(t, unresolved.UnresolvedTarget, result.PendingDataflowFacts[0].UnresolvedTarget)
 }
 
+// TestPendingNativeSourceScopeRewrite keeps live edges and detached facts consistent.
+func TestPendingNativeSourceScopeRewrite(t *testing.T) {
+	options := identityOptions(t)
+	target := identityNode("value")
+	target.ID = target.IdentityTarget().NativeNodeID()
+	source := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "pending", Language: basetypes.LanguageGo}
+	source.ID = source.NativeNodeID()
+	edge := &basetypes.Edge{From: source.ID, UnresolvedSource: source.Clone(), To: target.ID, Kind: basetypes.EdgeReturnsTo,
+		Meta: map[string]any{basetypes.MetaCalleeTarget: source.ID}}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{target}, Edges: []*basetypes.Edge{edge},
+		PendingDataflowFacts: []basetypes.DataflowFact{basetypes.DataflowFactFromEdge(edge)}}
+	_, _, err := ApplyIdentityScope(t.Context(), options, result)
+	require.NoError(t, err)
+	oldID := source.ID
+	source.ScopeID = options.ScopeID
+	source.ID = source.NativeNodeID()
+	require.NotEqual(t, oldID, source.ID)
+	require.Equal(t, source.ID, edge.From)
+	require.Equal(t, source.ID, edge.Meta[basetypes.MetaCalleeTarget])
+	require.Equal(t, target.ID, edge.To)
+
+	fact := result.PendingDataflowFacts[0]
+	actual, ok := fact.UnresolvedSourceInfo()
+	require.True(t, ok)
+	require.Equal(t, source, actual)
+	require.Equal(t, source.ID, fact.CalleeTarget)
+	require.Equal(t, target.ID, fact.TargetID)
+}
+
 // TestReceiverContentScopeRewrite preserves both direct and pending content references.
 func TestReceiverContentScopeRewrite(t *testing.T) {
 	options := identityOptions(t)

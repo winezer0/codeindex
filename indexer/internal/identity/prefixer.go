@@ -75,8 +75,9 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 		}
 		if id, ok := idMap[fact.SourceKey]; ok {
 			fact.SourceKey = id
+			fact.UnresolvedSource = nil
 		} else if fact.SourceKey != "" && !dataflowFactIsExternal(fact) {
-			fact.SourceKey = basetypes.RescopeToNodeID(fact.SourceKey, options.ScopeID)
+			fact.RescopeSource(options.ScopeID)
 		}
 		if id, ok := idMap[fact.TargetID]; ok {
 			fact.TargetID = id
@@ -312,7 +313,9 @@ func rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, repoPr
 		}
 		edge.SourceFile = ScopedFilePath(edge.SourceFile)
 		if id, ok := idMap[edge.From]; ok {
-			edge.From = id
+			edge.SetSourceID(id)
+		} else if edge.UnresolvedSource != nil && !basetypes.IsExternalEdge(edge) {
+			edge.RescopeVirtualSource(scopeID)
 		}
 		rewriteScopedMetadataIDs(edge.Meta, idMap)
 		graphboundary.RewriteCandidateMetadataIDs(edge, idMap)

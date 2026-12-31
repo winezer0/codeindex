@@ -249,6 +249,10 @@ func needsFromResolution(e *basetypes.Edge) bool {
 	if e.Kind != basetypes.EdgeArgOf && e.Kind != basetypes.EdgeValueFlow && e.Kind != basetypes.EdgeReturnsTo {
 		return false
 	}
+	if e.UnresolvedSource != nil {
+		_, unresolved := e.UnresolvedSourceInfo()
+		return unresolved
+	}
 	return isUnresolvedEndpoint(e.From)
 }
 

@@ -178,9 +178,9 @@ func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.Pe
 			}
 			reason := "invalid_dataflow_endpoint_after_resolution"
 			pending := fact.ToEdge(fact.SourceKey)
-			if pending != nil && basetypes.IsCanonicalUnresolvedTarget(pending.From) {
+			if _, unresolved := fact.UnresolvedSourceInfo(); unresolved {
 				reason = "source_unresolved_after_resolution"
-			} else if pending != nil && basetypes.IsCanonicalUnresolvedTarget(pending.To) {
+			} else if pending.HasUnresolvedTarget() {
 				reason = "target_unresolved_after_resolution"
 			}
 			evidence = append(evidence, PendingDataflowEvidence{

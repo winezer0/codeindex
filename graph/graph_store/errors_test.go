@@ -206,6 +206,12 @@ func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) 
 	if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved, To: resolved, Kind: basetypes.EdgeCalls}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
 		t.Fatalf("calls edge error = %v, want %v", err, ErrPersistedEdgeEndpoint)
 	}
+	native := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run"}
+	native.ID = native.NativeNodeID()
+	edge := &basetypes.Edge{From: native.ID, UnresolvedSource: native.Clone(), To: resolved, Kind: basetypes.EdgeReturnsTo}
+	if err := ValidateScopedPersistedEdges([]*basetypes.Edge{edge}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
+		t.Fatalf("native source error = %v, want %v", err, ErrPersistedEdgeEndpoint)
+	}
 }
 func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testing.T) {
 	scopeID := "scope-a"

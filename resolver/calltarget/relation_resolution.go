@@ -213,8 +213,16 @@ func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *baset
 func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) *basetypes.Node {
 	var found *basetypes.Node
 	callerID := edgeCallerCallableID(e)
+	var sourceScope string
+	if e.UnresolvedSource != nil {
+		source, _ := e.UnresolvedSourceInfo()
+		sourceScope = source.ScopeID
+	}
 	for _, candidate := range ctx.nodesByName[name] {
 		if !isValueNodeCandidate(candidate) {
+			continue
+		}
+		if sourceScope != "" && sourceScope != candidate.ScopeID {
 			continue
 		}
 		if callerID != "" && !valueCandidateBelongsToCaller(ctx, candidate.ID, callerID) {
