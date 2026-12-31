@@ -80,6 +80,10 @@ func lexicalValueInvocation(edge *basetypes.Edge, receiver string) bool {
 	if lexicalReceiverInvocation(edge, receiver) {
 		return true
 	}
+	// A contextual receiver expression denotes member access, not invocation of the receiver value.
+	if expression, _ := edge.Meta[basetypes.MetaJavaTypeExpression].(string); expression != "" {
+		return false
+	}
 	if hasReceiverHint(edge) {
 		return false
 	}

@@ -15,6 +15,9 @@ func TestJavaBindingRevisionRejectsPreviousGraphs(t *testing.T) {
 		{"parser", func(m *ContractMetadata) { m.ParserContractRevision = 150 }},
 		{"extractor", func(m *ContractMetadata) { m.ExtractorRevisions["java"] = 73 }},
 		{"resolver", func(m *ContractMetadata) { m.ResolverRuleRevision = 153 }},
+		{"receiver identity parser", func(m *ContractMetadata) { m.ParserContractRevision = 151 }},
+		{"receiver identity extractor", func(m *ContractMetadata) { m.ExtractorRevisions["java"] = 74 }},
+		{"callshape and contextual receiver", func(m *ContractMetadata) { m.ResolverRuleRevision = 154 }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			previous := currentMetadata()

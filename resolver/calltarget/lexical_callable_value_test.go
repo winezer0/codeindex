@@ -64,3 +64,20 @@ func TestLexicalReceiverInvocationBoundaries(t *testing.T) {
 		})
 	}
 }
+
+// TestLexicalValueInvocationRetainsContextualMemberIdentity distinguishes object members from SAM calls.
+func TestLexicalValueInvocationRetainsContextualMemberIdentity(t *testing.T) {
+	for _, test := range []struct {
+		name, receiver, method string
+		want                   bool
+	}{
+		{"contextual member", "", "length", false},
+		{"functional protocol", "java.util.function.Function<String, String>", "apply", true},
+		{"functional object member", "java.util.function.Function<String, String>", "toString", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			edge := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: test.method, Language: basetypes.LanguageJava}).ToNodeID(), Meta: map[string]any{basetypes.MetaJavaTypeExpression: `{"name":"value"}`}}
+			require.Equal(t, test.want, lexicalValueInvocation(edge, test.receiver))
+		})
+	}
+}
