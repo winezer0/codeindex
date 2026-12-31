@@ -528,6 +528,7 @@ func queryNodesRowsWithDecoder(ctx context.Context, queryer interface {
 	return scanNodeRows(rows, err, decode)
 }
 
+// scanNodeRows decodes and closes the node query result.
 func scanNodeRows(rows *sql.Rows, err error, decode func(interface{ Scan(...any) error }) (*basetypes.Node, error)) ([]*basetypes.Node, error) {
 	if err != nil {
 		return nil, backendErr("query_nodes", err)

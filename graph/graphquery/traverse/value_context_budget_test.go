@@ -14,7 +14,7 @@ func TestValueContextBudget(t *testing.T) {
 	state := pathState{node: "source", callFrames: []taintCallFrame{{}}}
 	policy := Policy{Budget: Budget{MaxContextDepth: 1}}
 	require.True(t, exceedsValueContextBudget(state, edge, false, policy))
-	filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{edge}, false, policy)
+	filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{edge}, false, policy, false)
 	require.Empty(t, filtered)
 	require.Equal(t, []bindingGap{{Code: basetypes.GapValueContextBudget, Edge: edge}}, gaps)
 	policy.Budget.MaxContextDepth = 2

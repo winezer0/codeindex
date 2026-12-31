@@ -27,7 +27,7 @@ func filterOptions(policy Policy) FilterOptions {
 // filterTaintBindingEdges prevents a shared callable from returning through a
 // different invocation. Ownership and node reachability are not value proof.
 func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) ([]*basetypes.Edge, []string) {
-	filtered, gaps := filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+	filtered, gaps := filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy, false)
 	codes := make([]string, 0, len(gaps))
 	seen := make(map[string]bool, len(gaps))
 	for _, gap := range gaps {
@@ -39,7 +39,7 @@ func filterTaintBindingEdges(state pathState, edges []*basetypes.Edge, reverse b
 	return filtered, codes
 }
 
-func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy) ([]*basetypes.Edge, []bindingGap) {
+func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edge, reverse bool, policy Policy, siblingReturn bool) ([]*basetypes.Edge, []bindingGap) {
 	if len(edges) == 0 {
 		return edges, nil
 	}
@@ -47,7 +47,7 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 	var bindingGaps []bindingGap
 	for _, edge := range edges {
 		fact := basetypes.DataflowFactFromEdge(edge)
-		if !reverse && returnedValueIntoSiblingCall(state, edge) {
+		if siblingReturn && edge != nil && edge.Kind == basetypes.EdgeCalls && edge.From == state.node {
 			bindingGaps = append(bindingGaps, bindingGap{Code: basetypes.GapValueDefinitionMissing, Edge: edge})
 			continue
 		}
@@ -321,10 +321,6 @@ func pathEndsAtUnresolved(path Path) bool {
 	return edge != nil && edge.HasUnresolvedTarget()
 }
 
-func isContractSource(nodeID string) bool {
-	return basetypes.ToNodeFromID(nodeID).NodeKind == basetypes.KindContract
-}
-
 func pathHasSourceBinding(path Path) bool {
 	for _, edge := range path.Edges {
 		if _, ok := sourceBindingFromEdge(edge, ""); ok {
@@ -357,19 +353,6 @@ func taintTransitionAllowed(state pathState, edge *basetypes.Edge, reverse bool,
 		return true
 	}
 	return taintCarrierEdgeForEdge(edge)
-}
-
-// returnedValueIntoSiblingCall identifies a return being reused as an unrelated call execution.
-func returnedValueIntoSiblingCall(state pathState, edge *basetypes.Edge) bool {
-	if edge == nil || edge.Kind != basetypes.EdgeCalls || len(state.path.Edges) == 0 {
-		return false
-	}
-	previous := state.path.Edges[len(state.path.Edges)-1]
-	if previous == nil || previous.Kind != basetypes.EdgeValueFlow || previous.To != edge.From {
-		return false
-	}
-	kind := basetypes.ToNodeFromID(previous.From).NodeKind
-	return (kind == basetypes.KindLocal || kind == basetypes.KindParam) && basetypes.IsCallableNodeKind(previous.TargetIdentity().NodeKind)
 }
 
 func taintCarrierEdgeForEdge(edge *basetypes.Edge) bool {

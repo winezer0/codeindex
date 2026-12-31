@@ -22,7 +22,7 @@ func TestLocalCaptureFrames(t *testing.T) {
 			changed.Meta = map[string]any{basetypes.MetaCallableCaptureInvocation: true, basetypes.MetaCallerCallable: "owner", basetypes.MetaCallSiteID: "invoke", basetypes.MetaOccurrenceID: "invoke:0"}
 			changed.Meta[key] = "other"
 			require.Equal(t, frames, transitionCaptureFrames(frames, &changed, true, "owner", Policy{}))
-			_, gaps := filterTaintBindingEdgesWithEvidence(pathState{callFrames: frames}, []*basetypes.Edge{&changed}, true, Policy{})
+			_, gaps := filterTaintBindingEdgesWithEvidence(pathState{callFrames: frames}, []*basetypes.Edge{&changed}, true, Policy{}, false)
 			require.Equal(t, gapCallSiteConflict, gaps[0].Code)
 		})
 	}
@@ -42,7 +42,7 @@ func TestCreatorInvocationFrames(t *testing.T) {
 	factory := creatorCallFrame(creator)
 	require.True(t, factory.matchesReturn(result, basetypes.DataflowFactFromEdge(result)))
 	state := pathState{source: taintSourceBinding{ID: "input", CarrierID: "input"}, callFrames: []taintCallFrame{factory}}
-	accepted, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{result}, false, Policy{Profile: basetypes.FlowTaint})
+	accepted, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{result}, false, Policy{Profile: basetypes.FlowTaint}, false)
 	require.Equal(t, []*basetypes.Edge{result}, accepted)
 	require.Empty(t, gaps)
 	reverse, ok := reverseCallFrameFromReturn(result, basetypes.DataflowFactFromEdge(result))
@@ -62,7 +62,7 @@ func TestCreatorInvocationFrames(t *testing.T) {
 			creator.Apply(&edge)
 			edge.Meta[key] = "other"
 			require.False(t, factory.matchesReturn(&edge, basetypes.DataflowFactFromEdge(&edge)))
-			accepted, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{&edge}, false, Policy{Profile: basetypes.FlowTaint})
+			accepted, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{&edge}, false, Policy{Profile: basetypes.FlowTaint}, false)
 			require.Empty(t, accepted)
 			require.Equal(t, []bindingGap{{Code: gapCallSiteConflict, Edge: &edge}}, gaps)
 		})

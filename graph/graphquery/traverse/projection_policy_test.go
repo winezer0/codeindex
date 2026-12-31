@@ -476,7 +476,7 @@ func TestTaintProfileRequiresBindingFromContractSource(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
 	source := &basetypes.Node{Kind: basetypes.KindContract, Name: "http::GET::/source", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}}
-	source.InitNodeID()
+	source.ID = source.IdentityTarget().NativeNodeID()
 	for _, node := range []*basetypes.Node{source, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction}, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction}} {
 		if err := graph.AddNodeContext(ctx, node); err != nil {
 			t.Fatal(err)
@@ -717,11 +717,22 @@ func TestTaintCarrierRejectsUnboundReadsAndWrites(t *testing.T) {
 
 // TestTaintReturnDoesNotExecuteSiblingCalls keeps returned values out of unrelated calls.
 func TestTaintReturnDoesNotExecuteSiblingCalls(t *testing.T) {
-	owner := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "owner", IsResolved: true}).ToNodeID()
-	local := (basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "result", IsResolved: true}).ToNodeID()
-	parameter := (basetypes.ToNode{NodeKind: basetypes.KindParam, Name: "result", IsResolved: true}).ToNodeID()
-	callable := (basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "callback", IsResolved: true}).ToNodeID()
+	store := graph_memory.New()
+	add := func(kind basetypes.NodeKind, name string) string {
+		node := &basetypes.Node{Kind: kind, Name: name}
+		node.ID = node.IdentityTarget().NativeNodeID()
+		if err := store.AddNodeContext(t.Context(), node); err != nil {
+			t.Fatal(err)
+		}
+		return node.ID
+	}
+	owner := add(basetypes.KindFunction, "owner")
+	local := add(basetypes.KindLocal, "result")
+	parameter := add(basetypes.KindParam, "result")
+	callable := add(basetypes.KindClosure, "callback")
 	call := &basetypes.Edge{From: owner, To: callable, Kind: basetypes.EdgeCalls}
+	policy := Policy{Profile: basetypes.FlowTaint}
+	consistency := newCallConsistency(newContextGraphView(store), policy)
 	for _, test := range []struct {
 		name     string
 		previous *basetypes.Edge
@@ -735,11 +746,16 @@ func TestTaintReturnDoesNotExecuteSiblingCalls(t *testing.T) {
 		{"missing_history", nil, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			state := pathState{}
+			state := pathState{node: owner}
 			if test.previous != nil {
 				state.path.Edges = []*basetypes.Edge{test.previous}
 			}
-			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{call}, false, Policy{Profile: basetypes.FlowTaint})
+			edges := []*basetypes.Edge{call}
+			siblingReturn, err := consistency.siblingReturn(t.Context(), state, edges, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, edges, false, policy, siblingReturn)
 			if got := len(filtered) > 0; got != test.want {
 				t.Fatalf("allowed=%v, want %v", got, test.want)
 			}
@@ -769,7 +785,7 @@ func TestInternalSourceReturnIsCandidate(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			state := pathState{source: taintSourceBinding{ID: "source", CarrierID: "callee"}, path: Path{Edges: []*basetypes.Edge{test.previous}}}
-			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{returned}, false, Policy{Profile: basetypes.FlowTaint})
+			filtered, gaps := filterTaintBindingEdgesWithEvidence(state, []*basetypes.Edge{returned}, false, Policy{Profile: basetypes.FlowTaint}, false)
 			if (len(filtered) != 0) != test.want {
 				t.Fatalf("filtered=%v, want candidate=%v", filtered, test.want)
 			}
@@ -963,7 +979,7 @@ func TestBindingGapsRetainDistinctEdges(t *testing.T) {
 		{From: "carrier", To: "field", Kind: basetypes.EdgeReads, SourceFile: "a.go", Line: 4, SourceCol: 2},
 		{From: "carrier", To: "field", Kind: basetypes.EdgeReads, SourceFile: "a.go", Line: 4, SourceCol: 8},
 	}
-	_, evidence := filterTaintBindingEdgesWithEvidence(pathState{root: "source", node: "carrier"}, edges, false, Policy{Profile: basetypes.FlowTaint})
+	_, evidence := filterTaintBindingEdgesWithEvidence(pathState{root: "source", node: "carrier"}, edges, false, Policy{Profile: basetypes.FlowTaint}, false)
 	var gaps []QueryGap
 	for _, item := range evidence {
 		gaps = appendQueryGap(gaps, QueryGap{Code: item.Code, From: "source", BreakpointNodeID: "carrier", BoundaryEdge: item.Edge})

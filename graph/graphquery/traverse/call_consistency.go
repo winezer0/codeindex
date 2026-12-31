@@ -3,6 +3,7 @@ package traverse
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/modelutils/graphcopy"
 )
@@ -13,6 +14,7 @@ type callConsistency struct {
 	view      *GraphView
 	calls     map[string][]*basetypes.Edge
 	limited   map[string]bool
+	nodeKinds map[string]basetypes.NodeKind
 	remaining int
 	owners    int
 }
@@ -27,7 +29,10 @@ func (c *callConsistency) filter(ctx context.Context, edges []*basetypes.Edge) (
 	var gaps []bindingGap
 	result := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
-		frame, inspect := consistencyFrame(edge)
+		frame, inspect, err := c.consistencyFrame(ctx, edge)
+		if err != nil {
+			return nil, nil, err
+		}
 		if !inspect {
 			result = append(result, edge)
 			continue
@@ -72,14 +77,14 @@ func (c *callConsistency) filter(ctx context.Context, edges []*basetypes.Edge) (
 }
 
 // consistencyFrame excludes execution, callback, async and shared-state relations.
-func consistencyFrame(edge *basetypes.Edge) (taintCallFrame, bool) {
+func (c *callConsistency) consistencyFrame(ctx context.Context, edge *basetypes.Edge) (taintCallFrame, bool, error) {
 	if edge == nil {
-		return taintCallFrame{}, false
+		return taintCallFrame{}, false, nil
 	}
 	fact := basetypes.DataflowFactFromEdge(edge)
 	if isAsyncCallMode(fact.Mode) || validCallbackProjection(edge) || isCallbackCandidate(edge) ||
 		edge.Meta[basetypes.MetaAsyncCallbackInvocation] == true {
-		return taintCallFrame{}, false
+		return taintCallFrame{}, false, nil
 	}
 	callee := fact.CalleeTarget
 	switch edge.Kind {
@@ -93,14 +98,64 @@ func consistencyFrame(edge *basetypes.Edge) (taintCallFrame, bool) {
 		}
 	case basetypes.EdgeValueFlow:
 		if edge.Meta[basetypes.MetaContentModel] == nil || !fact.HasReturnIndex {
-			return taintCallFrame{}, false
+			return taintCallFrame{}, false, nil
 		}
 	default:
-		return taintCallFrame{}, false
+		return taintCallFrame{}, false, nil
 	}
 	frame := taintCallFrame{Caller: fact.CallerCallable, Callee: callee, CallSiteID: dataflowCallSite(fact), OccurrenceID: fact.OccurrenceID}
-	return frame, frame.Caller != "" && basetypes.IsResolvedTarget(frame.Callee) &&
-		basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(frame.Callee).NodeKind) && frame.CallSiteID != ""
+	if frame.Caller == "" || frame.CallSiteID == "" {
+		return frame, false, nil
+	}
+	kind, err := c.resolvedNodeKind(ctx, frame.Callee)
+	return frame, basetypes.IsCallableNodeKind(kind), err
+}
+
+// resolvedNodeKind caches authoritative declaration kinds for this traversal.
+func (c *callConsistency) resolvedNodeKind(ctx context.Context, id string) (basetypes.NodeKind, error) {
+	if kind, known := c.nodeKinds[id]; known {
+		return kind, nil
+	}
+	var kind basetypes.NodeKind
+	if legacy := basetypes.ToNodeFromID(id); legacy.IsResolved {
+		kind = legacy.NodeKind
+	} else if _, err := basetypes.ParseNativeID(id); err == nil {
+		node, err := graph_store.ReadNodeStrict(ctx, c.view.ContextReader(), id)
+		if err != nil {
+			return "", err
+		}
+		if node != nil {
+			kind = node.Kind
+		}
+	}
+	if c.nodeKinds == nil {
+		c.nodeKinds = make(map[string]basetypes.NodeKind)
+	}
+	c.nodeKinds[id] = kind
+	return kind, nil
+}
+
+// siblingReturn identifies a returned local value that must not enter a sibling execution edge.
+func (c *callConsistency) siblingReturn(ctx context.Context, state pathState, edges []*basetypes.Edge, reverse bool) (bool, error) {
+	if reverse || len(state.path.Edges) == 0 {
+		return false, nil
+	}
+	previous := state.path.Edges[len(state.path.Edges)-1]
+	if previous == nil || previous.Kind != basetypes.EdgeValueFlow || previous.To != state.node {
+		return false, nil
+	}
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.From != previous.To {
+			continue
+		}
+		from, err := c.resolvedNodeKind(ctx, previous.From)
+		if err != nil || from != basetypes.KindLocal && from != basetypes.KindParam {
+			return false, err
+		}
+		to, err := c.resolvedNodeKind(ctx, previous.To)
+		return basetypes.IsCallableNodeKind(to), err
+	}
+	return false, nil
 }
 
 // compatibleCallEvidence shares permissive call matching and rejects only same-occurrence contradictions.

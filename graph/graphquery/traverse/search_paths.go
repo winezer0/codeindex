@@ -69,6 +69,9 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 	consistency := newCallConsistency(e.view, policy)
 	adjacency := newTraversalAdjacency()
 	recorder := pathRecorder{ctx: ctx, view: e.view, targets: targets, reverse: reverse, policy: policy, boundaries: stringSet(policy.BoundaryNodeIDs)}
+	if policy.Profile == basetypes.FlowTaint {
+		recorder.contractRoots = make(map[string]bool)
+	}
 	for len(frontier) > 0 && processedStates < policy.Budget.MaxStates {
 		if cancelled(ctx) {
 			recordQueryBound(&result, graphquery.TruncationCancelled, 0)
@@ -125,6 +128,16 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 		stop := false
 		for index, state := range current {
 			processedStates++
+			if state.depth == 0 && policy.Profile == basetypes.FlowTaint {
+				kind, err := consistency.resolvedNodeKind(ctx, state.root)
+				if err != nil {
+					result.Error = err
+					return result
+				}
+				if kind == basetypes.KindContract {
+					recorder.contractRoots[state.root] = true
+				}
+			}
 			if state.depth > result.Truncation.Depth {
 				result.Truncation.Depth = state.depth
 			}
@@ -151,7 +164,12 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				for _, gap := range gaps {
 					bindingGaps.add(QueryGap{Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
 				}
-				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy)
+				siblingReturn, err := consistency.siblingReturn(ctx, state, edges, reverse)
+				if err != nil {
+					result.Error = err
+					return result
+				}
+				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy, siblingReturn)
 				for _, gap := range gaps {
 					bindingGaps.add(QueryGap{Nature: consistency.accessDiagnosticNature(gap, state, reverse), Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
 				}
@@ -305,7 +323,7 @@ func (e *Engine) scopeTraversalEdges(ctx context.Context, edgesByNode map[string
 	return edgesByNode, rejected, nil
 }
 
-// Keep unresolved boundaries available to diagnostics even without a destination node row.
+// unresolvedTraversalDestination keeps diagnostic boundaries independent of node row availability.
 func unresolvedTraversalDestination(edge *basetypes.Edge, reverse bool) bool {
 	if reverse {
 		_, unresolved := edge.UnresolvedSourceInfo()

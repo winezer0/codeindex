@@ -17,6 +17,7 @@ type pathRecorder struct {
 	reverse                 bool
 	policy                  Policy
 	boundaries              map[string]struct{}
+	contractRoots           map[string]bool
 	unknown                 []pathState
 	omittedUnknown          int
 	dispatchCallSiteProofs  map[dispatchCallSiteKey]dispatchCallSiteProof
@@ -48,15 +49,10 @@ func (recorder *pathRecorder) record(result *QueryResult, state pathState, leaf 
 			}
 			return false
 		}
-		if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !state.source.valid() {
+		if policy.Profile == basetypes.FlowTaint && !state.source.valid() &&
+			(recorder.contractRoots[state.root] || sourceRequiresBinding(state.root, policy.SourceReturnIndexes)) {
 			result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: gapSourceBindingMissing, From: state.root, To: state.node})
 			return false
-		}
-		if policy.Profile == basetypes.FlowTaint && !isContractSource(state.root) {
-			if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) && !state.source.valid() {
-				result.Gaps = appendQueryGap(result.Gaps, graphquery.QueryGap{Code: gapSourceBindingMissing, From: state.root, To: state.node})
-				return false
-			}
 		}
 		path := state.path
 		if reverse {
@@ -96,13 +92,9 @@ func (recorder *pathRecorder) record(result *QueryResult, state pathState, leaf 
 		}
 		return true
 	}
-	if policy.Profile == basetypes.FlowTaint && isContractSource(state.root) && !state.source.valid() {
+	if policy.Profile == basetypes.FlowTaint && !state.source.valid() &&
+		(recorder.contractRoots[state.root] || sourceRequiresBinding(state.root, policy.SourceReturnIndexes)) {
 		return false
-	}
-	if policy.Profile == basetypes.FlowTaint && !isContractSource(state.root) {
-		if sourceRequiresBinding(state.root, policy.SourceReturnIndexes) && !state.source.valid() {
-			return false
-		}
 	}
 	path := state.path
 	if reverse {

@@ -38,7 +38,7 @@ func checkHTTPStateBackend(t *testing.T, backend string) {
 	require.Empty(t, indexed.FailedFiles, "%+v", indexed.Errors)
 	nodes := graph_testutil.AllNodes(t, t.Context(), store)
 	edges := graph_testutil.AllEdges(t, t.Context(), store)
-	checkHTTPStateRestyReceiverIdentity(t, edges)
+	checkHTTPStateRestyReceiverIdentity(t, httpNodesByID(nodes), edges)
 	checkHTTPStateQueries(t, store)
 	require.NoError(t, idx.Close())
 	store = reopen()
@@ -48,14 +48,14 @@ func checkHTTPStateBackend(t *testing.T, backend string) {
 }
 
 // checkHTTPStateRestyReceiverIdentity keeps opaque state writes from replacing the typed Client receiver.
-func checkHTTPStateRestyReceiverIdentity(t *testing.T, edges []*basetypes.Edge) {
+func checkHTTPStateRestyReceiverIdentity(t *testing.T, nodes map[string]*basetypes.Node, edges []*basetypes.Edge) {
 	t.Helper()
 	seen := map[string]bool{}
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.SourceFile != "state.go" {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := httpEdgeTargetIdentity(nodes, edge)
 		if target.SymbolName() != "R" {
 			continue
 		}

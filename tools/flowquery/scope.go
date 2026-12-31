@@ -85,6 +85,7 @@ func nativeVirtualTarget(id string, incoming []*basetypes.Edge) (basetypes.ToNod
 	return target, nil
 }
 
+// matchesVirtualTarget applies the public endpoint filters to a virtual graph target.
 func matchesVirtualTarget(target basetypes.ToNode, filter toolscontract.ScopeFilter, req toolscontract.FlowPathRequest) bool {
 	pseudo := &basetypes.Node{Kind: target.NodeKind, Language: target.Language, PkgName: target.PkgName,
 		RepoPrefix: target.RepoPrefix, WorkspaceID: target.WorkspaceID, ProjectID: target.ProjectID, ScopeID: target.ScopeID}

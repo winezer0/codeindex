@@ -31,7 +31,7 @@ func TestAsyncBoundaryBothDirections(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		for _, kind := range []basetypes.EdgeKind{basetypes.EdgeSpawns, basetypes.EdgeCalls, basetypes.EdgeArgOf} {
 			edge := &basetypes.Edge{From: "source", To: "target", Kind: kind, Meta: map[string]any{basetypes.MetaMode: basetypes.MetaModeGoroutine}}
-			filtered, gaps := filterTaintBindingEdgesWithEvidence(pathState{}, []*basetypes.Edge{edge}, reverse, Policy{})
+			filtered, gaps := filterTaintBindingEdgesWithEvidence(pathState{}, []*basetypes.Edge{edge}, reverse, Policy{}, false)
 			require.Empty(t, filtered)
 			require.Equal(t, []bindingGap{{Code: gapAsyncContextUnsupported, Edge: edge}}, gaps)
 		}

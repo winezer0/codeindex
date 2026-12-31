@@ -23,9 +23,10 @@ func checkHTTPFetchCallbackChain(t *testing.T, store graph_store.Store, engine *
 // checkHTTPFetchReturnChain checks the external return across the specified producer and consumer.
 func checkHTTPFetchReturnChain(t *testing.T, store graph_store.Store, engine *traverse.Engine, target *basetypes.Node, owner string) {
 	t.Helper()
+	nodes := httpNodesByID(graph_testutil.AllNodes(t, t.Context(), store))
 	var source string
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
-		if edge.Kind == basetypes.EdgeCalls && basetypes.ToNodeFromID(edge.From).Name == owner && basetypes.ToNodeFromID(edge.To).Name == "fetch" {
+		if caller := nodes[edge.From]; edge.Kind == basetypes.EdgeCalls && caller != nil && caller.Name == owner && httpEdgeTargetIdentity(nodes, edge).Name == "fetch" {
 			source = edge.To
 			break
 		}
@@ -71,11 +72,12 @@ func checkHTTPUnmodeledResult(t *testing.T, store graph_store.Store, target *bas
 // checkHTTPCatalogMethods requires exact resolved native method identities without asserting content completeness.
 func checkHTTPCatalogMethods(t *testing.T, store graph_store.Store, methods []httpCatalogMethod) {
 	found := map[httpCatalogMethod]bool{}
+	nodes := httpNodesByID(graph_testutil.AllNodes(t, t.Context(), store))
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
 		if edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := httpEdgeTargetIdentity(nodes, edge)
 		if target.IsResolved {
 			found[httpCatalogMethod{packagePath: target.PkgName, receiver: target.TypeName, name: target.Name}] = true
 		}
@@ -105,18 +107,37 @@ func exactHTTPClientModel(language, client string) string {
 // checkHTTPConsumerModels requires native exact consumer bindings, beyond conservative reachability.
 func checkHTTPConsumerModels(t *testing.T, store graph_store.Store, model string, names []string) {
 	found := make(map[string]bool)
+	nodes := httpNodesByID(graph_testutil.AllNodes(t, t.Context(), store))
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
 		if edge.Kind != basetypes.EdgeReturnsTo || edge.Meta[basetypes.MetaContentModel] != model {
 			continue
 		}
-		name := basetypes.ToNodeFromID(edge.From).Name
-		found[name] = true
+		if source := nodes[edge.From]; source != nil {
+			found[source.Name] = true
+		}
 		require.Equal(t, basetypes.ValueProofVerified, edge.Meta[basetypes.MetaValueProof])
 		require.Equal(t, true, edge.Meta[basetypes.MetaIndependentReturn])
 	}
 	for _, name := range names {
 		require.True(t, found[name], "missing native consumer model: %s/%s; found=%v", model, name, found)
 	}
+}
+
+// httpNodesByID maps graph declarations for assertions that inspect endpoint identity.
+func httpNodesByID(nodes []*basetypes.Node) map[string]*basetypes.Node {
+	byID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		byID[node.ID] = node
+	}
+	return byID
+}
+
+// httpEdgeTargetIdentity reads a declaration or the structured virtual endpoint.
+func httpEdgeTargetIdentity(nodes map[string]*basetypes.Node, edge *basetypes.Edge) basetypes.ToNode {
+	if node := nodes[edge.To]; node != nil {
+		return node.IdentityTarget()
+	}
+	return edge.TargetIdentity()
 }
 
 // checkHTTPConsumerResult requires the exact consumer model at this particular result binding.

@@ -29,7 +29,7 @@ func TestIncomingCandidateBatchRetainsEveryTarget(t *testing.T) {
 func TestRawCallbackSourceRetainsBoundaryGap(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		edge := &basetypes.Edge{Kind: basetypes.EdgeArgOf, From: "value", To: "unknown", Meta: map[string]any{basetypes.MetaRefContext: basetypes.RefContextCallback}}
-		filtered, gaps := filterTaintBindingEdgesWithEvidence(pathState{}, []*basetypes.Edge{edge}, reverse, Policy{})
+		filtered, gaps := filterTaintBindingEdgesWithEvidence(pathState{}, []*basetypes.Edge{edge}, reverse, Policy{}, false)
 		require.Empty(t, filtered)
 		require.Equal(t, []bindingGap{{Code: basetypes.GapCallbackContextUnsupported, Edge: edge}}, gaps)
 	}
