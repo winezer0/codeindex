@@ -58,7 +58,8 @@ func TestForkExistingIndexSeparatesReferences(t *testing.T) {
 	require.Equal(t, base.Reference.Value, copied.Reference.Value)
 	require.NotEqual(t, base.Reference.Scope.Namespace, copied.Reference.Scope.Namespace)
 
-	leftNode, rightNode := forkNode(common.ScopeID, "left"), forkNode(common.ScopeID, "right")
+	leftNode := forkNode(common.ScopeID, "left", basetypes.ToNode.InitToNodeID)
+	rightNode := forkNode(common.ScopeID, "right", basetypes.ToNode.InitToNodeID)
 	writes := make(chan error, 2)
 	go func() { writes <- left.AddNodeContext(ctx, leftNode) }()
 	go func() { writes <- right.AddNodeContext(ctx, rightNode) }()
@@ -83,6 +84,31 @@ func TestForkExistingIndexSeparatesReferences(t *testing.T) {
 	require.Equal(t, rightRef.Reference.Value, persisted.Reference.Value)
 	require.Equal(t, rightRef.Reference.Scope.Namespace, persisted.Reference.Scope.Namespace)
 	require.NotEqual(t, rightRef.Reference.Scope.Snapshot, persisted.Reference.Scope.Snapshot)
+}
+
+// TestForkNativeIndexSeparatesReferences checks snapshot ownership when both indexes keep the same native ID.
+func TestForkNativeIndexSeparatesReferences(t *testing.T) {
+	ctx := t.Context()
+	directory := t.TempDir()
+	source, fork := filepath.Join(directory, "source.sqlite"), filepath.Join(directory, "fork.sqlite")
+	common := sealedForkFixtureWithID(t, source, basetypes.ToNode.NativeNodeID)
+	require.NoError(t, ForkExistingIndex(ctx, source, fork))
+	left, err := graph_sqlite.OpenReadOnly(source)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, left.Close()) })
+	right, err := graph_sqlite.OpenReadOnly(fork)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, right.Close()) })
+
+	leftService, leftRef := lookupForkNode(t, left, common.ID)
+	rightService, rightRef := lookupForkNode(t, right, common.ID)
+	require.Equal(t, common.ID, leftRef.Reference.Value)
+	require.Equal(t, common.ID, rightRef.Reference.Value)
+	require.Equal(t, shortref.Node, leftRef.NativeKind)
+	require.Equal(t, shortref.Node, rightRef.NativeKind)
+	require.NotEqual(t, leftRef.Reference.Scope, rightRef.Reference.Scope)
+	checkForkResolution(t, leftService, leftRef, rightRef)
+	checkForkResolution(t, rightService, rightRef, leftRef)
 }
 
 // TestForkExistingIndexPublicationIsExclusive checks concurrent publication of a single destination.
@@ -182,8 +208,13 @@ func TestForkRejectsMissingInputs(t *testing.T) {
 	requireForkStagingRemoved(t, directory)
 }
 
-// sealedForkFixture writes one graph node using the current analysis contract.
+// sealedForkFixture preserves the historical ordinal reference fixture.
 func sealedForkFixture(t *testing.T, path string) *basetypes.Node {
+	t.Helper()
+	return sealedForkFixtureWithID(t, path, basetypes.ToNode.InitToNodeID)
+}
+
+func sealedForkFixtureWithID(t *testing.T, path string, encode func(basetypes.ToNode) string) *basetypes.Node {
 	t.Helper()
 	store, err := graph_sqlite.Open(path)
 	require.NoError(t, err)
@@ -194,17 +225,17 @@ func sealedForkFixture(t *testing.T, path string) *basetypes.Node {
 		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
 	}))
-	node := forkNode(scopeID, "common")
+	node := forkNode(scopeID, "common", encode)
 	require.NoError(t, store.AddNodeContext(t.Context(), node))
 	require.NoError(t, store.Seal(t.Context()))
 	return node
 }
 
 // forkNode returns a scoped canonical node.
-func forkNode(scopeID, name string) *basetypes.Node {
+func forkNode(scopeID, name string, encode func(basetypes.ToNode) string) *basetypes.Node {
 	node := &basetypes.Node{ScopeID: scopeID, Name: name, Kind: basetypes.KindFunction,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
-	node.InitNodeID()
+	node.ID = encode(node.IdentityTarget())
 	return node
 }
 

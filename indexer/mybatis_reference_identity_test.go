@@ -43,10 +43,12 @@ func checkMyBatisReferenceIdentity(t *testing.T, store graph_store.Store, ambigu
 	t.Helper()
 	local := map[string]string{}
 	external := map[string][]string{}
+	byID := map[string]*basetypes.Node{}
 	for _, node := range graph_testutil.AllNodes(t, t.Context(), store) {
 		if node.Name != "columns" && node.Name != "record" {
 			continue
 		}
+		byID[node.ID] = node
 		switch node.PkgName {
 		case "evidence.Mapper":
 			local[node.Name] = node.ID
@@ -60,7 +62,12 @@ func checkMyBatisReferenceIdentity(t *testing.T, store graph_store.Store, ambigu
 		if edge.Kind != basetypes.EdgeReferences {
 			continue
 		}
-		name := basetypes.ToNodeFromID(edge.To).Name
+		target := edge.TargetIdentity()
+		if node := byID[edge.To]; node != nil {
+			target = node.IdentityTarget()
+		}
+		name := target.Name
+		require.NotEmpty(t, name, "reference %s has neither a declaration nor virtual identity facts", edge.To)
 		reference, _ := edge.Meta[basetypes.MetaMybatisRefID].(string)
 		if reference == "" {
 			reference, _ = edge.Meta[basetypes.MetaMybatisResultMap].(string)
@@ -77,8 +84,8 @@ func checkMyBatisReferenceIdentity(t *testing.T, store graph_store.Store, ambigu
 			require.Equal(t, basetypes.ResolutionResolved, edge.ResolutionState)
 			continue
 		}
-		require.True(t, basetypes.IsUnresolvedTarget(edge.To))
-		require.Equal(t, "other.Mapper", basetypes.ToNodeFromID(edge.To).PkgName)
+		require.True(t, edge.HasUnresolvedTarget())
+		require.Equal(t, "other.Mapper", target.PkgName)
 		candidates, err := basetypes.DecodeCandidateEvidence(edge.Meta[basetypes.MetaCandidateEvidence])
 		require.NoError(t, err)
 		var ids []string
