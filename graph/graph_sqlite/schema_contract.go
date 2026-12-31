@@ -29,7 +29,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
 		"nodes", "node_ordinals", "edges", "code_scopes", "file_mtimes",
 		"constant_values", "import_bindings", "import_binding_unit_candidates", "edge_candidate_targets",
-		"node_search_fts", "codeindex_meta", "graph_paths", "graph_path_usage",
+		"node_search_fts", "codeindex_meta", "graph_paths", "graph_path_holds", "graph_path_usage",
 	} {
 		var name string
 		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
@@ -44,6 +44,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version", "index_instance_id", "graph_generation", "node_ordinal_high", "retain_node_ordinals"},
 		"node_ordinals":                  {"ordinal", "node_id"},
 		"graph_paths":                    {"snapshot_id", "source_instance_id", "graph_generation", "path_id", "path_data", "created_at", "expires_at"},
+		"graph_path_holds":               {"snapshot_id", "path_id", "owner_id"},
 		"graph_path_usage":               {"id", "entries", "payload_bytes"},
 		"edge_candidate_targets":         {"edge_id", "target_id", "candidate_ordinal"},
 		"file_mtimes":                    {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
@@ -60,6 +61,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"nodes":                          {"id"},
 		"node_ordinals":                  {"ordinal"},
 		"graph_paths":                    {"snapshot_id", "path_id"},
+		"graph_path_holds":               {"snapshot_id", "path_id", "owner_id"},
 		"graph_path_usage":               {"id"},
 		"code_scopes":                    {"scope_id"},
 		"file_mtimes":                    {"scope_id", "file_path"},

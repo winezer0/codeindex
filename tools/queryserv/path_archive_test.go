@@ -49,6 +49,9 @@ func TestArchivePublicFlowPath(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, result.Paths, 1)
 			input := toolscontract.ResultReferenceRequest{Snapshot: result.SnapshotIdentity, Paths: result.Paths, ArchivePaths: true}
+			if i == 0 {
+				input.ArchiveOwner = "resumable-task"
+			}
 			archived, err := service.PublishResultRefs(ctx, input)
 			require.NoError(t, err)
 			require.Empty(t, archived.Paths)
@@ -69,6 +72,11 @@ func TestArchivePublicFlowPath(t *testing.T) {
 			wrong.EndpointIDs = []string{"endpoint"}
 			_, err = service.PublishResultRefs(ctx, wrong)
 			require.ErrorIs(t, err, graph_store.ErrArchiveInput)
+			wrong = input
+			wrong.ArchivePaths = false
+			wrong.ArchiveOwner = "resumable-task"
+			_, err = service.PublishResultRefs(ctx, wrong)
+			require.ErrorIs(t, err, graph_store.ErrArchiveInput)
 			return nil
 		}))
 
@@ -82,6 +90,9 @@ func TestArchivePublicFlowPath(t *testing.T) {
 		require.Equal(t, expected.ID, output[0].Path.ID)
 		require.ErrorIs(t, output[1].Err, graph_store.ErrArchivedPathMissing)
 		require.Equal(t, output[0], output[2])
+		if i == 1 {
+			require.NoError(t, session.ReleaseArchivedPathHolds(ctx, "resumable-task"))
+		}
 		require.NoError(t, session.Close())
 		_, err = session.ReadArchivedPaths(ctx, previousScope, []string{expected.ID})
 		require.ErrorIs(t, err, ErrSessionClosed)

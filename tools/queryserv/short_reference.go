@@ -14,6 +14,9 @@ var _ toolscontract.ResultReferenceLeaser = (*Service)(nil)
 
 // PublishResultRefs publishes selected paths and endpoints from the current query snapshot.
 func (s *Service) PublishResultRefs(ctx context.Context, request toolscontract.ResultReferenceRequest) (toolscontract.ResultReferences, error) {
+	if request.ArchiveOwner != "" && !request.ArchivePaths {
+		return toolscontract.ResultReferences{}, graph_store.ErrArchiveInput
+	}
 	if request.Snapshot == "" {
 		return toolscontract.ResultReferences{}, toolscontract.ErrRevisionMismatch
 	}

@@ -78,6 +78,16 @@ CREATE TABLE IF NOT EXISTS graph_paths (
 CREATE INDEX IF NOT EXISTS graph_paths_expiry ON graph_paths(expires_at);
 CREATE INDEX IF NOT EXISTS graph_paths_instance ON graph_paths(source_instance_id);
 
+CREATE TABLE IF NOT EXISTS graph_path_holds (
+    snapshot_id TEXT NOT NULL,
+    path_id TEXT NOT NULL,
+    owner_id TEXT NOT NULL CHECK (length(owner_id) > 0),
+    PRIMARY KEY (snapshot_id, path_id, owner_id),
+    FOREIGN KEY (snapshot_id, path_id) REFERENCES graph_paths(snapshot_id, path_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS graph_path_holds_owner ON graph_path_holds(owner_id);
+
 CREATE TABLE IF NOT EXISTS graph_path_usage (
     id INTEGER PRIMARY KEY CHECK (id=1),
     entries INTEGER NOT NULL CHECK (entries >= 0),
@@ -92,6 +102,7 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS graph_paths_usage_delete AFTER DELETE ON graph_paths BEGIN
     UPDATE graph_path_usage SET entries=entries-1, payload_bytes=payload_bytes-length(old.path_data) WHERE id=1;
+    DELETE FROM graph_path_holds WHERE snapshot_id=old.snapshot_id AND path_id=old.path_id;
 END;
 
 CREATE TABLE IF NOT EXISTS node_diagnostic_sets (

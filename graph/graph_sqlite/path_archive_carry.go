@@ -9,7 +9,10 @@ import (
 	"path/filepath"
 )
 
-const legacyPathArchiveSchemaVersion = 19
+const (
+	legacyPathArchiveSchemaVersion = 19
+	unretainedArchiveSchemaVersion = 20
+)
 
 // CarryPathArchive refreshes the staging index archive from the currently published file.
 // The caller holds the published file guard through this operation and final replacement.
@@ -36,7 +39,7 @@ func CarryPathArchive(ctx context.Context, published, staged string) (err error)
 	if os.SameFile(oldInfo, newInfo) {
 		return fmt.Errorf("sqlite path archive: publication source and destination refer to the same file")
 	}
-	db, err := sql.Open("sqlite", indexFileURI(newPath, "mode=rw&"+archiveBusyTimeout))
+	db, err := sql.Open("sqlite", indexFileURI(newPath, "mode=rw&_pragma=foreign_keys(ON)&"+archiveBusyTimeout))
 	if err != nil {
 		return err
 	}
@@ -70,7 +73,11 @@ func replaceStagedArchive(ctx context.Context, conn *sql.Conn) (bool, error) {
 	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM previous_archive.sqlite_master WHERE name='graph_paths' AND type='table')").Scan(&hasArchive); err != nil || !hasArchive {
 		return false, err
 	}
-	fromSQL, err := carriedPathsSQL(ctx, tx)
+	var version int
+	if err := tx.QueryRowContext(ctx, "SELECT schema_version FROM previous_archive.codeindex_meta WHERE id=1").Scan(&version); err != nil {
+		return false, err
+	}
+	fromSQL, err := carriedPathsSQL(version)
 	if err != nil {
 		return false, err
 	}
@@ -80,18 +87,20 @@ func replaceStagedArchive(ctx context.Context, conn *sql.Conn) (bool, error) {
 	if _, err := tx.ExecContext(ctx, fromSQL); err != nil {
 		return false, err
 	}
+	if version == databaseSchemaVersion {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO main.graph_path_holds(snapshot_id,path_id,owner_id)
+			SELECT snapshot_id,path_id,owner_id FROM previous_archive.graph_path_holds`); err != nil {
+			return false, err
+		}
+	}
 	return true, tx.Commit()
 }
 
 // carriedPathsSQL selects the versioned archive shape without renaming the original source locator.
-func carriedPathsSQL(ctx context.Context, tx *sql.Tx) (string, error) {
+func carriedPathsSQL(version int) (string, error) {
 	const insert = "INSERT INTO main.graph_paths(snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at) "
-	var version int
-	if err := tx.QueryRowContext(ctx, "SELECT schema_version FROM previous_archive.codeindex_meta WHERE id=1").Scan(&version); err != nil {
-		return "", err
-	}
 	switch version {
-	case databaseSchemaVersion:
+	case databaseSchemaVersion, unretainedArchiveSchemaVersion:
 		return insert + "SELECT snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil
 	case legacyPathArchiveSchemaVersion:
 		return insert + "SELECT snapshot_id,(SELECT index_instance_id FROM previous_archive.codeindex_meta WHERE id=1),graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil

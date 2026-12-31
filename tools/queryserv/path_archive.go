@@ -30,7 +30,13 @@ type PathArchive interface {
 	Read(context.Context, graph_store.PathArchiveScope, []string) ([]graph_store.ArchivedPathLookup, error)
 }
 
+type retainedPathArchive interface {
+	PublishRetained(context.Context, string, graph_store.PathArchiveScope, []graph_store.ArchivedPath, func([]byte, []byte) (bool, error)) error
+	ReleasePathHolds(context.Context, string) error
+}
+
 var _ toolscontract.ArchivedPathReader = (*Session)(nil)
+var _ toolscontract.ArchivedPathHoldReleaser = (*Session)(nil)
 
 type archivedPathBody struct {
 	Version int                     `json:"version"`
@@ -63,10 +69,37 @@ func (s *Service) publishArchivedPaths(ctx context.Context, request toolscontrac
 		}
 		ids[i] = paths[i].ID
 	}
-	if err := s.pathArchive.Publish(ctx, scope, paths, sameArchivedPath); err != nil {
+	if request.ArchiveOwner == "" {
+		err = s.pathArchive.Publish(ctx, scope, paths, sameArchivedPath)
+	} else if archive, ok := s.pathArchive.(retainedPathArchive); ok {
+		err = archive.PublishRetained(ctx, request.ArchiveOwner, scope, paths, sameArchivedPath)
+	} else {
+		err = toolscontract.ErrCapabilityUnavailable
+	}
+	if err != nil {
 		return toolscontract.ResultReferences{}, archiveError(err)
 	}
 	return toolscontract.ResultReferences{ArchiveScope: &scope, ArchivedPaths: ids}, nil
+}
+
+// ReleaseArchivedPathHolds allows a completed owner to enter ordinary archive retention.
+func (s *Session) ReleaseArchivedPathHolds(ctx context.Context, owner string) error {
+	if s == nil {
+		return ErrSessionClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed {
+		return ErrSessionClosed
+	}
+	archive, ok := s.pathArchive.(retainedPathArchive)
+	if !ok {
+		return toolscontract.ErrCapabilityUnavailable
+	}
+	return archiveError(archive.ReleasePathHolds(ctx, owner))
 }
 
 // archiveScope binds the persisted graph, content of its detached overlay and interpreting contracts.

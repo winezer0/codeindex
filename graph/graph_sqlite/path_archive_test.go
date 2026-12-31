@@ -114,6 +114,86 @@ func TestPathArchiveSameIndex(t *testing.T) {
 	require.EqualValues(t, 1, entries)
 }
 
+func TestPathHoldsProtectArchivedPathsUntilLastRelease(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	path, rebuilt := filepath.Join(root, "index.sqlite"), filepath.Join(root, "rebuilt.sqlite")
+	writer, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, writer.Close()) })
+	snapshot, err := writer.DurableSnapshotContext(ctx)
+	require.NoError(t, err)
+	require.NoError(t, writer.Seal(ctx))
+	limits := PathArchiveLimits{MaxPaths: 3, MaxPayloadBytes: 64, Retention: time.Minute}
+	archive, err := NewPathArchive(path, limits)
+	require.NoError(t, err)
+	now := time.Unix(2_000_000, 0)
+	archive.now = func() time.Time { return now }
+	scope := graph_store.PathArchiveScope{Graph: snapshot, SnapshotID: "view"}
+	entry := graph_store.ArchivedPath{ID: "A", Data: []byte("path")}
+	other := graph_store.ArchivedPath{ID: "B", Data: []byte("other path")}
+	equal := func(left, right []byte) (bool, error) { return bytes.Equal(left, right), nil }
+	require.NoError(t, archive.PublishRetained(ctx, "session-a", scope, []graph_store.ArchivedPath{entry}, equal))
+	require.NoError(t, archive.Publish(ctx, scope, []graph_store.ArchivedPath{other}, equal))
+	conflict := graph_store.ArchivedPath{ID: entry.ID, Data: []byte("other identity")}
+	require.ErrorIs(t, archive.PublishRetained(ctx, "aborted", scope, []graph_store.ArchivedPath{other, conflict}, equal), graph_store.ErrArchiveCollision)
+	require.ErrorIs(t, archive.RetainPaths(ctx, "incomplete", scope, []string{other.ID, "C"}), graph_store.ErrArchivedPathMissing)
+	wrong := scope
+	wrong.Graph.Generation = "another generation"
+	require.ErrorIs(t, archive.RetainPaths(ctx, "foreign", wrong, []string{other.ID}), graph_store.ErrArchivedPathMissing)
+	for _, owner := range []string{"session-a", "session-b", "session-a"} {
+		require.NoError(t, archive.RetainPaths(ctx, owner, scope, []string{entry.ID, entry.ID}))
+	}
+	now = now.Add(2 * time.Minute)
+	require.ErrorIs(t, archive.RetainPaths(ctx, "too late", scope, []string{other.ID}), graph_store.ErrArchivedPathMissing)
+	removed, err := archive.Prune(ctx, snapshot.InstanceID)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, removed)
+	newWriter, err := Open(rebuilt)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, newWriter.Close()) })
+	destSnapshot, err := newWriter.DurableSnapshotContext(ctx)
+	require.NoError(t, err)
+	require.NoError(t, newWriter.Seal(ctx))
+	require.NoError(t, WithIndexFileGuard(ctx, path, func() error { return CarryPathArchive(ctx, path, rebuilt) }))
+	reopened, err := NewPathArchive(rebuilt, limits)
+	require.NoError(t, err)
+	reopened.now = archive.now
+	payload, err := readOneArchive(reopened, ctx, scope, entry.ID)
+	require.NoError(t, err)
+	require.Equal(t, entry.Data, payload)
+	forked := filepath.Join(root, "forked.sqlite")
+	require.NoError(t, CopyIndexSnapshot(ctx, rebuilt, forked))
+	require.NoError(t, SealForkedCopy(ctx, forked))
+	fork, err := NewPathArchive(forked, limits)
+	require.NoError(t, err)
+	_, err = readOneArchive(fork, ctx, scope, entry.ID)
+	require.ErrorIs(t, err, graph_store.ErrArchiveRevision)
+	forkDB, err := sql.Open("sqlite", fork.readDSN)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, forkDB.Close()) })
+	var holds int
+	require.NoError(t, forkDB.QueryRow("SELECT count(*) FROM graph_path_holds").Scan(&holds))
+	require.Zero(t, holds)
+	require.NoError(t, reopened.ReleasePathHolds(ctx, "session-a"))
+	require.NoError(t, reopened.ReleasePathHolds(ctx, "session-a"))
+	now = now.Add(2 * time.Minute)
+	removed, err = reopened.Prune(ctx, destSnapshot.InstanceID)
+	require.NoError(t, err)
+	require.Zero(t, removed)
+	require.NoError(t, reopened.ReleasePathHolds(ctx, "session-b"))
+	_, err = readOneArchive(reopened, ctx, scope, entry.ID)
+	require.NoError(t, err)
+	now = now.Add(time.Minute)
+	_, err = readOneArchive(reopened, ctx, scope, entry.ID)
+	require.ErrorIs(t, err, graph_store.ErrArchivedPathMissing)
+	removed, err = reopened.Prune(ctx, destSnapshot.InstanceID)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, removed)
+	_, err = readOneArchive(reopened, ctx, scope, entry.ID)
+	require.ErrorIs(t, err, graph_store.ErrArchiveRevision)
+}
+
 // TestPathArchiveDoesNotCreateMissingIndex verifies a publication cannot create an unrelated file.
 func TestPathArchiveDoesNotCreateMissingIndex(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")

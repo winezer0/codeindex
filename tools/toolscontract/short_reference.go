@@ -89,6 +89,8 @@ type ResultReferenceRequest struct {
 	EndpointIDs []string
 	// ArchivePaths selects persisted native paths for cold replay. This mode accepts complete paths only.
 	ArchivePaths bool
+	// ArchiveOwner atomically retains archived paths for one resumable execution.
+	ArchiveOwner string
 }
 
 // ResultReferences preserves input order. A durable publication returns ArchiveScope and ArchivedPaths only.
@@ -109,6 +111,11 @@ type ArchivedPathResult struct {
 // ArchivedPathReader loads a batch from its reserved archive scope without a live graph lease.
 type ArchivedPathReader interface {
 	ReadArchivedPaths(context.Context, graph_store.PathArchiveScope, []string) ([]ArchivedPathResult, error)
+}
+
+// ArchivedPathHoldReleaser releases all dependencies for a completed archive owner.
+type ArchivedPathHoldReleaser interface {
+	ReleaseArchivedPathHolds(ctx context.Context, owner string) error
 }
 
 // ResultReferencePublisher publishes selected objects under the requested result lifetime.

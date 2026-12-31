@@ -70,6 +70,18 @@ func indexFileURI(absolutePath, options string) string {
 // Publish saves a batch under the current graph revision. Equal compares complete
 // domain identities when serializers produce different bytes for the same path.
 func (a *PathArchive) Publish(ctx context.Context, scope graph_store.PathArchiveScope, paths []graph_store.ArchivedPath, equal func([]byte, []byte) (bool, error)) error {
+	return a.publish(ctx, "", scope, paths, equal)
+}
+
+// PublishRetained commits path contents and the owning task's dependencies together.
+func (a *PathArchive) PublishRetained(ctx context.Context, owner string, scope graph_store.PathArchiveScope, paths []graph_store.ArchivedPath, equal func([]byte, []byte) (bool, error)) error {
+	if strings.TrimSpace(owner) == "" {
+		return graph_store.ErrArchiveInput
+	}
+	return a.publish(ctx, owner, scope, paths, equal)
+}
+
+func (a *PathArchive) publish(ctx context.Context, owner string, scope graph_store.PathArchiveScope, paths []graph_store.ArchivedPath, equal func([]byte, []byte) (bool, error)) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
@@ -114,6 +126,12 @@ func (a *PathArchive) Publish(ctx context.Context, scope graph_store.PathArchive
 				}
 				entries++
 				payloadBytes += int64(len(path.Data))
+			}
+			if owner != "" {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO graph_path_holds(snapshot_id,path_id,owner_id)
+					VALUES(?,?,?) ON CONFLICT(snapshot_id,path_id,owner_id) DO NOTHING`, scope.SnapshotID, path.ID, owner); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -216,7 +234,8 @@ func (a *PathArchive) Prune(ctx context.Context, instanceID string) (int64, erro
 // cleanExpiredPaths deletes at most one bounded batch of expired records.
 func cleanExpiredPaths(ctx context.Context, tx *sql.Tx, now int64) (int64, error) {
 	result, err := tx.ExecContext(ctx, `DELETE FROM graph_paths WHERE (snapshot_id,path_id) IN
-		(SELECT snapshot_id,path_id FROM graph_paths WHERE expires_at<=? ORDER BY expires_at LIMIT ?)`, now, archiveCleanupBatch)
+		(SELECT p.snapshot_id,p.path_id FROM graph_paths p WHERE p.expires_at<=? AND NOT `+hasPathHold+
+		` ORDER BY p.expires_at LIMIT ?)`, now, archiveCleanupBatch)
 	if err != nil {
 		return 0, err
 	}
@@ -296,7 +315,7 @@ func archivedPathBatch(ctx context.Context, tx *sql.Tx, scope graph_store.PathAr
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT path_id,path_data FROM graph_paths WHERE snapshot_id=? AND source_instance_id=? AND graph_generation=? AND expires_at>? AND path_id IN ("+
+	rows, err := tx.QueryContext(ctx, "SELECT p.path_id,p.path_data FROM graph_paths p WHERE p.snapshot_id=? AND p.source_instance_id=? AND p.graph_generation=? AND (p.expires_at>? OR "+hasPathHold+") AND p.path_id IN ("+
 		strings.Repeat("?,", len(ids)-1)+"?)", args...)
 	if err != nil {
 		return nil, err

@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 )
 
-const databaseSchemaVersion = 20
+const databaseSchemaVersion = 21
 
 // SealForkedCopy gives a caller-owned private copy a new index instance and closes it for publication.
 // The caller must discard the private copy on failure.
