@@ -39,7 +39,7 @@ func TestNodeReferenceBackendParity(t *testing.T) {
 				Kind: basetypes.KindFunction, Name: "A", ScopeID: scopeID,
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 			}
-			node.InitNodeID()
+			node.ID = node.IdentityTarget().InitToNodeID()
 			exerciseNodeReferences(t, store, node)
 		})
 	}
@@ -62,6 +62,12 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
 			node.ID = node.IdentityTarget().NativeNodeID()
 			require.NoError(t, store.AddNodeContext(ctx, node))
+			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Missing", ScopeID: scopeID,
+				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
+			target.ID = target.NativeNodeID()
+			edge := &basetypes.Edge{From: node.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred}
+			edge.SetTarget(target)
+			require.NoError(t, store.AddEdgeContext(ctx, edge))
 			service, err := NewService(store)
 			require.NoError(t, err)
 			results, err := service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, []string{node.ID, "absent", node.ID})
@@ -76,14 +82,25 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 			require.NoError(t, err)
 			require.ErrorIs(t, missing[0].Err, toolscontract.ErrNodeNotFound)
 
+			endpoint := toolscontract.ShortReference{Scope: binding.Reference.Scope, Value: target.ID}
+			wrongScope := endpoint
+			wrongScope.Scope.Namespace = "other"
 			lookups := []toolscontract.ReferenceLookup{
 				{Reference: binding.Reference, Kind: shortref.Node},
 				{Reference: binding.Reference, Kind: shortref.Path},
+				{Reference: endpoint, Kind: shortref.Endpoint},
+				{Reference: endpoint, Kind: shortref.Node},
+				{Reference: binding.Reference, Kind: shortref.Endpoint},
+				{Reference: wrongScope, Kind: shortref.Endpoint},
 			}
 			restored, err := service.ResolveRefs(ctx, binding.Reference.Scope, lookups)
 			require.NoError(t, err)
 			require.Equal(t, binding, restored[0])
 			require.ErrorIs(t, restored[1].Err, toolscontract.ErrCapabilityUnavailable)
+			require.Equal(t, toolscontract.ReferenceBinding{Reference: endpoint, CanonicalID: target.ID, NativeKind: shortref.Endpoint}, restored[2])
+			require.ErrorIs(t, restored[3].Err, toolscontract.ErrNodeNotFound)
+			require.ErrorIs(t, restored[4].Err, toolscontract.ErrNodeNotFound)
+			require.ErrorIs(t, restored[5].Err, toolscontract.ErrRevisionMismatch)
 			require.NoError(t, store.AddNodeContext(ctx, node))
 			_, err = service.ResolveRefs(ctx, binding.Reference.Scope, lookups)
 			require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)

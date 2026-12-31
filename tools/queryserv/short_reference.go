@@ -92,7 +92,7 @@ func (s *Service) LookupNodeRefs(ctx context.Context, expected toolscontract.Ref
 // ResolveRefs resolves references in the specified namespace without writes.
 func (s *Service) ResolveRefs(ctx context.Context, expected toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) ([]toolscontract.ReferenceBinding, error) {
 	if expected.Namespace != "" && expected.Namespace == expected.Snapshot {
-		return s.resolveNativeNodeRefs(ctx, expected, requests)
+		return s.resolveNativeGraphRefs(ctx, expected, requests)
 	}
 	if s.resultReferences != nil && expected.Namespace != "" && expected.Namespace == s.resultReferences.Namespace() {
 		if expected.Snapshot == "" {

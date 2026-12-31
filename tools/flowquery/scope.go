@@ -2,7 +2,6 @@ package flowquery
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -48,7 +47,7 @@ func (s *Service) edgeEndpointExists(ctx context.Context, id string, filter tool
 		return false, err
 	}
 	if _, err := basetypes.ParseNativeID(id); err == nil {
-		target, err := nativeVirtualTarget(id, in)
+		target, err := graph_store.NativeVirtualTarget(id, in)
 		if err != nil || target.ID == "" {
 			return false, err
 		}
@@ -63,26 +62,6 @@ func (s *Service) edgeEndpointExists(ctx context.Context, id string, filter tool
 	}
 	target := basetypes.ToNodeFromID(id)
 	return matchesVirtualTarget(target, filter, req), nil
-}
-
-// nativeVirtualTarget reads and verifies the attached facts of a target without a node row.
-func nativeVirtualTarget(id string, incoming []*basetypes.Edge) (basetypes.ToNode, error) {
-	var target basetypes.ToNode
-	for _, edge := range incoming {
-		if edge.To != id || edge.UnresolvedTarget == nil {
-			continue
-		}
-		if err := edge.ValidateUnresolvedTarget(); err != nil {
-			return basetypes.ToNode{}, err
-		}
-		candidate := *edge.UnresolvedTarget
-		if target.ID != "" && (!target.SameNodeIdentity(candidate) || target.WorkspaceID != candidate.WorkspaceID ||
-			target.RepoPrefix != candidate.RepoPrefix || target.ProjectID != candidate.ProjectID) {
-			return basetypes.ToNode{}, fmt.Errorf("%w: conflicting virtual target %q", graph_store.ErrNativeNodeCollision, id)
-		}
-		target = candidate
-	}
-	return target, nil
 }
 
 // matchesVirtualTarget applies the public endpoint filters to a virtual graph target.

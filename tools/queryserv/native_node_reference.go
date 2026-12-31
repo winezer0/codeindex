@@ -37,16 +37,19 @@ func (s *Service) lookupNativeNodeRefs(ctx context.Context, expected toolscontra
 	return bindings, true, nil
 }
 
-func (s *Service) resolveNativeNodeRefs(ctx context.Context, current toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) ([]toolscontract.ReferenceBinding, error) {
+// resolveNativeGraphRefs resolves native declarations and virtual endpoints in query snapshot order.
+func (s *Service) resolveNativeGraphRefs(ctx context.Context, current toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) ([]toolscontract.ReferenceBinding, error) {
 	if _, err := s.querySnapshotIdentity(ctx, current.Snapshot); err != nil {
 		return nil, err
 	}
 	bindings := make([]toolscontract.ReferenceBinding, len(requests))
 	positions := make([]int, 0, len(requests))
 	ids := make([]string, 0, len(requests))
+	var endpointPositions []int
+	var endpointIDs []string
 	for i, request := range requests {
 		bindings[i].Reference = request.Reference
-		if request.Kind != shortref.Node {
+		if request.Kind != shortref.Node && request.Kind != shortref.Endpoint {
 			bindings[i].Err = toolscontract.ErrCapabilityUnavailable
 			continue
 		}
@@ -58,15 +61,44 @@ func (s *Service) resolveNativeNodeRefs(ctx context.Context, current toolscontra
 			bindings[i].Err = shortref.ErrInvalid
 			continue
 		}
-		positions = append(positions, i)
-		ids = append(ids, request.Reference.Value)
+		if request.Kind == shortref.Endpoint {
+			endpointPositions = append(endpointPositions, i)
+			endpointIDs = append(endpointIDs, request.Reference.Value)
+		} else {
+			positions = append(positions, i)
+			ids = append(ids, request.Reference.Value)
+		}
 	}
-	found, _, err := s.nativeNodeBindings(ctx, current, ids)
-	if err != nil {
-		return nil, err
+	if len(ids) > 0 {
+		found, _, err := s.nativeNodeBindings(ctx, current, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i, position := range positions {
+			bindings[position] = found[i]
+		}
 	}
-	for i, position := range positions {
-		bindings[position] = found[i]
+	if len(endpointIDs) > 0 {
+		incoming, err := graph_store.ReadInEdgesByNodeIDsStrict(ctx, s.store, endpointIDs)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.querySnapshotIdentity(ctx, current.Snapshot); err != nil {
+			return nil, err
+		}
+		for i, position := range endpointPositions {
+			id := endpointIDs[i]
+			target, err := graph_store.NativeVirtualTarget(id, incoming[id])
+			if err == nil && target.ID == "" {
+				err = toolscontract.ErrNodeNotFound
+			}
+			if err != nil {
+				bindings[position].Err = err
+				continue
+			}
+			bindings[position].NativeKind = shortref.Endpoint
+			bindings[position].CanonicalID = target.ID
+		}
 	}
 	return bindings, nil
 }
