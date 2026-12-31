@@ -2,6 +2,7 @@ package modulelink
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -103,9 +104,12 @@ func TestProjectBindingDependenciesPreservesAmbiguousCanonicalTargets(t *testing
 	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeDependsOnModule)
 	assert.NoError(t, err)
 	assert.Len(t, edges, 1)
-	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
+	assert.True(t, edges[0].HasUnresolvedTarget())
+	assert.NoError(t, edges[0].ValidateUnresolvedTarget())
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edges[0].Meta[basetypes.MetaResolverReason])
-	assert.Equal(t, []string{first.ID, second.ID}, moduleCandidateIDs(edges[0]))
+	candidateIDs := []string{first.ID, second.ID}
+	slices.Sort(candidateIDs)
+	assert.Equal(t, candidateIDs, moduleCandidateIDs(edges[0]))
 }
 
 func moduleCandidateIDs(edge *basetypes.Edge) []string {
@@ -134,8 +138,10 @@ func TestProjectBindingDependenciesPreservesMissingCanonicalTarget(t *testing.T)
 	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeDependsOnModule)
 	assert.NoError(t, err)
 	assert.Len(t, edges, 1)
-	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
-	parsed := basetypes.ToNodeFromID(edges[0].To)
+	assert.True(t, edges[0].HasUnresolvedTarget())
+	assert.NoError(t, edges[0].ValidateUnresolvedTarget())
+	parsed, unresolved := edges[0].UnresolvedTargetInfo()
+	assert.True(t, unresolved)
 	assert.False(t, parsed.IsResolved)
 	assert.Equal(t, scopeID, parsed.ScopeID)
 	assert.Equal(t, spec.Path, parsed.PkgName)

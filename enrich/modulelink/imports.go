@@ -153,7 +153,7 @@ func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[mo
 func moduleTargetIndexFromNodes(modules []*basetypes.Node) (map[moduleTargetKey][]string, error) {
 	targets := make(map[moduleTargetKey][]string, len(modules))
 	for _, node := range modules {
-		if node == nil || node.ID == "" || node.ScopeID == "" || !basetypes.IsResolvedTarget(node.ID) {
+		if node == nil || node.ID == "" || node.ScopeID == "" || (!basetypes.IsResolvedTarget(node.ID) && !graph_store.IsScopedNativeNode(node)) {
 			continue
 		}
 		key := moduleTargetKey{ecosystem: node.Language, path: node.PkgName, version: node.Version, scopeID: node.ScopeID}
@@ -169,14 +169,18 @@ func moduleTargetIndexFromNodes(modules []*basetypes.Node) (map[moduleTargetKey]
 
 func moduleDependencyEdge(owner *basetypes.Node, binding graph_store.ImportBinding, spec manifest.Spec, candidateIDs []string, found bool) *basetypes.Edge {
 	meta := map[string]any{basetypes.MetaProvenance: manifestDependencyProvenance}
+	edge := &basetypes.Edge{From: owner.ID, Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath,
+		Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTInferred, Meta: meta}
 	if found && len(candidateIDs) == 1 {
-		target := basetypes.ToNodeFromID(candidateIDs[0])
+		edge.SetTargetID(candidateIDs[0])
+		edge.Origin = basetypes.OriginASTResolved
 		meta[basetypes.MetaResolutionSupports] = []basetypes.CandidateSupport{
 			resolution.Support(basetypes.CandidateMatchModuleIdentity, "same_scope_identity_unique", basetypes.OriginASTResolved, basetypes.EvidenceModuleBinding, spec.Path, ""),
 		}
-		return &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTResolved, Meta: meta}
+		return edge
 	}
 	target := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: basetypes.ShortModuleName(spec.Path), PkgName: spec.Path, Language: spec.Ecosystem, Version: spec.Version, ScopeID: binding.ScopeID}
+	edge.SetTarget(target)
 	meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonUnresolvedTarget
 	meta[basetypes.MetaCandidateSource] = "module_identity_scope"
 	if len(candidateIDs) > 1 {
@@ -186,11 +190,11 @@ func moduleDependencyEdge(owner *basetypes.Node, binding graph_store.ImportBindi
 				resolution.Support(basetypes.CandidateMatchModuleIdentity, "same_scope_identity_ambiguous", basetypes.OriginASTInferredFallback, basetypes.EvidenceModuleBinding, spec.Path, ""),
 			}})
 		}
-		edge := &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTInferredFallback, Meta: meta}
+		edge.Origin = basetypes.OriginASTInferredFallback
 		resolution.DiscoveryDecision(inputs, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceModuleBinding, basetypes.OriginASTInferredFallback, basetypes.ResolverReasonAmbiguousFallback).Apply(edge)
 		return edge
 	}
-	return &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeDependsOnModule, SourceFile: binding.FilePath, Line: binding.StartLine, SourceCol: binding.StartCol, Origin: basetypes.OriginASTInferred, Meta: meta}
+	return edge
 }
 
 func containsString(values []string, want string) bool {
