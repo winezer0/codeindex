@@ -66,6 +66,34 @@ func TestScopeRewritePreservesReferenceOwnership(t *testing.T) {
 	}
 }
 
+func TestScopeRewritePreservesNativeEndpointEncoding(t *testing.T) {
+	options := identityOptions(t)
+	from, to := identityNode("caller"), identityNode("callee")
+	from.ID, to.ID = from.IdentityTarget().NativeNodeID(), to.IdentityTarget().NativeNodeID()
+	oldFrom, oldTo := from.ID, to.ID
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "pending", Language: basetypes.LanguageGo}
+	target.ID = target.NativeNodeID()
+	resolved := &basetypes.Edge{From: oldFrom, To: oldTo, Kind: basetypes.EdgeCalls}
+	unresolved := &basetypes.Edge{From: oldFrom, To: target.ID, Kind: basetypes.EdgeCalls, UnresolvedTarget: target.Clone()}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{from, to}, Edges: []*basetypes.Edge{resolved, unresolved},
+		PendingDataflowFacts: []basetypes.DataflowFact{basetypes.DataflowFactFromEdge(unresolved)}}
+	repairs, _, err := ApplyIdentityScope(t.Context(), options, result)
+	require.NoError(t, err)
+	require.Equal(t, 1, repairs.Targets)
+	require.NotEqual(t, oldFrom, from.ID)
+	require.NotEqual(t, oldTo, to.ID)
+	require.True(t, from.HasNativeIdentity())
+	require.True(t, to.HasNativeIdentity())
+	require.Equal(t, from.ID, resolved.From)
+	require.Equal(t, to.ID, resolved.To)
+	require.Equal(t, from.ID, unresolved.From)
+	require.Equal(t, options.ScopeID, unresolved.UnresolvedTarget.ScopeID)
+	require.Equal(t, unresolved.UnresolvedTarget.NativeNodeID(), unresolved.To)
+	require.NotEqual(t, target.ID, unresolved.To)
+	require.Equal(t, unresolved.To, result.PendingDataflowFacts[0].TargetID)
+	require.Equal(t, unresolved.UnresolvedTarget, result.PendingDataflowFacts[0].UnresolvedTarget)
+}
+
 // TestReceiverContentScopeRewrite preserves both direct and pending content references.
 func TestReceiverContentScopeRewrite(t *testing.T) {
 	options := identityOptions(t)

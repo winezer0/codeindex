@@ -2,6 +2,7 @@ package graphboundary
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
@@ -51,6 +52,7 @@ func (w *ScopedWriter) AddNodeContext(ctx context.Context, node *basetypes.Node)
 }
 func (w *ScopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	idMap := make(map[string]string, len(nodes))
+	var nativeNodes map[string]*basetypes.Node
 	for _, node := range nodes {
 		oldID := ""
 		if node != nil {
@@ -62,6 +64,12 @@ func (w *ScopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.N
 		if node != nil && oldID != "" && oldID != node.ID {
 			idMap[oldID] = node.ID
 		}
+		if graph_store.IsScopedNativeNode(node) {
+			if nativeNodes == nil {
+				nativeNodes = make(map[string]*basetypes.Node)
+			}
+			nativeNodes[node.ID] = node
+		}
 	}
 	for _, edge := range edges {
 		if edge == nil {
@@ -71,16 +79,16 @@ func (w *ScopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.N
 			edge.From = id
 		}
 		if id, ok := idMap[edge.To]; ok {
-			edge.To = id
+			edge.SetTargetID(id)
 		}
-		if err := NormalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
-			return err
-		}
+	}
+	if err := w.normalizeEdges(ctx, edges, nativeNodes); err != nil {
+		return err
 	}
 	return w.ContextGraphWriter.AddBatchContext(ctx, nodes, edges)
 }
 func (w *ScopedWriter) AddEdgeContext(ctx context.Context, edge *basetypes.Edge) error {
-	if err := NormalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
+	if err := w.normalizeEdges(ctx, []*basetypes.Edge{edge}, nil); err != nil {
 		return err
 	}
 	return w.ContextGraphWriter.AddEdgeContext(ctx, edge)
@@ -92,10 +100,8 @@ func (w *ScopedWriter) ApplyEdgeMutationContext(ctx context.Context, mutation ba
 	if err != nil {
 		return basetypes.EdgeMutationResult{}, err
 	}
-	for _, edge := range edgemutation.NewEdges(prepared) {
-		if err := NormalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
-			return basetypes.EdgeMutationResult{}, err
-		}
+	if err := w.normalizeEdges(ctx, edgemutation.NewEdges(prepared), nil); err != nil {
+		return basetypes.EdgeMutationResult{}, err
 	}
 	if err := edgemutation.Validate(prepared); err != nil {
 		return basetypes.EdgeMutationResult{}, err
@@ -182,6 +188,7 @@ func NormalizeScopedNode(node *basetypes.Node, repoPrefix, workspaceID string) e
 	if node == nil {
 		return nil
 	}
+	native := node.HasNativeIdentity()
 	node.RepoPrefix = repoPrefix
 	node.WorkspaceID = workspaceID
 	if node.ProjectID == "" {
@@ -192,9 +199,71 @@ func NormalizeScopedNode(node *basetypes.Node, repoPrefix, workspaceID string) e
 	if err != nil {
 		return err
 	}
-	node.InitNodeID()
+	if native {
+		basetypes.NormalizeNodeLocation(node)
+		node.ID = node.IdentityTarget().NativeNodeID()
+	} else {
+		node.InitNodeID()
+	}
 	RemoveNodeScopeMeta(&node.Meta)
 	return nil
+}
+
+// normalizeEdges obtains the scope of opaque source IDs from the attached or stored nodes.
+func (w *ScopedWriter) normalizeEdges(ctx context.Context, edges []*basetypes.Edge, staged map[string]*basetypes.Node) error {
+	var nativeEdges []*basetypes.Edge
+	var missing []string
+	var seen map[string]struct{}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if _, err := basetypes.ParseNativeID(edge.From); err != nil {
+			if err := NormalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
+				return err
+			}
+			continue
+		}
+		nativeEdges = append(nativeEdges, edge)
+		if staged[edge.From] != nil {
+			continue
+		}
+		if _, ok := seen[edge.From]; !ok {
+			if seen == nil {
+				seen = make(map[string]struct{})
+			}
+			seen[edge.From] = struct{}{}
+			missing = append(missing, edge.From)
+		}
+	}
+	var stored map[string]*basetypes.Node
+	if len(missing) > 0 {
+		var err error
+		stored, err = graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, w.ContextGraphWriter, missing)
+		if err != nil {
+			return err
+		}
+	}
+	for _, edge := range nativeEdges {
+		source := staged[edge.From]
+		if source == nil {
+			source = stored[edge.From]
+		}
+		if !graph_store.IsScopedNativeNode(source) {
+			return fmt.Errorf("%w: missing scoped source node %q", graph_store.ErrPersistedEdgeEndpoint, edge.From)
+		}
+		ApplySourceScope(edge, scope.CodeScope{WorkspaceID: source.WorkspaceID, RepoPrefix: source.RepoPrefix,
+			ProjectID: source.ProjectID, ScopeID: source.ScopeID})
+	}
+	return nil
+}
+
+// ApplySourceScope stamps an edge using its authoritative source scope.
+func ApplySourceScope(edge *basetypes.Edge, source scope.CodeScope) {
+	if target, unresolved := edge.UnresolvedTargetInfo(); unresolved && target.ScopeID == "" && !basetypes.IsExternalEdge(edge) {
+		edge.RescopeTarget(source.ScopeID)
+	}
+	ApplyScopeMeta(&edge.Meta, source.RepoPrefix, source.WorkspaceID, source.ProjectID, source.ScopeID)
 }
 
 // NormalizeScopedEdge applies source scope metadata without rewriting external target scope.

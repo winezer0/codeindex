@@ -1,3 +1,11 @@
+## 2027-01-01 Native identity through scope assignment and shadow publication
+
+Index scope assignment preserves native encoding when the input node already carries a verified native ID. It recomputes the short identity from the new normalized scope and updates resolved edges and pending target facts. Legacy callable aliases are generated only for legacy input.
+
+The scoped enrichment writer reads authoritative source nodes in batches. During SQLite shadow publication, source scopes come from the nodes already staged, without reading the locked Memory source during edge streaming. Native edges retain their nested project and eligible local virtual targets inherit that scope.
+
+The native scope rewrite, scoped writer, graph audit and SQLite read-only reopen regressions pass. The graph-store integration coverage was 88.5%, including Memory, SQLite and Query Service. The updated scoped writer integration coverage was 75.7%, using the GraphBoundary tests and targeted Identity, Shadow and Indexer tests. The latter is below the 80% target.
+
 ## 2027-01-01 Native node references in query results
 
 The node reference API returns a scoped native node's existing ID. It reads the authoritative node row by key and binds the result to the current query snapshot. The matching resolve path checks snapshot, type and row existence without reading an ordinal mapping. Memory and SQLite tests cover duplicates, missing nodes, wrong kinds and stale snapshots. Unswitched legacy producers still use the existing ordinal path.

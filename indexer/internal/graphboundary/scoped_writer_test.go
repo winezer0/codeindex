@@ -13,6 +13,48 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func TestScopedWriterUsesNativeSourceNodeScope(t *testing.T) {
+	ctx := t.Context()
+	graph := graph_memory.New()
+	writer := NewScopedWriter(graph, "repo", "workspace")
+	node := func(name string) *basetypes.Node {
+		value := &basetypes.Node{Kind: basetypes.KindFunction, Name: name, ProjectID: "nested", Language: basetypes.LanguageGo}
+		value.ID = value.IdentityTarget().NativeNodeID()
+		return value
+	}
+	source, destination := node("source"), node("destination")
+	oldFrom, oldTo := source.ID, destination.ID
+	call := &basetypes.Edge{From: oldFrom, To: oldTo, Kind: basetypes.EdgeCalls, Line: 3}
+	require.NoError(t, writer.AddBatchContext(ctx, []*basetypes.Node{source, destination}, []*basetypes.Edge{call}))
+	require.True(t, source.HasNativeIdentity())
+	require.True(t, destination.HasNativeIdentity())
+	require.NotEqual(t, oldFrom, source.ID)
+	require.Equal(t, source.ID, call.From)
+	require.Equal(t, destination.ID, call.To)
+	require.Equal(t, source.ScopeID, call.Meta[basetypes.MetaScopeID])
+	require.Equal(t, "nested", call.Meta[basetypes.MetaProjectID])
+
+	virtual := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "unresolved", Language: basetypes.LanguageGo}
+	virtual.ID = virtual.NativeNodeID()
+	unresolved := &basetypes.Edge{From: source.ID, To: virtual.ID, Kind: basetypes.EdgeCalls, Line: 4, UnresolvedTarget: virtual.Clone()}
+	require.NoError(t, writer.AddEdgeContext(ctx, unresolved))
+	require.Equal(t, source.ScopeID, unresolved.UnresolvedTarget.ScopeID)
+	require.Equal(t, unresolved.UnresolvedTarget.NativeNodeID(), unresolved.To)
+	require.Equal(t, "nested", unresolved.Meta[basetypes.MetaProjectID])
+
+	existing := &basetypes.Edge{From: source.ID, To: destination.ID, Kind: basetypes.EdgeCalls, Line: 5}
+	_, err := writer.ApplyEdgeMutationContext(ctx, basetypes.EdgeMutation{UpsertEdges: []*basetypes.Edge{existing}})
+	require.NoError(t, err)
+	out, err := graph.GetOutEdgesContext(ctx, source.ID)
+	require.NoError(t, err)
+	require.Len(t, out, 3)
+	for _, edge := range out {
+		require.Equal(t, source.ScopeID, edge.Meta[basetypes.MetaScopeID])
+	}
+	require.ErrorIs(t, writer.AddEdgeContext(ctx, &basetypes.Edge{From: "1NJCHS", To: destination.ID,
+		Kind: basetypes.EdgeCalls}), graph_store.ErrPersistedEdgeEndpoint)
+}
+
 // TestNormalizeScopedNodeCanonicalizesMethodNodeName verifies persisted nodes use Name as the method identity.
 func TestNormalizeScopedNodeCanonicalizesMethodNodeName(t *testing.T) {
 	node := &basetypes.Node{

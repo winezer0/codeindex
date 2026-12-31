@@ -226,6 +226,44 @@ func TestPublishMemoryGraph(t *testing.T) {
 	require.ErrorIs(t, manager.PublishGraph(cancelled, source, nil, graph_store.SidecarSnapshot{}), context.Canceled)
 }
 
+func TestPublishNativeGraphRetainsNestedSourceScope(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "graph.sqlite")
+	disk, err := graph_sqlite.Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, disk.Close()) })
+	scopeID, err := scope.BuildScopeID("workspace", "repo", "nested")
+	require.NoError(t, err)
+	makeNode := func(name string) *basetypes.Node {
+		node := &basetypes.Node{Kind: basetypes.KindFunction, Name: name, FilePath: "nested/fixture.go", StartLine: 1,
+			WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "nested", ScopeID: scopeID, Language: basetypes.LanguageGo}
+		node.ID = node.IdentityTarget().NativeNodeID()
+		return node
+	}
+	source, target := makeNode("source"), makeNode("target")
+	stage := graph_memory.New()
+	require.NoError(t, stage.AddBatchContext(ctx, []*basetypes.Node{source, target}, []*basetypes.Edge{{
+		From: source.ID, To: target.ID, Kind: basetypes.EdgeCalls, SourceFile: source.FilePath, Line: 3,
+	}}))
+	manager := &Manager{Graph: disk, WorkspaceID: "workspace", RepoPrefix: "repo",
+		BuildMetadata: func(context.Context, []sourcewalk.WalkedFile, graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
+			return nil, graph_store.RepoIndexState{ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "nested",
+				IndexedAt: 1, AnalysisContractSnapshot: analysiscontract.ContractSnapshot()}, nil
+		}}
+	require.NoError(t, manager.PublishGraph(ctx, stage, nil, graph_store.SidecarSnapshot{}))
+	require.NoError(t, graph_store.AuditGraphContext(ctx, disk))
+	require.NoError(t, disk.Close())
+	reader, err := graph_sqlite.OpenReadOnly(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, reader.Close()) })
+	edges, err := reader.GetOutEdgesContext(ctx, source.ID)
+	require.NoError(t, err)
+	require.Len(t, edges, 1)
+	require.Equal(t, target.ID, edges[0].To)
+	require.Equal(t, scopeID, edges[0].Meta[basetypes.MetaScopeID])
+	require.Equal(t, "nested", edges[0].Meta[basetypes.MetaProjectID])
+}
+
 // TestShadowLifecycleGuards covers inactive, repeated and stale-contract decisions.
 func TestShadowLifecycleGuards(t *testing.T) {
 	ctx := context.Background()

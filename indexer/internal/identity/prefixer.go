@@ -2,11 +2,11 @@ package identity
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/indexer/internal/graphboundary"
 	"github.com/winezer0/codeindex/scope"
@@ -116,9 +116,8 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 				stats.Paths++
 			}
 		}
-		if edge.To != "" && !basetypes.IsExternalEdge(edge) && repoutils.IsUnresolvedTarget(edge.To) {
-			toNode := basetypes.ToNodeFromID(edge.To)
-			if toNode.ID != "" && toNode.ScopeID != scopeID {
+		if !basetypes.IsExternalEdge(edge) {
+			if toNode, unresolved := edge.UnresolvedTargetInfo(); unresolved && toNode.ScopeID != scopeID {
 				stats.Targets++
 			}
 		}
@@ -145,6 +144,7 @@ func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options Ap
 	}
 	prepared := make([]*basetypes.Node, len(nodes))
 	idMap := make(map[string]string, len(nodes))
+	var nativeNodes map[string]*basetypes.Node
 	issues := make([]buildidentity.Resolution, 0, 1)
 	for index, node := range nodes {
 		if node == nil {
@@ -163,7 +163,23 @@ func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options Ap
 		for _, issue := range resolution.Issues {
 			issues = appendResolutionIssue(issues, buildidentity.Resolution{Status: issue.Status, Message: issue.Message})
 		}
-		candidate.InitNodeID()
+		native := node.HasNativeIdentity()
+		if native {
+			basetypes.NormalizeNodeLocation(candidate)
+			candidate.ID = candidate.IdentityTarget().NativeNodeID()
+			if previous, ok := idMap[oldID]; ok && previous != candidate.ID {
+				return nil, nil, fmt.Errorf("%w: %q", graph_store.ErrNativeNodeCollision, oldID)
+			}
+			if err := graph_store.CheckNativeNodeReplacement(nativeNodes[candidate.ID], candidate); err != nil {
+				return nil, nil, err
+			}
+			if nativeNodes == nil {
+				nativeNodes = make(map[string]*basetypes.Node)
+			}
+			nativeNodes[candidate.ID] = candidate
+		} else {
+			candidate.InitNodeID()
+		}
 		if candidate.Meta != nil {
 			if _, ok := candidate.Meta[basetypes.MetaContractNodeID].(string); ok {
 				candidate.Meta[basetypes.MetaContractNodeID] = candidate.ID
@@ -173,8 +189,10 @@ func RewriteScopedNodes(ctx context.Context, nodes []*basetypes.Node, options Ap
 		if oldID != "" {
 			idMap[oldID] = candidate.ID
 		}
-		for _, alias := range callableIdentityAliases(node) {
-			idMap[alias] = candidate.ID
+		if !native {
+			for _, alias := range callableIdentityAliases(node) {
+				idMap[alias] = candidate.ID
+			}
 		}
 	}
 	for index, candidate := range prepared {

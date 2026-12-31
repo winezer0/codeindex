@@ -52,7 +52,7 @@ func auditGraphStream(ctx context.Context, stream auditSnapshotStream) error {
 		if err := ValidatePersistedNode(node); err != nil {
 			return fmt.Errorf("node %d: %w", index, err)
 		}
-		nodes[node.ID] = &basetypes.Node{ID: node.ID, Kind: node.Kind, Name: node.Name, FilePath: node.FilePath}
+		nodes[node.ID] = &basetypes.Node{ID: node.ID, Kind: node.Kind, Name: node.Name, FilePath: node.FilePath, ScopeID: node.ScopeID}
 		if endpoints == nil {
 			endpoints = newScopedEdgeEndpointValidator(nodes)
 		}
