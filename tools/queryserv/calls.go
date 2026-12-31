@@ -168,7 +168,7 @@ func (s *Service) mapCallRelations(ctx context.Context, rootID string, relations
 }
 
 func isUnresolvedCallBoundary(edge *basetypes.Edge) bool {
-	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
+	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedEdgeTarget(edge)
 }
 
 func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) querypolicy.ConfidenceFilter {

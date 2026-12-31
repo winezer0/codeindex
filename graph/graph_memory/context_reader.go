@@ -151,7 +151,7 @@ func (g *Graph) CandidateEdgesByTargetIDsContext(ctx context.Context, targetIDs 
 			continue
 		}
 		candidates := candidateTargetIDs(edge.Meta)
-		if len(candidates) == 0 || !basetypes.IsUnresolvedTarget(edge.To) {
+		if len(candidates) == 0 || !edge.HasUnresolvedTarget() {
 			continue
 		}
 		for _, id := range candidates {

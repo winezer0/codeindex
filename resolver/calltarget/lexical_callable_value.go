@@ -105,7 +105,7 @@ func lexicalReceiverInvocation(edge *basetypes.Edge, receiver string) bool {
 	if separator <= 0 {
 		return false
 	}
-	method := toNodeSymbolName(basetypes.ToNodeFromID(edge.To))
+	method := toNodeSymbolName(edge.TargetIdentity())
 	contract, ok := stdlib.LookupReceiverMethod(basetypes.LanguageJava, receiver[:separator], receiver[separator+1:], method)
 	return ok && contract.InvokesReceiver
 }

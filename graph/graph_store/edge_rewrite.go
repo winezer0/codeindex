@@ -26,7 +26,7 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 		return EdgeReindex{}, false
 	}
 	oldKey := basetypes.EdgeKeyOf(edge)
-	edge.To = newTo
+	edge.SetTargetID(newTo)
 	synchronizeRetargetState(edge, newTo)
 	return EdgeReindex{Edge: edge, OldKey: &oldKey, Original: edge}, true
 }
@@ -38,7 +38,7 @@ func PrepareRetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool)
 	}
 	oldKey := basetypes.EdgeKeyOf(edge)
 	replacement := graphcopy.CloneEdge(edge)
-	replacement.To = newTo
+	replacement.SetTargetID(newTo)
 	synchronizeRetargetState(replacement, newTo)
 	return EdgeReindex{Edge: replacement, OldKey: &oldKey, Original: edge}, true
 }
@@ -55,7 +55,7 @@ func synchronizeRetargetState(edge *basetypes.Edge, newTo string) {
 		}
 		return
 	}
-	if basetypes.IsCanonicalUnresolvedTarget(newTo) && edge.ResolutionState != basetypes.ResolutionAmbiguous && edge.ResolutionState != basetypes.ResolutionMissing {
+	if _, unresolved := edge.UnresolvedTargetInfo(); unresolved && edge.ResolutionState != basetypes.ResolutionAmbiguous && edge.ResolutionState != basetypes.ResolutionMissing {
 		edge.ResolutionState = basetypes.ResolutionUnresolved
 	}
 }

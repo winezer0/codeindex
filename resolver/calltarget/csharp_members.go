@@ -76,7 +76,7 @@ func csharpReducedExtension(ctx *ResolverContext, edge *basetypes.Edge, candidat
 		return false
 	}
 	selected, _ := edge.Meta[basetypes.MetaLexicalName].(string)
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	if selected == "" || selected == target.Name || target.TypeName == "" || target.TypeName == "*" || target.TypeName == candidate.TypeName {
 		return false
 	}
@@ -118,7 +118,7 @@ func csharpExtensionReceiverProven(ctx *ResolverContext, edge *basetypes.Edge) b
 	if ctx == nil || ctx.lexical == nil {
 		return false
 	}
-	selected := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
+	selected := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
 	if selected.State != basetypes.LexicalBound {
 		return false
 	}

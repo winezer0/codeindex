@@ -191,7 +191,7 @@ func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *baset
 		if !matches {
 			continue
 		}
-		if basetypes.IsCanonicalUnresolvedTarget(call.To) {
+		if call.HasUnresolvedTarget() {
 			continue
 		}
 		target := ctx.nodeByID[call.To]
@@ -361,7 +361,7 @@ func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *b
 	if target := ctx.nodeByID[edge.To]; isMethodSetTypeNode(target) {
 		return target
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	rawName := target.TypeName
 	if rawName == "" {
 		rawName = target.Name

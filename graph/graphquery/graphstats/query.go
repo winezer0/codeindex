@@ -102,7 +102,7 @@ func Query(ctx context.Context, reader graph_store.ContextStructuredQueryReader,
 func countVirtualTargets(edges []*basetypes.Edge) int {
 	targets := make(map[string]struct{})
 	for _, edge := range edges {
-		if edge != nil && basetypes.IsUnresolvedTarget(edge.To) {
+		if edge != nil && edge.HasUnresolvedTarget() {
 			targets[edge.To] = struct{}{}
 		}
 	}
@@ -136,7 +136,7 @@ func packageCounts(nodes []*basetypes.Node, edges []*basetypes.Edge, bindings []
 			}
 		}
 		if pkgName == "" {
-			pkgName = basetypes.ToNodeFromID(edge.To).PkgName
+			pkgName = edge.TargetIdentity().PkgName
 		}
 		if pkgName == "" {
 			continue
@@ -255,7 +255,7 @@ func edgeResolutionSource(edge *basetypes.Edge) string {
 func countResolvedEdgeSources(edges []*basetypes.Edge) map[string]int {
 	result := make(map[string]int)
 	for _, edge := range edges {
-		if edge != nil && !repoutils.IsUnresolvedTarget(edge.To) {
+		if edge != nil && !repoutils.IsUnresolvedEdgeTarget(edge) {
 			result[edgeResolutionSource(edge)]++
 		}
 	}

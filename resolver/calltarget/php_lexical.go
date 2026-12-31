@@ -40,7 +40,7 @@ func phpLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *baset
 	if edgeLanguage(edge) != basetypes.LanguagePHP || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := basetypes.ToNodeFromID(edge.To).Name
+	name := edge.TargetIdentity().Name
 	if phpLexicalBlocked(ctx, edge, name) {
 		return true, true
 	}

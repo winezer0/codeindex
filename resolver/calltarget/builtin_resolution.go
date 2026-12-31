@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/repoutils"
+
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
@@ -442,7 +442,7 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		}
 		targetName := resolvedEdgeTargetName(ctx, edge)
 		if targetName == "" {
-			targetName = basetypes.ToNodeFromID(edge.To).Method
+			targetName = edge.TargetIdentity().Method
 		}
 		if targetName == "" {
 			continue
@@ -531,7 +531,4 @@ func (r *Resolver) resolvePendingDataflowFactsInContext(ctx context.Context, fac
 		resolved++
 	}
 	return remaining, resolved, nil
-}
-func isCanonicalUnresolvedTarget(target string) bool {
-	return repoutils.IsUnresolvedTarget(target)
 }

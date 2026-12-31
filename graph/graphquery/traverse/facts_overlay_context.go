@@ -200,7 +200,7 @@ func (r *factsOverlayReader) EdgesWithUnresolvedTargetContext(ctx context.Contex
 	if err != nil {
 		return nil, err
 	}
-	return mergeOverlayEdges(collectEdges(baseSeq), matchingOverlayEdges(r.allEdges, func(edge *basetypes.Edge) bool { return basetypes.IsUnresolvedTarget(edge.To) })), nil
+	return mergeOverlayEdges(collectEdges(baseSeq), matchingOverlayEdges(r.allEdges, func(edge *basetypes.Edge) bool { return edge.HasUnresolvedTarget() })), nil
 }
 
 func collectEdges(values iter.Seq[*basetypes.Edge]) []*basetypes.Edge {

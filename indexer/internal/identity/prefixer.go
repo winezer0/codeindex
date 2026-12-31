@@ -80,8 +80,11 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 		}
 		if id, ok := idMap[fact.TargetID]; ok {
 			fact.TargetID = id
+			fact.UnresolvedTarget = nil
 		} else if fact.TargetID != "" && !dataflowFactIsExternal(fact) {
-			fact.TargetID = basetypes.RescopeToNodeID(fact.TargetID, options.ScopeID)
+			edge := basetypes.Edge{To: fact.TargetID, UnresolvedTarget: fact.UnresolvedTarget}
+			edge.RescopeTarget(options.ScopeID)
+			fact.TargetID, fact.UnresolvedTarget = edge.To, edge.UnresolvedTarget
 		}
 	}
 	rewriteScopedConstValues(result.ConstValues, idMap)
@@ -321,18 +324,13 @@ func rewriteScopedMetadataIDs(meta map[string]any, idMap map[string]string) {
 }
 func rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, scopeID string) {
 	if id, ok := idMap[edge.To]; ok {
-		edge.To = id
+		edge.SetTargetID(id)
 		return
 	}
 	if edge.To == "" || basetypes.IsExternalEdge(edge) {
 		return
 	}
-	toNode := basetypes.ToNodeFromID(edge.To)
-	if toNode.ID == "" {
-		return
-	}
-	toNode.ScopeID = scopeID
-	edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
+	edge.RescopeTarget(scopeID)
 }
 func rewriteScopedConstValues(values []*basetypes.ConstValue, idMap map[string]string) {
 	for _, value := range values {

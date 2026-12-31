@@ -100,10 +100,10 @@ func replaceStagedArchive(ctx context.Context, conn *sql.Conn) (bool, error) {
 // carriedPathsSQL selects the versioned archive shape without renaming the original source locator.
 func carriedPathsSQL(version int) (string, error) {
 	const insert = "INSERT INTO main.graph_paths(snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at) "
-	switch version {
-	case databaseSchemaVersion, retainedArchiveSchemaVersion, unretainedArchiveSchemaVersion:
+	switch {
+	case version >= unretainedArchiveSchemaVersion && version <= databaseSchemaVersion:
 		return insert + "SELECT snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil
-	case legacyPathArchiveSchemaVersion:
+	case version == legacyPathArchiveSchemaVersion:
 		return insert + "SELECT snapshot_id,(SELECT index_instance_id FROM previous_archive.codeindex_meta WHERE id=1),graph_generation,path_id,path_data,created_at,expires_at FROM previous_archive.graph_paths", nil
 	default:
 		return "", fmt.Errorf("sqlite path archive: unsupported archive schema version %d", version)

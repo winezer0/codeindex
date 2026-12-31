@@ -8,18 +8,11 @@ import (
 )
 
 // EdgesWithUnresolvedTarget iterates over all edges whose target is unresolved.
-// Filters edges whose target is a canonical unresolved ID; this is the core method
-// the resolver uses to select pending edges. It also accepts the repository-prefixed
-// canonical form used by multi-repository graph storage.
-// In-memory implementation: scans all edges and matches by prefix; the on-disk backend
-// uses a target index for range-scan performance.
+// Resolver passes use it to select pending edges from the graph.
 func (g *Graph) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		for _, e := range g.allEdges() {
-			if e == nil {
-				continue
-			}
-			if !repoutils.IsUnresolvedTarget(e.To) {
+			if !repoutils.IsUnresolvedEdgeTarget(e) {
 				continue
 			}
 			if !yield(e) {

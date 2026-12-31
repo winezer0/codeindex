@@ -80,6 +80,10 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if err != nil {
 		return err
 	}
+	targetBlob, err := encodeUnresolvedTarget(e)
+	if err != nil {
+		return err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	var storedVias string
@@ -109,7 +113,7 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if err := s.writeGraph(ctx, func(tx *sql.Tx) (bool, error) {
 		result, err := tx.StmtContext(ctx, s.stmtUpdateEdgeAttrs).ExecContext(ctx,
 			e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
-			e.Origin, crossRepo, viasBlob, metaBlob,
+			e.Origin, crossRepo, viasBlob, metaBlob, targetBlob,
 			e.From, e.To, string(e.Kind), e.SourceFile, e.Line, e.SourceCol, key.ArgCount, key.Alias, key.RelationIdentity)
 		return graphRowsChanged(result, err)
 	}); err != nil {

@@ -10,7 +10,7 @@ import (
 
 // lexicalBuiltinShadow consults authoritative file facts before promoting a bare call.
 func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name string) bool {
-	if call != nil && system.IsLanguageConstructCall(basetypes.ToNodeFromID(call.To), call) {
+	if call != nil && system.IsLanguageConstructCall(call.TargetIdentity(), call) {
 		return false
 	}
 	if ctx != nil && call != nil && supportsLexicalLanguage(edgeLanguage(call)) {
@@ -30,7 +30,7 @@ func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name strin
 	if ctx == nil || call == nil || call.Kind != basetypes.EdgeCalls || hasReceiverHint(call) || edgeReceiverName(call) != "" || !supportsLexicalLanguage(edgeLanguage(call)) {
 		return false
 	}
-	target := basetypes.ToNodeFromID(call.To)
+	target := call.TargetIdentity()
 	if target.NodeKind == basetypes.KindMethod && edgeLanguage(call) != basetypes.LanguageJava || target.TypeName != "" || target.NodeKind == basetypes.KindType && edgeLanguage(call) != basetypes.LanguageGo {
 		return false
 	}
@@ -54,7 +54,7 @@ func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name strin
 
 // resolveVisibleSourceCallable gives scoped source declarations precedence over catalog names.
 func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edge != nil && system.IsLanguageConstructCall(basetypes.ToNodeFromID(edge.To), edge) {
+	if edge != nil && system.IsLanguageConstructCall(edge.TargetIdentity(), edge) {
 		return false
 	}
 	if resolveLexicalCallableValue(ctx, edge, name) {
@@ -90,7 +90,7 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 		if edgeLanguage(edge) == basetypes.LanguageCSharp || edgeLanguage(edge) == basetypes.LanguageRust || edgeLanguage(edge) == basetypes.LanguagePHP || edgeLanguage(edge) == basetypes.LanguageC || edgeLanguage(edge) == basetypes.LanguageCpp {
 			delete(edge.Meta, basetypes.MetaSynthetic)
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
 		queueResolverRetarget(ctx, edge, target.ToNodeID())
 		decision := resolution.CandidateDecision(nil, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
@@ -138,7 +138,7 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 		return applyResolvedDecision(ctx, edge, result.Candidate, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
 	}
 	if basetypes.IsResolvedTarget(edge.To) {
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
 		queueResolverRetarget(ctx, edge, target.ToNodeID())
 	}

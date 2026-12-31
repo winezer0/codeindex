@@ -19,7 +19,7 @@ func cLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *basetyp
 	if edgeLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeCalls || node == nil || node.Kind != basetypes.KindFunction || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := basetypes.ToNodeFromID(edge.To).Name
+	name := edge.TargetIdentity().Name
 	selected := lexicalLookup(ctx, edge, name)
 	if cLexicalBlocked(ctx, edge, name) {
 		return true, true

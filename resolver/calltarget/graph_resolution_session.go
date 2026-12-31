@@ -32,7 +32,7 @@ func (r *Resolver) stabilizeCandidateCallTargets(runCtx context.Context, edges [
 			nodes[canonical.ID] = canonical
 			continue
 		}
-		targetRef := basetypes.ToNodeFromID(edge.To)
+		targetRef := edge.TargetIdentity()
 		targetRef.IsResolved = false
 		targetRef.ID = ""
 		targetRef.FilePath = ""
@@ -70,7 +70,7 @@ func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	if e.ArgCount != nil {
 		return *e.ArgCount, true
 	}
-	target := basetypes.ToNodeFromID(e.To)
+	target := e.TargetIdentity()
 	if target.ArgCount == nil {
 		return basetypes.ArityRange{}, false
 	}
@@ -102,7 +102,7 @@ func receiverTargetConflicts(edge *basetypes.Edge, targetNode *basetypes.Node) b
 		targetType = simpleTypeName(targetNode.TypeName)
 	}
 	if targetType == "" && edge != nil {
-		targetType = simpleTypeName(basetypes.ToNodeFromID(edge.To).TypeName)
+		targetType = simpleTypeName(edge.TargetIdentity().TypeName)
 	}
 	return targetType != "" && targetType != edgeReceiverType(edge)
 }
@@ -349,7 +349,7 @@ func exactImportPath(edge *basetypes.Edge) string {
 			return strings.TrimSpace(path)
 		}
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	return strings.TrimSpace(target.PkgName)
 }
 func (ctx *ResolverContext) addTypeParent(child, parent string) {

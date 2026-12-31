@@ -194,7 +194,7 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
-		if edge.Kind == basetypes.EdgeArgOf && !basetypes.ToNodeFromID(edge.To).IsResolved {
+		if edge.Kind == basetypes.EdgeArgOf && !edge.TargetIdentity().IsResolved {
 			call := uniqueExternalCallTarget(edge, exactCalls[key], lineCalls[externalCallsiteLineKey(edge)])
 			if call != nil {
 				target, readErr := graph_store.ReadNodeStrict(ctx, g, call.To)
@@ -290,7 +290,7 @@ func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}
@@ -307,7 +307,7 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	if !ok || moduleClass != basetypes.ModuleStandardLibrary {
 		return false
 	}
-	toNode := basetypes.ToNodeFromID(e.To)
+	toNode := e.TargetIdentity()
 	if !toNode.IsResolved || toNode.PkgName == "" || toNode.TypeName == "" {
 		return false
 	}
@@ -320,11 +320,11 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 
 // buildExternalCallToNode constructs a placeholder node for an external call.
 func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClass, enableStdlibCallableFallback bool) (basetypes.ToNode, bool) {
-	importPath := parseExternalTarget(e.To, moduleClass)
-	if importPath == "" {
+	oldTo := e.TargetIdentity()
+	importPath := oldTo.PkgName
+	if importPath == "" || !basetypes.IsExternalModuleClass(moduleClass) {
 		return basetypes.ToNode{}, false
 	}
-	oldTo := basetypes.ToNodeFromID(e.To)
 	language := externalCallLanguage(oldTo)
 	if language == "" {
 		language = basetypes.LanguageGo

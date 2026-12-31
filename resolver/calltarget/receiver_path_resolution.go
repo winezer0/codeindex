@@ -278,7 +278,7 @@ func receiverCurrentReturnSource(ctx *ResolverContext, binding *basetypes.Edge) 
 	var selected *basetypes.Node
 	for _, call := range calls {
 		node := ctx.nodeByID[call.To]
-		if basetypes.IsUnresolvedTarget(call.To) || node == nil || basetypes.IsCandidateNode(node) {
+		if call.HasUnresolvedTarget() || node == nil || basetypes.IsCandidateNode(node) {
 			return nil
 		}
 		if selected != nil && selected.ID != node.ID {
@@ -299,7 +299,7 @@ func receiverDeclaredReturnType(ctx *ResolverContext, node *basetypes.Node, bind
 		if edge == nil || edge.Kind != basetypes.EdgeReturns || edgeReturnPosition(edge) != edgeReturnPosition(binding) {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		if target.NodeKind != basetypes.KindType {
 			continue
 		}
@@ -329,7 +329,7 @@ func (r *Resolver) receiverTypedType(ctx *ResolverContext, nodeID string) string
 		target := ctx.nodeByID[outgoing.To]
 		typed := ""
 		if target == nil {
-			targetRef := basetypes.ToNodeFromID(outgoing.To)
+			targetRef := outgoing.TargetIdentity()
 			typed = qualifiedReceiverType(targetRef.PkgName, targetRef.TypeName, targetRef.Name)
 		} else if !basetypes.IsCandidateNode(target) {
 			typed = qualifiedReceiverType(target.PkgName, target.TypeName, target.Name)
@@ -540,7 +540,7 @@ func (r *Resolver) goFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) 
 		}
 	}
 	packagePath, typeName := splitReceiverType(current)
-	return receiverPathFieldCandidate(ctx, edge, packagePath, typeName, toNodeSymbolName(basetypes.ToNodeFromID(edge.To)))
+	return receiverPathFieldCandidate(ctx, edge, packagePath, typeName, toNodeSymbolName(edge.TargetIdentity()))
 }
 
 func sameReceiverPackage(candidatePackage, packagePath, packageName string) bool {
@@ -599,7 +599,7 @@ func javaInheritedFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) *ba
 		return nil
 	}
 	parentName, _ := edge.Meta[basetypes.MetaScopeParent].(string)
-	name := toNodeSymbolName(basetypes.ToNodeFromID(edge.To))
+	name := toNodeSymbolName(edge.TargetIdentity())
 	return javaInheritedFieldCandidateFrom(ctx, edge.From, parentName, name)
 }
 
@@ -672,7 +672,7 @@ func javaDeclaredParent(ctx *ResolverContext, child, parent *basetypes.Node) boo
 		if edge == nil || edge.Kind != basetypes.EdgeExtends {
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		if toNodeSymbolName(target) != parent.Name {
 			continue
 		}

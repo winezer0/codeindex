@@ -80,7 +80,7 @@ func (s *Store) prepare() error {
 	const edgeCols = lookupEdgeCols
 	const edgeInsertCols = lookupEdgeCols + `, relation_identity`
 	edgeInsertSQL := fmt.Sprintf(
-		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			 ON CONFLICT(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity) DO UPDATE SET
 			 target_module_class = excluded.target_module_class,
 			 resolution_state = excluded.resolution_state,
@@ -90,7 +90,8 @@ func (s *Store) prepare() error {
 			 origin = excluded.origin,
 			 cross_repo = excluded.cross_repo,
 			 vias = excluded.vias,
-			 meta = excluded.meta
+			 meta = excluded.meta,
+			 unresolved_target = excluded.unresolved_target
 		 RETURNING vias`,
 		edgeInsertCols,
 	)
@@ -110,7 +111,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, call_boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
+		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, call_boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ?, unresolved_target = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND source_col = ? AND arg_count = ? AND alias = ? AND relation_identity = ?`)
 	prep(&s.stmtSelectFileNodeIDs,
@@ -246,18 +247,19 @@ func scanEdge(scanner interface {
 	Scan(...any) error
 }) (*basetypes.Edge, error) {
 	var (
-		e         basetypes.Edge
-		metaBlob  []byte
-		crossRepo int64
-		viasBlob  string
-		argCount  sql.NullString
+		e          basetypes.Edge
+		metaBlob   []byte
+		targetBlob []byte
+		crossRepo  int64
+		viasBlob   string
+		argCount   sql.NullString
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind,
 		&e.TargetModuleClass, &e.ResolutionState, &e.TargetRelation, &e.ResolutionEvidence, &e.CallBoundaryKind,
 		&e.SourceFile, &e.Line, &e.SourceCol,
 		&e.Origin,
-		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,
+		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob, &targetBlob,
 	)
 	if err != nil {
 		return nil, err
@@ -280,6 +282,9 @@ func scanEdge(scanner interface {
 			return nil, derr
 		}
 		e.Meta = m
+	}
+	if err := decodeUnresolvedTarget(&e, targetBlob); err != nil {
+		return nil, err
 	}
 	return &e, nil
 }
@@ -352,17 +357,18 @@ func scanAuditNodeWithDiagnosticCache(cache *nodeDiagnosticReadCache) func(*sql.
 func scanAuditEdge(scanner *sql.Rows, edge *basetypes.Edge) error {
 	*edge = basetypes.Edge{}
 	var (
-		metaBlob  []byte
-		crossRepo int64
-		viasBlob  string
-		argCount  sql.NullString
+		metaBlob   []byte
+		targetBlob []byte
+		crossRepo  int64
+		viasBlob   string
+		argCount   sql.NullString
 	)
 	if err := scanner.Scan(
 		&edge.From, &edge.To, &edge.Kind,
 		&edge.TargetModuleClass, &edge.ResolutionState, &edge.TargetRelation, &edge.ResolutionEvidence, &edge.CallBoundaryKind,
 		&edge.SourceFile, &edge.Line, &edge.SourceCol,
 		&edge.Origin,
-		&crossRepo, &viasBlob, &edge.Alias, &argCount, &metaBlob,
+		&crossRepo, &viasBlob, &edge.Alias, &argCount, &metaBlob, &targetBlob,
 	); err != nil {
 		return err
 	}
@@ -390,7 +396,7 @@ func scanAuditEdge(scanner *sql.Rows, edge *basetypes.Edge) error {
 			edge.Meta[basetypes.MetaResolverReason] = metadata.resolverReason
 		}
 	}
-	return nil
+	return decodeUnresolvedTarget(edge, targetBlob)
 }
 
 // -- writes ---------------------------------------------------------------

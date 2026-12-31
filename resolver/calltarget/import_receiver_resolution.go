@@ -397,7 +397,7 @@ func (r *Resolver) receiverCallValueType(ctx *ResolverContext, edge *basetypes.E
 
 // retainDeclaredReceiverImport keeps an imported annotation visible on an unresolved call.
 func (r *Resolver) retainDeclaredReceiverImport(ctx *ResolverContext, edge *basetypes.Edge) {
-	if !basetypes.IsUnresolvedTarget(edge.To) || exactImportPath(edge) != "" {
+	if !edge.HasUnresolvedTarget() || exactImportPath(edge) != "" {
 		return
 	}
 	receiver := edgeReceiverName(edge)

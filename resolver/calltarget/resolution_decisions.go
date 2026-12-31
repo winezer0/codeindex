@@ -122,7 +122,7 @@ func languageHint(edge *basetypes.Edge, caller *basetypes.Node) string {
 	if edge == nil {
 		return ""
 	}
-	return basetypes.ToNodeFromID(edge.To).Language
+	return edge.TargetIdentity().Language
 }
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
@@ -174,7 +174,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 		if e.Meta[basetypes.MetaImportShadowed] == true || e.Meta[basetypes.MetaReceiverEvidence] == basetypes.ReceiverEvidenceNone {
 			return nil
 		}
-		target := basetypes.ToNodeFromID(e.To)
+		target := e.TargetIdentity()
 		callerFile := canonicalGraphPath(e.SourceFile)
 		importPath := ""
 		if target.PkgName != "" && strings.HasPrefix(target.PkgName, ".") {
@@ -256,7 +256,7 @@ func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""
 	}
-	tn := basetypes.ToNodeFromID(e.To)
+	tn := e.TargetIdentity()
 	if tn.Language != "" {
 		return tn.Language
 	}

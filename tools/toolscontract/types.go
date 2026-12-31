@@ -6,7 +6,7 @@ const (
 	// DefaultSymbolEdgeLimit bounds each direction of symbol search context.
 	DefaultSymbolEdgeLimit = 80
 	// QueryContractVersion is the consumer contract version.
-	QueryContractVersion = "codeindex-query-v81"
+	QueryContractVersion = "codeindex-query-v82"
 	// TruncationReasonLimit indicates that the result limit was reached.
 	TruncationReasonLimit = "limit"
 	// TruncationReasonMaxDepth indicates traversal depth truncation.
@@ -89,6 +89,7 @@ type EdgeInfo struct {
 	CallReceiverMode          string             `json:"call_receiver_mode,omitempty"`
 	From                      string             `json:"from"`
 	To                        string             `json:"to"`
+	UnresolvedTarget          *basetypes.ToNode  `json:"unresolved_target,omitempty"`
 	Kind                      basetypes.EdgeKind `json:"kind"`
 	SourceFile                string             `json:"source_file,omitempty"`
 	Line                      int                `json:"line,omitempty"`

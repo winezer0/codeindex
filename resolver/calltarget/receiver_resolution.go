@@ -16,7 +16,7 @@ func compositionTargetFailureReason(ctx *ResolverContext, edge *basetypes.Edge) 
 	if ctx == nil || edge == nil {
 		return basetypes.ResolverReasonCompositionTargetUnresolved
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	rawName := target.TypeName
 	if rawName == "" {
 		rawName = target.Name
@@ -102,7 +102,8 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		return false
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
-	e.To, e.Kind = candidate.ID, basetypes.EdgeInstantiates
+	e.SetTargetID(candidate.ID)
+	e.Kind = basetypes.EdgeInstantiates
 	e.Origin, e.ResolutionState = basetypes.OriginASTResolved, basetypes.ResolutionResolved
 	e.TargetModuleClass = candidate.ModuleClass
 	basetypes.ClearCandidateEvidence(e)
@@ -117,7 +118,7 @@ func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
 	if edge == nil || edge.SourceFile == "" {
 		return
 	}
-	importPath := basetypes.ToNodeFromID(edge.To).PkgName
+	importPath := edge.TargetIdentity().PkgName
 	if edge.Meta != nil {
 		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
 			importPath = value
@@ -183,7 +184,7 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return true
 	}
 	if node == nil {
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		return target.NodeKind == basetypes.KindMethod && target.Method != ""
 	}
 	if node.Kind != basetypes.KindMethod || node.Meta == nil {
@@ -221,7 +222,7 @@ func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.
 		}
 		return sameScopeTarget(ctx, binding.To, call.From)
 	}
-	target := basetypes.ToNodeFromID(binding.To)
+	target := binding.TargetIdentity()
 	if receiver != "" && target.Name != receiver {
 		return false
 	}

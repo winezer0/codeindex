@@ -84,7 +84,7 @@ func expandIncomingPotentialEdgesBatch(ctx context.Context, reader graph_store.C
 				continue
 			}
 			clone := *projection.edge
-			clone.To = projection.id
+			clone.SetTargetID(projection.id)
 			clone.Meta = CloneQueryMeta(projection.edge.Meta)
 			clone.Meta[basetypes.MetaCandidateEvidence] = candidateEvidenceForID(projection.edge, projection.id)
 			clone.Meta[basetypes.MetaQueryCandidateBranch] = true
@@ -111,7 +111,7 @@ func collectIncomingCandidates(ctx context.Context, edges []*basetypes.Edge, wan
 		if ctx.Err() != nil {
 			break
 		}
-		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+		if edge == nil || !edge.HasUnresolvedTarget() {
 			continue
 		}
 		if !candidateProjectionAllowed(policy, edge) {

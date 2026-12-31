@@ -232,7 +232,7 @@ func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 			return querypolicy.StatePotential
 		}
 	}
-	if basetypes.IsUnresolvedTarget(edge.To) {
+	if edge.HasUnresolvedTarget() {
 		return querypolicy.StateUnresolved
 	}
 	return querypolicy.StateResolved

@@ -116,7 +116,7 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 }
 
 func callCandidateCacheKey(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node, language string, arity basetypes.ArityRange, hasArity bool) string {
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	parts := []string{
 		basetypes.UnresolvedSymbolKey(target), edge.From, edge.SourceFile, language, fmt.Sprintf("%d:%d", edge.Line, edge.SourceCol),
 		edgeReceiverType(edge), fmt.Sprintf("%t:%d:%d", hasArity, arity.Min, arity.Max),
@@ -222,7 +222,7 @@ func (r *Resolver) returnsToCallee(ctx *ResolverContext, binding *basetypes.Edge
 		if node := ctx.nodeByID[call.To]; node != nil {
 			return node
 		}
-		target := basetypes.ToNodeFromID(call.To)
+		target := call.TargetIdentity()
 		if target.PkgName != "" && target.Name != "" && target.Language != "" {
 			return &basetypes.Node{
 				Name: target.Name, PkgName: target.PkgName,
@@ -290,7 +290,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	if selected != nil && !basetypes.IsResolvedTarget(selected.To) {
 		return false
 	}
-	if selected != nil && basetypes.ToNodeFromID(e.To).NodeKind == basetypes.KindParam {
+	if selected != nil && e.TargetIdentity().NodeKind == basetypes.KindParam {
 		for _, ownership := range ctx.outEdgesByNode[e.To] {
 			if ownership.Kind == basetypes.EdgeParamOf && ownership.To == selected.To {
 				return false
@@ -439,7 +439,7 @@ func inferConcreteInterfaceReceiverType(ctx *ResolverContext, edge *basetypes.Ed
 		}
 		target := ctx.nodeByID[candidate.To]
 		if target == nil {
-			targetRef := basetypes.ToNodeFromID(candidate.To)
+			targetRef := candidate.TargetIdentity()
 			if targetRef.NodeKind != basetypes.KindType {
 				continue
 			}

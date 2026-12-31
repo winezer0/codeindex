@@ -141,7 +141,7 @@ func resolvePHPSourceFunction(ctx *ResolverContext, edge *basetypes.Edge, name s
 	}
 	decision := resolution.BoundedCandidateDecision(uncertain, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
 	if basetypes.IsResolvedTarget(edge.To) {
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		target.IsResolved, target.ID, target.SystemLayer = false, "", basetypes.SystemLayerNone
 		queueResolverRetarget(ctx, edge, target.ToNodeID())
 	}

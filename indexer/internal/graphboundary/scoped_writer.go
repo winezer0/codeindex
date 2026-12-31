@@ -214,9 +214,7 @@ func NormalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 			return err
 		}
 		projectID = "."
-		if target := basetypes.ToNodeFromID(edge.To); target.ID != "" && target.ScopeID != scopeID {
-			edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
-		}
+		edge.RescopeTarget(scopeID)
 	}
 	if projectID == "" {
 		projectID = "."

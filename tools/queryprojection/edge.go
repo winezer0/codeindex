@@ -57,6 +57,7 @@ func EdgeInfoFromEdge(e *basetypes.Edge) toolscontract.EdgeInfo {
 		FactOrigin:        metadataString(e, basetypes.MetaFactOrigin),
 		AnalysisRevision:  metadataString(e, basetypes.MetaAnalysisRevision),
 	}
+	result.UnresolvedTarget = fact.UnresolvedTarget
 	result.SetFrameworkBinding(framework)
 	return result
 }

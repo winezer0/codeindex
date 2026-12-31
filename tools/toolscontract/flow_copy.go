@@ -63,6 +63,7 @@ func CloneFlowGap(value Gap) Gap {
 // CloneEdgeInfo detaches mutable parser metadata and nested candidate supports.
 func CloneEdgeInfo(value EdgeInfo) EdgeInfo {
 	value.Meta = graphcopy.CloneMeta(value.Meta)
+	value.UnresolvedTarget = value.UnresolvedTarget.Clone()
 	value.Vias = slices.Clone(value.Vias)
 	value.CandidateNodeIDs = slices.Clone(value.CandidateNodeIDs)
 	value.CandidateEvidence = cloneFlowCandidates(value.CandidateEvidence)

@@ -236,6 +236,7 @@ CREATE TABLE IF NOT EXISTS edges (
     arg_count        TEXT NOT NULL DEFAULT '',
     relation_identity TEXT NOT NULL DEFAULT '',
     meta             BLOB,
+    unresolved_target BLOB,
     UNIQUE(from_id, to_id, kind, file_path, line, source_col, arg_count, alias, relation_identity)
 );
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
@@ -40,11 +41,11 @@ func deduplicateUnresolvedCallsites(edges []*basetypes.Edge) ([]*basetypes.Edge,
 	duplicates := make([]basetypes.EdgeKey, 0)
 	active := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || !isCanonicalUnresolvedTarget(edge.To) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || !repoutils.IsUnresolvedEdgeTarget(edge) {
 			active = append(active, edge)
 			continue
 		}
-		target := basetypes.ToNodeFromID(edge.To)
+		target := edge.TargetIdentity()
 		method := toNodeSymbolName(target)
 		if method == "" {
 			method = edge.To
@@ -118,7 +119,7 @@ func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution
 	if edge == nil {
 		return request
 	}
-	request.Target = basetypes.ToNodeFromID(edge.To)
+	request.Target = edge.TargetIdentity()
 	request.Call = resolution.CallShape{Kind: request.Target.NodeKind, ArgCount: edge.ArgCount}
 	if ctx == nil {
 		return request

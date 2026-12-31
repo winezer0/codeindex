@@ -85,7 +85,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 	seen := make(map[string]struct{})
 	for _, edges := range edgesByNode {
 		for _, edge := range edges {
-			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			if edge == nil || !edge.HasUnresolvedTarget() {
 				continue
 			}
 			if !candidateProjectionAllowed(policy, edge) {
@@ -118,7 +118,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 	for nodeID, edges := range edgesByNode {
 		out := append([]*basetypes.Edge(nil), edges...)
 		for _, edge := range edges {
-			if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			if edge == nil || !edge.HasUnresolvedTarget() {
 				continue
 			}
 			if !candidateProjectionAllowed(policy, edge) {
@@ -140,7 +140,7 @@ func expandPotentialEdgesBatch(ctx context.Context, reader graph_store.ContextQu
 					continue
 				}
 				clone := *edge
-				clone.To = id
+				clone.SetTargetID(id)
 				clone.Meta = CloneQueryMeta(edge.Meta)
 				clone.Meta[basetypes.MetaCandidateEvidence] = candidateEvidenceForID(edge, id)
 				clone.Meta[basetypes.MetaQueryCandidateBranch] = true
@@ -340,7 +340,8 @@ func normalizedProfileEdges(profile basetypes.FlowProfile, primary, opposite []*
 			continue
 		}
 		clone := *edge
-		clone.From, clone.To = edge.To, edge.From
+		clone.From = edge.To
+		clone.SetTargetID(edge.From)
 		out = append(out, &clone)
 	}
 	return out

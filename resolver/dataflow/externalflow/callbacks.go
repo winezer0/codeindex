@@ -73,7 +73,8 @@ func (pass *materializer) callbackInvocation(ctx context.Context, invocation Inv
 	}
 	pass.callbacks[invocation.Call.From]++
 	call := graphcopy.CloneEdge(invocation.Call)
-	call.To, call.Meta = target, callbackMetadata(call.Meta, target)
+	call.SetTargetID(target)
+	call.Meta = callbackMetadata(call.Meta, target)
 	if err := pass.admit(call.From); err != nil {
 		return err
 	}
@@ -163,7 +164,8 @@ func (pass *materializer) callbackParameter(ctx context.Context, invocation Invo
 			return err
 		}
 		edge := graphcopy.CloneEdge(argument)
-		edge.To, edge.Meta = port.node.ID, callbackMetadata(edge.Meta, port.target)
+		edge.SetTargetID(port.node.ID)
+		edge.Meta = callbackMetadata(edge.Meta, port.target)
 		edge.Meta[basetypes.MetaArgIndex] = port.position
 		if err := pass.graph.AddEdgeContext(ctx, edge); err != nil {
 			return err

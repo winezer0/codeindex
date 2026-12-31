@@ -159,6 +159,10 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	if err != nil {
 		return err
 	}
+	targetBlob, err := encodeUnresolvedTarget(e)
+	if err != nil {
+		return err
+	}
 	viasBlob, err := encodeVias(e.Vias)
 	if err != nil {
 		return err
@@ -168,7 +172,7 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.CallBoundaryKind,
 		e.SourceFile, e.Line, e.SourceCol,
 		e.Origin,
-		crossRepo, viasBlob, e.Alias, argCount, metaBlob, key.RelationIdentity,
+		crossRepo, viasBlob, e.Alias, argCount, metaBlob, targetBlob, key.RelationIdentity,
 	).Scan(&storedVias)
 	if err == nil {
 		e.Vias, err = decodeVias(storedVias)

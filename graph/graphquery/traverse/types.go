@@ -42,7 +42,7 @@ func callFrameFromEdge(caller string, edge *basetypes.Edge, fact basetypes.Dataf
 		Caller: caller, Callee: edge.To, CallSiteID: callSite, OccurrenceID: fact.OccurrenceID,
 		HasCaller: fact.CallerCallable != "", ArgumentSlot: fact.ArgIndex, HasArgumentSlot: fact.HasArgIndex,
 	}
-	if (basetypes.ToNodeFromID(edge.To).NodeKind == basetypes.KindParam || fact.ValueAccess == basetypes.ValueAccessRead) && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != "" {
+	if (edge.TargetIdentity().NodeKind == basetypes.KindParam || fact.ValueAccess == basetypes.ValueAccessRead) && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != "" {
 		frame.Callee = fact.CalleeTarget
 	}
 	frame.ReturnSlots = append(frame.ReturnSlots, policy.SourceReturnIndexes[edge.To]...)

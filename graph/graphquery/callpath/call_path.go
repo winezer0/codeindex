@@ -39,7 +39,7 @@ func pathEndsAtUnresolved(path graphquery.Path) bool {
 		return false
 	}
 	edge := path.Edges[len(path.Edges)-1]
-	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
+	return edge != nil && edge.HasUnresolvedTarget()
 }
 
 func callPathOf(path graphquery.Path) CallPath {

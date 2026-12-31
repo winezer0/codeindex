@@ -446,17 +446,14 @@ func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind)
 	return queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 }
 func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
-	// Unresolved IDs are structured values, not a storage-level prefix contract.
-	// Select only targets without a materialized node and let the shared parser
-	// classify the endpoint. This also covers repository-scoped unresolved IDs
-	// without duplicating their encoding in SQL.
+	// Only virtual targets without a materialized node are eligible.
 	edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE NOT EXISTS (SELECT 1 FROM nodes WHERE nodes.id = edges.to_id)`)
 	if err != nil {
 		return nil, err
 	}
 	filtered := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
-		if repoutils.IsUnresolvedTarget(edge.To) {
+		if repoutils.IsUnresolvedEdgeTarget(edge) {
 			filtered = append(filtered, edge)
 		}
 	}

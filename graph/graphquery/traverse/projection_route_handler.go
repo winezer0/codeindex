@@ -263,7 +263,8 @@ func (p *DerivedProjector) isFieldTarget(ctx context.Context, nodeID string) boo
 }
 func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	clone := *source
-	clone.From, clone.To, clone.Kind, clone.Vias = from, to, kind, nil
+	clone.From, clone.Kind, clone.Vias = from, kind, nil
+	clone.SetTargetID(to)
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
 	return &clone
 }

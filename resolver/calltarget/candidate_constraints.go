@@ -53,7 +53,7 @@ func callCandidateConflict(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	}
 	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID}
 	importPath := exactImportPath(edge)
-	if edgeLanguage(edge) == basetypes.LanguageGo && basetypes.ToNodeFromID(edge.To).NodeKind == basetypes.KindFunction && importPath != "" && stdlib.IsStdLib(basetypes.LanguageGo, importPath) && candidate.PkgName != "" && candidate.PkgName != importPath {
+	if edgeLanguage(edge) == basetypes.LanguageGo && edge.TargetIdentity().NodeKind == basetypes.KindFunction && importPath != "" && stdlib.IsStdLib(basetypes.LanguageGo, importPath) && candidate.PkgName != "" && candidate.PkgName != importPath {
 		conflict.Reason, conflict.Evidence = basetypes.CandidateExclusionPackagePathConflict, basetypes.EvidenceExplicitImport
 		return conflict, true
 	}

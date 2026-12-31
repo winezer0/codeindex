@@ -96,7 +96,7 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 	return count, stats, nil
 }
 func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
-	targetNode := basetypes.ToNodeFromID(e.To)
+	targetNode := e.TargetIdentity()
 	if targetNode.IsResolved {
 		return basetypes.ToNode{}, false, nil
 	}

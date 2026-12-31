@@ -8,7 +8,7 @@ const storedNodeCols = `id, kind, name, qual_name, file_path, start_line, start_
 // lookupNodeCols adds the scoped payload to the physical columns in scanNode order.
 // The correlated lookup stays in the same statement/read snapshot and avoids N+1 reads.
 const lookupNodeCols = storedNodeCols + `, (SELECT payload FROM node_diagnostic_sets WHERE scope_id=nodes.scope_id AND digest=nodes.diagnostic_digest)`
-const lookupEdgeCols = `from_id, to_id, kind, target_module_class, resolution_state, target_relation, resolution_evidence, call_boundary_kind, file_path, line, source_col, origin, cross_repo, vias, alias, arg_count, meta`
+const lookupEdgeCols = `from_id, to_id, kind, target_module_class, resolution_state, target_relation, resolution_evidence, call_boundary_kind, file_path, line, source_col, origin, cross_repo, vias, alias, arg_count, meta, unresolved_target`
 
 // dedupeNonEmpty drops empties and duplicates, preserving first-seen order.
 func dedupeNonEmpty(in []string) []string {

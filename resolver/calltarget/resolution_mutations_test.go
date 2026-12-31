@@ -56,6 +56,28 @@ func readMutationEdges(t testing.TB, store graph_store.ContextReader) []*basetyp
 	return edges
 }
 
+// TestNativeUnresolvedTargetResolvesToMaterializedNode follows an opaque endpoint through the resolver.
+func TestNativeUnresolvedTargetResolvesToMaterializedNode(t *testing.T) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		t.Run(backend, func(t *testing.T) {
+			store := builtinAuthorityStore(t, backend).(graph_store.Store)
+			nodes, calls := promotedMutationFixture(t)
+			edge := calls[1]
+			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: nodes[2].Name, Method: nodes[2].Name,
+				Language: basetypes.LanguageGo, ScopeID: nodes[0].ScopeID}
+			target.ID = target.NativeNodeID()
+			edge.To, edge.UnresolvedTarget = target.ID, target.Clone()
+			require.NoError(t, store.AddBatchContext(t.Context(), nodes, []*basetypes.Edge{edge}))
+			mustResolveAll(t, New(store))
+			resolved := readMutationEdges(t, store)
+			require.Len(t, resolved, 1)
+			require.Equal(t, nodes[2].ID, resolved[0].To)
+			require.Equal(t, basetypes.ResolutionResolved, resolved[0].ResolutionState)
+			require.Nil(t, resolved[0].UnresolvedTarget)
+		})
+	}
+}
+
 // TestPromotedCallMutationLifecycle retains independent occurrences and persisted evidence.
 func TestPromotedCallMutationLifecycle(t *testing.T) {
 	for _, backend := range []string{"memory", "sqlite"} {

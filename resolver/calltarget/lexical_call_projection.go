@@ -71,7 +71,7 @@ func alignLexicalUnknownArgument(ctx *ResolverContext, edge *basetypes.Edge) boo
 		return false
 	}
 	call := lexicalProjectionCall(ctx, edge)
-	if call == nil || !basetypes.IsUnresolvedTarget(call.To) {
+	if call == nil || !call.HasUnresolvedTarget() {
 		return false
 	}
 	changed := queueResolverRetarget(ctx, edge, call.To)

@@ -34,7 +34,7 @@ func csharpCatalogReceiver(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if !complete {
 		return false
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	method := target.Method
 	if method == "" {
 		method = target.Name

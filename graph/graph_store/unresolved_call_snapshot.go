@@ -53,5 +53,5 @@ func ReadUnresolvedCallSnapshot(ctx context.Context, graph ContextGraphWriter) (
 // IsUnresolvedCallFact identifies an existing unresolved call without
 // reclassifying malformed or opaque target identities.
 func IsUnresolvedCallFact(edge *basetypes.Edge) bool {
-	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
+	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedEdgeTarget(edge)
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/callresolution"
 	"github.com/winezer0/codeindex/resolver/candidatepipeline"
 	"github.com/winezer0/codeindex/resolver/passes"
@@ -135,7 +136,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		target := basetypes.ToNodeFromID(e.To)
+		target := e.TargetIdentity()
 		if e.Kind == basetypes.EdgeCalls && !target.IsResolved && edgeLanguage(e) == basetypes.LanguageCpp && hasReceiverHint(e) {
 			oldKey := basetypes.EdgeKeyOf(e)
 			resolved, err := r.resolveIncludedCatalogMethod(ctx, e, target, target.Name)
@@ -157,8 +158,8 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		if !isCanonicalUnresolvedTarget(e.To) {
-			if target := basetypes.ToNodeFromID(e.To); e.Kind == basetypes.EdgeCalls && target.SystemLayer == basetypes.SystemLayerBuiltin && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) {
+		if !repoutils.IsUnresolvedEdgeTarget(e) {
+			if e.Kind == basetypes.EdgeCalls && target.SystemLayer == basetypes.SystemLayerBuiltin && basetypes.OriginScore(e.Origin) <= basetypes.OriginScore(basetypes.OriginASTResolved) {
 				oldKey := basetypes.EdgeKeyOf(e)
 				if r.resolveVisibleSourceCallable(ctx, e, target.Name) {
 					recordMutation(e, oldKey)
@@ -208,7 +209,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			// fallback must not rewrite this edge after receiver resolution.
 			continue
 		}
-		tn := basetypes.ToNodeFromID(e.To)
+		tn := e.TargetIdentity()
 		if lexicalBuiltinShadow(ctx, e, tn.Name) {
 			continue
 		}
@@ -269,7 +270,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
-		target := basetypes.ToNodeFromID(e.To)
+		target := e.TargetIdentity()
 		if lexicalBuiltinShadow(ctx, e, target.Name) {
 			continue
 		}
@@ -328,7 +329,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if e.Kind != basetypes.EdgeArgOf {
 			continue
 		}
-		if call := lexicalProjectionCall(ctx, e); call != nil && basetypes.IsUnresolvedTarget(call.To) {
+		if call := lexicalProjectionCall(ctx, e); call != nil && call.HasUnresolvedTarget() {
 			oldKey := basetypes.EdgeKeyOf(e)
 			if alignLexicalUnknownArgument(ctx, e) {
 				recordMutation(e, oldKey)
@@ -336,7 +337,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			}
 			continue
 		}
-		tn := basetypes.ToNodeFromID(e.To)
+		tn := e.TargetIdentity()
 		targetName := resolvedEdgeTargetName(ctx, e)
 		if targetName == "" {
 			targetName = toNodeSymbolName(tn)

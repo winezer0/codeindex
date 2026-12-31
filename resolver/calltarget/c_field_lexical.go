@@ -7,7 +7,7 @@ func cFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node
 	if ctx == nil || edgeLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeReads && edge.Kind != basetypes.EdgeWrites {
 		return nil
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	name, _ := edge.Meta[basetypes.MetaLexicalName].(string)
 	if target.NodeKind != basetypes.KindField || target.TypeName == "" || name == "" {
 		return nil

@@ -194,7 +194,8 @@ func (pass *materializer) addOpaqueOutputCall(ctx context.Context, call *basetyp
 		return err
 	}
 	edge := graphcopy.CloneEdge(call)
-	edge.Kind, edge.From, edge.To, edge.Origin = basetypes.EdgeValueFlow, port.ID, read.ID, basetypes.OriginASTInferred
+	edge.Kind, edge.From, edge.Origin = basetypes.EdgeValueFlow, port.ID, basetypes.OriginASTInferred
+	edge.SetTargetID(read.ID)
 	edge.Meta = graphcopy.CloneMeta(edge.Meta)
 	if edge.Meta == nil {
 		edge.Meta = map[string]any{}

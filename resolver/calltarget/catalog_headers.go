@@ -14,7 +14,7 @@ func (r *Resolver) resolveIncludedCatalogCall(ctx *ResolverContext, edge *basety
 	if !ok {
 		return false
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	markResolvedImportPath(edge, imported.importPath)
 	return r.resolveUnmatchedImportedSymbol(ctx, edge, target, imported)
 }
@@ -73,8 +73,8 @@ func includedCatalogSymbol(ctx *ResolverContext, edge *basetypes.Edge) (imported
 	if ctx == nil || edge == nil || edge.Kind != basetypes.EdgeCalls || edgeLanguage(edge) != basetypes.LanguageCpp || hasReceiverHint(edge) {
 		return importedSymbol{}, false
 	}
-	selected := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
-	if selected.State != basetypes.LexicalAbsent || selected.Dynamic || selected.Deferred || cppLexicalBlocked(ctx, edge, basetypes.ToNodeFromID(edge.To).Name) {
+	selected := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
+	if selected.State != basetypes.LexicalAbsent || selected.Dynamic || selected.Deferred || cppLexicalBlocked(ctx, edge, edge.TargetIdentity().Name) {
 		return importedSymbol{}, false
 	}
 	qualified := cppQualifiedCallName(edge, selected.Binding)

@@ -200,7 +200,7 @@ func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
 		if edge == nil {
 			continue
 		}
-		if repoutils.IsUnresolvedTarget(edge.To) {
+		if repoutils.IsUnresolvedEdgeTarget(edge) {
 			stats.UnresolvedEdges++
 		}
 		if basetypes.IsProjectionEdge(edge.Kind) {

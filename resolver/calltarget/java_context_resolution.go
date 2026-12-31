@@ -36,10 +36,10 @@ func (r *Resolver) resolveJavaContextEdge(ctx *ResolverContext, edge *basetypes.
 	if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginASTResolved) {
 		return false, nil
 	}
-	if resolveLexicalCallableValue(ctx, edge, toNodeSymbolName(basetypes.ToNodeFromID(edge.To))) {
+	if resolveLexicalCallableValue(ctx, edge, toNodeSymbolName(edge.TargetIdentity())) {
 		return true, nil
 	}
-	if resolveLexicalCallableParameter(ctx, edge, toNodeSymbolName(basetypes.ToNodeFromID(edge.To))) {
+	if resolveLexicalCallableParameter(ctx, edge, toNodeSymbolName(edge.TargetIdentity())) {
 		return true, nil
 	}
 	if basetypes.IsResolvedTarget(edge.To) {
@@ -71,6 +71,6 @@ func (r *Resolver) resolveJavaContextEdge(ctx *ResolverContext, edge *basetypes.
 	delete(edge.Meta, basetypes.MetaBuiltinShadowed)
 	delete(edge.Meta, basetypes.MetaReceiverCallSite)
 	delete(edge.Meta, basetypes.MetaReceiverFieldPath)
-	_, err := r.resolveReceiverCall(ctx, newResolutionRequest(ctx, edge), toNodeSymbolName(basetypes.ToNodeFromID(edge.To)))
+	_, err := r.resolveReceiverCall(ctx, newResolutionRequest(ctx, edge), toNodeSymbolName(edge.TargetIdentity()))
 	return true, err
 }

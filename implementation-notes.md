@@ -1,3 +1,13 @@
+## 2027-01-01 Structured virtual endpoints in graph storage and queries
+
+SQLite schema 23 persists unresolved endpoint facts in `edges.unresolved_target`. Readers validate stored facts against the endpoint ID. Both backends use the structured endpoint for unresolved call snapshots, and query contract v82 carries it in detached edge results. Native virtual endpoints belong only to the target side of an edge.
+
+The initial regression exposed the historical repository-prefixed pending call shape and a constructor retarget that kept obsolete endpoint facts. The shared CodeIndex pending-call classifier preserves that historical shape. Resolver decisions, constructor replacement and query projections change endpoints through the setter that clears obsolete facts.
+
+The index publication path continues to copy the path archive and holds from the previous schema. The ordinary graph schema remains rebuild-only. Native node production and the complete removal of identity decoding require the remaining identity-admission and consumer changes.
+
+Targeted package tests and vet passed. The backend parity test covers read-only SQLite reopen, rejection of inconsistent target facts and detached query results. A resolver test follows a native unresolved call through to a materialized target with both backends. Independent coverage includes SQLite 81.6%, Memory 83.6%, calltarget 81.0%, graph_store 71.9%, and graphboundary 36.2%.
+
 ## 2026-12-31 Short reference contracts and memory node ordinals
 
 - The public shortref package owns typed Base36 encoding. Query contracts bind references to an issuing namespace and a complete snapshot. The graph storage port returns live ordinal rows and their scope in the same read.

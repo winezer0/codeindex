@@ -82,10 +82,10 @@ func csharpLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *ba
 		receiver, _ := edge.Meta[basetypes.MetaReceiverType].(string)
 		return node.FilePath == "" && node.SystemLayer == basetypes.SystemLayerStdlib && node.PkgName == path && node.TypeName == receiver, true
 	}
-	if csharpLexicalBlocked(ctx, edge, basetypes.ToNodeFromID(edge.To).Name) {
+	if csharpLexicalBlocked(ctx, edge, edge.TargetIdentity().Name) {
 		return true, true
 	}
-	result := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
+	result := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
 	if result.State != basetypes.LexicalBound || result.Binding.Kind != basetypes.LexicalFunction {
 		return false, false
 	}

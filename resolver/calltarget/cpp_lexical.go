@@ -30,7 +30,7 @@ func cppLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) 
 	if ctx != nil && lexicalSelectedClosure(edge, selected.Binding, ctx.nodeByID[edge.To]) {
 		return false
 	}
-	return basetypes.ToNodeFromID(edge.To).NodeKind != basetypes.KindType || selected.Binding.Kind != basetypes.LexicalType
+	return edge.TargetIdentity().NodeKind != basetypes.KindType || selected.Binding.Kind != basetypes.LexicalType
 }
 
 // cppDependentReceiver refuses concrete dispatch through an uninstantiated type parameter.
@@ -52,7 +52,7 @@ func cppLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *baset
 	if edgeLanguage(edge) != basetypes.LanguageCpp || edge.Kind != basetypes.EdgeCalls || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := basetypes.ToNodeFromID(edge.To).Name
+	name := edge.TargetIdentity().Name
 	if declaration := cppCallDeclaration(ctx, edge, node); declaration != nil {
 		return cppLexicalCandidate(ctx, edge, declaration)
 	}

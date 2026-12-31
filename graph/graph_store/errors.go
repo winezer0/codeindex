@@ -177,6 +177,11 @@ func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 		if edge.Meta != nil && edge.Meta[basetypes.MetaQueryCandidateBranch] == true {
 			return fmt.Errorf("%w: query candidate branch", ErrProjectionEdgePersistence)
 		}
+		if edge.UnresolvedTarget != nil && edge.UnresolvedTarget.ID == edge.To {
+			if err := edge.ValidateUnresolvedTarget(); err != nil {
+				return fmt.Errorf("%w: %w", ErrPersistedEdgeEndpoint, err)
+			}
+		}
 	}
 	return nil
 }
@@ -194,7 +199,7 @@ func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
 		if edge.From == "" || !basetypes.IsResolvedTarget(edge.From) {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if edge.To == "" || (!basetypes.IsResolvedTarget(edge.To) && !basetypes.IsCanonicalUnresolvedTarget(edge.To)) {
+		if _, unresolved := edge.UnresolvedTargetInfo(); !unresolved && !basetypes.IsResolvedTarget(edge.To) {
 			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 		}
 	}
@@ -229,6 +234,14 @@ func (classes endpointClasses) classify(id string) endpointClass {
 	return class
 }
 
+// classifyTarget recognizes attached unresolved facts without treating that ID as a real node.
+func (classes endpointClasses) classifyTarget(edge *basetypes.Edge) endpointClass {
+	if target := edge.UnresolvedTarget; target != nil && target.ID == edge.To && !target.IsResolved {
+		return endpointUnresolved
+	}
+	return classes.classify(edge.To)
+}
+
 // validateScopedPersistedEdges reuses classifications for the following existence pass.
 // The standalone validator keeps its direct path to avoid cache cost for unique IDs.
 func validateScopedPersistedEdges(edges []*basetypes.Edge, classes endpointClasses) error {
@@ -242,7 +255,7 @@ func validateScopedPersistedEdges(edges []*basetypes.Edge, classes endpointClass
 		if edge.From == "" || classes.classify(edge.From) != endpointResolved {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if edge.To == "" || classes.classify(edge.To) == endpointInvalid {
+		if edge.To == "" || classes.classifyTarget(edge) == endpointInvalid {
 			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 		}
 	}
@@ -287,7 +300,7 @@ func (validator *scopedEdgeEndpointValidator) validate(edge *basetypes.Edge) err
 	if edge.From == "" || validator.classes.classify(edge.From) != endpointResolved {
 		return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 	}
-	if edge.To == "" || validator.classes.classify(edge.To) == endpointInvalid {
+	if edge.To == "" || validator.classes.classifyTarget(edge) == endpointInvalid {
 		return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 	}
 	return validateScopedEdgeNodeExistence(validator.nodes, edge, validator.classes)
@@ -297,7 +310,7 @@ func validateScopedEdgeNodeExistence(nodes map[string]*basetypes.Node, edge *bas
 	if nodes[edge.From] == nil {
 		return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 	}
-	if classes[edge.To] != endpointResolved || nodes[edge.To] != nil {
+	if classes.classifyTarget(edge) != endpointResolved || nodes[edge.To] != nil {
 		return nil
 	}
 	parsed := basetypes.ToNodeFromID(edge.To)

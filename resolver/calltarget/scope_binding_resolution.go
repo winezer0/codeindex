@@ -82,7 +82,7 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 		return false
 	}
 	if edgeLanguage(edge) == basetypes.LanguageKotlin {
-		selected := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
+		selected := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
 		if imported, ok := kotlinLexicalImport(ctx, edge, selected); ok {
 			if edge.Meta == nil {
 				edge.Meta = make(map[string]any)
@@ -98,7 +98,7 @@ func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 	if call == nil || repoutils.IsUnresolvedTarget(call.To) {
 		return false
 	}
-	tn := basetypes.ToNodeFromID(call.To)
+	tn := call.TargetIdentity()
 	method := tn.Method
 	if method == "" {
 		method = tn.Name
@@ -283,7 +283,7 @@ func compositionTargetCandidates(ctx *ResolverContext, edge *basetypes.Edge) []*
 	if ctx == nil || edge == nil {
 		return nil
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	name := target.TypeName
 	if name == "" {
 		name = target.Name
@@ -361,7 +361,7 @@ func receiverCallArgCount(edge *basetypes.Edge) *basetypes.ArityRange {
 	if edge.ArgCount != nil {
 		return edge.ArgCount
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	return target.ArgCount
 }
 func candidateMatchesImportPath(candidatePath, repoPrefix, importPath string) bool {
@@ -401,7 +401,7 @@ func resolvedEdgeTargetName(ctx *ResolverContext, e *basetypes.Edge) string {
 	if node := ctx.nodeByID[e.To]; node != nil && node.Name != "" {
 		return node.Name
 	}
-	tn := basetypes.ToNodeFromID(e.To)
+	tn := e.TargetIdentity()
 	return toNodeSymbolName(tn)
 }
 

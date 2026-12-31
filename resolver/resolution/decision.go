@@ -137,7 +137,7 @@ func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
 }
 func applyResolved(edge *basetypes.Edge, decision Decision) {
 	supports := resolvedSupports(edge, decision)
-	edge.To = decision.Target.ID
+	edge.SetTargetID(decision.Target.ID)
 	edge.ResolutionState = basetypes.ResolutionResolved
 	edge.ResolutionEvidence |= decision.Evidence
 	if decision.Origin != "" {

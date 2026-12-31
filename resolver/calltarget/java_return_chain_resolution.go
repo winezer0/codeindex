@@ -141,7 +141,7 @@ func (r *Resolver) resolveJavaReturnChainEdge(ctx *ResolverContext, edge *basety
 	if !javaReturnChainMarked(edge) || basetypes.IsResolvedTarget(edge.To) {
 		return false, nil
 	}
-	name := toNodeSymbolName(basetypes.ToNodeFromID(edge.To))
+	name := toNodeSymbolName(edge.TargetIdentity())
 	switch edge.Kind {
 	case basetypes.EdgeReads, basetypes.EdgeWrites:
 		if field := javaReturnChainField(ctx, edge, name); field != nil {

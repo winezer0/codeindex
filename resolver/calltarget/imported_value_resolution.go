@@ -338,7 +338,7 @@ func filterCandidatesByEdgeTargetKind(edge *basetypes.Edge, candidates []*basety
 	if edge.Kind != basetypes.EdgeCalls {
 		return candidates
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return candidates
 	}

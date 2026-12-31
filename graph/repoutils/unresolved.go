@@ -30,6 +30,16 @@ func IsUnresolvedTarget(id string) bool {
 	return ok
 }
 
+// IsUnresolvedEdgeTarget also accounts for historical repository-prefixed endpoints.
+func IsUnresolvedEdgeTarget(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	return edge.HasUnresolvedTarget() ||
+		(!strings.HasPrefix(edge.To, basetypes.UnresolvedNodePrefix) &&
+			strings.Contains(edge.To, "::"+basetypes.UnresolvedNodePrefix) && IsUnresolvedTarget(edge.To))
+}
+
 // UnresolvedName extracts the original symbol name from an unresolved target ID.
 // Unified-format IDs are parsed via ParseUnifiedNodeID and converted to a downstream
 // routing string.

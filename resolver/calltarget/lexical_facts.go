@@ -92,7 +92,7 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 		return unknown
 	}
 	// The target stays unchanged throughout this read-only lookup.
-	target := basetypes.ToNodeFromID(call.To)
+	target := call.TargetIdentity()
 	index := ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(call.SourceFile)}]
 	if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
 		name = local
@@ -201,7 +201,7 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 		return true
 	}
 	if language == basetypes.LanguageJava && edge.Meta[basetypes.MetaLexicalNamespace] == basetypes.LexicalNamespaceMethod {
-		selected := lexicalLookup(ctx, edge, basetypes.ToNodeFromID(edge.To).Name)
+		selected := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
 		if selected.State == basetypes.LexicalBound && selected.Binding.Kind == basetypes.LexicalFunction {
 			positions := append([]basetypes.LexicalPosition{selected.Binding.Declaration}, selected.Binding.AdditionalDeclarations...)
 			return canonicalGraphPath(node.FilePath) == canonicalGraphPath(edge.SourceFile) && containsDeclaration(node, positions)
@@ -213,7 +213,7 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 	if imported, _ := edge.Meta[basetypes.MetaImportPath].(string); imported != "" {
 		return true
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	if target.NodeKind == basetypes.KindMethod && language != basetypes.LanguageJava || target.NodeKind == basetypes.KindType || target.TypeName != "" {
 		return true
 	}
@@ -256,10 +256,10 @@ func invalidateLexicalSourceTarget(ctx *ResolverContext, edge *basetypes.Edge) b
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
-	if node == nil || isBuiltinNode(node) || lexicalCandidateVisible(ctx, edge, node) && !lexicalCallableBlocked(ctx, edge, basetypes.ToNodeFromID(edge.To).Name) {
+	if node == nil || isBuiltinNode(node) || lexicalCandidateVisible(ctx, edge, node) && !lexicalCallableBlocked(ctx, edge, edge.TargetIdentity().Name) {
 		return false
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
 	if edgeLanguage(edge) == basetypes.LanguageKotlin && lexicalLookup(ctx, edge, target.Name).State == basetypes.LexicalAbsent {
 		target = basetypes.ToNode{Name: target.Name, Language: target.Language, NodeKind: basetypes.KindFunction, ArgCount: target.ArgCount}

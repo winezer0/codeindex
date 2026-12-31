@@ -81,7 +81,7 @@ func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]
 	if e == nil {
 		return graph_store.EdgeReindex{}, false, nil
 	}
-	targetNode := basetypes.ToNodeFromID(e.To)
+	targetNode := e.TargetIdentity()
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return graph_store.EdgeReindex{}, false, nil
 	}

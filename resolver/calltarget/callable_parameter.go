@@ -27,7 +27,7 @@ func resolveLexicalCallableParameter(ctx *ResolverContext, edge *basetypes.Edge,
 		parameter := callableParameterNode(ctx, edge, lookup.Binding.Name)
 		candidates = callableParameterInputs(ctx, parameter)
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
 	queueResolverRetarget(ctx, edge, target.ToNodeID())
 	if edge.Meta == nil {

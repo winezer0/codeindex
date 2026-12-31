@@ -109,7 +109,7 @@ func rustLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *base
 	if edgeLanguage(edge) != basetypes.LanguageRust || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := basetypes.ToNodeFromID(edge.To).Name
+	name := edge.TargetIdentity().Name
 	if rustLexicalBlocked(ctx, edge, name) {
 		return true, true
 	}

@@ -134,7 +134,7 @@ func filterTaintBindingEdgesWithEvidence(state pathState, edges []*basetypes.Edg
 			bindingGaps = append(bindingGaps, bindingGap{Code: gapInvalidRouteBinding, Edge: edge})
 			continue
 		}
-		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || basetypes.IsUnresolvedTarget(edge.To) {
+		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.HasUnresolvedTarget() {
 			filtered = append(filtered, edge)
 			continue
 		}
@@ -318,7 +318,7 @@ func pathEndsAtUnresolved(path Path) bool {
 		return false
 	}
 	edge := path.Edges[len(path.Edges)-1]
-	return edge != nil && basetypes.IsUnresolvedTarget(edge.To)
+	return edge != nil && edge.HasUnresolvedTarget()
 }
 
 func isContractSource(nodeID string) bool {
@@ -369,7 +369,7 @@ func returnedValueIntoSiblingCall(state pathState, edge *basetypes.Edge) bool {
 		return false
 	}
 	kind := basetypes.ToNodeFromID(previous.From).NodeKind
-	return (kind == basetypes.KindLocal || kind == basetypes.KindParam) && basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(previous.To).NodeKind)
+	return (kind == basetypes.KindLocal || kind == basetypes.KindParam) && basetypes.IsCallableNodeKind(previous.TargetIdentity().NodeKind)
 }
 
 func taintCarrierEdgeForEdge(edge *basetypes.Edge) bool {
@@ -406,7 +406,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		Vias:              append([]string(nil), edge.Vias...),
 		SourceFile:        edge.SourceFile,
 		Line:              edge.Line,
-		IsUnresolved:      repoutils.IsUnresolvedTarget(edge.To),
+		IsUnresolved:      repoutils.IsUnresolvedEdgeTarget(edge),
 		IsSpeculative:     edge.Origin == basetypes.OriginSpeculative,
 	}
 	if value, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind); ok {

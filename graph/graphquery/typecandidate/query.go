@@ -159,7 +159,7 @@ func CandidateFromEdge(sourceID string, edge *basetypes.Edge, defaultRole basety
 	if value, ok := edge.Meta[basetypes.MetaReturnPosition].(int); ok {
 		position = value
 	}
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	if target.ID == "" {
 		target.ID = edge.To
 	}
