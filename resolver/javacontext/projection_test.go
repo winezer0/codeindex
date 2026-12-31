@@ -53,6 +53,11 @@ func (s testSource) Method(receiver Type, name string, arity int) (Signature, bo
 	return Signature{TypeParameters: []string{"E"}, Parameters: []Type{{Name: "Fn", Arguments: []Type{{Name: "E"}}}}, Result: result}, name == "map" && arity == 1
 }
 
+// Field supplies a generic member result for exact receiver substitution.
+func (s testSource) Field(receiver Type, name string) (Signature, bool) {
+	return Signature{TypeParameters: []string{"E"}, Result: Type{Name: "E"}}, !s.missing && name == "value"
+}
+
 // Functional supplies the fixture's one declared abstract signature.
 func (s testSource) Functional(target Type) (Signature, bool) {
 	return Signature{TypeParameters: []string{"T"}, Parameters: []Type{{Name: "T", Variance: LowerBound}}}, target.Name == "Fn"
@@ -109,4 +114,21 @@ func TestSignatureInstantiation(t *testing.T) {
 		_, ok := instantiate(Type{Arguments: args}, signature)
 		require.False(t, ok)
 	}
+}
+
+// TestFieldProjection substitutes the owning generic type and preserves missing or malformed boundaries.
+func TestFieldProjection(t *testing.T) {
+	expr := &basetypes.JavaTypeExpression{Receiver: &basetypes.JavaTypeExpression{RawType: "Box<String>"}, Field: "value"}
+	value, ok := (Projection{Source: testSource{}}).Expression(expr, 0)
+	require.True(t, ok)
+	require.Equal(t, "String", value.String())
+	_, ok = (Projection{Source: testSource{missing: true}}).Expression(expr, 0)
+	require.False(t, ok)
+	expr.Method = "map"
+	_, ok = (Projection{Source: testSource{}}).Expression(expr, 0)
+	require.False(t, ok)
+	expr.Method = ""
+	expr.Receiver.RawType = "Box"
+	_, ok = (Projection{Source: testSource{}}).Expression(expr, 0)
+	require.False(t, ok)
 }

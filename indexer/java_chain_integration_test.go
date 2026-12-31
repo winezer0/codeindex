@@ -169,6 +169,11 @@ func TestIndexJavaExternalReturnDoesNotBorrowLocalMethod(t *testing.T) {
 				t.Errorf("cross-file calls=%d factory calls=%d, want four calls and two factory occurrences", calls, factoryCalls)
 			}
 			if fieldReads != 1 || fieldArgs != 1 || sendCalls != 1 {
+				for _, edge := range graph_testutil.AllEdges(t, t.Context(), graph) {
+					if edge.Kind == basetypes.EdgeCalls && edge.From == owner.ID {
+						t.Logf("CHAIN_CALL %+v meta=%+v", edge, edge.Meta)
+					}
+				}
 				t.Errorf("cross-file chain reads=%d args=%d send=%d", fieldReads, fieldArgs, sendCalls)
 			}
 		})

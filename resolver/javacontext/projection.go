@@ -15,6 +15,7 @@ type Source interface {
 	Declared(string, []string) (Type, bool)
 	Binding(basetypes.LexicalPosition) (Type, bool)
 	Method(Type, string, int) (Signature, bool)
+	Field(Type, string) (Signature, bool)
 	Functional(Type) (Signature, bool)
 }
 
@@ -29,14 +30,22 @@ func (p Projection) Expression(expr *basetypes.JavaTypeExpression, depth int) (T
 	if expr.RawType != "" {
 		return p.Source.Declared(expr.RawType, expr.TypeVariables)
 	}
-	if expr.Method == "" {
+	if expr.Method == "" && expr.Field == "" {
 		return p.Source.Binding(expr.Declaration)
 	}
 	receiver, ok := p.Expression(expr.Receiver, depth+1)
 	if !ok {
 		return Type{}, false
 	}
-	signature, ok := p.Source.Method(receiver, expr.Method, expr.ArgCount)
+	var signature Signature
+	if expr.Field != "" {
+		if expr.Method != "" {
+			return Type{}, false
+		}
+		signature, ok = p.Source.Field(receiver, expr.Field)
+	} else {
+		signature, ok = p.Source.Method(receiver, expr.Method, expr.ArgCount)
+	}
 	if !ok {
 		return Type{}, false
 	}

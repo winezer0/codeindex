@@ -29,7 +29,20 @@ func (sources javaContextSources) source(ctx *ResolverContext, edge *basetypes.E
 
 // resolveJavaContextEdge supplies a declared receiver to the existing target resolver.
 func (r *Resolver) resolveJavaContextEdge(ctx *ResolverContext, edge *basetypes.Edge, sources javaContextSources) (bool, error) {
-	if edge.Kind != basetypes.EdgeCalls || edgeLanguage(edge) != basetypes.LanguageJava || basetypes.IsResolvedTarget(edge.To) {
+	if edge.Kind != basetypes.EdgeCalls || edgeLanguage(edge) != basetypes.LanguageJava {
+		return false, nil
+	}
+	// Source-derived rebinding cannot replace stronger compiler or language-server evidence.
+	if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginASTResolved) {
+		return false, nil
+	}
+	if resolveLexicalCallableValue(ctx, edge, toNodeSymbolName(basetypes.ToNodeFromID(edge.To))) {
+		return true, nil
+	}
+	if resolveLexicalCallableParameter(ctx, edge, toNodeSymbolName(basetypes.ToNodeFromID(edge.To))) {
+		return true, nil
+	}
+	if basetypes.IsResolvedTarget(edge.To) {
 		return false, nil
 	}
 	raw, _ := edge.Meta[basetypes.MetaJavaTypeExpression].(string)

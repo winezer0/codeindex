@@ -184,6 +184,24 @@ func (s *javaContextSource) Method(receiver javacontext.Type, name string, arity
 	return s.catalogSignature(receiver.Name, method)
 }
 
+// Field projects a visible declared field through the same generic signature authority as methods.
+func (s *javaContextSource) Field(receiver javacontext.Type, name string) (javacontext.Signature, bool) {
+	owner, ambiguous := s.sourceType(receiver.Name)
+	if owner == nil || ambiguous {
+		return javacontext.Signature{}, false
+	}
+	field := javaReturnChainMember(s.ctx, s.anchor, owner, name)
+	if field == nil {
+		return javacontext.Signature{}, false
+	}
+	raw, _ := field.Meta[basetypes.MetaFieldType].(string)
+	if raw == "" {
+		return javacontext.Signature{}, false
+	}
+	sig := javacontext.Signature{TypeParameters: javaContextStrings(owner.Meta[basetypes.MetaTypeParams])}
+	return s.signatureTypes(sig, field, nil, raw)
+}
+
 // Functional accepts one abstract member and rejects unprojected inheritance.
 func (s *javaContextSource) Functional(receiver javacontext.Type) (javacontext.Signature, bool) {
 	owner, ambiguous := s.sourceType(receiver.Name)

@@ -85,3 +85,30 @@ func TestReturnedCallableBoundaries(t *testing.T) {
 		})
 	}
 }
+
+// TestReturnedCallableCurrentFactory follows the actual supplying invocation while its result source is pending.
+func TestReturnedCallableCurrentFactory(t *testing.T) {
+	for _, unresolved := range []bool{false, true} {
+		t.Run(map[bool]string{false: "current factory", true: "unresolved factory"}[unresolved], func(t *testing.T) {
+			fixture := newReturnedCallableFixture()
+			factory := &basetypes.Node{ID: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "current", IsResolved: true}).ToNodeID()}
+			fixture.ctx.nodeByID[factory.ID] = factory
+			fixture.ctx.inEdgesByNode[factory.ID] = fixture.ctx.inEdgesByNode["factory"]
+			target := factory.ID
+			if unresolved {
+				target = (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "unknown"}).ToNodeID()
+			}
+			call := &basetypes.Edge{Kind: basetypes.EdgeCalls, From: fixture.call.From, To: target, SourceFile: fixture.producer.SourceFile,
+				Line: fixture.producer.Line, SourceCol: fixture.producer.SourceCol, Meta: map[string]any{basetypes.MetaCallSiteID: "creator", basetypes.MetaOccurrenceID: "creator:0"}}
+			fixture.ctx.callsBySite = buildCallsiteIndex([]*basetypes.Edge{call})
+			actual := returnedCallableInitializer(fixture.ctx, fixture.call, fixture.binding)
+			if unresolved {
+				require.Nil(t, actual)
+			} else {
+				require.NotNil(t, actual)
+				require.Equal(t, "closure", actual.ID)
+				require.Equal(t, factory.ID, basetypes.CallableCreatorFromEdge(fixture.call).Callee)
+			}
+		})
+	}
+}

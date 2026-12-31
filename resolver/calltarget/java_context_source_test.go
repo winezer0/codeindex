@@ -72,3 +72,50 @@ func TestJavaContextRejectsMalformedSignature(t *testing.T) {
 	require.True(t, javaContextEmptyStrings([]any(nil)))
 	require.False(t, javaContextEmptyStrings(42))
 }
+
+// TestJavaContextFieldBoundary requires an actual visible declaration and its declared result type.
+func TestJavaContextFieldBoundary(t *testing.T) {
+	ctx, nodes := javaPathGraph(t)
+	source := &javaContextSource{ctx: ctx, anchor: nodes["caller"]}
+	signature, ok := source.Field(javacontext.Type{Name: "p.Parent"}, "child")
+	require.True(t, ok)
+	require.Equal(t, "p.Leaf", signature.Result.Name)
+	nodes["Parent"].Meta[basetypes.MetaTypeParams] = []string{"T"}
+	nodes["child"].Meta[basetypes.MetaFieldType] = "T"
+	actual, valid := (javacontext.Projection{Source: source}).Expression(&basetypes.JavaTypeExpression{
+		Receiver: &basetypes.JavaTypeExpression{RawType: "p.Parent<java.lang.String>"}, Field: "child",
+	}, 0)
+	require.True(t, valid)
+	require.Equal(t, "java.lang.String", actual.String())
+	delete(nodes["Parent"].Meta, basetypes.MetaTypeParams)
+	nodes["child"].Meta[basetypes.MetaFieldType] = "Leaf"
+
+	for _, test := range []struct {
+		name            string
+		receiver, field string
+	}{
+		{"unknown owner", "p.Missing", "child"}, {"unknown member", "p.Parent", "missing"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, found := source.Field(javacontext.Type{Name: test.receiver}, test.field)
+			require.False(t, found)
+		})
+	}
+	nodes["child"].Meta[basetypes.MetaVisibility] = basetypes.VisibilityPrivate
+	_, ok = source.Field(javacontext.Type{Name: "p.Parent"}, "child")
+	require.False(t, ok)
+	nodes["child"].Meta[basetypes.MetaVisibility] = basetypes.VisibilityPublic
+	nodes["child"].Meta[basetypes.MetaFieldType] = ""
+	_, ok = source.Field(javacontext.Type{Name: "p.Parent"}, "child")
+	require.False(t, ok)
+}
+
+// TestJavaContextKeepsSemanticTarget preserves stronger provider evidence before source rebinding.
+func TestJavaContextKeepsSemanticTarget(t *testing.T) {
+	target := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "apply", Language: basetypes.LanguageJava, IsResolved: true}).ToNodeID()
+	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: target, Origin: basetypes.OriginLSPResolved}
+	changed, err := New(newTestStore()).resolveJavaContextEdge(nil, edge, nil)
+	require.NoError(t, err)
+	require.False(t, changed)
+	require.Equal(t, target, edge.To)
+}

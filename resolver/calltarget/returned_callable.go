@@ -23,7 +23,7 @@ func returnedCallableInitializer(ctx *ResolverContext, call *basetypes.Edge, bin
 			continue
 		}
 		candidate, producer := returnedCallableForStorage(ctx, call, local)
-		actualCreator := basetypes.CallableCreatorFromResult(producer)
+		actualCreator := returnedCallableCreator(ctx, producer)
 		if candidate == nil || !actualCreator.Valid() || (selected != nil && (selected.ID != candidate.ID || creator != actualCreator)) {
 			return nil
 		}
@@ -55,7 +55,7 @@ func returnedCallableForStorage(ctx *ResolverContext, call *basetypes.Edge, loca
 			continue
 		}
 		candidate := returnedCallableFromFactory(ctx, relation)
-		if candidate == nil || (selected != nil && (candidate.ID != selected.ID || basetypes.CallableCreatorFromResult(producer) != basetypes.CallableCreatorFromResult(relation))) {
+		if candidate == nil || (selected != nil && (candidate.ID != selected.ID || returnedCallableCreator(ctx, producer) != returnedCallableCreator(ctx, relation))) {
 			return nil, nil
 		}
 		selected = candidate
@@ -75,7 +75,15 @@ func returnedCallableProducer(binding, call *basetypes.Edge) bool {
 // returnedCallableFromFactory accepts one source-proven callable value, never a same-name symbol.
 func returnedCallableFromFactory(ctx *ResolverContext, binding *basetypes.Edge) *basetypes.Node {
 	var selected *basetypes.Node
-	for _, relation := range ctx.inEdgesByNode[binding.From] {
+	source := binding.From
+	if len(ctx.callsiteCalls(binding)) > 0 {
+		current := receiverCurrentReturnSource(ctx, binding)
+		if current == nil {
+			return nil
+		}
+		source = current.ID
+	}
+	for _, relation := range ctx.inEdgesByNode[source] {
 		if relation.Kind != basetypes.EdgeValueFlow || edgeReturnPosition(relation) != edgeReturnPosition(binding) {
 			continue
 		}
@@ -89,4 +97,18 @@ func returnedCallableFromFactory(ctx *ResolverContext, binding *basetypes.Edge) 
 		selected = node
 	}
 	return selected
+}
+
+// returnedCallableCreator binds the environment to the current factory target before result reconciliation.
+func returnedCallableCreator(ctx *ResolverContext, producer *basetypes.Edge) basetypes.CallableCreator {
+	creator := basetypes.CallableCreatorFromResult(producer)
+	if !creator.Valid() {
+		return creator
+	}
+	if current := receiverCurrentReturnSource(ctx, producer); current != nil {
+		creator.Callee = current.ID
+	} else if len(ctx.callsiteCalls(producer)) > 0 {
+		return basetypes.CallableCreator{}
+	}
+	return creator
 }
