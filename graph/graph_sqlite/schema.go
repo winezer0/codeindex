@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS codeindex_meta (
 
 CREATE TABLE IF NOT EXISTS graph_paths (
     snapshot_id TEXT NOT NULL,
+    source_instance_id TEXT NOT NULL,
     graph_generation TEXT NOT NULL,
     path_id TEXT NOT NULL,
     path_data BLOB NOT NULL CHECK (length(path_data) > 0),
@@ -75,6 +76,7 @@ CREATE TABLE IF NOT EXISTS graph_paths (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS graph_paths_expiry ON graph_paths(expires_at);
+CREATE INDEX IF NOT EXISTS graph_paths_instance ON graph_paths(source_instance_id);
 
 CREATE TABLE IF NOT EXISTS graph_path_usage (
     id INTEGER PRIMARY KEY CHECK (id=1),

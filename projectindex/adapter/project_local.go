@@ -44,7 +44,7 @@ func NewLocalProjectService() (*graphapp.ProjectService, error) {
 		ReadFullValueFlowStatus:  indexprep.ReadFullValueFlowStatus,
 		ReadDataflowCapabilities: indexprep.ReadDataflowCapabilities,
 		StagedPath:               stagedPath,
-		Generate:                 generateProject, Update: updateProject, Publish: replaceAtomically, PublishMissing: publishMissing,
+		Generate:                 generateProject, Update: updateProject, Publish: publishIndex, PublishMissing: publishNewIndex,
 		MaxConcurrentIndexJobs: 1,
 	})
 }
@@ -167,6 +167,8 @@ func copyIndex(ctx context.Context, sourcePath, destinationPath string) error {
 	return indexprep.CopyExistingIndex(ctx, sourcePath, destinationPath)
 }
 
+const previousIndexSuffix = ".previous"
+
 // replaceAtomically publishes only closed artifacts and preserves uncheckpointed target data.
 func replaceAtomically(staged, target string) error {
 	if err := indexprep.ValidateArtifactReady(context.Background(), staged); err != nil {
@@ -180,7 +182,7 @@ func replaceAtomically(staged, target string) error {
 			return err
 		}
 	}
-	backup := target + ".previous"
+	backup := target + previousIndexSuffix
 	if err := os.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}

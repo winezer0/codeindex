@@ -113,8 +113,8 @@ type ProjectDependencies struct {
 	StagedPath               func(string) (string, func(), error)
 	Generate                 func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
 	Update                   func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error)
-	Publish                  func(string, string) error
-	PublishMissing           func(string, string) error
+	Publish                  func(context.Context, string, string) error
+	PublishMissing           func(context.Context, string, string) error
 	// MaxConcurrentIndexJobs bounds simultaneous generation and publication within this service instance.
 	MaxConcurrentIndexJobs int
 }
@@ -369,9 +369,9 @@ func (service *ProjectService) publish(ctx context.Context, request ProjectReque
 			if service.dependencies.PublishMissing == nil {
 				return errors.New(createOnlyPublicationUnavailable)
 			}
-			return service.dependencies.PublishMissing(staged, path)
+			return service.dependencies.PublishMissing(ctx, staged, path)
 		}
-		return service.dependencies.Publish(staged, path)
+		return service.dependencies.Publish(ctx, staged, path)
 	}
 	if request.Publish != nil {
 		err := request.Publish(ctx, publish)

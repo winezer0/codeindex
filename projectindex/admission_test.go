@@ -148,7 +148,7 @@ func newAdmissionTestService(t *testing.T, limit int, generate func(context.Cont
 		},
 		Generate:               generate,
 		Update:                 generate,
-		Publish:                func(string, string) error { return nil },
+		Publish:                func(context.Context, string, string) error { return nil },
 		MaxConcurrentIndexJobs: limit,
 	})
 	if err != nil {

@@ -101,13 +101,18 @@ func (s *Store) Checkpoint(ctx context.Context, mode CheckpointMode) (result Che
 
 // executeCheckpoint runs only while writeMu is held, including during final close.
 func (s *Store) executeCheckpoint(ctx context.Context, result CheckpointResult) (CheckpointResult, error) {
+	return executeSQLiteCheckpoint(ctx, s.db, result)
+}
+
+// executeSQLiteCheckpoint reads SQLite's completion status for store and publication owners.
+func executeSQLiteCheckpoint(ctx context.Context, db readQueryer, result CheckpointResult) (CheckpointResult, error) {
 	statement := checkpointPassiveSQL
 	if result.Mode == CheckpointTruncate {
 		statement = checkpointTruncateSQL
 	}
 	started := time.Now()
 	var busy int
-	err := s.db.QueryRowContext(ctx, statement).Scan(&busy, &result.WALFrames, &result.CheckpointedFrames)
+	err := db.QueryRowContext(ctx, statement).Scan(&busy, &result.WALFrames, &result.CheckpointedFrames)
 	result.SQLDuration = time.Since(started)
 	result.Busy = busy != 0
 	result.executed = err == nil

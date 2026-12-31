@@ -43,7 +43,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "dirty", "indexed_at", "workspace_fp", "node_count", "edge_count", "analysis_contract_snapshot"},
 		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version", "index_instance_id", "graph_generation", "node_ordinal_high", "retain_node_ordinals"},
 		"node_ordinals":                  {"ordinal", "node_id"},
-		"graph_paths":                    {"snapshot_id", "graph_generation", "path_id", "path_data", "created_at", "expires_at"},
+		"graph_paths":                    {"snapshot_id", "source_instance_id", "graph_generation", "path_id", "path_data", "created_at", "expires_at"},
 		"graph_path_usage":               {"id", "entries", "payload_bytes"},
 		"edge_candidate_targets":         {"edge_id", "target_id", "candidate_ordinal"},
 		"file_mtimes":                    {"scope_id", "repo_prefix", "file_path", "mtime_ns"},

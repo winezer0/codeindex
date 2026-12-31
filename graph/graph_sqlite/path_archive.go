@@ -56,6 +56,7 @@ type ArchivedPath struct {
 // PathArchive addresses the original published index file. Connections are operation-scoped.
 // The publisher coordinates index replacement with archive operations.
 type PathArchive struct {
+	filePath          string
 	readDSN, writeDSN string
 	limits            PathArchiveLimits
 	now               func() time.Time
@@ -70,15 +71,20 @@ func NewPathArchive(path string, limits PathArchiveLimits) (*PathArchive, error)
 	if err != nil {
 		return nil, err
 	}
-	slashPath := filepath.ToSlash(path)
+	return &PathArchive{
+		filePath: path, readDSN: indexFileURI(path, "mode=ro&"+archiveBusyTimeout),
+		writeDSN: indexFileURI(path, "mode=rw&_txlock=immediate&"+archiveBusyTimeout), limits: limits, now: time.Now,
+	}, nil
+}
+
+// indexFileURI preserves special path characters and SQLite's explicit file mode.
+func indexFileURI(absolutePath, options string) string {
+	slashPath := filepath.ToSlash(absolutePath)
 	if slashPath[0] != '/' {
 		slashPath = "/" + slashPath
 	}
-	u := url.URL{Scheme: "file", Path: slashPath}
-	u.RawQuery = "mode=ro&" + archiveBusyTimeout
-	read := u.String()
-	u.RawQuery = "mode=rw&_txlock=immediate&" + archiveBusyTimeout
-	return &PathArchive{readDSN: read, writeDSN: u.String(), limits: limits, now: time.Now}, nil
+	u := url.URL{Scheme: "file", Path: slashPath, RawQuery: options}
+	return u.String()
 }
 
 // Publish saves a batch under the current graph revision. Equal compares complete
@@ -135,7 +141,14 @@ func (a *PathArchive) Publish(ctx context.Context, scope PathArchiveScope, paths
 }
 
 // withWrite performs a bounded archive-only transaction without changing the graph generation.
-func (a *PathArchive) withWrite(ctx context.Context, mutate func(*sql.Tx, time.Time) error) (err error) {
+func (a *PathArchive) withWrite(ctx context.Context, mutate func(*sql.Tx, time.Time) error) error {
+	return WithIndexFileGuard(ctx, a.filePath, func() error {
+		return a.writeLocked(ctx, mutate)
+	})
+}
+
+// writeLocked updates only archive rows while its caller holds the index file guard.
+func (a *PathArchive) writeLocked(ctx context.Context, mutate func(*sql.Tx, time.Time) error) (err error) {
 	db, err := sql.Open("sqlite", a.writeDSN)
 	if err != nil {
 		return err
@@ -161,9 +174,9 @@ type archivePut struct {
 
 // putArchivedPath inserts one path or preserves an existing verified copy.
 func putArchivedPath(ctx context.Context, tx *sql.Tx, input archivePut) (bool, error) {
-	insert, err := tx.ExecContext(ctx, `INSERT INTO graph_paths(snapshot_id,graph_generation,path_id,path_data,created_at,expires_at)
-		VALUES(?,?,?,?,?,?) ON CONFLICT(snapshot_id,path_id) DO NOTHING`,
-		input.Scope.SnapshotID, input.Scope.Graph.Generation, input.Path.ID, input.Path.Data, input.Now, input.Expires)
+	insert, err := tx.ExecContext(ctx, `INSERT INTO graph_paths(snapshot_id,source_instance_id,graph_generation,path_id,path_data,created_at,expires_at)
+		VALUES(?,?,?,?,?,?,?) ON CONFLICT(snapshot_id,path_id) DO NOTHING`,
+		input.Scope.SnapshotID, input.Scope.Graph.InstanceID, input.Scope.Graph.Generation, input.Path.ID, input.Path.Data, input.Now, input.Expires)
 	if err != nil {
 		return false, err
 	}
@@ -172,12 +185,12 @@ func putArchivedPath(ctx context.Context, tx *sql.Tx, input archivePut) (bool, e
 		return count == 1, err
 	}
 	var existing []byte
-	var generation string
-	err = tx.QueryRowContext(ctx, "SELECT graph_generation, path_data FROM graph_paths WHERE snapshot_id=? AND path_id=?", input.Scope.SnapshotID, input.Path.ID).Scan(&generation, &existing)
+	var instance, generation string
+	err = tx.QueryRowContext(ctx, "SELECT source_instance_id, graph_generation, path_data FROM graph_paths WHERE snapshot_id=? AND path_id=?", input.Scope.SnapshotID, input.Path.ID).Scan(&instance, &generation, &existing)
 	if err != nil {
 		return false, err
 	}
-	if generation != input.Scope.Graph.Generation {
+	if instance != input.Scope.Graph.InstanceID || generation != input.Scope.Graph.Generation {
 		return false, ErrArchiveRevision
 	}
 	if !bytes.Equal(existing, input.Path.Data) {
@@ -277,7 +290,14 @@ func (a *PathArchive) Read(ctx context.Context, scope PathArchiveScope, ids []st
 		return nil, err
 	}
 	if actual.InstanceID != scope.Graph.InstanceID {
-		return nil, ErrArchiveRevision
+		var migrated bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM graph_paths WHERE source_instance_id=?)", scope.Graph.InstanceID).Scan(&migrated)
+		if err != nil {
+			return nil, err
+		}
+		if !migrated {
+			return nil, ErrArchiveRevision
+		}
 	}
 	now := a.now().Unix()
 	const queryBatch = 250
@@ -297,12 +317,12 @@ func (a *PathArchive) Read(ctx context.Context, scope PathArchiveScope, ids []st
 
 // archivedPathBatch returns present and unexpired paths from one read snapshot.
 func archivedPathBatch(ctx context.Context, tx *sql.Tx, scope PathArchiveScope, now int64, ids []string) ([]ArchivedPath, error) {
-	args := make([]any, 0, 3+len(ids))
-	args = append(args, scope.SnapshotID, scope.Graph.Generation, now)
+	args := make([]any, 0, 4+len(ids))
+	args = append(args, scope.SnapshotID, scope.Graph.InstanceID, scope.Graph.Generation, now)
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT path_id,path_data FROM graph_paths WHERE snapshot_id=? AND graph_generation=? AND expires_at>? AND path_id IN ("+
+	rows, err := tx.QueryContext(ctx, "SELECT path_id,path_data FROM graph_paths WHERE snapshot_id=? AND source_instance_id=? AND graph_generation=? AND expires_at>? AND path_id IN ("+
 		strings.Repeat("?,", len(ids)-1)+"?)", args...)
 	if err != nil {
 		return nil, err

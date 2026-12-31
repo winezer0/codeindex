@@ -66,8 +66,8 @@ func TestProjectServicePrepareProject(t *testing.T) {
 					builds = append(builds, "update")
 					return updated, test.updateErr
 				},
-				Publish:        func(string, string) error { return nil },
-				PublishMissing: func(string, string) error { return nil },
+				Publish:        func(context.Context, string, string) error { return nil },
+				PublishMissing: func(context.Context, string, string) error { return nil },
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -114,7 +114,7 @@ func TestProjectServicePassesSemanticConfigToBuild(t *testing.T) {
 		Update: func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 			return graphdomain.PreparationDiagnostics{}, nil
 		},
-		Publish: func(string, string) error { return nil },
+		Publish: func(context.Context, string, string) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestProjectServiceRebuildsWhenIndexBuildCapabilityChanges(t *testing.T) {
 			t.Fatal("capability change must replace, not incrementally update")
 			return graphdomain.PreparationDiagnostics{}, nil
 		},
-		Publish: func(string, string) error { return nil },
+		Publish: func(context.Context, string, string) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestProjectServiceBuildsAndReportsDataflowOff(t *testing.T) {
 		Update: func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 			return graphdomain.PreparationDiagnostics{}, nil
 		},
-		Publish: func(string, string) error { return nil },
+		Publish: func(context.Context, string, string) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

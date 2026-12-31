@@ -68,7 +68,7 @@ func TestServiceCreateMissingRequiresCreateOnlyPublication(t *testing.T) {
 	if _, err := service.CreateMissing(t.Context(), root, false); err == nil || err.Error() != createOnlyPublicationUnavailable {
 		t.Fatalf("unrestricted publication accepted: %v", err)
 	}
-	projects.dependencies.PublishMissing = func(string, string) error { return nil }
+	projects.dependencies.PublishMissing = func(context.Context, string, string) error { return nil }
 	index, err := service.CreateMissing(t.Context(), root, false)
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func testProjectService(t *testing.T, stat func(string) (os.FileInfo, error), ge
 		Update: func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 			return graphdomain.PreparationDiagnostics{}, nil
 		},
-		Publish: func(string, string) error { return nil },
+		Publish: func(context.Context, string, string) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -58,7 +58,7 @@ func TestProjectBuildFailureDiagnostics(t *testing.T) {
 					builds = append(builds, "update")
 					return diagnostics, test.buildError
 				},
-				Publish: func(string, string) error { publishCalls++; return test.publishError },
+				Publish: func(context.Context, string, string) error { publishCalls++; return test.publishError },
 			})
 			if err != nil {
 				t.Fatal(err)

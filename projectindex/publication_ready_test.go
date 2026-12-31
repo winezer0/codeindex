@@ -27,7 +27,7 @@ func TestPublicationReadinessRunsInsideAdmission(t *testing.T) {
 				events = append(events, "validate")
 				return failure
 			}
-			service.dependencies.Publish = func(string, string) error { t.Fatal("published unsealed output"); return nil }
+			service.dependencies.Publish = func(context.Context, string, string) error { t.Fatal("published unsealed output"); return nil }
 			service.dependencies.PublishMissing = service.dependencies.Publish
 			_, err := service.PrepareProject(t.Context(), ProjectRequest{
 				InputPath: root, Mode: mode,
@@ -57,7 +57,7 @@ func TestUpdateFailureRequiresExplicitRebuildClassification(t *testing.T) {
 	service.dependencies.Update = func(context.Context, ProjectBuild) (graphdomain.PreparationDiagnostics, error) {
 		return graphdomain.PreparationDiagnostics{Files: 7}, failure
 	}
-	service.dependencies.Publish = func(string, string) error { t.Fatal("published failed update"); return nil }
+	service.dependencies.Publish = func(context.Context, string, string) error { t.Fatal("published failed update"); return nil }
 	result, err := service.PrepareProject(t.Context(), ProjectRequest{InputPath: root, Mode: ProjectModeAuto})
 	require.ErrorIs(t, err, failure)
 	require.Equal(t, 7, result.Preparation.Files)

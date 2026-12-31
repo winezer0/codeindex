@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/indexer/buildidentity"
 	"github.com/winezer0/codeindex/indexprogress"
@@ -275,11 +276,30 @@ func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) 
 }
 
 // copyExistingIndex copies into an exclusive destination and optionally makes it owner-writable.
-func copyExistingIndex(ctx context.Context, sourcePath, destinationPath string, writable bool) (err error) {
+func copyExistingIndex(ctx context.Context, sourcePath, destinationPath string, writable bool) error {
 	if ctx == nil {
 		return errors.New("indexprep: copy context is required")
 	}
+	entered := false
+	err := graph_sqlite.WithIndexFileGuard(ctx, sourcePath, func() error {
+		entered = true
+		return copyIndexUnderGuard(ctx, sourcePath, destinationPath, writable)
+	})
+	if !entered && errors.Is(err, os.ErrPermission) {
+		// A read-only deployment can use SQLite's coherent snapshot without writing a lock file.
+		return copyIndexWithBackup(ctx, sourcePath, destinationPath, writable)
+	}
+	return err
+}
+
+// copyIndexUnderGuard uses the existing byte-copy path for sealed files and SQLite backup for live WAL.
+func copyIndexUnderGuard(ctx context.Context, sourcePath, destinationPath string, writable bool) (err error) {
 	if err := ValidateArtifactReady(ctx, sourcePath); err != nil {
+		wal, walErr := os.Stat(sourcePath + "-wal")
+		journal, journalErr := os.Stat(sourcePath + "-journal")
+		if walErr == nil && wal.Size() > 0 && (errors.Is(journalErr, os.ErrNotExist) || journalErr == nil && journal.Size() == 0) {
+			return copyIndexWithBackup(ctx, sourcePath, destinationPath, writable)
+		}
 		return err
 	}
 	source, err := os.Open(sourcePath)
@@ -649,4 +669,26 @@ func writeWorkerError(encoder *json.Encoder, err error) (bool, error) {
 
 func newWorkerResourceLimit(options WorkerOptions, peakBytes uint64) error {
 	return fmt.Errorf("%w: peak job committed memory %d bytes; limit %d bytes", ErrWorkerResourceLimit, peakBytes, options.MemoryCommitLimitBytes)
+}
+
+// copyIndexWithBackup preserves the source ownership mode and checks exclusive destination admission.
+func copyIndexWithBackup(ctx context.Context, source, destination string, writable bool) error {
+	if err := checkStagingSidecars(destination); err != nil {
+		return err
+	}
+	info, err := os.Stat(source)
+	if err != nil {
+		return err
+	}
+	if err := graph_sqlite.CopyIndexSnapshot(ctx, source, destination); err != nil {
+		return err
+	}
+	mode := info.Mode().Perm()
+	if writable {
+		mode |= 0o200
+	}
+	if err := os.Chmod(destination, mode); err != nil {
+		return errors.Join(err, os.Remove(destination))
+	}
+	return nil
 }
