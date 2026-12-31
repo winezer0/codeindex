@@ -1,6 +1,7 @@
 package queryserv
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"testing"
@@ -14,6 +15,17 @@ import (
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// TestReleaseArchivedPathHoldsForAbsentIndex preserves an explicitly discarded archive location.
+func TestReleaseArchivedPathHoldsForAbsentIndex(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.sqlite")
+	require.ErrorIs(t, ReleaseArchivedPathHolds(t.Context(), path, ""), graph_store.ErrArchiveInput)
+	require.NoError(t, ReleaseArchivedPathHolds(t.Context(), path, "committed-task"))
+	require.NoFileExists(t, path)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.ErrorIs(t, ReleaseArchivedPathHolds(cancelled, path, "committed-task"), context.Canceled)
+}
 
 // TestArchivePublicFlowPath verifies native IDs and replay through two independent SQLite query owners.
 func TestArchivePublicFlowPath(t *testing.T) {
