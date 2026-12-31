@@ -148,7 +148,7 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 	edge.NormalizeEdge()
 	// The contract node identifies a registration occurrence. Reuse its original
 	// relation instead of inventing a second occurrence at a different column.
-	existing, err := g.GetInEdgesContext(ctx, contractNode.ID)
+	existing, err := graph_store.ReadInEdgesStrict(ctx, g, contractNode.ID)
 	if err != nil {
 		return err
 	}
