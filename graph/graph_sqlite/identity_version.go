@@ -1,7 +1,9 @@
 package graph_sqlite
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,6 +11,35 @@ import (
 )
 
 const databaseSchemaVersion = 18
+
+// SealForkedCopy gives a caller-owned private copy a new index instance and closes it for publication.
+// The caller must discard the private copy on failure.
+func SealForkedCopy(ctx context.Context, path string) (err error) {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	store, err := OpenWithOptions(path, OpenOptions{Purpose: StoreArtifact})
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, store.Close())
+		}
+	}()
+	result, err := store.db.ExecContext(ctx, `UPDATE codeindex_meta SET index_instance_id=? WHERE id=1`, graph_store.NewSnapshotNamespace())
+	if err != nil {
+		return backendErr("fork_index_instance", err)
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return backendErr("fork_index_instance", err)
+	}
+	if count != 1 {
+		return fmt.Errorf("sqlite fork index identity: updated %d metadata rows, want 1", count)
+	}
+	return store.Seal(ctx)
+}
 
 // ensureDatabaseMetadata initializes and validates the singleton database metadata row.
 func ensureDatabaseMetadata(db *sql.DB, fresh bool) error {

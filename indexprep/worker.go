@@ -269,8 +269,13 @@ func UpdateWithWorker(ctx context.Context, request Request, sourcePath string, o
 	return runWorker(ctx, request, options, workerUpdate, sourcePath)
 }
 
-// CopyExistingIndex copies one existing graph database into a staged output path.
-func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) (err error) {
+// CopyExistingIndex copies a closed graph artifact while preserving its index instance.
+func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) error {
+	return copyExistingIndex(ctx, sourcePath, destinationPath, false)
+}
+
+// copyExistingIndex copies into an exclusive destination and optionally makes it owner-writable.
+func copyExistingIndex(ctx context.Context, sourcePath, destinationPath string, writable bool) (err error) {
 	if ctx == nil {
 		return errors.New("indexprep: copy context is required")
 	}
@@ -302,14 +307,14 @@ func CopyExistingIndex(ctx context.Context, sourcePath, destinationPath string) 
 	} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
 		return statErr
 	}
-	for _, suffix := range []string{"-wal", "-shm", "-journal"} {
-		if _, err := os.Lstat(destinationPath + suffix); err == nil {
-			return fmt.Errorf(stagingSidecarError, destinationPath+suffix)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
+	if err := checkStagingSidecars(destinationPath); err != nil {
+		return err
 	}
-	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, info.Mode().Perm())
+	mode := info.Mode().Perm()
+	if writable {
+		mode |= 0o200
+	}
+	destination, err := os.OpenFile(destinationPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
