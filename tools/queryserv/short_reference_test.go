@@ -2,6 +2,8 @@ package queryserv
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -94,6 +96,64 @@ func TestSessionOwnsPublishedReferenceLeases(t *testing.T) {
 	}))
 	require.NotNil(t, lease)
 	require.NoError(t, lease.Release(ctx))
+}
+
+// TestPublishShortReferencesFromReadOnlySQLite uses separate files for the graph and results.
+func TestPublishShortReferencesFromReadOnlySQLite(t *testing.T) {
+	ctx := t.Context()
+	directory := t.TempDir()
+	graphPath := filepath.Join(directory, "graph.sqlite")
+	writer, err := graph_sqlite.Open(graphPath)
+	require.NoError(t, err)
+	func() {
+		defer func() { require.NoError(t, writer.Close()) }()
+		registerQuerySQLiteContract(t, writer)
+		nodes := []*basetypes.Node{
+			{ID: "source", Name: "source", Kind: basetypes.KindFunction},
+			{ID: "sink", Name: "sink", Kind: basetypes.KindFunction},
+		}
+		edges := []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}}
+		applyQuerySQLiteScope(t, nodes, edges)
+		require.NoError(t, writer.AddBatchContext(ctx, nodes, edges))
+	}()
+	before, err := os.ReadFile(graphPath)
+	require.NoError(t, err)
+	reader, err := graph_sqlite.OpenReadOnly(graphPath)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, reader.Close()) })
+	registry, err := resultrefs.Open(ctx, filepath.Join(directory, "results.sqlite"), resultrefs.Limits{Entries: 4, IdentityBytes: 8192, Retention: time.Minute})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, registry.Close()) })
+	owner, err := NewSession(SessionConfig{Source: reader, ResultReferences: registry})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, owner.Close()) })
+	require.NoError(t, owner.WithService(ctx, func(service *Service) error {
+		source, sink := benchmarkScopedNodeID("source"), benchmarkScopedNodeID("sink")
+		nodes, err := service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, []string{source, sink})
+		require.NoError(t, err)
+		require.Len(t, nodes, 2)
+		for _, node := range nodes {
+			require.NoError(t, node.Err)
+			require.NotEmpty(t, node.Reference.Value)
+		}
+		paths, err := service.QueryFlowPaths(ctx, toolscontract.FlowPathRequest{
+			SourceIDs: []string{source}, TargetIDs: []string{sink},
+			FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowCall, MaxDepth: 2, Limit: 1},
+		})
+		require.NoError(t, err)
+		require.Len(t, paths.Paths, 1)
+		published, err := service.PublishResultRefs(ctx, toolscontract.ResultReferenceRequest{Snapshot: nodes[0].Reference.Scope.Snapshot, Paths: paths.Paths})
+		require.NoError(t, err)
+		require.Len(t, published.Paths, 1)
+		binding := published.Paths[0]
+		resolved, err := service.ResolveRefs(ctx, binding.Reference.Scope, []toolscontract.ReferenceLookup{{Reference: binding.Reference, Kind: shortref.Path}})
+		require.NoError(t, err)
+		require.Equal(t, []toolscontract.ReferenceBinding{binding}, resolved)
+		return nil
+	}))
+	after, err := os.ReadFile(graphPath)
+	require.NoError(t, err)
+	require.True(t, string(before) == string(after), "read-only graph file changed during reference publication")
 }
 
 // exerciseNodeReferences checks duplicate, missing, invalid and stale references.
