@@ -79,7 +79,7 @@ func SynthesizeExternalCallsWithFilterOptions(ctx context.Context, g graph_store
 			}
 			continue
 		}
-		canonical, err := isCanonicalExternalCallTarget(ctx, e.To, g)
+		canonical, err := canonicalExternalCallTarget(ctx, e, g)
 		if err != nil {
 			return synthesized, stats, err
 		}
@@ -87,7 +87,7 @@ func SynthesizeExternalCallsWithFilterOptions(ctx context.Context, g graph_store
 		if err != nil {
 			return synthesized, stats, err
 		}
-		if canonical && externalTargetScopeMatches(e.To, fallback) {
+		if canonical != nil && externalTargetScopeMatches(canonical.ScopeID, fallback) {
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.TargetModuleClass == basetypes.ModuleUnknown {
 				e.TargetModuleClass = moduleClass
@@ -145,11 +145,8 @@ func SynthesizeExternalCallsWithFilterOptions(ctx context.Context, g graph_store
 // externalTargetScopeMatches reports whether a persisted external target is
 // already canonical for the caller's graph scope. Scoped graphs must not keep
 // a shared unscoped synthetic target, even when that target already exists.
-func externalTargetScopeMatches(target string, fallback *basetypes.Node) bool {
-	if fallback == nil || fallback.ScopeID == "" {
-		return true
-	}
-	return basetypes.ToNodeFromID(target).ScopeID == fallback.ScopeID
+func externalTargetScopeMatches(targetScope string, fallback *basetypes.Node) bool {
+	return fallback == nil || fallback.ScopeID == "" || targetScope == fallback.ScopeID
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
@@ -165,11 +162,22 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 	if err != nil {
 		return 0, err
 	}
+	var targetIDs []string
+	seen := map[string]bool{}
 	for _, edge := range edges {
-		if edge != nil && edge.Kind == basetypes.EdgeCalls {
-			exactCalls[externalCallsiteKey(edge)] = append(exactCalls[externalCallsiteKey(edge)], edge)
-			lineCalls[externalCallsiteLineKey(edge)] = append(lineCalls[externalCallsiteLineKey(edge)], edge)
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
 		}
+		exactCalls[externalCallsiteKey(edge)] = append(exactCalls[externalCallsiteKey(edge)], edge)
+		lineCalls[externalCallsiteLineKey(edge)] = append(lineCalls[externalCallsiteLineKey(edge)], edge)
+		if !edge.HasUnresolvedTarget() && (basetypes.IsExternalEdge(edge) || edge.Origin == basetypes.OriginTextMatched) && !seen[edge.To] {
+			targetIDs = append(targetIDs, edge.To)
+			seen[edge.To] = true
+		}
+	}
+	targets, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, g, targetIDs)
+	if err != nil {
+		return 0, err
 	}
 	for _, edge := range edges {
 		if edge == nil {
@@ -188,23 +196,23 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 				}
 			}
 		}
-		if isStructuredStandardLibraryCall(edge) && edge.Origin == basetypes.OriginTextMatched {
+		if edge.Origin == basetypes.OriginTextMatched && isStructuredStandardLibraryCall(edge, externalCallIdentity(edge, targets)) {
 			edge.TargetModuleClass = basetypes.ModuleStandardLibrary
 			edge.ResolutionState = basetypes.ResolutionExternal
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
-		if edge.Kind == basetypes.EdgeArgOf && !edge.TargetIdentity().IsResolved {
-			call := uniqueExternalCallTarget(edge, exactCalls[key], lineCalls[externalCallsiteLineKey(edge)])
+		if edge.Kind == basetypes.EdgeArgOf && edge.HasUnresolvedTarget() {
+			call := uniqueExternalCallTarget(edge, exactCalls[key], lineCalls[externalCallsiteLineKey(edge)], targets)
 			if call != nil {
-				target, readErr := graph_store.ReadNodeStrict(ctx, g, call.To)
-				if readErr != nil {
-					return updated, readErr
-				}
+				target := targets[call.To]
 				if target != nil {
 					edge.TargetModuleClass = call.TargetModuleClass
 					edge.ResolutionState = call.ResolutionState
 					edge.Origin = call.Origin
+					if edge.Meta != nil && edge.Meta[basetypes.MetaCalleeTarget] == edge.To {
+						edge.Meta[basetypes.MetaCalleeTarget] = call.To
+					}
 					retargeted, retargetErr := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, target, edge)
 					if retargetErr != nil {
 						return updated, retargetErr
@@ -229,20 +237,28 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 }
 
 // uniqueExternalCallTarget selects one authoritative target without guessing between same-line calls.
-func uniqueExternalCallTarget(edge *basetypes.Edge, exact, sameLine []*basetypes.Edge) *basetypes.Edge {
+func uniqueExternalCallTarget(edge *basetypes.Edge, exact, sameLine []*basetypes.Edge, targets map[string]*basetypes.Node) *basetypes.Edge {
 	if edge == nil {
 		return nil
 	}
-	if selected := uniqueNamedExternalCall(edge.To, exact); selected != nil {
+	if selected := uniqueNamedExternalCall(edge, exact, targets); selected != nil {
 		return selected
 	}
-	return uniqueNamedExternalCall(edge.To, sameLine)
+	return uniqueNamedExternalCall(edge, sameLine, targets)
 }
 
-func uniqueNamedExternalCall(targetID string, calls []*basetypes.Edge) *basetypes.Edge {
+func uniqueNamedExternalCall(edge *basetypes.Edge, calls []*basetypes.Edge, targets map[string]*basetypes.Node) *basetypes.Edge {
+	requested := edge.TargetIdentity()
+	argument := basetypes.DataflowFactFromEdge(edge)
 	var selected *basetypes.Edge
 	for _, call := range calls {
-		if call == nil || call.ResolutionState != basetypes.ResolutionExternal || !sameCallTargetName(targetID, call.To) {
+		if call == nil || call.ResolutionState != basetypes.ResolutionExternal ||
+			(argument.CallerCallable != "" && argument.CallerCallable != call.From) ||
+			!sameCallTargetName(requested, externalCallIdentity(call, targets)) {
+			continue
+		}
+		invocation := basetypes.DataflowFactFromEdge(call)
+		if argument.OccurrenceID != "" && invocation.OccurrenceID != "" && argument.OccurrenceID != invocation.OccurrenceID {
 			continue
 		}
 		if selected != nil && selected.To != call.To {
@@ -253,21 +269,16 @@ func uniqueNamedExternalCall(targetID string, calls []*basetypes.Edge) *basetype
 	return selected
 }
 
-func sameCallTargetName(argTargetID, callTargetID string) bool {
-	argTarget := basetypes.ToNodeFromID(argTargetID)
-	callTarget := basetypes.ToNodeFromID(callTargetID)
-	argName := argTarget.Name
-	if argTarget.Method != "" {
-		argName = argTarget.Method
+func externalCallIdentity(edge *basetypes.Edge, targets map[string]*basetypes.Node) basetypes.ToNode {
+	if target := targets[edge.To]; target != nil {
+		return target.IdentityTarget()
 	}
-	callName := callTarget.Name
-	if callTarget.Method != "" {
-		callName = callTarget.Method
-	}
-	if argName == "" || callName == "" || argName != callName {
-		return false
-	}
-	return true
+	return edge.TargetIdentity()
+}
+
+func sameCallTargetName(argument, call basetypes.ToNode) bool {
+	name := argument.SymbolName()
+	return name != "" && name == call.SymbolName()
 }
 
 func externalCallsiteKey(edge *basetypes.Edge) string {
@@ -286,11 +297,10 @@ func externalCallsiteLineKey(edge *basetypes.Edge) string {
 
 // isStructuredStandardLibraryCall identifies resolved external call targets
 // without a local file definition.
-func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
+func isStructuredStandardLibraryCall(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
-	target := edge.TargetIdentity()
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}

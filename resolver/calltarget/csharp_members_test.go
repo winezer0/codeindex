@@ -60,7 +60,7 @@ func TestCSharpReducedExtensionArity(t *testing.T) {
 	node.Meta[basetypes.MetaCSharpExtensionReceiver] = "string"
 	for _, receiver := range []string{"value", "Extensions", "Alias", "*"} {
 		t.Run(receiver, func(t *testing.T) {
-			edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "Describe", TypeName: receiver, Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), Meta: map[string]any{basetypes.MetaLexicalName: receiver}}
+			edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "Describe", TypeName: receiver, Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), Meta: map[string]any{basetypes.MetaLexicalName: receiver}}
 			got, known := csharpCandidateArity(nil, edge, node)
 			require.True(t, known)
 			want := 1
@@ -95,7 +95,7 @@ func TestCSharpExtensionInvocationForms(t *testing.T) {
 			node.TypeName = "Extensions"
 			node.Meta = map[string]any{basetypes.MetaCSharpExtensionReceiver: "string"}
 			node.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(1))
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Describe", TypeName: "receiver", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "receiver"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Describe", TypeName: "receiver", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "receiver"}}
 			got, known := csharpCandidateArity(ctx, edge, node)
 			require.True(t, known)
 			wantMin, wantMax := 0, 0

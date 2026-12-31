@@ -16,7 +16,7 @@ func TestSprintfContentModelPropagatesTaintedArgumentToReturn(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf",
 		PkgName: "fmt", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib,
 		ArgCount: &arity, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	call := &basetypes.Edge{
 		From: "owner", To: target, Kind: basetypes.EdgeCalls,
 		TargetModuleClass: basetypes.ModuleStandardLibrary, ArgCount: &arity,

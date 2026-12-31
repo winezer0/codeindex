@@ -80,13 +80,13 @@ func mustBuildImportClosure(t *testing.T, g graph_store.Store) map[string]map[st
 	return got
 }
 func makeUnresolvedBareName(name string) string {
-	return basetypes.ToNode{Name: name}.ToNodeID()
+	return basetypes.ToNode{Name: name}.InitToNodeID()
 }
 func makeUnresolvedNamed(kind basetypes.NodeKind, name string) string {
-	return basetypes.ToNode{NodeKind: kind, Name: name}.ToNodeID()
+	return basetypes.ToNode{NodeKind: kind, Name: name}.InitToNodeID()
 }
 func makeResolvedBinding(kind basetypes.NodeKind, name, file string, line int) string {
-	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: file, StartLine: line, IsResolved: true}.ToNodeID()
+	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: file, StartLine: line, IsResolved: true}.InitToNodeID()
 }
 func TestBindBareName_Basic(t *testing.T) {
 	g := newPassStore()
@@ -172,7 +172,11 @@ func TestResolveBuiltins_RewritesCanonicalUnresolvedBareName(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
-	parsed := basetypes.ToNodeFromID(edge.To)
+	node, err := graph_store.ReadNodeStrict(t.Context(), g, edge.To)
+	if err != nil || node == nil {
+		t.Fatalf("read resolved builtin: %v", err)
+	}
+	parsed := node.IdentityTarget()
 	if !parsed.IsResolved {
 		t.Fatal("expected builtin target to be resolved")
 	}
@@ -192,7 +196,11 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
-	parsed := basetypes.ToNodeFromID(edge.To)
+	node, err := graph_store.ReadNodeStrict(t.Context(), g, edge.To)
+	if err != nil || node == nil {
+		t.Fatalf("read resolved builtin: %v", err)
+	}
+	parsed := node.IdentityTarget()
 	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindFunction || parsed.Name != "make" {
 		t.Fatalf("expected resolved builtin make, got %+v", parsed)
 	}
@@ -206,7 +214,7 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 		PkgName:    "fmt",
 		Language:   "go",
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	edge := &basetypes.Edge{
 		From:              "fn",
 		To:                toID,
@@ -230,7 +238,7 @@ func TestSynthesizeExternalCallsWithFilterRemovesRelatedDataflow(t *testing.T) {
 	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
 		t.Fatal(err)
 	}
-	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 	call := &basetypes.Edge{From: "fn", To: target, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, SourceFile: "main.go", Line: 10}
 	arg := &basetypes.Edge{From: "arg", To: target, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10}
 	returns := &basetypes.Edge{From: target, To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 10, Meta: map[string]any{basetypes.MetaReturnsToCall: true}}
@@ -267,8 +275,8 @@ func TestSynthesizeExternalCallsWithFilterRemovesUnresolvedRelatedArgument(t *te
 	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
 		t.Fatal(err)
 	}
-	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "unsafe", Language: basetypes.LanguageGo}.InitToNodeID()
 	call := &basetypes.Edge{From: "fn", To: resolved, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, SourceFile: "main.go", Line: 10, SourceCol: 4}
 	arg := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 4, Meta: map[string]any{basetypes.MetaCalleeTarget: unresolved}}
 	for _, edge := range []*basetypes.Edge{call, arg} {
@@ -297,8 +305,8 @@ func TestSynthesizeExternalCallsWithFilterRemovesUnresolvedRelatedArgument(t *te
 }
 
 func TestSameCallTargetNameIgnoresPlaceholderPackage(t *testing.T) {
-	arg := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
-	call := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	arg := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}
+	call := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}
 	if !sameCallTargetName(arg, call) {
 		t.Fatal("same-callsite placeholder package must not override the resolved call target")
 	}
@@ -309,7 +317,8 @@ func TestResolveBuiltinsWithFilterRemovesConfiguredBuiltin(t *testing.T) {
 	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
 		t.Fatal(err)
 	}
-	edge := &basetypes.Edge{From: "fn", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "make", Language: basetypes.LanguageGo}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 3}
+	edge := &basetypes.Edge{From: "fn", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 3}
+	edge.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "make", Language: basetypes.LanguageGo})
 	if err := g.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +346,7 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 		PkgName:    "os/exec",
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	edge := &basetypes.Edge{
 		From:       "fn",
 		To:         toID,
@@ -379,14 +388,18 @@ func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *tes
 		Language:  basetypes.LanguageGo,
 	}
 	edge := &basetypes.Edge{
-		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: "fn", To: target.InitToNodeID(), Kind: basetypes.EdgeCalls,
 		ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, SourceFile: "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized edge, got %d", got)
 	}
-	parsed := basetypes.ToNodeFromID(edge.To)
+	node, err := graph_store.ReadNodeStrict(t.Context(), g, edge.To)
+	if err != nil || node == nil {
+		t.Fatalf("read resolved builtin: %v", err)
+	}
+	parsed := node.IdentityTarget()
 	if !parsed.IsResolved || parsed.PkgName != "os/exec" || parsed.Name != "Command" {
 		t.Fatalf("unexpected materialized target: %#v", parsed)
 	}
@@ -401,17 +414,20 @@ func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "system", PkgName: "cstdlib",
 		Language: basetypes.LanguageCpp,
 	}
-	edge := &basetypes.Edge{From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.cpp", Line: 6}
+	edge := &basetypes.Edge{From: "fn", To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.cpp", Line: 6}
 	g.AddEdgeContext(context.Background(), edge)
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized C++ edge, got %d", got)
 	}
-	parsed := basetypes.ToNodeFromID(edge.To)
+	node, err := graph_store.ReadNodeStrict(t.Context(), g, edge.To)
+	if err != nil || node == nil {
+		t.Fatalf("read resolved builtin: %v", err)
+	}
+	parsed := node.IdentityTarget()
 	if !parsed.IsResolved || parsed.Name != "system" || parsed.PkgName != "cstdlib" {
 		t.Fatalf("unexpected C++ target: %#v", parsed)
 	}
-	node := graph_testutil.Node(t, context.Background(), g, edge.To)
-	if node == nil || node.ModuleClass != basetypes.ModuleStandardLibrary {
+	if node.ModuleClass != basetypes.ModuleStandardLibrary {
 		t.Fatalf("unexpected C++ external node: %#v", node)
 	}
 }
@@ -429,15 +445,15 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 		IsResolved: true,
 	}
 	edge := &basetypes.Edge{
-		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
+		From: "fn", To: target.InitToNodeID(), Kind: basetypes.EdgeCalls,
 		TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one redirect to add the qualified identity, got %d", got)
 	}
-	if parsed := basetypes.ToNodeFromID(edge.To); parsed.QualName != "os/exec.Command" {
-		t.Fatalf("qualified target = %q", parsed.QualName)
+	if parsed := graph_testutil.Node(t, context.Background(), g, edge.To); parsed == nil || parsed.QualName != "os/exec.Command" {
+		t.Fatalf("qualified target = %+v", parsed)
 	}
 	if edge.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
@@ -450,7 +466,7 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
 	edge := &basetypes.Edge{
 		From: "fn",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdgeContext(context.Background(), edge)
@@ -467,16 +483,18 @@ func TestNormalizeExternalCallProvenanceFallsBackToUniqueSameLineCall(t *testing
 	ctx := context.Background()
 	g := newPassStore()
 	target := &basetypes.Node{
-		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID(),
 		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo,
 		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 	}
+	target.InitNodeID()
 	if err := g.AddNodeContext(ctx, target); err != nil {
 		t.Fatal(err)
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "unsafe", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{From: "fn", To: target.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10, ResolutionState: basetypes.ResolutionExternal, TargetModuleClass: basetypes.ModuleStandardLibrary, Origin: basetypes.OriginLSPResolved}
-	arg := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 12}
+	arg := &basetypes.Edge{From: "arg", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10, SourceCol: 12}
+	arg.SetTarget(unresolved)
 	for _, edge := range []*basetypes.Edge{call, arg} {
 		if err := g.AddEdgeContext(ctx, edge); err != nil {
 			t.Fatal(err)
@@ -492,13 +510,13 @@ func TestNormalizeExternalCallProvenanceFallsBackToUniqueSameLineCall(t *testing
 
 // TestUniqueExternalCallTargetRejectsSameLineAmbiguity verifies fallback never guesses between distinct targets.
 func TestUniqueExternalCallTargetRejectsSameLineAmbiguity(t *testing.T) {
-	argTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.ToNodeID()
+	argTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.InitToNodeID()
 	edge := &basetypes.Edge{To: argTarget, SourceFile: "main.go", Line: 10, SourceCol: 12}
 	calls := []*basetypes.Edge{
-		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", IsResolved: true}.ToNodeID(), ResolutionState: basetypes.ResolutionExternal},
-		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", IsResolved: true}.ToNodeID(), ResolutionState: basetypes.ResolutionExternal},
+		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", IsResolved: true}.InitToNodeID(), ResolutionState: basetypes.ResolutionExternal},
+		{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", IsResolved: true}.InitToNodeID(), ResolutionState: basetypes.ResolutionExternal},
 	}
-	if got := uniqueExternalCallTarget(edge, nil, calls); got != nil {
+	if got := uniqueExternalCallTarget(edge, nil, calls, nil); got != nil {
 		t.Fatalf("ambiguous fallback selected %s", got.To)
 	}
 }
@@ -521,7 +539,7 @@ func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) 
 				Language: basetypes.LanguageGo, IsResolved: false,
 			}
 			edge := &basetypes.Edge{
-				From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go",
+				From: "fn", To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go",
 				TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 				ResolutionEvidence: basetypes.EvidenceExplicitImport,
 			}
@@ -534,7 +552,7 @@ func TestSynthesizeExternalCalls_UsesExactPackageCallableFallback(t *testing.T) 
 				t.Fatalf("synthesized calls = %d, want %d", got, test.want)
 			}
 			if test.want == 1 {
-				if !basetypes.ToNodeFromID(edge.To).IsResolved || edge.ResolutionEvidence&basetypes.EvidenceHeuristic == 0 || edge.Meta[basetypes.MetaCallableFallback] != true {
+				if graph_testutil.Node(t, context.Background(), g, edge.To) == nil || edge.ResolutionEvidence&basetypes.EvidenceHeuristic == 0 || edge.Meta[basetypes.MetaCallableFallback] != true {
 					t.Fatalf("fallback edge lacks resolved low-confidence provenance: %#v", edge)
 				}
 			}
@@ -568,7 +586,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		RepoPrefix: "repo-a",
 		ScopeID:    scopeID,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	edge := &basetypes.Edge{
 		From:              caller.ID,
 		To:                toID,
@@ -582,7 +600,11 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
-	parsed := basetypes.ToNodeFromID(edge.To)
+	node := graph_testutil.Node(t, context.Background(), g, edge.To)
+	if node == nil || !node.HasNativeIdentity() {
+		t.Fatalf("expected persisted native target %s", edge.To)
+	}
+	parsed := node.IdentityTarget()
 	if parsed.NodeKind != basetypes.KindMethod {
 		t.Fatalf("expected method kind, got %s", parsed.NodeKind)
 	}
@@ -607,10 +629,6 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if parsed.ScopeID != scopeID {
 		t.Fatalf("expected scope %s, got %q", scopeID, parsed.ScopeID)
 	}
-	node := graph_testutil.Node(t, context.Background(), g, edge.To)
-	if node == nil {
-		t.Fatal("expected synthesized node to exist")
-	}
 	if node.Kind != basetypes.KindMethod {
 		t.Fatalf("expected node kind method, got %s", node.Kind)
 	}
@@ -632,7 +650,7 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	edge := &basetypes.Edge{
 		From:              "fn",
 		To:                toID,
@@ -650,7 +668,7 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	canonicalToID := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http",
 		QualName: "net/http.ResponseWriter.Write", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}.NativeNodeID()
 	if edge.To != canonicalToID {
 		t.Fatalf("structured stdlib receiver target = %s, want %s", edge.To, canonicalToID)
 	}
@@ -679,7 +697,7 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 		NodeKind: basetypes.KindFunction, Name: "Handler", FilePath: "main.go",
 		Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true,
 	}
-	caller := makeTestNode(callerTarget.ToNodeID(), basetypes.KindFunction, "Handler", "main.go")
+	caller := makeTestNode(callerTarget.InitToNodeID(), basetypes.KindFunction, "Handler", "main.go")
 	caller.ScopeID = scopeID
 	caller.WorkspaceID = "workspace"
 	caller.RepoPrefix = "repo"
@@ -694,9 +712,9 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	materialized := &basetypes.Node{
-		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.ToNodeID(),
+		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.InitToNodeID(),
 		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 	}
 	if err := g.AddNodeContext(ctx, materialized); err != nil {
@@ -726,7 +744,7 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 		Language:   basetypes.LanguageGo,
 		ScopeID:    caller.ScopeID,
 		IsResolved: true,
-	}.ToNodeID()
+	}.NativeNodeID()
 	if edge.To != want {
 		t.Fatalf("structured stdlib receiver target = %s, want %s", edge.To, want)
 	}
@@ -943,7 +961,7 @@ func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing
 		PkgName:    "fmt",
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "file", To: externalImportTo, Kind: basetypes.EdgeDependsOnModule, SourceFile: "main.go"})
 	closure := mustBuildImportClosure(t, g)
 	if dirs, ok := closure["main.go"]; ok && len(dirs) > 1 {

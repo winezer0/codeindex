@@ -39,7 +39,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			assert.Equal(t, test.wantOrigin, edge.Origin)
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
-			target := basetypes.ToNodeFromID(edge.To)
+			target := edge.TargetIdentity()
 			assert.False(t, target.IsResolved)
 			assert.Equal(t, test.nodeKind, target.NodeKind)
 			assert.Nil(t, graph_testutil.Node(t, context.Background(), store, edge.To))
@@ -59,7 +59,7 @@ func TestResolveCatalogFieldUsesExactReceiverEvidence(t *testing.T) {
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", Language: basetypes.LanguageGo, ScopeID: scopeID}.InitToNodeID(),
 		Kind: basetypes.EdgeReads,
 		Meta: map[string]any{basetypes.MetaReceiverType: "Request", basetypes.MetaImportPath: "net/http"},
 	}
@@ -69,7 +69,7 @@ func TestResolveCatalogFieldUsesExactReceiverEvidence(t *testing.T) {
 	changed, err := resolver.resolveCatalogField(resolverCtx, edge, "Body")
 	require.NoError(t, err)
 	require.True(t, changed)
-	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "edge=%#v", edge)
+	require.False(t, edge.HasUnresolvedTarget(), "edge=%#v", edge)
 	target := graph_testutil.Node(t, context.Background(), store, edge.To)
 	require.Equal(t, basetypes.KindField, target.Kind)
 	require.Equal(t, "net/http", target.PkgName)
@@ -86,7 +86,7 @@ func TestResolveCatalogImportedValueRequiresExactEvidence(t *testing.T) {
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
 		From: caller.ID, Kind: basetypes.EdgeReads,
-		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "DebugMode", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "DebugMode", Language: basetypes.LanguageGo}.InitToNodeID(),
 		ResolutionEvidence: basetypes.EvidenceExplicitImport,
 	}
 	resolver := New(store)
@@ -115,7 +115,7 @@ func TestResolveCatalogImportedValueUsesStandardLibraryIdentity(t *testing.T) {
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
 		From: caller.ID, Kind: basetypes.EdgeReads,
-		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ModePerm", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ModePerm", Language: basetypes.LanguageGo}.InitToNodeID(),
 		ResolutionEvidence: basetypes.EvidenceExplicitImport,
 	}
 	resolver := New(store)
@@ -139,14 +139,14 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	})
 	edge := &basetypes.Edge{
 		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
-	target := basetypes.ToNodeFromID(resolved.To)
+	target := resolved.TargetIdentity()
 	assert.Equal(t, "example/pkg", target.PkgName)
 	assert.Equal(t, basetypes.KindField, target.NodeKind)
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
@@ -165,13 +165,13 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
-	target := basetypes.ToNodeFromID(requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads).To)
+	target := persistedTestTarget(t, store, requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads))
 	assert.Equal(t, "repo-a", target.PkgName)
 	assert.Equal(t, scopeID, target.ScopeID)
 }
@@ -185,13 +185,13 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	})
 	edge := &basetypes.Edge{
 		From: "missing_caller", SourceFile: "pkg/caller.go",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
-	target := basetypes.ToNodeFromID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
+	target := persistedTestTarget(t, store, requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads))
 	assert.Equal(t, "file/pkg", target.PkgName)
 }
 
@@ -206,7 +206,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 		},
 		[]*basetypes.Edge{{
 			From: "caller",
-			To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "shared", IsResolved: false}.ToNodeID(),
+			To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "shared", IsResolved: false}.InitToNodeID(),
 			Kind: basetypes.EdgeReads,
 		}},
 	)
@@ -217,7 +217,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	assert.NotEqual(t, "field_b", resolved.To)
 	assert.Equal(t, 2, resolved.Meta[basetypes.MetaCandidateCount])
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, resolved.Meta[basetypes.MetaResolverReason])
-	target := basetypes.ToNodeFromID(resolved.To)
+	target := resolved.TargetIdentity()
 	assert.Equal(t, "cmd", target.PkgName)
 }
 
@@ -240,13 +240,13 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 			})
 			store.AddEdgeContext(context.Background(), &basetypes.Edge{
 				From: "child",
-				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.ToNodeID(),
+				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.InitToNodeID(),
 				Kind: test.edgeKind,
 			})
 			count := mustResolveAll(t, New(store))
 			require.Equal(t, 1, count)
 			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)
-			target := basetypes.ToNodeFromID(resolved.To)
+			target := resolved.TargetIdentity()
 			assert.Equal(t, "pkg", target.PkgName)
 			assert.Equal(t, test.wantKind, target.NodeKind)
 			assert.False(t, target.IsResolved)

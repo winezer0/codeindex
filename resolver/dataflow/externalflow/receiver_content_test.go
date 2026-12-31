@@ -18,7 +18,7 @@ func TestReceiverContentPreservesCandidateSlots(t *testing.T) {
 	for _, name := range []string{"actual", "other slot", "missing slot", "no results", "no receiver port", "field port", "future", "loop", "wrong occurrence", "foreign", "scope error", "budget", "write error"} {
 		t.Run(name, func(t *testing.T) {
 			graph := graph_memory.New()
-			invocation := modelOriginInvocation()
+			invocation := modelOriginInvocation(t, graph)
 			object := stateTestNode(t, "builder")
 			invocation.Call.Meta[basetypes.MetaCallReceiverValues] = []string{object.ID}
 			invocation.Call.SourceFile = "state.go"

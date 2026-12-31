@@ -90,7 +90,7 @@ func TestScopedEdgeEndpointValidationPreservesCandidateDiagnostics(t *testing.T)
 	missingTarget := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Missing", FilePath: "main.go",
 		StartLine: 99, ScopeID: scopeID, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	err := graph.AddEdgeContext(ctx, &basetypes.Edge{
 		From: caller.ID, To: missingTarget, Kind: basetypes.EdgeCalls,
 	})

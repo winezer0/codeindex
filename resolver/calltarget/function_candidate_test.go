@@ -27,7 +27,7 @@ func TestResolveAllKeepsNameOnlyStandardFunctionsAsCandidates(t *testing.T) {
 			one := basetypes.ExactArity(1)
 			edge := &basetypes.Edge{
 				From: caller.ID,
-				To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: tt.symbol, Language: tt.language, ArgCount: &one, IsResolved: false}.ToNodeID(),
+				To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: tt.symbol, Language: tt.language, ArgCount: &one, IsResolved: false}.InitToNodeID(),
 				Kind: basetypes.EdgeCalls, ArgCount: &one, ResolutionState: basetypes.ResolutionUnresolved,
 			}
 			if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller}, []*basetypes.Edge{edge}); err != nil {
@@ -47,8 +47,8 @@ func TestResolveAllKeepsNameOnlyStandardFunctionsAsCandidates(t *testing.T) {
 				if err != nil || node == nil || node.QualName == "" {
 					t.Fatalf("candidate node %q has no qualified name: node=%#v err=%v", id, node, err)
 				}
-				if parsed := basetypes.ToNodeFromID(node.ID); parsed.QualName != node.QualName {
-					t.Fatalf("candidate ID qualified name = %q, node = %q", parsed.QualName, node.QualName)
+				if !node.HasNativeIdentity() {
+					t.Fatalf("candidate ID does not bind the stored qualified name: %+v", node)
 				}
 			}
 		})
@@ -63,7 +63,7 @@ func TestResolveAllDoesNotReplaceStructuredStandardFunctionWithNameCandidate(t *
 	two := basetypes.ExactArity(2)
 	edge := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ListenAndServe", PkgName: "net/http", Language: basetypes.LanguageGo, ArgCount: &two, IsResolved: false}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ListenAndServe", PkgName: "net/http", Language: basetypes.LanguageGo, ArgCount: &two, IsResolved: false}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, ArgCount: &two, ResolutionState: basetypes.ResolutionUnresolved,
 		Meta: map[string]any{basetypes.MetaImportPath: "net/http"},
 	}

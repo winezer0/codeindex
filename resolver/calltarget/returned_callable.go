@@ -51,7 +51,7 @@ func returnedCallableForStorage(ctx *ResolverContext, call *basetypes.Edge, loca
 	var selected *basetypes.Node
 	var producer *basetypes.Edge
 	for _, relation := range ctx.inEdgesByNode[local.ID] {
-		if !returnedCallableProducer(relation, call) {
+		if !priorOwnedCallResult(relation, call) {
 			continue
 		}
 		candidate := returnedCallableFromFactory(ctx, relation)
@@ -64,8 +64,8 @@ func returnedCallableForStorage(ctx *ResolverContext, call *basetypes.Edge, loca
 	return selected, producer
 }
 
-// returnedCallableProducer requires an owned factory call strictly before this invocation.
-func returnedCallableProducer(binding, call *basetypes.Edge) bool {
+// priorOwnedCallResult checks the ownership and order of a producing call.
+func priorOwnedCallResult(binding, call *basetypes.Edge) bool {
 	return binding.Kind == basetypes.EdgeReturnsTo && binding.Meta[basetypes.MetaReturnsToCall] == true &&
 		binding.Meta[basetypes.MetaCallerCallable] == call.From && canonicalGraphPath(binding.SourceFile) == canonicalGraphPath(call.SourceFile) &&
 		binding.Line > 0 && binding.SourceCol > 0 && call.Line > 0 && call.SourceCol > 0 &&

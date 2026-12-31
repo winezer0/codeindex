@@ -15,6 +15,7 @@ type callConsistency struct {
 	calls     map[string][]*basetypes.Edge
 	limited   map[string]bool
 	nodeKinds map[string]basetypes.NodeKind
+	fields    map[string]string
 	remaining int
 	owners    int
 }

@@ -202,7 +202,7 @@ func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T
 	require.NoError(t, s.AddNodeContext(ctx, source))
 	unresolved := (basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID,
-	}).ToNodeID()
+	}).InitToNodeID()
 	require.True(t, basetypes.IsCanonicalUnresolvedTarget(unresolved))
 	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
 		From: source.ID, To: unresolved, Kind: basetypes.EdgeCalls,
@@ -239,7 +239,7 @@ func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) 
 	unresolved := (basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
 		Language: basetypes.LanguageGo, Version: "v3.0.1",
-	}).ToNodeID()
+	}).InitToNodeID()
 	require.True(t, basetypes.IsCanonicalUnresolvedTarget(unresolved))
 	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
 		From: source.ID, To: unresolved, Kind: basetypes.EdgeDependsOnModule,
@@ -304,7 +304,7 @@ func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 	id := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		StartLine: 1, StartCol: 1, ScopeID: "other-scope", IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	err = s.AddNodeContext(ctx, &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",

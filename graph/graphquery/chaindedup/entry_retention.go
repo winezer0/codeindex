@@ -176,8 +176,12 @@ func entryCoversCallable(route, callable EntryCandidate) bool {
 			return false
 		}
 	}
-	return equalEntryStrings(route.Nodes[1:], callable.Nodes) && equalEntryStrings(route.Edges[1:], callable.Edges) &&
-		equalEntryStrings(route.Occurrences[1:], callable.Occurrences)
+	offset := len(route.Nodes) - len(callable.Nodes)
+	if offset < 1 {
+		return false
+	}
+	return equalEntryStrings(route.Nodes[offset:], callable.Nodes) && equalEntryStrings(route.Edges[offset:], callable.Edges) &&
+		equalEntryStrings(route.Occurrences[offset:], callable.Occurrences)
 }
 
 // equalEntryStrings compares ordered semantic path components.

@@ -62,14 +62,14 @@ func bindingConflicts(call, edge *basetypes.Edge) bool {
 		edge.SourceCol > 0 && call.SourceCol > 0 && edge.SourceCol != call.SourceCol {
 		return true
 	}
-	if basetypes.IsResolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != call.To {
+	if fact.CalleeTarget != "" && fact.CalleeTarget != call.To && !basetypes.IsUnresolvedTarget(fact.CalleeTarget) {
 		return true
 	}
 	switch edge.Kind {
 	case basetypes.EdgeReturnsTo:
 		return fact.HasReturnIndex && fact.ReturnIndex < 0 || edge.From != "" && edge.From != call.To && edge.From != call.From
 	case basetypes.EdgeArgOf:
-		return basetypes.IsResolvedTarget(edge.To) && edge.To != call.To ||
+		return edge.To != "" && edge.To != call.To && !edge.HasUnresolvedTarget() ||
 			fact.HasArgIndex && (fact.ArgIndex <= 0 || call.ArgCount != nil && call.ArgCount.IsExact() && fact.ArgIndex > call.ArgCount.Min)
 	default:
 		return false
@@ -163,7 +163,9 @@ func Materialize(ctx context.Context, graph graph_store.ContextGraphWriter, call
 
 // bindCallees reuses already loaded declarations and resolves the remaining native IDs in one batch.
 func (pass *materializer) bindCallees(ctx context.Context, calls []Invocation) ([]Invocation, error) {
-	pass.callees = make(map[string]*basetypes.Node)
+	if pass.callees == nil {
+		pass.callees = make(map[string]*basetypes.Node)
+	}
 	for _, invocation := range calls {
 		if node := invocation.Callee; node != nil && invocation.Call != nil && node.ID == invocation.Call.To {
 			pass.callees[node.ID] = node

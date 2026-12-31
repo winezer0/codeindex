@@ -79,7 +79,7 @@ func TestResolveAllHonorsSameAndCrossPackageVisibility(t *testing.T) {
 			target.Meta = map[string]any{basetypes.MetaVisibility: tt.visibility}
 			appendCallableScope(target, basetypes.AccessScopePackage)
 			normalizeCallableAccessTest(target)
-			edge := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: target.Name, Language: tt.language, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+			edge := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: target.Name, Language: tt.language, IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
 			if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}); err != nil {
 				t.Fatal(err)
 			}

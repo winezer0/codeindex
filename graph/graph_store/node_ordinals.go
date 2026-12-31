@@ -6,6 +6,8 @@ import (
 	"maps"
 	"math"
 	"slices"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // NodeOrdinalScope binds ordinal rows to an index instance and its current snapshot.
@@ -33,12 +35,12 @@ type NodeOrdinals struct {
 	byOrdinal map[int64]string
 }
 
-// Add allocates ordinals for new nodes in canonical ID order.
+// Add allocates ordinals only for historical node identifiers.
 // Exhaustion leaves the entire batch unchanged.
 func (n *NodeOrdinals) Add(ids []string) error {
 	if len(ids) == 1 {
 		id := ids[0]
-		if id == "" || n.byID[id] != 0 {
+		if !ordinalNodeID(id) || n.byID[id] != 0 {
 			return nil
 		}
 		if n.high == math.MaxInt64 {
@@ -50,7 +52,7 @@ func (n *NodeOrdinals) Add(ids []string) error {
 	}
 	missing := make(map[string]struct{})
 	for _, id := range ids {
-		if id != "" && n.byID[id] == 0 {
+		if ordinalNodeID(id) && n.byID[id] == 0 {
 			missing[id] = struct{}{}
 		}
 	}
@@ -65,6 +67,12 @@ func (n *NodeOrdinals) Add(ids []string) error {
 		n.assign(id)
 	}
 	return nil
+}
+
+// ordinalNodeID keeps compact native identities outside the historical registry.
+func ordinalNodeID(id string) bool {
+	_, err := basetypes.ParseNativeID(id)
+	return id != "" && err != nil
 }
 
 func (n *NodeOrdinals) initialize(capacity int) {
@@ -102,8 +110,8 @@ func (n *NodeOrdinals) Clone() NodeOrdinals {
 func (n *NodeOrdinals) Reconcile(ids []string) (NodeOrdinals, error) {
 	result := NodeOrdinals{
 		high:      n.high,
-		byID:      make(map[string]int64, len(ids)),
-		byOrdinal: make(map[int64]string, len(ids)),
+		byID:      make(map[string]int64, len(n.byID)),
+		byOrdinal: make(map[int64]string, len(n.byID)),
 	}
 	for _, id := range ids {
 		if ordinal := n.Ordinal(id); ordinal != 0 {

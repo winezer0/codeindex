@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -17,7 +18,7 @@ func TestDynamicCandidateBoundaries(t *testing.T) {
 			caller := &basetypes.Node{Name: "caller", Kind: basetypes.KindFunction, FilePath: "src/main.go", ScopeID: "scope", Language: basetypes.LanguageGo}
 			candidate := &basetypes.Node{Name: "Run", Kind: basetypes.KindMethod, FilePath: "src/pkg/worker.go", PkgName: "pkg", TypeName: "Worker", ScopeID: "scope", Language: basetypes.LanguageGo, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
 			candidate.InitNodeID()
-			edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "Run", NodeKind: basetypes.KindMethod, PkgName: "pkg", Language: basetypes.LanguageGo}).ToNodeID(), ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+			edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "Run", NodeKind: basetypes.KindMethod, PkgName: "pkg", Language: basetypes.LanguageGo}).InitToNodeID(), ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
 			constraint := dynamicImportConstraint{}
 			want := true
 			switch name {
@@ -67,7 +68,7 @@ func TestBuiltinFilteringUsesResolvedIdentity(t *testing.T) {
 			owner := &basetypes.Node{Name: "caller", Kind: basetypes.KindFunction, Language: language, FilePath: "service"}
 			owner.InitNodeID()
 			require.NoError(t, graph.AddNodeContext(t.Context(), owner))
-			call := &basetypes.Edge{From: owner.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: language}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: owner.FilePath, Line: 1, SourceCol: 1, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+			call := &basetypes.Edge{From: owner.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: language}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: owner.FilePath, Line: 1, SourceCol: 1, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
 			require.NoError(t, graph.AddEdgeContext(t.Context(), call))
 			filter := callfilter.NewFilter(map[string]map[basetypes.SystemLayer]map[string]map[string]callfilter.Match{language: {basetypes.SystemLayerBuiltin: {"": {"len": {RuleID: "unit.length", Reason: "explicit unit policy"}}}}})
 			var stats callfilter.Stats
@@ -93,7 +94,7 @@ func TestGoBuiltinReferenceMaterialization(t *testing.T) {
 	graph := graph_memory.New()
 	owner := &basetypes.Node{Name: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, FilePath: "service.go"}
 	owner.InitNodeID()
-	unknown := (basetypes.ToNode{Name: "len", Language: basetypes.LanguageGo}).ToNodeID()
+	unknown := (basetypes.ToNode{Name: "len", Language: basetypes.LanguageGo}).InitToNodeID()
 	require.NoError(t, graph.AddNodeContext(t.Context(), owner))
 	require.NoError(t, graph.AddEdgeContext(t.Context(), &basetypes.Edge{From: owner.ID, To: unknown, Kind: basetypes.EdgeReferences}))
 	count, _, err := ResolveBuiltinsWithFilter(t.Context(), graph, nil)
@@ -102,7 +103,11 @@ func TestGoBuiltinReferenceMaterialization(t *testing.T) {
 	edges, err := graph.GetOutEdgesContext(t.Context(), owner.ID)
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
-	target := basetypes.ToNodeFromID(edges[0].To)
+	node, err := graph_store.ReadNodeStrict(t.Context(), graph, edges[0].To)
+	require.NoError(t, err)
+	require.NotNil(t, node)
+	require.True(t, node.HasNativeIdentity())
+	target := node.IdentityTarget()
 	require.True(t, target.IsResolved)
 	require.Equal(t, "len", target.Name)
 	require.Equal(t, basetypes.KindFunction, target.NodeKind)

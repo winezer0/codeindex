@@ -82,12 +82,14 @@ func TestNestedReturnIdentityDoesNotBindToASiblingCall(t *testing.T) {
 		t.Run(map[bool]string{false: "outer unresolved", true: "outer resolved"}[outerResolved], func(t *testing.T) {
 			graph := graph_memory.New()
 			inner := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "R", IsResolved: true}.ToNodeID()
-			outer := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", IsResolved: outerResolved}.ToNodeID()
+			outerIdentity := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", IsResolved: outerResolved}
+			outer := outerIdentity.ToNodeID()
 			makeCall := func(target, site, occurrence string) *basetypes.Edge {
 				return &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, SourceFile: "nested.go", Line: 9, SourceCol: 17,
 					Meta: map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence}}
 			}
 			innerCall, outerCall := makeCall(inner, "inner", "inner-occurrence"), makeCall(outer, "outer", "outer-occurrence")
+			outerCall.SetTarget(outerIdentity)
 			meta := map[string]any{basetypes.MetaCallerCallable: "owner", basetypes.MetaCalleeTarget: outer,
 				basetypes.MetaCallSiteID: "outer", basetypes.MetaOccurrenceID: "outer-occurrence", basetypes.MetaReturnsToCall: true}
 			result := &basetypes.Edge{From: "owner", To: "output", Kind: basetypes.EdgeReturnsTo, SourceFile: "nested.go", Line: 9, SourceCol: 17, Meta: meta}
@@ -106,10 +108,10 @@ func TestNestedReturnIdentityDoesNotBindToASiblingCall(t *testing.T) {
 
 // TestLegacyReturnCandidatesRejectConflicts keeps unknown-column fallback conservative.
 func TestLegacyReturnCandidatesRejectConflicts(t *testing.T) {
-	first := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindMethod, TypeName: "A", IsResolved: true}).ToNodeID()
-	second := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindMethod, TypeName: "B", IsResolved: true}).ToNodeID()
-	other := (basetypes.ToNode{Name: "close", NodeKind: basetypes.KindMethod, IsResolved: true}).ToNodeID()
-	text := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindFunction}).ToNodeID()
+	first := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindMethod, TypeName: "A", IsResolved: true}).InitToNodeID()
+	second := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindMethod, TypeName: "B", IsResolved: true}).InitToNodeID()
+	other := (basetypes.ToNode{Name: "close", NodeKind: basetypes.KindMethod, IsResolved: true}).InitToNodeID()
+	text := (basetypes.ToNode{Name: "open", NodeKind: basetypes.KindFunction}).InitToNodeID()
 	for _, test := range []struct {
 		name    string
 		targets []string

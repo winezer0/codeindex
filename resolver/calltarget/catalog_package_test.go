@@ -20,7 +20,7 @@ func TestJVMReceiverImportIdentity(t *testing.T) {
 		{"wrong class", "java/util/concurrent/OtherFuture", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "join", Language: basetypes.LanguageJava}.ToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: test.path}}
+			edge := &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "join", Language: basetypes.LanguageJava}.InitToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: test.path}}
 			got, ok := builtinMethod("CompletableFuture", "join", edge)
 			if ok != test.want || ok && got.pkgName != "java.util.concurrent" {
 				t.Fatalf("builtinMethod() = %#v, %v; want exact package match %v", got, ok, test.want)

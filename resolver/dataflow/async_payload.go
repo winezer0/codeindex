@@ -138,7 +138,7 @@ func readAsyncCallees(ctx context.Context, graph graph_store.ContextGraphReader,
 	}
 	callees := make(map[string]basetypes.ToNode, len(nodes))
 	for id, node := range nodes {
-		if node != nil && basetypes.IsCallableNodeKind(node.Kind) {
+		if node != nil && (basetypes.IsCallableNodeKind(node.Kind) || node.Kind == basetypes.KindType) {
 			callees[id] = node.IdentityTarget()
 		}
 	}

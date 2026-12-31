@@ -32,7 +32,6 @@ type Service struct {
 	ownsSyntaxRuntime  bool
 	store              graph_store.ContextReader
 	persistedStore     graph_store.ContextReader
-	resultReferences   toolscontract.ResultReferenceStore
 	pathArchive        PathArchive
 	archiveOverlay     *graphquery.EnrichedFactSet
 	entrypointResolver *entrypoint.Resolver
@@ -218,17 +217,22 @@ func (s *Service) resolveNodeSearch(ctx context.Context, query string, filter to
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
 	}
-	// A canonical identity cannot be a qualified-name search. Preserve exact
-	// endpoint semantics without scanning the symbol catalog for the ID text.
 	if basetypes.IsResolvedTarget(query) {
+		return s.resolveNodeID(ctx, query, filter)
+	}
+	// A native ID can also be the spelling of a symbol. Prefer an existing ID,
+	// and let a missing ID continue to text search on this mixed input.
+	if _, err := basetypes.ParseNativeID(query); err == nil {
 		node, err := readNode(ctx, s.store, query)
 		if err != nil {
 			return nil, err
 		}
-		if node == nil || !nodeMatchesScopeFilter(node, filter) {
-			return nil, toolscontract.ErrNodeNotFound
+		if node != nil {
+			if !nodeMatchesScopeFilter(node, filter) {
+				return nil, toolscontract.ErrNodeNotFound
+			}
+			return node, nil
 		}
-		return node, nil
 	}
 	resolution, err := s.ResolveSymbolCandidates(ctx, toolscontract.ResolveSymbolCandidatesRequest{
 		Query: query, Scope: filter, Limit: toolscontract.DefaultSymbolCandidateLimit,
@@ -247,6 +251,21 @@ func (s *Service) resolveNodeSearch(ctx context.Context, query string, filter to
 		return node, nil
 	}
 	return nil, toolscontract.ErrNodeNotFound
+}
+
+// resolveNodeID handles fields that explicitly carry node IDs.
+func (s *Service) resolveNodeID(ctx context.Context, id string, filter toolscontract.ScopeFilter) (*basetypes.Node, error) {
+	if id == "" {
+		return nil, toolscontract.ErrEmptyQuery
+	}
+	node, err := readNode(ctx, s.store, id)
+	if err != nil {
+		return nil, err
+	}
+	if !nodeMatchesScopeFilter(node, filter) {
+		return nil, toolscontract.ErrNodeNotFound
+	}
+	return node, nil
 }
 func sortNodes(nodes []*basetypes.Node) {
 	sort.SliceStable(nodes, func(i, j int) bool {

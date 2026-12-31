@@ -118,7 +118,7 @@ func TestDependencyContentIdentity(t *testing.T) {
 		{"github.com/go-resty/resty/v2", "Request", "Get", basetypes.ModuleDependency, 2, false},
 		{"github.com/go-resty/resty/v2", "Response", "Result", basetypes.ModuleDependency, 0, false},
 	} {
-		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: test.name, TypeName: test.receiver, PkgName: test.path, Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(), TargetModuleClass: test.class, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(test.arity))}
+		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: test.name, TypeName: test.receiver, PkgName: test.path, Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID(), TargetModuleClass: test.class, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(test.arity))}
 		require.Equal(t, test.modeled, modelForInvocation(Invocation{Call: call}) != nil, "%+v", test)
 	}
 }

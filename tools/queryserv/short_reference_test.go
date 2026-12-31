@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/codeindex/shortref"
-	"github.com/winezer0/codeindex/tools/resultrefs"
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -62,6 +60,9 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
 			node.ID = node.IdentityTarget().NativeNodeID()
 			require.NoError(t, store.AddNodeContext(ctx, node))
+			_, ordinals, err := store.(graph_store.NodeOrdinalReader).NodeOrdinalsContext(ctx, []string{node.ID})
+			require.NoError(t, err)
+			require.Equal(t, []int64{0}, ordinals)
 			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Missing", ScopeID: scopeID,
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
 			target.ID = target.NativeNodeID()
@@ -112,10 +113,7 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 func TestPublishResultRefsSnapshot(t *testing.T) {
 	ctx := t.Context()
 	graph := graph_memory.New()
-	registry, err := resultrefs.Open(ctx, ":memory:", resultrefs.Limits{Entries: 4, IdentityBytes: 8192, Retention: time.Minute})
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, registry.Close()) })
-	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: graph, ResultReferences: registry})
+	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: graph})
 	require.NoError(t, err)
 	snapshot, err := service.SnapshotIdentity(ctx)
 	require.NoError(t, err)
@@ -126,42 +124,51 @@ func TestPublishResultRefsSnapshot(t *testing.T) {
 	lookup := []toolscontract.ReferenceLookup{{Reference: ref.Reference, Kind: shortref.Path}}
 	bindings, err := service.ResolveRefs(ctx, ref.Reference.Scope, lookup)
 	require.NoError(t, err)
-	require.Equal(t, []toolscontract.ReferenceBinding{ref}, bindings)
-	lease, err := service.LeaseResultRefs(ctx, ref.Reference.Scope, lookup)
-	require.NoError(t, err)
-	require.False(t, lease.ExpiresAt().IsZero())
-	t.Cleanup(func() { require.NoError(t, lease.Release(context.Background())) })
+	require.Len(t, bindings, 1)
+	require.ErrorIs(t, bindings[0].Err, toolscontract.ErrCapabilityUnavailable)
 	require.NoError(t, graph.AddNodeContext(ctx, &basetypes.Node{ID: "new"}))
 	_, err = service.ResolveRefs(ctx, ref.Reference.Scope, lookup)
 	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
 	_, err = service.PublishResultRefs(ctx, request)
 	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
-	_, err = service.LeaseResultRefs(ctx, ref.Reference.Scope, lookup)
-	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
 }
 
-func TestSessionOwnsPublishedReferenceLeases(t *testing.T) {
+func TestSessionPublishesNativeDisplayPaths(t *testing.T) {
 	ctx := t.Context()
-	owner, err := NewSession(SessionConfig{Source: graph_memory.New()})
+	graph := graph_memory.New()
+	owner, err := NewSession(SessionConfig{Source: graph})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, owner.Close()) })
-	var lease toolscontract.ResultReferenceLease
 	require.NoError(t, owner.WithService(ctx, func(service *Service) error {
 		snapshot, err := service.SnapshotIdentity(ctx)
 		require.NoError(t, err)
-		_, err = service.LeaseResultRefs(ctx, toolscontract.ReferenceScope{Namespace: "unknown", Snapshot: snapshot}, nil)
-		require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
-		published, err := service.PublishResultRefs(ctx, toolscontract.ResultReferenceRequest{Snapshot: snapshot, Paths: []toolscontract.GraphPath{{NodeIDs: []string{"node"}}}})
+		path := toolscontract.GraphPath{NodeIDs: []string{"node"}}
+		id, err := toolscontract.EvidencePathID(path)
 		require.NoError(t, err)
-		ref := published.Paths[0].Reference
-		lease, err = service.LeaseResultRefs(ctx, ref.Scope, []toolscontract.ReferenceLookup{{Kind: shortref.Path, Reference: ref}})
-		return err
+		request := toolscontract.ResultReferenceRequest{Snapshot: snapshot, Paths: []toolscontract.GraphPath{path}}
+		published, err := service.PublishResultRefs(ctx, request)
+		require.NoError(t, err)
+		require.Equal(t, []toolscontract.ReferenceBinding{{
+			Reference:   toolscontract.ShortReference{Scope: toolscontract.ReferenceScope{Namespace: snapshot, Snapshot: snapshot}, Value: id},
+			CanonicalID: id, NativeKind: shortref.Path,
+		}}, published.Paths)
+		require.Nil(t, published.ArchiveScope)
+		require.Empty(t, published.ArchivedPaths)
+		request.Paths[0].ID = "DIFFERENT"
+		_, err = service.PublishResultRefs(ctx, request)
+		require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
+		request.Paths[0] = path
+		request.Paths[0].Truncated = true
+		_, err = service.PublishResultRefs(ctx, request)
+		require.ErrorIs(t, err, graph_store.ErrArchiveInput)
+		after, err := service.SnapshotIdentity(ctx)
+		require.NoError(t, err)
+		require.Equal(t, snapshot, after)
+		return nil
 	}))
-	require.NotNil(t, lease)
-	require.NoError(t, lease.Release(ctx))
 }
 
-// TestPublishShortReferencesFromReadOnlySQLite uses separate files for the graph and results.
+// TestPublishShortReferencesFromReadOnlySQLite publishes display paths without storage writes.
 func TestPublishShortReferencesFromReadOnlySQLite(t *testing.T) {
 	ctx := t.Context()
 	directory := t.TempDir()
@@ -184,10 +191,7 @@ func TestPublishShortReferencesFromReadOnlySQLite(t *testing.T) {
 	reader, err := graph_sqlite.OpenReadOnly(graphPath)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, reader.Close()) })
-	registry, err := resultrefs.Open(ctx, filepath.Join(directory, "results.sqlite"), resultrefs.Limits{Entries: 4, IdentityBytes: 8192, Retention: time.Minute})
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, registry.Close()) })
-	owner, err := NewSession(SessionConfig{Source: reader, ResultReferences: registry})
+	owner, err := NewSession(SessionConfig{Source: reader})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, owner.Close()) })
 	require.NoError(t, owner.WithService(ctx, func(service *Service) error {
@@ -209,9 +213,9 @@ func TestPublishShortReferencesFromReadOnlySQLite(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, published.Paths, 1)
 		binding := published.Paths[0]
-		resolved, err := service.ResolveRefs(ctx, binding.Reference.Scope, []toolscontract.ReferenceLookup{{Reference: binding.Reference, Kind: shortref.Path}})
-		require.NoError(t, err)
-		require.Equal(t, []toolscontract.ReferenceBinding{binding}, resolved)
+		require.Equal(t, paths.Paths[0].ID, binding.Reference.Value)
+		require.Equal(t, shortref.Path, binding.NativeKind)
+		require.Nil(t, published.ArchiveScope)
 		return nil
 	}))
 	after, err := os.ReadFile(graphPath)

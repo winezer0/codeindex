@@ -31,7 +31,7 @@ func TestPendingBatchReuseTracksGraphWritesAndPassBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	id := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value.member", FilePath: "main.go"}.ToNodeID()
+	id := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value.member", FilePath: "main.go"}.InitToNodeID()
 	facts := []basetypes.DataflowFact{{Kind: basetypes.EdgeArgOf, SourceKey: id, TargetID: target.ID, SourceFile: "main.go", Line: 5, CallerCallable: caller.ID}}
 	r := New(g)
 	process := r.PendingDataflowBatchProcessor(ctx)
@@ -89,7 +89,7 @@ func BenchmarkPendingBatchContextReuse(b *testing.B) {
 	if err := g.AddBatchContext(ctx, nodes, nil); err != nil {
 		b.Fatal(err)
 	}
-	id := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "missing", FilePath: "fixture.go"}.ToNodeID()
+	id := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "missing", FilePath: "fixture.go"}.InitToNodeID()
 	facts := []basetypes.DataflowFact{{Kind: basetypes.EdgeArgOf, SourceKey: id, TargetID: "unknown-target", SourceFile: "fixture.go"}}
 	r := New(g)
 	for _, useReuse := range []bool{false, true} {

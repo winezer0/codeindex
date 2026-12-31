@@ -96,7 +96,7 @@ func TestMemoryNodeValidationParity(t *testing.T) {
 					n := validationNode(scopeID)
 					target := basetypes.ToNodeFromID(n.ID)
 					target.ID, target.IsResolved = "", false
-					n.ID = target.ToNodeID()
+					n.ID = target.InitToNodeID()
 					return []*basetypes.Node{n}
 				}, wantError: graph_store.ErrPersistedNodeUnresolved, wantPrefix: "node 0:"},
 				{name: "external qualified name", makeNodes: func() []*basetypes.Node {
@@ -106,6 +106,7 @@ func TestMemoryNodeValidationParity(t *testing.T) {
 				}, wantError: graph_store.ErrPersistedExternalQualName, wantPrefix: "node 0:"},
 				{name: "scope mismatch", makeNodes: func() []*basetypes.Node {
 					n := validationNode(scopeID)
+					n.ID = n.IdentityTarget().InitToNodeID()
 					n.ScopeID = "other"
 					return []*basetypes.Node{n}
 				}, wantError: graph_store.ErrNodeIdentityScope, wantPrefix: "node 0:"},

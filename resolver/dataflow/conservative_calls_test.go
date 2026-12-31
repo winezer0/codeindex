@@ -44,7 +44,7 @@ func TestConservativeCalls(t *testing.T) {
 				ids[label] = node.ID
 				require.NoError(t, graph.AddNodeContext(t.Context(), node))
 			}
-			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "opaque", PkgName: "example/opaque", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID()
+			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "opaque", PkgName: "example/opaque", Language: basetypes.LanguageGo, ScopeID: scopeID}
 			if name == "local body" || name == "local closure" {
 				node := &basetypes.Node{Name: "opaque", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: scopeID,
 					WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".", UnitID: "app", ModuleClass: basetypes.ModuleLocalProject}
@@ -53,11 +53,12 @@ func TestConservativeCalls(t *testing.T) {
 					node.FilePath, node.StartLine = "flow.go", 1
 				}
 				node.InitNodeID()
-				target = node.ID
+				target = node.IdentityTarget()
 				require.NoError(t, graph.AddNodeContext(t.Context(), node))
 			}
-			call := &basetypes.Edge{From: ids["owner"], To: target, Kind: basetypes.EdgeCalls, SourceFile: "flow.go", Line: 3, SourceCol: 5,
+			call := &basetypes.Edge{From: ids["owner"], Kind: basetypes.EdgeCalls, SourceFile: "flow.go", Line: 3, SourceCol: 5,
 				Meta: map[string]any{basetypes.MetaCallerCallable: ids["owner"], basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence"}}
+			call.SetTarget(target)
 			if name == "local closure" {
 				call.ResolutionState = basetypes.ResolutionResolved
 			}
@@ -74,7 +75,8 @@ func TestConservativeCalls(t *testing.T) {
 			require.NoError(t, graph.AddEdgeContext(t.Context(), argument))
 			for position, label := range []string{"output", "error"} {
 				result := graph_store.CloneEdge(call)
-				result.From, result.To, result.Kind = ids["owner"], ids[label], basetypes.EdgeReturnsTo
+				result.From, result.Kind = ids["owner"], basetypes.EdgeReturnsTo
+				result.SetTargetID(ids[label])
 				if name == "other callee" {
 					result.From = ids["input"]
 				}
@@ -191,10 +193,10 @@ func TestResolvedCallResultBindsExactOpaqueParserPlaceholder(t *testing.T) {
 				return node
 			}
 			owner, result := newNode("owner", basetypes.KindFunction), newNode("$call_result", basetypes.KindLocal)
-			unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID()
-			resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.ToNodeID()
+			unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.InitToNodeID()
+			resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.InitToNodeID()
 			if test.callee == "lookup" {
-				unresolved = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Lookup", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.ToNodeID()
+				unresolved = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Lookup", PkgName: "example/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: scopeID}.InitToNodeID()
 			}
 			target := &basetypes.Node{ID: resolved, Name: "Query", Kind: basetypes.KindMethod, Language: basetypes.LanguageGo,
 				PkgName: "example/gin", TypeName: "Context", ScopeID: scopeID, WorkspaceID: "test", RepoPrefix: "app", ProjectID: ".",
@@ -264,7 +266,7 @@ func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
 	var call, placeholder *basetypes.Edge
 	querySQL := ""
 	for _, edge := range extraction.Edges {
-		if edge.Kind == basetypes.EdgeCalls && edge.Line == 20 && basetypes.ToNodeFromID(edge.To).SymbolName() == "Query" {
+		if edge.Kind == basetypes.EdgeCalls && edge.Line == 20 && extraction.EdgeTargetIdentity(edge).SymbolName() == "Query" {
 			call = edge
 		}
 		if edge.Kind == basetypes.EdgeReturnsTo && edge.Line == 20 && edge.Meta[basetypes.MetaReturnsToCall] == true {
@@ -288,7 +290,8 @@ func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
 	}
 	require.NotNil(t, assignment)
 	unresolved, _ := placeholder.Meta[basetypes.MetaCalleeTarget].(string)
-	require.True(t, basetypes.IsUnresolvedTarget(unresolved))
+	require.Equal(t, call.To, unresolved)
+	require.True(t, call.HasUnresolvedTarget())
 
 	var owner *basetypes.Node
 	for _, node := range extraction.Nodes {
@@ -317,20 +320,20 @@ func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
 	resolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", QualName: "github.com/gin-gonic/gin.Context.Query",
 		PkgName: "github.com/gin-gonic/gin", TypeName: "Context", Language: basetypes.LanguageGo, ScopeID: owner.ScopeID,
 		ArgCount: &arity, IsResolved: true}.ToNodeID()
-	if call.To != resolved && !basetypes.UnresolvedCallTargetMatches(call.To, resolved) {
+	if target, ok := call.UnresolvedTargetInfo(); !ok || target.SymbolName() != "Query" {
 		t.Fatalf("parser call target %q is incompatible with exact Gin Query endpoint %q", call.To, resolved)
 	}
-	gotTarget, targetState, ok := callResultTarget(call, owner)
-	if !ok || gotTarget != resolved || targetState != basetypes.ResolutionUnresolved {
-		t.Fatalf("typed exact call target = (%q, %q, %v), want (%q, unresolved, true)", gotTarget, targetState, ok, resolved)
+	gotTarget, targetState := callResultTarget(call, owner)
+	if gotTarget.ID != resolved || targetState != basetypes.ResolutionUnresolved {
+		t.Fatalf("typed exact call target = (%q, %q), want (%q, unresolved)", gotTarget.ID, targetState, resolved)
 	}
 	if !sameCandidateCall(call, placeholder) {
 		t.Fatalf("parser call and return placeholder do not share the exact callsite: call=%+v placeholder=%+v", call, placeholder)
 	}
-	if _, ok := resolvedCallResultBinding(call, placeholder, gotTarget, targetState); !ok {
+	if _, ok := resolvedCallResultBinding(call, placeholder, gotTarget.ID, targetState); !ok {
 		t.Fatalf("exact call result placeholder was rejected: call=%+v placeholder=%+v", call, placeholder)
 	}
-	if bindings := callResultBindingsForInvocation(call, owner, []*basetypes.Edge{placeholder}); len(bindings) != 1 {
+	if bindings := callResultBindingsForInvocation(call, gotTarget, targetState, []*basetypes.Edge{placeholder}); len(bindings) != 1 {
 		t.Fatalf("typed exact call result bindings = %d, want one; call=%+v placeholder=%+v", len(bindings), call, placeholder)
 	}
 	graph := graph_memory.New()
@@ -368,15 +371,15 @@ func TestGinQueryParserPlaceholderBindsResolvedSourceResult(t *testing.T) {
 
 func TestResolvedCallResultBindingAcceptsWildcardOnlyForExactOccurrence(t *testing.T) {
 	owner := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "handle", FilePath: "main.go", StartLine: 4,
-		StartCol: 1, ScopeID: "scope", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID()
+		StartCol: 1, ScopeID: "scope", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID()
 	resolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", TypeName: "Builder", PkgName: "net/http",
-		Language: basetypes.LanguageGo, ScopeID: "scope", IsResolved: true}).ToNodeID()
+		Language: basetypes.LanguageGo, ScopeID: "scope", IsResolved: true}).InitToNodeID()
 	site, occurrence := "site", "site\x00span:20:35"
 	call := &basetypes.Edge{From: owner, To: resolved, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8, SourceCol: 5,
 		ResolutionState: basetypes.ResolutionResolved, Meta: map[string]any{basetypes.MetaCallerCallable: owner,
 			basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence}}
 	wildcardTarget := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", TypeName: "*",
-		PkgName: "*", Language: basetypes.LanguageGo, ScopeID: "scope"}).ToNodeID()
+		PkgName: "*", Language: basetypes.LanguageGo, ScopeID: "scope"}).InitToNodeID()
 	placeholder := &basetypes.Edge{From: owner, To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 8, SourceCol: 5,
 		Meta: map[string]any{basetypes.MetaCallerCallable: owner, basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence,
 			basetypes.MetaCalleeTarget:  wildcardTarget,
@@ -395,7 +398,7 @@ func TestResolvedCallResultBindingAcceptsWildcardOnlyForExactOccurrence(t *testi
 		t.Fatal("exact wildcard parser placeholder was not bound to its resolved invocation")
 	}
 	conflictingTarget := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Build", PkgName: "example.org/other",
-		Language: basetypes.LanguageGo, ScopeID: "scope"}).ToNodeID()
+		Language: basetypes.LanguageGo, ScopeID: "scope"}).InitToNodeID()
 	placeholder.From = conflictingTarget
 	placeholder.Meta[basetypes.MetaCalleeTarget] = conflictingTarget
 	if _, ok := resolvedCallResultBinding(call, placeholder, resolved, basetypes.ResolutionResolved); ok {
@@ -460,7 +463,7 @@ func TestExactContentModelAppliesOutsideConservativeCandidateSet(t *testing.T) {
 func TestAsyncLifecycleOwnsConservativeResult(t *testing.T) {
 	fiber := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "fiber", PkgName: "builtins", Language: basetypes.LanguagePHP, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}
 	method := func(name string) string {
-		return basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: name, PkgName: "builtins", TypeName: "fiber", Language: basetypes.LanguagePHP, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.ToNodeID()
+		return basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: name, PkgName: "builtins", TypeName: "fiber", Language: basetypes.LanguagePHP, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.InitToNodeID()
 	}
 	tests := []struct {
 		name   string
@@ -468,14 +471,14 @@ func TestAsyncLifecycleOwnsConservativeResult(t *testing.T) {
 		result *basetypes.Edge
 		want   bool
 	}{
-		{name: "deferred constructor callback", call: &basetypes.Edge{To: fiber.ToNodeID()}, result: &basetypes.Edge{Meta: map[string]any{basetypes.MetaAsyncCallbackTarget: "closure"}}, want: true},
+		{name: "deferred constructor callback", call: &basetypes.Edge{To: fiber.InitToNodeID()}, result: &basetypes.Edge{Meta: map[string]any{basetypes.MetaAsyncCallbackTarget: "closure"}}, want: true},
 		{name: "receiver activation", call: &basetypes.Edge{To: method("start")}, result: &basetypes.Edge{}, want: true},
 		{name: "final callback return", call: &basetypes.Edge{To: method("getReturn")}, result: &basetypes.Edge{}, want: true},
-		{name: "unmodeled call", call: &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "lookup", PkgName: "builtins", TypeName: "fiber", Language: basetypes.LanguagePHP, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.ToNodeID()}, result: &basetypes.Edge{}, want: false},
+		{name: "unmodeled call", call: &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "lookup", PkgName: "builtins", TypeName: "fiber", Language: basetypes.LanguagePHP, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.InitToNodeID()}, result: &basetypes.Edge{}, want: false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			require.Equal(t, test.want, asyncLifecycleOwnsResult(test.call, test.result))
+			require.Equal(t, test.want, asyncLifecycleOwnsResult(test.call.TargetIdentity(), test.result))
 		})
 	}
 }

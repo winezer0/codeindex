@@ -32,7 +32,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	module := basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: basetypes.ImportTypePackage, IsResolved: true,
 	}
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", ResolutionState: basetypes.ResolutionMissing})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.InitToNodeID(), Kind: basetypes.KindModule, PkgName: "common", ResolutionState: basetypes.ResolutionMissing})
 	persistResolverTestImport(t, store, resolverTestImport{filePath: "src/main.cs", language: basetypes.LanguageCSharp, importPath: "common", localName: "common", bindingKind: basetypes.ImportBindingKindNamespace, moduleClass: basetypes.ModuleLocalProject})
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]

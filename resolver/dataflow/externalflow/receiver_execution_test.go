@@ -63,6 +63,7 @@ func TestReceiverExecutionRetainsActualMutationInputs(t *testing.T) {
 			switch name {
 			case "nested":
 				middle := executionTestNode(t, "middle", basetypes.KindFunction)
+				require.NoError(t, graph.AddNodeContext(t.Context(), middle))
 				parent := executionTestCall(owner.ID, middle.ID, "middle", 1)
 				call.From = middle.ID
 				for _, argument := range arguments {
@@ -150,7 +151,9 @@ func TestReturnedReceiverAliasesRequireExactOccurrence(t *testing.T) {
 			binding.Kind, binding.From, binding.To = basetypes.EdgeReturnsTo, target.ID, output.ID
 			binding.Meta[basetypes.MetaCallerCallable], binding.Meta[basetypes.MetaReturnPosition], binding.Meta[basetypes.MetaReturnsToCall] = owner.ID, 0, true
 			alias := &basetypes.Edge{From: parameter.ID, To: target.ID, Kind: basetypes.EdgeValueFlow, Meta: map[string]any{basetypes.MetaReturnPosition: 0}}
-			pass := materializer{policy: Policy{Execution: &ExecutionFacts{Calls: []*basetypes.Edge{call}, Returns: []*basetypes.Edge{binding}, ReturnAliases: []*basetypes.Edge{alias}, Arguments: []*basetypes.Edge{executionTestArgument(call, value.ID, parameter.ID, 1)}},
+			graph := graph_memory.New()
+			require.NoError(t, graph.AddBatchContext(t.Context(), []*basetypes.Node{owner, target, parameter, value, output}, nil))
+			pass := materializer{graph: graph, policy: Policy{Execution: &ExecutionFacts{Calls: []*basetypes.Edge{call}, Returns: []*basetypes.Edge{binding}, ReturnAliases: []*basetypes.Edge{alias}, Arguments: []*basetypes.Edge{executionTestArgument(call, value.ID, parameter.ID, 1)}},
 				ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil }, Admit: func(string) error { return nil }}}
 			sentinel := errors.New("alias budget")
 			switch name {

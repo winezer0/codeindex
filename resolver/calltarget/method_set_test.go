@@ -21,7 +21,7 @@ func TestResolveMethodCall_UsesPromotedMethodSetWithoutInheritance(t *testing.T)
 	run := &basetypes.Node{ID: "embedded.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Embedded", FilePath: "main.go", PkgName: "demo", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12,
 		Meta: receiverTypeMeta("Wrapper"),
 	}
@@ -48,7 +48,7 @@ func TestResolveMethodCall_DoesNotPromoteOrdinaryComposition(t *testing.T) {
 	touch := &basetypes.Node{ID: "address.touch", Kind: basetypes.KindMethod, Name: "Touch", TypeName: "Address", FilePath: "main.go", PkgName: "demo", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Touch", Method: "Touch", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Touch", Method: "Touch", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12,
 		Meta: receiverTypeMeta("Wrapper"),
 	}
@@ -69,7 +69,7 @@ func TestResolveMethodCall_NestedPromotionAndDirectMethodShadowing(t *testing.T)
 	makeCall := func(line int) *basetypes.Edge {
 		return &basetypes.Edge{
 			From: caller.ID,
-			To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID(),
+			To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID(),
 			Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: line,
 			Meta: receiverTypeMeta("Wrapper"),
 		}
@@ -93,7 +93,7 @@ func TestResolveMethodCall_DirectMethodShadowsPromotedMethod(t *testing.T) {
 	embeddedRun := &basetypes.Node{ID: "embedded.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Embedded", FilePath: "main.go", PkgName: "demo", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12,
 		Meta: receiverTypeMeta("Wrapper"),
 	}
@@ -114,7 +114,7 @@ func TestResolveMethodCall_DoesNotGuessBetweenSameDepthPromotedMethods(t *testin
 	rightRun := &basetypes.Node{ID: "right.run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Right", FilePath: "main.go", PkgName: "demo", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12,
 		Meta: receiverTypeMeta("Wrapper"),
 	}
@@ -140,7 +140,7 @@ func TestResolveMethodCall_IsolatesMethodSetsByScopeAndPackage(t *testing.T) {
 	wrapper2 := &basetypes.Node{ID: "wrapper2", Kind: basetypes.KindType, Name: "Wrapper", FilePath: "other.go", PkgName: "pkg2", ScopeID: "scope2"}
 	embedded2 := &basetypes.Node{ID: "embedded2", Kind: basetypes.KindType, Name: "Embedded", FilePath: "other.go", PkgName: "pkg2", ScopeID: "scope2"}
 	run2 := &basetypes.Node{ID: "run2", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Embedded", FilePath: "other.go", PkgName: "pkg2", ScopeID: "scope2"}
-	call := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, Meta: receiverTypeMeta("Wrapper")}
+	call := &basetypes.Edge{From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, Meta: receiverTypeMeta("Wrapper")}
 	compose := func(from, to string, line int) *basetypes.Edge {
 		return &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Line: line, Meta: embeddedCompositionMetaForTest(false)}
 	}
@@ -171,9 +171,9 @@ func TestResolveMethodCall_DeduplicatesSameCallsiteAfterPromotion(t *testing.T) 
 	makeCall := func(target string) *basetypes.Edge {
 		return &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 12, Meta: receiverTypeMeta("Wrapper")}
 	}
-	first := makeCall(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.ToNodeID())
+	first := makeCall(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo}.InitToNodeID())
 	first.Vias = []string{"parser.call"}
-	second := makeCall(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo, PkgName: "demo"}.ToNodeID())
+	second := makeCall(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", Language: basetypes.LanguageGo, PkgName: "demo"}.InitToNodeID())
 	second.Vias = []string{"resolver.call"}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, embedded, run}, []*basetypes.Edge{compose, first, second}))
 	mustResolveAll(t, New(store))
@@ -214,11 +214,11 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 	remoteClient := makeNode("remote-client", basetypes.KindType, "Client", "pkg/client/client.go", "client")
 	remoteMethod := &basetypes.Node{ID: "remote-client.ping", Kind: basetypes.KindMethod, Name: "Ping", TypeName: "Client", FilePath: "pkg/client/client.go", PkgName: "client", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
-		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "src/main.go", Meta: receiverTypeMeta("Wrapper"),
 	}
 	compose := &basetypes.Edge{
-		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "client.Client", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "client.Client", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeComposes, SourceFile: "src/main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, targetFile, remoteClient, remoteMethod}, []*basetypes.Edge{compose, call}))
@@ -240,11 +240,11 @@ func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
 	wrongClient := makeNode("wrong-client", basetypes.KindType, "Client", "other/client.go", "client")
 	wrongMethod := &basetypes.Node{ID: "wrong-client.ping", Kind: basetypes.KindMethod, Name: "Ping", TypeName: "Client", FilePath: "other/client.go", PkgName: "client", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
-		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "src/main.go", Meta: receiverTypeMeta("Wrapper"),
 	}
 	compose := &basetypes.Edge{
-		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Client", PkgName: "client", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Client", PkgName: "client", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeComposes, SourceFile: "src/main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, wrongClient, wrongMethod}, []*basetypes.Edge{compose, call}))
@@ -259,11 +259,11 @@ func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t 
 	localClient := makeNode("local-client", basetypes.KindType, "Client", "client.go", "app")
 	localMethod := &basetypes.Node{ID: "local-client.ping", Kind: basetypes.KindMethod, Name: "Ping", TypeName: "Client", FilePath: "client.go", PkgName: "app", Language: basetypes.LanguageGo}
 	call := &basetypes.Edge{
-		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Meta: receiverTypeMeta("Wrapper"),
 	}
 	compose := &basetypes.Edge{
-		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "other.Client", Language: basetypes.LanguageGo}.ToNodeID(),
+		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "other.Client", Language: basetypes.LanguageGo}.InitToNodeID(),
 		Kind: basetypes.EdgeComposes, SourceFile: "main.go", Meta: embeddedCompositionMetaForTest(false),
 	}
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, localClient, localMethod}, []*basetypes.Edge{compose, call}))
@@ -286,7 +286,7 @@ func TestResolveComposition_AnnotatesUnresolvedTarget(t *testing.T) {
 			wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "main.go", "demo")
 			compose := &basetypes.Edge{
 				From:       wrapper.ID,
-				To:         basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Missing", Language: basetypes.LanguageGo}.ToNodeID(),
+				To:         basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Missing", Language: basetypes.LanguageGo}.InitToNodeID(),
 				Kind:       basetypes.EdgeComposes,
 				SourceFile: "main.go",
 				Meta:       map[string]any{basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded, basetypes.MetaPromotesMethods: true, basetypes.MetaEmbeddedPointer: false},
@@ -327,7 +327,7 @@ func TestResolveMethodCall_RespectsEmbeddedPointerMethodSets(t *testing.T) {
 			base := makeNode("base", basetypes.KindType, "Base", "main.go", "demo")
 			method := &basetypes.Node{ID: "base.touch", Kind: basetypes.KindMethod, Name: "Touch", TypeName: "Base", FilePath: "main.go", PkgName: "demo", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaRecvIsPtr: tt.methodPointer}}
 			call := &basetypes.Edge{
-				From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Touch", Method: "Touch", Language: basetypes.LanguageGo}.ToNodeID(),
+				From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Touch", Method: "Touch", Language: basetypes.LanguageGo}.InitToNodeID(),
 				Kind: basetypes.EdgeCalls, SourceFile: "main.go", Meta: receiverTypeMeta(tt.receiverType),
 			}
 			compose := &basetypes.Edge{From: wrapper.ID, To: base.ID, Kind: basetypes.EdgeComposes, SourceFile: "main.go", Meta: embeddedCompositionMetaForTest(tt.embeddedPointer)}

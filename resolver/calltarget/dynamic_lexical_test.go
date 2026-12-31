@@ -14,10 +14,10 @@ func TestDynamicLexicalMissingAndChangedFacts(t *testing.T) {
 			store := newTestStore()
 			caller := builtinBoundaryNode(t, "Caller", tc.file, tc.language, basetypes.KindFunction)
 			require.NoError(t, store.AddNodeContext(t.Context(), caller))
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: tc.name, NodeKind: basetypes.KindFunction, Language: tc.language, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: tc.file, Line: 3, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: tc.name, NodeKind: basetypes.KindFunction, Language: tc.language, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: tc.file, Line: 3, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog}
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, tc.name))
-			require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+			require.True(t, edge.HasUnresolvedTarget())
 			require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
 			at := basetypes.LexicalPosition{Line: 2, Column: 1}
 			addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: tc.name, Kind: basetypes.LexicalParameter, Declaration: at, VisibleFrom: at, InitializedAt: &at}})

@@ -12,7 +12,7 @@ func TestOpaqueArgumentMayFlowToReturnUsesCompleteExactModel(t *testing.T) {
 	call := &basetypes.Edge{
 		From: owner, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8, SourceCol: 5,
 		To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "Request",
-			PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(),
+			PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID(),
 		TargetModuleClass: basetypes.ModuleDependency,
 		ArgCount:          basetypes.ArityPtr(basetypes.ExactArity(1)),
 		Meta:              map[string]any{basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence},
@@ -38,7 +38,7 @@ func TestOpaqueArgumentMayFlowToReturnUsesCompleteExactModel(t *testing.T) {
 	response.Meta[basetypes.MetaOccurrenceID] = occurrence
 
 	call.To = (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get",
-		PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID()
+		PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID()
 	call.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(2))
 	argument.To = call.To
 	response.From = call.To
@@ -52,7 +52,7 @@ func TestOpaqueArgumentMayFlowToReturnUsesCompleteReceiverModel(t *testing.T) {
 	call := &basetypes.Edge{
 		From: owner, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8, SourceCol: 5,
 		To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "Client",
-			PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(),
+			PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID(),
 		TargetModuleClass: basetypes.ModuleDependency,
 		ArgCount:          basetypes.ArityPtr(basetypes.ExactArity(2)),
 		Meta:              map[string]any{basetypes.MetaCallSiteID: site, basetypes.MetaOccurrenceID: occurrence},
@@ -77,7 +77,7 @@ func TestOpaqueArgumentMayFlowToReturnRetainsUnknownBoundaries(t *testing.T) {
 	require.True(t, OpaqueArgumentMayFlowToReturn(call, nil, argument, result))
 
 	call.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "Request",
-		PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID()
+		PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID()
 	call.TargetModuleClass = basetypes.ModuleDependency
 	call.ArgCount = basetypes.ArityPtr(basetypes.ExactArity(1))
 	result.Meta = map[string]any{basetypes.MetaReturnPosition: 1}

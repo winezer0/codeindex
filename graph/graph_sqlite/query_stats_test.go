@@ -14,7 +14,7 @@ func TestEdgeQualityStatsQueryContext(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.InitToNodeID()
 	candidate := basetypes.CandidateEvidence{CandidateID: "b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "same name"}}}
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}, {ID: "d"}, {ID: "e"}, {ID: "f"}}, []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, ResolutionEvidence: basetypes.EvidenceSystemCatalog},
@@ -41,7 +41,7 @@ func TestEdgeQualityStatsQueryContextUsesCallFlowKinds(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.InitToNodeID()
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}}, []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeInstantiates},
 		{From: "a", To: unresolved, Kind: basetypes.EdgeInstantiates},

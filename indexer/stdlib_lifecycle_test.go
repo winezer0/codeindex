@@ -37,17 +37,19 @@ func newStdlibNativeIndexer(t *testing.T, store graph_store.Store) *indexer.Inde
 func assertStdlibExpansionCandidates(t *testing.T, store graph_store.Store, ownerName, sourceName string) {
 	t.Helper()
 	var owner, source string
-	for _, node := range graph_testutil.AllNodes(t, t.Context(), store) {
+	nodes := graph_testutil.AllNodes(t, t.Context(), store)
+	byID := httpNodesByID(nodes)
+	for _, node := range nodes {
 		if node.Name == ownerName && basetypes.IsCallableNodeKind(node.Kind) {
 			owner = node.ID
 		}
 	}
 	require.NotEmpty(t, owner)
 	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
-		if edge.Kind == basetypes.EdgeArgOf && edge.Meta[basetypes.MetaCallerCallable] == owner && basetypes.ToNodeFromID(edge.From).Name == sourceName {
+		if edge.Kind == basetypes.EdgeArgOf && edge.Meta[basetypes.MetaCallerCallable] == owner && graphSourceIdentity(byID, edge).SymbolName() == sourceName {
 			source = edge.From
 		}
-		name := basetypes.ToNodeFromID(edge.From).Name
+		name := graphSourceIdentity(byID, edge).SymbolName()
 		if edge.Kind == basetypes.EdgeReturnsTo && edge.Meta[basetypes.MetaCallerCallable] == owner && (name == "Join" || name == "join") {
 			require.NotEqual(t, true, edge.Meta[basetypes.MetaIndependentReturn])
 		}
@@ -66,6 +68,17 @@ func assertStdlibExpansionCandidates(t *testing.T, store graph_store.Store, owne
 		}
 	}
 	require.True(t, candidate, "unknown expansion must retain a possible source-to-result path")
+}
+
+// graphSourceIdentity uses the stored node or the structured source of a virtual edge.
+func graphSourceIdentity(nodes map[string]*basetypes.Node, edge *basetypes.Edge) basetypes.ToNode {
+	if node := nodes[edge.From]; node != nil {
+		return node.IdentityTarget()
+	}
+	if source, ok := edge.UnresolvedSourceInfo(); ok {
+		return source
+	}
+	return basetypes.ToNodeFromID(edge.From)
 }
 
 // TestStdlibPrefixReplacement removes stale return-type decisions after a literal prefix changes.

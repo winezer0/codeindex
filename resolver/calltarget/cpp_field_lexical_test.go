@@ -41,7 +41,7 @@ func TestCppFieldSelectionRequiresExactReceiver(t *testing.T) {
 			if mode == "not field" {
 				target.NodeKind = basetypes.KindVariable
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
 			if mode == "write" {
 				edge.Kind = basetypes.EdgeWrites
 			}

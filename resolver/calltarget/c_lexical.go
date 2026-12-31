@@ -4,7 +4,7 @@ import "github.com/winezer0/parser/basetypes"
 
 // cLexicalBlocked distinguishes direct function declarations from occupied or uncertain ordinary slots.
 func cLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edgeLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeCalls {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
 	selected := lexicalLookup(ctx, edge, name)
@@ -16,10 +16,10 @@ func cLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bo
 
 // cLexicalCandidate confines direct calls to selected declarations and proven header candidates.
 func cLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) (bool, bool) {
-	if edgeLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeCalls || node == nil || node.Kind != basetypes.KindFunction || node.FilePath == "" || isBuiltinNode(node) {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageC || edge.Kind != basetypes.EdgeCalls || node == nil || node.Kind != basetypes.KindFunction || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := edge.TargetIdentity().Name
+	name := ctx.targetIdentity(edge).Name
 	selected := lexicalLookup(ctx, edge, name)
 	if cLexicalBlocked(ctx, edge, name) {
 		return true, true

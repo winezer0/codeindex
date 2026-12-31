@@ -35,7 +35,7 @@ func TestCatalogCallableBoundaries(t *testing.T) {
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			arity := basetypes.ExactArity(tc.arity)
 			target := basetypes.ToNode{NodeKind: tc.kind, Name: tc.symbol, TypeName: tc.receiver, Language: basetypes.LanguageGo, ArgCount: &arity}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport}
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport}
 			originalTarget := edge.To
 			resolver := New(store)
 			resolver.SetStdlibCallableFallbackEnabled(false)
@@ -46,7 +46,7 @@ func TestCatalogCallableBoundaries(t *testing.T) {
 				require.Equal(t, originalTarget, edge.To)
 				return
 			}
-			resolved := basetypes.ToNodeFromID(edge.To)
+			resolved := ctx.targetIdentity(edge)
 			require.Equal(t, []string{tc.pkg, tc.symbol, tc.receiver}, []string{resolved.PkgName, resolved.Name, resolved.TypeName})
 			require.Equal(t, basetypes.ResolutionExternal, edge.ResolutionState)
 			require.Equal(t, basetypes.OriginASTResolved, edge.Origin)
@@ -64,11 +64,11 @@ func TestImportedJavaConstructorCatalog(t *testing.T) {
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	arity := basetypes.ExactArity(0)
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "OkHttpClient", TypeName: "OkHttpClient", Language: basetypes.LanguageJava, ArgCount: &arity}
-	edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{basetypes.MetaIsConstructor: true}}
+	edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, ResolutionEvidence: basetypes.EvidenceExplicitImport, Meta: map[string]any{basetypes.MetaIsConstructor: true}}
 	got, err := New(store).resolveCatalogImportedCallable(ctx, edge, target, importedSymbol{importPath: "okhttp3/OkHttpClient", name: "OkHttpClient", moduleClass: basetypes.ModuleDependency})
 	require.NoError(t, err)
 	require.True(t, got)
-	resolved := basetypes.ToNodeFromID(edge.To)
+	resolved := ctx.targetIdentity(edge)
 	require.Equal(t, "okhttp3", resolved.PkgName)
 	require.Equal(t, basetypes.ModuleDependency, edge.TargetModuleClass)
 	require.Equal(t, true, ctx.nodeByID[edge.To].Meta[basetypes.MetaIsConstructor])
@@ -94,7 +94,7 @@ func TestCatalogCallableFallbackEvidence(t *testing.T) {
 	require.NoError(t, store.AddNodeContext(t.Context(), caller))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "NotCatalogued", Language: basetypes.LanguageGo}
-	edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls}
+	edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls}
 	resolver := New(store)
 	resolver.SetStdlibCallableFallbackEnabled(true)
 	imported := importedSymbol{importPath: "net/http", name: "NotCatalogued", moduleClass: basetypes.ModuleDependency}
@@ -117,7 +117,7 @@ func TestCatalogFieldImportInference(t *testing.T) {
 	caller := builtinBoundaryNode(t, "Caller", "source.go", basetypes.LanguageGo, basetypes.KindFunction)
 	require.NoError(t, store.AddNodeContext(t.Context(), caller))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "URL", Language: basetypes.LanguageGo}).ToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverType: "Request"}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "URL", Language: basetypes.LanguageGo}).InitToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverType: "Request"}}
 	key := ctx.importBindingFileKeyForEdge(edge)
 	ctx.bindingsByFile[key] = []graph_store.ImportBinding{{ImportPath: "fmt"}, {ImportPath: "net/http"}, {ImportPath: "net/http"}}
 	require.Equal(t, "net/http", inferCatalogFieldImportPath(ctx, edge, "Request", "URL"))
@@ -125,19 +125,19 @@ func TestCatalogFieldImportInference(t *testing.T) {
 	got, err := New(store).resolveCatalogField(ctx, edge, "URL")
 	require.NoError(t, err)
 	require.True(t, got)
-	require.Equal(t, "net/http", basetypes.ToNodeFromID(edge.To).PkgName)
+	require.Equal(t, "net/http", ctx.targetIdentity(edge).PkgName)
 	require.Equal(t, "*net/url.URL", ctx.nodeByID[edge.To].Meta[basetypes.MetaFieldType])
 
 	qualified := &basetypes.Edge{
 		From: caller.ID,
-		To:   (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Filename", Language: basetypes.LanguageGo}).ToNodeID(),
+		To:   (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Filename", Language: basetypes.LanguageGo}).InitToNodeID(),
 		Kind: basetypes.EdgeReads, SourceFile: caller.FilePath,
 		Meta: map[string]any{basetypes.MetaReceiverType: "mime/multipart.FileHeader"},
 	}
 	got, err = New(store).resolveCatalogField(ctx, qualified, "Filename")
 	require.NoError(t, err)
 	require.True(t, got)
-	require.Equal(t, "mime/multipart", basetypes.ToNodeFromID(qualified.To).PkgName)
-	require.Equal(t, "FileHeader", basetypes.ToNodeFromID(qualified.To).TypeName)
+	require.Equal(t, "mime/multipart", ctx.targetIdentity(qualified).PkgName)
+	require.Equal(t, "FileHeader", ctx.targetIdentity(qualified).TypeName)
 	require.Equal(t, "string", ctx.nodeByID[qualified.To].Meta[basetypes.MetaFieldType])
 }

@@ -158,14 +158,18 @@ CREATE TABLE IF NOT EXISTS node_ordinals (
 
 CREATE TRIGGER IF NOT EXISTS node_ordinal_after_insert
 AFTER INSERT ON nodes
-WHEN NOT EXISTS (SELECT 1 FROM node_ordinals WHERE node_id=NEW.id) BEGIN
+WHEN (length(NEW.id) > 13 OR (length(NEW.id)=13 AND NEW.id > '3W5E11264SGSF')
+ OR (length(NEW.id)>1 AND substr(NEW.id,1,1)='0') OR NEW.id GLOB '*[^0-9A-Z]*')
+ AND NOT EXISTS (SELECT 1 FROM node_ordinals WHERE node_id=NEW.id) BEGIN
     UPDATE codeindex_meta SET node_ordinal_high=node_ordinal_high+1 WHERE id=1;
     INSERT INTO node_ordinals(ordinal, node_id)
     VALUES ((SELECT node_ordinal_high FROM codeindex_meta WHERE id=1), NEW.id);
 END;
 CREATE TRIGGER IF NOT EXISTS node_ordinal_after_delete
 AFTER DELETE ON nodes
-WHEN (SELECT retain_node_ordinals FROM codeindex_meta WHERE id=1)=0 BEGIN
+WHEN (length(OLD.id) > 13 OR (length(OLD.id)=13 AND OLD.id > '3W5E11264SGSF')
+ OR (length(OLD.id)>1 AND substr(OLD.id,1,1)='0') OR OLD.id GLOB '*[^0-9A-Z]*')
+ AND (SELECT retain_node_ordinals FROM codeindex_meta WHERE id=1)=0 BEGIN
     DELETE FROM node_ordinals WHERE node_id=OLD.id;
 END;
 

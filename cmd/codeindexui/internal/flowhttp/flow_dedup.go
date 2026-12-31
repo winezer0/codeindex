@@ -106,7 +106,7 @@ func deduplicateFlowPaths(ctx context.Context, paths []flowPath, options chainde
 			seen[e.NodeID] = true
 		}
 		for _, alt := range group.Alternatives {
-			if evidence, ok := flowPathEntryEvidence(paths[alt]); ok && !seen[evidence.NodeID] {
+			if evidence, ok := flowPathEntryEvidence(paths[alt]); ok && !seen[evidence.NodeID] && alternativeEntryEvidence(path, evidence) {
 				seen[evidence.NodeID] = true
 				path.EntryEvidence = append(path.EntryEvidence, evidence)
 			}
@@ -114,6 +114,15 @@ func deduplicateFlowPaths(ctx context.Context, paths []flowPath, options chainde
 		retained = append(retained, path)
 	}
 	return retained, nil
+}
+
+// alternativeEntryEvidence excludes interior call suffixes from the route entry list.
+func alternativeEntryEvidence(primary flowPath, evidence flowEntryEvidence) bool {
+	if !basetypes.IsCallableNodeKind(basetypes.NodeKind(evidence.Kind)) || len(primary.Nodes) < 2 ||
+		!flowContractEntryCanonical(primary.Nodes[0], primary) {
+		return true
+	}
+	return primary.Nodes[1] != nil && primary.Nodes[1].ID == evidence.NodeID
 }
 
 // selectFlowPaths borrows function facts only for plans requiring ownership projection.

@@ -78,7 +78,9 @@ func evaluateAccessScope(call CallContext, boundary basetypes.AccessScopeFact) D
 		if err != nil || fileErr != nil || strings.HasPrefix(root, "@") {
 			return Decision{Compatibility: Indeterminate, Reason: ReasonContainerAccessUnknown}
 		}
-		if call.CallerProject != boundary.Identity || !pathWithinRoot(file, root) {
+		// A Rust module may be declared by a file beside its child module directory.
+		moduleFile := call.Language == basetypes.LanguageRust && file == root+".rs"
+		if call.CallerProject != boundary.Identity || (!moduleFile && !pathWithinRoot(file, root)) {
 			return Decision{Compatibility: Rejected, Reason: ReasonContainerAccessConflict}
 		}
 		return Decision{Compatibility: Compatible}

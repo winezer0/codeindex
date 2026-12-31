@@ -72,7 +72,7 @@ func addCleanupFixture(t *testing.T, ctx context.Context, g graph_store.ContextG
 	target := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Printf", PkgName: "fmt",
 		Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	edges := []*basetypes.Edge{
 		{From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10},
 		{From: "arg", To: target, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10},

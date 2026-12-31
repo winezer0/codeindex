@@ -88,7 +88,7 @@ func TestConstrainOpaqueReturnRequiresAdmittedModel(t *testing.T) {
 			external.WorkspaceID, external.ProjectID, external.RepoPrefix = owner.WorkspaceID, owner.ProjectID, owner.RepoPrefix
 			require.NoError(t, graph.AddNodeContext(t.Context(), external))
 			call.To = external.ID
-			model := modelForInvocation(Invocation{Call: call})
+			model := modelForInvocation(Invocation{Call: call, Callee: external})
 			require.NotNil(t, model)
 			result := graphcopy.CloneEdge(call)
 			result.Kind, result.From, result.To = basetypes.EdgeReturnsTo, call.To, output.ID
@@ -107,11 +107,11 @@ func TestConstrainOpaqueReturnRequiresAdmittedModel(t *testing.T) {
 				result.Meta[basetypes.MetaContentModelVersion] = -1
 			}
 			if name == "write error" {
-				_, err := ConstrainOpaqueReturn(t.Context(), callbackWriteFailure{ContextGraphWriter: graph, mode: "edge", err: sentinel}, call, nil, result)
+				_, err := ConstrainOpaqueReturn(t.Context(), callbackWriteFailure{ContextGraphWriter: graph, mode: "edge", err: sentinel}, call, external, result)
 				require.ErrorIs(t, err, sentinel)
 				return
 			}
-			changed, err := ConstrainOpaqueReturn(t.Context(), graph, call, nil, result)
+			changed, err := ConstrainOpaqueReturn(t.Context(), graph, call, external, result)
 			require.NoError(t, err)
 			require.Equal(t, name == "exact", changed)
 			if changed {
@@ -136,7 +136,8 @@ func TestOpaqueOutputPublicMaterializationUsesOriginalCall(t *testing.T) {
 	for _, node := range []*basetypes.Node{caller, emitter} {
 		require.NoError(t, graph.AddNodeContext(t.Context(), node))
 	}
-	call := executionTestCall(caller.ID, (basetypes.ToNode{Name: "emit", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP}).ToNodeID(), "actual", 3)
+	call := executionTestCall(caller.ID, "", "actual", 3)
+	call.SetTarget(basetypes.ToNode{Name: "emit", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP})
 	require.NoError(t, graph.AddEdgeContext(t.Context(), call))
 	ports, reads := map[string]bool{}, map[string]bool{}
 	for _, name := range []string{"port1", "port2", "read1", "read2", "marker1", "marker2", "ignored"} {

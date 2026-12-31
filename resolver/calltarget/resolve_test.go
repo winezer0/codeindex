@@ -119,7 +119,7 @@ func TestNewResolutionRequestCarriesProviderConstraints(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From: caller.ID, SourceFile: caller.FilePath, Kind: basetypes.EdgeCalls,
-		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "create", IsResolved: false}.ToNodeID(),
+		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "create", IsResolved: false}.InitToNodeID(),
 		Meta: map[string]any{
 			basetypes.MetaReceiverType: "UserService", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped,
 			basetypes.MetaImportPath: "./service",
@@ -165,7 +165,7 @@ func TestResolveAllDoesNotFilterFileBackedBuiltinCandidate(t *testing.T) {
 		To: basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: "print", PkgName: "app", Language: basetypes.LanguagePython,
 			FilePath: "main.py", IsResolved: false,
-		}.ToNodeID(),
+		}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.py", Line: 3,
 	}
 	if err := g.AddNodeContext(ctx, caller); err != nil {
@@ -217,7 +217,7 @@ func receiverTypeMeta(typeName string) map[string]any {
 	}
 }
 func unresolvedTestID(name string) string {
-	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
+	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.InitToNodeID()
 }
 func newTestStore() *graph_memory.Graph {
 	return graph_memory.New()
@@ -245,7 +245,7 @@ func persistResolverTestImports(t *testing.T, store *graph_memory.Graph, inputs 
 	require.NotEmpty(t, inputs)
 	input := inputs[0]
 	codeScope := testResolverImportScope(t, "workspace", "repo", ".")
-	fileNode := canonicalScopedNode(&basetypes.Node{Kind: basetypes.KindFile, Name: input.filePath, FilePath: input.filePath, Language: input.language, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	fileNode := canonicalScopedNode(&basetypes.Node{Kind: basetypes.KindFile, Name: input.filePath, FilePath: canonicalGraphPath(input.filePath), Language: input.language, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	require.NoError(t, store.AddNodeContext(context.Background(), fileNode))
 	bindings := make([]graph_store.ImportBinding, 0, len(inputs))
 	for index, current := range inputs {
@@ -292,7 +292,7 @@ func TestResolveByName_SamePackage(t *testing.T) {
 			makeNode("fn_b", basetypes.KindFunction, "Process", "pkg_b/process.go", "pkg_b"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.InitToNodeID(), basetypes.EdgeCalls),
 		},
 	)
 	r := New(store)
@@ -311,7 +311,7 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 	handler := makeNode("handler", basetypes.KindFunction, "GetUsers", "handlers.go", "")
 	edge := makeEdge(
 		route.ID,
-		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.ToNodeID(),
+		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.InitToNodeID(),
 		basetypes.EdgeRouteToHandler,
 	)
 	err := store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
@@ -325,7 +325,7 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	store := newTestStore()
 	edge := makeEdge(
 		"fn_caller",
-		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(),
+		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.InitToNodeID(),
 		basetypes.EdgeCalls,
 	)
 	edge.Meta = map[string]any{
@@ -367,7 +367,7 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 // TestClearResolvedParserMetaClearsCompilerConfirmedCandidates verifies semantic targets discard provisional alternatives.
 func TestClearResolvedParserMetaClearsCompilerConfirmedCandidates(t *testing.T) {
 	edge := &basetypes.Edge{
-		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "resolved", IsResolved: true}.ToNodeID(), Origin: basetypes.OriginLSPResolved,
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "resolved", IsResolved: true}.InitToNodeID(), Origin: basetypes.OriginLSPResolved,
 		Meta: map[string]any{
 			basetypes.MetaResolverReason:    basetypes.ResolverReasonAmbiguousFallback,
 			basetypes.MetaCandidateCount:    1,
@@ -420,7 +420,7 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 			makeNode("fn_b", basetypes.KindFunction, "Run", "pkg_b/run.go", "pkg_b"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.InitToNodeID(), basetypes.EdgeCalls),
 		},
 	)
 	count := mustResolveAll(t, New(store))
@@ -471,7 +471,7 @@ func TestLayeredConfidence(t *testing.T) {
 			makeNode("fn_other", basetypes.KindFunction, "Do", "other/do.go", "other"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Do", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Do", IsResolved: false}.InitToNodeID(), basetypes.EdgeCalls),
 		},
 	)
 	r := New(store)
@@ -573,7 +573,7 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 		[]*basetypes.Edge{
 			makeEdge(
 				"fn_caller",
-				basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Run", IsResolved: false}.ToNodeID(),
+				basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Run", IsResolved: false}.InitToNodeID(),
 				basetypes.EdgeCalls,
 			),
 		},
@@ -603,7 +603,7 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 					Method:     "Run",
 					PkgName:    "svc/user",
 					IsResolved: true,
-				}.ToNodeID(),
+				}.InitToNodeID(),
 				Kind:               basetypes.EdgeCalls,
 				ResolutionState:    basetypes.ResolutionUnresolved,
 				ResolutionEvidence: basetypes.EvidenceExplicitImport,
@@ -630,7 +630,7 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
 	}
-	targetID := toNode.ToNodeID()
+	targetID := toNode.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "svc"),
@@ -670,7 +670,7 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 		[]*basetypes.Edge{
 			{
 				From:     "fn_caller",
-				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", ArgCount: &two, IsResolved: false}.ToNodeID(),
+				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", ArgCount: &two, IsResolved: false}.InitToNodeID(),
 				Kind:     basetypes.EdgeCalls,
 				ArgCount: &two,
 			},
@@ -698,7 +698,7 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 		[]*basetypes.Edge{
 			{
 				From:     "fn_caller",
-				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", ArgCount: &zero, IsResolved: false}.ToNodeID(),
+				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", ArgCount: &zero, IsResolved: false}.InitToNodeID(),
 				Kind:     basetypes.EdgeCalls,
 				ArgCount: &zero,
 			},
@@ -717,7 +717,7 @@ func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 		Name:       "InterfaceImpl",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("type_impl", basetypes.KindType, "InterfaceImpl", "cmd_exec/InterfaceImpl.java", "testdata.java.cmd_exec"),
@@ -746,7 +746,7 @@ func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 		Method:     "CombinedOutput",
 		Language:   basetypes.LanguageGo,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Run", "main.go", "pkg"),
@@ -776,7 +776,7 @@ func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 		Name:       "RunByInterface",
 		Language:   basetypes.LanguageGo,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "pkg"),
@@ -806,7 +806,7 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 		Name:       "cmd.c_str",
 		Language:   basetypes.LanguageCpp,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_exec", basetypes.KindMethod, "exec", "common/VulnParent.cpp", "common"),
@@ -828,4 +828,16 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 	if findEdge(store, from, "builtin_system", basetypes.EdgeArgOf) != nil {
 		t.Fatal("old unresolved member expression source should be removed")
 	}
+}
+
+// persistedTestTarget reads an authoritative stored node or the actual virtual endpoint.
+func persistedTestTarget(t testing.TB, store graph_store.ContextReader, edge *basetypes.Edge) basetypes.ToNode {
+	t.Helper()
+	if edge.HasUnresolvedTarget() {
+		return edge.TargetIdentity()
+	}
+	node, err := graph_store.ReadNodeStrict(t.Context(), store, edge.To)
+	require.NoError(t, err)
+	require.NotNil(t, node)
+	return node.IdentityTarget()
 }

@@ -23,9 +23,21 @@ import (
 	"github.com/winezer0/parser/tsmgr"
 )
 
-const (
-	easyGoHTTPCommandID = "NODE::[function]::[Command]::[]::[0]::[0]::[QualName:os/exec.Command]::[PkgName:os/exec]::[SystemLayer:stdlib]::[ScopeID:s_IDHK7CUN62GM]::[Language:go]::[ArgCount:1..*]"
-)
+func easyGoCommandID(t *testing.T, store *graph_sqlite.Store) string {
+	t.Helper()
+	nodes, err := store.FindNodesByNameContext(t.Context(), "Command")
+	require.NoError(t, err)
+	var ids []string
+	for _, node := range nodes {
+		if node.QualName == "os/exec.Command" && node.ModuleClass == basetypes.ModuleStandardLibrary {
+			ids = append(ids, node.ID)
+		}
+	}
+	require.Len(t, ids, 1, "unique standard-library Command")
+	_, err = basetypes.ParseNativeID(ids[0])
+	require.NoError(t, err)
+	return ids[0]
+}
 
 // TestHTTPGoSecCodeRejectsSharedFormatterCallers checks real SQLite sink-only paths.
 func TestHTTPGoSecCodeRejectsSharedFormatterCallers(t *testing.T) {
@@ -248,6 +260,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := httpfixture.NewIndexedWebProvider(t, root, "easy-go.sqlite")
+	commandID := easyGoCommandID(t, provider)
 
 	query := url.Values{
 		"limit":            {"400"},
@@ -267,7 +280,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 	if err = json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	assertEasyGoHTTPChain(t, result.Nodes, result.Edges)
+	assertEasyGoHTTPChain(t, result.Nodes, result.Edges, commandID)
 	assertEasyGoPromotedMethodLocation(t, result.Nodes, result.Edges)
 	lookup := httpfixture.Serve(testHandlerWithRoot(t, provider, root), http.MethodGet,
 		"/api/codegraph/call-targets?file=cmd_exec%2Finterface_impl.go&line=10", "")
@@ -288,7 +301,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 	require.Equal(t, 9, targetResult.Targets[0].Definition.Line)
 
 	flowResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{
-		"to_ids":["`+easyGoHTTPCommandID+`"],
+		"to_ids":["`+commandID+`"],
 		"depth":24,
 		"max_paths":100,
 		"include_call_flow":false,
@@ -303,7 +316,7 @@ func TestHTTPGraphAllLoadsEasyGoRouteToCommand(t *testing.T) {
 	}
 	assertEasyGoSinkOnlyValuePaths(t, flowResult)
 	callResponse := httpfixture.Serve(testHandler(t, provider), http.MethodPost, "/api/codegraph/flow/search", `{
-		"to_ids":["`+easyGoHTTPCommandID+`"],
+		"to_ids":["`+commandID+`"],
 		"depth":24,
 		"max_paths":100,
 		"include_call_flow":true,
@@ -351,6 +364,14 @@ func assertEasyGoCallEntryDedup(t *testing.T, result SearchResponse) {
 		}
 	}
 	if len(result.Paths) != 2 {
+		for _, path := range result.Paths {
+			var names []string
+			for _, node := range path.Nodes {
+				names = append(names, node.QualName)
+			}
+			candidate := flowEntryCandidate(path)
+			t.Logf("path %v: binding=%q canonical=%t, edges=%v", names, candidate.BindingKey, candidate.Canonical, candidate.Edges)
+		}
 		t.Fatalf("call paths = %d, want two contract-backed branches", len(result.Paths))
 	}
 	for _, path := range result.Paths {
@@ -490,7 +511,7 @@ func TestHTTPFlowSearchCodeLocationMetadataSQLite(t *testing.T) {
 	}
 }
 
-func assertEasyGoHTTPChain(t *testing.T, nodes []*graphview.Node, edges []*graphview.Relation) {
+func assertEasyGoHTTPChain(t *testing.T, nodes []*graphview.Node, edges []*graphview.Relation, commandID string) {
 	t.Helper()
 	present := make(map[string]bool, len(nodes))
 	var routeID string
@@ -511,8 +532,8 @@ func assertEasyGoHTTPChain(t *testing.T, nodes []*graphview.Node, edges []*graph
 			}
 		}
 	}
-	if routeID == "" || !present[easyGoHTTPCommandID] {
-		t.Fatalf("route=%v command=%v, want exact easy/go nodes", routeID != "", present[easyGoHTTPCommandID])
+	if routeID == "" || !present[commandID] {
+		t.Fatalf("route=%v command=%v, want exact easy/go nodes", routeID != "", present[commandID])
 	}
 	adjacency := make(map[string][]*graphview.Relation)
 	for _, edge := range edges {
@@ -532,7 +553,7 @@ func assertEasyGoHTTPChain(t *testing.T, nodes []*graphview.Node, edges []*graph
 				continue
 			}
 			next := pathState{node: edge.To, sawRoute: current.sawRoute || edge.Kind == string(basetypes.EdgeRouteToHandler)}
-			if next.node == easyGoHTTPCommandID && next.sawRoute {
+			if next.node == commandID && next.sawRoute {
 				return
 			}
 			if !visited[next] {

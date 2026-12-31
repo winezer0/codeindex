@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -34,6 +35,7 @@ type receiverExecutionIndex struct {
 	returnsByValue map[string][]*basetypes.Edge
 	returnAliases  map[string]map[int][]*basetypes.Edge
 	captures       map[string]map[string]bool
+	nodes          map[string]*basetypes.Node
 }
 
 type receiverExecutionContext struct {
@@ -151,10 +153,10 @@ func (pass *materializer) receiverExecutionContextsForSources(ctx context.Contex
 	if len(receivers) != 1 {
 		return nil, nil
 	}
-	if pass.receiverExecution == nil {
-		pass.receiverExecution = newReceiverExecutionIndex(pass.policy.Execution)
+	index, err := pass.executionIndex(ctx)
+	if err != nil {
+		return nil, err
 	}
-	index := pass.receiverExecution
 	var result []receiverExecutionContext
 	var walk func(string, string, []string, map[string]bool, *basetypes.Edge, bool) error
 	walk = func(owner, receiver string, values []string, seen map[string]bool, rootCall *basetypes.Edge, spawned bool) error {
@@ -239,7 +241,7 @@ func receiverValueAtCaller(site receiverExecutionSite, childOwner, value string,
 	if index.captures[childOwner][value] {
 		return []string{value}, nil
 	}
-	if basetypes.ToNodeFromID(value).NodeKind == basetypes.KindParam {
+	if index.nodeKind(value) == basetypes.KindParam {
 		return nil, nil
 	}
 	return []string{value}, nil
@@ -250,7 +252,7 @@ func stateValueAtCaller(site receiverExecutionSite, childOwner, value string, in
 	if sources := receiverArgumentSources(site.call, value, index); len(sources) > 0 {
 		return sources, nil
 	}
-	if index.captures[childOwner][value] || basetypes.ToNodeFromID(value).NodeKind != basetypes.KindParam {
+	if index.captures[childOwner][value] || index.nodeKind(value) != basetypes.KindParam {
 		return []string{value}, nil
 	}
 	return nil, nil
@@ -274,7 +276,7 @@ func receiverArgumentSources(call *basetypes.Edge, parameter string, index *rece
 		if !fact.HasArgIndex || fact.ArgIndex <= 0 {
 			continue
 		}
-		if basetypes.IsResolvedTarget(fact.CalleeTarget) && fact.CalleeTarget != call.To {
+		if basetypes.IsCallableNodeKind(index.nodeKind(fact.CalleeTarget)) && fact.CalleeTarget != call.To {
 			continue
 		}
 		result = append(result, argument.From)
@@ -320,22 +322,78 @@ func receiverExecutionCanAffectUse(site receiverExecutionSite, use *basetypes.Ed
 	return call.Meta[basetypes.MetaLoopDepth] != nil || use.Meta[basetypes.MetaLoopDepth] != nil
 }
 
+// executionIndex loads declarations required by the materialized execution facts.
+func (pass *materializer) executionIndex(ctx context.Context) (*receiverExecutionIndex, error) {
+	if pass.receiverExecution != nil {
+		return pass.receiverExecution, nil
+	}
+	facts := pass.policy.Execution
+	ids := make(map[string]struct{})
+	add := func(id string) {
+		if id != "" {
+			ids[id] = struct{}{}
+		}
+	}
+	for _, edges := range [][]*basetypes.Edge{facts.Calls, facts.Spawns, facts.Arguments, facts.Captures, facts.ReturnAliases} {
+		for _, edge := range edges {
+			if edge == nil {
+				continue
+			}
+			add(edge.To)
+			if edge.Kind == basetypes.EdgeArgOf || edge.Kind == basetypes.EdgeValueFlow {
+				add(edge.From)
+				add(basetypes.DataflowFactFromEdge(edge).CalleeTarget)
+			}
+		}
+	}
+	for _, invocation := range pass.stateInvocations {
+		if invocation.Call == nil {
+			continue
+		}
+		for _, value := range basetypes.CallReceiverValues(invocation.Call.Meta) {
+			add(value)
+		}
+		for _, value := range invocationSources(invocation) {
+			add(value)
+		}
+	}
+	keys := make([]string, 0, len(ids))
+	for id := range ids {
+		keys = append(keys, id)
+	}
+	sort.Strings(keys)
+	nodes, err := graph_store.ReadNodesByIDsStrict(ctx, pass.graph, keys)
+	if err != nil {
+		return nil, err
+	}
+	pass.receiverExecution = newReceiverExecutionIndex(facts, nodes)
+	return pass.receiverExecution, nil
+}
+
+// nodeKind uses stored facts for native IDs and recognizes historical fixture references.
+func (index *receiverExecutionIndex) nodeKind(id string) basetypes.NodeKind {
+	if node := index.nodes[id]; node != nil {
+		return node.Kind
+	}
+	return basetypes.ToNodeFromID(id).NodeKind
+}
+
 // newReceiverExecutionIndex indexes exact call occurrences, parameter bindings and captures once per materialization.
-func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
+func newReceiverExecutionIndex(facts *ExecutionFacts, nodes map[string]*basetypes.Node) *receiverExecutionIndex {
 	index := &receiverExecutionIndex{callers: map[string][]receiverExecutionSite{}, arguments: map[receiverExecutionKey][]*basetypes.Edge{},
-		returnsByValue: map[string][]*basetypes.Edge{}, returnAliases: map[string]map[int][]*basetypes.Edge{}, captures: map[string]map[string]bool{}}
+		returnsByValue: map[string][]*basetypes.Edge{}, returnAliases: map[string]map[int][]*basetypes.Edge{}, captures: map[string]map[string]bool{}, nodes: nodes}
 	if facts == nil {
 		return index
 	}
 	spawned := make(map[receiverExecutionPosition]bool, len(facts.Spawns))
 	for _, spawn := range facts.Spawns {
-		if receiverExecutionEdgeValid(spawn, basetypes.EdgeSpawns) {
+		if index.executionEdgeValid(spawn, basetypes.EdgeSpawns) {
 			spawned[receiverExecutionPosition{spawn.From, spawn.To, spawn.SourceFile, spawn.Line, spawn.SourceCol}] = true
 		}
 	}
 	matchedSpawns := map[receiverExecutionPosition]bool{}
 	for _, call := range facts.Calls {
-		if !receiverExecutionEdgeValid(call, basetypes.EdgeCalls) {
+		if !index.executionEdgeValid(call, basetypes.EdgeCalls) {
 			continue
 		}
 		position := receiverExecutionPosition{call.From, call.To, call.SourceFile, call.Line, call.SourceCol}
@@ -344,7 +402,7 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 		index.callers[call.To] = append(index.callers[call.To], receiverExecutionSite{call: call, spawned: isSpawned})
 	}
 	for _, spawn := range facts.Spawns {
-		if !receiverExecutionEdgeValid(spawn, basetypes.EdgeSpawns) {
+		if !index.executionEdgeValid(spawn, basetypes.EdgeSpawns) {
 			continue
 		}
 		position := receiverExecutionPosition{spawn.From, spawn.To, spawn.SourceFile, spawn.Line, spawn.SourceCol}
@@ -355,7 +413,7 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 	}
 	for _, argument := range facts.Arguments {
 		key, ok := receiverArgumentKey(argument)
-		if !ok || basetypes.ToNodeFromID(argument.To).NodeKind != basetypes.KindParam || argument.Meta[basetypes.MetaCandidate] == true {
+		if !ok || index.nodeKind(argument.To) != basetypes.KindParam || argument.Meta[basetypes.MetaCandidate] == true {
 			continue
 		}
 		index.arguments[key] = append(index.arguments[key], argument)
@@ -368,7 +426,7 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 		index.returnsByValue[binding.To] = append(index.returnsByValue[binding.To], binding)
 	}
 	for _, alias := range facts.ReturnAliases {
-		if alias == nil || alias.Kind != basetypes.EdgeValueFlow || alias.From == "" || !basetypes.IsCallableNodeKind(basetypes.ToNodeFromID(alias.To).NodeKind) {
+		if alias == nil || alias.Kind != basetypes.EdgeValueFlow || alias.From == "" || !basetypes.IsCallableNodeKind(index.nodeKind(alias.To)) {
 			continue
 		}
 		fact := basetypes.DataflowFactFromEdge(alias)
@@ -397,9 +455,10 @@ func newReceiverExecutionIndex(facts *ExecutionFacts) *receiverExecutionIndex {
 	return index
 }
 
-// receiverExecutionEdgeValid accepts only concrete canonical execution targets.
-func receiverExecutionEdgeValid(edge *basetypes.Edge, kind basetypes.EdgeKind) bool {
-	if edge == nil || edge.Kind != kind || edge.From == "" || !basetypes.IsResolvedTarget(edge.To) || edge.Meta[basetypes.MetaCandidate] == true {
+// executionEdgeValid accepts only concrete canonical execution targets.
+func (index *receiverExecutionIndex) executionEdgeValid(edge *basetypes.Edge, kind basetypes.EdgeKind) bool {
+	if edge == nil || edge.Kind != kind || edge.From == "" || edge.HasUnresolvedTarget() ||
+		!basetypes.IsCallableNodeKind(index.nodeKind(edge.To)) || basetypes.IsCandidateNode(index.nodes[edge.To]) || edge.Meta[basetypes.MetaCandidate] == true {
 		return false
 	}
 	if kind == basetypes.EdgeCalls {

@@ -113,7 +113,7 @@ func TestCppMissingSnapshotInvalidatesSource(t *testing.T) {
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	edge := &basetypes.Edge{From: caller.ID, To: callee.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Origin: basetypes.OriginASTResolved}
 	require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, "choose"))
-	require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+	require.True(t, edge.HasUnresolvedTarget())
 	require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
 }
 
@@ -125,7 +125,7 @@ func TestCppRefreshPreservesLookupRoot(t *testing.T) {
 	at := basetypes.LexicalPosition{Line: 2, Column: 1}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "Pick", Kind: basetypes.LexicalImport, TypeName: "A", Declaration: at, VisibleFrom: at, InitializedAt: &at}})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "choose", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "Pick", basetypes.MetaLookupQualifiedName: "Pick::choose", basetypes.MetaLexicalState: basetypes.LexicalUnknown, basetypes.MetaBuiltinShadowed: true}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "choose", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "Pick", basetypes.MetaLookupQualifiedName: "Pick::choose", basetypes.MetaLexicalState: basetypes.LexicalUnknown, basetypes.MetaBuiltinShadowed: true}}
 	// Parser uncertainty survives fresh ordinary lookup evidence.
 	require.False(t, refreshLexicalDecision(ctx, edge))
 	require.True(t, cppLexicalBlocked(ctx, edge, "choose"))

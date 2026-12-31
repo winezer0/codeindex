@@ -115,15 +115,38 @@ func (r *Resolver) cleanupOrphanSyntheticNodes(ctx context.Context) (int, error)
 
 // targetIdentity reads facts from authoritative scoped nodes and virtual targets.
 func (ctx *ResolverContext) targetIdentity(edge *basetypes.Edge) basetypes.ToNode {
+	if edge == nil {
+		return basetypes.ToNode{}
+	}
 	if target, unresolved := edge.UnresolvedTargetInfo(); unresolved {
 		return target
 	}
 	if ctx != nil {
-		if node := ctx.nodeByID[edge.To]; node != nil && node.ScopeID != "" {
-			return node.IdentityTarget()
+		if node := ctx.nodeByID[edge.To]; node != nil {
+			if _, err := basetypes.ParseNativeID(edge.To); node.ScopeID != "" || err == nil {
+				return node.IdentityTarget()
+			}
 		}
 	}
-	return basetypes.ToNodeFromID(edge.To)
+	return edge.TargetIdentity()
+}
+
+// lexicalLanguage retains the language of a resolved call across resolver passes.
+func (ctx *ResolverContext) lexicalLanguage(edge *basetypes.Edge) string {
+	if language := edgeLanguage(edge); language != "" || ctx == nil || edge == nil {
+		return language
+	}
+	// Historical opaque graph placeholders do not establish a language.
+	if _, err := basetypes.ParseNativeID(edge.To); err != nil {
+		return ""
+	}
+	if node := ctx.nodeByID[edge.To]; node != nil && node.Language != "" {
+		return node.Language
+	}
+	if caller := ctx.nodeByID[edge.From]; caller != nil {
+		return caller.Language
+	}
+	return ""
 }
 
 // newResolutionRequest adapts one persisted main edge to the runtime resolver contract.

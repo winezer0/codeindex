@@ -34,13 +34,13 @@ func TestGoFieldCandidateKeepsGraphIdentity(t *testing.T) {
 			field.ScopeID, err = scope.BuildScopeID(field.WorkspaceID, field.RepoPrefix, field.ProjectID)
 			require.NoError(t, err)
 			field.InitNodeID()
-			typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+			typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
 			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, root, field}, []*basetypes.Edge{
 				{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
 				{From: root.ID, To: typeRef, Kind: basetypes.EdgeTypedAs},
 			}))
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Field"}).ToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverPath: "root"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Field"}).InitToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverPath: "root"}}
 			require.Nil(t, New(store).goFieldCandidate(ctx, edge))
 			own := builtinBoundaryNode(t, "Field", "own.go", basetypes.LanguageGo, basetypes.KindField)
 			own.PkgName, own.TypeName = "p", "Root"
@@ -58,8 +58,8 @@ func TestReceiverTypeEvidenceRejectsAmbiguity(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			store := newTestStore()
 			root := builtinBoundaryNode(t, "root", "source.go", basetypes.LanguageGo, basetypes.KindLocal)
-			first := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "First", PkgName: "p"}.ToNodeID()
-			second := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Second", PkgName: "p"}.ToNodeID()
+			first := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "First", PkgName: "p"}.InitToNodeID()
+			second := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Second", PkgName: "p"}.InitToNodeID()
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{root.ID: root}, outEdgesByNode: map[string][]*basetypes.Edge{}, inEdgesByNode: map[string][]*basetypes.Edge{}}
 			switch scenario {
 			case "candidate":
@@ -105,7 +105,7 @@ func TestReceiverPathValueSources(t *testing.T) {
 	field.PkgName, field.TypeName = "p", "Root"
 	field.Meta = map[string]any{basetypes.MetaFieldType: "*Leaf"}
 	field.InitNodeID()
-	rootType := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+	rootType := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
 	edges := []*basetypes.Edge{
 		{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
 		{From: typed.ID, To: rootType, Kind: basetypes.EdgeTypedAs},
@@ -140,7 +140,7 @@ func TestReceiverPathImportedRoots(t *testing.T) {
 	variable := builtinBoundaryNode(t, "Default", "source.go", basetypes.LanguageGo, basetypes.KindVariable)
 	variable.PkgName = "p"
 	variable.InitNodeID()
-	typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.ToNodeID()
+	typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, variable}, []*basetypes.Edge{{From: variable.ID, To: typeRef, Kind: basetypes.EdgeTypedAs}}))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	edge := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath}
@@ -177,7 +177,7 @@ func TestRustGenericReceiverFieldUsesDeclarationFileImport(t *testing.T) {
 		},
 	}
 	edge := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).ToNodeID(),
+		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaRustRecv: "self.inner"},
 	}
 
@@ -214,7 +214,7 @@ func TestRustSelfReceiverPathUsesScopedLexicalType(t *testing.T) {
 	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
 	ctx.importAliasesByFile[key] = map[string]importedSymbol{"Own": {importPath: "crate::ptr", name: "Own"}}
 	edge := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).ToNodeID(),
+		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
 		Meta: map[string]any{basetypes.MetaRustRecv: "self.inner", basetypes.MetaLexicalName: "self"},
 	}
@@ -249,7 +249,7 @@ func TestGoFieldResolutionUsesExactReturnAndImportIdentity(t *testing.T) {
 	ctx.importAliasesByFile[importBindingFileKey{scopeID: field.ScopeID, filePath: field.FilePath}] = map[string]importedSymbol{"http": {importPath: "net/http"}}
 	resolver := New(store)
 	read := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Server", PkgName: "main", Language: basetypes.LanguageGo}).ToNodeID(),
+		From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Server", PkgName: "main", Language: basetypes.LanguageGo}).InitToNodeID(),
 		Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 5,
 		Meta: map[string]any{basetypes.MetaReceiverPath: "server", basetypes.MetaReceiverType: "Server"},
 	}
@@ -289,9 +289,9 @@ func TestReceiverPathNormalization(t *testing.T) {
 
 // TestReceiverDeclaredReturnsPreservePackageAndSlot rejects contradictory declarations instead of guessing from a short name.
 func TestReceiverDeclaredReturnsPreservePackageAndSlot(t *testing.T) {
-	factory := &basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Factory", PkgName: "owner", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(), Meta: map[string]any{basetypes.MetaReturnType: "Wrong"}}
-	store := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Store", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	other := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Other", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	factory := &basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Factory", PkgName: "owner", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID(), Meta: map[string]any{basetypes.MetaReturnType: "Wrong"}}
+	store := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Store", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	other := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Other", PkgName: "facts", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 	for _, tc := range []struct {
 		name    string
 		slot    int

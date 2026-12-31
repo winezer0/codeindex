@@ -38,7 +38,7 @@ func TestResolveAllCandidateOutcomeContract(t *testing.T) {
 				}
 				edge := &basetypes.Edge{
 					From:            caller.ID,
-					To:              basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "AuditTargetUnique", Language: language, IsResolved: false}.ToNodeID(),
+					To:              basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "AuditTargetUnique", Language: language, IsResolved: false}.InitToNodeID(),
 					Kind:            basetypes.EdgeCalls,
 					ResolutionState: basetypes.ResolutionUnresolved,
 				}

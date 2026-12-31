@@ -61,7 +61,7 @@ func TestRustModuleFunctionRejectsUnprovenBindings(t *testing.T) {
 			if mode == "root qualified" {
 				path = "crate::alpha::run"
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", TypeName: "alpha", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageRust}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaRustPath: path, basetypes.MetaLexicalName: "alpha", basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceType, basetypes.MetaReceiverType: "alpha"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", TypeName: "alpha", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageRust}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaRustPath: path, basetypes.MetaLexicalName: "alpha", basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceType, basetypes.MetaReceiverType: "alpha"}}
 			if mode == "exact" || mode == "root qualified" {
 				require.Equal(t, function, rustModuleFunction(ctx, edge, "run"))
 			} else {
@@ -87,7 +87,7 @@ func TestRustMissingEvidenceCannotProveReceiver(t *testing.T) {
 func TestRustReceiverUsesExactImportedUnit(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", ScopeID: "scope", FilePath: "caller.rs"}
 	method := &basetypes.Node{ID: "alpha-hit", Name: "hit", ScopeID: "scope", UnitID: "types"}
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust}).ToNodeID()}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust}).InitToNodeID()}
 	ctx := &ResolverContext{
 		nodeByID:           map[string]*basetypes.Node{caller.ID: caller},
 		bindingsByFile:     map[importBindingFileKey][]graph_store.ImportBinding{{scopeID: "scope", filePath: "caller.rs"}: {{Language: basetypes.LanguageRust, ImportPath: "crate::types", ImportedName: "Alpha", TargetUnitID: "types"}}},
@@ -119,10 +119,7 @@ func TestRustCallableInitializerIdentity(t *testing.T) {
 	caller := builtinBoundaryNode(t, "run", "main.rs", basetypes.LanguageRust, basetypes.KindFunction)
 	closure := builtinBoundaryNode(t, "lambda", "main.rs", basetypes.LanguageRust, basetypes.KindClosure)
 	closure.StartLine, closure.StartCol = 2, 12
-	identity := basetypes.ToNodeFromID(closure.ID)
-	identity.ID = ""
-	identity.StartLine, identity.StartCol = 2, 12
-	closure.ID = identity.ToNodeID()
+	closure.InitNodeID()
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, closure}, nil))
 	at, initializer := basetypes.LexicalPosition{Line: 2, Column: 5}, basetypes.LexicalPosition{Line: 2, Column: 12}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "action", Kind: basetypes.LexicalVariable, Declaration: at, VisibleFrom: at, InitializedAt: &at, CallableDeclaration: &initializer, Stable: true}})
@@ -149,7 +146,7 @@ func TestRustLexicalNamespacesStayIndependent(t *testing.T) {
 		{Name: "pick", Namespace: basetypes.LexicalNamespaceMacro, Kind: basetypes.LexicalFunction, Declaration: at, VisibleFrom: at, InitializedAt: &at, Stable: true},
 	})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguageRust, NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "pick"}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguageRust, NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "pick"}}
 	require.True(t, lexicalBuiltinShadow(ctx, edge, "pick"))
 	edge.Meta[basetypes.MetaLexicalNamespace] = basetypes.LexicalNamespaceMacro
 	require.False(t, lexicalBuiltinShadow(ctx, edge, "pick"))
@@ -185,7 +182,7 @@ func TestRustReceiverGenericAndInitializationBoundaries(t *testing.T) {
 				{Name: "Client", Namespace: basetypes.LexicalNamespaceType, Kind: basetypes.LexicalType, TypeName: declaredType, Declaration: at, VisibleFrom: at, InitializedAt: &at, Stable: true},
 			})
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client", basetypes.MetaReceiverType: "Client"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client", basetypes.MetaReceiverType: "Client"}}
 			require.Equal(t, tc.blocked, lexicalBuiltinShadow(ctx, edge, "hit"))
 		})
 	}
@@ -219,7 +216,7 @@ func TestRustExactItemCandidateAndImportEvidence(t *testing.T) {
 
 func TestRustImportModuleCannotReplaceSelectedReceiver(t *testing.T) {
 	for _, receiver := range []string{"Alpha", "crate::types::Alpha"} {
-		edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).ToNodeID(), Meta: map[string]any{basetypes.MetaReceiverType: receiver}}
+		edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).InitToNodeID(), Meta: map[string]any{basetypes.MetaReceiverType: receiver}}
 		applyReceiverImportBinding(edge, "Alpha", "crate::types")
 		require.Equal(t, receiver, edge.Meta[basetypes.MetaReceiverType])
 	}
@@ -234,6 +231,6 @@ func TestRustHomonymousReceiverTypesCannotSelectImpl(t *testing.T) {
 	at := basetypes.LexicalPosition{Line: 2, Column: 1}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "client", Kind: basetypes.LexicalParameter, TypeName: "crate::one::Client", Declaration: at, VisibleFrom: at, InitializedAt: &at, Stable: true}})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client", basetypes.MetaReceiverType: "crate::one::Client"}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "hit", Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client", basetypes.MetaReceiverType: "crate::one::Client"}}
 	require.True(t, lexicalBuiltinShadow(ctx, edge, "hit"))
 }

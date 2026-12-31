@@ -385,14 +385,49 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.
 // receiverCallValueType reads only the single parser-bound receiver value's
 // exact declared or catalog return type. Candidate content flow is considered later.
 func (r *Resolver) receiverCallValueType(ctx *ResolverContext, edge *basetypes.Edge) string {
-	if r == nil || ctx == nil || edge == nil || edgeLanguage(edge) == basetypes.LanguageRust || len(basetypes.CallReceiverValues(edge.Meta)) != 1 {
+	if r == nil || ctx == nil || edge == nil || len(basetypes.CallReceiverValues(edge.Meta)) != 1 {
 		return ""
+	}
+	if edgeLanguage(edge) == basetypes.LanguageRust {
+		return r.rustCatalogReceiverValueType(ctx, edge)
 	}
 	local := r.receiverLocalNode(ctx, edge, edgeReceiverName(edge))
 	if local == nil {
 		return ""
 	}
 	return r.receiverNodeType(ctx, local, map[string]bool{})
+}
+
+// rustCatalogReceiverValueType projects an exact catalog call result bound to a lexical receiver.
+func (r *Resolver) rustCatalogReceiverValueType(ctx *ResolverContext, edge *basetypes.Edge) string {
+	receiver := edgeReceiverName(edge)
+	if receiver == "" || edge.Meta[basetypes.MetaLexicalState] != basetypes.LexicalBound {
+		return ""
+	}
+	local := r.receiverLocalNode(ctx, edge, receiver)
+	if local == nil || basetypes.CallReceiverValues(edge.Meta)[0] != local.ID {
+		return ""
+	}
+	current, _ := edge.Meta[basetypes.MetaReceiverType].(string)
+	if pkg, _ := splitReceiverType(current); pkg != "" {
+		return ""
+	}
+	selected := ""
+	for _, incoming := range ctx.inEdgesByNode[local.ID] {
+		if incoming == nil || !priorOwnedCallResult(incoming, edge) {
+			continue
+		}
+		source := receiverCurrentReturnSource(ctx, incoming)
+		typeName, exact := receiverCatalogReturnType(ctx, source, incoming)
+		if !exact || typeName == "" || current != "" && simpleTypeName(current) != simpleTypeName(typeName) {
+			continue
+		}
+		if selected != "" && selected != typeName {
+			return ""
+		}
+		selected = typeName
+	}
+	return selected
 }
 
 // retainDeclaredReceiverImport keeps an imported annotation visible on an unresolved call.

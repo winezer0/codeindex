@@ -142,15 +142,36 @@ func httpEdgeTargetIdentity(nodes map[string]*basetypes.Node, edge *basetypes.Ed
 
 // checkHTTPConsumerResult requires the exact consumer model at this particular result binding.
 func checkHTTPConsumerResult(t *testing.T, store graph_store.Store, model string, target *basetypes.Node) {
+	t.Helper()
 	found := false
-	for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
-		if edge.Kind == basetypes.EdgeReturnsTo && edge.To == target.ID && edge.Meta[basetypes.MetaContentModel] == model {
+	var bindings []map[string]any
+	edges := graph_testutil.AllEdges(t, t.Context(), store)
+	for _, edge := range edges {
+		if edge.Kind != basetypes.EdgeReturnsTo || edge.To != target.ID {
+			continue
+		}
+		bindings = append(bindings, edge.Meta)
+		if edge.Meta[basetypes.MetaContentModel] == model {
 			found = true
 			require.Equal(t, basetypes.ValueProofVerified, edge.Meta[basetypes.MetaValueProof], "model=%s metadata=%+v", model, edge.Meta)
 			require.Equal(t, true, edge.Meta[basetypes.MetaIndependentReturn])
 		}
 	}
-	require.True(t, found, "missing native consumer result: %s/%s", model, target.Name)
+	if !found {
+		for _, edge := range edges {
+			if edge.SourceFile != target.FilePath || edge.Line < target.StartLine-1 || edge.Line > target.StartLine || edge.Kind != basetypes.EdgeCalls {
+				continue
+			}
+			callee, err := graph_store.ReadNodeStrict(t.Context(), store, edge.To)
+			require.NoError(t, err)
+			identity := edge.TargetIdentity()
+			if callee != nil {
+				identity = callee.IdentityTarget()
+			}
+			t.Logf("producer or consumer at %d:%d (%s): %s %s %s %s receiver=%v", edge.Line, edge.SourceCol, edge.To, identity.Language, identity.PkgName, identity.TypeName, identity.SymbolName(), basetypes.CallReceiverContentValues(edge.Meta))
+		}
+	}
+	require.True(t, found, "missing native consumer result: %s/%s; result bindings: %v", model, target.Name, bindings)
 }
 
 // checkHTTPPartialFieldModel requires declared fields without upgrading an unknown request result.

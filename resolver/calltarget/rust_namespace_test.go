@@ -49,7 +49,7 @@ func TestRustImportedNamespace(t *testing.T) {
 			if mode == "nested invalid" {
 				target.TypeName = "reqwest::::Client"
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{}}
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{}}
 			if mode == "nested exact" || mode == "nested invalid" {
 				edge.Meta[basetypes.MetaRustPath] = target.TypeName + "::get"
 			}

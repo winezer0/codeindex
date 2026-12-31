@@ -26,14 +26,18 @@ func TestHTTPRequestSourceAccessKeepsEntryContextComplete(t *testing.T) {
 	config.EnableSemanticPhase = true
 	provider := httpfixture.NewIndexedWebProviderWithConfig(t, root, "request-source.sqlite", config)
 	handler := testHandlerWithRoot(t, provider, root)
-	result := querySinkSearch(t, handler, "Command", []string{easyGoHTTPCommandID})
+	commandID := easyGoCommandID(t, provider)
+	result := querySinkSearch(t, handler, "Command", []string{commandID})
 	require.Len(t, result.Paths, 2)
 	require.NotEmpty(t, result.DataPaths)
 	var accesses []flowEvidenceGap
 	for _, gap := range result.diagnosticsFor(basetypes.FlowTaint).GapEvidence {
 		if gap.Code == analysiscontract.GapAccessValueFlowUnproven && gap.BoundaryEdge != nil && gap.BoundaryEdge.FilePath == "main.go" {
 			accesses = append(accesses, gap)
-			require.Equal(t, "net/http.Request.URL", basetypes.ToNodeFromID(gap.BoundaryEdge.From).QualName)
+			source, err := provider.GetNodeContext(t.Context(), gap.BoundaryEdge.From)
+			require.NoError(t, err)
+			require.NotNil(t, source)
+			require.Equal(t, "net/http.Request.URL", source.QualName)
 			require.Contains(t, []int{13, 14}, gap.BoundaryEdge.Line)
 			require.Equal(t, analysiscontract.DiagnosticFiltered, gap.Nature)
 		}
@@ -42,7 +46,7 @@ func TestHTTPRequestSourceAccessKeepsEntryContextComplete(t *testing.T) {
 	require.NotContains(t, result.diagnosticsFor(basetypes.FlowTaint).Gaps, analysiscontract.GapAccessValueFlowUnproven)
 	require.False(t, result.diagnosticsFor(basetypes.FlowTaint).CoverageLimited)
 	require.False(t, result.diagnosticsFor(basetypes.FlowTaint).Truncation.Truncated)
-	body, err := json.Marshal(map[string]any{"to_ids": []string{easyGoHTTPCommandID}, "depth": 48, "max_paths": 100,
+	body, err := json.Marshal(map[string]any{"to_ids": []string{commandID}, "depth": 48, "max_paths": 100,
 		"include_call_flow": false, "include_data_flow": true, "result_dedup": "conservative"})
 	require.NoError(t, err)
 	response := httpfixture.Serve(handler, http.MethodPost, "/api/codegraph/flow/search", string(body))

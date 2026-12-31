@@ -31,14 +31,17 @@ func newCandidateCallFixture(t *testing.T, change func(*candidateCallFixture)) c
 	f := candidateCallFixture{graph: graph_memory.New(), caller: makeNode("invoke", basetypes.KindFunction), closure: makeNode("literal", basetypes.KindClosure),
 		parameter: makeNode("value", basetypes.KindParam), source: makeNode("input", basetypes.KindParam), result: makeNode("output", basetypes.KindLocal)}
 	f.parameter.Meta = map[string]any{basetypes.MetaPosition: 1}
-	unknown := (basetypes.ToNode{Name: "callback", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePython, ScopeID: scopeID}).ToNodeID()
-	f.call = &basetypes.Edge{From: f.caller.ID, To: unknown, Kind: basetypes.EdgeCalls, SourceFile: "call.py", Line: 9, SourceCol: 4, Origin: basetypes.OriginASTInferred,
+	unknown := basetypes.ToNode{Name: "callback", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePython, ScopeID: scopeID}
+	f.call = &basetypes.Edge{From: f.caller.ID, Kind: basetypes.EdgeCalls, SourceFile: "call.py", Line: 9, SourceCol: 4, Origin: basetypes.OriginASTInferred,
 		Meta: map[string]any{basetypes.MetaCallableParameterCandidate: true, basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence",
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: f.closure.ID, Supports: []basetypes.CandidateSupport{{Origin: basetypes.OriginASTInferred, MatchType: "name", ResolutionEvidence: basetypes.EvidenceLexicalScope, Reason: basetypes.ResolverReasonUnresolvedTarget}}}}}}
-	f.argument = &basetypes.Edge{From: f.source.ID, To: unknown, Kind: basetypes.EdgeArgOf, SourceFile: "call.py", Line: 9, SourceCol: 4,
+	f.call.SetTarget(unknown)
+	f.argument = &basetypes.Edge{From: f.source.ID, Kind: basetypes.EdgeArgOf, SourceFile: "call.py", Line: 9, SourceCol: 4,
 		Meta: map[string]any{basetypes.MetaArgIndex: 1, basetypes.MetaCallerCallable: f.caller.ID, basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence"}}
+	f.argument.SetTarget(unknown)
 	f.returns = graph_store.CloneEdge(f.argument)
-	f.returns.From, f.returns.To, f.returns.Kind = f.caller.ID, f.result.ID, basetypes.EdgeReturnsTo
+	f.returns.From, f.returns.Kind = f.caller.ID, basetypes.EdgeReturnsTo
+	f.returns.SetTargetID(f.result.ID)
 	if change != nil {
 		change(&f)
 	}

@@ -8,7 +8,7 @@ import (
 
 // cppLexicalBlocked separates ordinary callable selection from receiver and dependent lookup.
 func cppLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edgeLanguage(edge) != basetypes.LanguageCpp || edge.Kind != basetypes.EdgeCalls {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageCpp || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
 	if edge.Meta[basetypes.MetaLexicalState] == basetypes.LexicalUnknown {
@@ -30,7 +30,7 @@ func cppLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) 
 	if ctx != nil && lexicalSelectedClosure(edge, selected.Binding, ctx.nodeByID[edge.To]) {
 		return false
 	}
-	return edge.TargetIdentity().NodeKind != basetypes.KindType || selected.Binding.Kind != basetypes.LexicalType
+	return ctx.targetIdentity(edge).NodeKind != basetypes.KindType || selected.Binding.Kind != basetypes.LexicalType
 }
 
 // cppDependentReceiver refuses concrete dispatch through an uninstantiated type parameter.
@@ -49,10 +49,10 @@ func cppDependentReceiver(ctx *ResolverContext, edge *basetypes.Edge, binding ba
 
 // cppLexicalCandidate filters exact declarations before overload, namespace or receiver heuristics.
 func cppLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) (bool, bool) {
-	if edgeLanguage(edge) != basetypes.LanguageCpp || edge.Kind != basetypes.EdgeCalls || node == nil || node.FilePath == "" || isBuiltinNode(node) {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageCpp || edge.Kind != basetypes.EdgeCalls || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := edge.TargetIdentity().Name
+	name := ctx.targetIdentity(edge).Name
 	if declaration := cppCallDeclaration(ctx, edge, node); declaration != nil {
 		return cppLexicalCandidate(ctx, edge, declaration)
 	}

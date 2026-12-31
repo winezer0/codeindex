@@ -137,11 +137,17 @@ func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, no
 
 // applyResolvedDecision writes exact-target classification and clears stale candidate metadata.
 func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) bool {
+	changed, _ := admitResolvedDecision(ctx, edge, target, evidence, origin, reason)
+	return changed
+}
+
+// admitResolvedDecision reports admission separately so an unchanged valid lexical selection stays authoritative.
+func admitResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node, evidence basetypes.ResolutionEvidence, origin, reason string) (changed, admitted bool) {
 	if edge == nil || target == nil {
-		return false
+		return false, false
 	}
 	if basetypes.IsCandidateNode(target) {
-		return false
+		return false, false
 	}
 	if edge.Kind == basetypes.EdgeCalls || edge.Kind == basetypes.EdgeInstantiates || edge.Kind == basetypes.EdgeSpawns {
 		if conflict, found := callCandidateConflict(ctx, edge, target); found {
@@ -149,20 +155,20 @@ func applyResolvedDecision(ctx *ResolverContext, edge *basetypes.Edge, target *b
 				edge.Meta = make(map[string]any)
 			}
 			appendCandidateExclusions(edge.Meta, []basetypes.CandidateExclusion{conflict})
-			return false
+			return false, false
 		}
 	}
 	if !callablePolicyAllowsResolution(ctx, edge, target) {
-		return false
+		return false, false
 	}
 	retargeted := false
 	if edge.To != target.ID {
 		retargeted = queueResolverRetarget(ctx, edge, target.ID)
 		if !retargeted && edge.To != target.ID {
-			return false
+			return false, false
 		}
 	}
-	return resolution.AuthoritativeDecision(target, evidence, origin, reason).Apply(edge).Changed || retargeted
+	return resolution.AuthoritativeDecision(target, evidence, origin, reason).Apply(edge).Changed || retargeted, true
 }
 
 func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) *basetypes.Node {
@@ -210,10 +216,7 @@ func markResolvedImportPath(edge *basetypes.Edge, importPath string) {
 
 // qualifiedReceiverPackage extracts a package qualifier from a receiver type.
 func qualifiedReceiverPackage(receiverType string) string {
-	if index := strings.LastIndex(receiverType, "::"); index > 0 {
-		return receiverType[:index]
-	}
-	if index := strings.LastIndex(receiverType, "."); index > 0 {
+	if index := max(strings.LastIndex(receiverType, "::"), strings.LastIndexByte(receiverType, '.')); index > 0 {
 		return receiverType[:index]
 	}
 	return ""
@@ -264,7 +267,8 @@ func edgeLanguage(e *basetypes.Edge) string {
 	if tn.Language != "" {
 		return tn.Language
 	}
-	return ""
+	language, _ := e.Meta[basetypes.MetaModuleLanguage].(string)
+	return language
 }
 func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bool {
 	if sameTypeRelationScope(child, parent) {
@@ -405,6 +409,13 @@ func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 	if changed {
 		copyEdgeResolution(edge, call)
 		edge.Origin = call.Origin
+	}
+	if edge.Meta[basetypes.MetaCalleeTarget] != call.To {
+		if edge.Meta == nil {
+			edge.Meta = make(map[string]any)
+		}
+		edge.Meta[basetypes.MetaCalleeTarget] = call.To
+		changed = true
 	}
 	if !basetypes.HasCandidateEvidence(call) && basetypes.HasCandidateEvidence(edge) {
 		basetypes.ClearCandidateEvidence(edge)

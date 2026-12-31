@@ -10,7 +10,7 @@ import (
 
 // rustImportedNamespace proves an explicitly imported crate root before catalog free-function dispatch.
 func rustImportedNamespace(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (importedSymbol, bool) {
-	if ctx == nil || edge == nil || edgeLanguage(edge) != basetypes.LanguageRust || edge.Kind != basetypes.EdgeCalls ||
+	if ctx == nil || edge == nil || ctx.lexicalLanguage(edge) != basetypes.LanguageRust || edge.Kind != basetypes.EdgeCalls ||
 		target.NodeKind != basetypes.KindFunction || target.TypeName == "" || target.Name == "" {
 		return importedSymbol{}, false
 	}
@@ -43,7 +43,7 @@ func rustImportedNamespace(ctx *ResolverContext, edge *basetypes.Edge, target ba
 
 // rustLexicalBlocked keeps uncertain lexical slots out of dispatch heuristics.
 func rustLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edgeLanguage(edge) != basetypes.LanguageRust {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageRust {
 		return false
 	}
 	result := lexicalLookup(ctx, edge, name)
@@ -106,10 +106,10 @@ func rustGenericReceiver(ctx *ResolverContext, edge *basetypes.Edge, binding bas
 
 // rustLexicalCandidate uses the selected declaration for unqualified item calls.
 func rustLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) (bool, bool) {
-	if edgeLanguage(edge) != basetypes.LanguageRust || node == nil || node.FilePath == "" || isBuiltinNode(node) {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageRust || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := edge.TargetIdentity().Name
+	name := ctx.targetIdentity(edge).Name
 	if rustLexicalBlocked(ctx, edge, name) {
 		return true, true
 	}
@@ -133,7 +133,7 @@ func rustLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *base
 // rustReceiverImportScopeMatches compares persisted module units rather than
 // treating a repository prefix as a Rust module name.
 func rustReceiverImportScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, receiver string) (bool, bool) {
-	if edgeLanguage(edge) != basetypes.LanguageRust || qualifiedReceiverPackage(receiver) == "" {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageRust || qualifiedReceiverPackage(receiver) == "" {
 		return false, false
 	}
 	if ctx == nil || candidate == nil {
@@ -165,7 +165,7 @@ func rustOuterReceiverType(receiver string) string {
 
 // rustModuleFunction selects a qualified free function through its persisted module unit.
 func rustModuleFunction(ctx *ResolverContext, edge *basetypes.Edge, name string) *basetypes.Node {
-	if ctx == nil || edgeLanguage(edge) != basetypes.LanguageRust || edge.Kind != basetypes.EdgeCalls {
+	if ctx == nil || ctx.lexicalLanguage(edge) != basetypes.LanguageRust || edge.Kind != basetypes.EdgeCalls {
 		return nil
 	}
 	path, _ := edge.Meta[basetypes.MetaRustPath].(string)

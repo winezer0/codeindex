@@ -10,7 +10,6 @@ import (
 
 var _ toolscontract.ReferenceReader = (*Service)(nil)
 var _ toolscontract.ResultReferencePublisher = (*Service)(nil)
-var _ toolscontract.ResultReferenceLeaser = (*Service)(nil)
 
 // PublishResultRefs publishes selected paths and endpoints from the current query snapshot.
 func (s *Service) PublishResultRefs(ctx context.Context, request toolscontract.ResultReferenceRequest) (toolscontract.ResultReferences, error) {
@@ -26,26 +25,7 @@ func (s *Service) PublishResultRefs(ctx context.Context, request toolscontract.R
 	if request.ArchivePaths {
 		return s.publishArchivedPaths(ctx, request)
 	}
-	if s.resultReferences == nil {
-		return toolscontract.ResultReferences{}, toolscontract.ErrCapabilityUnavailable
-	}
-	return s.resultReferences.PublishResultRefs(ctx, request)
-}
-
-// LeaseResultRefs retains a published result batch under the current query snapshot.
-// It changes only the dedicated result registry.
-func (s *Service) LeaseResultRefs(ctx context.Context, scope toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) (toolscontract.ResultReferenceLease, error) {
-	registry, ok := s.resultReferences.(toolscontract.ResultReferenceLeaser)
-	if !ok {
-		return nil, toolscontract.ErrCapabilityUnavailable
-	}
-	if scope.Snapshot == "" || scope.Namespace == "" || scope.Namespace != s.resultReferences.Namespace() {
-		return nil, toolscontract.ErrRevisionMismatch
-	}
-	if _, err := s.querySnapshotIdentity(ctx, scope.Snapshot); err != nil {
-		return nil, err
-	}
-	return registry.LeaseResultRefs(ctx, scope, requests)
+	return s.nativeResultBindings(ctx, request)
 }
 
 // LookupNodeRefs returns published node references in input order.
@@ -93,15 +73,6 @@ func (s *Service) LookupNodeRefs(ctx context.Context, expected toolscontract.Ref
 func (s *Service) ResolveRefs(ctx context.Context, expected toolscontract.ReferenceScope, requests []toolscontract.ReferenceLookup) ([]toolscontract.ReferenceBinding, error) {
 	if expected.Namespace != "" && expected.Namespace == expected.Snapshot {
 		return s.resolveNativeGraphRefs(ctx, expected, requests)
-	}
-	if s.resultReferences != nil && expected.Namespace != "" && expected.Namespace == s.resultReferences.Namespace() {
-		if expected.Snapshot == "" {
-			return nil, toolscontract.ErrRevisionMismatch
-		}
-		if _, err := s.querySnapshotIdentity(ctx, expected.Snapshot); err != nil {
-			return nil, err
-		}
-		return s.resultReferences.ResolveRefs(ctx, expected, requests)
 	}
 	reader, base, snapshot, err := s.nodeReferenceView(ctx)
 	if err != nil {

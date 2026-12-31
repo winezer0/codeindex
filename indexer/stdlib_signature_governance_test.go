@@ -115,6 +115,7 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 						require.True(t, decoded, "selected variadic return type must reach the producing-call factory consumer")
 					}
 					edges := graph_testutil.AllEdges(t, t.Context(), store)
+					byID := httpNodesByID(nodes)
 					if language == "go" {
 						assertStdlibExpansionCandidates(t, store, "governJoinExpanded", "parts")
 					}
@@ -138,7 +139,7 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 								}
 								require.NotEmpty(t, edge.Meta[basetypes.MetaCallSiteID])
 								require.NotEmpty(t, edge.Meta[basetypes.MetaOccurrenceID])
-								seen[basetypes.ToNodeFromID(edge.From).Name] = true
+								seen[graphSourceIdentity(byID, edge).SymbolName()] = true
 								found = true
 							}
 							require.True(t, found, "%s missing %s", ownerName, model)
@@ -154,12 +155,13 @@ func TestStdlibSignaturesSurviveNativeIndexAndReopen(t *testing.T) {
 							for _, sourceName := range sourceNames {
 								var source string
 								for _, edge := range edges {
-									if edge.Kind == basetypes.EdgeValueFlow && edge.Meta[basetypes.MetaCallerCallable] == owner && edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append" && basetypes.ToNodeFromID(edge.From).Name == sourceName {
+									if edge.Kind == basetypes.EdgeValueFlow && edge.Meta[basetypes.MetaCallerCallable] == owner && edge.Meta[basetypes.MetaContentModel] == "java.stringbuilder.append" && graphSourceIdentity(byID, edge).SymbolName() == sourceName {
 										source = edge.From
 									}
 								}
 								require.NotEmpty(t, source)
-								require.Equal(t, basetypes.KindParam, basetypes.ToNodeFromID(source).NodeKind)
+								require.NotNil(t, byID[source])
+								require.Equal(t, basetypes.KindParam, byID[source].Kind)
 								flow, err := service.QueryFlowPaths(t.Context(), toolscontract.FlowPathRequest{SourceIDs: []string{source}, TargetIDs: []string{owner},
 									FlowQueryOptions: toolscontract.FlowQueryOptions{Profile: basetypes.FlowTaint, MaxDepth: 12, Limit: 20, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeValueFlow}}})
 								require.NoError(t, err)

@@ -212,7 +212,7 @@ func TestFilterCandidatesByEdgeTargetKindRequiresImportEvidence(t *testing.T) {
 	method := &basetypes.Node{ID: "method", Kind: basetypes.KindMethod}
 	candidates := []*basetypes.Node{function, method}
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", PkgName: "api", IsResolved: false}
-	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: target.ToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: "api"}}
+	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: target.InitToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: "api"}}
 	if got := filterCandidatesByEdgeTargetKind(edge, candidates); len(got) != 1 || got[0] != method {
 		t.Fatalf("filterCandidatesByEdgeTargetKind() = %#v", got)
 	}
@@ -223,7 +223,7 @@ func TestFilterCandidatesByEdgeTargetKindRequiresImportEvidence(t *testing.T) {
 
 // TestCompositionTargetFailureReasonDetectsAmbiguousTypes verifies failure classification.
 func TestCompositionTargetFailureReasonDetectsAmbiguousTypes(t *testing.T) {
-	edge := &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindType, TypeName: "Service", IsResolved: false}.ToNodeID()}
+	edge := &basetypes.Edge{To: basetypes.ToNode{NodeKind: basetypes.KindType, TypeName: "Service", IsResolved: false}.InitToNodeID()}
 	typeA := &basetypes.Node{ID: "a", Kind: basetypes.KindType}
 	typeB := &basetypes.Node{ID: "b", Kind: basetypes.KindType}
 	ctx := &ResolverContext{nodesByName: map[string][]*basetypes.Node{"Service": {typeA, typeB}}}
@@ -239,7 +239,7 @@ func TestCompositionTargetFailureReasonDetectsAmbiguousTypes(t *testing.T) {
 func TestReplaceConstructorCallWithInstantiation(t *testing.T) {
 	graph := graph_memory.New()
 	typeNode := &basetypes.Node{ID: "service", Kind: basetypes.KindType, Name: "Service"}
-	call := &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Service", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7, ResolutionState: basetypes.ResolutionUnresolved}
+	call := &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Service", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7, ResolutionState: basetypes.ResolutionUnresolved}
 	if err := graph.AddNodeContext(context.Background(), typeNode); err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestReplaceConstructorCallWithInstantiation(t *testing.T) {
 	if !resolver.hasResolvedInstantiationTarget(ctx, call, "Service") {
 		t.Fatal("resolved instantiation was not found")
 	}
-	duplicate := &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Service", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7, Meta: map[string]any{basetypes.MetaIsConstructor: true}}
+	duplicate := &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Service", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7, Meta: map[string]any{basetypes.MetaIsConstructor: true}}
 	if err := graph.AddEdgeContext(context.Background(), duplicate); err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestHasResolvedInstantiationTargetRequiresMatchingArity(t *testing.T) {
 func TestResolveUnmatchedReceiverCallPreservesCandidateEvidence(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo, UnitID: "unit"}
 	method := &basetypes.Node{ID: "service.run", Kind: basetypes.KindMethod, Name: "run", TypeName: "Service", Language: basetypes.LanguageGo, UnitID: "unit", Meta: map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPublic}}
-	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", TypeName: "Service", IsResolved: false}.ToNodeID(), Meta: map[string]any{basetypes.MetaReceiverType: "Service", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped}}
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", TypeName: "Service", IsResolved: false}.InitToNodeID(), Meta: map[string]any{basetypes.MetaReceiverType: "Service", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped}}
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, nodesByName: map[string][]*basetypes.Node{"run": {method}}, callCandidateCache: make(map[string]candidatepipeline.Evaluation)}
 	changed, err := New(graph_memory.New()).resolveUnmatchedReceiverCall(ctx, edge, basetypes.ToNodeFromID(edge.To), "run")
 	if err != nil || !changed {
@@ -363,7 +363,7 @@ func TestFilterImpossibleStaticReceivers(t *testing.T) {
 func TestResolveTypeRelationAppliesScopedDecision(t *testing.T) {
 	child := &basetypes.Node{ID: "child", Kind: basetypes.KindType, Name: "Child", ScopeID: "scope"}
 	parent := &basetypes.Node{ID: "parent", Kind: basetypes.KindType, Name: "Parent", ScopeID: "scope", FilePath: "pkg/parent.go"}
-	edge := &basetypes.Edge{From: child.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, TypeName: "Parent", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeExtends, SourceFile: "pkg/child.go", ResolutionState: basetypes.ResolutionUnresolved}
+	edge := &basetypes.Edge{From: child.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, TypeName: "Parent", IsResolved: false}.InitToNodeID(), Kind: basetypes.EdgeExtends, SourceFile: "pkg/child.go", ResolutionState: basetypes.ResolutionUnresolved}
 	ctx := &ResolverContext{
 		nodeByID: map[string]*basetypes.Node{child.ID: child, parent.ID: parent}, nodesByName: map[string][]*basetypes.Node{"Parent": {parent}},
 		reachableDirsByFile: map[string]map[string]struct{}{"pkg/child.go": {"pkg": {}}}, scopedTypeParents: make(map[string]map[string]struct{}), typeParents: make(map[string]map[string]struct{}),
@@ -382,7 +382,7 @@ func TestResolveTypeRelationAppliesScopedDecision(t *testing.T) {
 // TestInferReceiverImportPathUsesCatalogAndImportEdges verifies import-path inference.
 func TestInferReceiverImportPathUsesCatalogAndImportEdges(t *testing.T) {
 	importEdge := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "main.go", Meta: map[string]any{basetypes.MetaImportPath: "database/sql"}}
-	call := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "main.go", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Query", Language: basetypes.LanguageGo, IsResolved: false}.ToNodeID()}
+	call := &basetypes.Edge{Kind: basetypes.EdgeCalls, SourceFile: "main.go", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Query", Language: basetypes.LanguageGo, IsResolved: false}.InitToNodeID()}
 	key := importBindingFileKey{filePath: "main.go"}
 	ctx := &ResolverContext{edges: []*basetypes.Edge{nil, importEdge}, bindingsByFile: map[importBindingFileKey][]graph_store.ImportBinding{key: {{FilePath: "main.go", ImportPath: "database/sql"}}}}
 	if got := New(graph_memory.New()).inferReceiverImportPath(ctx, call, "DB", "Query"); got != "database/sql" {
@@ -420,7 +420,7 @@ func TestReturnsToCalleeUsesCallsiteNodesAndExternalTargets(t *testing.T) {
 		t.Fatalf("returnsToCallee(node) = %#v", got)
 	}
 	externalCall := &basetypes.Edge{From: "caller", Kind: basetypes.EdgeCalls, SourceFile: "other.go", Line: 4,
-		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", PkgName: "os", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()}
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", PkgName: "os", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()}
 	externalBinding := &basetypes.Edge{From: "unresolved", Kind: basetypes.EdgeReturnsTo, SourceFile: "other.go", Line: 4}
 	ctx.callsBySite = buildCallsiteIndex([]*basetypes.Edge{externalCall})
 	if got := New(graph_memory.New()).returnsToCallee(ctx, externalBinding); got == nil || got.Name != "Open" || got.PkgName != "os" {
@@ -438,7 +438,7 @@ func TestResolveArgOfFromMemberBaseRewritesSource(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "client.Send", FilePath: "main.go", IsResolved: false}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "client.Send", FilePath: "main.go", IsResolved: false}.InitToNodeID()
 	edge := &basetypes.Edge{From: unresolved, To: target.ID, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 5}
 	if err := graph.AddEdgeContext(context.Background(), edge); err != nil {
 		t.Fatal(err)
@@ -480,7 +480,7 @@ func TestMatchBuiltinCallRecordsFilteredEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	edge := &basetypes.Edge{From: "caller", Kind: basetypes.EdgeCalls,
-		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}.ToNodeID()}
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}.InitToNodeID()}
 	ctx := &ResolverContext{filteredKeys: make(map[basetypes.EdgeKey]struct{})}
 	resolver := New(graph_memory.New())
 	resolver.SetCallFilter(filter)
@@ -505,7 +505,7 @@ func TestReceiverLocalNodeSelectsLatestVisibleBinding(t *testing.T) {
 		}},
 	}
 	call := &basetypes.Edge{From: ownerID, SourceFile: "main.go", Line: 8, Kind: basetypes.EdgeCalls,
-		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Send", Language: basetypes.LanguageGo, IsResolved: false}.ToNodeID()}
+		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Send", Language: basetypes.LanguageGo, IsResolved: false}.InitToNodeID()}
 	if got := New(graph_memory.New()).receiverLocalNode(ctx, call, "client"); got != second {
 		t.Fatalf("receiverLocalNode() = %#v", got)
 	}

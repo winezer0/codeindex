@@ -16,7 +16,7 @@ import (
 func TestModelSelectionRequiresExactSignature(t *testing.T) {
 	t.Run("classified standard interface", func(t *testing.T) {
 		arity := basetypes.ExactArity(1)
-		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(), ArgCount: &arity, TargetModuleClass: basetypes.ModuleStandardLibrary}
+		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Read", TypeName: "Reader", PkgName: "io", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID(), ArgCount: &arity, TargetModuleClass: basetypes.ModuleStandardLibrary}
 		if modelForInvocation(Invocation{Call: call}) == nil {
 			t.Fatal("authoritatively classified standard interface was ignored")
 		}
@@ -34,7 +34,7 @@ func TestModelSelectionRequiresExactSignature(t *testing.T) {
 		{"Get", true, 1, true}, {"Get", false, 1, false}, {"Get", true, 2, false}, {"missing", true, 1, false},
 	} {
 		arity := basetypes.ExactArity(test.arity)
-		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.name, PkgName: "net/http", Language: basetypes.LanguageGo, IsResolved: test.resolved, SystemLayer: basetypes.SystemLayerStdlib}).ToNodeID(), ArgCount: &arity}
+		call := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.name, PkgName: "net/http", Language: basetypes.LanguageGo, IsResolved: test.resolved, SystemLayer: basetypes.SystemLayerStdlib}).InitToNodeID(), ArgCount: &arity}
 		if got := modelForInvocation(Invocation{Call: call}); (got != nil) != test.modeled {
 			t.Fatalf("%+v model=%v", test, got)
 		}
@@ -50,7 +50,7 @@ func TestMaterializeRecordsBudgetAndContinuesIndependentCallers(t *testing.T) {
 	arity := basetypes.ExactArity(2)
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf",
 		PkgName: "fmt", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib,
-		ArgCount: &arity, IsResolved: true}.ToNodeID()
+		ArgCount: &arity, IsResolved: true}.InitToNodeID()
 	newInvocation := func(owner, source, output, site string) Invocation {
 		call := &basetypes.Edge{From: owner, To: target, Kind: basetypes.EdgeCalls,
 			TargetModuleClass: basetypes.ModuleStandardLibrary, ArgCount: &arity,

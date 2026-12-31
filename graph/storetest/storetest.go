@@ -335,7 +335,7 @@ func mkEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	}
 }
 func canonicalUnresolved(name string) string {
-	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
+	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.InitToNodeID()
 }
 func sortNodeIDs(nodes []*basetypes.Node) []string {
 	ids := make([]string, 0, len(nodes))
@@ -1324,26 +1324,38 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 	// the canonical matcher for both encodings.
 	e5 := mkEdge("a", "gortex::"+canonicalUnresolved("Baz"), basetypes.EdgeCalls)
 	e5.Line = 5
+	native := mkEdge("a", "", basetypes.EdgeCalls)
+	native.Line = 6
+	native.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Native"})
 	s.AddEdgeContext(conformanceContext, e1)
 	s.AddEdgeContext(conformanceContext, e2)
 	s.AddEdgeContext(conformanceContext, e3)
 	s.AddEdgeContext(conformanceContext, e4)
 	s.AddEdgeContext(conformanceContext, e5)
+	if err := s.AddEdgeContext(conformanceContext, native); err != nil {
+		t.Fatal(err)
+	}
 	var unres []*basetypes.Edge
 	for _, e := range readUnresolvedEdges(s) {
 		unres = append(unres, e)
 	}
-	if len(unres) != 3 {
-		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 3", len(unres))
+	if len(unres) != 4 {
+		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 4", len(unres))
 	}
-	gotPrefixed := false
+	gotPrefixed, gotNative := false, false
 	for _, e := range unres {
-		if !repoutils.IsUnresolvedTarget(e.To) {
+		if !repoutils.IsUnresolvedEdgeTarget(e) {
 			t.Fatalf("yielded edge has non-unresolved To: %s", e.To)
+		}
+		if e.To == native.To {
+			gotNative = e.TargetIdentity().Name == "Native"
 		}
 		if e.To == "gortex::"+canonicalUnresolved("Baz") {
 			gotPrefixed = true
 		}
+	}
+	if !gotNative {
+		t.Fatal("EdgesWithUnresolvedTarget did not retain the attached native target facts")
 	}
 	if !gotPrefixed {
 		t.Fatalf("EdgesWithUnresolvedTarget did not yield the multi-repo canonical unresolved target")

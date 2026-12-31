@@ -61,7 +61,7 @@ func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) 
 
 func TestApplyReceiverImportBindingPreservesPythonTypeIdentity(t *testing.T) {
 	edge := &basetypes.Edge{
-		To:   basetypes.ToNode{Language: basetypes.LanguagePython, NodeKind: basetypes.KindMethod, Name: "save"}.ToNodeID(),
+		To:   basetypes.ToNode{Language: basetypes.LanguagePython, NodeKind: basetypes.KindMethod, Name: "save"}.InitToNodeID(),
 		Meta: map[string]any{basetypes.MetaReceiverType: "UserRepository"},
 	}
 	applyReceiverImportBinding(edge, "UserRepository", "repository")

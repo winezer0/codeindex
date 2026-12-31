@@ -64,7 +64,7 @@ func TestLexicalBuiltinScope(t *testing.T) {
 				addLexicalFile(t, store, caller, bindings)
 			}
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: tc.language}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 10}
+			call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: tc.language}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 10}
 			if tc.receiver {
 				call.Meta = map[string]any{basetypes.MetaReceiver: "item"}
 			}

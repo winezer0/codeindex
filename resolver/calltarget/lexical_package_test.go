@@ -21,9 +21,10 @@ func TestKotlinInvisibleSourceRestoresBareCatalogLookup(t *testing.T) {
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	edge := &basetypes.Edge{From: caller.ID, To: sibling.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 5, Origin: basetypes.OriginASTResolved}
 	require.True(t, invalidateLexicalSourceTarget(ctx, edge))
-	target := basetypes.ToNodeFromID(edge.To)
+	target := edge.TargetIdentity()
 	want := basetypes.ToNode{Name: "println", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageKotlin}
-	require.Equal(t, basetypes.ToNodeFromID(want.ToNodeID()), target)
+	require.True(t, target.SameNodeIdentity(want))
+	require.Equal(t, want.NativeNodeID(), target.ID)
 }
 
 // packageTestIndex builds explicit isolated package, import and function environments.
@@ -55,7 +56,7 @@ func TestKotlinPackagePrecedesWildcardImports(t *testing.T) {
 	ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}] = index
 	ctx.addLexicalPackageFile(caller, index)
 	ctx.addLexicalPackageFile(source, packageTestIndex(t, []basetypes.LexicalBindingFact{packageTestBinding()}))
-	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", Language: basetypes.LanguageKotlin, NodeKind: basetypes.KindFunction}).ToNodeID(), SourceFile: caller.FilePath, Line: 50, SourceCol: 1, Kind: basetypes.EdgeCalls}
+	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", Language: basetypes.LanguageKotlin, NodeKind: basetypes.KindFunction}).InitToNodeID(), SourceFile: caller.FilePath, Line: 50, SourceCol: 1, Kind: basetypes.EdgeCalls}
 	selected := lexicalLookup(ctx, call, "run")
 	require.Equal(t, basetypes.LexicalBound, selected.State)
 	require.Equal(t, basetypes.LexicalFunction, selected.Binding.Kind)
@@ -98,7 +99,7 @@ func TestKotlinPackageOverloadsUseExactSourceIdentities(t *testing.T) {
 	ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}] = callerIndex
 	ctx.addLexicalPackageFile(caller, callerIndex)
 	ctx.addLexicalPackageFile(source, packageTestIndex(t, []basetypes.LexicalBindingFact{packageTestBinding()}))
-	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", Language: basetypes.LanguageKotlin, NodeKind: basetypes.KindFunction}).ToNodeID(), SourceFile: caller.FilePath, Line: 50, SourceCol: 1, Kind: basetypes.EdgeCalls}
+	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "run", Language: basetypes.LanguageKotlin, NodeKind: basetypes.KindFunction}).InitToNodeID(), SourceFile: caller.FilePath, Line: 50, SourceCol: 1, Kind: basetypes.EdgeCalls}
 	selected := lexicalLookup(ctx, call, "run")
 	require.Equal(t, basetypes.LexicalBound, selected.State)
 	require.Equal(t, basetypes.LexicalFunction, selected.Binding.Kind)

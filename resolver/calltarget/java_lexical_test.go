@@ -20,7 +20,7 @@ func TestJavaLexicalNamespacesAndDeclarationIdentity(t *testing.T) {
 		{Name: "Shape", Namespace: basetypes.LexicalNamespaceType, Kind: basetypes.LexicalType, Declaration: at, VisibleFrom: at, InitializedAt: &at},
 	})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguageJava, NodeKind: basetypes.KindFunction}).ToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceMethod}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguageJava, NodeKind: basetypes.KindFunction}).InitToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceMethod}}
 	require.Equal(t, basetypes.LexicalFunction, lexicalLookup(ctx, edge, "pick").Binding.Kind)
 	for _, test := range []struct {
 		identity, file string
@@ -34,7 +34,7 @@ func TestJavaLexicalNamespacesAndDeclarationIdentity(t *testing.T) {
 	edge.Meta[basetypes.MetaLexicalNamespace] = basetypes.LexicalNamespaceValue
 	edge.Meta[basetypes.MetaLexicalName] = "pick"
 	require.Equal(t, basetypes.LexicalParameter, lexicalLookup(ctx, edge, "ignored").Binding.Kind)
-	edge.To = (basetypes.ToNode{Name: "Shape", Language: basetypes.LanguageJava, NodeKind: basetypes.KindType}).ToNodeID()
+	edge.To = (basetypes.ToNode{Name: "Shape", Language: basetypes.LanguageJava, NodeKind: basetypes.KindType}).InitToNodeID()
 	delete(edge.Meta, basetypes.MetaLexicalName)
 	require.Equal(t, basetypes.LexicalType, lexicalLookup(ctx, edge, "Shape").Binding.Kind)
 }

@@ -13,7 +13,7 @@ func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name strin
 	if call != nil && system.IsLanguageConstructCall(call.TargetIdentity(), call) {
 		return false
 	}
-	if ctx != nil && call != nil && supportsLexicalLanguage(edgeLanguage(call)) {
+	if ctx != nil && call != nil && supportsLexicalLanguage(ctx.lexicalLanguage(call)) {
 		selected := lexicalLookup(ctx, call, name)
 		if selected.State == basetypes.LexicalBound && !selected.Deferred && !selected.Dynamic && !cppLexicalBlocked(ctx, call, name) && lexicalSelectedCallable(call, selected.Binding, ctx.nodeByID[call.To]) {
 			return false
@@ -22,24 +22,24 @@ func lexicalBuiltinShadow(ctx *ResolverContext, call *basetypes.Edge, name strin
 	if ctx != nil && call != nil && call.Kind == basetypes.EdgeCalls && lexicalCallableBlocked(ctx, call, name) {
 		return true
 	}
-	if ctx != nil && call != nil && call.Kind == basetypes.EdgeCalls && edgeLanguage(call) == basetypes.LanguageCpp {
+	if ctx != nil && call != nil && call.Kind == basetypes.EdgeCalls && ctx.lexicalLanguage(call) == basetypes.LanguageCpp {
 		if cppQualifiedCallName(call, lexicalLookup(ctx, call, name).Binding) != "" {
 			return false
 		}
 	}
-	if ctx == nil || call == nil || call.Kind != basetypes.EdgeCalls || hasReceiverHint(call) || edgeReceiverName(call) != "" || !supportsLexicalLanguage(edgeLanguage(call)) {
+	if ctx == nil || call == nil || call.Kind != basetypes.EdgeCalls || hasReceiverHint(call) || edgeReceiverName(call) != "" || !supportsLexicalLanguage(ctx.lexicalLanguage(call)) {
 		return false
 	}
-	target := call.TargetIdentity()
-	if target.NodeKind == basetypes.KindMethod && edgeLanguage(call) != basetypes.LanguageJava || target.TypeName != "" || target.NodeKind == basetypes.KindType && edgeLanguage(call) != basetypes.LanguageGo {
+	target := ctx.targetIdentity(call)
+	if target.NodeKind == basetypes.KindMethod && ctx.lexicalLanguage(call) != basetypes.LanguageJava || target.TypeName != "" || target.NodeKind == basetypes.KindType && ctx.lexicalLanguage(call) != basetypes.LanguageGo {
 		return false
 	}
 	result := lexicalLookup(ctx, call, name)
 	if result.State == basetypes.LexicalUnknown && result.Binding.Name == "" {
-		if edgeLanguage(call) == basetypes.LanguageJava && call.SourceFile != "" {
+		if ctx.lexicalLanguage(call) == basetypes.LanguageJava && call.SourceFile != "" {
 			return true
 		}
-		_, builtin := lookupBuiltinKind(edgeLanguage(call), name, basetypes.KindFunction)
+		_, builtin := lookupBuiltinKind(ctx.lexicalLanguage(call), name, basetypes.KindFunction)
 		return builtin
 	}
 	if result.State == basetypes.LexicalBound && result.Binding.Kind == basetypes.LexicalImport {
@@ -74,9 +74,9 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 			edge.Meta = make(map[string]any)
 		}
 		edge.Meta[basetypes.MetaBuiltinShadowed] = true
-		if supportsLexicalLanguage(edgeLanguage(edge)) {
+		if supportsLexicalLanguage(ctx.lexicalLanguage(edge)) {
 			result := lexicalLookup(ctx, edge, name)
-			if edgeLanguage(edge) != basetypes.LanguageCpp || edge.Meta[basetypes.MetaLexicalState] != basetypes.LexicalUnknown {
+			if ctx.lexicalLanguage(edge) != basetypes.LanguageCpp || edge.Meta[basetypes.MetaLexicalState] != basetypes.LexicalUnknown {
 				edge.Meta[basetypes.MetaLexicalState] = result.State
 			}
 			if selected, _ := edge.Meta[basetypes.MetaLexicalName].(string); selected == "" {
@@ -87,7 +87,7 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 			}
 		}
 		edge.ResolutionEvidence &^= basetypes.EvidenceSystemCatalog
-		if edgeLanguage(edge) == basetypes.LanguageCSharp || edgeLanguage(edge) == basetypes.LanguageRust || edgeLanguage(edge) == basetypes.LanguagePHP || edgeLanguage(edge) == basetypes.LanguageC || edgeLanguage(edge) == basetypes.LanguageCpp {
+		if ctx.lexicalLanguage(edge) == basetypes.LanguageCSharp || ctx.lexicalLanguage(edge) == basetypes.LanguageRust || ctx.lexicalLanguage(edge) == basetypes.LanguagePHP || ctx.lexicalLanguage(edge) == basetypes.LanguageC || ctx.lexicalLanguage(edge) == basetypes.LanguageCpp {
 			delete(edge.Meta, basetypes.MetaSynthetic)
 		}
 		target := ctx.targetIdentity(edge)
@@ -96,7 +96,7 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 		decision := resolution.CandidateDecision(nil, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
 		if edge.Meta[basetypes.MetaLexicalState] == basetypes.LexicalUnknown {
 			var candidates []resolution.Candidate
-			for _, node := range filterCallCandidates(ctx, edge, ctx.nodesByName[name], edgeLanguage(edge)) {
+			for _, node := range filterCallCandidates(ctx, edge, ctx.nodesByName[name], ctx.lexicalLanguage(edge)) {
 				candidates = append(candidates, resolution.Candidate{Node: node})
 			}
 			decision = resolution.BoundedCandidateDecision(candidates, basetypes.DefaultPersistedCandidateLimit, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
@@ -113,16 +113,16 @@ func (r *Resolver) resolveVisibleSourceCallable(ctx *ResolverContext, edge *base
 					source = append(source, node)
 				}
 			}
-			if edgeLanguage(edge) == basetypes.LanguageGo {
+			if ctx.lexicalLanguage(edge) == basetypes.LanguageGo {
 				return visibleGoBuiltinShadows(ctx, edge, source)
 			}
-			return filterCallCandidates(ctx, edge, source, edgeLanguage(edge))
+			return filterCallCandidates(ctx, edge, source, ctx.lexicalLanguage(edge))
 		},
 	})
 	if result.Match != callresolution.MatchCurrentUnit && result.Match != callresolution.MatchImportedUnit {
 		return false
 	}
-	if edgeLanguage(edge) == basetypes.LanguageGo && len(result.Candidates) > 0 {
+	if ctx.lexicalLanguage(edge) == basetypes.LanguageGo && len(result.Candidates) > 0 {
 		if edge.Meta == nil {
 			edge.Meta = make(map[string]any)
 		}

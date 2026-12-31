@@ -13,12 +13,11 @@ import (
 // SnapshotConfig binds query operations to an existing backend lease.
 // A nil Runtime creates service-owned source resources; the reader is always borrowed.
 type SnapshotConfig struct {
-	Reader           graph_store.ContextReader
-	Facts            *graphquery.EnrichedFactSet
-	Root             string
-	Runtime          *SourceOperationRuntime
-	ResultReferences toolscontract.ResultReferenceStore
-	PathArchive      PathArchive
+	Reader      graph_store.ContextReader
+	Facts       *graphquery.EnrichedFactSet
+	Root        string
+	Runtime     *SourceOperationRuntime
+	PathArchive PathArchive
 }
 
 // NewSnapshotService assembles one immutable overlay without opening or leasing another backend.
@@ -44,7 +43,6 @@ func NewSnapshotService(ctx context.Context, config SnapshotConfig) (*Service, e
 		return nil, err
 	}
 	service.persistedStore = config.Reader
-	service.resultReferences = config.ResultReferences
 	service.pathArchive = config.PathArchive
 	service.archiveOverlay = overlay
 	return service, nil

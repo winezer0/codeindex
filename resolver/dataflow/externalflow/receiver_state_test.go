@@ -28,7 +28,7 @@ func stateTestCall(name, receiver string, position int) *basetypes.Edge {
 	}
 	arity := basetypes.ExactArity(0)
 	return &basetypes.Edge{From: "owner", To: (basetypes.ToNode{NodeKind: kind, Name: name, TypeName: receiver,
-		PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID(),
+		PkgName: "github.com/go-resty/resty/v2", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID(),
 		SourceFile: "state.go", Line: position, SourceCol: 1, ArgCount: &arity, TargetModuleClass: basetypes.ModuleDependency, Meta: map[string]any{}}
 }
 

@@ -26,8 +26,7 @@ func publicationFixture(t *testing.T) (*Graph, scope.CodeScope, []*basetypes.Nod
 		require.NoError(t, g.AddNodeContext(t.Context(), n))
 		nodes = append(nodes, n)
 	}
-	target := basetypes.ToNodeFromID(nodes[1].ID)
-	e := &basetypes.Edge{From: nodes[0].ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 2, SourceCol: 1, Meta: map[string]any{"test": "original"}, Vias: []string{"ast"}}
+	e := &basetypes.Edge{From: nodes[0].ID, To: nodes[1].ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 2, SourceCol: 1, Meta: map[string]any{"test": "original"}, Vias: []string{"ast"}}
 	require.NoError(t, g.AddEdgeContext(t.Context(), e))
 	return g, s, nodes, e
 }

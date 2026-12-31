@@ -18,7 +18,7 @@ func TestResolveGoEmbeddedReceiverMethod(t *testing.T) {
 	target := &basetypes.Node{ID: "method_exec", Kind: basetypes.KindMethod, Name: "Exec", TypeName: "VulnParent", Language: basetypes.LanguageGo}
 	call := makeEdge(caller.ID, basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Exec", Method: "Exec", Language: basetypes.LanguageGo,
-	}.ToNodeID(), basetypes.EdgeCalls)
+	}.InitToNodeID(), basetypes.EdgeCalls)
 	call.Meta = receiverTypeMeta("InterfaceImpl")
 	store.AddBatchContext(context.Background(), []*basetypes.Node{owner, child, parent, caller, target}, []*basetypes.Edge{
 		{From: owner.ID, To: child.ID, Kind: basetypes.EdgeComposes, Meta: embeddedCompositionMeta()},

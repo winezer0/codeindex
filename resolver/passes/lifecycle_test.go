@@ -47,7 +47,7 @@ func TestLanguageBuiltinPassMaterializesAndIsIdempotent(t *testing.T) {
 				name = "run"
 			}
 			arity := basetypes.ExactArity(argc)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: name, NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, SourceFile: caller.FilePath, Line: 1}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: name, NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity, SourceFile: caller.FilePath, Line: 1}
 			require.NoError(t, g.AddEdgeContext(t.Context(), edge))
 			count, _, err := ResolveLanguageBuiltinsWithFilter(t.Context(), g, callfilter.NewFilter(nil))
 			require.NoError(t, err)
@@ -55,7 +55,11 @@ func TestLanguageBuiltinPassMaterializesAndIsIdempotent(t *testing.T) {
 			edges, err := g.GetOutEdgesContext(t.Context(), caller.ID)
 			require.NoError(t, err)
 			require.Len(t, edges, 1)
-			target := basetypes.ToNodeFromID(edges[0].To)
+			node, err := graph_store.ReadNodeStrict(t.Context(), g, edges[0].To)
+			require.NoError(t, err)
+			require.NotNil(t, node)
+			require.True(t, node.HasNativeIdentity())
+			target := node.IdentityTarget()
 			require.True(t, target.IsResolved)
 			require.Equal(t, name, target.Name)
 			require.Equal(t, language, target.Language)
@@ -141,7 +145,7 @@ func TestScopeBindingAmbiguityAndVisibility(t *testing.T) {
 
 // TestDynamicBudgetAndExternalScopeAreConservative verifies bounded discovery cannot confirm identity.
 func TestDynamicBudgetAndExternalScopeAreConservative(t *testing.T) {
-	edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "run", NodeKind: basetypes.KindMethod}).ToNodeID()}
+	edge := &basetypes.Edge{To: (basetypes.ToNode{Name: "run", NodeKind: basetypes.KindMethod}).InitToNodeID()}
 	before := edge.To
 	require.False(t, markDynamicTruncated(nil, "test", 20))
 	require.True(t, markDynamicTruncated(edge, "test", 20))
@@ -151,7 +155,7 @@ func TestDynamicBudgetAndExternalScopeAreConservative(t *testing.T) {
 	require.Equal(t, true, edge.Meta[basetypes.MetaCandidateTruncated])
 	require.Equal(t, basetypes.ResolutionUnresolved, edge.ResolutionState)
 	require.False(t, markDynamicTruncated(edge, "test", 20))
-	target := (basetypes.ToNode{Name: "run", NodeKind: basetypes.KindFunction, ScopeID: "scope-a", IsResolved: true}).ToNodeID()
+	target := "scope-a"
 	require.True(t, externalTargetScopeMatches(target, nil))
 	require.True(t, externalTargetScopeMatches(target, &basetypes.Node{}))
 	require.True(t, externalTargetScopeMatches(target, &basetypes.Node{ScopeID: "scope-a"}))

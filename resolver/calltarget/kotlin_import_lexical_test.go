@@ -46,7 +46,7 @@ func TestKotlinCanonicalImportVisibility(t *testing.T) {
 				}
 				ctx.bindingsByLocal[key]["runService"] = append(ctx.bindingsByLocal[key]["runService"], conflict)
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "runService", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageKotlin}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 1}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "runService", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageKotlin}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 1}
 			require.Equal(t, mode != "canonical", lexicalBuiltinShadow(ctx, edge, "runService"))
 			candidate := &basetypes.Node{Name: "execute", FilePath: "alpha/Service.kt", UnitID: "alpha-unit", ScopeID: caller.ScopeID}
 			// Unknown occupancy may retain candidates, but the shadow gate prevents confirmation.

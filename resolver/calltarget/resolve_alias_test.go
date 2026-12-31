@@ -41,7 +41,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.True(t, mustResolveEdge(t, New(store), ctx, resolvedCall))
 	require.NotEqual(t, local.ID, resolvedCall.To)
 	require.Equal(t, basetypes.ModuleDependency, resolvedCall.TargetModuleClass)
-	target := basetypes.ToNodeFromID(resolvedCall.To)
+	target := resolvedCall.TargetIdentity()
 	require.False(t, target.IsResolved, "target=%s parsed=%+v", resolvedCall.To, target)
 	require.Equal(t, "external-sdk", target.PkgName)
 	require.Equal(t, "execute", target.Name)

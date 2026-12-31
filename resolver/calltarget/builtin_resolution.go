@@ -287,7 +287,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	if !apiArityCompatible(spec.argCount, receiverCallArgCount(e)) {
 		return false, nil
 	}
-	language := edgeLanguage(e)
+	language := ctx.lexicalLanguage(e)
 	if spec.layer == basetypes.SystemLayerStdlib {
 		method, ok := stdlib.LookupReceiverMethod(language, spec.packageName(), receiverType, methodName)
 		shape := callshape.FromEdge(e)
@@ -365,6 +365,9 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
 func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.Request) (bool, error) {
 	edge := request.Edge
+	if edge.Meta[basetypes.MetaCallableParameterCandidate] == true {
+		return false, nil
+	}
 	target := request.Target
 	if err := r.applyImportBinding(ctx, edge, &target); err != nil {
 		return false, err

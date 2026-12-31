@@ -605,11 +605,11 @@ func javaInheritedFieldCandidate(ctx *ResolverContext, edge *basetypes.Edge) *ba
 
 // javaInheritedFieldSourceCandidate reads a structured unresolved field source.
 func javaInheritedFieldSourceCandidate(ctx *ResolverContext, edge *basetypes.Edge) (*basetypes.Node, bool) {
-	if edge == nil || edge.Kind != basetypes.EdgeArgOf || edgeLanguage(edge) != basetypes.LanguageJava {
+	if edge == nil || edge.Kind != basetypes.EdgeArgOf {
 		return nil, false
 	}
-	source := basetypes.ToNodeFromID(edge.From)
-	if source.NodeKind != basetypes.KindField || source.TypeName == "" || source.Name == "" {
+	source, unresolved := edge.UnresolvedSourceInfo()
+	if !unresolved || source.Language != basetypes.LanguageJava || source.NodeKind != basetypes.KindField || source.TypeName == "" || source.Name == "" {
 		return nil, false
 	}
 	owner, _ := edge.Meta[basetypes.MetaCallerCallable].(string)
@@ -672,7 +672,7 @@ func javaDeclaredParent(ctx *ResolverContext, child, parent *basetypes.Node) boo
 		if edge == nil || edge.Kind != basetypes.EdgeExtends {
 			continue
 		}
-		target := edge.TargetIdentity()
+		target := ctx.targetIdentity(edge)
 		if toNodeSymbolName(target) != parent.Name {
 			continue
 		}

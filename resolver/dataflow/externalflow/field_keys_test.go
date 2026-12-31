@@ -11,7 +11,7 @@ import (
 func TestContentFieldKeyIsolation(t *testing.T) {
 	for _, test := range []struct {
 		name, field, keyKind, key, path string
-		known, match bool
+		known, match                    bool
 	}{
 		{"literal property", "data", basetypes.ValueKeyString, "data", "", true, true},
 		{"other property", "data", basetypes.ValueKeyString, "status", "", true, false},
@@ -23,7 +23,9 @@ func TestContentFieldKeyIsolation(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			meta := map[string]any{basetypes.MetaFieldPath: test.path, basetypes.MetaContainerKey: (basetypes.ValueKey{Kind: test.keyKind, Value: test.key}).Identity()}
-			if test.known { meta[basetypes.MetaContainerKeyState] = basetypes.ValueKeyKnown }
+			if test.known {
+				meta[basetypes.MetaContainerKeyState] = basetypes.ValueKeyKnown
+			}
 			require.Equal(t, test.match, contentFieldMatches(meta, test.field))
 		})
 	}

@@ -157,7 +157,7 @@ func TestBuiltinAndScopeWritesPropagateFailure(t *testing.T) {
 				target.Name, target.NodeKind, kind = "value", basetypes.KindLocal, basetypes.EdgeReads
 			}
 			arity := basetypes.ExactArity(1)
-			require.NoError(t, graph.AddEdgeContext(t.Context(), &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: kind, ArgCount: &arity, SourceFile: owner.FilePath, Line: 2}))
+			require.NoError(t, graph.AddEdgeContext(t.Context(), &basetypes.Edge{From: owner.ID, To: target.InitToNodeID(), Kind: kind, ArgCount: &arity, SourceFile: owner.FilePath, Line: 2}))
 			sentinel := errors.New("late backend unavailable")
 			failed := passBackendFailure{ContextGraphWriter: graph, operation: "node", err: sentinel}
 			var err error
@@ -190,7 +190,7 @@ func TestTargetMaterializationFailuresReachPublicPasses(t *testing.T) {
 			if name == "external" || name == "composed external" {
 				target.Name, target.PkgName = "Get", "net/http"
 			}
-			call := &basetypes.Edge{From: owner.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: owner.FilePath, Line: 1, SourceCol: 1, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
+			call := &basetypes.Edge{From: owner.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: owner.FilePath, Line: 1, SourceCol: 1, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}
 			require.NoError(t, graph.AddEdgeContext(t.Context(), call))
 			sentinel := errors.New("target write unavailable")
 			failed := passBackendFailure{ContextGraphWriter: graph, operation: "write node", err: sentinel}
@@ -218,7 +218,7 @@ func TestDynamicEvidencePersistenceFailures(t *testing.T) {
 			caller := &basetypes.Node{Name: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo}
 			caller.InitNodeID()
 			require.NoError(t, graph.AddNodeContext(t.Context(), caller))
-			call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Run", NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo}).ToNodeID(), Kind: basetypes.EdgeCalls, Meta: map[string]any{}}
+			call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Run", NodeKind: basetypes.KindMethod, Language: basetypes.LanguageGo}).InitToNodeID(), Kind: basetypes.EdgeCalls, Meta: map[string]any{}}
 			fact := basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "Run", KeyKind: basetypes.DynamicKeyLiteral}
 			if name == "unknown" {
 				fact.KeyKind = basetypes.DynamicKeyUnknown

@@ -25,7 +25,7 @@ func TestIncludedCatalogSymbol(t *testing.T) {
 			}
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1,
-				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Language: basetypes.LanguageCpp}.ToNodeID(),
+				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Language: basetypes.LanguageCpp}.InitToNodeID(),
 				ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1)), Meta: map[string]any{basetypes.MetaLookupQualifiedName: "cpr::Get"}}
 			binding := graph_store.ImportBinding{ImportPath: "cpr/cpr.h", BindingKind: basetypes.ImportBindingKindInclude, ModuleClass: basetypes.ModuleDependency, StartLine: 1}
 			switch name {
@@ -88,7 +88,7 @@ func TestIncludedCatalogMethod(t *testing.T) {
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			arity := basetypes.ExactArity(0)
 			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "*", Language: basetypes.LanguageCpp, ArgCount: &arity}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, ArgCount: &arity,
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, ArgCount: &arity,
 				Meta: map[string]any{basetypes.MetaLexicalName: "session", basetypes.MetaReceiverPath: "session", basetypes.MetaReceiverType: "cpr::Session"}}
 			binding := graph_store.ImportBinding{ImportPath: "cpr/cpr.h", BindingKind: basetypes.ImportBindingKindInclude, ModuleClass: basetypes.ModuleDependency, StartLine: 1}
 			switch name {
@@ -116,7 +116,7 @@ func TestIncludedCatalogMethod(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, name == "valid" || name == "initialized", got)
 			if got {
-				resolved := basetypes.ToNodeFromID(edge.To)
+				resolved := ctx.targetIdentity(edge)
 				require.Equal(t, []string{"cpr", "Session", "Get"}, []string{resolved.PkgName, resolved.TypeName, resolved.Name})
 			}
 		})

@@ -18,7 +18,7 @@ func TestResolveUnresolvedFunctionCandidatesMaterializesCatalogNodes(t *testing.
 	}
 	one := basetypes.ExactArity(1)
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
-		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", Language: basetypes.LanguageGo, ArgCount: &one, IsResolved: false}.ToNodeID()}
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", Language: basetypes.LanguageGo, ArgCount: &one, IsResolved: false}.InitToNodeID()}
 	ctx := &ResolverContext{context: context.Background(), nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	changed, err := New(graph).resolveUnresolvedFunctionCandidates(ctx, edge, "Open")
 	if err != nil || !changed {
@@ -39,7 +39,7 @@ func TestResolveUnresolvedMethodCandidatesMaterializesCatalogNodes(t *testing.T)
 	}
 	one := basetypes.ExactArity(1)
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Query", Language: basetypes.LanguageGo, PkgName: "database/sql", ArgCount: &one, IsResolved: false}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Query", Language: basetypes.LanguageGo, PkgName: "database/sql", ArgCount: &one, IsResolved: false}.InitToNodeID(),
 		Meta: map[string]any{basetypes.MetaImportPath: "database/sql"}}
 	ctx := &ResolverContext{context: context.Background(), nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 	changed, err := New(graph).resolveUnresolvedMethodCandidates(ctx, edge, "Query")

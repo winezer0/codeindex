@@ -3,6 +3,7 @@ package queryserv
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -17,6 +18,11 @@ var (
 	testRunParamID    = queryBindingID(basetypes.KindParam, "cmd", 10)
 	testHandleLocalID = queryBindingID(basetypes.KindLocal, "tmp", 4)
 )
+
+func queryTestUnresolvedTarget(target basetypes.ToNode) *basetypes.ToNode {
+	target.ID = target.NativeNodeID()
+	return &target
+}
 
 func queryBindingID(kind basetypes.NodeKind, name string, line int) string {
 	return basetypes.ToNode{NodeKind: kind, Name: name, FilePath: "main.go", StartLine: line, IsResolved: true}.ToNodeID()
@@ -137,16 +143,14 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 }
 func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 	edge := &basetypes.Edge{
-		From: "import", To: (basetypes.ToNode{
-			NodeKind: basetypes.KindModule, PkgName: "example.com/missing",
-			Language: basetypes.LanguageGo,
-		}).ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
+		From: "import", Kind: basetypes.EdgeDependsOnModule,
 		Meta: map[string]any{
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
 				CandidateID: "module-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchModuleIdentity, Reason: "same_scope_identity_ambiguous"}},
 			}, {CandidateID: "module-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchModuleIdentity, Reason: "same_scope_identity_ambiguous"}}}},
 		},
 	}
+	edge.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindModule, PkgName: "example.com/missing", Language: basetypes.LanguageGo})
 	got := edgeInfo(edge)
 	if got.ResolutionState != "unresolved" {
 		t.Fatalf("resolution state = %q, want unresolved", got.ResolutionState)
@@ -294,10 +298,10 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	graph := graph_memory.New()
 	root := &basetypes.Node{ID: "root", Kind: basetypes.KindFunction, Name: "root"}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler"}
-	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
+	target := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo})
 	graph.AddBatchContext(ctx, []*basetypes.Node{root, handler}, []*basetypes.Edge{
 		{From: root.ID, To: handler.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
-		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
+		{From: handler.ID, To: target.ID, UnresolvedTarget: target, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
 			basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command",
 		}},
 	})
@@ -333,13 +337,13 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
+	unknown := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false})
 	graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
 		{ID: "candidate", Kind: basetypes.KindFunction, Name: "candidate"},
 		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
 	}, []*basetypes.Edge{
-		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+		{From: "root", To: unknown.ID, UnresolvedTarget: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
 			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchImportPath, ResolutionEvidence: basetypes.EvidenceExplicitImport, Reason: "test", ImportPath: "pkg"}}}}}},
 		{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 	})
@@ -359,7 +363,7 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false}.ToNodeID()
+	unknown := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false})
 	receiver := &basetypes.Node{ID: "receiver", Kind: basetypes.KindLocal, Language: basetypes.LanguageJavaScript, Meta: map[string]any{
 		basetypes.MetaTypeSlots: []basetypes.TypeSlotFact{},
 	}}
@@ -373,7 +377,7 @@ func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T)
 	}, []*basetypes.Edge{
 		{From: receiver.ID, To: typeA.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
 		{From: receiver.ID, To: typeB.ID, Kind: basetypes.EdgeTypedAs, Meta: map[string]any{basetypes.MetaTypeEvidence: string(basetypes.TypeEvidenceDeclared), basetypes.MetaTypeEvidenceSource: basetypes.TypeEvidenceSourceASTAnnotation}},
-		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred, Meta: map[string]any{
+		{From: "root", To: unknown.ID, UnresolvedTarget: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred, Meta: map[string]any{
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
 				{CandidateID: "candidate-a", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type A"}}},
 				{CandidateID: "candidate-b", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchReceiverType, ResolutionEvidence: basetypes.EvidenceReceiverType, Reason: "conflicting receiver type B"}}},
@@ -418,10 +422,10 @@ func TestFindReachableSinksKeepsDynamicTypeConflictAsPotentialPath(t *testing.T)
 
 func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	ctx := context.Background()
-	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
+	target := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo})
 	graph := graph_memory.New()
 	graph.AddBatchContext(ctx, []*basetypes.Node{{ID: "root", Kind: basetypes.KindFunction, Name: "root"}}, []*basetypes.Edge{{
-		From: "root", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport,
+		From: "root", To: target.ID, UnresolvedTarget: target, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport,
 		Meta: map[string]any{basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command"},
 	}})
 	svc, err := NewService(graph)
@@ -441,14 +445,14 @@ func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 }
 func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	ctx := context.Background()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	unknown := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false})
 	graph := graph_memory.New()
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
 		{ID: "candidate", Kind: basetypes.KindFunction, Name: "Run"},
 		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
 	}, []*basetypes.Edge{{
-		From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
+		From: "root", To: unknown.ID, UnresolvedTarget: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
 			basetypes.MetaDynamicMechanism:  string(basetypes.DynamicMechanismReflection),
 			basetypes.MetaDynamicExpression: `reflect("Run")`,
@@ -478,14 +482,14 @@ func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 }
 func TestFlowCallExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
 	ctx := context.Background()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	unknown := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false})
 	graph := graph_memory.New()
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
 		{ID: "candidate", Kind: basetypes.KindFunction, Name: "Run"},
 		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
 	}, []*basetypes.Edge{
-		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
+		{From: "root", To: unknown.ID, UnresolvedTarget: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
 			basetypes.MetaDynamicMechanism:  string(basetypes.DynamicMechanismReflection),
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", Supports: []basetypes.CandidateSupport{{Origin: basetypes.OriginSpeculative, MatchType: basetypes.CandidateMatchDynamicDispatch, ResolutionEvidence: basetypes.EvidenceHeuristic, Reason: basetypes.ResolverReasonSpeculativeDispatch}}}},
 		}},
@@ -678,22 +682,26 @@ func TestFileSummaryAndFlow(t *testing.T) {
 	if len(summary.Symbols) != 6 {
 		t.Fatalf("summary symbols = %d, want 6", len(summary.Symbols))
 	}
-	assertStringSlice(t, nodeIDs(summary.Symbols), []string{
+	expectedSymbols := []string{
 		testHandleLocalID,
 		testRunParamID,
 		testHandleParamID,
 		"main.go::Handle",
 		"main.go::RunCommand",
 		"main.go::Safe",
-	})
+	}
+	slices.Sort(expectedSymbols)
+	assertStringSlice(t, nodeIDs(summary.Symbols), expectedSymbols)
 	assertStringSlice(t, edgeStrings("", summary.Calls), []string{
 		"main.go::Handle-calls-main.go::RunCommand",
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
-	assertStringSlice(t, edgeStrings("", summary.DataFlows), []string{
+	expectedFlows := []string{
 		testHandleLocalID + "-arg_of-" + testRunParamID,
 		testHandleParamID + "-value_flow-" + testHandleLocalID,
-	})
+	}
+	slices.Sort(expectedFlows)
+	assertStringSlice(t, edgeStrings("", summary.DataFlows), expectedFlows)
 	flow, err := svc.QueryFlowPaths(context.Background(), toolscontract.FlowPathRequest{
 		SourceIDs:        []string{testHandleParamID},
 		TargetIDs:        []string{testRunParamID},

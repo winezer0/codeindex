@@ -55,7 +55,7 @@ func TestCallableParameterCandidates(t *testing.T) {
 			if test.foreign {
 				ctx.nodeByID[closure.ID].ScopeID = "foreign"
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "action", Language: basetypes.LanguagePython}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "action", Language: basetypes.LanguagePython}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1}
 			if test.member {
 				edge.Meta = map[string]any{test.memberKey: "action"}
 				require.False(t, resolveLexicalCallableParameter(ctx, edge, "action"))
@@ -63,7 +63,7 @@ func TestCallableParameterCandidates(t *testing.T) {
 				return
 			}
 			if test.unqualifiedMethod {
-				edge.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "action", Language: basetypes.LanguagePython}).ToNodeID()
+				edge.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "action", Language: basetypes.LanguagePython}).InitToNodeID()
 			}
 			require.True(t, resolveLexicalCallableParameter(ctx, edge, "action"))
 			require.True(t, basetypes.IsUnresolvedTarget(edge.To))

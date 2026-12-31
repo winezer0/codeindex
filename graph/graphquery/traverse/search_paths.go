@@ -171,7 +171,12 @@ func (e *Engine) enumerateRoots(ctx context.Context, roots []string, targets map
 				}
 				edges, gaps = filterTaintBindingEdgesWithEvidence(state, edges, reverse, policy, siblingReturn)
 				for _, gap := range gaps {
-					bindingGaps.add(QueryGap{Nature: consistency.accessDiagnosticNature(gap, state, reverse), Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
+					nature, err := consistency.accessDiagnosticNature(ctx, gap, state, reverse)
+					if err != nil {
+						result.Error = err
+						return result
+					}
+					bindingGaps.add(QueryGap{Nature: nature, Code: gap.Code, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...), BoundaryEdge: gap.Edge})
 				}
 				if scopeRejected[state.node] {
 					bindingGaps.add(QueryGap{Code: gapScopeConflict, From: state.root, BreakpointNodeID: state.node, PrefixNodeIDs: append([]string(nil), state.path.Nodes...)})

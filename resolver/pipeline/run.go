@@ -300,11 +300,11 @@ func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGra
 			}
 			changed = true
 		}
-		if edge.ResolutionState == basetypes.ResolutionResolved && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
+		if edge.ResolutionState == basetypes.ResolutionResolved && edge.HasUnresolvedTarget() {
 			edge.ResolutionState = basetypes.ResolutionUnresolved
 			changed = true
 		}
-		if edge.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(edge.To) {
+		if edge.Origin == basetypes.OriginASTInferredFallback && isAuthoritativeResolvedTarget(edge, nodeByID) {
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
@@ -337,7 +337,7 @@ func normalizeFinalEdgeQuality(ctx context.Context, graph graph_store.ContextGra
 }
 
 func isAuthoritativeResolvedTarget(edge *basetypes.Edge, nodes map[string]*basetypes.Node) bool {
-	if edge == nil || !basetypes.IsResolvedTarget(edge.To) {
+	if edge == nil || edge.HasUnresolvedTarget() {
 		return false
 	}
 	target := nodes[edge.To]

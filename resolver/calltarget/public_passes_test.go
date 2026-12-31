@@ -62,7 +62,7 @@ func TestResolvePendingDataflowFactsResolvesSameFileValue(t *testing.T) {
 	if err := graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf}); err != nil {
 		t.Fatal(err)
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value.member", FilePath: "main.go", IsResolved: false}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "value.member", FilePath: "main.go", IsResolved: false}.InitToNodeID()
 	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: target.ID, SourceFile: "main.go", Line: 5, CallerCallable: caller.ID}
 	remaining, count, err := New(graph).ResolvePendingDataflowFacts(context.Background(), []basetypes.DataflowFact{fact})
 	if err != nil || count != 1 || len(remaining) != 0 {
@@ -100,7 +100,7 @@ func TestResolvePendingDataflowFactsResolvesSimpleLocalArg(t *testing.T) {
 	if err := graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf}); err != nil {
 		t.Fatal(err)
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: local.Name, FilePath: "main.go", IsResolved: false}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: local.Name, FilePath: "main.go", IsResolved: false}.InitToNodeID()
 	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: target.ID, SourceFile: "main.go", Line: 6, CallerCallable: caller.ID}
 	remaining, count, err := New(graph).ResolvePendingDataflowFacts(context.Background(), []basetypes.DataflowFact{fact})
 	if err != nil || count != 1 || len(remaining) != 0 {
@@ -185,7 +185,7 @@ func hasEdgeKindTo(edges []*basetypes.Edge, kind basetypes.EdgeKind, targetID st
 // TestResolvePendingDataflowFactsRetainsUnresolvableFacts verifies conservative fallback.
 func TestResolvePendingDataflowFactsRetainsUnresolvableFacts(t *testing.T) {
 	graph := graph_memory.New()
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "missing", FilePath: "main.go", IsResolved: false}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "missing", FilePath: "main.go", IsResolved: false}.InitToNodeID()
 	fact := basetypes.DataflowFact{Kind: basetypes.EdgeArgOf, SourceKey: unresolved, TargetID: "missing-target", SourceFile: "main.go"}
 	remaining, count, err := New(graph).ResolvePendingDataflowFacts(context.Background(), []basetypes.DataflowFact{fact})
 	if err != nil || count != 0 || len(remaining) != 1 || remaining[0].SourceKey != unresolved {

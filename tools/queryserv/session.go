@@ -27,27 +27,24 @@ type SnapshotSource interface {
 
 // SessionConfig defines one query resource owner; a nil Closer denotes a borrowed source.
 type SessionConfig struct {
-	Root             string
-	Source           graph_store.ContextReadSessionProvider
-	Closer           io.Closer
-	ResultReferences toolscontract.ResultReferenceStore
-	PathArchive      PathArchive
+	Root        string
+	Source      graph_store.ContextReadSessionProvider
+	Closer      io.Closer
+	PathArchive PathArchive
 }
 
 // Session owns parser resources while borrowing a fresh, revision-fixed reader for each atomic query.
 // Callbacks must not retain the service or request a backend write or upgrade before returning.
 type Session struct {
-	mu               sync.RWMutex
-	root             string
-	source           graph_store.ContextReadSessionProvider
-	closer           io.Closer
-	runtime          *SourceOperationRuntime
-	resultReferences toolscontract.ResultReferenceStore
-	pathArchive      PathArchive
-	ownedResults     *ownedResultReferences
-	queries          *sessionQueries
-	closed           bool
-	closeErr         error
+	mu          sync.RWMutex
+	root        string
+	source      graph_store.ContextReadSessionProvider
+	closer      io.Closer
+	runtime     *SourceOperationRuntime
+	pathArchive PathArchive
+	queries     *sessionQueries
+	closed      bool
+	closeErr    error
 }
 
 // NewSession creates one public query owner without opening another backend.
@@ -55,11 +52,7 @@ func NewSession(config SessionConfig) (*Session, error) {
 	if config.Source == nil {
 		return nil, toolscontract.ErrNilStore
 	}
-	session := &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime(), queries: newSessionQueries(), resultReferences: config.ResultReferences, pathArchive: config.PathArchive}
-	if session.resultReferences == nil {
-		session.ownedResults = &ownedResultReferences{}
-		session.resultReferences = session.ownedResults
-	}
+	session := &Session{root: config.Root, source: config.Source, closer: config.Closer, runtime: NewSourceOperationRuntime(), queries: newSessionQueries(), pathArchive: config.PathArchive}
 	return session, nil
 }
 
@@ -91,7 +84,7 @@ func (s *Session) WithService(ctx context.Context, fn func(*Service) error) erro
 
 // withSnapshot binds discovery, source and flow operations to the same overlay reader.
 func (s *Session) withSnapshot(ctx context.Context, reader graph_store.ContextReader, facts *graphquery.EnrichedFactSet, fn func(*Service) error) error {
-	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: reader, Facts: facts, Root: s.root, Runtime: s.runtime, ResultReferences: s.resultReferences, PathArchive: s.pathArchive})
+	service, err := NewSnapshotService(ctx, SnapshotConfig{Reader: reader, Facts: facts, Root: s.root, Runtime: s.runtime, PathArchive: s.pathArchive})
 	if err != nil {
 		return err
 	}
@@ -115,9 +108,6 @@ func (s *Session) Close() error {
 	s.closed = true
 	s.queries.close()
 	s.closeErr = s.runtime.CloseSourceOperations()
-	if s.ownedResults != nil {
-		s.closeErr = errors.Join(s.closeErr, s.ownedResults.Close())
-	}
 	if s.closer != nil {
 		s.closeErr = errors.Join(s.closeErr, s.closer.Close())
 	}

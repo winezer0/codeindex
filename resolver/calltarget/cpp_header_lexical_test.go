@@ -35,7 +35,7 @@ func TestCppHeaderNamesRequireNamespaceEvidence(t *testing.T) {
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			key := importBindingFileKey{scopeID: caller.ScopeID, filePath: caller.FilePath}
 			ctx.bindingsByFile[key] = []graph_store.ImportBinding{{Language: basetypes.LanguageCpp, TargetUnitID: callee.UnitID, ResolutionState: basetypes.ResolutionResolved, StartLine: 1}}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "choose", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "choose"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "choose", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "choose"}}
 			require.False(t, cppLexicalBlocked(ctx, edge, "choose"))
 			visible, applicable := cppLexicalCandidate(ctx, edge, callee)
 			require.True(t, applicable)

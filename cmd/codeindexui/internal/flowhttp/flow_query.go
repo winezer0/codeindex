@@ -66,7 +66,10 @@ func publishFlowReferences(ctx context.Context, service *codequery.Service, refs
 				return toolscontract.ErrRevisionMismatch
 			}
 			for _, edge := range path.Edges {
-				if edge != nil && basetypes.IsCanonicalUnresolvedTarget(edge.To) && !endpoints[edge.To] {
+				if edge == nil || !edge.HasUnresolvedTarget() || endpoints[edge.To] {
+					continue
+				}
+				if _, err := basetypes.ParseNativeID(edge.To); err == nil {
 					endpoints[edge.To] = true
 					request.EndpointIDs = append(request.EndpointIDs, edge.To)
 				}

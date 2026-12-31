@@ -44,7 +44,7 @@ func TestPHPFunctionNamespacesSelectCanonicalSource(t *testing.T) {
 			}
 			addLexicalFile(t, store, caller, callerFacts)
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: name, NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaNamespace: "demo", basetypes.MetaLexicalName: name, basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceFunction}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: name, NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Meta: map[string]any{basetypes.MetaNamespace: "demo", basetypes.MetaLexicalName: name, basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceFunction}}
 			want := local.ID
 			switch mode {
 			case "global fallback":
@@ -68,7 +68,7 @@ func TestPHPFunctionNamespacesSelectCanonicalSource(t *testing.T) {
 			}
 			require.True(t, resolvePHPSourceFunction(ctx, edge, name))
 			if mode == "conditional source" || mode == "ambiguous source" || mode == "stale target" {
-				require.True(t, basetypes.IsUnresolvedTarget(edge.To), "conditional declaration cannot be promoted to a known source")
+				require.True(t, edge.HasUnresolvedTarget(), "conditional declaration cannot be promoted to a known source")
 				return
 			}
 			require.Equal(t, want, edge.To)

@@ -64,7 +64,7 @@ func TestReceiverContentAndOriginIdentity(t *testing.T) {
 // TestReceiverOriginContentBoundary keeps unresolved alias reads outside an origin-guarded content effect.
 func TestReceiverOriginContentBoundary(t *testing.T) {
 	call := &basetypes.Edge{
-		To:       (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "string", TypeName: "ResponseBody", PkgName: "okhttp3", Language: basetypes.LanguageJava, IsResolved: true}).ToNodeID(),
+		To:       (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "string", TypeName: "ResponseBody", PkgName: "okhttp3", Language: basetypes.LanguageJava, IsResolved: true}).InitToNodeID(),
 		ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0)), TargetModuleClass: basetypes.ModuleDependency,
 		Meta: map[string]any{basetypes.MetaCallReceiverValues: []string{"body"}, basetypes.MetaCallReceiverContentValues: []string{"body", "opaque-read"}},
 	}

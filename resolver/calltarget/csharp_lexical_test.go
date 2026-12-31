@@ -24,7 +24,7 @@ func TestCSharpUncertainReceiverCannotConfirm(t *testing.T) {
 				addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "client", Kind: basetypes.LexicalVariable, TypeName: "Client", Declaration: at, VisibleFrom: at, InitializedAt: &initialized}})
 			}
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Send", TypeName: "client", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Send", TypeName: "client", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 1, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
 			require.Equal(t, state != "bound", lexicalBuiltinShadow(ctx, edge, "Send"))
 			if state != "bound" {
 				require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, "Send"))
@@ -61,7 +61,7 @@ func TestCSharpGlobalBoundaryScopeIsolation(t *testing.T) {
 	}
 	ctx = mustBuildResolverContext(t, t.Context(), store)
 	for _, caller := range []*basetypes.Node{first, &second} {
-		edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Pick", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1}
+		edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Pick", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1}
 		require.Equal(t, caller == first, csharpLexicalBlocked(ctx, edge, "Pick"))
 	}
 }
@@ -91,7 +91,7 @@ func TestCSharpDeclaredReceiverTypes(t *testing.T) {
 				{Name: "Alpha", Namespace: basetypes.LexicalNamespaceType, Kind: tc.kind, TypeName: tc.typeName, Declaration: at, VisibleFrom: at, InitializedAt: &typeReady},
 			})
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Send", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Send", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "client"}}
 			require.Equal(t, tc.blocked, csharpLexicalBlocked(ctx, edge, "Send"))
 		})
 	}
@@ -107,7 +107,7 @@ func TestCSharpSameSpelledTypesRemainUnknown(t *testing.T) {
 	at := basetypes.LexicalPosition{Line: 2, Column: 1}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "value", Kind: basetypes.LexicalParameter, TypeName: "Slot", Declaration: at, VisibleFrom: at, InitializedAt: &at}})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "value"}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "value"}}
 	require.True(t, csharpLexicalBlocked(ctx, edge, "Hit"))
 	delete(ctx.nodesByName, "Slot")
 	require.False(t, csharpLexicalBlocked(ctx, edge, "Hit"))
@@ -121,7 +121,7 @@ func TestCSharpCallableDeclarationIdentity(t *testing.T) {
 	at := basetypes.LexicalPosition{Line: 2, Column: 7}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "Pick", Kind: basetypes.LexicalFunction, Declaration: at, VisibleFrom: at, InitializedAt: &at}})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Pick", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "Pick", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID(), SourceFile: caller.FilePath, Line: 8, SourceCol: 1}
 	for _, tc := range []struct {
 		file, declaration string
 		want              bool

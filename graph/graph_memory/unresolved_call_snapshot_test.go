@@ -16,7 +16,7 @@ func TestUnresolvedCallSnapshotRetainsValidationAndIsolation(t *testing.T) {
 	g := New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction}
 	target := &basetypes.Node{ID: "target", Kind: basetypes.KindFunction}
-	to := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", Language: basetypes.LanguageGo}).ToNodeID()
+	to := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", Language: basetypes.LanguageGo}).InitToNodeID()
 	call := &basetypes.Edge{From: caller.ID, To: to, Kind: basetypes.EdgeCalls, Meta: map[string]any{"nested": []string{"live"}}}
 	other := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeReferences}
 	require.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{caller, target}, []*basetypes.Edge{call, other}))
@@ -55,7 +55,7 @@ func BenchmarkCrossRepoInputSnapshot(b *testing.B) {
 	for i := range nodes {
 		nodes[i] = &basetypes.Node{ID: fmt.Sprintf("node-%d", i), Kind: basetypes.KindFunction, Meta: map[string]any{"attrs": []string{"caller", "scope", "evidence"}}}
 	}
-	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", Language: basetypes.LanguageGo}).ToNodeID()
+	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", Language: basetypes.LanguageGo}).InitToNodeID()
 	edges := make([]*basetypes.Edge, 8192)
 	for i := range edges {
 		from := nodes[(i/2)%len(nodes)].ID

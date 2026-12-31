@@ -56,7 +56,7 @@ func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 	id := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		StartLine: 1, StartCol: 1, ScopeID: "other-scope", IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	err = g.AddNodeContext(ctx, &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",

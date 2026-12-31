@@ -29,12 +29,9 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 	if req.ID != "" {
 		// An explicit node ID is already an exact identity. Resolve it by primary key
 		// instead of sending it through fuzzy/text candidate discovery.
-		n, err = readNode(ctx, s.store, req.ID)
+		n, err = s.resolveNodeID(ctx, req.ID, filter)
 		if err != nil {
 			return toolscontract.SymbolContextResult{}, err
-		}
-		if !nodeMatchesScopeFilter(n, filter) {
-			return toolscontract.SymbolContextResult{}, toolscontract.ErrNodeNotFound
 		}
 	} else {
 		n, err = s.resolveNodeSearch(ctx, query, filter)

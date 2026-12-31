@@ -177,7 +177,7 @@ func checkUnknownCallbackParameter(t *testing.T, graph graph_store.Store) {
 	} {
 		require.NoError(t, graph.AddNodeContext(ctx, node))
 	}
-	require.NoError(t, graph.AddEdgeContext(ctx, &basetypes.Edge{From: "parameter", To: basetypes.ToNodeFromID(callbackID).ToNodeID(), Kind: basetypes.EdgeParamOf}))
+	require.NoError(t, graph.AddEdgeContext(ctx, &basetypes.Edge{From: "parameter", To: callbackID, Kind: basetypes.EdgeParamOf}))
 	pass := materializer{graph: graph}
 	invocation := Invocation{
 		Call:      &basetypes.Edge{From: "owner", SourceFile: "flow.js", Line: 3, SourceCol: 4, Meta: map[string]any{basetypes.MetaCallReceiverValues: []string{"receiver"}}},

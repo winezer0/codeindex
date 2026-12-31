@@ -47,7 +47,7 @@ func javaPathGraph(t *testing.T) (*ResolverContext, map[string]*basetypes.Node) 
 // TestJavaReturnChainBoundaries requires one supplying call, type and owned member.
 func TestJavaReturnChainBoundaries(t *testing.T) {
 	ctx, nodes := javaPathGraph(t)
-	edge := &basetypes.Edge{From: nodes["caller"].ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "value", Language: basetypes.LanguageJava}).ToNodeID(), Kind: basetypes.EdgeReads, Meta: map[string]any{
+	edge := &basetypes.Edge{From: nodes["caller"].ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "value", Language: basetypes.LanguageJava}).InitToNodeID(), Kind: basetypes.EdgeReads, Meta: map[string]any{
 		basetypes.MetaReceiverCallSite: "other\x00source\x001\x002", basetypes.MetaReceiverFieldPath: "child",
 	}}
 	require.Equal(t, nodes["factory"], javaReturnChainCall(ctx, edge))
@@ -58,7 +58,7 @@ func TestJavaReturnChainBoundaries(t *testing.T) {
 	require.True(t, changed)
 	require.Equal(t, nodes["value"].ID, edge.To)
 	edge.Kind = basetypes.EdgeCalls
-	edge.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "execute", Language: basetypes.LanguageJava}).ToNodeID()
+	edge.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "execute", Language: basetypes.LanguageJava}).InitToNodeID()
 	changed, err = New(newTestStore()).resolveJavaReturnChainEdge(ctx, edge)
 	require.NoError(t, err)
 	require.True(t, changed)
@@ -69,7 +69,7 @@ func TestJavaReturnChainBoundaries(t *testing.T) {
 	require.Equal(t, nodes["Leaf"], javaReturnChainType(ctx, nodes["factory"], "p.Leaf"))
 	require.False(t, javaReturnChainMethodMember(ctx, nodes["caller"], nodes["Leaf"]))
 	require.False(t, javaReturnChainMarked(nil))
-	edge.To = (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "value", Language: basetypes.LanguageJava}).ToNodeID()
+	edge.To = (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "value", Language: basetypes.LanguageJava}).InitToNodeID()
 	edge.Kind = basetypes.EdgeArgOf
 	edge.Meta[basetypes.MetaCallerCallable] = nodes["caller"].ID
 	require.Equal(t, nodes["value"], javaReturnChainField(ctx, edge, "value"))
@@ -82,7 +82,7 @@ func TestJavaReturnChainBoundaries(t *testing.T) {
 // TestJavaInheritedFieldBoundaries checks declaration hiding, access and exact parent evidence.
 func TestJavaInheritedFieldBoundaries(t *testing.T) {
 	ctx, nodes := javaPathGraph(t)
-	edge := &basetypes.Edge{From: nodes["caller"].ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "child", Language: basetypes.LanguageJava}).ToNodeID(), Kind: basetypes.EdgeReads, Meta: map[string]any{basetypes.MetaScopeParent: "Parent"}}
+	edge := &basetypes.Edge{From: nodes["caller"].ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "child", Language: basetypes.LanguageJava}).InitToNodeID(), Kind: basetypes.EdgeReads, Meta: map[string]any{basetypes.MetaScopeParent: "Parent"}}
 	require.True(t, javaInheritedFieldEdge(edge))
 	require.Equal(t, nodes["child"], javaInheritedFieldCandidate(ctx, edge))
 	for _, tc := range []struct {
@@ -100,7 +100,7 @@ func TestJavaInheritedFieldBoundaries(t *testing.T) {
 	nodes["child"].Meta[basetypes.MetaVisibility] = basetypes.VisibilityPublic
 	edge.Kind = basetypes.EdgeArgOf
 	edge.Meta[basetypes.MetaCallerCallable] = nodes["caller"].ID
-	edge.From = (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "child", TypeName: "Parent", Language: basetypes.LanguageJava}).ToNodeID()
+	edge.From = (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "child", TypeName: "Parent", Language: basetypes.LanguageJava}).InitToNodeID()
 	field, handled := javaInheritedFieldSourceCandidate(ctx, edge)
 	require.True(t, handled)
 	require.Equal(t, nodes["child"], field)
@@ -127,7 +127,7 @@ func TestJavaParentIdentityBoundaries(t *testing.T) {
 	ctx.importAliasesByFile[key] = map[string]importedSymbol{"Alias": {importPath: "p.Parent"}}
 	require.True(t, javaParentNameMatches(ctx, child, "Alias", parent))
 	for _, pkg := range []string{"", "p.Parent"} {
-		ctx.outEdgesByNode[child.ID] = []*basetypes.Edge{{From: child.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Parent", PkgName: pkg}).ToNodeID(), Kind: basetypes.EdgeExtends}}
+		ctx.outEdgesByNode[child.ID] = []*basetypes.Edge{{From: child.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Parent", PkgName: pkg}).InitToNodeID(), Kind: basetypes.EdgeExtends}}
 		require.True(t, javaDeclaredParent(ctx, child, parent))
 	}
 	require.Nil(t, javaInheritedFieldCandidateFrom(ctx, nodes["caller"].ID, "Parent", "missing"))

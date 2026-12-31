@@ -77,10 +77,10 @@ func modelResultOrigin(invocation Invocation, edge *basetypes.Edge, model *baset
 	if call == nil || model == nil || edge == nil || edge.Meta[basetypes.MetaValueProof] != basetypes.ValueProofVerified ||
 		basetypes.IsCandidateValueEdge(edge) || edge.Meta[basetypes.MetaValueAssumption] != nil ||
 		basetypes.IsCandidateValueEdge(call) || call.Meta[basetypes.MetaValueAssumption] != nil ||
-		!basetypes.IsResolvedTarget(call.From) || !basetypes.IsResolvedTarget(call.To) ||
+		call.From == "" || !invocation.calleeIdentity().IsResolved ||
 		call.SourceFile == "" || call.Line <= 0 || call.SourceCol <= 0 ||
 		!basetypes.IsResolvedEdge(call) ||
-		!basetypes.IsResolvedTarget(edge.From) || !basetypes.IsResolvedTarget(edge.To) ||
+		edge.From == "" || edge.To == "" || edge.UnresolvedSource != nil || edge.HasUnresolvedTarget() ||
 		!SameInvocation(call, edge) || bindingConflicts(call, edge) {
 		return basetypes.OriginASTInferred
 	}

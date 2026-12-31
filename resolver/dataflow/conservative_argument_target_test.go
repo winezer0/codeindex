@@ -12,8 +12,8 @@ func TestConservativeArgumentTargetRequiresPreservedIdentity(t *testing.T) {
 	original := basetypes.ToNode{NodeKind: basetypes.KindMethod, TypeName: "*", Method: "then", Language: basetypes.LanguageTypeScript}
 	normalized := original
 	normalized.Name = "then"
-	argument := &basetypes.Edge{To: "different", Meta: map[string]any{basetypes.MetaCalleeTarget: original.ToNodeID()}}
-	call := &basetypes.Edge{To: normalized.ToNodeID()}
+	argument := &basetypes.Edge{To: "different", Meta: map[string]any{basetypes.MetaCalleeTarget: original.InitToNodeID()}}
+	call := &basetypes.Edge{To: normalized.InitToNodeID()}
 	require.True(t, conservativeArgumentTarget(call, argument))
 	for _, mutate := range []func(*basetypes.ToNode){
 		func(target *basetypes.ToNode) { target.Method = "catch" },
@@ -23,10 +23,10 @@ func TestConservativeArgumentTargetRequiresPreservedIdentity(t *testing.T) {
 	} {
 		changed := normalized
 		mutate(&changed)
-		call.To = changed.ToNodeID()
+		call.To = changed.InitToNodeID()
 		require.False(t, conservativeArgumentTarget(call, argument))
 	}
-	call.To = normalized.ToNodeID()
+	call.To = normalized.InitToNodeID()
 	argument.Meta = nil
 	require.False(t, conservativeArgumentTarget(call, argument))
 }
@@ -46,8 +46,8 @@ func TestConservativeArgumentTargetStillRequiresCallOccurrence(t *testing.T) {
 }
 
 func TestConservativeArgumentTargetBindsResolvedCallByOccurrence(t *testing.T) {
-	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf", PkgName: "fmt", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.ToNodeID()
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", PkgName: "fmt", Language: basetypes.LanguageGo}.ToNodeID()
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", QualName: "fmt.Sprintf", PkgName: "fmt", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}.InitToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", PkgName: "fmt", Language: basetypes.LanguageGo}.InitToNodeID()
 	call := &basetypes.Edge{From: "owner", To: resolved, SourceFile: "handler.go", Line: 8, SourceCol: 9,
 		Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occ"}}
 	argument := &basetypes.Edge{From: "input", To: unresolved, SourceFile: "handler.go", Line: 8, SourceCol: 9,
@@ -61,7 +61,7 @@ func TestConservativeArgumentTargetBindsResolvedCallByOccurrence(t *testing.T) {
 		argument.Meta[key] = previous
 	}
 
-	wrongTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprint", QualName: "fmt.Sprint", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	wrongTarget := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprint", QualName: "fmt.Sprint", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
 	call.To = wrongTarget
 	require.Empty(t, conservativeInvocationFacts(call, []*basetypes.Edge{argument}, nil, false).arguments)
 }

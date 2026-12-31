@@ -13,7 +13,6 @@ import (
 	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 
-	"github.com/winezer0/codeindex/cmd/codeindexui/internal/graphview"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/webtest/httpfixture"
 	"github.com/winezer0/codeindex/cmd/codeindexui/internal/workspace"
 	"github.com/winezer0/codeindex/internal/testfixture"
@@ -72,39 +71,24 @@ func TestWebFlowQueriesReadPublishedIndex(t *testing.T) {
 				require.Equal(t, source, nodes[0].CanonicalID)
 				publishedPath := &flowPath{snapshotIdentity: before.SnapshotIdentity, nativePath: toolscontract.GraphPath{NodeIDs: []string{source}}}
 				truncatedPath := &flowPath{snapshotIdentity: before.SnapshotIdentity, nativePath: toolscontract.GraphPath{NodeIDs: []string{sink}, Truncated: true}}
-				endpoint := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "unresolved"}).ToNodeID()
-				truncatedPath.Edges = []*graphview.Relation{{To: endpoint}}
 				var refs map[string]toolscontract.ShortReference
 				require.NoError(t, publishFlowReferences(t.Context(), service, &refs, nil, []*flowPath{publishedPath, truncatedPath}))
 				require.Nil(t, truncatedPath.PathRef)
-				endpointRef, found := refs[endpoint]
-				require.True(t, found)
-				endpoints, err := service.ResolveRefs(t.Context(), endpointRef.Scope, []toolscontract.ReferenceLookup{{Reference: endpointRef, Kind: shortref.Endpoint}})
-				require.NoError(t, err)
-				require.Len(t, endpoints, 1)
-				require.NoError(t, endpoints[0].Err)
-				require.Equal(t, endpoint, endpoints[0].CanonicalID)
 				body, err := json.Marshal(publishedPath)
 				require.NoError(t, err)
 				var decoded flowPath
 				require.NoError(t, json.Unmarshal(body, &decoded))
 				require.NotNil(t, decoded.PathRef)
-				resolved, err := service.ResolveRefs(t.Context(), decoded.PathRef.Scope, []toolscontract.ReferenceLookup{{Reference: *decoded.PathRef, Kind: shortref.Path}})
-				require.NoError(t, err)
-				require.Len(t, resolved, 1)
-				require.NoError(t, resolved[0].Err)
 				canonicalID, err := toolscontract.EvidencePathID(publishedPath.nativePath)
 				require.NoError(t, err)
-				require.Equal(t, canonicalID, resolved[0].CanonicalID)
+				require.Equal(t, canonicalID, decoded.PathRef.Value)
+				require.Equal(t, before.SnapshotIdentity, decoded.PathRef.Scope.Snapshot)
 				for _, path := range append(published.Paths, published.DataPaths...) {
-					if path.PathRef == nil {
-						continue
+					if path.PathRef != nil {
+						_, err := basetypes.ParseNativeID(path.PathRef.Value)
+						require.NoError(t, err)
+						require.Equal(t, before.SnapshotIdentity, path.PathRef.Scope.Snapshot)
 					}
-					paths, err := service.ResolveRefs(t.Context(), path.PathRef.Scope, []toolscontract.ReferenceLookup{{Reference: *path.PathRef, Kind: shortref.Path}})
-					require.NoError(t, err)
-					require.Len(t, paths, 1)
-					require.NoError(t, paths[0].Err)
-					require.NotEmpty(t, paths[0].CanonicalID)
 				}
 				return nil
 			}))

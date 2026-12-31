@@ -18,13 +18,14 @@ type asyncLifecycleGraph struct {
 	t     *testing.T
 	graph *graph_memory.Graph
 	ids   map[string]string
+	scope string
 }
 
 // newAsyncLifecycleGraph supplies canonical values and real callable ownership for lifecycle tests.
 func newAsyncLifecycleGraph(t *testing.T, language string) asyncLifecycleGraph {
 	scopeID, err := scope.BuildScopeID("workspace", "app", ".")
 	require.NoError(t, err)
-	h := asyncLifecycleGraph{t: t, graph: graph_memory.New(), ids: map[string]string{}}
+	h := asyncLifecycleGraph{t: t, graph: graph_memory.New(), ids: map[string]string{}, scope: scopeID}
 	for _, name := range []string{"owner", "callback", "parameter", "input", "handle", "other", "output"} {
 		kind := basetypes.KindLocal
 		if name == "owner" {
@@ -58,7 +59,7 @@ func (h asyncLifecycleGraph) invocation(target basetypes.ToNode, site, output st
 	target.IsResolved, target.SystemLayer = true, basetypes.SystemLayerStdlib
 	library := &basetypes.Node{Kind: target.NodeKind, Name: target.Name, PkgName: target.PkgName, TypeName: target.TypeName,
 		Language: target.Language, SystemLayer: target.SystemLayer, ModuleClass: basetypes.ModuleStandardLibrary,
-		ScopeID: basetypes.ToNodeFromID(h.ids["owner"]).ScopeID, WorkspaceID: "workspace", RepoPrefix: "app", ProjectID: "."}
+		ScopeID: h.scope, WorkspaceID: "workspace", RepoPrefix: "app", ProjectID: "."}
 	library.InitNodeID()
 	require.NoError(h.t, h.graph.AddNodeContext(h.t.Context(), library))
 	call := &basetypes.Edge{Kind: basetypes.EdgeCalls, From: h.ids["owner"], To: library.ID, SourceFile: "flow", Line: line, SourceCol: 1,
@@ -104,7 +105,9 @@ func TestAsyncCallbackCoordinator(t *testing.T) {
 			target := basetypes.ToNode{Language: basetypes.LanguageJava, NodeKind: basetypes.KindMethod, PkgName: "java.util.concurrent", TypeName: "CompletableFuture", Name: "supplyAsync"}
 			call, result := h.invocation(target, "schedule", "handle", 2)
 			argument := h.argument(call, "callback", 1)
-			policy := asyncReceiverContext{counts: map[string]int{}}
+			callees, err := readAsyncCallees(t.Context(), h.graph, []*basetypes.Edge{result}, []*basetypes.Edge{argument})
+			require.NoError(t, err)
+			policy := asyncReceiverContext{counts: map[string]int{}, callees: callees}
 			ctx, sentinel := t.Context(), errors.New("async policy failed")
 			var wantError error
 			switch name {
@@ -135,7 +138,7 @@ func TestAsyncCallbackCoordinator(t *testing.T) {
 				cancel()
 				wantError = context.Canceled
 			}
-			err := materializeAsyncCallbacks(ctx, h.graph, []*basetypes.Edge{result}, []*basetypes.Edge{argument}, policy)
+			err = materializeAsyncCallbacks(ctx, h.graph, []*basetypes.Edge{result}, []*basetypes.Edge{argument}, policy)
 			if name == "budget" {
 				require.EqualError(t, err, basetypes.GapValueBindingBudget)
 			} else if wantError != nil {
@@ -182,7 +185,10 @@ func TestAsyncDeferredLifecycle(t *testing.T) {
 			getter.Name = "getReturn"
 			_, consumed := h.invocation(getter, "consume", "output", 4)
 			consumed.Meta[basetypes.MetaCallReceiverValues] = []string{h.ids["handle"]}
-			policy := asyncReceiverContext{counts: map[string]int{}}
+			returns, arguments := []*basetypes.Edge{saved, consumed}, []*basetypes.Edge{argument}
+			callees, err := readAsyncCallees(t.Context(), h.graph, returns, arguments)
+			require.NoError(t, err)
+			policy := asyncReceiverContext{counts: map[string]int{}, callees: callees}
 			if name == "constructor budget" || name == "consume budget" || name == "recorded budget" {
 				policy.limits = func(string) (int, error) { return 1, nil }
 				if name == "constructor budget" {
@@ -192,7 +198,7 @@ func TestAsyncDeferredLifecycle(t *testing.T) {
 					policy.recordBudget = func(*resolver.ValueBindingBudgetError) error { return nil }
 				}
 			}
-			err = materializeAsyncDeferred(t.Context(), h.graph, []*basetypes.Edge{saved, consumed}, []*basetypes.Edge{argument}, policy)
+			err = materializeAsyncDeferred(t.Context(), h.graph, returns, arguments, policy)
 			if name == "constructor budget" || name == "consume budget" {
 				require.EqualError(t, err, basetypes.GapValueBindingBudget)
 			} else {
@@ -228,7 +234,9 @@ func TestAsyncCommunicationCoordinator(t *testing.T) {
 				_, err := h.graph.RemoveEdgeContext(t.Context(), h.ids["parameter"], h.ids["callback"], basetypes.EdgeParamOf)
 				require.NoError(t, err)
 			}
-			policy := asyncReceiverContext{counts: map[string]int{}}
+			callees, err := readAsyncCallees(t.Context(), h.graph, nil, arguments)
+			require.NoError(t, err)
+			policy := asyncReceiverContext{counts: map[string]int{}, callees: callees}
 			if name == "create budget" || name == "join budget" || name == "recorded budget" {
 				policy.limits = func(string) (int, error) { return 1, nil }
 				if name == "create budget" {
@@ -238,7 +246,7 @@ func TestAsyncCommunicationCoordinator(t *testing.T) {
 					policy.recordBudget = func(*resolver.ValueBindingBudgetError) error { return nil }
 				}
 			}
-			err := materializeAsyncCommunication(t.Context(), h.graph, arguments, policy)
+			err = materializeAsyncCommunication(t.Context(), h.graph, arguments, policy)
 			if name == "missing input parameter" {
 				require.EqualError(t, err, basetypes.GapValueDefinitionMissing)
 			} else if name == "create budget" || name == "join budget" {

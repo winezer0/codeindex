@@ -68,7 +68,7 @@ func TestCFieldRequiresExactReceiverAndHeaderMember(t *testing.T) {
 				second.ID = "another-member"
 				ctx.nodesByName["value"] = append(ctx.nodesByName["value"], &second)
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "value", TypeName: "Alpha", Language: basetypes.LanguageC, NodeKind: basetypes.KindField}).ToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 10, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "p"}}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "value", TypeName: "Alpha", Language: basetypes.LanguageC, NodeKind: basetypes.KindField}).InitToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 10, SourceCol: 1, Meta: map[string]any{basetypes.MetaLexicalName: "p"}}
 			if mode == "write" {
 				edge.Kind = basetypes.EdgeWrites
 			}

@@ -33,7 +33,9 @@ func TestReturnedLocalReceiverWalk(t *testing.T) {
 				basetypes.MetaValueBindingTarget: local.ID, basetypes.MetaMemoryLocation: parameter.ID}
 			facts := &ExecutionFacts{Calls: []*basetypes.Edge{call}, Returns: []*basetypes.Edge{result}, ReturnAliases: []*basetypes.Edge{returned},
 				Arguments: []*basetypes.Edge{executionTestArgument(call, input.ID, parameter.ID, 1)}}
-			pass := materializer{graph: graph_memory.New(), used: map[string]int{}, files: map[string][]*basetypes.Node{"state.go": {binding}},
+			graph := graph_memory.New()
+			require.NoError(t, graph.AddBatchContext(t.Context(), []*basetypes.Node{owner, helper, parameter, local, output, input}, nil))
+			pass := materializer{graph: graph, used: map[string]int{}, files: map[string][]*basetypes.Node{"state.go": {binding}},
 				policy: Policy{Execution: facts, ValuesMatchOwner: func(context.Context, string, []string) (bool, error) { return true, nil }}}
 			ctx, sentinel := t.Context(), errors.New("returned reference unavailable")
 			var wantError error

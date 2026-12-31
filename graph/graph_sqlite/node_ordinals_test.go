@@ -27,6 +27,7 @@ func TestNodeOrdinalsPersistence(t *testing.T) {
 		Kind: basetypes.KindFunction, Name: "A", ScopeID: scopeID,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 	})
+	node.ID = node.IdentityTarget().InitToNodeID()
 	require.NoError(t, s.AddNodeContext(ctx, node))
 	require.NoError(t, s.AddNodeContext(ctx, node))
 	before, ordinals, err := s.NodeOrdinalsContext(ctx, []string{node.ID, "missing", node.ID})
@@ -67,6 +68,8 @@ func TestNodeOrdinalsShadowPublication(t *testing.T) {
 		Kind: basetypes.KindFunction, Name: "B", ScopeID: scopeID,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 	})
+	a.ID = a.IdentityTarget().InitToNodeID()
+	b.ID = b.IdentityTarget().InitToNodeID()
 	require.NoError(t, s.AddNodeContext(ctx, a))
 	require.NoError(t, s.AddNodeContext(ctx, b))
 	require.NoError(t, s.SetRepoIndexStateContext(ctx, ordinalTestIndexState(scopeID)))

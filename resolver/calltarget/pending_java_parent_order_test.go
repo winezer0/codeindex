@@ -142,7 +142,7 @@ func TestPendingJavaInheritedFieldResolutionIgnoresSameNameParentOrder(t *testin
 				fact := basetypes.DataflowFact{
 					Kind: basetypes.EdgeArgOf, TargetID: sink.ID, CallerCallable: owner.ID,
 					SourceFile: owner.FilePath, Line: 10,
-					SourceKey: basetypes.ToNode{NodeKind: basetypes.KindField, Name: field.Name, TypeName: fieldParent.PkgName + ".Parent", Language: basetypes.LanguageJava, ScopeID: child.ScopeID, IsResolved: false}.ToNodeID(),
+					SourceKey: basetypes.ToNode{NodeKind: basetypes.KindField, Name: field.Name, TypeName: fieldParent.PkgName + ".Parent", Language: basetypes.LanguageJava, ScopeID: child.ScopeID, IsResolved: false}.InitToNodeID(),
 				}
 				pendingCtx, err := resolver.buildPendingResolverContext(t.Context())
 				require.NoError(t, err)

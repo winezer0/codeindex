@@ -129,11 +129,16 @@ func materializeContainerFactories(ctx context.Context, graph graph_store.Contex
 		}
 	}
 	facts := factoryResultContext{arguments: arguments, references: references, limits: limits, recordBudget: recordBudget, states: map[string]*valueflow.State{}}
+	callees, err := readAsyncCallees(ctx, graph, returns, nil)
+	if err != nil {
+		return err
+	}
+	lookup := asyncReceiverContext{callees: callees}
 	for _, result := range returns {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		target := basetypes.ToNodeFromID(result.From)
+		target := lookup.callee(result.From)
 		if target.SystemLayer != basetypes.SystemLayerStdlib || !target.IsResolved {
 			continue
 		}

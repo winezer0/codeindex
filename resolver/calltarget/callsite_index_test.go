@@ -76,7 +76,7 @@ func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testi
 	target := basetypes.ToNode{
 		Name: "Box", Language: basetypes.LanguageTypeScript, NodeKind: basetypes.KindType,
 		IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0)),
-	}.ToNodeID()
+	}.InitToNodeID()
 	edges := []*basetypes.Edge{
 		{From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "ConstructorSites.ts", Line: 3, SourceCol: 31, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0))},
 		{From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "ConstructorSites.ts", Line: 3, SourceCol: 42, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0))},
@@ -90,7 +90,7 @@ func TestDeduplicateUnresolvedCallsitesUsesSourceColumnForEveryLanguage(t *testi
 // TestDeduplicateUnresolvedCallsitesPreservesNestedOccurrences protects chained calls sharing one source column.
 func TestDeduplicateUnresolvedCallsitesPreservesNestedOccurrences(t *testing.T) {
 	target := basetypes.ToNode{Name: "then", Language: basetypes.LanguageTypeScript, NodeKind: basetypes.KindMethod,
-		IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}.ToNodeID()
+		IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))}.InitToNodeID()
 	makeCall := func(occurrence string) *basetypes.Edge {
 		return &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.ts", Line: 12, SourceCol: 2,
 			ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1)), Meta: map[string]any{
@@ -136,7 +136,7 @@ func TestIsResolvedCallEdgeRejectsConflictingReceiver(t *testing.T) {
 				From: "caller", To: target.ID, Kind: basetypes.EdgeCalls,
 				Meta: receiverTypeMeta(tt.receiverType),
 			}
-			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{}}
+			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{target.ID: target}}
 			require.Equal(t, tt.want, isResolvedCallEdge(ctx, edge))
 		})
 	}

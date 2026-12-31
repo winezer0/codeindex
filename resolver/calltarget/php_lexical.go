@@ -8,7 +8,7 @@ import (
 
 // phpLexicalBlocked keeps variable calls and uncertain slots separate from ordinary functions.
 func phpLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edgeLanguage(edge) != basetypes.LanguagePHP {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguagePHP {
 		return false
 	}
 	selected, _ := edge.Meta[basetypes.MetaLexicalName].(string)
@@ -37,10 +37,10 @@ func phpLexicalBlocked(ctx *ResolverContext, edge *basetypes.Edge, name string) 
 
 // phpLexicalCandidate filters source identities after PHP namespace lookup.
 func phpLexicalCandidate(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) (bool, bool) {
-	if edgeLanguage(edge) != basetypes.LanguagePHP || node == nil || node.FilePath == "" || isBuiltinNode(node) {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguagePHP || node == nil || node.FilePath == "" || isBuiltinNode(node) {
 		return false, false
 	}
-	name := edge.TargetIdentity().Name
+	name := ctx.targetIdentity(edge).Name
 	if phpLexicalBlocked(ctx, edge, name) {
 		return true, true
 	}

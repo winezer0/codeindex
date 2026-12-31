@@ -70,8 +70,13 @@ func PrepareResolvedTarget(node *basetypes.Node, edge *basetypes.Edge) (EdgeRein
 		node.InitNodeID()
 	}
 	reindex, changed := PrepareRetargetEdge(edge, node.ID)
-	if changed && reindex.Edge.ResolutionState != basetypes.ResolutionExternal {
-		reindex.Edge.ResolutionState = basetypes.ResolutionResolved
+	if changed {
+		if reindex.Edge.ResolutionState != basetypes.ResolutionExternal {
+			reindex.Edge.ResolutionState = basetypes.ResolutionResolved
+		}
+		if reindex.Edge.Origin == basetypes.OriginASTInferredFallback {
+			reindex.Edge.Origin = basetypes.OriginASTInferred
+		}
 	}
 	return reindex, changed, nil
 }

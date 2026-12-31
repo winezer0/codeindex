@@ -82,12 +82,12 @@ func TestSystemCallGovernanceNative(t *testing.T) {
 			}
 			require.Empty(t, result.Boundaries)
 			require.Len(t, result.Nodes, 1)
-			identity := basetypes.ToNodeFromID(result.Nodes[0].ID)
-			actual := result.Nodes[0].QualName
+			node := result.Nodes[0]
+			actual := node.QualName
 			if actual == "" {
-				actual = identity.SymbolName()
-				if identity.TypeName != "" {
-					actual = identity.TypeName + "." + actual
+				actual = node.Name
+				if node.TypeName != "" {
+					actual = node.TypeName + "." + actual
 				}
 			}
 			require.Equal(t, tc.target, actual)

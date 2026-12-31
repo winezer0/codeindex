@@ -109,8 +109,8 @@ func TestMemoryEndpointCollectionEquivalence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "External", ScopeID: scopeID}.ToNodeID()
-	unscopedUnresolved := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "external/package"}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "External", ScopeID: scopeID}.InitToNodeID()
+	unscopedUnresolved := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "external/package"}.InitToNodeID()
 	valid := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls}
 	unresolvedEdge := &basetypes.Edge{From: caller.ID, To: unresolved, Kind: basetypes.EdgeCalls}
 	malformed := &basetypes.Edge{From: "NODE::malformed", To: target.ID, Kind: basetypes.EdgeCalls}
@@ -195,7 +195,7 @@ func TestMemoryEndpointCapacityPrecedence(t *testing.T) {
 	changed := *candidate
 	changed.Name = "Different"
 	missing := makeNode("Candidate", 99)
-	edge := &basetypes.Edge{From: caller.ID, To: missing.ID, Kind: basetypes.EdgeCalls}
+	edge := &basetypes.Edge{From: caller.ID, To: missing.IdentityTarget().InitToNodeID(), Kind: basetypes.EdgeCalls}
 	for _, test := range []struct {
 		name       string
 		batch      []*basetypes.Node
@@ -252,7 +252,7 @@ func memoryEndpointCapacityFixture(tb testing.TB, mode string, edgeCount int) (*
 			from, to = nodes[i%len(nodes)].ID, nodes[(i+1)%len(nodes)].ID
 		}
 		if mode == "unique-unresolved" {
-			to = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: fmt.Sprintf("External%d", i), ScopeID: scopeID}.ToNodeID()
+			to = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: fmt.Sprintf("External%d", i), ScopeID: scopeID}.InitToNodeID()
 		}
 		edges[i] = &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls,
 			SourceFile: "main.go", Line: i + 1, Origin: basetypes.OriginTextMatched}

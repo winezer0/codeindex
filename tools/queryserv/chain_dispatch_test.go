@@ -85,12 +85,12 @@ func TestDispatchQueryNearbyView(t *testing.T) {
 			nodes = append(nodes, ifaceType, implType, &output)
 			// Use canonical target descriptors for every stored relation.
 			edges := []*basetypes.Edge{
-				{From: caller.ID, To: basetypes.ToNodeFromID(abstract.ID).ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 5, SourceCol: 3},
-				{From: body.ID, To: basetypes.ToNodeFromID(command.ID).ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 20, SourceCol: 7},
-				{From: body.ID, To: basetypes.ToNodeFromID(output.ID).ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 21, SourceCol: 7},
-				{From: implType.ID, To: basetypes.ToNodeFromID(ifaceType.ID).ToNodeID(), Kind: basetypes.EdgeImplements},
-				{From: abstract.ID, To: basetypes.ToNodeFromID(ifaceType.ID).ToNodeID(), Kind: basetypes.EdgeMemberOf},
-				{From: body.ID, To: basetypes.ToNodeFromID(implType.ID).ToNodeID(), Kind: basetypes.EdgeMemberOf},
+				{From: caller.ID, To: abstract.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 5, SourceCol: 3},
+				{From: body.ID, To: command.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 20, SourceCol: 7},
+				{From: body.ID, To: output.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 21, SourceCol: 7},
+				{From: implType.ID, To: ifaceType.ID, Kind: basetypes.EdgeImplements},
+				{From: abstract.ID, To: ifaceType.ID, Kind: basetypes.EdgeMemberOf},
+				{From: body.ID, To: implType.ID, Kind: basetypes.EdgeMemberOf},
 			}
 			service := dispatchService(t, backend == "sqlite", nodes, edges...)
 			request := toolscontract.FlowPathRequest{SourceIDs: []string{caller.ID}, TargetIDs: []string{command.ID, output.ID},

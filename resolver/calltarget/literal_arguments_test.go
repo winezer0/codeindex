@@ -34,7 +34,7 @@ func TestNilLiteralPackageEvidence(t *testing.T) {
 			key := lexicalPackageIdentity(caller.ScopeID, caller.FilePath, caller.PkgName, caller.Language)
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, lexical: &lexicalContext{packages: map[lexicalPackageKey]*lexicalPackage{key: pkg}}}
 			call := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath,
-				To:   (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Language: caller.Language}).ToNodeID(),
+				To:   (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Language: caller.Language}).InitToNodeID(),
 				Meta: map[string]any{basetypes.MetaCallNilArguments: []string{"1"}, basetypes.MetaCallNilBuiltinProven: true}}
 			refreshLiteralArguments(ctx, call)
 			require.Equal(t, sample.want, basetypes.CallArgumentIsLiteral(call.Meta, 1))

@@ -2,7 +2,6 @@ package toolscontract
 
 import (
 	"context"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/shortref"
@@ -10,8 +9,8 @@ import (
 )
 
 // ReferenceScope identifies the issuing namespace and exact query snapshot.
-// Namespace identifies the index for ordinal nodes and the result registry for
-// paths and temporary endpoints. Native node references use their snapshot as
+// Namespace identifies the index instance for historical ordinal nodes.
+// Live native graph references use their snapshot as
 // the namespace. Snapshot uses the complete query snapshot identity.
 type ReferenceScope struct {
 	Namespace string `json:"namespace"`
@@ -122,25 +121,6 @@ type ArchivedPathHoldReleaser interface {
 // ResultReferencePublisher publishes selected objects under the requested result lifetime.
 type ResultReferencePublisher interface {
 	PublishResultRefs(context.Context, ResultReferenceRequest) (ResultReferences, error)
-}
-
-// ResultReferenceStore owns publication and resolution outside the main graph.
-type ResultReferenceStore interface {
-	ResultReferencePublisher
-	Namespace() string
-	ResolveRefs(context.Context, ReferenceScope, []ReferenceLookup) ([]ReferenceBinding, error)
-}
-
-// ResultReferenceLease retains issued result references until release or the
-// registry's retention deadline.
-type ResultReferenceLease interface {
-	ExpiresAt() time.Time
-	Release(context.Context) error
-}
-
-// ResultReferenceLeaser reserves an already issued batch outside the graph database.
-type ResultReferenceLeaser interface {
-	LeaseResultRefs(context.Context, ReferenceScope, []ReferenceLookup) (ResultReferenceLease, error)
 }
 
 // ReferenceReader resolves published graph references without changing the graph.

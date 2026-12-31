@@ -15,9 +15,7 @@ func TestPHPVariableCallBoundaries(t *testing.T) {
 			caller := builtinBoundaryNode(t, "invoke", "caller.php", basetypes.LanguagePHP, basetypes.KindFunction)
 			closure := builtinBoundaryNode(t, "action", "caller.php", basetypes.LanguagePHP, basetypes.KindClosure)
 			closure.StartLine, closure.StartCol = 2, 12
-			identity := basetypes.ToNodeFromID(closure.ID)
-			identity.ID, identity.StartLine, identity.StartCol = "", 2, 12
-			closure.ID = identity.ToNodeID()
+			closure.InitNodeID()
 			at := basetypes.LexicalPosition{Line: closure.StartLine, Column: closure.StartCol}
 			fact := basetypes.LexicalBindingFact{Name: "action", Namespace: basetypes.LexicalNamespaceValue, Kind: basetypes.LexicalVariable, Declaration: at, VisibleFrom: at, InitializedAt: &at, Stable: true}
 			switch mode {
@@ -72,13 +70,14 @@ func TestPHPImportedArgumentUsesStructuralCallee(t *testing.T) {
 	caller := builtinBoundaryNode(t, "invoke", "caller.php", basetypes.LanguagePHP, basetypes.KindFunction)
 	callee := builtinBoundaryNode(t, "choose", "source.php", basetypes.LanguagePHP, basetypes.KindFunction)
 	call := &basetypes.Edge{From: caller.ID, To: callee.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 12, Origin: basetypes.OriginASTResolved}
-	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{call})}
-	arg := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguagePHP, NodeKind: basetypes.KindFunction}).ToNodeID(), Kind: basetypes.EdgeArgOf, SourceFile: caller.FilePath, Line: 4, SourceCol: 12, Meta: map[string]any{basetypes.MetaCallerCallable: caller.ID}}
+	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{call}), nodeByID: map[string]*basetypes.Node{caller.ID: caller, callee.ID: callee}}
+	arg := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "pick", Language: basetypes.LanguagePHP, NodeKind: basetypes.KindFunction}).InitToNodeID(), Kind: basetypes.EdgeArgOf, SourceFile: caller.FilePath, Line: 4, SourceCol: 12, Meta: map[string]any{basetypes.MetaCallerCallable: caller.ID}}
 	require.True(t, (&Resolver{}).resolveArgOfByCallsite(ctx, arg, "pick"))
 	require.Equal(t, callee.ID, arg.To)
 	require.Equal(t, call.Origin, arg.Origin)
 	parameter := builtinBoundaryNode(t, "input", "source.php", basetypes.LanguagePHP, basetypes.KindParam)
-	arg.To = parameter.ID
+	arg.SetTargetID(parameter.ID)
+	ctx.nodeByID[parameter.ID] = parameter
 	ctx.outEdgesByNode = map[string][]*basetypes.Edge{parameter.ID: {{From: parameter.ID, To: callee.ID, Kind: basetypes.EdgeParamOf}}}
 	require.False(t, (&Resolver{}).resolveArgOfByCallsite(ctx, arg, "input"))
 	require.Equal(t, parameter.ID, arg.To, "a correctly owned parameter remains the more precise endpoint")
@@ -90,9 +89,9 @@ func TestPHPMissingSnapshotInvalidatesBuiltin(t *testing.T) {
 	caller := builtinBoundaryNode(t, "invoke", "caller.php", basetypes.LanguagePHP, basetypes.KindFunction)
 	require.NoError(t, store.AddNodeContext(t.Context(), caller))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "strlen", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog, Meta: map[string]any{basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceFunction}}
+	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "strlen", NodeKind: basetypes.KindFunction, Language: basetypes.LanguagePHP, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog, Meta: map[string]any{basetypes.MetaLexicalNamespace: basetypes.LexicalNamespaceFunction}}
 	require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, "strlen"))
-	require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+	require.True(t, edge.HasUnresolvedTarget())
 	require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
 	require.Zero(t, edge.ResolutionEvidence&basetypes.EvidenceSystemCatalog)
 }

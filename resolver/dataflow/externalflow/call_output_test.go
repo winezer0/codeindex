@@ -26,8 +26,8 @@ func TestOpaqueOutputCallPolicy(t *testing.T) {
 }
 
 func TestOpaqueOutputSharesInvocationAcrossReads(t *testing.T) {
-	call := &basetypes.Edge{From: "owner", To: (basetypes.ToNode{NodeKind: basetypes.KindFunction,
-		Name: "emit", Language: basetypes.LanguagePHP}).ToNodeID(), Meta: map[string]any{basetypes.MetaOccurrenceID: "actual"}}
+	call := &basetypes.Edge{From: "owner", Meta: map[string]any{basetypes.MetaOccurrenceID: "actual"}}
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "emit", Language: basetypes.LanguagePHP})
 	site := outputSite{owner: "owner", occurrence: "actual"}
 	index := opaqueOutputIndex{
 		ports:   map[string][]*basetypes.Node{"emit": {{ID: "port1"}, {ID: "port2"}}},
@@ -81,9 +81,8 @@ func TestOpaqueOutputOccurrencesPreserveStorageForm(t *testing.T) {
 
 // TestOpaqueOutputCallRequiresItsOwnOccurrence prevents unrelated calls or owners from being joined.
 func TestOpaqueOutputCallRequiresItsOwnOccurrence(t *testing.T) {
-	call := &basetypes.Edge{From: "owner", To: (basetypes.ToNode{NodeKind: basetypes.KindFunction,
-		Name: "emit", Language: basetypes.LanguagePHP}).ToNodeID(),
-		Meta: map[string]any{basetypes.MetaOccurrenceID: "actual"}}
+	call := &basetypes.Edge{From: "owner", Meta: map[string]any{basetypes.MetaOccurrenceID: "actual"}}
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "emit", Language: basetypes.LanguagePHP})
 	port, read := &basetypes.Node{ID: "port"}, &basetypes.Node{ID: "read"}
 	index := opaqueOutputIndex{ports: map[string][]*basetypes.Node{"emit": {port}},
 		reads: map[outputSite][]*basetypes.Node{{owner: "owner", occurrence: "other"}: {read}}}
@@ -94,31 +93,33 @@ func TestOpaqueOutputCallRequiresItsOwnOccurrence(t *testing.T) {
 	require.NoError(t, pass.bindOpaqueOutputCall(t.Context(), index, call))
 	index.reads[outputSite{owner: "owner", occurrence: "actual"}] = []*basetypes.Node{read}
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel)
-	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "emit", Language: basetypes.LanguagePHP, IsResolved: true}.ToNodeID()
-	call.To = resolved
+	declaration := &basetypes.Node{Kind: basetypes.KindFunction, Name: "emit", Language: basetypes.LanguagePHP}
+	resolved := declaration.InitNodeID()
+	pass.callees = map[string]*basetypes.Node{resolved: declaration}
+	call.SetTargetID(resolved)
 	port.Meta = map[string]any{basetypes.MetaCallerCallable: "different"}
 	require.NoError(t, pass.bindOpaqueOutputCall(t.Context(), index, call))
 	port.Meta[basetypes.MetaCallerCallable] = resolved
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel)
 	require.Equal(t, "emit", opaqueOutputName(`Vendor\EMIT`))
-	call.To = (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "$callback", Language: basetypes.LanguagePHP}).ToNodeID()
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "$callback", Language: basetypes.LanguagePHP})
 	index.allPorts = []*basetypes.Node{port}
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel, "dynamic function keeps unknown cross-file candidates")
-	call.To = (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "*", Language: basetypes.LanguagePHP}).ToNodeID()
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "*", Language: basetypes.LanguagePHP})
 	call.Meta[basetypes.MetaDynamicMechanism] = string(basetypes.DynamicMechanismFunctionPointer)
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel, "function-pointer wildcard keeps candidates")
 	delete(call.Meta, basetypes.MetaDynamicMechanism)
 	require.NoError(t, pass.bindOpaqueOutputCall(t.Context(), index, call), "unexplained wildcard does not expand candidates")
-	call.To = (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "$callback", Language: basetypes.LanguagePHP}).ToNodeID()
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "$callback", Language: basetypes.LanguagePHP})
 	delete(index.reads, outputSite{owner: "owner", occurrence: "actual"})
 	require.NoError(t, pass.bindOpaqueOutputCall(t.Context(), index, call), "dynamic candidates still require the actual call occurrence")
 	index.reads[outputSite{owner: "owner", occurrence: "actual"}] = []*basetypes.Node{read}
-	call.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "$name", TypeName: "Example", Language: basetypes.LanguagePHP}).ToNodeID()
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "$name", TypeName: "Example", Language: basetypes.LanguagePHP})
 	index.methods = []*basetypes.Node{port}
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel, "dynamic method considers method output ports")
 	index.methods = nil
 	require.NoError(t, pass.bindOpaqueOutputCall(t.Context(), index, call), "dynamic method does not consider unrelated function ports")
-	call.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "name", Method: "name", TypeName: "*", Language: basetypes.LanguagePHP}).ToNodeID()
+	call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "name", Method: "name", TypeName: "*", Language: basetypes.LanguagePHP})
 	call.Meta[basetypes.MetaDynamicMechanism] = string(basetypes.DynamicMechanismDynamicProperty)
 	index.methods = []*basetypes.Node{port}
 	require.ErrorIs(t, pass.bindOpaqueOutputCall(t.Context(), index, call), sentinel, "dynamic instance method uses its dispatch evidence")

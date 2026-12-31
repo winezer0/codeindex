@@ -23,7 +23,7 @@ func TestImportedCatalogCandidatesRespectPackageIdentity(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo}
 			candidate := &basetypes.Node{ID: "candidate", Kind: basetypes.KindFunction, Name: test.symbol, PkgName: test.candidatePkg, Language: basetypes.LanguageGo}
-			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.symbol, Language: basetypes.LanguageGo, PkgName: test.pkg}.ToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: test.pkg}}
+			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.symbol, Language: basetypes.LanguageGo, PkgName: test.pkg}.InitToNodeID(), Meta: map[string]any{basetypes.MetaImportPath: test.pkg}}
 			ctx := &ResolverContext{context: context.Background(), nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
 			if !test.want {
 				resolution.CandidateDecision([]resolution.Candidate{{Node: candidate}}, basetypes.EvidenceHeuristic, basetypes.OriginTextMatched, basetypes.ResolverReasonImportedCallFallback).Apply(edge)

@@ -27,7 +27,7 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 		PkgName: "net/http", Language: basetypes.LanguageGo, ArgCount: argCount,
 		IsResolved: false,
 	}
-	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, target.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile = caller.FilePath
 	call.Line = 12
 	call.ArgCount = argCount
@@ -43,7 +43,7 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 		t.Fatal("expected stdlib receiver resolution")
 	}
 	resolved := findCallEdge(store, caller.ID)
-	if resolved == nil || basetypes.IsUnresolvedTarget(resolved.To) {
+	if resolved == nil || resolved.HasUnresolvedTarget() {
 		t.Fatalf("expected canonical ResponseWriter.Write target, got %#v", resolved)
 	}
 	node := graph_testutil.Node(t, context.Background(), store, resolved.To)
@@ -70,7 +70,7 @@ func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_query", Kind: basetypes.KindFunction, Name: "Query", FilePath: "pkg/query.go", PkgName: "pkg", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"})
 	callArgs := basetypes.ArityPtr(basetypes.ExactArity(3))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", Language: basetypes.LanguageGo, ArgCount: callArgs}
-	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, target.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 12, callArgs
 	call.Meta = map[string]any{basetypes.MetaImportPath: "database/sql", basetypes.MetaReceiverType: "DB"}
 	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller}, []*basetypes.Edge{call}); err != nil {
@@ -117,7 +117,7 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 		WorkspaceID: caller.WorkspaceID,
 		ProjectID:   caller.ProjectID,
 	}
-	call := makeEdge(caller.ID, queryTarget.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, queryTarget.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile = "pkg/handler.go"
 	call.Line = 22
 	call.Origin = basetypes.OriginASTInferred
@@ -156,11 +156,11 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 	}
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	factory := canonicalScopedNode(&basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleDependency, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
-	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.ToNodeID()
-	localID = basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: true}.ToNodeID()
+	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.InitToNodeID()
+	localID = basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: true}.InitToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "GET", Method: "GET", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: argCount}
-	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, target.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 20, argCount
 	call.Meta = map[string]any{basetypes.MetaReceiver: "engine"}
 	returnsTo := makeEdge(factory.ID, localID, basetypes.EdgeReturnsTo)
@@ -194,10 +194,10 @@ func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 	}
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	open := canonicalScopedNode(&basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
-	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db", ScopeID: scopeID, IsResolved: false}.ToNodeID()
+	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db", ScopeID: scopeID, IsResolved: false}.InitToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(2))}
-	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, target.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 22, target.ArgCount
 	call.Meta = map[string]any{basetypes.MetaReceiver: "db"}
 	returnsTo := makeEdge(open.ID, localID, basetypes.EdgeReturnsTo)
@@ -230,10 +230,10 @@ func TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary(t *testing.
 	}
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	open := canonicalScopedNode(&basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
-	db1 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db1", ScopeID: scopeID, IsResolved: false}.ToNodeID()
-	db2 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db2", ScopeID: scopeID, IsResolved: false}.ToNodeID()
+	db1 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db1", ScopeID: scopeID, IsResolved: false}.InitToNodeID()
+	db2 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db2", ScopeID: scopeID, IsResolved: false}.InitToNodeID()
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(2))}
-	call := makeEdge(caller.ID, callTarget.ToNodeID(), basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, callTarget.InitToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 30, callTarget.ArgCount
 	returns1 := makeEdge(open.ID, db1, basetypes.EdgeReturnsTo)
 	returns1.SourceFile, returns1.Line = caller.FilePath, 10

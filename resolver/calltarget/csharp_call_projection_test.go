@@ -9,7 +9,7 @@ import (
 
 func TestCSharpCallProjectionUsesExactOwnerAndColumn(t *testing.T) {
 	caller := builtinBoundaryNode(t, "Run", "Caller.cs", basetypes.LanguageCSharp, basetypes.KindMethod)
-	unknown := (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID()
+	unknown := (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID()
 	call := &basetypes.Edge{From: caller.ID, To: unknown, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 9, Origin: basetypes.OriginASTInferredFallback}
 	for _, tc := range []struct {
 		name, owner         string
@@ -47,7 +47,7 @@ func TestCSharpCallProjectionUsesExactOwnerAndColumn(t *testing.T) {
 func TestCSharpCallResultRetainsUnknownPlaceholder(t *testing.T) {
 	caller := builtinBoundaryNode(t, "Run", "Caller.cs", basetypes.LanguageCSharp, basetypes.KindMethod)
 	callee := builtinBoundaryNode(t, "Hit", "Other.cs", basetypes.LanguageCSharp, basetypes.KindMethod)
-	unknown := (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).ToNodeID()
+	unknown := (basetypes.ToNode{Name: "Hit", Language: basetypes.LanguageCSharp, NodeKind: basetypes.KindMethod}).InitToNodeID()
 	call := &basetypes.Edge{From: caller.ID, To: unknown, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 8, SourceCol: 9}
 	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{call})}
 	result := &basetypes.Edge{From: callee.ID, To: caller.ID, Kind: basetypes.EdgeReturnsTo, SourceFile: caller.FilePath, Line: 8, SourceCol: 9, Meta: map[string]any{basetypes.MetaCallerCallable: caller.ID, basetypes.MetaReturnsToCall: true}}

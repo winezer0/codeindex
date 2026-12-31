@@ -87,8 +87,13 @@ func TestRouteSnapshotMatchesFullRead(t *testing.T) {
 			gotJSON, err := json.Marshal(got)
 			require.NoError(t, err)
 			require.Equal(t, string(wantJSON), string(gotJSON))
-			require.Equal(t, []string{field.ID, parameter.ID, variable.ID}, []string{got.Routes[0].Middleware[0].ID, got.Routes[0].Middleware[1].ID, got.Routes[0].Middleware[2].ID})
-			require.Equal(t, nodeInfo(parameter), got.Routes[0].Middleware[1])
+			expectedMiddleware := []*basetypes.Node{field, parameter, variable}
+			sortNodes(expectedMiddleware)
+			expected := make([]toolscontract.NodeInfo, 0, len(expectedMiddleware))
+			for _, node := range expectedMiddleware {
+				expected = append(expected, nodeInfo(node))
+			}
+			require.Equal(t, expected, got.Routes[0].Middleware)
 			focused, err := readRouteNodes(t.Context(), reader, nil)
 			require.NoError(t, err)
 			for _, node := range focused {

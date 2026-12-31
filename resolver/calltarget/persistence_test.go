@@ -132,7 +132,7 @@ func TestBuiltinNodePersistsConcreteKindAndLayer(t *testing.T) {
 	nodeID := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	node := &basetypes.Node{
 		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo,
@@ -156,7 +156,7 @@ func TestResolveAllPersistsSameTargetDataflowPromotion(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", PkgName: "common", TypeName: "Parent", IsResolved: true}.ToNodeID()
+	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", PkgName: "common", TypeName: "Parent", IsResolved: true}.InitToNodeID()
 	argCall := &basetypes.Edge{
 		From: "caller", To: targetID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10,
 		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginASTResolved,

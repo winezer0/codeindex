@@ -25,7 +25,7 @@ func TestBoundDefaultReceiverState(t *testing.T) {
 			use.From = owner.ID
 			arity := basetypes.ExactArity(2)
 			use.ArgCount = &arity
-			use.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "Client", PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).ToNodeID()
+			use.To = (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Get", TypeName: "Client", PkgName: "github.com/valyala/fasthttp", Language: basetypes.LanguageGo, IsResolved: true}).InitToNodeID()
 			use.Meta[basetypes.MetaCallReceiverValues] = []string{client.ID}
 			binding := func(name, target, object string) *basetypes.Node {
 				node := stateTestNode(t, name)

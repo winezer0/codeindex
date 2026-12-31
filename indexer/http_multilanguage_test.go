@@ -190,8 +190,10 @@ func checkHTTPLanguageQueries(t *testing.T, store graph_store.Store, fixture htt
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "javaBufferInput", true), languageBaselineEndpoint(t, nodes, "javaBufferOther", false), false)
 	}
 	if fixture.language == "php" {
-		checkPHPOptionBooleanEvidence(t, graph_testutil.AllEdges(t, t.Context(), store))
-		checkPHPOptionContentModeEvidence(t, graph_testutil.AllEdges(t, t.Context(), store))
+		edges := graph_testutil.AllEdges(t, t.Context(), store)
+		byID := httpNodesByID(nodes)
+		checkPHPOptionBooleanEvidence(t, edges, byID)
+		checkPHPOptionContentModeEvidence(t, edges, byID)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "guzzleAsyncInput", true), languageBaselineEndpoint(t, nodes, "guzzleAsyncOut", false), true)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "guzzleLocalInput", true), languageBaselineEndpoint(t, nodes, "guzzleCustomOut", false), true)
 		checkHTTPLanguagePair(t, engine, languageBaselineEndpoint(t, nodes, "guzzleVersionInput", true), languageBaselineEndpoint(t, nodes, "guzzleVersionOut", false), true)
@@ -446,12 +448,12 @@ func checkHTTPLanguageQueries(t *testing.T, store graph_store.Store, fixture htt
 }
 
 // checkPHPOptionBooleanEvidence validates literal syntax survives materialization and storage.
-func checkPHPOptionBooleanEvidence(t *testing.T, edges []*basetypes.Edge) {
+func checkPHPOptionBooleanEvidence(t *testing.T, edges []*basetypes.Edge, nodes map[string]*basetypes.Node) {
 	t.Helper()
 	want := map[int]bool{14: true, 16: false, 20: true}
 	seen := map[int]bool{}
 	for _, edge := range edges {
-		if edge.Kind != basetypes.EdgeCalls || basetypes.ToNodeFromID(edge.To).Name != "curl_setopt" {
+		if edge.Kind != basetypes.EdgeCalls || httpEdgeTargetIdentity(nodes, edge).SymbolName() != "curl_setopt" {
 			continue
 		}
 		expected, ok := want[edge.Line]
@@ -473,12 +475,12 @@ func checkPHPOptionBooleanEvidence(t *testing.T, edges []*basetypes.Edge) {
 }
 
 // checkPHPOptionContentModeEvidence validates explicit cURL handle-state facts survive storage.
-func checkPHPOptionContentModeEvidence(t *testing.T, edges []*basetypes.Edge) {
+func checkPHPOptionContentModeEvidence(t *testing.T, edges []*basetypes.Edge, nodes map[string]*basetypes.Node) {
 	t.Helper()
 	want := map[int]string{15: basetypes.CallContentModeReturn, 18: basetypes.CallContentModeOutput, 21: basetypes.CallContentModeReturn, 352: basetypes.CallContentModeReturn, 361: basetypes.CallContentModeOutput, 370: basetypes.CallContentModeReturn, 379: basetypes.CallContentModeOutput}
 	seen := map[int]bool{}
 	for _, edge := range edges {
-		if edge.Kind != basetypes.EdgeCalls || basetypes.ToNodeFromID(edge.To).Name != "curl_exec" {
+		if edge.Kind != basetypes.EdgeCalls || httpEdgeTargetIdentity(nodes, edge).SymbolName() != "curl_exec" {
 			continue
 		}
 		expected, ok := want[edge.Line]
@@ -522,22 +524,34 @@ func checkHTTPProofPair(t *testing.T, engine *traverse.Engine, source, target *b
 		}
 		if source.Name == "crossFileInput" && (target.Name == "crossWrappedOutput" || target.Name == "crossNestedOutput") {
 			wrapped := false
+			var outputs []string
 			for _, path := range result.Paths {
 				inner, outer := false, false
 				for _, id := range path.Nodes {
-					node := basetypes.ToNodeFromID(id)
+					node, err := graph_store.ReadNodeStrict(t.Context(), engine.View().ContextReader(), id)
+					require.NoError(t, err)
+					if node == nil {
+						continue
+					}
 					inner = inner || node.Name == "$php_possible_output" && strings.HasSuffix(node.FilePath, "cross_wrapper.php")
 					outer = outer || node.Name == "$php_possible_output" && strings.HasSuffix(node.FilePath, "cross_wrapper_outer.php")
+					if node.Meta[basetypes.MetaPossibleOutputPort] == true {
+						outputs = append(outputs, node.Name+"@"+node.FilePath)
+					}
 				}
 				wrapped = wrapped || inner && (target.Name != "crossNestedOutput" || outer)
 			}
-			require.True(t, wrapped, "one path must pass through the required wrapper output ports")
+			require.True(t, wrapped, "one path must pass through the required wrapper output ports: %v", outputs)
 		}
 		if source.Name == "crossMethodInput" && (target.Name == "crossMethodOutput" || target.Name == "crossDynamicMethodOutput" || target.Name == "crossDynamicInstanceOutput") {
 			port := false
 			for _, path := range result.Paths {
 				for _, id := range path.Nodes {
-					node := basetypes.ToNodeFromID(id)
+					node, err := graph_store.ReadNodeStrict(t.Context(), engine.View().ContextReader(), id)
+					require.NoError(t, err)
+					if node == nil {
+						continue
+					}
 					port = port || node.Name == "$php_possible_output" && strings.HasSuffix(node.FilePath, "cross_producer.php")
 				}
 			}

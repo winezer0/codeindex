@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -24,7 +25,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 		Method:     "exec",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
@@ -42,7 +43,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	if findEdge(store, "fn_caller", "method_local_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("receiver-typed Runtime.exec must not resolve to local VulnParent.exec")
 	}
-	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, store, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *testing.T) {
 	store := newTestStore()
@@ -61,7 +62,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 		PkgName:    "*",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
@@ -79,7 +80,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	if findEdge(store, "fn_caller", "method_local_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("receiver-typed Runtime.exec must not use imported wildcard fallback")
 	}
-	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, store, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	store := newTestStore()
@@ -90,7 +91,7 @@ func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	callTarget := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec",
 		Language: basetypes.LanguageKotlin, IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{
 		basetypes.MetaReceiverType:     "Runtime",
@@ -108,7 +109,7 @@ func TestResolveMethodCall_KotlinRuntimePrefersStdlib(t *testing.T) {
 	if findEdge(store, "fn_caller", localExec.ID, basetypes.EdgeCalls) != nil {
 		t.Fatal("Kotlin Runtime.exec must not resolve to local same-name method")
 	}
-	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageKotlin)
+	requireRuntimeBuiltinEdge(t, store, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageKotlin)
 }
 func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	store := newTestStore()
@@ -126,7 +127,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 		Method:     "exec",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = receiverTypeMeta("VulnParent")
 	owner := makeNode("type_parent", basetypes.KindType, "VulnParent", "common/VulnParent.java", "common")
@@ -204,10 +205,10 @@ func TestScopedTypePathRejectsCrossScopeRelation(t *testing.T) {
 		t.Fatal("cross-scope type relation must not satisfy receiver inheritance")
 	}
 }
-func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language string) {
+func requireRuntimeBuiltinEdge(t *testing.T, store graph_store.ContextReader, edges []*basetypes.Edge, language string) {
 	t.Helper()
 	for _, edge := range edges {
-		target := basetypes.ToNodeFromID(edge.To)
+		target := persistedTestTarget(t, store, edge)
 		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}
@@ -224,7 +225,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java"}
 	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.java"}
 	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = receiverTypeMeta("VulnChild")
 	store.AddBatchContext(context.Background(),
@@ -248,7 +249,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec"}
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.InitToNodeID()
 	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
@@ -278,7 +279,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesQualifiedExtendsTarget(t *test
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java", PkgName: "common"}
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{child, mid, parent, caller, target},
 		[]*basetypes.Edge{
@@ -302,7 +303,7 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	owner := &basetypes.Node{ID: "type_impl", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
 	target := &basetypes.Node{ID: "method_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageCpp, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageCpp, IsResolved: false}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{owner, target, caller},
 		[]*basetypes.Edge{
@@ -353,7 +354,7 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 	caller := &basetypes.Node{ID: "method_run_child", Kind: basetypes.KindMethod, Name: "runByChild", FilePath: "FuncCall.js", PkgName: "", TypeName: "FuncCall"}
 	local := &basetypes.Node{ID: "local_child", Kind: basetypes.KindLocal, Name: "child", FilePath: "FuncCall.js", StartLine: 6}
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.js", PkgName: "common", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJavaScript, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJavaScript, IsResolved: false}.InitToNodeID()
 	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
 	callEdge.SourceFile = "FuncCall.js"
 	callEdge.Line = 7
@@ -388,7 +389,7 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 	caller := &basetypes.Node{ID: "method_run_child", Kind: basetypes.KindMethod, Name: "runByChild", FilePath: "FuncCall.ts", TypeName: "FuncCall"}
 	local := &basetypes.Node{ID: "local_child", Kind: basetypes.KindLocal, Name: "child", FilePath: "FuncCall.ts", StartLine: 7}
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.ts", PkgName: "common", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageTypeScript, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageTypeScript, IsResolved: false}.InitToNodeID()
 	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
 	callEdge.SourceFile = "FuncCall.ts"
 	callEdge.Line = 8
@@ -449,7 +450,7 @@ func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) 
 func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
 	store := newTestStore()
 	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
-	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.InitToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceExplicit}
 	store.AddBatchContext(context.Background(),
@@ -464,7 +465,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	if findEdge(store, "fn_caller", "method_parent_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("unrelated receiver must not resolve to local parent method")
 	}
-	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, store, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 
 // TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch verifies that an unknown receiver remains unresolved.
@@ -485,7 +486,7 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 		PkgName:    "*",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	callEdge := makeEdge("fn_main", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{
 		basetypes.MetaReceiverType:     "SpringApplication",
@@ -529,7 +530,7 @@ func TestResolveMethodCall_StrongReceiverRejectsOwnerlessNameAncestry(t *testing
 	target := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "run", Method: "run",
 		Language: basetypes.LanguageGo, IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	call := makeEdge(caller.ID, target, basetypes.EdgeCalls)
 	call.Meta = map[string]any{
 		basetypes.MetaReceiverType:     "Child",

@@ -85,7 +85,7 @@ func lexicalLookupIndexH25(t testing.TB, bindings []basetypes.LexicalBindingFact
 func newLexicalLookupFixtureH25(t testing.TB, language, mode string) lexicalLookupFixtureH25 {
 	t.Helper()
 	caller := &basetypes.Node{Name: "Caller", Kind: basetypes.KindFunction, Language: language, ScopeID: "scope", FilePath: "src/caller.go", PkgName: "demo", Meta: map[string]any{"unchanged": []any{"node", 1}}}
-	caller.ID = (basetypes.ToNode{Name: caller.Name, NodeKind: caller.Kind, Language: language, ScopeID: caller.ScopeID, FilePath: caller.FilePath, IsResolved: true}).ToNodeID()
+	caller.ID = (basetypes.ToNode{Name: caller.Name, NodeKind: caller.Kind, Language: language, ScopeID: caller.ScopeID, FilePath: caller.FilePath, IsResolved: true}).InitToNodeID()
 	at := basetypes.LexicalPosition{Line: 42, Column: 2}
 	bindings := make([]basetypes.LexicalBindingFact, 0, 10)
 	for _, name := range []string{"plain", "local", "imported"} {
@@ -105,7 +105,7 @@ func newLexicalLookupFixtureH25(t testing.TB, language, mode string) lexicalLook
 	packageBinding := packageTestBinding()
 	packageBinding.Name = "packageOnly"
 	ctx.addLexicalPackageFile(&sibling, lexicalLookupIndexH25(t, []basetypes.LexicalBindingFact{packageBinding}, ""))
-	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "plain", NodeKind: basetypes.KindFunction, Language: language}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: " src\\caller.go ", Line: 50, SourceCol: 3, Vias: []string{"unchanged"}, Meta: map[string]any{"unchanged": map[string]any{"value": "edge"}}}
+	call := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "plain", NodeKind: basetypes.KindFunction, Language: language}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: " src\\caller.go ", Line: 50, SourceCol: 3, Vias: []string{"unchanged"}, Meta: map[string]any{"unchanged": map[string]any{"value": "edge"}}}
 	return lexicalLookupFixtureH25{ctx: ctx, call: call}
 }
 
@@ -207,7 +207,7 @@ func TestLexicalLookupTargetNames(t *testing.T) {
 	}
 	fixture, pristine := newLexicalLookupFixtureH25(t, basetypes.LanguageJava, ""), newLexicalLookupFixtureH25(t, basetypes.LanguageJava, "")
 	fixture.call.Meta[basetypes.MetaLexicalNamespace] = basetypes.LexicalNamespaceValue
-	fixture.call.To = (basetypes.ToNode{Name: "plain", NodeKind: basetypes.KindType, Language: basetypes.LanguageJava}).ToNodeID()
+	fixture.call.To = (basetypes.ToNode{Name: "plain", NodeKind: basetypes.KindType, Language: basetypes.LanguageJava}).InitToNodeID()
 	got := assertLexicalLookupH25(t, fixture, pristine, "plain")
 	require.Equal(t, basetypes.LexicalType, got.Binding.Kind)
 }
@@ -217,10 +217,10 @@ func TestLexicalLookupTargetBytesAndFreshness(t *testing.T) {
 	fixture, pristine := newLexicalLookupFixtureH25(t, basetypes.LanguageGo, ""), newLexicalLookupFixtureH25(t, basetypes.LanguageGo, "")
 	for _, target := range []string{
 		"", "opaque", "NODE::invalid", "UNRS::invalid",
-		(basetypes.ToNode{Name: "escaped[%]", FilePath: "x[y]%.go", Language: basetypes.LanguageGo, NodeKind: basetypes.KindFunction}).ToNodeID(),
-		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageJava}).ToNodeID(),
-		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageJava, NodeKind: basetypes.KindFunction}).ToNodeID(),
-		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageGo, NodeKind: basetypes.KindFunction, IsResolved: true}).ToNodeID(),
+		(basetypes.ToNode{Name: "escaped[%]", FilePath: "x[y]%.go", Language: basetypes.LanguageGo, NodeKind: basetypes.KindFunction}).InitToNodeID(),
+		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageJava}).InitToNodeID(),
+		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageJava, NodeKind: basetypes.KindFunction}).InitToNodeID(),
+		(basetypes.ToNode{Name: "plain", Language: basetypes.LanguageGo, NodeKind: basetypes.KindFunction, IsResolved: true}).InitToNodeID(),
 	} {
 		fixture.call.To = target
 		got := assertLexicalLookupH25(t, fixture, pristine, "plain")

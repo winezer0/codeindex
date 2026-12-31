@@ -201,7 +201,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
-		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) {
+		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) || e.Meta[basetypes.MetaCallableParameterCandidate] == true {
 			continue
 		}
 		if edgeReceiverType(e) != "" {
@@ -225,7 +225,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		if shouldPreserveResolvedExternalCall(e, tn) {
+		if shouldPreserveResolvedExternalCall(e, tn) || confirmedSourceCall(ctx, e) {
 			continue
 		}
 		request := newResolutionRequest(ctx, e)
@@ -266,7 +266,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if ctx.isFilteredCall(e) {
 			continue
 		}
-		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) || !shouldResolveReceiverCall(ctx, e) {
+		if e.Kind != basetypes.EdgeCalls || javaReturnChainMarked(e) || e.Meta[basetypes.MetaCallableParameterCandidate] == true || !shouldResolveReceiverCall(ctx, e) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)

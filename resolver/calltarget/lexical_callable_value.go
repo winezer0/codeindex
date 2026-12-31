@@ -50,7 +50,8 @@ func resolveLexicalCallableValue(ctx *ResolverContext, edge *basetypes.Edge, nam
 	if selectedName, _ := edge.Meta[basetypes.MetaLexicalName].(string); selectedName == "" {
 		edge.Meta[basetypes.MetaLexicalName] = name
 	}
-	return applyResolvedDecision(ctx, edge, selected, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
+	_, admitted := admitResolvedDecision(ctx, edge, selected, basetypes.EvidenceLexicalScope, basetypes.OriginASTResolved, basetypes.ResolverReasonResolvedTarget)
+	return admitted
 }
 
 // lexicalCallableInitializer selects one indexed declaration without scanning names or other files.

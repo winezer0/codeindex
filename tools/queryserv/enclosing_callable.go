@@ -9,7 +9,7 @@ import (
 
 // GetEnclosingCallable resolves a graph node to the narrowest callable containing it.
 func (s *Service) GetEnclosingCallable(ctx context.Context, req toolscontract.EnclosingCallableRequest) (toolscontract.EnclosingCallableResult, error) {
-	target, err := s.resolveNodeSearch(ctx, req.ID, toolscontract.ScopeFilter{})
+	target, err := s.resolveNodeID(ctx, req.ID, toolscontract.ScopeFilter{})
 	if err != nil {
 		return toolscontract.EnclosingCallableResult{}, err
 	}

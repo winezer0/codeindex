@@ -62,7 +62,7 @@ func TestVisibleSourceBuiltinBoundary(t *testing.T) {
 			if tc.prebound {
 				target.SystemLayer = basetypes.SystemLayerBuiltin
 			}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one, Origin: basetypes.OriginASTInferred}
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one, Origin: basetypes.OriginASTInferred}
 			if tc.prebound {
 				edge.ResolutionState, edge.ResolutionEvidence = basetypes.ResolutionResolved, basetypes.EvidenceSystemCatalog
 			}
@@ -80,8 +80,8 @@ func TestVisibleSourceBuiltinBoundary(t *testing.T) {
 				require.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 				return
 			}
-			require.True(t, basetypes.IsUnresolvedTarget(edge.To))
-			require.Equal(t, basetypes.SystemLayerNone, basetypes.ToNodeFromID(edge.To).SystemLayer)
+			require.True(t, edge.HasUnresolvedTarget())
+			require.Equal(t, basetypes.SystemLayerNone, edge.TargetIdentity().SystemLayer)
 			if tc.count == 2 {
 				require.ElementsMatch(t, []string{sources[0].ID, sources[1].ID}, resolution.ExistingCandidateIDs(edge))
 			}

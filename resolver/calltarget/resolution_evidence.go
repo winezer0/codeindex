@@ -127,6 +127,16 @@ func setPolicyReasons(meta map[string]any, key string, outcomes []candidatepipel
 	meta[key] = reasons
 }
 
+// confirmedSourceCall preserves the exact local declaration selected by semantic analysis.
+func confirmedSourceCall(ctx *ResolverContext, edge *basetypes.Edge) bool {
+	if edge.Kind != basetypes.EdgeCalls || edge.HasUnresolvedTarget() || !basetypes.IsResolvedEdge(edge) ||
+		(edge.Origin != basetypes.OriginLSPResolved && edge.Origin != basetypes.OriginLSPDispatch) {
+		return false
+	}
+	node := ctx.nodeByID[edge.To]
+	return node != nil && node.FilePath != "" && basetypes.IsCallableNodeKind(node.Kind) && !basetypes.IsCandidateNode(node)
+}
+
 // clearResolvedParserMeta clears stale parser resolver markers on an owned edge.
 func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	_, changed := cleanParserMarkers(e, false)

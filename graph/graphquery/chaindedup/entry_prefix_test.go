@@ -31,6 +31,10 @@ func TestRetainEntriesAPIPrefix(t *testing.T) {
 		{"equivalent", func(*EntryCandidate, *EntryCandidate) {}, true},
 		{"method", func(_ *EntryCandidate, c *EntryCandidate) { c.RootKind = basetypes.KindMethod }, true},
 		{"closure", func(_ *EntryCandidate, c *EntryCandidate) { c.RootKind = basetypes.KindClosure }, true},
+		{"interior callable suffix", func(_ *EntryCandidate, c *EntryCandidate) {
+			c.RootID = "child"
+			c.Nodes, c.Edges, c.Occurrences = c.Nodes[1:], c.Edges[1:], c.Occurrences[1:]
+		}, true},
 		{"query boundary", func(_ *EntryCandidate, c *EntryCandidate) { c.GroupKey = "another" }, false},
 		{"unknown boundary", func(r *EntryCandidate, c *EntryCandidate) { r.GroupKey, c.GroupKey = "", "" }, false},
 		{"different call site", func(_ *EntryCandidate, c *EntryCandidate) { c.Occurrences[0] = "main.go:20:2:child" }, false},

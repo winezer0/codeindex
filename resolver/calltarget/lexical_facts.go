@@ -92,7 +92,10 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 		return unknown
 	}
 	// The target stays unchanged throughout this read-only lookup.
-	target := call.TargetIdentity()
+	target := ctx.targetIdentity(call)
+	if target.Language == "" {
+		target.Language = caller.Language
+	}
 	index := ctx.lexical.files[importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(call.SourceFile)}]
 	if local, ok := call.Meta[basetypes.MetaLexicalName].(string); ok && local != "" {
 		name = local
@@ -133,7 +136,7 @@ func lexicalLookup(ctx *ResolverContext, call *basetypes.Edge, name string) base
 
 // refreshLexicalDecision clears derived blockers after authoritative facts change.
 func refreshLexicalDecision(ctx *ResolverContext, edge *basetypes.Edge) bool {
-	if edge == nil || edge.Meta == nil || !supportsLexicalLanguage(edgeLanguage(edge)) || basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginASTResolved) {
+	if edge == nil || edge.Meta == nil || !supportsLexicalLanguage(ctx.lexicalLanguage(edge)) || basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginASTResolved) {
 		return false
 	}
 	name, _ := edge.Meta[basetypes.MetaLexicalName].(string)
@@ -141,7 +144,7 @@ func refreshLexicalDecision(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		return false
 	}
 	// C++ parser uncertainty also covers ADL and dependent call syntax.
-	if edgeLanguage(edge) == basetypes.LanguageCpp && edge.Meta[basetypes.MetaLexicalState] == basetypes.LexicalUnknown {
+	if ctx.lexicalLanguage(edge) == basetypes.LanguageCpp && edge.Meta[basetypes.MetaLexicalState] == basetypes.LexicalUnknown {
 		return false
 	}
 	result := lexicalLookup(ctx, edge, name)
@@ -160,7 +163,7 @@ func refreshLexicalDecision(ctx *ResolverContext, edge *basetypes.Edge) bool {
 		basetypes.ClearCandidateEvidence(edge)
 	}
 	// C++ qualified calls retain the original namespace alias across resolver sessions.
-	if edgeLanguage(edge) != basetypes.LanguageCpp {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguageCpp {
 		delete(edge.Meta, basetypes.MetaLexicalName)
 	}
 	edge.ResolutionEvidence &^= basetypes.EvidenceLexicalScope
@@ -179,7 +182,7 @@ func supportsLexicalLanguage(language string) bool {
 
 // lexicalCandidateVisible prevents sibling source declarations from replacing the selected slot.
 func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) bool {
-	language := edgeLanguage(edge)
+	language := ctx.lexicalLanguage(edge)
 	if visible, applicable := cppLexicalCandidate(ctx, edge, node); applicable {
 		return visible
 	}
@@ -201,7 +204,7 @@ func lexicalCandidateVisible(ctx *ResolverContext, edge *basetypes.Edge, node *b
 		return true
 	}
 	if language == basetypes.LanguageJava && edge.Meta[basetypes.MetaLexicalNamespace] == basetypes.LexicalNamespaceMethod {
-		selected := lexicalLookup(ctx, edge, edge.TargetIdentity().Name)
+		selected := lexicalLookup(ctx, edge, ctx.targetIdentity(edge).Name)
 		if selected.State == basetypes.LexicalBound && selected.Binding.Kind == basetypes.LexicalFunction {
 			positions := append([]basetypes.LexicalPosition{selected.Binding.Declaration}, selected.Binding.AdditionalDeclarations...)
 			return canonicalGraphPath(node.FilePath) == canonicalGraphPath(edge.SourceFile) && containsDeclaration(node, positions)
@@ -256,12 +259,12 @@ func invalidateLexicalSourceTarget(ctx *ResolverContext, edge *basetypes.Edge) b
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
-	if node == nil || isBuiltinNode(node) || lexicalCandidateVisible(ctx, edge, node) && !lexicalCallableBlocked(ctx, edge, edge.TargetIdentity().Name) {
+	if node == nil || isBuiltinNode(node) || lexicalCandidateVisible(ctx, edge, node) && !lexicalCallableBlocked(ctx, edge, ctx.targetIdentity(edge).Name) {
 		return false
 	}
 	target := ctx.targetIdentity(edge)
 	target.IsResolved, target.SystemLayer = false, basetypes.SystemLayerNone
-	if edgeLanguage(edge) == basetypes.LanguageKotlin && lexicalLookup(ctx, edge, target.Name).State == basetypes.LexicalAbsent {
+	if ctx.lexicalLanguage(edge) == basetypes.LanguageKotlin && lexicalLookup(ctx, edge, target.Name).State == basetypes.LexicalAbsent {
 		target = basetypes.ToNode{Name: target.Name, Language: target.Language, NodeKind: basetypes.KindFunction, ArgCount: target.ArgCount}
 	}
 	queueResolverUnresolvedTarget(ctx, edge, target)

@@ -14,7 +14,7 @@ func lexicalCallableBlocked(ctx *ResolverContext, edge *basetypes.Edge, name str
 			return false
 		}
 	}
-	switch edgeLanguage(edge) {
+	switch ctx.lexicalLanguage(edge) {
 	case basetypes.LanguageCSharp:
 		return csharpLexicalBlocked(ctx, edge, name)
 	case basetypes.LanguageRust:

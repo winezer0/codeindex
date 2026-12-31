@@ -17,7 +17,7 @@ func TestImportedExtensionAliasRetention(t *testing.T) {
 	require.NoError(t, store.AddNodeContext(t.Context(), caller))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "consumeText", Method: "consumeText", Language: basetypes.LanguageKotlin}
-	edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 9}
+	edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 9}
 	resolver := New(store)
 	require.True(t, resolver.resolveUnmatchedImportedSymbol(ctx, edge, target, importedSymbol{importPath: "io.ktor.client.statement", name: "bodyAsText", moduleClass: basetypes.ModuleDependency}))
 	require.Equal(t, "consumeText", edge.Meta[basetypes.MetaImportLocalName])
@@ -65,7 +65,7 @@ func TestImportedExtensionRejectsUnprovenCalls(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			arity := basetypes.ExactArity(1)
 			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Language: basetypes.LanguageKotlin, Name: "get"}
-			edge := &basetypes.Edge{From: caller.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity,
+			edge := &basetypes.Edge{From: caller.ID, To: target.InitToNodeID(), Kind: basetypes.EdgeCalls, ArgCount: &arity,
 				SourceFile: caller.FilePath, Line: 10, Meta: map[string]any{basetypes.MetaCallReceiverValues: []string{"client"}}}
 			switch name {
 			case "nil edge":
@@ -81,7 +81,7 @@ func TestImportedExtensionRejectsUnprovenCalls(t *testing.T) {
 				edge.Meta[basetypes.MetaCallReceiverValues] = []string{"client", "other"}
 			case "wrong language":
 				target.Language = basetypes.LanguageJava
-				edge.To = target.ToNodeID()
+				edge.To = target.InitToNodeID()
 			case "wrong kind":
 				edge.Kind = basetypes.EdgeReads
 			}

@@ -102,7 +102,7 @@ func phpSourceFunctions(ctx *ResolverContext, edge *basetypes.Edge, name string)
 
 // resolvePHPSourceFunction selects only proven source functions, preserving include-unit evidence.
 func resolvePHPSourceFunction(ctx *ResolverContext, edge *basetypes.Edge, name string) bool {
-	if edgeLanguage(edge) != basetypes.LanguagePHP || edge.Meta[basetypes.MetaLexicalNamespace] != basetypes.LexicalNamespaceFunction {
+	if ctx.lexicalLanguage(edge) != basetypes.LanguagePHP || edge.Meta[basetypes.MetaLexicalNamespace] != basetypes.LexicalNamespaceFunction {
 		return false
 	}
 	if selected := lexicalLookup(ctx, edge, name); selected.State == basetypes.LexicalUnknown || selected.State == basetypes.LexicalUninitialized {

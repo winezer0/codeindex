@@ -68,9 +68,9 @@ func factoryRequestFixture() factoryRequestFixtureData {
 		node.InitNodeID()
 	}
 	call := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 10, Origin: basetypes.OriginTextMatched,
-		To:   (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", Language: basetypes.LanguageGo}).ToNodeID(),
+		To:   (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Close", Language: basetypes.LanguageGo}).InitToNodeID(),
 		Meta: map[string]any{basetypes.MetaReceiver: " reader "}, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(0))}
-	binding := &basetypes.Edge{From: callee.ID, To: (basetypes.ToNode{ID: local.ID, IsResolved: true}).ToNodeID(),
+	binding := &basetypes.Edge{From: callee.ID, To: local.ID,
 		Kind: basetypes.EdgeReturnsTo, SourceFile: "source.go", Line: 2, Origin: basetypes.OriginASTResolved, Meta: map[string]any{}}
 	ctx := &ResolverContext{edges: []*basetypes.Edge{binding}, nodeByID: map[string]*basetypes.Node{caller.ID: caller, local.ID: local, callee.ID: callee},
 		inEdgesByNode: map[string][]*basetypes.Edge{local.ID: {binding}}, callsBySite: make(map[callsiteKey][]*basetypes.Edge)}
@@ -121,7 +121,7 @@ func TestFactoryReceiverRequestSelection(t *testing.T) {
 			count, field := 1, ""
 			switch name {
 			case "owner priority":
-				owner := &basetypes.Edge{From: fixture.local.ID, To: (basetypes.ToNode{ID: fixture.caller.ID, IsResolved: true}).ToNodeID(), Kind: basetypes.EdgeMemberOf, Origin: basetypes.OriginASTResolved}
+				owner := &basetypes.Edge{From: fixture.local.ID, To: fixture.caller.ID, Kind: basetypes.EdgeMemberOf, Origin: basetypes.OriginASTResolved}
 				fixture.ctx.inEdgesByNode[fixture.caller.ID] = []*basetypes.Edge{nil, owner}
 				fixture.binding.SourceFile = "foreign.go"
 			case "field fallback":
@@ -156,7 +156,7 @@ func TestFactoryReceiverRequestSelection(t *testing.T) {
 				fixture.local.ScopeID, fixture.caller.ScopeID, count = "other", "caller", 0
 			case "unresolved local":
 				delete(fixture.ctx.nodeByID, fixture.local.ID)
-				fixture.binding.To = (basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "reader"}).ToNodeID()
+				fixture.binding.To = (basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "reader"}).InitToNodeID()
 			case "duplicate pointer":
 				fixture.ctx.edges = append(fixture.ctx.edges, fixture.binding, nil)
 			case "duplicate facts":
@@ -216,7 +216,7 @@ func TestFactoryReceiverRequestDifferential(t *testing.T) {
 			binding.SourceFile, binding.Kind, binding.Line = files[random.Intn(len(files))], kinds[random.Intn(len(kinds))], random.Intn(20)
 			binding.Meta = map[string]any{basetypes.MetaCallResultAwaited: i%2 == 0, basetypes.MetaCallResultSucceeded: i%3 == 0, basetypes.MetaReturnPosition: i % 3}
 			if i%4 == 0 {
-				binding.To = (basetypes.ToNode{NodeKind: basetypes.KindVariable, Name: "other"}).ToNodeID()
+				binding.To = (basetypes.ToNode{NodeKind: basetypes.KindVariable, Name: "other"}).InitToNodeID()
 			}
 			fixture.ctx.edges = append(fixture.ctx.edges, &binding)
 		}
@@ -256,7 +256,7 @@ func TestFactoryReceiverRequestObservesMutations(t *testing.T) {
 	local := *fixture.local
 	local.ID, local.FilePath = "", "updated.go"
 	local.InitNodeID()
-	fixture.ctx.nodeByID[local.ID], fixture.binding.To = &local, (basetypes.ToNode{ID: local.ID, IsResolved: true}).ToNodeID()
+	fixture.ctx.nodeByID[local.ID], fixture.binding.To = &local, local.ID
 	require.Equal(t, local.ID, compareFactoryRequests(t, resolver, fixture, "json").Bindings[0].Identity)
 	local.Name = "other"
 	require.Empty(t, compareFactoryRequests(t, resolver, fixture, "json").Bindings)
@@ -284,7 +284,7 @@ func TestFactoryReceiverRequestFieldReferenceUpdates(t *testing.T) {
 		result.InitNodeID()
 		fixture.ctx.nodeByID[result.ID] = result
 		binding := *fixture.binding
-		binding.To, binding.SourceCol = (basetypes.ToNode{ID: result.ID, IsResolved: true}).ToNodeID(), 5
+		binding.To, binding.SourceCol = result.ID, 5
 		binding.Meta = map[string]any{basetypes.MetaCallerCallable: fixture.call.From, basetypes.MetaReturnPosition: i}
 		fixture.ctx.edges = append(fixture.ctx.edges, &binding)
 		fixture.ctx.inEdgesByNode[result.ID] = []*basetypes.Edge{&binding}

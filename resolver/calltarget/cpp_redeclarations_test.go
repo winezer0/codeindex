@@ -33,7 +33,7 @@ func TestCppRedeclarations(t *testing.T) {
 			callKey := importBindingFileKey{scopeID: caller.ScopeID, filePath: caller.FilePath}
 			defKey := importBindingFileKey{scopeID: def.ScopeID, filePath: def.FilePath}
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, nodesByName: map[string][]*basetypes.Node{"f": {decl, def}}, bindingsByFile: map[importBindingFileKey][]graph_store.ImportBinding{callKey: {binding}, defKey: {binding}}, lexical: &lexicalContext{files: map[importBindingFileKey]*lexical.Index{{scopeID: decl.ScopeID, filePath: decl.FilePath}: index}}}
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "f", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindMethod}).ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1}
+			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "f", Language: basetypes.LanguageCpp, NodeKind: basetypes.KindMethod}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1}
 			switch mode {
 			case "nominal proven", "nominal unproven", "nominal definition only":
 				for _, node := range []*basetypes.Node{decl, def} {

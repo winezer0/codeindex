@@ -26,7 +26,7 @@ func TestCatalogReceiverImportIdentity(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			caller := &basetypes.Node{ID: "caller", ScopeID: "scope", PkgName: "App", FilePath: "main.cs", Language: basetypes.LanguageCSharp}
-			call := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.cs", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "ExecuteAsync", Language: basetypes.LanguageCSharp}.ToNodeID()}
+			call := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: "main.cs", To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "ExecuteAsync", Language: basetypes.LanguageCSharp}.InitToNodeID()}
 			key := importBindingFileKey{scopeID: "scope", filePath: "main.cs"}
 			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}, nodesByName: make(map[string][]*basetypes.Node), bindingsByFile: make(map[importBindingFileKey][]graph_store.ImportBinding)}
 			for _, path := range test.imports {

@@ -24,25 +24,50 @@ func (pass *materializer) opaqueOutputCalls(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var phpCalls []*basetypes.Edge
+	var allCalls []*basetypes.Edge
+	var callerIDs []string
+	seen := make(map[string]bool)
 	for call := range calls {
-		if call != nil && basetypes.ToNodeFromID(call.From).Language == basetypes.LanguagePHP {
-			phpCalls = append(phpCalls, call)
+		if call == nil {
+			continue
+		}
+		allCalls = append(allCalls, call)
+		if !seen[call.From] {
+			seen[call.From] = true
+			callerIDs = append(callerIDs, call.From)
+		}
+	}
+	callers, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, pass.graph, callerIDs)
+	if err != nil {
+		return err
+	}
+	var phpCalls []Invocation
+	for _, call := range allCalls {
+		if caller := callers[call.From]; caller != nil && caller.Language == basetypes.LanguagePHP {
+			phpCalls = append(phpCalls, Invocation{Call: call})
 		}
 	}
 	if len(phpCalls) == 0 {
 		return nil
 	}
 	sort.Slice(phpCalls, func(i, j int) bool {
-		return basetypes.StableEdgeSignature(phpCalls[i]) < basetypes.StableEdgeSignature(phpCalls[j])
+		return basetypes.StableEdgeSignature(phpCalls[i].Call) < basetypes.StableEdgeSignature(phpCalls[j].Call)
 	})
 	index, err := pass.indexOpaqueOutputs(ctx)
 	if err != nil {
 		return err
 	}
-	for _, call := range phpCalls {
-		pass.activeCall = call
-		if err := pass.bindOpaqueOutputCall(ctx, index, call); err != nil {
+	// Calls with local bodies can still carry an explicit opaque output port.
+	if len(index.allPorts) == 0 {
+		return nil
+	}
+	phpCalls, err = pass.bindCallees(ctx, phpCalls)
+	if err != nil {
+		return err
+	}
+	for _, invocation := range phpCalls {
+		pass.activeCall = invocation.Call
+		if err := pass.bindOpaqueOutputCall(ctx, index, invocation.Call); err != nil {
 			if isRecordedBudget(err) {
 				continue
 			}
@@ -68,12 +93,7 @@ func (pass *materializer) indexOpaqueOutputs(ctx context.Context) (opaqueOutputI
 			continue
 		}
 		if node.Meta[basetypes.MetaPossibleOutputPort] == true {
-			name := opaqueOutputName(basetypes.ToNodeFromID(owner).Name)
-			index.ports[name] = append(index.ports[name], node)
 			index.allPorts = append(index.allPorts, node)
-			if basetypes.ToNodeFromID(owner).NodeKind == basetypes.KindMethod {
-				index.methods = append(index.methods, node)
-			}
 		}
 		for _, occurrence := range opaqueOutputOccurrences(node.Meta[basetypes.MetaPossibleOutputCalls]) {
 			key := outputSite{owner: owner, occurrence: occurrence}
@@ -83,6 +103,9 @@ func (pass *materializer) indexOpaqueOutputs(ctx context.Context) (opaqueOutputI
 				index.reads[key] = append(index.reads[key], node)
 			}
 		}
+	}
+	if err := pass.indexOpaqueOutputOwners(ctx, &index); err != nil {
+		return index, err
 	}
 	for _, ports := range index.ports {
 		sort.Slice(ports, func(i, j int) bool { return ports[i].ID < ports[j].ID })
@@ -96,6 +119,32 @@ func (pass *materializer) indexOpaqueOutputs(ctx context.Context) (opaqueOutputI
 	sort.Slice(index.allPorts, func(i, j int) bool { return index.allPorts[i].ID < index.allPorts[j].ID })
 	sort.Slice(index.methods, func(i, j int) bool { return index.methods[i].ID < index.methods[j].ID })
 	return index, nil
+}
+
+// indexOpaqueOutputOwners associates ports with their declared callables in one read.
+func (pass *materializer) indexOpaqueOutputOwners(ctx context.Context, index *opaqueOutputIndex) error {
+	ownerIDs := make([]string, 0, len(index.allPorts))
+	for _, port := range index.allPorts {
+		owner, _ := port.Meta[basetypes.MetaCallerCallable].(string)
+		ownerIDs = append(ownerIDs, owner)
+	}
+	owners, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, pass.graph, ownerIDs)
+	if err != nil {
+		return err
+	}
+	for _, port := range index.allPorts {
+		ownerID, _ := port.Meta[basetypes.MetaCallerCallable].(string)
+		owner := owners[ownerID]
+		if owner == nil {
+			continue
+		}
+		name := opaqueOutputName(owner.Name)
+		index.ports[name] = append(index.ports[name], port)
+		if owner.Kind == basetypes.KindMethod {
+			index.methods = append(index.methods, port)
+		}
+	}
+	return nil
 }
 
 // opaqueOutputOccurrences handles the in-memory and JSON-backed metadata representations.
@@ -118,7 +167,7 @@ func opaqueOutputOccurrences(raw any) []string {
 
 // bindOpaqueOutputCall retains name-compatible ports as candidates at the actual call occurrence.
 func (pass *materializer) bindOpaqueOutputCall(ctx context.Context, index opaqueOutputIndex, call *basetypes.Edge) error {
-	target := basetypes.ToNodeFromID(call.To)
+	target := (Invocation{Call: call, Callee: pass.callees[call.To]}).calleeIdentity()
 	name := opaqueOutputName(target.Name)
 	if name == "" {
 		name = opaqueOutputName(target.Method)

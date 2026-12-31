@@ -15,7 +15,7 @@ func TestResolveMethodCall_ReceiverValueFlowResolvesOwner(t *testing.T) {
 	receiver := &basetypes.Node{ID: "receiver", Kind: basetypes.KindLocal, Name: "service", FilePath: "main.py", PkgName: "demo", StartLine: 3, Language: basetypes.LanguagePython}
 	owner := &basetypes.Node{ID: "service-type", Kind: basetypes.KindType, Name: "Service", FilePath: "service.py", PkgName: "demo", Language: basetypes.LanguagePython}
 	method := &basetypes.Node{ID: "service-run", Kind: basetypes.KindMethod, Name: "run", TypeName: "Service", FilePath: "service.py", PkgName: "demo", Language: basetypes.LanguagePython}
-	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "run", Method: "run", Language: basetypes.LanguagePython}.ToNodeID()
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "run", Method: "run", Language: basetypes.LanguagePython}.InitToNodeID()
 	call := makeEdge(caller.ID, target, basetypes.EdgeCalls)
 	call.SourceFile, call.Line = "main.py", 4
 	call.Meta = map[string]any{basetypes.MetaReceiver: receiver.Name}

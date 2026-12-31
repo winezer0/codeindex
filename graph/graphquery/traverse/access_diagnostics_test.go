@@ -10,7 +10,7 @@ import (
 
 // TestAccessDiagnosticNature never treats another successful value path as access proof.
 func TestAccessDiagnosticNature(t *testing.T) {
-	field := basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Destination", IsResolved: true}.ToNodeID()
+	field := basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Destination", IsResolved: true}.InitToNodeID()
 	for _, name := range []string{"receiver", "receiver selector base", "other field occurrence", "other owner", "other sink", "missing call", "missing occurrence", "candidate call", "candidate binding", "write", "budget", "forward", "async", "missing position", "field as argument", "missing evidence", "varying receiver", "missing call position", "missing binding position", "callback", "return instead of argument"} {
 		t.Run(name, func(t *testing.T) {
 			read := &basetypes.Edge{From: field, To: "owner", Kind: basetypes.EdgeReads, SourceFile: "flow.go", Line: 8, SourceCol: 4, Origin: basetypes.OriginASTResolved}
@@ -65,7 +65,9 @@ func TestAccessDiagnosticNature(t *testing.T) {
 			if name == "receiver" || name == "receiver selector base" {
 				want = analysiscontract.DiagnosticFiltered
 			}
-			require.Equal(t, want, checker.accessDiagnosticNature(gap, pathState{path: prefix}, name != "forward"))
+			nature, err := checker.accessDiagnosticNature(t.Context(), gap, pathState{path: prefix}, name != "forward")
+			require.NoError(t, err)
+			require.Equal(t, want, nature)
 		})
 	}
 }
@@ -138,7 +140,9 @@ func TestRequestSourceAccessDiagnostic(t *testing.T) {
 				want = analysiscontract.DiagnosticBudget
 			}
 			checker := newCallConsistency(nil, Policy{})
-			require.Equal(t, want, checker.accessDiagnosticNature(gap, state, name != "forward"))
+			nature, err := checker.accessDiagnosticNature(t.Context(), gap, state, name != "forward")
+			require.NoError(t, err)
+			require.Equal(t, want, nature)
 		})
 	}
 }

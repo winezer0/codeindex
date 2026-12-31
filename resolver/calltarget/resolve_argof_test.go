@@ -18,13 +18,13 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 		TypeName:   "SpringApplication",
 		Language:   basetypes.LanguageJava,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	argTarget := basetypes.ToNode{
 		NodeKind:   basetypes.KindFunction,
 		Name:       "run",
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
-	}.ToNodeID()
+	}.InitToNodeID()
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_main", basetypes.KindMethod, "main", "Application.java", "testdata.java"),
@@ -59,7 +59,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 		TypeName:   "VulnParent",
 		Language:   basetypes.LanguageCpp,
 		IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	argEdge := makeEdge("param_cmd", target, basetypes.EdgeArgOf)
 	argEdge.SourceFile = "cmd_exec/InterfaceImpl.cpp"
 	argEdge.Line = 5
@@ -97,9 +97,9 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 
 // TestResolveArgOfByCallsiteRejectsDistinctSameNameTargets verifies callsite fallback remains conservative.
 func TestResolveArgOfByCallsiteRejectsDistinctSameNameTargets(t *testing.T) {
-	first := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	second := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.ToNodeID()
+	first := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "a", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	second := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "b", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", Language: basetypes.LanguageGo}.InitToNodeID()
 	edge := &basetypes.Edge{From: "arg", To: unresolved, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 8}
 	ctx := &ResolverContext{callsBySite: buildCallsiteIndex([]*basetypes.Edge{
 		{To: first, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 8},

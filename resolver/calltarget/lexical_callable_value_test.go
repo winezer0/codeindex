@@ -23,10 +23,14 @@ func TestLexicalCallableValueKeepsBindingName(t *testing.T) {
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, closure}, nil))
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{fact})
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "action", Language: basetypes.LanguagePython}).ToNodeID(),
+	edge := &basetypes.Edge{From: caller.ID,
 		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 4, SourceCol: 1}
+	edge.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "action", Language: basetypes.LanguagePython})
 	require.True(t, resolveLexicalCallableValue(ctx, edge, "action"))
 	require.Equal(t, closure.ID, edge.To)
+	require.True(t, resolveLexicalCallableValue(ctx, edge, "action"), "an unchanged authoritative binding remains admitted")
+	require.Equal(t, closure.ID, edge.To)
+	require.False(t, edge.HasUnresolvedTarget())
 	require.Equal(t, "action", edge.Meta[basetypes.MetaLexicalName])
 	require.True(t, lexicalCandidateVisible(ctx, edge, closure))
 	require.False(t, lexicalBuiltinShadow(ctx, edge, "literal"))
@@ -59,7 +63,7 @@ func TestLexicalReceiverInvocationBoundaries(t *testing.T) {
 		{"other language", basetypes.LanguageCSharp, "java.util.function.Function<String, String>", "apply", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: test.method, Language: test.language}).ToNodeID()}
+			edge := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: test.method, Language: test.language}).InitToNodeID()}
 			require.Equal(t, test.want, lexicalReceiverInvocation(edge, test.receiver))
 		})
 	}
@@ -76,7 +80,7 @@ func TestLexicalValueInvocationRetainsContextualMemberIdentity(t *testing.T) {
 		{"functional object member", "java.util.function.Function<String, String>", "toString", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: test.method, Language: basetypes.LanguageJava}).ToNodeID(), Meta: map[string]any{basetypes.MetaJavaTypeExpression: `{"name":"value"}`}}
+			edge := &basetypes.Edge{To: (basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: test.method, Language: basetypes.LanguageJava}).InitToNodeID(), Meta: map[string]any{basetypes.MetaJavaTypeExpression: `{"name":"value"}`}}
 			require.Equal(t, test.want, lexicalValueInvocation(edge, test.receiver))
 		})
 	}

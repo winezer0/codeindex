@@ -42,7 +42,7 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 		if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 			continue
 		}
-		target := builtinTarget(e.To)
+		target := builtinTarget(e)
 		if target == "" {
 			continue
 		}
@@ -92,8 +92,11 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 	stats.Merge(cleanupStats)
 	return count, stats, nil
 }
-func builtinTarget(nodeID string) string {
-	targetNode := basetypes.ToNodeFromID(nodeID)
+func builtinTarget(edge *basetypes.Edge) string {
+	targetNode := edge.TargetIdentity()
+	if targetNode.Language != "" && targetNode.Language != basetypes.LanguageGo {
+		return ""
+	}
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return ""
 	}

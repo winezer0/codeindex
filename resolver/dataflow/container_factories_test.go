@@ -84,7 +84,7 @@ func TestContainerFactoryBindings(t *testing.T) {
 	for _, name := range []string{"admitted", "budget", "policy error", "invalid policy", "cancelled", "unowned", "wrong call", "source function"} {
 		t.Run(name, func(t *testing.T) {
 			graph := graph_memory.New()
-			callee := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "arrayOf", PkgName: "kotlin", Language: basetypes.LanguageKotlin, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}).ToNodeID()
+			callee := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "arrayOf", PkgName: "kotlin", Language: basetypes.LanguageKotlin, SystemLayer: basetypes.SystemLayerStdlib, IsResolved: true}).InitToNodeID()
 			meta := map[string]any{basetypes.MetaCallerCallable: "caller", basetypes.MetaCallSiteID: "call", basetypes.MetaOccurrenceID: "occurrence"}
 			result := &basetypes.Edge{From: callee, To: "target", Kind: basetypes.EdgeReturnsTo, SourceFile: "flow.kt", Line: 2, SourceCol: 5, Meta: meta}
 			reference := &basetypes.Node{ID: "reference", Kind: basetypes.KindLocal, FilePath: "flow.kt", StartLine: 2, StartCol: 5,

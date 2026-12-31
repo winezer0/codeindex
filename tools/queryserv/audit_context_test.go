@@ -76,13 +76,13 @@ func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 // TestGetAuditContextExpandsActiveCandidatesByDefault verifies audit-oriented candidate recall.
 func TestGetAuditContextExpandsActiveCandidatesByDefault(t *testing.T) {
 	ctx := context.Background()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	unknown := queryTestUnresolvedTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false})
 	graph := graph_memory.New()
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
 		{ID: "candidate", Kind: basetypes.KindFunction, Name: "Run"},
 	}, []*basetypes.Edge{{
-		From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
+		From: "root", To: unknown.ID, UnresolvedTarget: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
 			basetypes.MetaCandidateStatus: basetypes.CandidateStatusActive,
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{

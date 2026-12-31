@@ -27,7 +27,7 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Origin: basetypes.OriginTextMatched,
 	}
 	if err := store.AddEdgeContext(ctx, edge); err != nil {
@@ -51,7 +51,7 @@ func TestNormalizeExternalPersistenceTargetAddsQualNameBeforeID(t *testing.T) {
 	if target.QualName != "net/http.ResponseWriter.Write" {
 		t.Fatalf("QualName = %q", target.QualName)
 	}
-	parsed := basetypes.ToNodeFromID(target.ToNodeID())
+	parsed := basetypes.ToNodeFromID(target.InitToNodeID())
 	if parsed.QualName != target.QualName {
 		t.Fatalf("ID qualified name = %q, target = %q", parsed.QualName, target.QualName)
 	}
@@ -59,7 +59,7 @@ func TestNormalizeExternalPersistenceTargetAddsQualNameBeforeID(t *testing.T) {
 func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 	ctx := context.Background()
 	store := openPersistenceStore(t)
-	targetID := basetypes.ToNode{Name: "Target"}.ToNodeID()
+	targetID := basetypes.ToNode{Name: "Target"}.InitToNodeID()
 	for _, node := range []*basetypes.Node{
 		{ID: "caller-file", Kind: basetypes.KindFile, Name: "caller.go", FilePath: "a/caller.go"},
 		{ID: "target-file", Kind: basetypes.KindFile, Name: "target.go", FilePath: "b/target.go"},
@@ -93,9 +93,9 @@ func TestResolveLanguageBuiltinsPersistsRewriteAttributes(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython}.ToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.py",
 	}
+	edge.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython})
 	if err := store.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestSynthesizeExternalCallsPersistsCanonicalAttributes(t *testing.T) {
 	target := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write", PkgName: "net/http",
 		TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
-	}.ToNodeID()
+	}.InitToNodeID()
 	if err := store.AddNodeContext(ctx, &basetypes.Node{
 		ID: target, Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter",
 		Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,

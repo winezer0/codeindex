@@ -10,7 +10,7 @@ import (
 
 // TestCandidateReverseReadPreservesEvidenceFiltering excludes unrelated and resolved records.
 func TestCandidateReverseReadPreservesEvidenceFiltering(t *testing.T) {
-	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run"}).ToNodeID()
+	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run"}).InitToNodeID()
 	meta := map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
 		{CandidateID: "target", Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: "test"}}},
 	}}

@@ -57,11 +57,14 @@ func TestActualCallTargetIgnoresCallbackProjections(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			graph := graph_memory.New()
-			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "WalkDir", IsResolved: test.resolved}.ToNodeID()
+			targetFacts := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "WalkDir", IsResolved: test.resolved}
+			target := targetFacts.ToNodeID()
 			closure := basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "callback", IsResolved: true}.ToNodeID()
 			actual := &basetypes.Edge{Kind: basetypes.EdgeCalls, From: "owner", To: target, SourceFile: "main.go", Line: 46, SourceCol: test.column}
+			actual.SetTarget(targetFacts)
 			callback := graphcopy.CloneEdge(actual)
-			callback.To, callback.SourceCol = closure, 9
+			callback.SetTargetID(closure)
+			callback.SourceCol = 9
 			callback.Meta = map[string]any{basetypes.MetaOpaqueCallbackInvocation: true}
 			require.NoError(t, graph.AddBatchContext(t.Context(), nil, []*basetypes.Edge{actual, callback}))
 			result := &basetypes.Edge{Kind: basetypes.EdgeReturnsTo, From: "owner", To: "err", SourceFile: "main.go", Line: 46, SourceCol: 9}

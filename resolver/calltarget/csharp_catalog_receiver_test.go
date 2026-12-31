@@ -97,5 +97,5 @@ func TestCSharpCatalogNamespaceProof(t *testing.T) {
 	handled, err := New(store).resolveBuiltinMethod(ctx, edge, "Process", "Start", spec)
 	require.NoError(t, err)
 	require.True(t, handled, "edge=%+v", edge)
-	require.True(t, basetypes.IsResolvedTarget(edge.To), "edge=%+v", edge)
+	require.True(t, ctx.targetIdentity(edge).IsResolved, "edge=%+v", edge)
 }

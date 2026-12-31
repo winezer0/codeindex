@@ -15,9 +15,9 @@ import (
 func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
-	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	runID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false}.ToNodeID()
+	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	runID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", IsResolved: false}.InitToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{},
 	}
@@ -25,7 +25,7 @@ func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *test
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
 		{ID: callerID, Kind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo},
 		{ID: runID, Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo},
-		{ID: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Other", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(), Kind: basetypes.KindMethod, Name: "Run", TypeName: "Other", Language: basetypes.LanguageGo},
+		{ID: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Other", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID(), Kind: basetypes.KindMethod, Name: "Run", TypeName: "Other", Language: basetypes.LanguageGo},
 	}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
 	}
@@ -69,10 +69,10 @@ func TestResolveSpeculativeDispatchPersistsEvidenceWithoutCandidateEdges(t *test
 func TestResolveSpeculativeDispatchResolvesCrossFileConstantKey(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
-	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", IsResolved: false}.ToNodeID()
+	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, IsResolved: true}.InitToNodeID()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", IsResolved: false}.InitToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "METHOD", KeyKind: basetypes.DynamicKeyConstant})
 	nodes := []*basetypes.Node{
@@ -102,10 +102,10 @@ func TestResolveSpeculativeDispatchReadsConstantSidecar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
-	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
-	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.ToNodeID()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: false}.ToNodeID()
+	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.InitToNodeID()
+	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.InitToNodeID()
+	constantID := basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: "METHOD", FilePath: "main.go", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: true}.InitToNodeID()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "METHOD", ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", IsResolved: false}.InitToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "METHOD", KeyKind: basetypes.DynamicKeyConstant})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
@@ -133,11 +133,11 @@ func TestResolveSpeculativeDispatchReadsConstantSidecar(t *testing.T) {
 func TestResolveSpeculativeDispatchUsesTypeRelationsForReceiver(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()
-	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageJava, IsResolved: true}.ToNodeID()
-	childID := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Child", Language: basetypes.LanguageJava, IsResolved: true}.ToNodeID()
-	parentID := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Parent", Language: basetypes.LanguageJava, IsResolved: true}.ToNodeID()
-	methodID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Parent", Language: basetypes.LanguageJava, IsResolved: true}.ToNodeID()
-	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Child", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callerID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguageJava, IsResolved: true}.InitToNodeID()
+	childID := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Child", Language: basetypes.LanguageJava, IsResolved: true}.InitToNodeID()
+	parentID := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Parent", Language: basetypes.LanguageJava, IsResolved: true}.InitToNodeID()
+	methodID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Parent", Language: basetypes.LanguageJava, IsResolved: true}.InitToNodeID()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", TypeName: "Child", Language: basetypes.LanguageJava, IsResolved: false}.InitToNodeID()
 	edge := &basetypes.Edge{From: callerID, To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "Run", KeyKind: basetypes.DynamicKeyLiteral, ReceiverType: basetypes.TypeEvidence{Name: "Child", Level: basetypes.TypeEvidenceDeclared}})
 	relations := []*basetypes.Edge{{From: childID, To: parentID, Kind: basetypes.EdgeExtends}}
@@ -175,7 +175,7 @@ func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
 	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
 	first.UnitID = "typescript-module-a"
 	second.UnitID = "typescript-module-b"
-	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.InitToNodeID()
 	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
@@ -215,7 +215,7 @@ func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *te
 	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
 	first.UnitID = "typescript-contracts"
 	second.UnitID = "typescript-contracts"
-	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.InitToNodeID()
 	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "service", ReceiverType: basetypes.TypeEvidence{Name: "AService", Level: basetypes.TypeEvidenceDeclared}})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {

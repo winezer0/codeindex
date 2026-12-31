@@ -23,7 +23,7 @@ func TestLanguageBuiltinTargetRespectsCallShape(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.target.Language = basetypes.LanguageKotlin
-			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: tt.target.ToNodeID(), Meta: tt.meta}
+			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: tt.target.InitToNodeID(), Meta: tt.meta}
 			target, ok, err := languageBuiltinTarget(t.Context(), nil, edge)
 			if err != nil || ok != tt.want {
 				t.Fatalf("target=%#v found=%t err=%v, want found=%t", target, ok, err, tt.want)

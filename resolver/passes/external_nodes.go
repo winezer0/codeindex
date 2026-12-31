@@ -106,27 +106,19 @@ func syntheticExternalCallMeta(extra map[string]any) map[string]any {
 	}
 	return meta
 }
-func isCanonicalExternalCallTarget(ctx context.Context, target string, g graph_store.ContextReader) (bool, error) {
-	tn := basetypes.ToNodeFromID(target)
-	if !tn.IsResolved || tn.PkgName == "" {
-		return false, nil
+func canonicalExternalCallTarget(ctx context.Context, edge *basetypes.Edge, g graph_store.ContextReader) (*basetypes.Node, error) {
+	if edge.HasUnresolvedTarget() {
+		return nil, nil
 	}
-	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
-		return false, nil
-	}
-	node, err := graph_store.ReadNodeStrict(ctx, g, target)
+	node, err := graph_store.ReadNodeStrict(ctx, g, edge.To)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if node == nil || node.Meta == nil {
-		return false, nil
+	if node == nil || node.PkgName == "" || (node.Kind != basetypes.KindModule && node.Kind != basetypes.KindFunction && node.Kind != basetypes.KindMethod) ||
+		node.Meta[basetypes.MetaSynthetic] != true || node.Meta[basetypes.MetaExternalCall] != true {
+		return nil, nil
 	}
-	synthetic, ok := node.Meta[basetypes.MetaSynthetic].(bool)
-	if !ok || !synthetic {
-		return false, nil
-	}
-	externalCall, ok := node.Meta[basetypes.MetaExternalCall].(bool)
-	return ok && externalCall, nil
+	return node, nil
 }
 func chooseExternalCallKind(oldTo basetypes.ToNode) basetypes.NodeKind {
 	switch oldTo.NodeKind {

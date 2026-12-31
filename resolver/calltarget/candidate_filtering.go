@@ -293,7 +293,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 	if selected != nil && ctx.targetIdentity(e).NodeKind == basetypes.KindParam {
 		for _, ownership := range ctx.outEdgesByNode[e.To] {
 			if ownership.Kind == basetypes.EdgeParamOf && ownership.To == selected.To {
-				return false
+				return promoteEdgeResolutionFromCall(e, selected)
 			}
 		}
 	}
@@ -318,10 +318,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 		return false
 	}
 	copyEdgeResolution(e, selected)
-	e.Origin = selected.Origin
-	if !basetypes.HasCandidateEvidence(selected) {
-		basetypes.ClearCandidateEvidence(e)
-	}
+	promoteEdgeResolutionFromCall(e, selected)
 	return true
 }
 

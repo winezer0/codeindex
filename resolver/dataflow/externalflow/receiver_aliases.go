@@ -132,10 +132,10 @@ func (walk *receiverAliasWalk) returned(use *basetypes.Edge, value string) ([]st
 	if use == nil || value == "" || pass.policy.Execution == nil || pass.policy.ValuesMatchOwner == nil {
 		return nil, nil
 	}
-	if pass.receiverExecution == nil {
-		pass.receiverExecution = newReceiverExecutionIndex(pass.policy.Execution)
+	index, err := pass.executionIndex(ctx)
+	if err != nil {
+		return nil, err
 	}
-	index := pass.receiverExecution
 	var aliases []string
 	for _, binding := range index.returnsByValue[value] {
 		fact := basetypes.DataflowFactFromEdge(binding)
@@ -175,7 +175,7 @@ func (walk *receiverAliasWalk) returnedInputs(owner string, slot int) ([]string,
 		if err := walk.pass.admit(walk.owner); err != nil {
 			return nil, err
 		}
-		if basetypes.ToNodeFromID(edge.From).NodeKind == basetypes.KindParam {
+		if index.nodeKind(edge.From) == basetypes.KindParam {
 			result = append(result, edge.From)
 			continue
 		}

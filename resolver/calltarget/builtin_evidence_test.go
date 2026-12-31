@@ -28,7 +28,7 @@ func TestBuiltinRejectsArityMismatchedGoShadow(t *testing.T) {
 	local.InitNodeID()
 	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
 		SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
-		To:     basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one}.ToNodeID(),
+		To:     basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one}.InitToNodeID(),
 		Origin: basetypes.OriginASTInferred, ResolutionState: basetypes.ResolutionUnresolved}
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, local}, []*basetypes.Edge{edge}))
 	addLexicalFile(t, store, caller, nil)
@@ -66,7 +66,7 @@ func TestResolveBuiltinSymbolRequiresIntrinsicBuiltinEvidence(t *testing.T) {
 			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "caller", FilePath: "src/main", Language: tt.language}
 			edge := &basetypes.Edge{
 				From: caller.ID,
-				To:   basetypes.ToNode{NodeKind: tt.nodeKind, Name: tt.symbol, Method: tt.symbol, Language: tt.language, IsResolved: false}.ToNodeID(),
+				To:   basetypes.ToNode{NodeKind: tt.nodeKind, Name: tt.symbol, Method: tt.symbol, Language: tt.language, IsResolved: false}.InitToNodeID(),
 				Kind: basetypes.EdgeCalls,
 			}
 			if err := store.AddNodeContext(context.Background(), caller); err != nil {

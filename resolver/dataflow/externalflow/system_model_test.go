@@ -35,7 +35,7 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			if tc.receiver != "" {
 				kind = basetypes.KindMethod
 			}
-			target := (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).ToNodeID()
+			target := (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).InitToNodeID()
 			call := &basetypes.Edge{From: "owner", To: target, Kind: basetypes.EdgeCalls, ArgCount: &arity, SourceFile: "service", Line: 1, SourceCol: 1,
 				Meta: map[string]any{basetypes.MetaCallSiteID: "site", basetypes.MetaOccurrenceID: "occurrence", basetypes.MetaCallerCallable: "owner"}}
 			invocation := Invocation{Call: call}
@@ -81,10 +81,10 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 			require.Nil(t, modelForInvocation(Invocation{Call: call}))
 			call.ArgCount = &arity
 			if tc.language == basetypes.LanguageJava {
-				call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: "vendor", Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).ToNodeID()
+				call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: "vendor", Language: tc.language, SystemLayer: tc.layer, IsResolved: true}).InitToNodeID()
 				require.Nil(t, modelForInvocation(Invocation{Call: call}), "vendor homonyms cannot acquire a standard-library model")
 			}
-			call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer}).ToNodeID()
+			call.To = (basetypes.ToNode{NodeKind: kind, Name: tc.name, TypeName: tc.receiver, PkgName: tc.pkg, Language: tc.language, SystemLayer: tc.layer}).InitToNodeID()
 			require.Nil(t, modelForInvocation(Invocation{Call: call}))
 		})
 	}
@@ -93,7 +93,7 @@ func TestSystemStringModelsPropagateContent(t *testing.T) {
 // TestSystemVersionDoesNotSuppressBehavior preserves content across deployment assumptions.
 func TestSystemVersionDoesNotSuppressBehavior(t *testing.T) {
 	arity := basetypes.ExactArity(1)
-	target := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "removeprefix", TypeName: "str", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}).ToNodeID()
+	target := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "removeprefix", TypeName: "str", Language: basetypes.LanguagePython, SystemLayer: basetypes.SystemLayerBuiltin, IsResolved: true}).InitToNodeID()
 	for _, tc := range []struct {
 		version string
 		modeled bool

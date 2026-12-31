@@ -71,7 +71,7 @@ func TestExactNodeSearchAvoidsCatalog(t *testing.T) {
 			service, err := NewService(reader)
 			require.NoError(t, err)
 			t.Cleanup(func() { require.NoError(t, service.CloseSourceOperations()) })
-			got, err := service.resolveNodeSearch(t.Context(), node.ID, test.filter)
+			got, err := service.resolveNodeID(t.Context(), node.ID, test.filter)
 			if test.wantErr != nil {
 				require.ErrorIs(t, err, test.wantErr)
 			} else {

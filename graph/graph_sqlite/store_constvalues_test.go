@@ -94,9 +94,9 @@ func TestConstantValuesScopeIsolation(t *testing.T) {
 	require.Equal(t, "b", values[testConstantID(scopeB.ScopeID, "shared", "src/main.go")])
 }
 
-// testConstantID builds a scope-qualified identity for a constant fixture.
+// testConstantID builds a legacy scope-qualified ID to exercise sidecar compatibility.
 func testConstantID(scopeID, name, file string) string {
-	return (basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: name, FilePath: file, ScopeID: scopeID, IsResolved: true}).ToNodeID()
+	return (basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: name, FilePath: file, ScopeID: scopeID, IsResolved: true}).InitToNodeID()
 }
 
 // setTestConstantValues stages real constant nodes before exercising the bulk sidecar API.
