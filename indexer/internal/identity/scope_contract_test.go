@@ -66,6 +66,32 @@ func TestScopeRewritePreservesReferenceOwnership(t *testing.T) {
 	}
 }
 
+// TestReceiverContentScopeRewrite preserves both direct and pending content references.
+func TestReceiverContentScopeRewrite(t *testing.T) {
+	options := identityOptions(t)
+	object, content := identityNode("object"), identityNode("content")
+	objectID, contentID := object.ID, content.ID
+	meta := map[string]any{
+		basetypes.MetaCallReceiverValues:        []string{objectID},
+		basetypes.MetaCallReceiverContentValues: []string{objectID, contentID},
+	}
+	result := &basetypes.ExtractionResult{
+		Nodes: []*basetypes.Node{object, content},
+		Edges: []*basetypes.Edge{{From: objectID, To: contentID, Kind: basetypes.EdgeCalls, Meta: meta}},
+		PendingDataflowFacts: []basetypes.DataflowFact{{
+			SourceKey: objectID, TargetID: contentID,
+			CallReceiverValues:        []string{objectID},
+			CallReceiverContentValues: []string{objectID, contentID},
+		}},
+	}
+	_, _, err := ApplyIdentityScope(t.Context(), options, result)
+	require.NoError(t, err)
+	require.Equal(t, []string{object.ID}, basetypes.CallReceiverValues(result.Edges[0].Meta))
+	require.Equal(t, []string{object.ID, content.ID}, basetypes.CallReceiverContentValues(result.Edges[0].Meta))
+	require.Equal(t, []string{object.ID}, result.PendingDataflowFacts[0].CallReceiverValues)
+	require.Equal(t, []string{object.ID, content.ID}, result.PendingDataflowFacts[0].CallReceiverContentValues)
+}
+
 // TestScopedRewriteIsAtomicOnProviderFailure rejects a partial node rewrite on a later error.
 func TestScopedRewriteIsAtomicOnProviderFailure(t *testing.T) {
 	options := identityOptions(t)

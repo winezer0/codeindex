@@ -42,6 +42,20 @@ func TestStdlibCrossfileReceiverFlow(t *testing.T) {
 					nodes := graph_testutil.AllNodes(t, t.Context(), store)
 					service, err := queryserv.NewService(store)
 					require.NoError(t, err)
+					contentObserved := false
+					for _, edge := range graph_testutil.AllEdges(t, t.Context(), store) {
+						if edge.Kind != basetypes.EdgeCalls || basetypes.ToNodeFromID(edge.From).Name != "crossDelete" || basetypes.ToNodeFromID(edge.To).SymbolName() != "toString" {
+							continue
+						}
+						contentObserved = true
+						require.Len(t, basetypes.CallReceiverValues(edge.Meta), 1)
+						content := basetypes.CallReceiverContentValues(edge.Meta)
+						require.Greater(t, len(content), 1, "pre-call content must survive replacement and reopen")
+						for _, value := range content {
+							require.Equal(t, basetypes.ToNodeFromID(edge.From).ScopeID, basetypes.ToNodeFromID(value).ScopeID)
+						}
+					}
+					require.True(t, contentObserved)
 					for _, operation := range []string{"invalidSearchArity", "invalidDeleteArity", "projectSearch"} {
 						calls, err := service.GraphQuery(t.Context(), toolscontract.GraphQueryRequest{QueryType: "find_callees", Symbol: operation, Depth: 1})
 						require.NoError(t, err)

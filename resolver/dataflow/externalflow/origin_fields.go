@@ -18,7 +18,7 @@ func (pass *materializer) actualOriginInput(ctx context.Context, use Invocation,
 	if use.Call == nil {
 		return actualOriginInput{}, false, nil
 	}
-	values := contentSources(use, condition.Port)
+	values := identitySources(use, condition.Port)
 	if len(values) != 1 || condition.Port.Field != "" || condition.Port.Parameter != 0 {
 		return actualOriginInput{}, false, nil
 	}

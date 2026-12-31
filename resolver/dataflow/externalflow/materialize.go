@@ -236,6 +236,7 @@ func (pass *materializer) invocationValuesValid(ctx context.Context, invocation 
 		values = append(values, result.To)
 	}
 	values = append(values, basetypes.CallReceiverValues(invocation.Call.Meta)...)
+	values = append(values, basetypes.CallReceiverContentValues(invocation.Call.Meta)...)
 	return pass.policy.ValuesMatchOwner(ctx, invocation.Call.From, values)
 }
 

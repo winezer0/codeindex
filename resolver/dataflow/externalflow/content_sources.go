@@ -17,6 +17,28 @@ func modelInputsAvailable(invocation Invocation, model *basetypes.ContentModel) 
 
 // contentSources selects finite actual argument or receiver content for one invocation.
 func contentSources(invocation Invocation, port basetypes.ContentPort) []string {
+	if port.Kind == basetypes.ContentPortReceiver && port.Field == "" && !receiverOriginRequired(modelForCall(invocation.Call)) {
+		return basetypes.CallReceiverContentValues(invocation.Call.Meta)
+	}
+	return identitySources(invocation, port)
+}
+
+// receiverOriginRequired selects the actual returned value when a model requires its unique immutable producer.
+// Materialization must prove every origin before applying effects; unresolved opaque reads cannot bypass that boundary.
+func receiverOriginRequired(model *basetypes.ContentModel) bool {
+	if model == nil {
+		return false
+	}
+	for _, origin := range model.RequiredOrigins {
+		if len(origin.AnyOf) == 0 && origin.Port.Kind == basetypes.ContentPortReceiver && origin.Port.Field == "" && origin.Port.Parameter == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// identitySources selects actual objects and arguments for origin and field identity proofs.
+func identitySources(invocation Invocation, port basetypes.ContentPort) []string {
 	if port.Kind == basetypes.ContentPortReceiver {
 		return basetypes.CallReceiverValues(invocation.Call.Meta)
 	}

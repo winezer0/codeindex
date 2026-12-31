@@ -483,7 +483,7 @@ func (pass *conservativeCalls) materialize(ctx context.Context, invocation conse
 				return err
 			}
 		}
-		for _, receiver := range basetypes.CallReceiverValues(invocation.call.Meta) {
+		for _, receiver := range basetypes.CallReceiverContentValues(invocation.call.Meta) {
 			if err := pass.add(ctx, invocation.call, receiver, result); err != nil {
 				return err
 			}

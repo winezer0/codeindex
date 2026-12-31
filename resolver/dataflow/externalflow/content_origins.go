@@ -68,7 +68,7 @@ func (pass *materializer) requiredOriginsAt(ctx context.Context, use Invocation,
 				}
 			}
 		}
-		for _, value := range contentSources(use, condition.Port) {
+		for _, value := range identitySources(use, condition.Port) {
 			clean, err := pass.originHorizonUnchanged(ctx, horizon.call, use.Call, value)
 			if err != nil || !clean {
 				return false, err

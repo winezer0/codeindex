@@ -83,7 +83,7 @@ func (pass *materializer) bindStateDependencies(ctx context.Context, invocation 
 	for source := range pass.stateDependencies[basetypes.StableEdgeSignature(invocation.Call)] {
 		sources = append(sources, source)
 	}
-	sources = append(sources, basetypes.CallReceiverValues(invocation.Call.Meta)...)
+	sources = append(sources, basetypes.CallReceiverContentValues(invocation.Call.Meta)...)
 	sources = uniqueReceiverValues(sources)
 	sort.Strings(sources)
 	for _, source := range sources {

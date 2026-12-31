@@ -63,13 +63,8 @@ func ApplyIdentityScope(ctx context.Context, options ApplyOptions, result *baset
 		} else if fact.AsyncCallbackTarget != "" {
 			fact.AsyncCallbackTarget = basetypes.RescopeToNodeID(fact.AsyncCallbackTarget, options.ScopeID)
 		}
-		for receiverIndex, receiver := range fact.CallReceiverValues {
-			if id, ok := idMap[receiver]; ok {
-				fact.CallReceiverValues[receiverIndex] = id
-			} else {
-				fact.CallReceiverValues[receiverIndex] = basetypes.RescopeToNodeID(receiver, options.ScopeID)
-			}
-		}
+		rewriteScopedValueIDs(fact.CallReceiverValues, idMap, options.ScopeID)
+		rewriteScopedValueIDs(fact.CallReceiverContentValues, idMap, options.ScopeID)
 		if id, ok := idMap[fact.CallerCallable]; ok {
 			fact.CallerCallable = id
 		} else if fact.CallerCallable != "" {
@@ -347,6 +342,17 @@ func rewriteScopedConstValues(values []*basetypes.ConstValue, idMap map[string]s
 		value.FilePath = ScopedFilePath(value.FilePath)
 		if id, ok := idMap[value.NodeID]; ok {
 			value.NodeID = id
+		}
+	}
+}
+
+// rewriteScopedValueIDs applies the same identity mapping to object and content reference lists.
+func rewriteScopedValueIDs(values []string, idMap map[string]string, scopeID string) {
+	for index, value := range values {
+		if id, ok := idMap[value]; ok {
+			values[index] = id
+		} else {
+			values[index] = basetypes.RescopeToNodeID(value, scopeID)
 		}
 	}
 }
