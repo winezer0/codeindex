@@ -49,3 +49,51 @@ func TestContainsEvidencePath(t *testing.T) {
 	require.False(t, ContainsEvidencePath(path, GraphPath{NodeIDs: []string{"a", "c"}, Edges: []EdgeInfo{{From: "a", To: "c"}}}))
 	require.False(t, ContainsEvidencePath(GraphPath{}, path))
 }
+
+// TestNativeEvidencePathID checks complete node order and canonical encoding.
+func TestNativeEvidencePathID(t *testing.T) {
+	repeated := GraphPath{
+		NodeIDs: []string{"a", "a", "b"},
+		Edges:   []EdgeInfo{{From: "a", To: "a"}, {From: "a", To: "b"}},
+	}
+	id, err := EvidencePathID(repeated)
+	require.NoError(t, err)
+	_, err = basetypes.ParseNativeID(id)
+	require.NoError(t, err)
+
+	relations, err := evidencePathRelations(repeated)
+	require.NoError(t, err)
+	require.Equal(t, basetypes.NativeIdentityID(evidencePathDomain, repeated.NodeIDs, relations), id)
+	require.NotEqual(t, basetypes.NativeIdentityID(evidencePathDomain, []string{"a", "b"}, relations), id)
+
+	id, err = EvidencePathID(GraphPath{NodeIDs: []string{""}})
+	require.ErrorIs(t, err, errInvalidEvidencePath)
+	require.Empty(t, id)
+}
+
+// TestSameEvidencePath distinguishes repeated nodes and fails on invalid input.
+func TestSameEvidencePath(t *testing.T) {
+	first := GraphPath{NodeIDs: []string{"a", "b"}, Edges: []EdgeInfo{{From: "a", To: "b"}}}
+	different := CloneGraphPath(first)
+	different.Edges[0].Line++
+	matches, err := SameEvidencePath(first, different)
+	require.NoError(t, err)
+	require.False(t, matches)
+
+	single := GraphPath{NodeIDs: []string{"a"}}
+	matches, err = SameEvidencePath(first, single)
+	require.NoError(t, err)
+	require.False(t, matches)
+
+	alias := CloneGraphPath(first)
+	alias.ID = "untrusted label"
+	matches, err = SameEvidencePath(first, alias)
+	require.NoError(t, err)
+	require.True(t, matches)
+
+	alias.Edges[0].To = "unrelated"
+	_, err = SameEvidencePath(first, alias)
+	require.ErrorIs(t, err, errInvalidEvidencePath)
+	_, err = SameEvidencePath(alias, first)
+	require.ErrorIs(t, err, errInvalidEvidencePath)
+}

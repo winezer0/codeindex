@@ -3,6 +3,7 @@ package flowquery
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,8 @@ import (
 
 	"github.com/winezer0/parser/contenthash"
 )
+
+var errPathIdentityCollision = errors.New("flow query: distinct paths share a native identity")
 
 type projectionInput struct {
 	Request   toolscontract.FlowPathRequest
@@ -60,6 +63,7 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 			result.TruncationReason = toolscontract.TruncationReasonScanBudget
 		}
 	}
+	pathIdentities := make(map[string]toolscontract.GraphPath)
 	for _, path := range traced.Paths {
 		classification := classifyFlowPath(req, path)
 		if classification == "" {
@@ -77,11 +81,13 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
 		}
-		identity, err := identities.sequence(converted.Edges)
+		converted.ID, err = identities.cache().PathID(converted)
 		if err != nil {
 			return toolscontract.FlowPathResult{}, err
 		}
-		converted.ID = stableEvidenceID("path", strings.Join(converted.NodeIDs, "\x00"), identity)
+		if err := registerProjectedPath(pathIdentities, converted); err != nil {
+			return toolscontract.FlowPathResult{}, err
+		}
 		result.Paths = append(result.Paths, converted)
 	}
 	for _, path := range traced.PotentialPaths {
@@ -147,6 +153,23 @@ func (s *Service) project(ctx context.Context, input projectionInput) (toolscont
 	}
 	result.Pairs = pairResults(req.SourceIDs, req.TargetIDs, existing, result)
 	return result, nil
+}
+
+// registerProjectedPath detects a collision before consumers can combine distinct paths by ID.
+func registerProjectedPath(index map[string]toolscontract.GraphPath, path toolscontract.GraphPath) error {
+	existing, found := index[path.ID]
+	if !found {
+		index[path.ID] = path
+		return nil
+	}
+	equal, err := toolscontract.SameEvidencePath(existing, path)
+	if err != nil {
+		return err
+	}
+	if !equal {
+		return errPathIdentityCollision
+	}
+	return nil
 }
 
 func classifyFlowPath(req toolscontract.FlowPathRequest, path graphquery.Path) string {
@@ -314,25 +337,25 @@ func edgeInfoIdentity(edges []toolscontract.EdgeInfo) (string, error) {
 }
 
 type flowIdentityCache struct {
-	entries map[*toolscontract.EdgeInfo]string
+	entries toolscontract.EvidenceIdentityCache
+}
+
+// cache owns edge identities for the lifetime of the immutable projection.
+func (c *flowIdentityCache) cache() toolscontract.EvidenceIdentityCache {
+	if c.entries == nil {
+		c.entries = make(toolscontract.EvidenceIdentityCache)
+	}
+	return c.entries
 }
 
 // sequence reuses complete DTO identities within one immutable projection.
 func (c *flowIdentityCache) sequence(edges []toolscontract.EdgeInfo) (string, error) {
-	if c.entries == nil {
-		c.entries = make(map[*toolscontract.EdgeInfo]string)
-	}
+	entries := c.cache()
 	parts := make([]string, 0, len(edges))
 	for index := range edges {
-		edge := &edges[index]
-		identity, ok := c.entries[edge]
-		if !ok {
-			var err error
-			identity, err = edge.EvidenceIdentity()
-			if err != nil {
-				return "", err
-			}
-			c.entries[edge] = identity
+		identity, err := entries.EdgeID(&edges[index])
+		if err != nil {
+			return "", err
 		}
 		parts = append(parts, identity)
 	}

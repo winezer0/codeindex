@@ -91,6 +91,10 @@ func TestDataQueriesExcludeExecutionWithoutSpendingPathBudget(t *testing.T) {
 					if len(result.Paths) != 1 || !slices.Equal(result.Paths[0].NodeIDs, want) || result.Paths[0].Classification != toolscontract.FlowPathCandidate {
 						t.Fatalf("data paths = %+v, want %v", result.Paths, want)
 					}
+					canonical, idErr := toolscontract.EvidencePathID(result.Paths[0])
+					if idErr != nil || result.Paths[0].ID != canonical {
+						t.Fatalf("flow path ID = %q, canonical = %q, err = %v", result.Paths[0].ID, canonical, idErr)
+					}
 					if len(result.Pairs) != 1 || !slices.Equal(result.Pairs[0].PathIDs, []string{result.Paths[0].ID}) {
 						t.Fatalf("pair references = %+v", result.Pairs)
 					}
@@ -346,5 +350,26 @@ func TestServiceReportsScopedEndpointOutsideFilter(t *testing.T) {
 	}
 	if len(result.Pairs) != 1 || result.Pairs[0].State != toolscontract.FlowPairTargetMissing {
 		t.Fatalf("pairs = %+v, want target_missing", result.Pairs)
+	}
+}
+
+// TestProjectedPathIdentityCollision injects a collision without depending on digest probability.
+func TestProjectedPathIdentityCollision(t *testing.T) {
+	index := make(map[string]toolscontract.GraphPath)
+	original := toolscontract.GraphPath{ID: "A", NodeIDs: []string{"original"}}
+	if err := registerProjectedPath(index, original); err != nil {
+		t.Fatal(err)
+	}
+	same := original
+	same.Explanations = []string{"summary"}
+	if err := registerProjectedPath(index, same); err != nil {
+		t.Fatal(err)
+	}
+	distinct := toolscontract.GraphPath{ID: original.ID, NodeIDs: []string{"distinct"}}
+	if err := registerProjectedPath(index, distinct); err != errPathIdentityCollision {
+		t.Fatalf("expected identity collision, got %v", err)
+	}
+	if got := index[original.ID]; !slices.Equal(got.NodeIDs, original.NodeIDs) {
+		t.Fatalf("collision replaced original path: %+v", got)
 	}
 }
