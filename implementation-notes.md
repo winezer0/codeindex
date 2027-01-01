@@ -1,3 +1,17 @@
+## 2027-01-02 Joint rebuild and performance acceptance
+
+The comparison fixes Parser at fcbb9dfc, Semantic at 0ceb8b64, the frozen Go Sec Code source and Go 1.26.4. Only CodeIndex differs: pre-fix adad00d9 versus 355112ac. Both arms use the fixed workspace caches, GOMAXPROCS=2 and processor affinity mask 15. Exported baseline sources and an external benchmark overlay avoid changing the working trees. The overlay locates the shared fixture through its real Git worktree and asserts a positive native node count outside the timed region. These results measure this architecture-audit fix, not the entire original long-ID-to-short-ID migration.
+
+An actual baseline binary created a 562-node SQLite index. The current read-only session rejected its old analysis contract without changing the file hash. A writable index run rebuilt it in place, reported ContextContractRebuilt, retained 562 native nodes and opened successfully through the current public session. Lookup using the previous ReferenceScope returned ErrRevisionMismatch.
+
+Seven alternating baseline/current repetitions measured cold indexing at one iteration, warm indexing at three iterations, and the existing 64-node/63-edge public call-path query at 256 iterations. Median changes were cold full -0.50%, cold incremental -3.36%, warm full -1.40%, warm incremental +4.61%, Memory query P95 +0.12%, and SQLite query P95 +7.28% (16.0301 to 17.1967 ms). The final metric exceeds the agreed 5% ceiling: performance acceptance has NOT passed.
+
+The SQLite failure was retained and investigated with a fixed four-round ABBA/A-A diagnostic plus CPU profiles. Both versions scanned the same 64 nodes and 63 edges, used approximately 3.663 MB/query and 34,586 allocations/query. The extra experiment also showed slower current queries; profiles did not establish a specific new hot-path cause. No speculative cache, storage change or relaxed threshold was introduced. Further SQLite optimization or accepting a performance exception requires a scope decision.
+
+Five related CodeIndex/MGSAST packages passed 29 explicitly selected race tests covering same-file path publication, holds, cold reads, concurrent readers/close, typed visibility and durable receipts. These are targeted race results, not full-suite coverage. Live graph acceptance built 583 native nodes and persisted four native paths in the same codeindex.sqlite; no node_ordinals table was present. Six fixed real review jobs completed with five accepted decisions and one Prompt graph protocol exhaustion, recorded separately in MGSAST.
+
+All initial samples, diagnostic samples, upgrade receipts and race logs are retained under C:/ISEC/Deving/acceptance-artifacts/native-reference-joint-20270101-233439. The original 15-minute path retention policy is unchanged. This does not establish permanent full-path replay or a passed overall acceptance gate.
+
 ## 2027-01-01 Complete native identity admission and Resolver consumption
 
 The architecture audit at adad00d9 reproduced three functional gaps: candidate identity checks decoded endpoint IDs instead of using supplied language facts; confirmed native calls retained provisional markers; and scoped writers admitted legacy node IDs that public reference lookup rejected. Query contract code was v85 while its fixed-value test still expected v84.
