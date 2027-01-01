@@ -3,7 +3,7 @@ package graph_memory
 import (
 	"context"
 	"errors"
-	"strings"
+	"fmt"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -67,7 +67,7 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	}
 }
 
-func TestScopedEdgeEndpointValidationPreservesCandidateDiagnostics(t *testing.T) {
+func TestScopedEdgeEndpointValidationReportsExactMissingIdentity(t *testing.T) {
 	ctx := context.Background()
 	graph := New()
 	label := "endpoint-validation"
@@ -90,15 +90,16 @@ func TestScopedEdgeEndpointValidationPreservesCandidateDiagnostics(t *testing.T)
 	missingTarget := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Missing", FilePath: "main.go",
 		StartLine: 99, ScopeID: scopeID, IsResolved: true,
-	}.InitToNodeID()
+	}.NativeNodeID()
 	err := graph.AddEdgeContext(ctx, &basetypes.Edge{
 		From: caller.ID, To: missingTarget, Kind: basetypes.EdgeCalls,
 	})
 	if !errors.Is(err, graph_store.ErrPersistedEdgeEndpoint) {
 		t.Fatalf("error = %v, want missing endpoint error", err)
 	}
-	if !strings.Contains(err.Error(), candidate.ID) {
-		t.Fatalf("missing endpoint diagnostics = %v, want candidate %q", err, candidate.ID)
+	want := fmt.Sprintf("%s: kind=%s from=%q missing to node %q", graph_store.ErrPersistedEdgeEndpoint, basetypes.EdgeCalls, caller.ID, missingTarget)
+	if err.Error() != want {
+		t.Fatalf("missing endpoint diagnostics=%q, want %q", err, want)
 	}
 }
 

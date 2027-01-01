@@ -283,7 +283,11 @@ func (r *Resolver) localReceiverFlowType(ctx *ResolverContext, localID string) (
 	}
 	typeName := selected.Target.Name
 	if typeName == "" {
-		typeName = typeNameFromEdgeTarget(ctx, selected.TargetID())
+		if node := ctx.nodeByID[selected.TargetID()]; node != nil {
+			typeName = typeNameFromNode(node)
+		} else {
+			typeName = typeNameFromTarget(selected.Target)
+		}
 	}
 	return simpleTypeName(typeName), false
 }

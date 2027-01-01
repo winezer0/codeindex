@@ -288,7 +288,7 @@ func isResolvedCallEdge(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if node := ctx.nodeByID[edge.To]; node != nil {
 		return node.ResolutionState != basetypes.ResolutionMissing
 	}
-	return basetypes.IsResolvedTarget(edge.To)
+	return edge.To != "" && basetypes.IsResolvedEdge(edge)
 }
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
 	edges, err := graph_store.ReadOutEdgesStrict(ctx.context, r.graph, edge.From)
@@ -302,7 +302,7 @@ func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *ba
 		if !sameCallArity(other.ArgCount, edge.ArgCount) {
 			continue
 		}
-		if typeNameFromEdgeTarget(ctx, other.To) == targetName && !repoutils.IsUnresolvedTarget(other.To) {
+		if typeNameFromEdgeTarget(ctx, other) == targetName && !repoutils.IsUnresolvedTarget(other.To) {
 			return true
 		}
 	}
@@ -423,7 +423,7 @@ func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetyp
 		if other == nil || other == edge || other.Kind != edge.Kind || repoutils.IsUnresolvedTarget(other.To) {
 			continue
 		}
-		if typeNameFromEdgeTarget(ctx, other.To) == targetName {
+		if typeNameFromEdgeTarget(ctx, other) == targetName {
 			return true
 		}
 	}

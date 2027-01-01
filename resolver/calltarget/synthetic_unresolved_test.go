@@ -57,12 +57,12 @@ func TestResolveCatalogFieldUsesExactReceiverEvidence(t *testing.T) {
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 	})
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", Language: basetypes.LanguageGo, ScopeID: scopeID}.InitToNodeID(),
+
 		Kind: basetypes.EdgeReads,
 		Meta: map[string]any{basetypes.MetaReceiverType: "Request", basetypes.MetaImportPath: "net/http"},
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Body", Language: basetypes.LanguageGo, ScopeID: scopeID})
 	require.NoError(t, store.AddEdgeContext(context.Background(), edge))
 	resolver := New(store)
 	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
@@ -84,11 +84,11 @@ func TestResolveCatalogImportedValueRequiresExactEvidence(t *testing.T) {
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 	})
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: caller.ID, Kind: basetypes.EdgeReads,
-		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "DebugMode", Language: basetypes.LanguageGo}.InitToNodeID(),
+
 		ResolutionEvidence: basetypes.EvidenceExplicitImport,
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "DebugMode", Language: basetypes.LanguageGo})
 	resolver := New(store)
 	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
 	changed, err := resolver.resolveCatalogImportedValue(resolverCtx, edge, importedSymbol{
@@ -113,11 +113,11 @@ func TestResolveCatalogImportedValueUsesStandardLibraryIdentity(t *testing.T) {
 	store := graph_memory.New()
 	caller := canonicalScopedNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: basetypes.LanguageGo})
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: caller.ID, Kind: basetypes.EdgeReads,
-		To:                 basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ModePerm", Language: basetypes.LanguageGo}.InitToNodeID(),
+
 		ResolutionEvidence: basetypes.EvidenceExplicitImport,
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ModePerm", Language: basetypes.LanguageGo})
 	resolver := New(store)
 	resolverCtx := mustBuildResolverContext(t, context.Background(), store)
 	changed, err := resolver.resolveCatalogImportedValue(resolverCtx, edge, importedSymbol{name: "ModePerm", importPath: "os"})
@@ -137,11 +137,11 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
 		FilePath: "pkg/caller.go", PkgName: "example/pkg", Language: basetypes.LanguageGo,
 	})
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
+
 		Kind: basetypes.EdgeReads,
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false})
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
@@ -163,11 +163,11 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 		ProjectID: ".", ScopeID: scopeID, Language: basetypes.LanguageGo,
 	})
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: caller.ID,
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
+
 		Kind: basetypes.EdgeReads,
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false})
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
@@ -183,11 +183,11 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 		ID: "file", Kind: basetypes.KindFile, Name: "caller.go",
 		FilePath: "pkg/caller.go", PkgName: "file/pkg", Language: basetypes.LanguageGo,
 	})
-	edge := &basetypes.Edge{
+	edge := nativeTargetEdge(&basetypes.Edge{
 		From: "missing_caller", SourceFile: "pkg/caller.go",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.InitToNodeID(),
+
 		Kind: basetypes.EdgeReads,
-	}
+	}, basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false})
 	store.AddEdgeContext(context.Background(), edge)
 	count := mustResolveAll(t, New(store))
 	require.Equal(t, 1, count)
@@ -238,11 +238,10 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 				ID: "child", Kind: basetypes.KindType, Name: "Child",
 				FilePath: "pkg/child.go", PkgName: "pkg",
 			})
-			store.AddEdgeContext(context.Background(), &basetypes.Edge{
+			store.AddEdgeContext(context.Background(), nativeTargetEdge(&basetypes.Edge{
 				From: "child",
-				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.InitToNodeID(),
 				Kind: test.edgeKind,
-			})
+			}, basetypes.ToNode{Name: "Parent", IsResolved: false}))
 			count := mustResolveAll(t, New(store))
 			require.Equal(t, 1, count)
 			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)

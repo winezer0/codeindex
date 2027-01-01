@@ -18,7 +18,7 @@ func TestConstructorReplacementDefersPublication(t *testing.T) {
 			nodes, calls := promotedMutationFixture(t)
 			owner := nodes[1]
 			call := graph_store.CloneEdge(calls[1])
-			call.To = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: owner.Name, TypeName: owner.Name, Method: owner.Name, Language: basetypes.LanguageGo, ScopeID: owner.ScopeID}.InitToNodeID()
+			call.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: owner.Name, TypeName: owner.Name, Method: owner.Name, Language: basetypes.LanguageGo, ScopeID: owner.ScopeID})
 			call.Meta[basetypes.MetaIsConstructor] = true
 			require.NoError(t, store.AddBatchContext(t.Context(), nodes, []*basetypes.Edge{call}))
 			before := readMutationEdges(t, store)

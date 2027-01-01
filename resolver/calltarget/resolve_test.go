@@ -367,7 +367,8 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 // TestClearResolvedParserMetaClearsCompilerConfirmedCandidates verifies semantic targets discard provisional alternatives.
 func TestClearResolvedParserMetaClearsCompilerConfirmedCandidates(t *testing.T) {
 	edge := &basetypes.Edge{
-		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "resolved", IsResolved: true}.InitToNodeID(), Origin: basetypes.OriginLSPResolved,
+		To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "resolved", IsResolved: true}.NativeNodeID(), Origin: basetypes.OriginLSPResolved,
+		ResolutionState: basetypes.ResolutionResolved,
 		Meta: map[string]any{
 			basetypes.MetaResolverReason:    basetypes.ResolverReasonAmbiguousFallback,
 			basetypes.MetaCandidateCount:    1,
@@ -840,4 +841,10 @@ func persistedTestTarget(t testing.TB, store graph_store.ContextReader, edge *ba
 	require.NoError(t, err)
 	require.NotNil(t, node)
 	return node.IdentityTarget()
+}
+
+// nativeTargetEdge constructs fixture endpoints with the same facts used by production producers.
+func nativeTargetEdge(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.Edge {
+	edge.SetTarget(target)
+	return edge
 }

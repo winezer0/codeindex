@@ -24,8 +24,9 @@ func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
 	}
 	caller := scopedDynamicNode(codeScope, basetypes.KindFunction, "handler", "src/main.ts", "")
 	candidate := scopedDynamicNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
-	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", PkgName: "./a", ImportType: basetypes.ImportTypeModule, Language: basetypes.LanguageTypeScript, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}.InitToNodeID()
-	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaImportPath: "./a", basetypes.MetaImportLocalName: "api", basetypes.MetaImportedName: "*"}}
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", PkgName: "./a", ImportType: basetypes.ImportTypeModule, Language: basetypes.LanguageTypeScript, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaImportPath: "./a", basetypes.MetaImportLocalName: "api", basetypes.MetaImportedName: "*"}}
+	edge.SetTarget(target)
 	dynamicdispatch.StampFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
 	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, candidate}, []*basetypes.Edge{edge}); err != nil {
 		t.Fatal(err)
@@ -38,8 +39,8 @@ func TestResolveAllPreservesDynamicImportedCallBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for stored := range edges {
-		if stored.To != target || !basetypes.IsUnresolvedTarget(stored.To) {
-			t.Fatalf("dynamic target = %q, want original unresolved target %q", stored.To, target)
+		if stored.To != edge.To || !stored.HasUnresolvedTarget() {
+			t.Fatalf("dynamic target = %q, want original unresolved target %q", stored.To, edge.To)
 		}
 		return
 	}

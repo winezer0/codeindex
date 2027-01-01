@@ -15,13 +15,8 @@ func currentIdentityExclusions(edge *basetypes.Edge, candidates []Candidate) ([]
 			exclusions = append(exclusions, conflict)
 		}
 	}
-	for _, id := range ExistingCandidateIDs(edge) {
-		target := basetypes.ToNodeFromID(id)
-		node := &basetypes.Node{ID: id, Kind: target.NodeKind, Language: target.Language}
-		if conflict, found := callresolution.CandidateIdentityConflict(edge, nil, node); found {
-			exclusions = append(exclusions, conflict)
-		}
-	}
+	// Persisted candidate IDs carry no language or kind facts. Only supplied
+	// structured nodes can establish a new contradiction; prior exclusions remain authoritative.
 	if len(exclusions) == 0 {
 		return nil, nil
 	}

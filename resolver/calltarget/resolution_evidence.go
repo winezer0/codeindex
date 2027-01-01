@@ -155,12 +155,12 @@ func cleanParserMarkers(e *basetypes.Edge, borrowed bool) (*basetypes.Edge, bool
 		}
 	}
 	changed := false
-	if e.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(e.To) {
+	if e.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedEdge(e) {
 		writable()
 		e.Origin = basetypes.OriginASTInferred
 		changed = true
 	}
-	if basetypes.IsResolvedTarget(e.To) && (e.Origin == basetypes.OriginLSPResolved || e.Origin == basetypes.OriginLSPDispatch) {
+	if basetypes.IsResolvedEdge(e) && (e.Origin == basetypes.OriginLSPResolved || e.Origin == basetypes.OriginLSPDispatch) {
 		_, hasReason := e.Meta[basetypes.MetaResolverReason]
 		if hasReason || basetypes.HasCandidateEvidence(e) {
 			writable()
@@ -176,7 +176,7 @@ func cleanParserMarkers(e *basetypes.Edge, borrowed bool) (*basetypes.Edge, bool
 	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
 		return e, changed
 	}
-	if e.Origin == basetypes.OriginASTResolved && basetypes.IsResolvedTarget(e.To) && !basetypes.HasCandidateEvidence(e) {
+	if e.Origin == basetypes.OriginASTResolved && basetypes.IsResolvedEdge(e) && !basetypes.HasCandidateEvidence(e) {
 		if _, exists := e.Meta[basetypes.MetaSynthetic]; exists {
 			writable()
 			delete(e.Meta, basetypes.MetaSynthetic)
@@ -279,7 +279,7 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	if !changed {
 		return false
 	}
-	if ctx.nodeByID[newTo] != nil || basetypes.IsResolvedTarget(newTo) {
+	if ctx.nodeByID[newTo] != nil {
 		if edge.Origin == basetypes.OriginASTInferredFallback {
 			edge.Origin = basetypes.OriginASTInferred
 		}

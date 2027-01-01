@@ -29,7 +29,7 @@ func frozenScopedPersistedEdges(edges []*basetypes.Edge) error {
 		if edge.UnresolvedSource != nil || !referenceEndpointID(edge.From) {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if !referenceEndpointID(edge.To) && !edge.HasUnresolvedTarget() {
+		if !referenceEndpointID(edge.To) {
 			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 		}
 	}
@@ -65,14 +65,7 @@ func frozenScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basety
 			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
 		if !edge.HasUnresolvedTarget() && nodes[edge.To] == nil {
-			parsed := basetypes.ToNodeFromID(edge.To)
-			candidates := make([]string, 0, 2)
-			for id, node := range nodes {
-				if node != nil && node.Kind == parsed.NodeKind && node.Name == parsed.SymbolName() && node.FilePath == parsed.FilePath {
-					candidates = append(candidates, id)
-				}
-			}
-			return fmt.Errorf("%w: kind=%s from=%q missing to node %q candidates=%v", ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To, candidates)
+			return fmt.Errorf("%w: kind=%s from=%q missing to node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To)
 		}
 	}
 	return nil
@@ -81,7 +74,7 @@ func frozenScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basety
 // referenceEndpointID validates opaque native keys without deriving their meaning.
 func referenceEndpointID(id string) bool {
 	_, err := basetypes.ParseNativeID(id)
-	return err == nil || basetypes.IsResolvedTarget(id)
+	return err == nil
 }
 
 // scopedEndpointNode constructs a canonical function node without external fixtures.

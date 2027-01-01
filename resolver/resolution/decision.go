@@ -120,7 +120,7 @@ func (decision Decision) Apply(edge *basetypes.Edge) ApplyResult {
 	before := decisionEdgeStateOf(edge)
 	if decision.State == basetypes.ResolutionResolved && decision.Target != nil {
 		applyResolved(edge, decision)
-	} else if edge.ResolutionState != basetypes.ResolutionResolved && !basetypes.IsResolvedTarget(edge.To) {
+	} else if edge.ResolutionState != basetypes.ResolutionResolved && edge.ResolutionState != basetypes.ResolutionExternal {
 		applyCandidateDecision(edge, decision)
 	}
 	after := decisionEdgeStateOf(edge)

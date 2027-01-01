@@ -369,11 +369,20 @@ func (ctx *ResolverContext) addTypeParent(child, parent string) {
 	parents[parent] = struct{}{}
 	clear(ctx.callCandidateCache)
 }
-func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
-	if node := ctx.nodeByID[to]; node != nil {
+
+// typeNameFromEdgeTarget reads a materialized declaration or its attached target facts.
+func typeNameFromEdgeTarget(ctx *ResolverContext, edge *basetypes.Edge) string {
+	if edge == nil {
+		return ""
+	}
+	if node := ctx.nodeByID[edge.To]; node != nil {
 		return typeNameFromNode(node)
 	}
-	target := basetypes.ToNodeFromID(to)
+	return typeNameFromTarget(ctx.targetIdentity(edge))
+}
+
+// typeNameFromTarget uses structured type facts without decoding an opaque identity.
+func typeNameFromTarget(target basetypes.ToNode) string {
 	if target.TypeName != "" {
 		return simpleTypeName(target.TypeName)
 	}

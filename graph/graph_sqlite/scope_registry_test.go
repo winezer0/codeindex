@@ -202,26 +202,28 @@ func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T
 	require.NoError(t, s.AddNodeContext(ctx, source))
 	unresolved := (basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID,
-	}).InitToNodeID()
-	require.True(t, basetypes.IsCanonicalUnresolvedTarget(unresolved))
+	})
+	unresolved.ID = unresolved.NativeNodeID()
+	require.NotEmpty(t, unresolved.ID)
 	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
-		From: source.ID, To: unresolved, Kind: basetypes.EdgeCalls,
+		From: source.ID, To: unresolved.ID, UnresolvedTarget: unresolved.Clone(), Kind: basetypes.EdgeCalls,
 	}))
 	edges, err := s.EdgesWithUnresolvedTargetContext(ctx)
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
-	require.Equal(t, unresolved, edges[0].To)
-	node, err := s.GetNodeContext(ctx, unresolved)
+	require.Equal(t, unresolved.ID, edges[0].To)
+	require.True(t, edges[0].HasUnresolvedTarget())
+	node, err := s.GetNodeContext(ctx, unresolved.ID)
 	require.NoError(t, err)
 	require.Nil(t, node)
 	count, err := s.NodeCountContext(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
-	err = s.AddEdgeContext(ctx, &basetypes.Edge{From: unresolved, To: unresolved, Kind: basetypes.EdgeCalls})
+	err = s.AddEdgeContext(ctx, &basetypes.Edge{From: unresolved.ID, To: unresolved.ID, Kind: basetypes.EdgeCalls})
 	require.ErrorIs(t, err, graph_store.ErrPersistedEdgeEndpoint)
-	badNode := &basetypes.Node{ID: unresolved, Kind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID}
+	badNode := &basetypes.Node{ID: unresolved.ID, Kind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID}
 	err = s.AddNodeContext(ctx, badNode)
-	require.ErrorIs(t, err, graph_store.ErrPersistedNodeUnresolved)
+	require.ErrorIs(t, err, graph_store.ErrPersistedNodeFields)
 }
 func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) {
 	s, err := Open(":memory:")
@@ -239,17 +241,19 @@ func TestScopedEdgeEndpointContractAllowsUnscopedUnresolvedModule(t *testing.T) 
 	unresolved := (basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
 		Language: basetypes.LanguageGo, Version: "v3.0.1",
-	}).InitToNodeID()
-	require.True(t, basetypes.IsCanonicalUnresolvedTarget(unresolved))
+	})
+	unresolved.ID = unresolved.NativeNodeID()
+	require.NotEmpty(t, unresolved.ID)
 	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
-		From: source.ID, To: unresolved, Kind: basetypes.EdgeDependsOnModule,
+		From: source.ID, To: unresolved.ID, UnresolvedTarget: unresolved.Clone(), Kind: basetypes.EdgeDependsOnModule,
 		SourceFile: source.FilePath, Line: source.StartLine,
 	}))
 	edges, err := s.EdgesWithUnresolvedTargetContext(ctx)
 	require.NoError(t, err)
 	require.Len(t, edges, 1)
-	require.Equal(t, unresolved, edges[0].To)
-	require.Nil(t, graph_testutil.Node(t, ctx, s, unresolved))
+	require.Equal(t, unresolved.ID, edges[0].To)
+	require.True(t, edges[0].HasUnresolvedTarget())
+	require.Nil(t, graph_testutil.Node(t, ctx, s, unresolved.ID))
 }
 func TestNodeWriteRegistersScope(t *testing.T) {
 	s, err := Open(":memory:")
@@ -304,10 +308,10 @@ func TestNodeWriteRejectsMismatchedCanonicalScope(t *testing.T) {
 	id := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		StartLine: 1, StartCol: 1, ScopeID: "other-scope", IsResolved: true,
-	}.InitToNodeID()
+	}.NativeNodeID()
 	err = s.AddNodeContext(ctx, &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
 		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	})
-	require.ErrorIs(t, err, graph_store.ErrNodeIdentityScope)
+	require.ErrorIs(t, err, graph_store.ErrPersistedNodeFields)
 }

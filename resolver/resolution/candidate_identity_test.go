@@ -17,7 +17,9 @@ func TestCandidateWriterRejectsIdentityConflicts(t *testing.T) {
 			good.InitNodeID()
 			bad := &basetypes.Node{Name: "closure@3", Kind: basetypes.KindClosure, Language: basetypes.LanguageGo}
 			bad.InitNodeID()
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "closure@3", Language: basetypes.LanguageJavaScript}).ToNodeID(), Kind: basetypes.EdgeCalls}
+			target := basetypes.ToNode{NodeKind: basetypes.KindClosure, Name: "closure@3", Language: basetypes.LanguageJavaScript}
+			edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, CallBoundaryKind: basetypes.CallBoundaryCode}
+			edge.SetTarget(target)
 			inputs := []Candidate{{Node: good}, {Node: bad}}
 			if previous {
 				edge.Meta = map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: bad.ID, Supports: []basetypes.CandidateSupport{{MatchType: basetypes.CandidateMatchName, Reason: basetypes.ResolverReasonUnresolvedTarget}}}}}
@@ -26,7 +28,7 @@ func TestCandidateWriterRejectsIdentityConflicts(t *testing.T) {
 				decision := BoundedCandidateDecision(inputs, 10, basetypes.EvidenceLexicalScope, basetypes.OriginASTInferred, basetypes.ResolverReasonUnresolvedTarget)
 				decision.Apply(edge)
 				require.Equal(t, []string{good.ID}, ExistingCandidateIDs(edge))
-				require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+				require.True(t, edge.HasUnresolvedTarget())
 				exclusions, err := basetypes.DecodeCandidateExclusions(edge.Meta[basetypes.MetaCandidateExclusions])
 				require.NoError(t, err)
 				require.Equal(t, []basetypes.CandidateExclusion{{CandidateID: bad.ID, Reason: basetypes.CandidateExclusionLanguageConflict, Evidence: basetypes.EvidenceTypeInference}}, exclusions)

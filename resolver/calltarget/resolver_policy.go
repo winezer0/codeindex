@@ -358,26 +358,12 @@ func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 	edge.Origin = basetypes.OriginSpeculative
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
-func parseModulePath(target string) string {
-	toNode := basetypes.ToNodeFromID(target)
-	if toNode.NodeKind == basetypes.KindModule && toNode.PkgName != "" {
-		return toNode.PkgName
-	}
-	return ""
-}
 func lastPathComp(path string) string {
 	parts := strings.Split(path, "/")
 	if len(parts) == 0 {
 		return path
 	}
 	return parts[len(parts)-1]
-}
-func extractModulePath(id string) string {
-	tn := basetypes.ToNodeFromID(id)
-	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
-		return tn.PkgName
-	}
-	return parseModulePath(id)
 }
 func (ctx *ResolverContext) isFilteredCall(edge *basetypes.Edge) bool {
 	if ctx == nil || edge == nil {

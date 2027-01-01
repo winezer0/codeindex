@@ -519,7 +519,7 @@ func (r *Resolver) resolvePendingDataflowFactsInContext(ctx context.Context, fac
 			continue
 		}
 		_, nativeTargetErr := basetypes.ParseNativeID(pending.To)
-		needsNode := basetypes.IsResolvedTarget(pending.To) || nativeTargetErr == nil && !pending.HasUnresolvedTarget()
+		needsNode := nativeTargetErr == nil && !pending.HasUnresolvedTarget()
 		if needsNode && resolverCtx.nodeByID[pending.To] == nil {
 			remaining = append(remaining, fact)
 			continue

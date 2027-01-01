@@ -26,17 +26,16 @@ func TestBuiltinRejectsArityMismatchedGoShadow(t *testing.T) {
 	local.ScopeID = caller.ScopeID
 	local.WorkspaceID, local.RepoPrefix, local.ProjectID = "test", "app", "."
 	local.InitNodeID()
-	edge := &basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
+	edge := nativeTargetEdge(&basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, ArgCount: &one,
 		SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
-		To:     basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one}.InitToNodeID(),
-		Origin: basetypes.OriginASTInferred, ResolutionState: basetypes.ResolutionUnresolved}
+		Origin: basetypes.OriginASTInferred, ResolutionState: basetypes.ResolutionUnresolved}, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "len", Language: basetypes.LanguageGo, ArgCount: &one})
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, local}, []*basetypes.Edge{edge}))
 	addLexicalFile(t, store, caller, nil)
 	mustResolveAll(t, New(store))
 	got := findCallEdge(store, caller.ID)
 	require.NotNil(t, got)
-	require.True(t, basetypes.IsUnresolvedTarget(got.To), "%#v", got)
-	require.Equal(t, basetypes.SystemLayerNone, basetypes.ToNodeFromID(got.To).SystemLayer)
+	require.True(t, got.HasUnresolvedTarget(), "%#v", got)
+	require.Equal(t, basetypes.SystemLayerNone, got.TargetIdentity().SystemLayer)
 	require.Equal(t, basetypes.ResolutionUnresolved, got.ResolutionState)
 	require.Equal(t, true, got.Meta[basetypes.MetaBuiltinShadowed])
 	exclusions, err := basetypes.DecodeCandidateExclusions(got.Meta[basetypes.MetaCandidateExclusions])
@@ -64,17 +63,16 @@ func TestResolveBuiltinSymbolRequiresIntrinsicBuiltinEvidence(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			store := newTestStore()
 			caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "caller", FilePath: "src/main", Language: tt.language}
-			edge := &basetypes.Edge{
+			edge := nativeTargetEdge(&basetypes.Edge{
 				From: caller.ID,
-				To:   basetypes.ToNode{NodeKind: tt.nodeKind, Name: tt.symbol, Method: tt.symbol, Language: tt.language, IsResolved: false}.InitToNodeID(),
 				Kind: basetypes.EdgeCalls,
-			}
+			}, basetypes.ToNode{NodeKind: tt.nodeKind, Name: tt.symbol, Method: tt.symbol, Language: tt.language, IsResolved: false})
 			if err := store.AddNodeContext(context.Background(), caller); err != nil {
 				t.Fatal(err)
 			}
 			resolver := New(store)
 			resolverContext := mustBuildResolverContext(t, context.Background(), store)
-			target := basetypes.ToNodeFromID(edge.To)
+			target := edge.TargetIdentity()
 			resolved, err := resolver.resolveBuiltinSymbol(resolverContext, edge, target, tt.symbol)
 			if err != nil {
 				t.Fatal(err)

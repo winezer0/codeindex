@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -27,7 +28,9 @@ func TestCandidateIdentityConflict(t *testing.T) {
 		{"noncall boundary", basetypes.LanguagePython, basetypes.LanguageGo, "", basetypes.EdgeReferences, basetypes.KindFunction},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{From: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: test.source}).ToNodeID(), Kind: test.relation}
+			source := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: test.source}
+			source.ID = source.NativeNodeID()
+			edge := &basetypes.Edge{From: source.ID, UnresolvedSource: source.Clone(), Kind: test.relation, CallBoundaryKind: basetypes.CallBoundaryCode}
 			candidate := &basetypes.Node{ID: "target", Kind: test.kind, Language: test.target}
 			got, rejected := CandidateIdentityConflict(edge, nil, candidate)
 			require.Equal(t, test.reason != "", rejected)
@@ -48,7 +51,7 @@ func TestCandidateIdentityExplicitBoundary(t *testing.T) {
 		t.Run(strconv.Itoa(int(boundary)), func(t *testing.T) {
 			edge := &basetypes.Edge{From: (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "caller", Language: basetypes.LanguagePython}).ToNodeID(), Kind: basetypes.EdgeCalls, CallBoundaryKind: boundary}
 			candidate := &basetypes.Node{Kind: basetypes.KindFunction, Language: basetypes.LanguageGo}
-			_, rejected := CandidateIdentityConflict(edge, nil, candidate)
+			_, rejected := CandidateIdentityConflict(edge, &basetypes.Node{Language: basetypes.LanguagePython}, candidate)
 			require.False(t, rejected)
 			require.Empty(t, edge.To)
 		})

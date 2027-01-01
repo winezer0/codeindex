@@ -33,8 +33,14 @@ func TestMissingLexicalFactsNeverBindBuiltin(t *testing.T) {
 	store := newTestStore()
 	caller := builtinBoundaryNode(t, "Caller", "caller.go", basetypes.LanguageGo, basetypes.KindFunction)
 	require.NoError(t, store.AddNodeContext(t.Context(), caller))
+	builtin := builtinBoundaryNode(t, "len", "", basetypes.LanguageGo, basetypes.KindFunction)
+	builtin.SystemLayer = basetypes.SystemLayerBuiltin
+	builtin.PkgName = ""
+	builtin.InitNodeID()
+	require.NoError(t, store.AddNodeContext(t.Context(), builtin))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog}
+	edge := nativeTargetEdge(&basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, Origin: basetypes.OriginASTResolved, ResolutionEvidence: basetypes.EvidenceSystemCatalog}, (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, IsResolved: true, SystemLayer: basetypes.SystemLayerBuiltin}))
+	require.Equal(t, builtin.ID, edge.To)
 	require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, "len"))
 	require.True(t, edge.HasUnresolvedTarget())
 	require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])
@@ -80,7 +86,7 @@ func TestChangedLexicalFactsClearOldShadowDecisions(t *testing.T) {
 	at := basetypes.LexicalPosition{Line: 2, Column: 1}
 	addLexicalFile(t, store, caller, []basetypes.LexicalBindingFact{{Name: "len", Kind: basetypes.LexicalVariable, Declaration: at, VisibleFrom: at, InitializedAt: &at}})
 	one := basetypes.ExactArity(1)
-	edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, ArgCount: &one}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one, Origin: basetypes.OriginASTInferred}
+	edge := nativeTargetEdge(&basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one, Origin: basetypes.OriginASTInferred}, (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, ArgCount: &one}))
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller}, []*basetypes.Edge{edge}))
 	mustResolveAll(t, New(store))
 	got := findCallEdge(store, caller.ID)
@@ -107,7 +113,7 @@ func TestUnknownLexicalFactsRetainCandidatesAndExclusions(t *testing.T) {
 			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, source}, nil))
 			ctx := mustBuildResolverContext(t, t.Context(), store)
 			one := basetypes.ExactArity(1)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, ArgCount: &one}).InitToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one}
+			edge := nativeTargetEdge(&basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1, ArgCount: &one}, (basetypes.ToNode{Name: "len", NodeKind: basetypes.KindFunction, Language: basetypes.LanguageGo, ScopeID: caller.ScopeID, ArgCount: &one}))
 			require.True(t, New(store).resolveVisibleSourceCallable(ctx, edge, "len"))
 			require.True(t, edge.HasUnresolvedTarget())
 			require.Equal(t, basetypes.LexicalUnknown, edge.Meta[basetypes.MetaLexicalState])

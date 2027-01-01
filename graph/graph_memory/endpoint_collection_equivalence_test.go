@@ -109,10 +109,12 @@ func TestMemoryEndpointCollectionEquivalence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "External", ScopeID: scopeID}.InitToNodeID()
-	unscopedUnresolved := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "external/package"}.InitToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "External", ScopeID: scopeID}
+	unresolved.ID = unresolved.NativeNodeID()
+	unscopedUnresolved := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "external/package"}
+	unscopedUnresolved.ID = unscopedUnresolved.NativeNodeID()
 	valid := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls}
-	unresolvedEdge := &basetypes.Edge{From: caller.ID, To: unresolved, Kind: basetypes.EdgeCalls}
+	unresolvedEdge := &basetypes.Edge{From: caller.ID, To: unresolved.ID, UnresolvedTarget: unresolved.Clone(), Kind: basetypes.EdgeCalls}
 	malformed := &basetypes.Edge{From: "NODE::malformed", To: target.ID, Kind: basetypes.EdgeCalls}
 	missingEdge := &basetypes.Edge{From: caller.ID, To: missing.ID, Kind: basetypes.EdgeCalls}
 	projection := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeMethodDispatchTo}
@@ -128,9 +130,9 @@ func TestMemoryEndpointCollectionEquivalence(t *testing.T) {
 		{name: "repeated resolved", graph: graph, edges: []*basetypes.Edge{valid, valid, nil, valid}},
 		{name: "unresolved", graph: graph, edges: []*basetypes.Edge{unresolvedEdge}},
 		{name: "repeated unresolved", graph: graph, edges: []*basetypes.Edge{unresolvedEdge, unresolvedEdge, valid, unresolvedEdge}},
-		{name: "unscoped unresolved target", graph: graph, edges: []*basetypes.Edge{{From: caller.ID, To: unscopedUnresolved, Kind: basetypes.EdgeDependsOnModule}}},
-		{name: "unresolved source", graph: graph, edges: []*basetypes.Edge{{From: unresolved, To: target.ID, Kind: basetypes.EdgeCalls}}},
-		{name: "unresolved source after target reuse", graph: graph, edges: []*basetypes.Edge{unresolvedEdge, {From: unresolved, To: target.ID, Kind: basetypes.EdgeCalls}}},
+		{name: "unscoped unresolved target", graph: graph, edges: []*basetypes.Edge{{From: caller.ID, To: unscopedUnresolved.ID, UnresolvedTarget: unscopedUnresolved.Clone(), Kind: basetypes.EdgeDependsOnModule}}},
+		{name: "unresolved source", graph: graph, edges: []*basetypes.Edge{{From: unresolved.ID, UnresolvedSource: unresolved.Clone(), To: target.ID, Kind: basetypes.EdgeCalls}}},
+		{name: "unresolved source after target reuse", graph: graph, edges: []*basetypes.Edge{unresolvedEdge, {From: unresolved.ID, UnresolvedSource: unresolved.Clone(), To: target.ID, Kind: basetypes.EdgeCalls}}},
 		{name: "empty endpoints", graph: graph, edges: []*basetypes.Edge{{Kind: basetypes.EdgeCalls}}},
 		{name: "empty target", graph: graph, edges: []*basetypes.Edge{{From: caller.ID, Kind: basetypes.EdgeCalls}}},
 		{name: "malformed repeated source", graph: graph, edges: []*basetypes.Edge{malformed, malformed}},
@@ -195,22 +197,21 @@ func TestMemoryEndpointCapacityPrecedence(t *testing.T) {
 	changed := *candidate
 	changed.Name = "Different"
 	missing := makeNode("Candidate", 99)
-	edge := &basetypes.Edge{From: caller.ID, To: missing.IdentityTarget().InitToNodeID(), Kind: basetypes.EdgeCalls}
+	edge := &basetypes.Edge{From: caller.ID, To: missing.ID, Kind: basetypes.EdgeCalls}
 	for _, test := range []struct {
-		name       string
-		batch      []*basetypes.Node
-		candidates string
+		name  string
+		batch []*basetypes.Node
 	}{
-		{name: "existing candidate", candidates: "candidates=[" + candidate.ID + "]"},
-		{name: "batch replaces existing", batch: []*basetypes.Node{&changed}, candidates: "candidates=[]"},
-		{name: "duplicate last removes candidate", batch: []*basetypes.Node{candidate, nil, &changed}, candidates: "candidates=[]"},
-		{name: "duplicate last restores candidate", batch: []*basetypes.Node{&changed, {ID: ""}, candidate}, candidates: "candidates=[" + candidate.ID + "]"},
+		{name: "existing candidate"},
+		{name: "batch replaces existing", batch: []*basetypes.Node{&changed}},
+		{name: "duplicate last removes candidate", batch: []*basetypes.Node{candidate, nil, &changed}},
+		{name: "duplicate last restores candidate", batch: []*basetypes.Node{&changed, {ID: ""}, candidate}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			assertMemoryEndpointCollectionParity(t, graph, test.batch, []*basetypes.Edge{edge})
 			err := graph.validateEdgeEndpoints(test.batch, []*basetypes.Edge{edge})
 			require.ErrorIs(t, err, graph_store.ErrPersistedEdgeEndpoint)
-			require.Contains(t, err.Error(), test.candidates)
+			require.EqualError(t, err, fmt.Sprintf("%s: kind=%s from=%q missing to node %q", graph_store.ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To))
 			// Successful lookup still accepts a colliding incoming pointer without replacing storage.
 			resolved := &basetypes.Edge{From: caller.ID, To: candidate.ID, Kind: basetypes.EdgeCalls}
 			assertMemoryEndpointCollectionParity(t, graph, test.batch, []*basetypes.Edge{resolved})
@@ -252,7 +253,10 @@ func memoryEndpointCapacityFixture(tb testing.TB, mode string, edgeCount int) (*
 			from, to = nodes[i%len(nodes)].ID, nodes[(i+1)%len(nodes)].ID
 		}
 		if mode == "unique-unresolved" {
-			to = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: fmt.Sprintf("External%d", i), ScopeID: scopeID}.InitToNodeID()
+			target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: fmt.Sprintf("External%d", i), ScopeID: scopeID}
+			edges[i] = &basetypes.Edge{From: from, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: i + 1, Origin: basetypes.OriginTextMatched}
+			edges[i].SetTarget(target)
+			continue
 		}
 		edges[i] = &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls,
 			SourceFile: "main.go", Line: i + 1, Origin: basetypes.OriginTextMatched}

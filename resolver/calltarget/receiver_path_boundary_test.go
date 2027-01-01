@@ -34,13 +34,13 @@ func TestGoFieldCandidateKeepsGraphIdentity(t *testing.T) {
 			field.ScopeID, err = scope.BuildScopeID(field.WorkspaceID, field.RepoPrefix, field.ProjectID)
 			require.NoError(t, err)
 			field.InitNodeID()
-			typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
+			typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}
 			require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, root, field}, []*basetypes.Edge{
 				{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
-				{From: root.ID, To: typeRef, Kind: basetypes.EdgeTypedAs},
+				nativeTargetEdge(&basetypes.Edge{From: root.ID, Kind: basetypes.EdgeTypedAs}, typeRef),
 			}))
 			ctx := mustBuildResolverContext(t, t.Context(), store)
-			edge := &basetypes.Edge{From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Field"}).InitToNodeID(), Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverPath: "root"}}
+			edge := nativeTargetEdge(&basetypes.Edge{From: caller.ID, Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaReceiverPath: "root"}}, (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Field"}))
 			require.Nil(t, New(store).goFieldCandidate(ctx, edge))
 			own := builtinBoundaryNode(t, "Field", "own.go", basetypes.LanguageGo, basetypes.KindField)
 			own.PkgName, own.TypeName = "p", "Root"
@@ -105,10 +105,10 @@ func TestReceiverPathValueSources(t *testing.T) {
 	field.PkgName, field.TypeName = "p", "Root"
 	field.Meta = map[string]any{basetypes.MetaFieldType: "*Leaf"}
 	field.InitNodeID()
-	rootType := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
+	rootType := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}
 	edges := []*basetypes.Edge{
 		{From: root.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf},
-		{From: typed.ID, To: rootType, Kind: basetypes.EdgeTypedAs},
+		nativeTargetEdge(&basetypes.Edge{From: typed.ID, Kind: basetypes.EdgeTypedAs}, rootType),
 		{From: typed.ID, To: root.ID, Kind: basetypes.EdgeValueFlow},
 	}
 	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, root, typed, factory, field}, edges))
@@ -140,8 +140,8 @@ func TestReceiverPathImportedRoots(t *testing.T) {
 	variable := builtinBoundaryNode(t, "Default", "source.go", basetypes.LanguageGo, basetypes.KindVariable)
 	variable.PkgName = "p"
 	variable.InitNodeID()
-	typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}.InitToNodeID()
-	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, variable}, []*basetypes.Edge{{From: variable.ID, To: typeRef, Kind: basetypes.EdgeTypedAs}}))
+	typeRef := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Root", PkgName: "p"}
+	require.NoError(t, store.AddBatchContext(t.Context(), []*basetypes.Node{caller, variable}, []*basetypes.Edge{nativeTargetEdge(&basetypes.Edge{From: variable.ID, Kind: basetypes.EdgeTypedAs}, typeRef)}))
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	edge := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath}
 	key := ctx.importBindingFileKeyForEdge(edge)
@@ -176,10 +176,10 @@ func TestRustGenericReceiverFieldUsesDeclarationFileImport(t *testing.T) {
 			key: {"Own": {importPath: "crate::ptr", name: "Own"}},
 		},
 	}
-	edge := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).InitToNodeID(),
+	edge := nativeTargetEdge(&basetypes.Edge{
+		From: caller.ID,
 		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Meta: map[string]any{basetypes.MetaRustRecv: "self.inner"},
-	}
+	}, (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}))
 
 	resolver := New(newTestStore())
 	require.Equal(t, basetypes.LanguageRust, edgeLanguage(edge))
@@ -213,11 +213,11 @@ func TestRustSelfReceiverPathUsesScopedLexicalType(t *testing.T) {
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	key := importBindingFileKey{scopeID: field.ScopeID, filePath: canonicalGraphPath(field.FilePath)}
 	ctx.importAliasesByFile[key] = map[string]importedSymbol{"Own": {importPath: "crate::ptr", name: "Own"}}
-	edge := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}).InitToNodeID(),
+	edge := nativeTargetEdge(&basetypes.Edge{
+		From: caller.ID,
 		Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Line: 3, SourceCol: 1,
 		Meta: map[string]any{basetypes.MetaRustRecv: "self.inner", basetypes.MetaLexicalName: "self"},
-	}
+	}, (basetypes.ToNode{Language: basetypes.LanguageRust, NodeKind: basetypes.KindMethod, Name: "by_mut"}))
 
 	require.Equal(t, "src.Error", rustMemberOwnerType(ctx, edge))
 	require.Equal(t, "crate::ptr::Own<ErrorImpl>", New(store).inferReceiverPathType(ctx, edge))
@@ -248,11 +248,11 @@ func TestGoFieldResolutionUsesExactReturnAndImportIdentity(t *testing.T) {
 	ctx := mustBuildResolverContext(t, t.Context(), store)
 	ctx.importAliasesByFile[importBindingFileKey{scopeID: field.ScopeID, filePath: field.FilePath}] = map[string]importedSymbol{"http": {importPath: "net/http"}}
 	resolver := New(store)
-	read := &basetypes.Edge{
-		From: caller.ID, To: (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Server", PkgName: "main", Language: basetypes.LanguageGo}).InitToNodeID(),
+	read := nativeTargetEdge(&basetypes.Edge{
+		From: caller.ID,
 		Kind: basetypes.EdgeReads, SourceFile: caller.FilePath, Line: 5,
 		Meta: map[string]any{basetypes.MetaReceiverPath: "server", basetypes.MetaReceiverType: "Server"},
-	}
+	}, (basetypes.ToNode{NodeKind: basetypes.KindField, Name: "Server", PkgName: "main", Language: basetypes.LanguageGo}))
 	require.Equal(t, field.ID, resolver.goFieldCandidate(ctx, read).ID)
 	call := &basetypes.Edge{From: caller.ID, SourceFile: caller.FilePath, Line: 5, Meta: map[string]any{basetypes.MetaReceiverPath: "server.Server"}}
 	require.Equal(t, "net/http.Server", resolver.inferReceiverPathType(ctx, call))

@@ -5,7 +5,6 @@ import (
 	"context"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -492,7 +491,6 @@ func buildResolverContextForPurpose(runCtx context.Context, g graph_store.Contex
 		nodesByName:          make(map[string][]*basetypes.Node),
 		fileByPath:           make(map[string]*basetypes.Node),
 		dirIndex:             make(map[string][]*basetypes.Node),
-		depModuleIndex:       make(map[string][]depModuleEntry),
 		reachableDirsByFile:  make(map[string]map[string]struct{}),
 		importAliasesByFile:  make(map[importBindingFileKey]map[string]importedSymbol),
 		bindingsByFile:       make(map[importBindingFileKey][]graph_store.ImportBinding),
@@ -581,24 +579,6 @@ func buildResolverContextForPurpose(runCtx context.Context, g graph_store.Contex
 		}
 		dir := canonicalGraphDir(n.FilePath)
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
-	}
-	contractNodes, err := graph_store.ReadNodesByKindStrict(runCtx, g, basetypes.KindContract)
-	if err != nil {
-		return nil, err
-	}
-	for n := range contractNodes {
-		if n == nil {
-			continue
-		}
-		mp := extractModulePath(n.ID)
-		if mp == "" || strings.Contains(mp, "::") {
-			continue
-		}
-		repo := n.PkgName
-		if repo == "" {
-			repo = n.RepoPrefix
-		}
-		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
 	if err := ctx.buildLexicalFacts(previous, purpose); err != nil {
 		return nil, err

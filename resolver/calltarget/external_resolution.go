@@ -328,10 +328,6 @@ type importBindingFileKey struct {
 	scopeID  string
 	filePath string
 }
-type depModuleEntry struct {
-	modulePath string
-	node       *basetypes.Node
-}
 
 // isUnresolvedEndpoint checks whether an arbitrary endpoint ID is in unresolved form.
 func isUnresolvedEndpoint(id string) bool {

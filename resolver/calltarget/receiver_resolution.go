@@ -288,7 +288,6 @@ type ResolverContext struct {
 	nodesByName                 map[string][]*basetypes.Node
 	fileByPath                  map[string]*basetypes.Node
 	dirIndex                    map[string][]*basetypes.Node
-	depModuleIndex              map[string][]depModuleEntry
 	reachableDirsByFile         map[string]map[string]struct{}
 	importAliasesByFile         map[importBindingFileKey]map[string]importedSymbol
 	bindingsByFile              map[importBindingFileKey][]graph_store.ImportBinding

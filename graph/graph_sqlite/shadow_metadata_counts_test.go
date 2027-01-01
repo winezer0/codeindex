@@ -67,12 +67,13 @@ func TestShadowMetadataRepositoryCounts(t *testing.T) {
 			otherRepo := metadataCountScope(t, "workspace-a", "other", "project-a")
 			empty := metadataCountScope(t, "workspace-a", "empty", "project-a")
 			nodes := []*basetypes.Node{diagnosticScopedNode(a, "Caller", "main.go"), diagnosticScopedNode(a, "ZeroDegree", "main.go"), diagnosticScopedNode(a2, "OtherProject", "other.go"), diagnosticScopedNode(otherWorkspace, "OtherWorkspace", "foreign.go"), diagnosticScopedNode(otherRepo, "OtherRepo", "foreign.go")}
-			unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing", ScopeID: a.ScopeID}).InitToNodeID()
+			unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing", ScopeID: a.ScopeID}
+			unresolved.ID = unresolved.NativeNodeID()
 			edges := []*basetypes.Edge{
 				{From: nodes[0].ID, To: nodes[1].ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 				{From: nodes[0].ID, To: nodes[1].ID, Kind: basetypes.EdgeReads, Origin: basetypes.OriginASTResolved},
 				{From: nodes[2].ID, To: nodes[0].ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
-				{From: nodes[0].ID, To: unresolved, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred},
+				{From: nodes[0].ID, To: unresolved.ID, UnresolvedTarget: unresolved.Clone(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred},
 				{From: nodes[3].ID, To: nodes[3].ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 				{From: nodes[4].ID, To: nodes[0].ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, CrossRepo: true},
 			}

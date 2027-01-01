@@ -8,13 +8,7 @@ func CandidateIdentityConflict(edge *basetypes.Edge, caller, candidate *basetype
 	if edge == nil || candidate == nil || (edge.Kind != basetypes.EdgeCalls && edge.Kind != basetypes.EdgeInstantiates && edge.Kind != basetypes.EdgeSpawns) {
 		return basetypes.CandidateExclusion{}, false
 	}
-	language := basetypes.ToNodeFromID(edge.To).Language
-	if fromLanguage := basetypes.ToNodeFromID(edge.From).Language; fromLanguage != "" {
-		language = fromLanguage
-	}
-	if caller != nil && caller.Language != "" {
-		language = caller.Language
-	}
+	language := candidateCallerLanguage(edge, caller)
 	conflict := basetypes.CandidateExclusion{CandidateID: candidate.ID, Evidence: basetypes.EvidenceTypeInference}
 	if edge.CallBoundaryKind == basetypes.CallBoundaryCode && language != "" && candidate.Language != "" && callableLanguageFamily(language) != callableLanguageFamily(candidate.Language) {
 		conflict.Reason = basetypes.CandidateExclusionLanguageConflict
@@ -28,6 +22,17 @@ func CandidateIdentityConflict(edge *basetypes.Edge, caller, candidate *basetype
 		}
 	}
 	return basetypes.CandidateExclusion{}, false
+}
+
+// candidateCallerLanguage reads source facts before target hints without decoding an ID.
+func candidateCallerLanguage(edge *basetypes.Edge, caller *basetypes.Node) string {
+	if caller != nil && caller.Language != "" {
+		return caller.Language
+	}
+	if source, ok := edge.UnresolvedSourceInfo(); ok && source.Language != "" {
+		return source.Language
+	}
+	return edge.TargetIdentity().Language
 }
 
 // callableLanguageFamily preserves native source interoperability without inventing FFI edges.

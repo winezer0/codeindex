@@ -73,20 +73,9 @@ func TestResolverNodeOrderMatchesLegacy(t *testing.T) {
 		ctx := &ResolverContext{
 			nodesByName: map[string][]*basetypes.Node{"name": slices.Clone(nodes)},
 			dirIndex:    map[string][]*basetypes.Node{"src": slices.Clone(nodes)},
-			depModuleIndex: map[string][]depModuleEntry{"repo": {
-				{modulePath: "b", node: nodes[0]}, {modulePath: "a", node: nodes[1]},
-				{modulePath: "a", node: nodes[2]}, {modulePath: "a", node: nil},
-			}},
 		}
-		modules := slices.Clone(ctx.depModuleIndex["repo"])
-		sort.SliceStable(modules, func(i, j int) bool {
-			if modules[i].modulePath != modules[j].modulePath {
-				return modules[i].modulePath < modules[j].modulePath
-			}
-			return resolverNodeKey(modules[i].node) < resolverNodeKey(modules[j].node)
-		})
 		sortResolverContext(ctx)
-		if !slices.Equal(want, ctx.nodesByName["name"]) || !slices.Equal(want, ctx.dirIndex["src"]) || !slices.Equal(modules, ctx.depModuleIndex["repo"]) {
+		if !slices.Equal(want, ctx.nodesByName["name"]) || !slices.Equal(want, ctx.dirIndex["src"]) {
 			t.Fatal("context sorting changed legacy candidate order")
 		}
 		nodes[0].ID = "changed"

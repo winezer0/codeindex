@@ -36,7 +36,7 @@ func promotedMutationFixture(t testing.TB) ([]*basetypes.Node, []*basetypes.Edge
 		Vias: []string{"test.existing"}, Meta: meta(),
 	}
 	unresolved := graph_store.CloneEdge(existing)
-	unresolved.To = basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: target.Name, Method: target.Name, Language: basetypes.LanguageGo}.InitToNodeID()
+	unresolved.SetTarget(basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: target.Name, Method: target.Name, Language: basetypes.LanguageGo})
 	unresolved.ResolutionState = basetypes.ResolutionUnresolved
 	unresolved.Origin = basetypes.OriginTextMatched
 	unresolved.Vias = []string{"test.promoted"}

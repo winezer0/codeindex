@@ -42,7 +42,7 @@ func (r *Resolver) resolveJavaContextEdge(ctx *ResolverContext, edge *basetypes.
 	if resolveLexicalCallableParameter(ctx, edge, toNodeSymbolName(edge.TargetIdentity())) {
 		return true, nil
 	}
-	if basetypes.IsResolvedTarget(edge.To) {
+	if edge.To != "" && basetypes.IsResolvedEdge(edge) {
 		return false, nil
 	}
 	raw, _ := edge.Meta[basetypes.MetaJavaTypeExpression].(string)

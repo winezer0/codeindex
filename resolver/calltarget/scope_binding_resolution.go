@@ -116,8 +116,8 @@ func sameScopeTarget(ctx *ResolverContext, targetID, callerID string) bool {
 	if target != nil && caller != nil && target.ScopeID != "" && caller.ScopeID != "" {
 		return target.ScopeID == caller.ScopeID
 	}
-	parsed := basetypes.ToNodeFromID(targetID)
-	return caller == nil || parsed.ScopeID == "" || caller.ScopeID == "" || parsed.ScopeID == caller.ScopeID
+	// Missing node facts cannot establish a scope contradiction.
+	return true
 }
 
 // resolveUnresolvedFromEdge selects the From endpoint resolution strategy by edge type.

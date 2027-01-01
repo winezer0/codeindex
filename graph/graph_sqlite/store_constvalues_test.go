@@ -2,15 +2,15 @@ package graph_sqlite_test
 
 import (
 	"context"
-	"github.com/winezer0/parser/basetypes"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func openConstValStore(t *testing.T) *graph_sqlite.Store {
@@ -23,9 +23,9 @@ func openConstValStore(t *testing.T) *graph_sqlite.Store {
 func TestConstantValues_Roundtrip(t *testing.T) {
 	s := openConstValStore(t)
 	scopeID := registerSQLiteTestScope(t, s, "constants").ScopeID
-	rows := []graph_store.ConstantValueRow{
-		{NodeID: testConstantID(scopeID, "ChargeCardActivity", "a.go"), FilePath: "a.go", Value: "ChargeCard"},
-		{NodeID: testConstantID(scopeID, "RefundActivity", "a.go"), FilePath: "a.go", Value: "Refund"},
+	rows := []constantValueFixture{
+		{Node: testConstantNode(scopeID, "ChargeCardActivity", "a.go"), FilePath: "a.go", Value: "ChargeCard"},
+		{Node: testConstantNode(scopeID, "RefundActivity", "a.go"), FilePath: "a.go", Value: "Refund"},
 	}
 	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, rows))
 	got, err := s.ConstantValuesByNodeIDsContext(context.Background(), scopeID, []string{testConstantID(scopeID, "ChargeCardActivity", "a.go"), testConstantID(scopeID, "RefundActivity", "a.go"), "missing"})
@@ -38,9 +38,9 @@ func TestConstantValues_Roundtrip(t *testing.T) {
 func TestConstantValues_DeleteByFile(t *testing.T) {
 	s := openConstValStore(t)
 	scopeID := registerSQLiteTestScope(t, s, "constants").ScopeID
-	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []graph_store.ConstantValueRow{
-		{NodeID: testConstantID(scopeID, "X", "a.go"), FilePath: "a.go", Value: "vx"},
-		{NodeID: testConstantID(scopeID, "Y", "b.go"), FilePath: "b.go", Value: "vy"},
+	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []constantValueFixture{
+		{Node: testConstantNode(scopeID, "X", "a.go"), FilePath: "a.go", Value: "vx"},
+		{Node: testConstantNode(scopeID, "Y", "b.go"), FilePath: "b.go", Value: "vy"},
 	}))
 	require.NoError(t, s.DeleteConstantValuesByFilesContext(context.Background(), scopeID, []string{"a.go"}))
 	got, err := s.ConstantValuesByNodeIDsContext(context.Background(), scopeID, []string{testConstantID(scopeID, "X", "a.go"), testConstantID(scopeID, "Y", "b.go")})
@@ -52,11 +52,11 @@ func TestConstantValues_DeleteByFile(t *testing.T) {
 func TestConstantValues_Replace(t *testing.T) {
 	s := openConstValStore(t)
 	scopeID := registerSQLiteTestScope(t, s, "constants").ScopeID
-	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []graph_store.ConstantValueRow{
-		{NodeID: testConstantID(scopeID, "X", "a.go"), FilePath: "a.go", Value: "old"},
+	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []constantValueFixture{
+		{Node: testConstantNode(scopeID, "X", "a.go"), FilePath: "a.go", Value: "old"},
 	}))
-	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []graph_store.ConstantValueRow{
-		{NodeID: testConstantID(scopeID, "X", "a.go"), FilePath: "a.go", Value: "new"},
+	require.NoError(t, setTestConstantValues(t, s, context.Background(), scopeID, []constantValueFixture{
+		{Node: testConstantNode(scopeID, "X", "a.go"), FilePath: "a.go", Value: "new"},
 	}))
 	got, err := s.ConstantValuesByNodeIDsContext(context.Background(), scopeID, []string{testConstantID(scopeID, "X", "a.go")})
 	require.NoError(t, err)
@@ -76,11 +76,11 @@ func TestConstantValuesScopeIsolation(t *testing.T) {
 	ctx := context.Background()
 	scopeA := registerSQLiteTestScope(t, s, "a")
 	scopeB := registerSQLiteTestScope(t, s, "b")
-	require.NoError(t, setTestConstantValues(t, s, ctx, scopeA.ScopeID, []graph_store.ConstantValueRow{{
-		NodeID: testConstantID(scopeA.ScopeID, "shared", "src/main.go"), FilePath: `src\./main.go`, Value: "a",
+	require.NoError(t, setTestConstantValues(t, s, ctx, scopeA.ScopeID, []constantValueFixture{{
+		Node: testConstantNode(scopeA.ScopeID, "shared", "src/main.go"), FilePath: `src\./main.go`, Value: "a",
 	}}))
-	require.NoError(t, setTestConstantValues(t, s, ctx, scopeB.ScopeID, []graph_store.ConstantValueRow{{
-		NodeID: testConstantID(scopeB.ScopeID, "shared", "src/main.go"), FilePath: "src/main.go", Value: "b",
+	require.NoError(t, setTestConstantValues(t, s, ctx, scopeB.ScopeID, []constantValueFixture{{
+		Node: testConstantNode(scopeB.ScopeID, "shared", "src/main.go"), FilePath: "src/main.go", Value: "b",
 	}}))
 	values, err := s.ConstantValuesByNodeIDsContext(ctx, scopeA.ScopeID, []string{testConstantID(scopeA.ScopeID, "shared", "src/main.go")})
 	require.NoError(t, err)
@@ -94,13 +94,26 @@ func TestConstantValuesScopeIsolation(t *testing.T) {
 	require.Equal(t, "b", values[testConstantID(scopeB.ScopeID, "shared", "src/main.go")])
 }
 
-// testConstantID builds a legacy scope-qualified ID to exercise sidecar compatibility.
+type constantValueFixture struct {
+	Node     *basetypes.Node
+	FilePath string
+	Value    string
+}
+
+// testConstantNode prepares the source facts needed for native sidecar persistence.
+func testConstantNode(scopeID, name, file string) *basetypes.Node {
+	node := &basetypes.Node{Kind: basetypes.KindConstant, Name: name, FilePath: file, ScopeID: scopeID}
+	node.InitNodeID()
+	return node
+}
+
+// testConstantID returns the native constant identity used in public lookups.
 func testConstantID(scopeID, name, file string) string {
-	return (basetypes.ToNode{NodeKind: basetypes.KindConstant, Name: name, FilePath: file, ScopeID: scopeID, IsResolved: true}).InitToNodeID()
+	return testConstantNode(scopeID, name, file).ID
 }
 
 // setTestConstantValues stages real constant nodes before exercising the bulk sidecar API.
-func setTestConstantValues(t *testing.T, s *graph_sqlite.Store, ctx context.Context, scopeID string, rows []graph_store.ConstantValueRow) error {
+func setTestConstantValues(t *testing.T, s *graph_sqlite.Store, ctx context.Context, scopeID string, rows []constantValueFixture) error {
 	t.Helper()
 	registered, found, err := s.GetScopeContext(ctx, scopeID)
 	if err != nil {
@@ -109,12 +122,14 @@ func setTestConstantValues(t *testing.T, s *graph_sqlite.Store, ctx context.Cont
 	if !found {
 		t.Fatal("constant fixture scope is missing")
 	}
+	values := make([]graph_store.ConstantValueRow, 0, len(rows))
 	for _, row := range rows {
-		parsed := basetypes.ToNodeFromID(row.NodeID)
-		node := &basetypes.Node{ID: row.NodeID, Kind: basetypes.KindConstant, Name: parsed.Name, FilePath: strings.ReplaceAll(parsed.FilePath, "\\", "/"), ScopeID: scopeID, WorkspaceID: registered.WorkspaceID, RepoPrefix: registered.RepoPrefix, ProjectID: registered.ProjectID}
+		node := row.Node
+		node.WorkspaceID, node.RepoPrefix, node.ProjectID = registered.WorkspaceID, registered.RepoPrefix, registered.ProjectID
+		values = append(values, graph_store.ConstantValueRow{NodeID: node.ID, FilePath: row.FilePath, Value: row.Value})
 		if err := s.AddNodeContext(ctx, node); err != nil {
 			return err
 		}
 	}
-	return s.BulkSetConstantValuesContext(ctx, scopeID, rows)
+	return s.BulkSetConstantValuesContext(ctx, scopeID, values)
 }

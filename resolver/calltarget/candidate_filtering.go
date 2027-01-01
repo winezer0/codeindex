@@ -243,7 +243,7 @@ func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.ContextSnapshot
 		}
 		childNode := ctx.nodeByID[edge.From]
 		child := typeNameFromNode(childNode)
-		parent := typeNameFromEdgeTarget(ctx, edge.To)
+		parent := typeNameFromEdgeTarget(ctx, edge)
 		if child == "" || parent == "" {
 			continue
 		}
@@ -527,7 +527,7 @@ func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Ed
 			continue
 		}
 		if edge.Kind == basetypes.EdgeInstantiates {
-			return typeNameFromEdgeTarget(ctx, edge.To)
+			return typeNameFromEdgeTarget(ctx, edge)
 		}
 		if edge.Kind != basetypes.EdgeCalls || !edgeHasBoolMeta(edge, basetypes.MetaIsConstructor) {
 			continue

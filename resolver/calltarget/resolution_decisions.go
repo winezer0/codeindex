@@ -4,7 +4,6 @@ package calltarget
 import (
 	"context"
 	"path"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -49,22 +48,6 @@ func sortResolverContext(ctx *ResolverContext) {
 	for dir := range ctx.dirIndex {
 		sortResolverNodes(ctx.dirIndex[dir])
 	}
-	for repo := range ctx.depModuleIndex {
-		if len(ctx.depModuleIndex[repo]) < 2 {
-			continue
-		}
-		keys := make(map[*basetypes.Node]string, len(ctx.depModuleIndex[repo]))
-		for _, entry := range ctx.depModuleIndex[repo] {
-			keys[entry.node] = resolverNodeKey(entry.node)
-		}
-		sort.SliceStable(ctx.depModuleIndex[repo], func(i, j int) bool {
-			left, right := ctx.depModuleIndex[repo][i], ctx.depModuleIndex[repo][j]
-			if left.modulePath != right.modulePath {
-				return left.modulePath < right.modulePath
-			}
-			return keys[left.node] < keys[right.node]
-		})
-	}
 	// Callsite buckets retain the stable order of their already sorted source edges.
 }
 
@@ -85,7 +68,7 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 	if e == nil || !isTypeRelationEdge(e.Kind) || !repoutils.IsUnresolvedTarget(e.To) {
 		return false
 	}
-	targetName := typeNameFromEdgeTarget(ctx, e.To)
+	targetName := typeNameFromEdgeTarget(ctx, e)
 	if targetName == "" || !r.hasResolvedRelationTarget(ctx, e, targetName) {
 		return false
 	}
