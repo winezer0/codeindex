@@ -32,7 +32,7 @@ func TestDatabaseMetadataIsSingleton(t *testing.T) {
 	if schemaVersion != databaseSchemaVersion || identityVersion != scope.IdentityVersion || searchVersion != searchIndexVersion {
 		t.Fatalf("metadata versions = %d/%d/%d, want %d/%d/%d", schemaVersion, identityVersion, searchVersion, databaseSchemaVersion, scope.IdentityVersion, searchIndexVersion)
 	}
-	for _, table := range []string{"scope_identity_meta", "search_index_meta", "repo_index_state"} {
+	for _, table := range []string{"scope_identity_meta", "search_index_meta", "repo_index_state", "node_ordinals"} {
 		var name string
 		err := store.db.QueryRowContext(context.Background(), `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&name)
 		if err == nil {

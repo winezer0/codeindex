@@ -46,7 +46,6 @@ func (g *Graph) InvalidateFilesContext(ctx context.Context, codeScope scope.Code
 		shard := g.shardFor(node.ID)
 		shard.repoNodeRemove(node)
 		delete(shard.nodes, node.ID)
-		g.nodeOrdinals.Remove(node.ID)
 		if current := shard.byQual[node.QualName]; node.QualName != "" && current != nil && current.ID == node.ID {
 			delete(shard.byQual, node.QualName)
 		}

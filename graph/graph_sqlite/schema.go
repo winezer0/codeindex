@@ -59,9 +59,7 @@ CREATE TABLE IF NOT EXISTS codeindex_meta (
     identity_version     INTEGER NOT NULL,
     search_index_version INTEGER NOT NULL,
     index_instance_id    TEXT NOT NULL CHECK (length(index_instance_id) > 0),
-    graph_generation    TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))) CHECK (length(graph_generation) = 32),
-    node_ordinal_high    INTEGER NOT NULL DEFAULT 0 CHECK (typeof(node_ordinal_high)='integer' AND node_ordinal_high >= 0),
-    retain_node_ordinals INTEGER NOT NULL DEFAULT 0 CHECK (retain_node_ordinals IN (0, 1))
+    graph_generation    TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))) CHECK (length(graph_generation) = 32)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS graph_paths (
@@ -150,28 +148,6 @@ CREATE TABLE IF NOT EXISTS nodes (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
-CREATE TABLE IF NOT EXISTS node_ordinals (
-    ordinal INTEGER PRIMARY KEY CHECK (ordinal > 0),
-    node_id TEXT NOT NULL UNIQUE,
-    FOREIGN KEY (node_id) REFERENCES nodes(id) DEFERRABLE INITIALLY DEFERRED
-);
-
-CREATE TRIGGER IF NOT EXISTS node_ordinal_after_insert
-AFTER INSERT ON nodes
-WHEN (length(NEW.id) > 13 OR (length(NEW.id)=13 AND NEW.id > '3W5E11264SGSF')
- OR (length(NEW.id)>1 AND substr(NEW.id,1,1)='0') OR NEW.id GLOB '*[^0-9A-Z]*')
- AND NOT EXISTS (SELECT 1 FROM node_ordinals WHERE node_id=NEW.id) BEGIN
-    UPDATE codeindex_meta SET node_ordinal_high=node_ordinal_high+1 WHERE id=1;
-    INSERT INTO node_ordinals(ordinal, node_id)
-    VALUES ((SELECT node_ordinal_high FROM codeindex_meta WHERE id=1), NEW.id);
-END;
-CREATE TRIGGER IF NOT EXISTS node_ordinal_after_delete
-AFTER DELETE ON nodes
-WHEN (length(OLD.id) > 13 OR (length(OLD.id)=13 AND OLD.id > '3W5E11264SGSF')
- OR (length(OLD.id)>1 AND substr(OLD.id,1,1)='0') OR OLD.id GLOB '*[^0-9A-Z]*')
- AND (SELECT retain_node_ordinals FROM codeindex_meta WHERE id=1)=0 BEGIN
-    DELETE FROM node_ordinals WHERE node_id=OLD.id;
-END;
 
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);

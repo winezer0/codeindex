@@ -7576,3 +7576,12 @@ Schema 20 为归档行记录原始索引实例。增量发布和完整重建都�
 - 独立库外测量工具对已封存索引进行 18 组归档测试，每批 128 条、每条合成正文 4 KiB。首次发布 P50/P95 为 23.74/41.51 ms，重复发布 21.00/29.93 ms，整批重开读取 45.93/49.38 ms，过期清理 30.51/94.43 ms。18 个快照共保存 9 MiB 正文，关闭连接后的主文件约 10.14 MiB，持有读事务期间记录到的 WAL 峰值约 12.10 MiB。
 - 人为持有发布锁 100 ms 后释放，10 次归档请求的等待及完成时间 P50/P95 为 135.74/147.04 ms。另 10 次 40 ms 截止请求均正确取消，P50/P95 为 40.50/40.54 ms。
 - 补测 Windows 进程峰值工作集。冷建及增量子项 99,282,944→92,721,152 B，常规查询 32,915,456→33,058,816 B。工作集为单对补测，耗时门槛仍按三轮成对基准验收。
+
+## 2027-01-01 原生节点引用替代旧序号机制
+
+- 用户选择接受不兼容升级。删除 NodeOrdinalReader、Memory 节点序号维护、SQLite node_ordinals 表和触发器、旧高水位 metadata 及 Shadow 对应恢复分支。查询只接收原生身份，不再降级到旧序号，删除仅用于旧接口的测试。
+- SQLite schema 24→25，查询契约 v84→v85。旧索引须重建，没有迁移和双写。新表清单回归明确验证 node_ordinals 不存在。原生读取测试覆盖节点、未解析端点、错误类型、快照变化、旧序号作用域拒绝及 Memory/SQLite 一致性。
+- 节点继续由 Parser 的既有原生身份生成能力产生，路径继续由 EvidencePathID 产生，graph_paths 及保留、容量和冷读取沿用既有同库能力。本轮没有新增 ID 生成器或独立结果数据库。
+- graph_memory、graph_sqlite、queryserv 相关包普通模式测试通过，覆盖率分别为 83.6%、82.3%、83.6%，相关 vet 通过。
+- graph_store 存在主分支已复现的旧长身份/反解析测试失败，包括 TestSummarizeEdgeQualityKeepsCandidatesUnresolved、TestSummarizeEdgeQualityUsesCallFlowKinds、TestValidateNodeIdentity/mismatched_scope、TestValidatePersistedNode/unresolved_ID、TestValidatePersistedNodeRejectsCanonicalUnscopedNode、TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource，以及包内其他旧 fixture 断言。本轮没有为获得通过而弱化身份断言。原生写入的结构化身份校验和端点存在性由已通过的真实后端测试覆盖；该记录不代表 graph_store 全包通过。
+- 同一 Go Sec Code fixture 的索引基准每轮 3 次、共 3 轮，构建中位数 1.304→1.194 s。64 节点/63 边的 SQLite 读取基准每轮 100 次、共 3 轮，查询 P95 中位数 25.835→22.509 ms。小样本未观察到回退，不能推断所有规模或并发场景均达到 5% 门槛。

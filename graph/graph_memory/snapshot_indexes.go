@@ -23,7 +23,6 @@ func (g *Graph) cloneIndexedReadSnapshot(ctx context.Context) (*Graph, error) {
 		return nil, err
 	}
 	clone.copyAuxiliaryStateFrom(g)
-	clone.nodeOrdinals = g.nodeOrdinals.Clone()
 	nodes, edges := clone.allNodes(), clone.allEdges()
 	if err := clone.validateNodesForWrite(nodes); err != nil {
 		return nil, err

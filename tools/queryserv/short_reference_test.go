@@ -1,7 +1,6 @@
 package queryserv
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,31 +17,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestNodeReferenceBackendParity exercises the public read path against both stores.
-func TestNodeReferenceBackendParity(t *testing.T) {
-	ctx := context.Background()
-	memory := graph_memory.New()
-	sqlite, err := graph_sqlite.Open(":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, sqlite.Close()) })
-	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
-	require.NoError(t, err)
-	require.NoError(t, sqlite.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
-		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
-		AnalysisContractSnapshot: analysiscontract.ContractSnapshot(),
-	}))
-	for name, store := range map[string]graph_store.Store{"memory": memory, "sqlite": sqlite} {
-		t.Run(name, func(t *testing.T) {
-			node := &basetypes.Node{
-				Kind: basetypes.KindFunction, Name: "A", ScopeID: scopeID,
-				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
-			}
-			node.ID = node.IdentityTarget().InitToNodeID()
-			exerciseNodeReferences(t, store, node)
-		})
-	}
-}
-
+// TestNativeNodeReferenceBackendParity exercises native references against both stores.
 func TestNativeNodeReferenceBackendParity(t *testing.T) {
 	ctx := t.Context()
 	sqlite, err := graph_sqlite.Open(":memory:")
@@ -60,9 +35,6 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
 			node.ID = node.IdentityTarget().NativeNodeID()
 			require.NoError(t, store.AddNodeContext(ctx, node))
-			_, ordinals, err := store.(graph_store.NodeOrdinalReader).NodeOrdinalsContext(ctx, []string{node.ID})
-			require.NoError(t, err)
-			require.Equal(t, []int64{0}, ordinals)
 			target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Missing", ScopeID: scopeID,
 				WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "."}
 			target.ID = target.NativeNodeID()
@@ -102,6 +74,13 @@ func TestNativeNodeReferenceBackendParity(t *testing.T) {
 			require.ErrorIs(t, restored[3].Err, toolscontract.ErrNodeNotFound)
 			require.ErrorIs(t, restored[4].Err, toolscontract.ErrNodeNotFound)
 			require.ErrorIs(t, restored[5].Err, toolscontract.ErrRevisionMismatch)
+			legacy := toolscontract.ShortReference{Scope: binding.Reference.Scope, Value: "N1"}
+			rejected, err := service.ResolveRefs(ctx, binding.Reference.Scope, []toolscontract.ReferenceLookup{{Reference: legacy, Kind: shortref.Node}})
+			require.NoError(t, err)
+			require.ErrorIs(t, rejected[0].Err, toolscontract.ErrNodeNotFound)
+			legacy.Scope.Namespace = "ordinal-namespace"
+			_, err = service.ResolveRefs(ctx, legacy.Scope, []toolscontract.ReferenceLookup{{Reference: legacy, Kind: shortref.Node}})
+			require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
 			require.NoError(t, store.AddNodeContext(ctx, node))
 			_, err = service.ResolveRefs(ctx, binding.Reference.Scope, lookups)
 			require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
@@ -224,34 +203,3 @@ func TestPublishShortReferencesFromReadOnlySQLite(t *testing.T) {
 }
 
 // exerciseNodeReferences checks duplicate, missing, invalid and stale references.
-func exerciseNodeReferences(t *testing.T, store graph_store.Store, node *basetypes.Node) {
-	t.Helper()
-	ctx := context.Background()
-	require.NoError(t, store.AddNodeContext(ctx, node))
-	service, err := NewService(store)
-	require.NoError(t, err)
-	list, err := service.LookupNodeRefs(ctx, toolscontract.ReferenceScope{}, []string{node.ID, "absent", node.ID})
-	require.NoError(t, err)
-	require.Len(t, list, 3)
-	ref := list[0].Reference
-	require.Equal(t, "N1", ref.Value)
-	require.Equal(t, node.ID, list[0].CanonicalID)
-	require.Equal(t, list[0], list[2])
-	require.ErrorIs(t, list[1].Err, toolscontract.ErrNodeNotFound)
-	missing := toolscontract.ShortReference{Scope: ref.Scope, Value: "N2"}
-	malformed := toolscontract.ShortReference{Scope: ref.Scope, Value: "N01"}
-	result, err := service.ResolveRefs(ctx, ref.Scope, []toolscontract.ReferenceLookup{
-		{Kind: shortref.Node, Reference: ref},
-		{Kind: shortref.Node, Reference: missing},
-		{Kind: shortref.Node, Reference: malformed},
-		{Kind: shortref.Node, Reference: ref},
-	})
-	require.NoError(t, err)
-	require.Equal(t, list[0], result[0])
-	require.Equal(t, result[0], result[3])
-	require.ErrorIs(t, result[1].Err, toolscontract.ErrNodeNotFound)
-	require.ErrorIs(t, result[2].Err, shortref.ErrInvalid)
-	require.NoError(t, store.AddNodeContext(ctx, node))
-	_, err = service.ResolveRefs(ctx, ref.Scope, nil)
-	require.ErrorIs(t, err, toolscontract.ErrRevisionMismatch)
-}

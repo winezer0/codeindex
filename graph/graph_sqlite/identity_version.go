@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/codeindex/scope"
 )
 
-const databaseSchemaVersion = 24
+const databaseSchemaVersion = 25
 
 // SealForkedCopy gives a caller-owned private copy a new index instance and closes it for publication.
 // The caller must discard the private copy on failure.
@@ -71,12 +71,11 @@ func ensureDatabaseMetadata(db *sql.DB, fresh bool) error {
 		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d; rebuild required", searchVersion, searchIndexVersion)
 	}
 	var instance, generation string
-	var retained int
-	if err := db.QueryRow(`SELECT index_instance_id, graph_generation, retain_node_ordinals FROM codeindex_meta WHERE id=1`).Scan(&instance, &generation, &retained); err != nil {
-		return fmt.Errorf("sqlite node ordinal metadata; rebuild required: %w", err)
+	if err := db.QueryRow(`SELECT index_instance_id, graph_generation FROM codeindex_meta WHERE id=1`).Scan(&instance, &generation); err != nil {
+		return fmt.Errorf("sqlite graph identity metadata; rebuild required: %w", err)
 	}
-	if instance == "" || len(generation) != 32 || retained != 0 {
-		return fmt.Errorf("sqlite node ordinal metadata invalid; rebuild required")
+	if instance == "" || len(generation) != 32 {
+		return fmt.Errorf("sqlite graph identity metadata invalid; rebuild required")
 	}
 	return nil
 }

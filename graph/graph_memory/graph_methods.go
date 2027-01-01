@@ -45,9 +45,6 @@ func (g *Graph) addNode(n *basetypes.Node) error {
 	if err := graph_store.CheckNativeNodeReplacement(s.nodes[n.ID], n); err != nil {
 		return err
 	}
-	if err := g.nodeOrdinals.Add([]string{n.ID}); err != nil {
-		return err
-	}
 	s.mu.Lock()
 	g.addNodeLocked(s, n)
 	g.edgeMutGen.Add(1)
@@ -135,7 +132,6 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error
 	if len(nodes) == 0 && len(edges) == 0 {
 		return nil
 	}
-	ids := make([]string, 0, len(nodes))
 	var nodesByShard [numShards][]*basetypes.Node
 	var outEdgesByShard [numShards][]*basetypes.Edge
 	var inEdgesByShard [numShards][]*basetypes.Edge
@@ -157,13 +153,7 @@ func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error
 			}
 			nativeNodes[n.ID] = n
 		}
-		ids = append(ids, n.ID)
 		nodesByShard[i] = append(nodesByShard[i], n)
-	}
-	if len(ids) > 0 {
-		if err := g.nodeOrdinals.Add(ids); err != nil {
-			return err
-		}
 	}
 	for _, e := range edges {
 		if e == nil {

@@ -27,7 +27,7 @@ import (
 
 func requireCodeindexSchema(db *sql.DB) error {
 	for _, table := range []string{
-		"nodes", "node_ordinals", "edges", "code_scopes", "file_mtimes",
+		"nodes", "edges", "code_scopes", "file_mtimes",
 		"constant_values", "import_bindings", "import_binding_unit_candidates", "edge_candidate_targets",
 		"node_search_fts", "codeindex_meta", "graph_paths", "graph_path_holds", "graph_path_usage",
 	} {
@@ -41,8 +41,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"nodes":                          {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path", "call_boundary_kind", "access_scopes_json", "access_scope_state", "version", "system_layer"},
 		"edges":                          {"from_id", "to_id", "kind", "call_boundary_kind", "file_path", "unresolved_target"},
 		"code_scopes":                    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "dirty", "indexed_at", "workspace_fp", "node_count", "edge_count", "analysis_contract_snapshot"},
-		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version", "index_instance_id", "graph_generation", "node_ordinal_high", "retain_node_ordinals"},
-		"node_ordinals":                  {"ordinal", "node_id"},
+		"codeindex_meta":                 {"id", "schema_version", "identity_version", "search_index_version", "index_instance_id", "graph_generation"},
 		"graph_paths":                    {"snapshot_id", "source_instance_id", "graph_generation", "path_id", "path_data", "created_at", "expires_at"},
 		"graph_path_holds":               {"snapshot_id", "path_id", "owner_id"},
 		"graph_path_usage":               {"id", "entries", "payload_bytes"},
@@ -59,7 +58,6 @@ func requireCodeindexSchema(db *sql.DB) error {
 	for table, primaryKey := range map[string][]string{
 		"codeindex_meta":                 {"id"},
 		"nodes":                          {"id"},
-		"node_ordinals":                  {"ordinal"},
 		"graph_paths":                    {"snapshot_id", "path_id"},
 		"graph_path_holds":               {"snapshot_id", "path_id", "owner_id"},
 		"graph_path_usage":               {"id"},

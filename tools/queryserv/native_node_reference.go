@@ -2,7 +2,6 @@ package queryserv
 
 import (
 	"context"
-	"slices"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/shortref"
@@ -12,29 +11,22 @@ import (
 
 // lookupNativeNodeRefs uses the persisted node key and issues it for the exact query snapshot.
 // The snapshot itself owns native node references, so no ordinal namespace is required.
-func (s *Service) lookupNativeNodeRefs(ctx context.Context, expected toolscontract.ReferenceScope, ids []string) ([]toolscontract.ReferenceBinding, bool, error) {
-	nativeScopeRequested := expected.Namespace != "" && expected.Namespace == expected.Snapshot
-	if !nativeScopeRequested && !slices.ContainsFunc(ids, func(id string) bool {
-		_, err := basetypes.ParseNativeID(id)
-		return err == nil
-	}) {
-		return nil, false, nil
-	}
+func (s *Service) lookupNativeNodeRefs(ctx context.Context, expected toolscontract.ReferenceScope, ids []string) ([]toolscontract.ReferenceBinding, error) {
 	snapshot, err := s.querySnapshotIdentity(ctx, expected.Snapshot)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	scope := toolscontract.ReferenceScope{Namespace: snapshot, Snapshot: snapshot}
-	bindings, native, err := s.nativeNodeBindings(ctx, scope, ids)
-	if err != nil || !native && !nativeScopeRequested {
-		return nil, native, err
+	bindings, err := s.nativeNodeBindings(ctx, scope, ids)
+	if err != nil {
+		return nil, err
 	}
 	if expected != (toolscontract.ReferenceScope{}) {
 		if err := expected.Validate(scope); err != nil {
-			return nil, true, err
+			return nil, err
 		}
 	}
-	return bindings, true, nil
+	return bindings, nil
 }
 
 // resolveNativeGraphRefs resolves native declarations and virtual endpoints in query snapshot order.
@@ -70,7 +62,7 @@ func (s *Service) resolveNativeGraphRefs(ctx context.Context, current toolscontr
 		}
 	}
 	if len(ids) > 0 {
-		found, _, err := s.nativeNodeBindings(ctx, current, ids)
+		found, err := s.nativeNodeBindings(ctx, current, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -103,16 +95,15 @@ func (s *Service) resolveNativeGraphRefs(ctx context.Context, current toolscontr
 	return bindings, nil
 }
 
-func (s *Service) nativeNodeBindings(ctx context.Context, scope toolscontract.ReferenceScope, ids []string) ([]toolscontract.ReferenceBinding, bool, error) {
+func (s *Service) nativeNodeBindings(ctx context.Context, scope toolscontract.ReferenceScope, ids []string) ([]toolscontract.ReferenceBinding, error) {
 	nodes, err := graph_store.ReadNodesByIDsWithoutValueFlowDiagnosticsStrict(ctx, s.persistedStore, ids)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if _, err := s.querySnapshotIdentity(ctx, scope.Snapshot); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	bindings := make([]toolscontract.ReferenceBinding, len(ids))
-	hasNative := false
 	for i, id := range ids {
 		bindings[i].Reference = toolscontract.ShortReference{Scope: scope, Value: id}
 		node := nodes[id]
@@ -121,10 +112,9 @@ func (s *Service) nativeNodeBindings(ctx context.Context, scope toolscontract.Re
 		} else if !graph_store.IsScopedNativeNode(node) {
 			bindings[i].Err = toolscontract.ErrRevisionMismatch
 		} else {
-			hasNative = true
 			bindings[i].CanonicalID = id
 			bindings[i].NativeKind = shortref.Node
 		}
 	}
-	return bindings, hasNative, nil
+	return bindings, nil
 }
