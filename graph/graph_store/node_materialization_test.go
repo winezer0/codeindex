@@ -22,8 +22,8 @@ func TestMaterializeResolvedNodeCanonicalizesPersistedIdentity(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "Serve", node.Name)
 	require.NotEqual(t, "NODE::stale", node.ID)
-	require.True(t, basetypes.IsResolvedTarget(node.ID))
-	parsed := basetypes.ToNodeFromID(node.ID)
+	require.True(t, node.HasNativeIdentity())
+	parsed := node.IdentityTarget()
 	require.Equal(t, node.Name, parsed.Name)
 	require.Empty(t, parsed.Method)
 	require.Empty(t, parsed.Alias)
@@ -40,7 +40,8 @@ func TestMaterializeExternalNodeCompletesQualifiedIdentity(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "net/http.ResponseWriter.Write", node.QualName)
-	require.Equal(t, node.QualName, basetypes.ToNodeFromID(node.ID).QualName)
+	require.True(t, node.HasNativeIdentity())
+	require.Equal(t, node.QualName, node.IdentityTarget().QualName)
 
 	explicit := basetypes.CanonicalExternalTarget(basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "run", PkgName: "pkg", QualName: "catalog.run",

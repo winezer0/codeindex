@@ -74,9 +74,15 @@ func (e *BindingOwnerConflictError) Unwrap() error {
 	return ErrConflictingBindingOwners
 }
 
-// ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
+// ValidateNodeIdentity verifies native identities from structured fields and checks legacy scopes.
 func ValidateNodeIdentity(node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" || node.ID == "" {
+		return nil
+	}
+	if _, err := basetypes.ParseNativeID(node.ID); err == nil {
+		if !node.HasNativeIdentity() {
+			return fmt.Errorf("%w: native id=%q", ErrNodeIdentityInvalid, node.ID)
+		}
 		return nil
 	}
 	if !strings.HasPrefix(node.ID, basetypes.ResolvedNodePrefix) &&
@@ -86,9 +92,6 @@ func ValidateNodeIdentity(node *basetypes.Node) error {
 	parsed := basetypes.ToNodeFromID(node.ID)
 	if parsed.ID == "" {
 		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
-	}
-	if node.ScopeID == "" {
-		return nil
 	}
 	if parsed.ScopeID != node.ScopeID {
 		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
@@ -110,9 +113,14 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 	if node.ID == "" {
 		return fmt.Errorf("%w: empty ID", ErrNodeIdentityInvalid)
 	}
+	if node.ScopeID == "" {
+		if _, err := basetypes.ParseNativeID(node.ID); err == nil {
+			return fmt.Errorf("%w: scope ID is required", ErrPersistedNodeFields)
+		}
+	}
 	if IsScopedNativeNode(node) {
 		basetypes.NormalizeNodeLocation(node)
-		if node.IdentityTarget().NativeNodeID() != node.ID {
+		if !node.HasNativeIdentity() {
 			return fmt.Errorf("%w: native id=%q", ErrPersistedNodeFields, node.ID)
 		}
 		return nil
@@ -319,7 +327,7 @@ func (validator *scopedEdgeEndpointValidator) validate(edge *basetypes.Edge) err
 	if err := ValidatePersistedEdges([]*basetypes.Edge{edge}); err != nil {
 		return err
 	}
-	if edge.From == "" || validator.classes.classify(edge.From) != endpointResolved {
+	if edge.UnresolvedSource != nil || edge.From == "" || validator.classes.classify(edge.From) != endpointResolved {
 		return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 	}
 	if edge.To == "" || validator.classes.classifyTarget(edge) == endpointInvalid {

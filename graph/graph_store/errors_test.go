@@ -26,8 +26,8 @@ func TestValidateNodeIdentity(t *testing.T) {
 		node    *basetypes.Node
 		wantErr bool
 	}{
-		{name: "matching scope", node: &basetypes.Node{ID: canonical("scope-a"), ScopeID: "scope-a"}},
-		{name: "mismatched scope", node: &basetypes.Node{ID: canonical("scope-a"), ScopeID: "scope-b"}, wantErr: true},
+		{name: "matching scope", node: &basetypes.Node{ID: canonical("scope-a"), Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: "scope-a"}},
+		{name: "mismatched scope", node: &basetypes.Node{ID: canonical("scope-a"), Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 1, ScopeID: "scope-b"}, wantErr: true},
 		{name: "malformed canonical ID", node: &basetypes.Node{ID: "NODE::legacy", ScopeID: "scope-a"}, wantErr: true},
 		{name: "unscoped node", node: &basetypes.Node{ID: canonical("scope-a")}},
 	}
@@ -66,7 +66,7 @@ func TestValidatePersistedNode(t *testing.T) {
 		{name: "opaque scoped ID", mutate: func(n *basetypes.Node) { n.ID = "opaque-node" }, wantErr: ErrPersistedNodeOpaque},
 		{name: "unresolved ID", mutate: func(n *basetypes.Node) {
 			n.ID = basetypes.ToNode{NodeKind: n.Kind, Name: n.Name, FilePath: n.FilePath, StartLine: n.StartLine, StartCol: n.StartCol, ScopeID: n.ScopeID}.ToNodeID()
-		}, wantErr: ErrPersistedNodeUnresolved},
+		}, wantErr: ErrPersistedNodeFields},
 		{name: "field mismatch", mutate: func(n *basetypes.Node) { n.Name = "Changed" }, wantErr: ErrPersistedNodeFields},
 		{name: "system layer mismatch", mutate: func(n *basetypes.Node) { n.SystemLayer = basetypes.SystemLayerStdlib }, wantErr: ErrPersistedNodeFields},
 	}
@@ -196,14 +196,15 @@ func TestValidatePersistedNodeRejectsEncodedOptionalFieldConflict(t *testing.T) 
 	}
 }
 func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) {
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}
+	unresolved.ID = unresolved.ToNodeID()
 	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Caller", IsResolved: true}.ToNodeID()
 	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeArgOf, basetypes.EdgeReturnsTo, basetypes.EdgeValueFlow} {
-		if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved, To: resolved, Kind: kind}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
+		if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved.ID, UnresolvedSource: unresolved.Clone(), To: resolved, Kind: kind}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
 			t.Fatalf("kind %s error = %v, want %v", kind, err, ErrPersistedEdgeEndpoint)
 		}
 	}
-	if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved, To: resolved, Kind: basetypes.EdgeCalls}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
+	if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved.ID, UnresolvedSource: unresolved.Clone(), To: resolved, Kind: basetypes.EdgeCalls}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
 		t.Fatalf("calls edge error = %v, want %v", err, ErrPersistedEdgeEndpoint)
 	}
 	native := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run"}
@@ -223,9 +224,10 @@ func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testin
 	to := basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
 		Language: "go", Version: "v3.0.1", IsResolved: false,
-	}.ToNodeID()
-	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-	if err := edgevalidation.Validate(nil, edge); err != nil {
+	}
+	edge := &basetypes.Edge{From: from.ID, Kind: basetypes.EdgeDependsOnModule}
+	edge.SetTarget(to)
+	if err := edgevalidation.ValidateEndpointKinds(edge, from.Kind, to.NodeKind); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
 	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {
@@ -242,9 +244,10 @@ func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
 	to := basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
 		Language: "go", Version: "v3.0.1", ScopeID: scopeID, IsResolved: false,
-	}.ToNodeID()
-	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
-	if err := edgevalidation.Validate(nil, edge); err != nil {
+	}
+	edge := &basetypes.Edge{From: from.ID, Kind: basetypes.EdgeDependsOnModule}
+	edge.SetTarget(to)
+	if err := edgevalidation.ValidateEndpointKinds(edge, from.Kind, to.NodeKind); err != nil {
 		t.Fatalf("semantic contract error = %v", err)
 	}
 	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {

@@ -17,7 +17,7 @@ const (
 	scopedEndpointFuzzEdges  = 64
 )
 
-// frozenScopedPersistedEdges preserves the pre-H13 validation order and decoding.
+// frozenScopedPersistedEdges provides an uncached native-contract validation oracle.
 func frozenScopedPersistedEdges(edges []*basetypes.Edge) error {
 	if err := frozenScopedProjectionEdges(edges); err != nil {
 		return err
@@ -26,10 +26,10 @@ func frozenScopedPersistedEdges(edges []*basetypes.Edge) error {
 		if edge == nil {
 			continue
 		}
-		if edge.From == "" || !basetypes.IsResolvedTarget(edge.From) {
+		if edge.UnresolvedSource != nil || !referenceEndpointID(edge.From) {
 			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if edge.To == "" || (!basetypes.IsResolvedTarget(edge.To) && !basetypes.IsCanonicalUnresolvedTarget(edge.To)) {
+		if !referenceEndpointID(edge.To) && !edge.HasUnresolvedTarget() {
 			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
 		}
 	}
@@ -52,7 +52,7 @@ func frozenScopedProjectionEdges(edges []*basetypes.Edge) error {
 	return nil
 }
 
-// frozenScopedEdgeEndpoints preserves the pre-H13 endpoint validation contract.
+// frozenScopedEdgeEndpoints checks node existence using the declared virtual target facts.
 func frozenScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := frozenScopedPersistedEdges(edges); err != nil {
 		return err
@@ -64,7 +64,7 @@ func frozenScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basety
 		if nodes[edge.From] == nil {
 			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
 		}
-		if basetypes.IsResolvedTarget(edge.To) && nodes[edge.To] == nil {
+		if !edge.HasUnresolvedTarget() && nodes[edge.To] == nil {
 			parsed := basetypes.ToNodeFromID(edge.To)
 			candidates := make([]string, 0, 2)
 			for id, node := range nodes {
@@ -76,6 +76,12 @@ func frozenScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basety
 		}
 	}
 	return nil
+}
+
+// referenceEndpointID validates opaque native keys without deriving their meaning.
+func referenceEndpointID(id string) bool {
+	_, err := basetypes.ParseNativeID(id)
+	return err == nil || basetypes.IsResolvedTarget(id)
 }
 
 // scopedEndpointNode constructs a canonical function node without external fixtures.
@@ -94,10 +100,17 @@ func scopedEndpointNode(name, scopeID string, line int) *basetypes.Node {
 
 // scopedEndpointUnresolved constructs a canonical target that needs no node record.
 func scopedEndpointUnresolved(name, scopeID string) string {
-	return basetypes.ToNode{
+	return scopedEndpointTarget(name, scopeID).ID
+}
+
+// scopedEndpointTarget preserves the facts required to interpret a virtual native key.
+func scopedEndpointTarget(name, scopeID string) *basetypes.ToNode {
+	target := &basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: name, ScopeID: scopeID,
 		IsResolved: false,
-	}.ToNodeID()
+	}
+	target.ID = target.NativeNodeID()
+	return target
 }
 
 // assertScopedEndpointError compares the complete message and both error classes.
@@ -127,7 +140,8 @@ func TestScopedEndpointValidationEquivalence(t *testing.T) {
 	sameScopeName := scopedEndpointNode("Target", "scope-a", 3)
 	otherScopeName := scopedEndpointNode("Target", "scope-b", 2)
 	orphan := scopedEndpointNode("Orphan", "scope-a", 4)
-	unresolved := scopedEndpointUnresolved("External", "scope-a")
+	unresolved := scopedEndpointTarget("External", "scope-a")
+	unscoped := scopedEndpointTarget("External", "")
 	all := map[string]*basetypes.Node{caller.ID: caller, target.ID: target, sameScopeName.ID: sameScopeName, otherScopeName.ID: otherScopeName}
 	valid := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls}
 	missing := &basetypes.Edge{From: caller.ID, To: orphan.ID, Kind: basetypes.EdgeCalls}
@@ -144,9 +158,9 @@ func TestScopedEndpointValidationEquivalence(t *testing.T) {
 		{name: "resolved", nodes: all, edges: []*basetypes.Edge{valid}},
 		{name: "same name same scope different identity", nodes: all, edges: []*basetypes.Edge{{From: target.ID, To: sameScopeName.ID, Kind: basetypes.EdgeCalls}}},
 		{name: "same name different scope", nodes: all, edges: []*basetypes.Edge{{From: target.ID, To: otherScopeName.ID, Kind: basetypes.EdgeCalls}}},
-		{name: "unresolved target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: unresolved, Kind: basetypes.EdgeCalls}}},
-		{name: "unscoped unresolved target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: scopedEndpointUnresolved("External", ""), Kind: basetypes.EdgeCalls}}},
-		{name: "unresolved source", nodes: all, edges: []*basetypes.Edge{{From: unresolved, To: target.ID, Kind: basetypes.EdgeCalls}}},
+		{name: "unresolved target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: unresolved.ID, UnresolvedTarget: unresolved, Kind: basetypes.EdgeCalls}}},
+		{name: "unscoped unresolved target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: unscoped.ID, UnresolvedTarget: unscoped, Kind: basetypes.EdgeCalls}}},
+		{name: "unresolved source", nodes: all, edges: []*basetypes.Edge{{From: unresolved.ID, UnresolvedSource: unresolved, To: target.ID, Kind: basetypes.EdgeCalls}}},
 		{name: "empty source before target", nodes: all, edges: []*basetypes.Edge{{To: "broken", Kind: basetypes.EdgeCalls}}},
 		{name: "empty target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, Kind: basetypes.EdgeCalls}}},
 		{name: "opaque target", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: "opaque", Kind: basetypes.EdgeCalls}}},
@@ -162,7 +176,7 @@ func TestScopedEndpointValidationEquivalence(t *testing.T) {
 		{name: "earlier canonical target before later source", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: "bad-first-target", Kind: basetypes.EdgeCalls}, malformed}},
 		{name: "source missing before target missing", edges: []*basetypes.Edge{missing, valid}},
 		{name: "repeated resolved", nodes: all, edges: []*basetypes.Edge{valid, nil, valid, valid}},
-		{name: "repeated unresolved", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: unresolved, Kind: basetypes.EdgeCalls}, {From: target.ID, To: unresolved, Kind: basetypes.EdgeCalls}}},
+		{name: "repeated unresolved", nodes: all, edges: []*basetypes.Edge{{From: caller.ID, To: unresolved.ID, UnresolvedTarget: unresolved, Kind: basetypes.EdgeCalls}, {From: target.ID, To: unresolved.ID, UnresolvedTarget: unresolved, Kind: basetypes.EdgeCalls}}},
 		{name: "repeated malformed", nodes: all, edges: []*basetypes.Edge{malformed, malformed}},
 	}
 	for _, test := range cases {
@@ -181,16 +195,20 @@ func TestScopedEndpointValidationCallIsolation(t *testing.T) {
 	assertScopedEndpointParity(t, nodes, []*basetypes.Edge{edge})
 	nodes[target.ID] = target
 	edge.To = scopedEndpointUnresolved("External", "scope-b")
+	edge.UnresolvedTarget = scopedEndpointTarget("External", "scope-b")
 	assertScopedEndpointParity(t, nodes, []*basetypes.Edge{edge})
 	edge.From = edge.To
+	edge.UnresolvedSource = edge.UnresolvedTarget
 	assertScopedEndpointParity(t, nodes, []*basetypes.Edge{edge})
 	edge.From, edge.To = caller.ID, target.ID
+	edge.UnresolvedSource, edge.UnresolvedTarget = nil, nil
 	assertScopedEndpointParity(t, nodes, []*basetypes.Edge{edge})
 }
 
 // scopedEndpointMixedCase builds bounded cases with at most one candidate per ID.
 func scopedEndpointMixedCase(data []byte) (map[string]*basetypes.Node, []*basetypes.Edge) {
 	pool := make([]string, 0, 20)
+	virtual := make(map[string]*basetypes.ToNode)
 	nodes := make(map[string]*basetypes.Node, 8)
 	for index := 0; index < 8; index++ {
 		node := scopedEndpointNode("Function"+strconv.Itoa(index), "scope-"+strconv.Itoa(index%2), index+1)
@@ -200,7 +218,9 @@ func scopedEndpointMixedCase(data []byte) (map[string]*basetypes.Node, []*basety
 		}
 	}
 	for index := 0; index < 4; index++ {
-		pool = append(pool, scopedEndpointUnresolved("External"+strconv.Itoa(index), "scope-a"))
+		target := scopedEndpointTarget("External"+strconv.Itoa(index), "scope-a")
+		pool = append(pool, target.ID)
+		virtual[target.ID] = target
 	}
 	pool = append(pool, "", "opaque", "NODE::", "UNRS::", "NODE::malformed", "UNRS::malformed")
 	count := len(data) / 3
@@ -210,7 +230,11 @@ func scopedEndpointMixedCase(data []byte) (map[string]*basetypes.Node, []*basety
 	edges := make([]*basetypes.Edge, 0, count)
 	for index := 0; index < count; index++ {
 		part := data[index*3 : index*3+3]
-		edges = append(edges, scopedEndpointMixedEdge(part, pool))
+		edge := scopedEndpointMixedEdge(part, pool)
+		if edge != nil {
+			edge.UnresolvedSource, edge.UnresolvedTarget = virtual[edge.From], virtual[edge.To]
+		}
+		edges = append(edges, edge)
 	}
 	return nodes, edges
 }
@@ -297,6 +321,9 @@ func scopedEndpointBenchmarkFixture(name string, edgeCount, identityCount int, u
 			to = scopedEndpointUnresolved("External"+strconv.Itoa(index%identityCount), "scope-benchmark")
 		}
 		edges[index] = &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls}
+		if unresolved {
+			edges[index].UnresolvedTarget = scopedEndpointTarget("External"+strconv.Itoa(index%identityCount), "scope-benchmark")
+		}
 	}
 	return scopedEndpointBenchmarkCase{name: name, nodes: nodes, edges: edges}
 }

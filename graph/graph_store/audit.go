@@ -40,6 +40,9 @@ func AuditGraphContext(ctx context.Context, reader ContextGraphReader) error {
 // IsFinalPersistedEndpoint reports whether an ID is valid at a graph phase
 // boundary. It is exported for indexer diagnostics and tests.
 func IsFinalPersistedEndpoint(id string, unresolvedTarget bool) bool {
+	if _, err := basetypes.ParseNativeID(id); err == nil {
+		return true
+	}
 	if basetypes.IsResolvedTarget(id) {
 		return true
 	}

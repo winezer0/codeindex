@@ -7,17 +7,20 @@ import (
 )
 
 func TestSummarizeEdgeQualityKeepsCandidatesUnresolved(t *testing.T) {
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, ResolutionEvidence: basetypes.EvidenceSystemCatalog},
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCallableFallback: true}},
 		{From: "a", To: "d", Kind: basetypes.EdgeCalls},
 		{From: "a", To: "e", Kind: basetypes.EdgeReads, Meta: map[string]any{basetypes.MetaCandidateCount: 1}},
 		{From: "a", To: "f", Kind: basetypes.EdgeReads, Origin: basetypes.OriginSpeculative},
-		{From: "a", To: unresolved, Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateCount: 1}},
-		{From: "a", To: "repo::" + unresolved, Kind: basetypes.EdgeReferences},
+		{From: "a", Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateCount: 1}},
+		{From: "a", Kind: basetypes.EdgeReferences},
 		nil,
 	}
+	edges[5].SetTarget(unresolved)
+	unresolved.ScopeID = "repo"
+	edges[6].SetTarget(unresolved)
 	got := SummarizeEdgeQuality(edges)
 	want := EdgeQualityStats{
 		TotalEdgeCount: 7, ResolvedEdgeCount: 5, UnresolvedEdgeCount: 2,
@@ -44,12 +47,14 @@ func TestSummarizeEdgeQualityUsesStructuredStateAndCandidatePurpose(t *testing.T
 }
 
 func TestSummarizeEdgeQualityUsesCallFlowKinds(t *testing.T) {
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}.ToNodeID()
-	got := SummarizeEdgeQuality([]*basetypes.Edge{
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing"}
+	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeInstantiates},
-		{From: "a", To: unresolved, Kind: basetypes.EdgeInstantiates},
+		{From: "a", Kind: basetypes.EdgeInstantiates},
 		{From: "a", To: "c", Kind: basetypes.EdgeImplements},
-	})
+	}
+	edges[1].SetTarget(unresolved)
+	got := SummarizeEdgeQuality(edges)
 	if got.CallEdgeCount != 2 || got.ResolvedCallEdgeCount != 1 || got.UnresolvedCallEdgeCount != 1 {
 		t.Fatalf("call-flow quality = %+v, want total/resolved/unresolved 2/1/1", got)
 	}

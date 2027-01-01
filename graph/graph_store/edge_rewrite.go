@@ -87,14 +87,18 @@ func synchronizeRetargetState(edge *basetypes.Edge, newTo string) {
 	if edge == nil {
 		return
 	}
-	if basetypes.IsResolvedTarget(newTo) {
+	if _, unresolved := edge.UnresolvedTargetInfo(); unresolved {
+		if edge.ResolutionState != basetypes.ResolutionAmbiguous && edge.ResolutionState != basetypes.ResolutionMissing {
+			edge.ResolutionState = basetypes.ResolutionUnresolved
+		}
+		return
+	}
+	_, nativeErr := basetypes.ParseNativeID(newTo)
+	if nativeErr == nil || basetypes.IsResolvedTarget(newTo) {
 		if edge.ResolutionState != basetypes.ResolutionExternal {
 			edge.ResolutionState = basetypes.ResolutionResolved
 		}
 		return
-	}
-	if _, unresolved := edge.UnresolvedTargetInfo(); unresolved && edge.ResolutionState != basetypes.ResolutionAmbiguous && edge.ResolutionState != basetypes.ResolutionMissing {
-		edge.ResolutionState = basetypes.ResolutionUnresolved
 	}
 }
 

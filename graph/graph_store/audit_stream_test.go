@@ -56,3 +56,31 @@ func TestStreamAuditPreservesOwnershipRules(t *testing.T) {
 		}
 	}
 }
+
+// TestStreamAuditRejectsVirtualSource keeps batch and streaming admission identical.
+func TestStreamAuditRejectsVirtualSource(t *testing.T) {
+	caller := scopedEndpointNode("Caller", "scope-a", 1)
+	target := scopedEndpointNode("Target", "scope-a", 2)
+	virtual := caller.IdentityTarget()
+	virtual.IsResolved = false
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeReturnsTo, basetypes.EdgeValueFlow} {
+		t.Run(string(kind), func(t *testing.T) {
+			edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: kind, UnresolvedSource: virtual.Clone()}
+			nodes, edges := []*basetypes.Node{caller, target}, []*basetypes.Edge{edge}
+			require.ErrorIs(t, ValidateFinalGraphSnapshot(nodes, edges), ErrPersistedEdgeEndpoint)
+			require.ErrorIs(t, AuditGraphContext(t.Context(), auditFixtureStream{nodes: nodes, edges: edges}), ErrPersistedEdgeEndpoint)
+			edge.UnresolvedSource = nil
+			require.NoError(t, ValidateFinalGraphSnapshot(nodes, edges))
+			require.NoError(t, AuditGraphContext(t.Context(), auditFixtureStream{nodes: nodes, edges: edges}))
+		})
+	}
+}
+
+// TestFinalPersistedEndpointAcceptsNativeKeys validates shape without guessing resolution state.
+func TestFinalPersistedEndpointAcceptsNativeKeys(t *testing.T) {
+	native := scopedEndpointNode("Caller", "scope-a", 1).ID
+	for _, unresolved := range []bool{false, true} {
+		require.True(t, IsFinalPersistedEndpoint(native, unresolved))
+		require.False(t, IsFinalPersistedEndpoint("not-native", unresolved))
+	}
+}

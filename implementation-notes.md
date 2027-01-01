@@ -7585,3 +7585,12 @@ Schema 20 为归档行记录原始索引实例。增量发布和完整重建都�
 - graph_memory、graph_sqlite、queryserv 相关包普通模式测试通过，覆盖率分别为 83.6%、82.3%、83.6%，相关 vet 通过。
 - graph_store 存在主分支已复现的旧长身份/反解析测试失败，包括 TestSummarizeEdgeQualityKeepsCandidatesUnresolved、TestSummarizeEdgeQualityUsesCallFlowKinds、TestValidateNodeIdentity/mismatched_scope、TestValidatePersistedNode/unresolved_ID、TestValidatePersistedNodeRejectsCanonicalUnscopedNode、TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource，以及包内其他旧 fixture 断言。本轮没有为获得通过而弱化身份断言。原生写入的结构化身份校验和端点存在性由已通过的真实后端测试覆盖；该记录不代表 graph_store 全包通过。
 - 同一 Go Sec Code fixture 的索引基准每轮 3 次、共 3 轮，构建中位数 1.304→1.194 s。64 节点/63 边的 SQLite 读取基准每轮 100 次、共 3 轮，查询 P95 中位数 25.835→22.509 ms。小样本未观察到回退，不能推断所有规模或并发场景均达到 5% 门槛。
+
+## 2027-01-01 原生身份契约验收收尾
+
+- 逐项区分旧测试与实际缺陷。旧 fixture 使用 ToNodeID 后仍反解析短字符串、遗漏结构化虚拟目标或把原生节点作为旧长 ID 判断。材料化断言改为核对 Node 结构字段及 HasNativeIdentity；边质量保留原数值断言，输入补齐 UnresolvedTarget；端点参考实现迁移到当前原生契约，保留错误类别、优先级、512 组固定种子随机对照与 fuzz seed 回归。
+- 实际修复三处能力。ValidateNodeIdentity 现在用既有 HasNativeIdentity 核对字段与原生 ID，持久化的原生节点缺少 ScopeID 时明确拒绝；原生目标重定向同步已解析状态，未解析目标继续使用 RetargetUnresolvedEdge 传入结构事实；流式审计与批量审计都拒绝 UnresolvedSource，不能因源 ID 对应已有节点而放行。公共最终端点形状检查接受原生编码，但不从编码猜测类型或解析状态。
+- 先用同一新增回归通过只读测试 overlay 在原主工作区复现：三种边的流式未解析源被放行，最终端点形状检查拒绝合法原生键。修复后同一回归及 graph_store 全包通过。之前失败的原生身份测试不再被保留为未解决项。
+- ResolverRuleRevision 156→157，使旧解析状态的索引和缓存失效。schema 仍为 25，query contract 仍为 v85；版本拒绝回归通过。没有改动 Parser ID 生成方式，没有新增映射层或数据库。
+- 最终普通模式测试覆盖 graph_store、graph_memory、graph_sqlite、queryserv，以及 analysiscontract、resolver/passes、resolver/calltarget。graph_store 自身测试为 70.4%，使用 -coverpkg 只统计该包，并合并前述四个图/查询包的测试，覆盖率为 87.2%，不是 workspace 平均。analysiscontract 为 94.0%，passes 为 80.4%，calltarget 为 80.6%。相关 go vet 通过，未运行全量或新增 race。
+- 后续代码收尾后的三轮交替基准，GOMAXPROCS=4，原主分支和当前分支使用相同 Go Sec Code fixture。每轮 full 构建各 3 次，SQLite 64 节点/63 边查询各 100 次。构建中位数 1017.325→1028.554 ms（+1.10%），查询 P95 中位数 21.144→17.999 ms（-14.88%），在该固定样本的 5% 回退门槛内。原始输出位于 native-reference-architecture/acceptance/final-performance-*.log 和 final-query-*.log，不代表所有语言、规模或并发负载。

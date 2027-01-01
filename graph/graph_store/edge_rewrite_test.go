@@ -79,12 +79,13 @@ func TestPrepareRetargetEdgeDoesNotMutateSource(t *testing.T) {
 
 func TestRetargetEdgeSynchronizesCanonicalResolutionState(t *testing.T) {
 	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "target", IsResolved: true}.ToNodeID()
-	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "target"}.ToNodeID()
-	edge := &basetypes.Edge{From: "caller", To: unresolved, Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "target"}
+	edge := &basetypes.Edge{From: "caller", Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved}
+	edge.SetTarget(unresolved)
 	_, changed := graph_store.RetargetEdge(edge, resolved)
 	require.True(t, changed)
 	require.Equal(t, basetypes.ResolutionResolved, edge.ResolutionState)
-	_, changed = graph_store.RetargetEdge(edge, unresolved)
+	_, changed = graph_store.RetargetUnresolvedEdge(edge, unresolved)
 	require.True(t, changed)
 	require.Equal(t, basetypes.ResolutionUnresolved, edge.ResolutionState)
 }
