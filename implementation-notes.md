@@ -7630,3 +7630,10 @@ Schema 20 为归档行记录原始索引实例。增量发布和完整重建都�
 - ResolverRuleRevision 156→157，使旧解析状态的索引和缓存失效。schema 仍为 25，query contract 仍为 v85；版本拒绝回归通过。没有改动 Parser ID 生成方式，没有新增映射层或数据库。
 - 最终普通模式测试覆盖 graph_store、graph_memory、graph_sqlite、queryserv，以及 analysiscontract、resolver/passes、resolver/calltarget。graph_store 自身测试为 70.4%，使用 -coverpkg 只统计该包，并合并前述四个图/查询包的测试，覆盖率为 87.2%，不是 workspace 平均。analysiscontract 为 94.0%，passes 为 80.4%，calltarget 为 80.6%。相关 go vet 通过，未运行全量或新增 race。
 - 后续代码收尾后的三轮交替基准，GOMAXPROCS=4，原主分支和当前分支使用相同 Go Sec Code fixture。每轮 full 构建各 3 次，SQLite 64 节点/63 边查询各 100 次。构建中位数 1017.325→1028.554 ms（+1.10%），查询 P95 中位数 21.144→17.999 ms（-14.88%），在该固定样本的 5% 回退门槛内。原始输出位于 native-reference-architecture/acceptance/final-performance-*.log 和 final-query-*.log，不代表所有语言、规模或并发负载。
+
+## 2027-01-02 查询退化复核与未采纳的 SQL 计划复用试验
+
+- 保留上一轮七轮交替对照的 SQLite 查询 P95 +7.28% 失败结果和后续 ABBA/A-A 日志，不把一次新通过覆盖历史失败。相同查询源码下的新七轮对照使用同一 64 节点/63 边、GOMAXPROCS=2、CPU mask=15，每组 256 次：基线 adad00d9 P95 中位数 15.0568 ms，当前 f123a239 为 15.0807 ms（+0.1587%）；Memory 为 3.0126→3.0120 ms。该轮未复现超过 5% 的退化，但不同批次结果存在差异，不能宣称全局性能稳定通过或问题已经修复。
+- CPU 历史采样主要落在邻接 SQL 查询。试验曾只在既有 SQLite 读事务内复用编译语句，不缓存图数据，也不改查询过滤或图快照。第一版直接返回同一 prepared statement 的活动游标，并发回归触发驱动 API misuse；第二版把计划复用约束到完整行消费和关闭周期，绑定、容量、取消、失败、事务过期和并发读取定向回归通过。
+- 后续核对发现旧 BenchmarkFlowCallBackends 使用 NewService(rawStore)，不经过 WithContextReadSession，该试验不能改善原基准热路径。七轮分配与耗时也无可归因收益，因此全部试验生产代码和测试已撤下，补丁、尝试日志及二进制保留在 acceptance-artifacts/flat-reference-contract-20270102-004422；不将试验后的 +0.25% 当成优化结果。
+- 当前没有采纳新的 SQL 缓存、语句管理层或查询行为变更。后续应按实际 Session 查询入口补充负载和编译一致的 A/A 对照，再决定是否存在确定性性能缺陷；不默认放宽原 5% 要求。真实 Go Sec Code 索引的上一轮实测结果仍独立保留，本轮没有重新宣称测得索引优化。
