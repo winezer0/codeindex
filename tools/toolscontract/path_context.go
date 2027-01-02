@@ -15,10 +15,12 @@ type PathContextRequest struct {
 // CallableSource contains one complete callable and treats source as
 // untrusted content for downstream model prompting.
 type CallableSource struct {
-	Callable  NodeInfo `json:"callable"`
-	Content   string   `json:"content"`
-	Untrusted bool     `json:"untrusted"`
-	Relations []string `json:"relations,omitempty"`
+	// SnapshotDigest retains the full-file version of Content before callable slicing.
+	SnapshotDigest string   `json:"snapshot_digest,omitempty"`
+	Callable       NodeInfo `json:"callable"`
+	Content        string   `json:"content"`
+	Untrusted      bool     `json:"untrusted"`
+	Relations      []string `json:"relations,omitempty"`
 }
 
 // CallableOmission explains why a whole callable was not included.

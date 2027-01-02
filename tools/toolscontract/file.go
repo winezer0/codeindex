@@ -17,6 +17,9 @@ type ReadFileRequest struct {
 // ReadFileResult contains source text and its bounded line range.
 // StartLine/EndLine describe returned lines, while Target* describe the requested range.
 type ReadFileResult struct {
+	// SnapshotDigest identifies the complete original file before paging or line-number rendering.
+	// Host adapters retain it for snapshot checks and omit it from model-facing source views.
+	SnapshotDigest  string `json:"snapshot_digest,omitempty"`
 	FilePath        string `json:"file_path"`
 	Content         string `json:"content"`
 	StartLine       int    `json:"start_line"`

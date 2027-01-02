@@ -53,7 +53,7 @@ func (s *Service) Query(ctx context.Context, req toolscontract.PathContextReques
 			result.Truncated = true
 			continue
 		}
-		result.Callables = append(result.Callables, toolscontract.CallableSource{Callable: callable, Content: read.Content, Untrusted: true, Relations: appendUnique(nil, relations[nodeID]...)})
+		result.Callables = append(result.Callables, toolscontract.CallableSource{SnapshotDigest: read.SnapshotDigest, Callable: callable, Content: read.Content, Untrusted: true, Relations: appendUnique(nil, relations[nodeID]...)})
 		seen[callable.ID] = len(result.Callables) - 1
 		result.SourceBytes += len(read.Content)
 	}

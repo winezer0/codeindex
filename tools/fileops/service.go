@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/contenthash"
 )
 
 const (
@@ -73,10 +74,11 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 	if err != nil {
 		return toolscontract.ReadFileResult{}, err
 	}
-	lines, err := s.readLines(full)
+	data, err := s.readSourceBytes(full)
 	if err != nil {
 		return toolscontract.ReadFileResult{}, err
 	}
+	lines, digest := strings.Split(string(data), "\n"), contenthash.FullHex(data)
 	targetStart := req.StartLine
 	if targetStart <= 0 {
 		targetStart = 1
@@ -102,12 +104,13 @@ func (s *Service) ReadFile(ctx context.Context, req toolscontract.ReadFileReques
 		start = 1
 	}
 	if start > len(lines) {
-		return toolscontract.ReadFileResult{FilePath: relative, StartLine: start, TargetStartLine: targetStart, TargetEndLine: targetEnd, TotalLines: len(lines)}, nil
+		return toolscontract.ReadFileResult{SnapshotDigest: digest, FilePath: relative, StartLine: start, TargetStartLine: targetStart, TargetEndLine: targetEnd, TotalLines: len(lines)}, nil
 	}
 	end = min(end, start+s.maxReadLines-1)
 	end = min(end, len(lines))
 	result := toolscontract.ReadFileResult{
-		FilePath: relative, Content: strings.Join(lines[start-1:end], "\n"),
+		SnapshotDigest: digest,
+		FilePath:       relative, Content: strings.Join(lines[start-1:end], "\n"),
 		StartLine: start, EndLine: end, TargetStartLine: targetStart, TargetEndLine: min(targetEnd, len(lines)), TotalLines: len(lines), Truncated: end < len(lines),
 	}
 	if result.Truncated {
@@ -262,13 +265,6 @@ func (s *Service) allowed(relative string, allowed []string, ancestors bool) boo
 		}
 	}
 	return false
-}
-func (s *Service) readLines(pathValue string) ([]string, error) {
-	data, err := s.readSourceBytes(pathValue)
-	if err != nil {
-		return nil, err
-	}
-	return strings.Split(string(data), "\n"), nil
 }
 
 // ReadSource returns unchanged bytes within the existing file-size and inventory boundaries.

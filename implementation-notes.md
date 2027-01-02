@@ -7637,3 +7637,14 @@ Schema 20 为归档行记录原始索引实例。增量发布和完整重建都�
 - CPU 历史采样主要落在邻接 SQL 查询。试验曾只在既有 SQLite 读事务内复用编译语句，不缓存图数据，也不改查询过滤或图快照。第一版直接返回同一 prepared statement 的活动游标，并发回归触发驱动 API misuse；第二版把计划复用约束到完整行消费和关闭周期，绑定、容量、取消、失败、事务过期和并发读取定向回归通过。
 - 后续核对发现旧 BenchmarkFlowCallBackends 使用 NewService(rawStore)，不经过 WithContextReadSession，该试验不能改善原基准热路径。七轮分配与耗时也无可归因收益，因此全部试验生产代码和测试已撤下，补丁、尝试日志及二进制保留在 acceptance-artifacts/flat-reference-contract-20270102-004422；不将试验后的 +0.25% 当成优化结果。
 - 当前没有采纳新的 SQL 缓存、语句管理层或查询行为变更。后续应按实际 Session 查询入口补充负载和编译一致的 A/A 对照，再决定是否存在确定性性能缺陷；不默认放宽原 5% 要求。真实 Go Sec Code 索引的上一轮实测结果仍独立保留，本轮没有重新宣称测得索引优化。
+
+## 2027-01-02 整文件源码版本贯通（实施中）
+
+- 用户选择统一整文件版本与窗口校验，并授权 Rule 一组、PromptScan/MultiAgent 各有图无图两组完整 Go Sec Code 验收。查询服务不再让消费者把分页内容摘要猜成整文件版本。
+- ReadFileResult.SnapshotDigest 由 fileops 在同一次已授权、受大小限制的文件读取中计算，依据原始完整文件字节，先于裁剪和行号展示。不同页、数字行号与越界空页均保留同一版本；修改片段外源码仍改变版本。没有增加文件读取次数、图表、注册器或身份 ID。
+- CallableSource 及 pathcontext 同步保留读取版本，MGSAST 的函数、导航和源码窗口消费这个字段。查询契约升为 codeindex-query-v86-full-file-snapshots；索引 schema 和原生节点/链条 ID 生成不变。完整性元数据可随 Host DTO 传递，模型源视图不序列化该字段。
+- 初次 fileops/pathcontext 普通测试通过但覆盖率仅 72.9%/74.6%，公共查询消费测试合并后仍只有 73.44%/74.56%，不能宣称达到 80%。补充真实路径包含/链接边界与查询、解析、完整正文及读取失败的公共契约回归后，两包普通整包通过，覆盖率 81.8%/86.8%。查询消费整包通过；中间一次缺少 MGSAST_TEST_VULNDEMO_ROOT 的环境失败保留，设置现有固定 fixture 后重跑通过，未改生产依赖。
+- 初始读取正确性阶段尚未完成性能比较及真实模型验收；后续独立结果如下，不据读取正确性推断零性能回退。
+- 最终四个相关包普通模式整包与 vet 通过：fileops 83.5%、pathcontext 86.8%、toolscontract 85.7%、queryserv 83.6%。真实 CRLF、原始/带行号分页、片段外文件变化、边界路径、部分源码和版本缺失均有回归。修改后没有新增持久化表、ID 或额外物理读取。
+- 七轮实际 Go Sec Code 基准使用同一当前 Parser/Semantic、基线 adad00d9 与当前 CodeIndex、GOMAXPROCS=2、CPU mask=15。完整索引中位数 -0.22%、增量 -2.65%、原生租约 QueryGraphContext P95 +0.44%，节点、边和返回数量一致。原始读取 P95 -0.01%、带行号 +0.05%，含完整原始文件摘要计算且返回字节一致。该 fixture 的本轮对照在 5% 门槛内，原始微基准失败和复测保持，不宣称所有项目或整个历史重构全局提速。
+- MGSAST 最终五组完整真实扫描及冷重开 5/5，通过同库公开接口读取、发布链条及恢复。实际三库各 606 个合法原生节点、graph_paths 270/98/44 条，同快照不重复；两组无图未创建索引。性能测量后生产逻辑未变；收尾 gofmt 仅在 fileops 的两个函数之间补一行空白。原始产物见 acceptance-artifacts/flat-reference-contract-20270102-004422 的 full-fixture-performance-summary.json、source-read-performance-summary.json，以及 flat-reference-full-go-20270102-083907/verification-v3/final-acceptance-receipt.json。功能分支保留，未合并或推送。

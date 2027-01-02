@@ -22,7 +22,7 @@ func (s *contextStub) GetEnclosingCallable(_ context.Context, req toolscontract.
 
 func (s *contextStub) ReadFile(_ context.Context, req toolscontract.ReadFileRequest) (toolscontract.ReadFileResult, error) {
 	content := s.sources[req.FilePath]
-	return toolscontract.ReadFileResult{FilePath: req.FilePath, Content: content, StartLine: req.StartLine, EndLine: req.EndLine}, nil
+	return toolscontract.ReadFileResult{SnapshotDigest: "whole-file-version", FilePath: req.FilePath, Content: content, StartLine: req.StartLine, EndLine: req.EndLine}, nil
 }
 
 func TestQueryPrioritizesEndpointsAndReturnsWholeUntrustedCallables(t *testing.T) {
@@ -50,6 +50,9 @@ func TestQueryPrioritizesEndpointsAndReturnsWholeUntrustedCallables(t *testing.T
 	}
 	if !result.Callables[0].Untrusted || !result.Truncated {
 		t.Fatalf("result = %+v, want untrusted source and callable-budget truncation", result)
+	}
+	if result.Callables[0].SnapshotDigest != "whole-file-version" {
+		t.Fatal("callable context discarded the reader's full-file version")
 	}
 }
 

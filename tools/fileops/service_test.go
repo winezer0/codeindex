@@ -9,7 +9,78 @@ import (
 	"testing"
 
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/parser/contenthash"
 )
+
+// TestSourceContainmentWithoutSymlinkResolution verifies the Windows permission-boundary guard on real paths.
+func TestSourceContainmentWithoutSymlinkResolution(t *testing.T) {
+	root := t.TempDir()
+	child := filepath.Join(root, "child")
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(child, "source.go")
+	if err := os.WriteFile(file, []byte("source"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, path string
+		valid      bool
+	}{
+		{"root", root, true},
+		{"contained file", file, true},
+		{"outside", filepath.Join(filepath.Dir(root), "outside.go"), false},
+		{"missing component", filepath.Join(root, "missing", "source.go"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pathHasNoSymlink(root, tc.path); got != tc.valid {
+				t.Fatalf("containment=%t want=%t", got, tc.valid)
+			}
+		})
+	}
+	t.Run("symlink cannot bypass root", func(t *testing.T) {
+		link := filepath.Join(root, "linked")
+		if err := os.Symlink(t.TempDir(), link); err != nil {
+			t.Skipf("symlink creation unavailable: %v", err)
+		}
+		if pathHasNoSymlink(root, link) {
+			t.Fatal("symlink accepted by the containment fallback")
+		}
+	})
+}
+
+// TestReadFileSnapshotAcrossPages binds all presentations to the complete original bytes.
+func TestReadFileSnapshotAcrossPages(t *testing.T) {
+	root := t.TempDir()
+	const original = "first\r\nsecond\r\nthird\r\nfourth"
+	path := filepath.Join(root, "file.go")
+	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	service, err := New(Config{RepoRoot: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, numbered := range []bool{false, true} {
+		for _, start := range []int{1, 3, 99} {
+			read, err := service.ReadFile(t.Context(), contract.ReadFileRequest{FilePath: "file.go", StartLine: start, EndLine: start, IncludeLineNumbers: &numbered})
+			if err != nil || read.SnapshotDigest != contenthash.FullHex([]byte(original)) {
+				t.Fatalf("page=%d numbered=%t version=%s error=%v", start, numbered, read.SnapshotDigest, err)
+			}
+		}
+	}
+	before, err := service.ReadFile(t.Context(), contract.ReadFileRequest{FilePath: "file.go", StartLine: 3, EndLine: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(original, "first", "changed", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	after, err := service.ReadFile(t.Context(), contract.ReadFileRequest{FilePath: "file.go", StartLine: 3, EndLine: 3})
+	if err != nil || before.Content != after.Content || before.SnapshotDigest == after.SnapshotDigest {
+		t.Fatalf("unchanged excerpt must not hide a whole-file change: before=%+v after=%+v error=%v", before, after, err)
+	}
+}
 
 // TestReadSourcePreservesBoundaries keeps parser input byte-exact and enforces the existing read policy.
 func TestReadSourcePreservesBoundaries(t *testing.T) {
